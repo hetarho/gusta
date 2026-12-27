@@ -186,14 +186,15 @@ async function sketches(ctx, published) {
   return groups
 }
 
-// The planning record of the same slug settles a comparison: a kept variant, stage 3 or later, or a converted record.
+// The planning record of the same slug settles a comparison: a kept variant, stage 3 or later, or a ready or converted
+// record (ready: planning ended, whatever stage it names).
 // → the option ids it kept, or null while the comparison waits: no such record, nothing decided in it, or a comparison
 // made after the day the record names (a new one under an old slug).
 function settledShowcase(doc, record, options) {
   if (!doc) return null
   const variants = kept(doc.body, 'prototype').map(line => line.match(/\[o\]\s+([^:\s]+)/)?.[1]?.toLowerCase())
   const st = doc.fields.get('st') ?? ''
-  if (!variants.length && stageOf(doc.fields) < 3 && !st.startsWith('converted@')) return null
+  if (!variants.length && stageOf(doc.fields) < 3 && !/^(?:ready|converted)@/.test(st)) return null
   const day = st.match(/@(\d{6})$/)?.[1], made = new Date(record.createdAt ?? NaN)
   if (day && !Number.isNaN(made.getTime()) && yymmdd(made) > day) return null
   return options.filter(o => variants.includes(o.id)).map(o => o.id)

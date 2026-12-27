@@ -61,30 +61,32 @@ async function decorate(ctx, group) {
       data.prepared = review.branch
     }
   }
-  return { data, source, ref, local, tip, recorded: held || tip, decided: matches, assets: group.assets }
+  return { data, source, ref, local, tip, recorded: held || tip, decided: matches, by: matches ? stored.by : undefined, assets: group.assets }
 }
 
-// The choice stored for a comparison as its gallery reads it now: {selected, discarded, at}, `at` being when it was
-// recorded, in ms. null when the catalog has no such comparison or nothing is stored at the ref it uses, and when the
+// The choice stored for a comparison as its gallery reads it now: {selected, discarded, at, by}, `at` being when it was
+// recorded, in ms, and `by` 'record' when the planning record settled it (settleByRecord).
+// null when the catalog has no such comparison or nothing is stored at the ref it uses, and when the
 // record names another source or an option the comparison lacks: such a record decides nothing.
 export async function recordedChoice(targetRoot, kind, slug) {
   const ctx = await context(targetRoot)
   if (!ctx) return null
   const group = (await choiceSources(ctx, [kind])).find(source => source.id === kind + ':' + slug)
   if (!group) return null
-  const { data, decided, recorded } = await decorate(ctx, group)
+  const { data, decided, recorded, by } = await decorate(ctx, group)
   if (!decided) return null
   const at = Number(await git(ctx.root, ['show', '-s', '--format=%ct', recorded])) * 1000
-  return { selected: data.selected, discarded: data.discarded === true, at }
+  return { selected: data.selected, discarded: data.discarded === true, at, ...(by ? { by } : {}) }
 }
 
 // Each selection replaces one small parentless record, independently of the
 // alternatives it names. Never publish paths, prompts, diffs or server details.
 // `hold`: a record the remote does not take stays on this machine instead of failing. Returns whether it was shared.
-async function save(ctx, entry, selected, dismissed, discarded, { hold = false } = {}) {
+// `by`: what made the choice when no step of the coordinator did ('record': the planning record).
+async function save(ctx, entry, selected, dismissed, discarded, { hold = false, by } = {}) {
   const { data, source, ref, local, tip } = entry
   const { root, t } = ctx
-  const content = { schemaVersion: 1, id: data.id, source, selected, dismissed, ...(discarded ? { discarded } : {}), change: randomUUID() }
+  const content = { schemaVersion: 1, id: data.id, source, selected, dismissed, ...(discarded ? { discarded } : {}), ...(by ? { by } : {}), change: randomUUID() }
   const commit = async content => {
     const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], JSON.stringify(content))).trim()
     const tree = String(await gitInput(root, ['mktree'], `100644 blob ${blob}\tselection.json\n`)).trim()
@@ -204,6 +206,26 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why,
       await galleryChoice(ctx, entry.data, selected, typeof why === 'string' ? why.replace(/[|\x00-\x1f\x7f\u2028\u2029]+/gu, ' ').slice(0, 140) : undefined).catch(() => {})
     }
     return { selected, shared, source }
+  })
+}
+
+// A showcase the catalog reads as settled by its planning record, with no choice stored, gets that choice stored
+// (ARCH-38): the variant the record kept as chosen, none kept as dropped, marked `by: 'record'`. A stored choice is
+// never touched, and neither is a comparison the catalog leaves waiting. `slug` narrows it to one comparison.
+// → [{ slug, selected, dropped }] of the choices stored now: what the caller removes the rest of.
+export async function settleByRecord({ targetRoot, slug } = {}) {
+  const ctx = await context(targetRoot)
+  if (!ctx) return []
+  return controlTransaction(path.join(ctx.runtime, 'choices', 'sync'), async () => {
+    const { entries } = await readChoices(ctx, { action: 'settle' }).catch(() => readChoices(ctx, { action: 'list', localOnly: true }))
+    const settled = []
+    for (const entry of entries) {
+      const { data } = entry
+      if (data.kind !== 'showcase' || data.settledBy !== 'record' || entry.decided || (slug && data.id !== 'showcase:' + slug)) continue
+      await save(ctx, entry, data.selected, true, !data.selected.length, { hold: true, by: 'record' })
+      settled.push({ slug: data.id.slice('showcase:'.length), selected: data.selected, dropped: !data.selected.length })
+    }
+    return settled
   })
 }
 

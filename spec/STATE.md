@@ -47,7 +47,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T631 | A showcase the planning record settled is recorded and cleaned up by the save, the server's start and prune | ARCH HYPER | - | todo |
 | T632 | Candidates and learned defaults are kept on the machine and written through `gusta taste` | ARCH | - | todo |
 | T633 | Sessions carry the learned defaults, and a conversation with the owner records standing instructions | ARCH | T632 | todo |
 | T634 | The server attaches the card of an asked candidate to the answer and serves the learned defaults of a room | ARCH HYPER | T632 | todo |
@@ -92,3 +91,4 @@ gusta-registered: true
 - gusta-implement-task T592 (answer buttons that take several options: T592 first, then T593 and T594)
 - gusta-implement-task T603 (previews of a session's own project only: T603 first, then T604)
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
+- gusta-implement-task T632

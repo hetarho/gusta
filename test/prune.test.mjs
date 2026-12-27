@@ -5,7 +5,8 @@ import path from 'node:path'
 import test from 'node:test'
 import { gateHolds, vibePrune, CLOSED_COMPARISON_KEEP_MS } from '../src/prune.mjs'
 import { abStop } from '../src/vibe-ab.mjs'
-import { choices } from '../src/choices.mjs'
+import { choices, recordedChoice } from '../src/choices.mjs'
+import { yymmdd } from '../src/spec-format.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
@@ -130,6 +131,40 @@ test('a closed comparison record goes 14 days after its choice was recorded, and
   const later = await setup.prune({ now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS + 60000 })
   assert.deepEqual(['cart', 'menu', 'side'].map((slug) => existsSync(file(slug))), [false, true, true], JSON.stringify(later))
   assert.ok(later.pruned.includes('ab/cart/record'))
+})
+
+test('a showcase its planning record dropped loses its worktrees at once and its branches after 14 days; one made after the record waits', async (t) => {
+  const setup = await project(t)
+  const { root } = setup
+  const file = (slug) => path.join(runtimeRoot(setup.workspace), 'ab', `${slug}.json`)
+  const cart = await comparison(setup, 'cart', ['a', 'b'])
+  const menu = await comparison(setup, 'menu', ['a', 'b'])
+  // menu was made after the day its record names: a new comparison under an old slug, which the record does not settle.
+  await writeFile(file('menu'), JSON.stringify({ slug: 'menu', createdAt: new Date().toISOString(), variants: menu }))
+  await mkdir(path.join(root, 'spec/ideation/done'), { recursive: true })
+  const record = (slug, day) => writeFile(path.join(root, 'spec/ideation/done', `${slug}.md`), `# IDEATION ${slug}\n> st:converted@${day} | stage:3 | ${slug}\n## vision\nCompare\n## prototype\n- -\n`)
+  await record('cart', yymmdd()); await record('menu', '200101')
+  // side: one variant's run is still going. It is in use, before and after the time has passed.
+  const side = await comparison(setup, 'side', ['a', 'b'])
+  await writeFile(file('side'), JSON.stringify({ slug: 'side', variants: { ...side, a: { ...side.a, active: process.pid } } }))
+  await record('side', yymmdd())
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'plan'); await git(root, 'push', '-q', 'origin', 'main')
+  const first = await setup.prune()
+  assert.deepEqual([cart, menu].map((set) => Object.values(set).map((tree) => existsSync(tree.path))), [[false, false], [true, true]], JSON.stringify(first))
+  assert.deepEqual(await setup.heads(), ['ab/cart/a', 'ab/cart/b', 'ab/menu/a', 'ab/menu/b', 'ab/side/a', 'ab/side/b'])
+  assert.deepEqual(Object.values(side).map((tree) => existsSync(tree.path)), [true, false])
+  assert.ok(!first.pruned.includes('ab/cart/a'))
+  const stored = await recordedChoice(root, 'showcase', 'cart')
+  assert.deepEqual([stored.selected, stored.discarded, stored.by, await recordedChoice(root, 'showcase', 'menu')], [[], true, 'record', null])
+  // The branches stay until the time has passed, and the stored choice is not written again.
+  await setup.prune({ now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS - 60000 })
+  assert.deepEqual([await setup.heads(), await recordedChoice(root, 'showcase', 'cart')], [['ab/cart/a', 'ab/cart/b', 'ab/menu/a', 'ab/menu/b', 'ab/side/a', 'ab/side/b'], stored])
+  const later = await setup.prune({ now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS + 60000 })
+  // The variant in use keeps its folder and branch, and its comparison keeps the record that names it.
+  assert.deepEqual(await setup.heads(), ['ab/menu/a', 'ab/menu/b', 'ab/side/a'], JSON.stringify(later))
+  assert.ok(later.pruned.includes('ab/cart/a') && later.pruned.includes('ab/cart/record'))
+  assert.deepEqual([existsSync(side.a.path), existsSync(file('side')), later.pruned.includes('ab/side/record')], [true, true, false])
+  assert.match(reasonOf(later, 'ab/side/a'), /실행이 진행 중/)
 })
 
 test('a removal run from a variant not chosen takes the other one and leaves that checkout', async (t) => {
