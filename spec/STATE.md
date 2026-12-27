@@ -25,14 +25,14 @@ gusta-registered: true
 | past-choices-gallery | open@261225 |
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
-| room-sketch-showcase-tabs | open@261227 |
+| room-sketch-showcase-tabs | ready@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 51 | 51 | - | 0 |
-| HYPER | 62 | 62 | - | 0 |
+| ARCH | 52 | 52 | - | 0 |
+| HYPER | 63 | 63 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -47,6 +47,11 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T577 | The server reads a room's sketches and showcases with what each option says | HYPER ARCH | - | todo |
+| T578 | The server reads a room's record for Live: branch previews, proposals, sessions and reports | HYPER | - | todo |
+| T579 | A conversation sketches a screen change before building it and proposes a showcase | ARCH | T577 | todo |
+| T580 | A room has the views Chat, Sketch, Showcase and Live, and exhibits one option at a time | HYPER | T577 | todo |
+| T581 | Live lists branch previews, proposals, sessions and reports, and the Progress view is removed | HYPER | T578 T580 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -60,6 +65,8 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T577 (room views Sketch and Showcase: T577 T578 first, then T579 T580, T581 last)
+- gusta-sketch room-sketch-showcase-tabs (whether a showcase starts by itself: waits for the owner's answer)
 - gusta-implement-task T572 (a named difficulty and a comparison's effort: T572 first, then T573)
 - gusta-implement-task T561 (Codex usage through `account/rateLimits/read`; independent of T560)
 - gusta-implement-task T559 (choice buttons after a line of the server; T560 is independent: the temporary folder of a rooms test under load)
