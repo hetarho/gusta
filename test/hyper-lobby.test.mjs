@@ -153,7 +153,7 @@ test('a posted frame reaches one engine with the hyper role on the root folder, 
   await post(send)
   assert.equal(opened.length, 1)
   const { targetRoot, env, provider, access, accepts, instructions } = opened[0]
-  assert.deepEqual(accepts, ['choices', 'passed', 'model'])
+  assert.deepEqual(accepts, ['choices', 'several', 'passed', 'model'])
   assert.deepEqual({ targetRoot, env, provider, access }, { targetRoot: root, env: { PATH: 'x', GUSTA_HYPER_CONVERSATION: conversations.last('lobby') }, provider: 'claude', access: 'bypass' })
   assert.deepEqual([opened[0].conversation, opened[0].keepId, opened[0].whole], [conversations.last('lobby'), true, true])
   assert.equal(instructions.trimEnd(), role)

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { emptyConversation, firstUnread, questionOpen, reduceConversation, type ChatFrame, type Message } from './reduce';
+import { answeredOptions, emptyConversation, firstUnread, questionOpen, reduceConversation, type ChatFrame, type Message } from './reduce';
 
 it('preserves display-only messages when saved history arrives before the final answer', () => {
   const messages = [{ who: 'user', text: 'Request' }, { who: 'assistant', text: 'Result' }];
@@ -300,4 +300,26 @@ it('keeps a question open after lines of the server, and closes it at a message 
   }
   const started = reduceConversation(told, { type: 'start', text: 'Yes' });
   expect(questionOpen(started.messages, 0)).toBe(false);
+});
+
+it('keeps the mark of a question that takes several, live and read again, and reads its options aloud (ARCH-23)', () => {
+  const options = ['Tea', 'Milk', 'Sugar'];
+  const asked = reduceConversation(emptyConversation, { type: 'answer', text: 'Which ones?', choices: options, several: true });
+  expect(asked.messages).toEqual([{ who: 'assistant', text: 'Which ones?', choices: options, several: true }]);
+  expect(asked.reply?.text).toBe('Which ones?\n\n- Tea\n- Milk\n- Sugar');
+  const reloaded = reduceConversation(emptyConversation, { type: 'history', messages: asked.messages });
+  expect(reloaded.messages).toEqual(asked.messages);
+  // Without options there is nothing to tick, and without the mark the question takes one.
+  expect(reduceConversation(emptyConversation, { type: 'answer', text: 'Done', several: true }).messages).toEqual([{ who: 'assistant', text: 'Done', choices: undefined }]);
+  expect(reduceConversation(emptyConversation, { type: 'answer', text: 'Which one?', choices: options }).messages[0].several).toBeUndefined();
+});
+
+it('tells which options an answer by buttons names, in the order of the question (ARCH-23)', () => {
+  const several = { who: 'assistant', text: '', choices: ['Tea', 'Milk', 'Sugar'], several: true };
+  const one = { ...several, several: undefined };
+  expect(answeredOptions(several, 'Sugar\nTea')).toEqual(['Tea', 'Sugar']);
+  expect(answeredOptions(several, 'Tea\nCoffee')).toEqual([]);
+  expect(answeredOptions(several, '')).toEqual([]);
+  expect(answeredOptions(one, 'Milk')).toEqual(['Milk']);
+  expect(answeredOptions(one, 'Tea\nMilk')).toEqual([]);
 });

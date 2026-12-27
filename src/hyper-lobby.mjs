@@ -291,7 +291,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       },
       // The administrator works with commands, and nobody can answer a permission prompt from the phone (HYPER-17).
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
-      conversation: talk.id, keepId: true, whole: true, lobby: true, paused, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed', 'model'] })
+      conversation: talk.id, keepId: true, whole: true, lobby: true, paused, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'several', 'passed', 'model'] })
     if (disposed) opened.dispose()
     talk.engine = opened
     const entries = kept.due(talk.id), images = kept.release(talk.id)
