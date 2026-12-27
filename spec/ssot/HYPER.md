@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r70 | One always-on server commands every project and administers itself from the owner's phone.
+> r71 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -102,7 +102,15 @@ gusta-first: [1, 2, 5]
   - Stopping it closes the web client and the previews. Project work already running continues and is shown again after the next start. ← a run must not die with its viewer
   - After a restart, rooms, the open conversations of the lobby and of each room →=HYPER-39, notices and previews are restored from files on the server and a paired device needs no new pairing.
   - A stop or a restart of the server ends every turn that a conversation of the lobby or a room is answering, together with the agent processes of those turns. Project work already running is not a turn and continues.
-  - A turn that a stop or a restart ended is shown as cut after the next start, with that reason. It is never shown as working. The owner's next message there is taken as usual.
+  - A turn that a stop or a restart ended goes on by itself after the next start. ← an update must cost the owner no round through the rooms
+    - For each turn that works the server keeps the owner's message it answers.
+    - The turn goes on in the same session of its tool, told that a restart cut it and which message it was answering. Work done before the cut is not done again. ← the same message sent as a new one repeats what was already done
+    - A turn cut before its session existed starts with the owner's message as it was sent.
+    - It begins after the start check of a move is over →=HYPER-20, before the messages that waited in its conversation →=ARCH-13.
+    - Until it begins it is shown as cut with that reason, never as working. When it begins the conversation says that the answer goes on after a restart.
+    - A turn goes on once. One that a stop or a restart ends again stays cut, and the owner's next message there is taken as usual. ← a turn that brings the server down must not start again and again
+    - A turn the owner stopped and a turn that failed do not go on.
+    - A turn whose rights request ended as interrupted →=HYPER-18 is told so and checks the outcome before it gives a request again.
 - HYPER-10 [o] Home is the room list: the lobby pinned first, then rooms that need an answer, working rooms, rooms with unread results and idle rooms.
   - A room's state is the most urgent one among its conversations: needs an answer, then stopped, then working, then idle. An unread result of any of them makes the room unread. A closed conversation →=HYPER-39 counts too.
   - Within each of these groups the room with the latest last chat stands first. Rooms without a chat stand last in their group.
@@ -224,7 +232,7 @@ gusta-first: [1, 2, 5]
   - A move that restarts the server, to another version or back from one, cuts no work. The owner goes on after it as if nothing had changed. ← an update must not be felt in the work
     - It waits while any conversation of the lobby or of a room is answering a message, and starts when no answer is open.
     - The command a turn ran to ask for the move ends before the move and says that prod moves when the open answers end.
-    - The wait has no limit and never cuts a turn by itself. While it waits, the lobby shows that a move waits and which conversations it waits for, with a button to move now. Only that button cuts the open turns →=HYPER-9. ← a turn that never ends must not hold a version back against the owner's will
+    - The wait has no limit and never cuts a turn by itself. While it waits, the lobby shows that a move waits and which conversations it waits for, with a button to move now. Only that button cuts the open turns, and they go on after the move →=HYPER-9. ← a turn that never ends must not hold a version back against the owner's will
     - With no answer open, the move starts at once.
     - A message that waits →=ARCH-13 when the move starts is delivered after it, with its photos, in the order sent.
     - From the start of the move until its start check is over no turn begins. A message sent meanwhile waits too and is delivered after the ones before it. ← a version that fails the check goes back with another restart
@@ -770,7 +778,7 @@ gusta-first: [1, 2, 5]
 - live from the room: owner asks in the room → coordinator asks(commit | changed commands) → publish card(publish | not now) → owner presses on a trusted device ⇒ live
 - live values: coordinator names values(name | what it is | needed or optional) → Live(waiting for a value, count of needed ones empty) → owner(values sheet → one value alone → value) → next publishing
 - live host name: owner(Live → host names → name inside the saved token's zone) → server(DNS record → certificate → route) → the product answers under it
-- restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(turns shown as cut | rooms, notices and previews restored)
+- restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(cut turns go on once in their sessions | cut again ⇒ shown as cut | rooms, notices and previews restored)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
 - new conversation: owner(plus after the tabs | header button of a room's other views) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session | in a room its workspace)
 - tabs: owner(changes the tab ⇒ others go on | closes it ⇒ among the past ones, work goes on) → server keeps the open tabs → every paired device
@@ -813,6 +821,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r71 261227 HYPER-9✎ HYPER-20✎ A turn that a stop or a restart ended shown as cut until the owner's next message → goes on once by itself in the same session after the next start.
 - r70 261227 HYPER-56+ HYPER-43✎ No screen for what the owner repeats → a card asks at the third conversation, and the menu lists the learned defaults and the candidates.
 - r69 261227 HYPER-38✎ The orchestrator always at the tool's own effort → at the effort set for coordinators, still without a control in the conversation.
 - r68 261227 HYPER-3✎ HYPER-4✎ HYPER-6✎ HYPER-29✎ HYPER-53✎ HYPER-54✎ Branch previews listed in Live and named to the owner as previews → a branch's working screen is a showcase of one option, and the owner is shown sketches and showcases only. Planning without a wireframe exhibited and counted as a Sketch topic → no topic. A topic closed by a recorded choice alone → settled as ARCH-38 says.
