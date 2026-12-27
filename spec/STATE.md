@@ -25,14 +25,13 @@ gusta-registered: true
 | past-choices-gallery | open@261225 |
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
-| kit-for-chosen-tool | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 51 | 51 | - | 0 |
-| HYPER | 61 | 61 | - | 0 |
+| HYPER | 62 | 62 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -49,6 +48,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | T572 | Refuse a named difficulty that the tool's own setting would drop | ARCH | - | todo |
 | T573 | Pin the effort of a comparison and show what each session was given | ARCH | T572 | todo |
+| T574 | The server installs GUSTA for the tool of a conversation on the owner's press | HYPER ARCH | - | todo |
+| T575 | A card installs GUSTA for the conversation's tool and sends the waiting message | HYPER | T574 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -75,3 +76,4 @@ gusta-registered: true
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
 - gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)
 - gusta-implement-task T562 (account reset and pace: after T561; T562 first, then T563 and T564, then T565 and T567, T566 last)
+- gusta-implement-task T574 (Install for the tool of a conversation: T574 first, then T575)
