@@ -596,17 +596,6 @@ gusta-kind: sessions
 - 261227 parked HYPER-48: T554 반영 뒤 소유자 확인: 휴대폰에서 환경 값 시트를 열어 줄을 누르면 그 값만 위 상자에 또렷이 보이고 나머지 줄이 흐려지는지, 빈 값 채우기로 차례로 넘어가는지, 긴 설명이 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261227 decided T555: T555에서 정한 것 둘. (1) 배포 요청 타입이 hyper/src/api/live.ts가 아니라 api/publish.ts에 있어 touches 밖인 그 파일과 mock/data.ts·data.spec.ts를 고쳤다 (alt: 요청 타입을 live.ts로 옮긴다). (2) 새 문구를 더하지 않고 시트의 liveValueNeededEmpty를 Live 줄과 배포 카드에 그대로 쓴다 (alt: 곳마다 다른 문구). 이유: 같은 사실을 같은 말로 한다
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T551 | kitcmt | gusta-session-start-kitcmt-c57e1c61 | ed7cc43d56c8 | 2026-12-27T06:39Z |
-| T552 | envkeys | gusta-session-start-envkeys-7b0dbb2d | 735227b929ad | 2026-12-27T06:48Z |
-| T553 | envkeys | gusta-session-start-envkeys-7b0dbb2d | a6d74e880c89 | 2026-12-27T06:52Z |
-| T556 | envkeys | gusta-session-start-envkeys-7b0dbb2d | 53f657b02b78 | 2026-12-27T06:53Z |
-| T554 | envkeys | gusta-session-start-envkeys-7b0dbb2d | 939888583a1e | 2026-12-27T06:58Z |
-| T555 | envkeys | gusta-session-start-envkeys-7b0dbb2d | 2f36f638 | 2026-12-27T07:02Z |
-| T557 | envkeys | gusta-session-start-envkeys-7b0dbb2d | c9fbe4b49bc8 | 2026-12-27T07:04Z |
-
 ## log
 - 261227 T557 done
 - 261227 T555 done
