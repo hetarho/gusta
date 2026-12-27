@@ -32,7 +32,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 57 | 57 | - | 0 |
+| ARCH | 58 | 58 | - | 0 |
 | HYPER | 69 | 69 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -48,6 +48,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T631 | A showcase the planning record settled is recorded and cleaned up by the save, the server's start and prune | ARCH HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -61,6 +62,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
 - gusta-implement-task T609 (the server's usage figures in a project's routing: T609 first, then T610)
 - gusta-implement-task T597 (release record: T597 first, then T598 T600 T601, then T599 T602)

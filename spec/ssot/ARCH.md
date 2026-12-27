@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r57 | Development and verification rules for the GUSTA kit.
+> r58 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -467,9 +467,13 @@ gusta-first: [1, 3, 5]
     - ending a comparison without a pick, or closing the planning as dropped, records it as dropped
   - A keep that cannot publish still records the choice where it runs. ← a topic that waits after the owner chose is asked about again
   - Where no choice is recorded, the planning record settles it: a kept wireframe, a kept variant, a later stage or a converted record means decided. ← a comparison made outside these steps must not wait for good
+    - The settling is acted on, not only shown: the save that moves the planning past the stage, the start of the hyper orchestrator's server and prune record the choice and remove what was not chosen. ← a coordinator skips a command, never the save
+    - A showcase whose planning record names a kept variant is recorded with that variant chosen. One that names none is recorded as dropped.
+    - A showcase dropped this way loses its worktrees and served screens at once and its branches only after the time a closed comparison is kept. ← the variant the owner chose in words may be among them
   - After the record, the wireframes not kept and the variants not chosen are removed, with their worktrees and branches. The kept wireframe, the chosen variant's branch and the choice record stay.
   - A settled sketch or showcase is listed as past by its title, its day and the option chosen, in words only.
 ## chg
+- r58 261227 ARCH-38✎ A topic the planning record settled left the views only → its choice is recorded and what was not chosen removed, at the save, the server's start and prune. Dropped this way, branches go after the time a closed comparison is kept.
 - r57 261227 ARCH-15✎ An effort only by a command's option, a task `run:` or the difficulty, and none for a coordinator → also set per role in `agents-efforts`, the coordinator included. An effort named on `vibe loop` reached its units only → its reviewers too, and a reviewer's effort can be named by itself.
 - r56 261227 ARCH-38+ A choice recorded by a command of its own, ideas of planning without a wireframe listed as options → recorded by the step that keeps or drops, the planning record settling what no step recorded, and no option without a wireframe.
 - r55 261227 ARCH-16✎ A figure the hyper orchestrator's server read stayed in the server's record → it reaches the record of every project the server hosts, where the later read of two figures stands.
