@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-acctpace
-> mode:autopilot | host:srv2304254 | from:2026-12-27T10:10:29.674Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-27T10:10:29.674Z | to:2026-12-27T10:58:14.087Z | push:-
 
 ## done
 - task T562: completed · claude/sonnet@high → claude[default] (1ae7ed32eb7c)
@@ -490,7 +490,6 @@ gusta-kind: report
 
 ## checks
 - shared integration: merged into main-next at b2d0a9b44ae0d040475d6f0d79ebd06bf2515093; no full check here: The work is on main-next. cu31af@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
-- time: 1m — gate 0m, CI 0m, host 1m
 - usage: Usage (complete, CLI adapter only): 0 sessions / 0/0 invocations; processed input unknown, output unknown, cache read unknown, cache creation unknown; cache read / processed input unknown; USD unknown. Models: unknown. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/1c186b1f-81c3-4dd9-a6ee-522ea3e24466/report.md>)
 - review T562 (unit 1): approved by codex
 - review T563 (unit 2): changes_requested by codex, 1 findings → T568
@@ -501,8 +500,10 @@ gusta-kind: report
 - review T566 (unit 7): approved by codex, 1 findings
 - review T567 (unit 8): changes_requested by codex, 1 findings → T571
 - review T571 (unit 9): approved by codex, 1 findings
+- time: 39m — implementation 33m/9 (model 30m, task checks 4m), gate 0m, CI 0m, host 6m; slowest T564 9m; input 14.5M tokens, cache read 95%
+- task checks: 14 runs, 4m
 
 ## next
-- loop stopped: scope-blocked
+- loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-acctpace-dfa6b58e at b2d0a9b44ae0d040475d6f0d79ebd06bf2515093
+- session branch on origin: gusta-session-start-acctpace-dfa6b58e at dab410e0001896044e325c0a18cf116a9f9ce681
