@@ -21,7 +21,7 @@ import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { publishSessionBranch, runRemote, workCopyRefusal } from './session-publish.mjs'
 import { PUSH_REPORT, recordPush } from './hyper-workspaces.mjs'
 import { mergeSession, openIntegrationBranch, outsideIntegration, unfinishedWork } from './integration-branch.mjs'
-import { openClosing, takeLanding, landedCommits, closingEnd, closingMs, handEntry, enterWaiting, dropEntered } from './integration-closing.mjs'
+import { openClosing, takeLanding, landedCommits, closingEnd, closingMs, handEntry, enterWaiting, enterHere, dropEntered } from './integration-closing.mjs'
 import { mergeCheckout } from './git-merge.mjs'
 import { commitTree } from './commit-tree.mjs'
 import { heldSecrets, leakedCommits } from './secret-guard.mjs'
@@ -867,8 +867,9 @@ export async function vibeIntegration(options = {}, injected = {}) {
     return { schemaVersion: 1, ...saved, ...(saved.ok && saved.value.gate.phase === 'failed' ? { nextAction: failedNext(saved.value.gate) } : {}) }
   }
   // The text of one waiting release entry, handed before finish (ARCH-37). Without --task: what the candidate holds.
+  if (options.step === 'note' && options.enter) return { schemaVersion: 1, ...await enterHere(context, store, injected.store) }
   if (options.step === 'note') return { schemaVersion: 1, ...await handEntry(context, store, { task: options.task, text: options.text, commit: options.commit }, injected.store) }
   if (options.step === 'merge') return mergeIntegration(options, injected)
   if (options.step === 'finish' || options.step === 'repair') return finalizeIntegration({ ...options, ...(options.now ? { closeNow: true } : {}), ...(options.step === 'repair' ? { repair: true } : {}) }, injected)
-  throw new SkillPackageError('vibe integration status|pending|ready|merge|finish|close --tag <tag>, note --task <T###>|--commit <sha> --text <line>, withdraw --participant <id>, repair|abandon|approve --token <token>, propose --tag <tag> --file <JSON>, 또는 accept --file <JSON>')
+  throw new SkillPackageError('vibe integration status|pending|ready|merge|finish|close --tag <tag>, note --task <T###>|--commit <sha> --text <line>, note --enter, withdraw --participant <id>, repair|abandon|approve --token <token>, propose --tag <tag> --file <JSON>, 또는 accept --file <JSON>')
 }

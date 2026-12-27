@@ -31,11 +31,13 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 저장소 기준 상대 경로나 설치된 명령으로. 대상 스크립트·패키지가 없으면 환경 실패
   vibe integration merge --tag <tag>           끝낸 작업을 통합 브랜치(SETTINGS integration)에 합친다. 통합 브랜치와 land를 먼저 받고 spec lint만 돌린 뒤
                                                 강제 없이 push. 결과의 merged는 합친 커밋, took은 받은 것. 충돌하면 파일을 알리고 아무것도 합치지 않는다
-  vibe integration note [--task <T###> --text '<한 줄>' | --commit <sha> [--text '<한 줄>']]
+  vibe integration note [--task <T###> --text '<한 줄>' | --commit <sha> [--text '<한 줄>'] | --enter]
                                                 릴리스 기록(spec/RELEASES.md)의 대기 항목 글을 넘긴다. 파일은 반영 때 CLI가 쓴다. 후보에 없는 끝난 태스크는 거절,
                                                 글을 받지 못한 태스크는 제목으로 들어간다. 인자 없이 부르면 후보의 끝난 태스크와 넘겨받은 글을 보여 준다
                                                 --commit: 태스크 없이 반영되는 코드(디자인 마감, 고른 Yammy 후보)의 커밋. 그 커밋이 반영될 때 태스크 없는
                                                 항목 하나가 들어가고, 글이 없으면 커밋 제목이 들어간다
+                                                --enter: 마감을 거치지 않고 PR로 반영되는 브랜치에서, land에 없는 끝난 태스크와 --commit으로 넘긴 커밋의
+                                                대기 항목을 이 브랜치의 커밋 하나로 넣는다. 결과의 head가 PR head여야 하고 entered가 들어간 항목이다
   vibe integration close --tag <tag> [--reason <text>]
                                                 이 checkout 세션의 참여 닫기(vibe beat --end가 함께 한다): 변경 없으면 withdrawn, 있으면 paused
   vibe integration withdraw --participant <id> [--reason <text>]
@@ -248,7 +250,7 @@ const allowed = {
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
   sketch: ['port', 'ttl-ms', 'remote'],
 }
-const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'now'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {
   yammy: async options => {

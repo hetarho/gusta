@@ -180,6 +180,7 @@ export async function yammyCatalog(context, tag, published) {
 
 // Reconstruct only the selected changes on today's landing tip. A conflict leaves
 // no checked-out merge and no partial selection. No draft ancestry enters land.
+// picked: the commit each selected candidate became, in order — each takes its own waiting release entry.
 async function pick(context, options, choices) {
   const { root, runtime, branches } = context
   const commits = options.commit ?? []
@@ -192,7 +193,7 @@ async function pick(context, options, choices) {
   })
   const base = await baseline(context)
   let head = base
-  const checks = [], commands = new Set()
+  const checks = [], commands = new Set(), picked = []
   for (const item of selected) {
     const parents = (await git(root, ['show', '-s', '--format=%P', item.commit])).trim()
     if (parents !== item.head || await git(root, ['diff', '--name-only', item.head, item.commit])) fail('검토된 후보와 저장본이 일치하지 않습니다.', [item.branch])
@@ -205,12 +206,13 @@ async function pick(context, options, choices) {
     if (!tree) fail('선택한 변경이 충돌합니다. 다른 후보를 자동으로 포함하지 않습니다.', [item.branch, ...duplicates])
     if (tree === (await git(root, ['rev-parse', `${head}^{tree}`])).trim()) fail('이미 반영된 후보입니다.', [item.branch])
     head = (await git(root, ['commit-tree', tree, '-p', head, '-m', `yammy: ${item.title}`, '-m', `Selected: ${item.branch} ${item.commit}`])).trim()
+    picked.push({ candidate: item.commit, commit: head, title: item.title })
   }
   const agentChecks = validateAgentAcceptance(checks)
   const tag = randomUUID().slice(0, 8)
   const workspace = await prepareSessionWorkspace({ targetRoot: root, kind: 'start', tag, base: head, fromHead: true })
   // Inspect the selected diff before executing anything supplied by the candidate.
-  return receipt({ tag, base, head, branch: workspace.branch, targetRoot: workspace.root, selected: commits, land: branches.land,
+  return receipt({ tag, base, head, branch: workspace.branch, targetRoot: workspace.root, selected: commits, picked, land: branches.land,
     agentChecks, verificationCommands: [...commands], deploy: branches.deploy, via: branches.via, push: branches.push, landed: null, deployed: null })
 }
 

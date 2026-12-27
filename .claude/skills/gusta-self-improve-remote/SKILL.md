@@ -48,6 +48,8 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../g
 ## 5. 독립 검토·PR
 구현 전에 검토자와 발행 경로를 확인하고, 제출할 때 [검토·발행 절차](references/review.md)를 읽는다. **모든 자율 개선은 작성자와 다른 새 세션의 검토가 필요하다**(같은 LLM의 별도 세션도 된다). 검토자·권한이 없으면 검토 패킷을 남기고 review pending으로 끝낸다.
 
+독립 검토에 제출하기 전에 개선 브랜치에서 끝난 태스크마다 `vibe integration note --task T### --text '<한 줄>'`로 릴리스 기록의 글을 넘기고 `vibe integration note --enter`로 대기 항목을 커밋한다. 글은 cfg.lang 한 줄이고, 제품을 쓰는 사람에게 무엇이 달라졌는지 쓴다. PR head가 응답의 `head`를 포함하고 `entered`가 그 태스크를 모두 담았는지 확인한다.
+
 개선 브랜치 push·PR은 사전 위임 범위에서 한다. PR 대상(base)은 SETTINGS land이고, land가 미정이면 PR 없이 parked에 남긴다. `vibe push`나 plan 브랜치로 land에 직행하지 않는다. 기본 종료점은 독립 검토와 필수 관문을 통과한 PR이다 — merge는 별도의 명시적 사전 위임이 있을 때만 한다.
 
 ## 6. 피드백·종료

@@ -254,6 +254,22 @@ test('a selected Yammy candidate lands one waiting release entry without a task:
   assert.match(await waiting(again.landed), /^- - 목록이 빨라졌다\n(.*\n)*- - yammy: again\.txt$/m)
 })
 
+test('two selected Yammy candidates land one waiting release entry each, by the commit each became', async (t) => {
+  const { root, run, review, finish } = await besideAnother(t)
+  const one = await run('save', { file: await review(await run('open'), 'one.txt') })
+  const two = await run('save', { file: await review(await run('next'), 'two.txt') })
+  const picked = await run('pick', { commit: [one.saved, two.saved] })
+  assert.deepEqual(picked.picked.map(({ candidate }) => candidate), [one.saved, two.saved])
+  assert.deepEqual([await git(picked.targetRoot, 'rev-parse', picked.head + '^'), picked.picked[1].commit], [picked.picked[0].commit, picked.head])
+  await vibeIntegration({ step: 'note', targetRoot: picked.targetRoot, commit: picked.picked[0].commit, text: '첫 후보의 글' })
+  const noted = await vibeIntegration({ step: 'note', targetRoot: picked.targetRoot, commit: picked.picked[1].commit })
+  assert.deepEqual(noted.value.code.map(({ commit }) => commit), picked.picked.map(({ commit }) => commit))
+  const landed = await finish(picked, { closeNow: true })
+  assert.ok(landed.ok && landed.verified, JSON.stringify(landed))
+  const waiting = (await git(root, 'show', landed.landed + ':spec/RELEASES.md')).split('## waiting\n')[1]
+  assert.deepEqual(waiting.split('\n').filter((line) => line.startsWith('- - ')), ['- - 첫 후보의 글', '- - yammy: two.txt'])
+})
+
 test('a Yammy group stays isolated through worker, review and finish and keeps the final checks for selection', async (t) => {
   const { laneFixture, laneAdapter } = await import('./helpers/work-fixture.mjs')
   const { startWork, configureWork } = await import('../src/work-groups.mjs')

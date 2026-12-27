@@ -349,6 +349,16 @@ export async function handEntry(context, store, { task, text, commit } = {}, inj
   })
 }
 
+// The one writer of the release record: a commit on parent that replaces spec/RELEASES.md alone.
+async function recordCommit(root, git, input, parent, text, tasks, code) {
+  const write = async (args, data) => (await input(root, args, data)).toString().trim()
+  const entries = async (tree) => (await git(root, ['ls-tree', '-z', tree])).split('\0').filter(Boolean)
+  const replaced = async (tree, name, line) => write(['mktree', '-z'], [...(await entries(tree)).filter((entry) => entry.split('\t')[1] !== name), line].map((entry) => `${entry}\0`).join(''))
+  const blob = await write(['hash-object', '-w', '--stdin'], text)
+  const spec = await replaced(`${parent}:spec`, 'RELEASES.md', `100644 blob ${blob}\tRELEASES.md`)
+  return commitTree(root, await replaced(`${parent}^{tree}`, 'spec', `040000 tree ${spec}\tspec`), [parent], `Enter the waiting release entries of ${[...tasks.map(({ id }) => id), ...(code.length ? ['code without a task'] : [])].join(', ')}`)
+}
+
 // What lands for a verified gate: { head, tasks }. head is the candidate with one waiting entry per
 // finished task entered in spec/RELEASES.md, a commit that changes that file alone, so it lands by the
 // rule of a planning commit (ARCH-26) and the candidate stays the checked one. The gate keeps it
@@ -378,12 +388,7 @@ export async function enterWaiting(context, store, gate, injected = {}) {
     const tasks = (await tasksBeyond(root, git, candidate, [gate.base, gate.upstream])).filter(({ id }) => !known.has(id))
     if (!tasks.length && !code.length) return { head: candidate, tasks: [] }
     const text = formatReleases(addWaiting(doc, [...tasks.map(({ id, title }) => ({ task: id, text: notes[id] ?? title })), ...code.map((entry) => ({ text: entry.text }))]))
-    const write = async (args, data) => (await input(root, args, data)).toString().trim()
-    const entries = async (tree) => (await git(root, ['ls-tree', '-z', tree])).split('\0').filter(Boolean)
-    const replaced = async (tree, name, line) => write(['mktree', '-z'], [...(await entries(tree)).filter((entry) => entry.split('\t')[1] !== name), line].map((entry) => `${entry}\0`).join(''))
-    const blob = await write(['hash-object', '-w', '--stdin'], text)
-    const spec = await replaced(`${candidate}:spec`, 'RELEASES.md', `100644 blob ${blob}\tRELEASES.md`)
-    const head = await commitTree(root, await replaced(`${candidate}^{tree}`, 'spec', `040000 tree ${spec}\tspec`), [candidate], `Enter the waiting release entries of ${[...tasks.map(({ id }) => id), ...(code.length ? ['code without a task'] : [])].join(', ')}`)
+    const head = await recordCommit(root, git, input, candidate, text, tasks, code)
     const saved = await store.transaction((state) => {
       const owned = state.gate
       if (owned?.token !== gate.token || owned.candidate !== candidate) return wait('integration-owner-changed')
@@ -392,6 +397,41 @@ export async function enterWaiting(context, store, gate, injected = {}) {
     })
     return saved.ok ? { head, tasks: [...tasks.map(({ id }) => id), ...code.map(() => '-')] } : { error: saved.reason }
   } catch (error) { return { error: String(error?.stderr || error?.message || error).trim().slice(-400) } }
+}
+// The waiting entries of a branch that lands by a pull request no closing opens (ARCH-37): its head
+// has to hold them before the request is opened. Enters, on this checkout's branch, one entry per
+// finished task and per named commit HEAD holds and land does not, with the texts handed so far, and
+// moves the branch to that commit. A task entered already is written again only where a text handed
+// since differs. The texts entered are used up. The result names what the new head's record holds.
+export async function enterHere(context, store, injected = {}) {
+  const { root, branches, branch } = context, git = injected.git ?? runGit, input = injected.gitInput ?? runInput
+  if (!branches.land) throw new SkillPackageError('Set land in SETTINGS first: waiting release entries are those of what land lacks.')
+  if (!branch || [branches.land, branches.integration, branches.deploy].includes(branch)) throw new SkillPackageError(`vibe integration note --enter writes on the branch of a pull request, not on ${branch || 'a detached HEAD'}: the closing enters the entries of what lands there.`)
+  if ((await git(root, ['status', '--porcelain', '--', RELEASES_FILE])).trim()) throw new SkillPackageError(`${RELEASES_FILE} has uncommitted changes. The CLI writes that file: restore it, then run the command again.`)
+  const seen = await store.read()
+  if (!seen.ok) return seen
+  const { base, upstream } = await store.landBase(branches.land)
+  const parent = (await git(root, ['rev-parse', 'HEAD'])).trim(), notes = seen.state?.releaseNotes ?? {}
+  const doc = parseReleases(await git(root, ['show', `${parent}:${RELEASES_FILE}`], [128]))
+  if (doc.errors.length) throw new SkillPackageError(`${RELEASES_FILE}: ${doc.errors[0]}`)
+  const waiting = new Map(doc.waiting.filter(({ task }) => task).map(({ task, text }) => [task, text]))
+  const released = new Set(doc.releases.flatMap(({ entries }) => entries).map(({ task }) => task))
+  const tasks = (await tasksBeyond(root, git, parent, [base, upstream])).filter(({ id }) => !released.has(id) && (waiting.has(id) ? notes[id] && notes[id] !== waiting.get(id) : true))
+  // A named commit whose text waits already was entered by an earlier call that could not use its note up.
+  const code = (await codeBeyond(root, git, seen.state?.codeNotes, parent, [base, upstream])).filter(({ text }) => !doc.waiting.some((entry) => !entry.task && entry.text === text))
+  const entries = [...tasks.map(({ id, title }) => ({ task: id, text: notes[id] ?? title })), ...code.map(({ text }) => ({ task: null, text }))]
+  if (!entries.length) return { ok: true, value: { head: parent, branch, entered: [], waiting: doc.waiting } }
+  const head = await recordCommit(root, git, input, parent, formatReleases(addWaiting(doc, entries)), tasks, code)
+  await git(root, ['merge', '--quiet', '--ff-only', head])
+  const held = parseReleases(await git(root, ['show', `HEAD:${RELEASES_FILE}`])).waiting
+  const missing = entries.filter((entry) => !held.some(({ task, text }) => task === entry.task && text === oneLine(entry.text)))
+  if ((await git(root, ['rev-parse', 'HEAD'])).trim() !== head || missing.length) throw new SkillPackageError(`The release record of ${branch} does not hold the entries just written. Nothing counts as entered: inspect ${RELEASES_FILE} at HEAD.`, missing.map(({ task, text }) => `${task ?? '-'} ${text}`))
+  const used = await store.transaction((state) => {
+    for (const { id } of tasks) delete state.releaseNotes?.[id]
+    for (const { commit } of code) delete state.codeNotes?.[commit]
+    return {}
+  })
+  return { ok: true, value: { head, branch, entered: entries, waiting: held, ...(used.ok ? {} : { notesKept: used.reason }) } }
 }
 // The handed texts of the tasks and the named commits a landed commit holds are used up.
 export async function dropEntered(context, store, landed, injected = {}) {

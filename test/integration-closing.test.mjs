@@ -563,3 +563,30 @@ test('a design-mode closing lands one waiting entry without a task: the handed t
   assert.equal(second.ok, true, JSON.stringify(second))
   assert.match(await releases(a, second.landed), /## waiting\n- - 첫 화면이 넓어졌다\n- - edit footer\.txt$/)
 })
+
+test('a branch that lands by a pull request no closing opens gets its waiting entries in its own head before the request', async (t) => {
+  const { enterHere } = await import('../src/integration-closing.mjs')
+  const { a, land } = await project(t), one = await session(a, 'improve')
+  await archiveTask(a, 'T001'); await archiveTask(a, 'T002')
+  const code = await commit(a, 'fast.txt')
+  await handEntry(one.context, one.store, { task: 'T001', text: '목록이 빨라졌다' })
+  await handEntry(one.context, one.store, { commit: code, text: '검사가 줄었다' })
+  const before = await git(a, 'rev-parse', 'HEAD')
+  const entered = await enterHere(one.context, one.store)
+  assert.equal(entered.ok, true, JSON.stringify(entered))
+  // The head of the pull request is the branch's own tip, one commit that changes the record alone.
+  assert.deepEqual([await git(a, 'rev-parse', 'HEAD'), await git(a, 'rev-parse', 'HEAD^'), await git(a, 'diff', '--name-only', before, 'HEAD'), await git(a, 'status', '--porcelain')], [entered.value.head, before, 'spec/RELEASES.md', ''])
+  assert.match(await releases(a, entered.value.head), /## waiting\n- T001 목록이 빨라졌다\n- T002 .+\n- - 검사가 줄었다$/)
+  assert.deepEqual(entered.value.entered.map(({ task }) => task), ['T001', 'T002', null])
+  const state = (await one.store.read()).state
+  assert.deepEqual([state.releaseNotes, state.codeNotes], [{}, {}])
+  // A repeated call enters nothing; a text handed since replaces its entry in place.
+  assert.deepEqual([(await enterHere(one.context, one.store)).value.entered, await git(a, 'rev-parse', 'HEAD')], [[], entered.value.head])
+  await handEntry(one.context, one.store, { task: 'T002', text: '고쳐 쓴 글' })
+  const again = await enterHere(one.context, one.store)
+  assert.match(await releases(a, again.value.head), /## waiting\n- T001 목록이 빨라졌다\n- T002 고쳐 쓴 글\n- - 검사가 줄었다$/)
+  // Land takes its entries from the closing, never from this command.
+  await git(a, 'switch', '-q', 'main')
+  await assert.rejects(async () => enterHere(await vibeSession({ targetRoot: a }), one.store), /not on main/)
+  assert.equal(await git(a, 'rev-parse', 'main'), land)
+})
