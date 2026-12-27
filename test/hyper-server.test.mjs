@@ -119,6 +119,15 @@ test('handlers get decoded input, and their refusals and failures answer as the 
   assert.equal((await call('POST', '/api/rooms/%zz/frame', { headers, body: {} })).status, 400)
 })
 
+test('the server starts the accounts\' daily usage read where its caller asks for it, and does not wait for it', async t => {
+  const started = []
+  const accounts = name => ({ create: () => ({ readDaily: () => { started.push(name); return new Promise(() => {}) } }) })
+  await start(t, { services: { accounts: accounts('asked') }, deps: { dailyUsageRead: true } })
+  await start(t, { services: { accounts: accounts('silent') } })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(started, ['asked'])
+})
+
 test('a service is created with the prod instance', async t => {
   let instance
   await start(t, { services: { owner: { create: context => { instance = context.instance; return {} } } } })

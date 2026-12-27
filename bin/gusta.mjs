@@ -41,8 +41,9 @@ A kit for product engineers who curate: AI makes the options, you choose.
   gusta agents policy [--set <정책> [--tools <목록>] [--switch <n|->] [--exclude-account <tool>/<label>]] [--global | --target <path>] [--json]
                                  agents 정책과 저장된 해석을 표시하거나 함께 저장. 도구 목록이 아닌 문장은 --tools 필요,
                                  --switch를 빼면 사용량 전환 없음
-  gusta agents accounts list | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label>
+  gusta agents accounts list | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label> | refresh [--json]
                                  도구별 계정 목록·추가·로그인(label 생략 시 default)·등록 해제(프로필 폴더는 남김).
+                                 refresh는 로그인된 모든 계정의 사용량과 리셋 시각을 다시 읽는다.
                                  gusta accounts도 같고, 인자가 없으면 목록
   gusta lint [--target <path>] [--hints]
   gusta outdated [--target <path>]   설치 버전(lock)·실행 버전·npm 최신 버전 (JSON)
@@ -93,8 +94,9 @@ Plan with /gusta, compare improvements with /gusta-yammy. In Codex use $gusta an
   gusta agents [--json]                   Check installed tools and available models
   gusta agents policy [--set <text> [--tools <list>] [--switch <n|->] [--exclude-account <tool>/<label>]] [--global] [--json]
                                           Show the agents policy or save it with its interpretation
-  gusta agents accounts list | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label>
+  gusta agents accounts list | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label> | refresh [--json]
                                           List, add, sign in (default label: default) or unregister tool accounts.
+                                          refresh reads every signed-in account's usage and reset time.
                                           gusta accounts is the same and lists without arguments
   gusta board [--json]                    Show tasks and dependencies
   gusta work --help                       Delegate tasks, review and integrate changes
@@ -322,7 +324,7 @@ async function main() {
   }
 
   if (command === 'agents') {
-    const { agentCatalog, projectSignInLine, SIGNED_OUT_FOR_PROJECTS } = await import('../src/agent-catalog.mjs')
+    const { accountLines, agentCatalog, projectSignInLine, SIGNED_OUT_FOR_PROJECTS } = await import('../src/agent-catalog.mjs')
     const result = { ...await agentCatalog(options), coordinators: COORDINATORS }
     if (options.json) printJSON(result)
     else {
@@ -333,6 +335,7 @@ async function main() {
         if (tool.status === SIGNED_OUT_FOR_PROJECTS) { process.stdout.write(`${projectSignInLine(tool.tool, t)}\n`); continue }
         const login = tool.loggedIn === null ? '확인 불가' : tool.loggedIn ? '됨' : '안 됨'
         process.stdout.write(`${tool.tool}\t${tool.installed ? tool.version ?? '?' : '설치 안 됨'}\t로그인 ${login}\t모델 ${tool.models.filter((model) => !model.superseded).length}개\t${tool.allowed ? '허용' : '-'}\t사용량 ${tool.usage ? `${tool.usage.percent}%` : '모름'}${tool.error ? `\t${tool.error}` : ''}\n`)
+        for (const line of accountLines(tool)) process.stdout.write(`${line}\n`)
       }
       process.stdout.write(`조합 ${result.options.length}개 (허용 ${result.options.filter((option) => option.allowed).length}) — 전체는 --json\n`)
       const FIT = { speed: '속도', balance: '균형', capability: '성능' }

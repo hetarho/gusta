@@ -28,15 +28,19 @@ export type Account = {
   usage: number | null;
   /** When the figure was reported (ISO). Comes with a figure. */
   usageAt?: string;
+  /** When the window of the figure resets (ISO). Absent when the tool names no reset. */
+  usageResetAt?: string;
   /** Why there is no figure. Absent from a server that does not say. */
   usageReason?: UsageReason;
+  /** In the answer of a refresh: this account's read failed and the figure is the earlier one. */
+  usageReadFailed?: true;
 };
 export type AccountRef = Pick<Account, 'tool' | 'label'>;
 
 export function readAccounts(data: unknown): Account[] | undefined {
   if (!Array.isArray(data)) return undefined;
   return data.flatMap((item) => {
-    const { tool, label, identifier, loggedIn, sides, usage, usageAt, usageReason } = (item ?? {}) as Record<string, unknown>;
+    const { tool, label, identifier, loggedIn, sides, usage, usageAt, usageResetAt, usageReason, usageReadFailed } = (item ?? {}) as Record<string, unknown>;
     if (typeof tool !== 'string' || typeof label !== 'string') return [];
     return [{
       tool, label, ...(identifier === undefined ? {} : { identifier: typeof identifier === 'string' && identifier ? identifier : null }),
@@ -44,7 +48,9 @@ export function readAccounts(data: unknown): Account[] | undefined {
       ...(sides === undefined ? {} : { sides: readSides(sides) }),
       usage: typeof usage === 'number' && Number.isFinite(usage) ? usage : null,
       ...(typeof usageAt === 'string' ? { usageAt } : {}),
+      ...(typeof usageResetAt === 'string' ? { usageResetAt } : {}),
       ...(usageReasons.includes(usageReason as UsageReason) ? { usageReason: usageReason as UsageReason } : {}),
+      ...(usageReadFailed === true ? { usageReadFailed } : {}),
     }];
   });
 }
@@ -76,6 +82,8 @@ export type AccountActions = {
   /** The line is posted and nothing else: it is never kept. */
   sendSignInLine(id: string, text: string): Promise<Answer>;
   cancelSignIn(id: string): Promise<Answer>;
+  /** One read of every account (`POST /api/accounts/refresh`). The answer is the new list, which the view then shows. */
+  refresh(): Promise<Answer<Account[]>>;
 };
 
 const names: Record<string, string> = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };

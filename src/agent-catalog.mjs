@@ -4,7 +4,7 @@ import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
 import { formatRoute, parseRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
-import { accountKey, limitsRuntime, readLimits, reportedUsage, usageShare, usageStatement } from './provider-limits.mjs'
+import { accountKey, accountPace, limitsRuntime, readLimits, reportedUsage, resetLabel, usageShare, usageStatement } from './provider-limits.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { runProbe } from './probe-run.mjs'
 
@@ -237,6 +237,18 @@ export async function accountSignIn(tool, account, options) {
 // The app-server response with this id, from the complete lines of its output.
 const reply = (output, id) => output.split('\n').slice(0, -1).map(line => { try { return JSON.parse(line) } catch { return null } }).find(row => row?.id === id)
 
+// What `codex app-server` reads before a request, and that request as its input lines.
+const appServerInput = (id, method, params) => [
+  { jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'gusta', version: '1' }, capabilities: {} } },
+  { jsonrpc: '2.0', method: 'initialized' },
+  { jsonrpc: '2.0', id, method, params },
+].map(JSON.stringify).join('\n') + '\n'
+// One request to `codex app-server` under the account: the process result and the reply row (undefined = none).
+async function appServerRequest(call, method, params, extra) {
+  const result = await call('codex', ['app-server'], { input: appServerInput(2, method, params), until: output => Boolean(reply(output, 2)), ...extra })
+  return { result, row: reply(result.stdout ?? '', 2) }
+}
+
 export async function accountIdentity(tool, account, options) {
   try {
     const call = accountRunner(tool, account, options)
@@ -247,13 +259,9 @@ export async function accountIdentity(tool, account, options) {
       const data = JSON.parse(result.stdout)
       value = data.loggedIn === true ? data.email : null
     } else if (tool === 'codex') {
-      const input = [
-        { jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'gusta', version: '1' }, capabilities: {} } },
-        { jsonrpc: '2.0', method: 'initialized' },
-        { jsonrpc: '2.0', id: 2, method: 'account/read', params: { refreshToken: false } },
-      ].map(JSON.stringify).join('\n') + '\n'
-      result = await call('codex', ['app-server'], { input, until: output => Boolean(reply(output, 2)) })
-      value = reply(result.stdout, 2)?.result?.account?.email
+      const answer = await appServerRequest(call, 'account/read', { refreshToken: false })
+      result = answer.result
+      value = answer.row?.result?.account?.email
     } else if (tool === 'agy') {
       result = await call('agy', ['login', '--status'])
       value = result.stdout.match(/Signed in as (.+?) \(/)?.[1]
@@ -267,17 +275,30 @@ const USAGE_COMMANDS = {
   claude: ['-p', '/usage', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--setting-sources', '', '--strict-mcp-config'],
 }
 const USAGE_TIMEOUT_MS = 5000
+// How an account's usage windows are read without a model call, by tool: the answer rows reportedUsage is given.
+const USAGE_READERS = {
+  async claude(call) {
+    const { code, stdout } = await call('claude', USAGE_COMMANDS.claude, { timeout: USAGE_TIMEOUT_MS })
+    return code === 0 ? stdout.split('\n').filter(Boolean).map(line => JSON.parse(line)) : []
+  },
+  // `account/rateLimits/read` without the reset-credit lookup. Only the reply row is kept.
+  async codex(call) {
+    const { result, row } = await appServerRequest(call, 'account/rateLimits/read', { excludeResetCreditDetails: true }, { timeout: USAGE_TIMEOUT_MS })
+    return result.code === 0 && row ? [row] : []
+  },
+}
 
-// The figure that command reports for one account, as reportedUsage gives it. null = no such command or no figure.
+// Whether the tool has such a command.
+export const asksUsage = (tool) => Object.hasOwn(USAGE_READERS, tool)
+
+// The figure the tool reports for one account, as reportedUsage gives it. null = no such reading or no figure.
 // The tool can answer from its own cache, so a figure does not show that the sign-in still works.
 export async function accountUsageReport(tool, account, options) {
-  if (!Object.hasOwn(USAGE_COMMANDS, tool)) return null
+  if (!asksUsage(tool)) return null
   try {
     const call = accountRunner(tool, account, options)
     if (call.refused) return null
-    const { code, stdout } = await call(tool, USAGE_COMMANDS[tool], { timeout: USAGE_TIMEOUT_MS })
-    if (code !== 0) return null
-    return stdout.split('\n').filter(Boolean).map(line => reportedUsage(tool, JSON.parse(line))).findLast(Boolean) ?? null
+    return (await USAGE_READERS[tool](call)).map(row => reportedUsage(tool, row)).findLast(Boolean) ?? null
   } catch { return null }
 }
 
@@ -321,6 +342,16 @@ export const projectSignInLine = (tool, t) => `${tool}\t${t(
   'not signed in for project sessions: the owner signs in to it for rooms from the accounts view',
   '프로젝트 세션용 로그인이 없습니다. 소유자가 계정 화면에서 방용 로그인을 하면 쓸 수 있습니다')}`
 
+// What `gusta agents` prints under a tool for each of its accounts: sign-in, usage and the time it resets, or why
+// there is no figure.
+const NO_FIGURE = { 'no-report-yet': '로그인 뒤 보고 없음', 'tool-reports-none': '도구가 수치를 주지 않음' }
+export const accountLines = (tool, now = Date.now()) => (tool.accounts ?? []).map((account) => {
+  const login = account.loggedIn === null ? '확인 불가' : account.loggedIn ? '됨' : '안 됨'
+  const usage = account.usage === null || account.usage === undefined ? `사용량 모름 (${NO_FIGURE[account.usageReason] ?? '-'})`
+    : `사용량 ${account.usage}%\t리셋 ${account.usageResetAt ? resetLabel(account.usageResetAt, now) : '모름'}`
+  return `  ${tool.tool}/${account.label}\t로그인 ${login}\t${usage}`
+})
+
 // The catalog from probe results. Options are offered models × known efforts, one per tool·tier·effort
 // (a known model first, then the tool's own picker priority), cheapest first.
 export function buildCatalog(probes, agents = null, { limits = null, now = Date.now() } = {}) {
@@ -333,7 +364,11 @@ export function buildCatalog(probes, agents = null, { limits = null, now = Date.
   const reason = (tool) => { const { usageReason } = usageStatement(limits, tool, { now }); return usageReason ? { usageReason } : {} }
   // An account's `usage` is a plain percentage for readers. Routing takes its shares from the limits record, since a
   // caller can hold this catalog past a reset.
-  const accountRows = (tool, rows) => rows.map((row) => ({ ...row, ...usageStatement(limits, tool, { account: row.label, now }) }))
+  // `pace` (absent = none) is what routing orders a tool's accounts by when its caller hands in no fresher one.
+  const accountRows = (tool, rows) => rows.map((row) => {
+    const pace = accountPace(limits, tool, row.label, now)?.pace
+    return { ...row, usageResetAt: null, ...usageStatement(limits, tool, { account: row.label, now }), ...(Number.isFinite(pace) ? { pace } : {}) }
+  })
   const tools = AGENT_TOOLS.map((tool) => {
     const probe = probes[tool] ?? { installed: false }
     const models = (probe.models ?? []).map((entry) => ({ ...entry, ...familyTier(tool, entry.model) }))

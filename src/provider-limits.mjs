@@ -104,28 +104,44 @@ const familyIn = (tool, word) => word && Object.hasOwn(TIERS[tool] ?? {}, word.t
 const CLAUDE_WINDOWS = { seven_day_opus: 'opus', seven_day_sonnet: 'sonnet', seven_day_overage_included: null }
 // The whole-tool rows of Claude's /usage report. Its other kinds belong to one model.
 const CLAUDE_USAGE_KINDS = ['session', 'weekly_all']
-// The windows an event reports, as [percent, reset], by tool. A tool that is missing here reports no figure
-// GUSTA can read. The sources: docs/design-notes.md "Usage source exploration".
+// How long each whole-tool window of Claude lasts, by its name in either source.
+const CLAUDE_SESSION_MS = 5 * 3600_000, CLAUDE_WEEK_MS = 7 * 86_400_000
+const CLAUDE_SPANS = { five_hour: CLAUDE_SESSION_MS, session: CLAUDE_SESSION_MS, seven_day: CLAUDE_WEEK_MS, weekly_all: CLAUDE_WEEK_MS }
+const claudeSpan = (name) => Object.hasOwn(CLAUDE_SPANS, name) ? CLAUDE_SPANS[name] : null
+// The windows an event reports, as [percent, reset, spanMs], by tool. A span that is unknown is null. A tool that
+// is missing here reports no whole-tool figure GUSTA can read: agy answers `agy usage` with the windows of each group
+// of models only, and a group's share is not the tool's. The sources: docs/design-notes.md "Usage source exploration".
 const USAGE_WINDOWS = {
   claude(event) {
     if (event?.type === 'rate_limit_event') return Object.entries(event.rate_limit_info?.unifiedWindows ?? {})
-      .filter(([name]) => !Object.hasOwn(CLAUDE_WINDOWS, name)).map(([, window]) => [Number.isFinite(window?.utilization) ? window.utilization * 100 : null, window?.resetsAt])
+      .filter(([name]) => !Object.hasOwn(CLAUDE_WINDOWS, name)).map(([name, window]) => [Number.isFinite(window?.utilization) ? window.utilization * 100 : null, window?.resetsAt, claudeSpan(name)])
     const rows = event?.type === 'assistant' ? event.usage_report?.rate_limits?.limits : null
-    return Array.isArray(rows) ? rows.filter((row) => CLAUDE_USAGE_KINDS.includes(row?.kind)).map((row) => [row.percent, row.resets_at]) : []
+    return Array.isArray(rows) ? rows.filter((row) => CLAUDE_USAGE_KINDS.includes(row?.kind)).map((row) => [row.percent, row.resets_at, claudeSpan(row.kind)]) : []
+  },
+  // The reply of `account/rateLimits/read` from `codex app-server`. `rateLimitsByLimitId` holds the windows of
+  // single models, and a session event of `codex exec --json` carries token counts only.
+  codex(event) {
+    const limits = event?.result?.rateLimits
+    return [limits?.primary, limits?.secondary].filter(Boolean).map((window) => [window.usedPercent, window.resetsAt, window.windowDurationMins > 0 ? window.windowDurationMins * 60_000 : null])
   },
 }
+// Tools whose sessions report no figure: one comes only when the tool is asked (accountUsageReport).
+const ASKED_ONLY = ['codex']
 
-// The share of its usage windows an event reports, as { percent 0-100, resetAt }: the fullest whole-tool window.
+// The share of its usage windows an event reports, as { percent 0-100, resetAt, windows }: the fullest whole-tool
+// window that still runs, and every window as { spanMs, percent, resetAt } (one past its reset stays the longest).
 export function reportedUsage(tool, event, now = Date.now()) {
   let fullest = null
-  for (const [share, resetsAt] of USAGE_WINDOWS[tool]?.(event) ?? []) {
+  const windows = []
+  for (const [share, resetsAt, spanMs = null] of USAGE_WINDOWS[tool]?.(event) ?? []) {
     if (!Number.isFinite(share) || share < 0) continue
     const reset = resetValue(resetsAt)
+    const percent = Math.min(100, Math.round(share * 10) / 10), resetAt = reset === null ? null : new Date(reset).toISOString()
+    windows.push({ spanMs, percent, resetAt })
     if (reset !== null && reset <= now) continue
-    const percent = Math.min(100, Math.round(share * 10) / 10)
-    if (!fullest || percent > fullest.percent) fullest = { percent, resetAt: reset === null ? null : new Date(reset).toISOString() }
+    if (!fullest || percent > fullest.percent) fullest = { percent, resetAt }
   }
-  return fullest
+  return fullest && { ...fullest, windows }
 }
 
 // record: { tool, model?, events: parsed provider events the adapter kept, text: its stderr tail }.
@@ -194,7 +210,7 @@ export function parseFailure(output) {
 // --- the shared block record -------------------------------------------------------------------
 // <git common dir>/gusta/v1/limits.json: { schemaVersion, entries: [{ tool, account, family?, reason, resetAt,
 // since, at, source: reported|estimated, guessMs?, hits, message? }], usage?: { <tool>/<account>: { percent, resetAt,
-// at } } }. Advisory like timings.json: a lost concurrent write costs one entry or observation, and an
+// at, windows?: [{ spanMs, percent, resetAt }] } }, readDay?: the local date of the last daily usage read }. Advisory like timings.json: a lost concurrent write costs one entry or observation, and an
 // entry whose reset has passed no longer blocks anything.
 export const limitsFile = (runtime) => path.join(runtime, 'limits.json')
 export const accountKey = (tool, account = DEFAULT_ACCOUNT) => `${tool}/${account}`
@@ -202,7 +218,7 @@ export const limitKey = (entry) => `${accountKey(entry.tool, entry.account)}/${e
 export const limitTarget = (entry) => [entry.tool, entry.account !== DEFAULT_ACCOUNT && entry.account, entry.family].filter(Boolean).join('/')
 const valid = (entry) => entry && typeof entry.tool === 'string' && BLOCKING.includes(entry.reason) && Number.isFinite(Date.parse(entry.resetAt))
 const validUsage = (seen) => Number.isFinite(seen?.percent) && seen.percent >= 0 && seen.percent <= 100 && Number.isFinite(Date.parse(seen.at))
-const storeOf = (entries, usage) => ({ schemaVersion: 1, entries, ...(Object.keys(usage ?? {}).length ? { usage } : {}) })
+const storeOf = (entries, usage, readDay) => ({ schemaVersion: 1, entries, ...(Object.keys(usage ?? {}).length ? { usage } : {}), ...(typeof readDay === 'string' && readDay ? { readDay } : {}) })
 export function limitStore(text) {
   try {
     const store = JSON.parse(text)
@@ -218,7 +234,7 @@ export function limitStore(text) {
       const [tool, account] = key.split('/')
       if (account === DEFAULT_ACCOUNT) Object.defineProperty(usage, tool, { value: usage[key] })
     }
-    return storeOf(store.entries.filter(valid).map(entry => ({ ...entry, account: entry.account ?? DEFAULT_ACCOUNT })), usage)
+    return storeOf(store.entries.filter(valid).map(entry => ({ ...entry, account: entry.account ?? DEFAULT_ACCOUNT })), usage, store.readDay)
   } catch { return storeOf([]) }
 }
 const usageSeen = (state, tool, account) => state?.usage?.[accountKey(tool, account)] ?? (account === DEFAULT_ACCOUNT ? state?.usage?.[tool] : null)
@@ -229,12 +245,38 @@ export function usageShare(state, tool, now = Date.now(), account = DEFAULT_ACCO
   const until = seen.resetAt ? Date.parse(seen.resetAt) : Date.parse(seen.at) + USAGE_TTL_MS
   return until > now ? seen.percent : null
 }
-// What an account's row says: { usage: percent, usageAt } or { usage: null, usageReason }. A figure from before
-// `since`, the account's sign-in, counts as none.
+// What an account's row says: { usage: percent, usageAt, usageResetAt? } or { usage: null, usageReason }. A figure
+// from before `since`, the account's sign-in, counts as none. A tool that is only asked says `no-report-yet` once it
+// has answered for the account.
 export function usageStatement(state, tool, { account = DEFAULT_ACCOUNT, now = Date.now(), since = null } = {}) {
-  const percent = usageShare(state, tool, now, account), at = usageSeen(state, tool, account)?.at
-  if (percent !== null && !(Date.parse(at) < since)) return { usage: percent, usageAt: at }
-  return { usage: null, usageReason: Object.hasOwn(USAGE_WINDOWS, tool) ? 'no-report-yet' : 'tool-reports-none' }
+  const percent = usageShare(state, tool, now, account), seen = usageSeen(state, tool, account)
+  if (percent !== null && !(Date.parse(seen.at) < since)) return { usage: percent, usageAt: seen.at, ...(seen.resetAt ? { usageResetAt: seen.resetAt } : {}) }
+  const reports = Object.hasOwn(USAGE_WINDOWS, tool) && (!ASKED_ONLY.includes(tool) || validUsage(seen))
+  return { usage: null, usageReason: reports ? 'no-report-yet' : 'tool-reports-none' }
+}
+// The time unit of a pace: percent of the longest window left unused per day until its reset.
+export const PACE_UNIT_MS = 86_400_000
+const usageWindows = (list) => (Array.isArray(list) ? list : []).filter((window) => Number.isFinite(window?.percent) && window.percent >= 0 && window.percent <= 100)
+  .map(({ spanMs, percent, resetAt }) => ({ spanMs: Number.isFinite(spanMs) && spanMs > 0 ? spanMs : null, percent, resetAt: Number.isFinite(Date.parse(resetAt)) ? resetAt : null }))
+// An account's pace as { pace, unused, resetAt }: the unused percent of its longest window per PACE_UNIT_MS left
+// until that window resets. null without a current figure, without stored windows, or when the longest window
+// (a window of unknown span never is) has no reset ahead.
+export function accountPace(store, tool, account = DEFAULT_ACCOUNT, now = Date.now()) {
+  if (usageShare(store, tool, now, account) === null) return null
+  const longest = usageWindows(usageSeen(store, tool, account).windows).filter((window) => window.spanMs).reduce((a, b) => a && a.spanMs >= b.spanMs ? a : b, null)
+  const left = longest?.resetAt ? Date.parse(longest.resetAt) - now : 0
+  if (!(left > 0)) return null
+  const unused = 100 - longest.percent
+  return { pace: unused / (left / PACE_UNIT_MS), unused, resetAt: longest.resetAt }
+}
+// The pace number of every account, keyed like routingUsage. null = no pace.
+export function routingPace(store, tools, now) {
+  const pace = Object.fromEntries(tools.map(tool => [tool, accountPace(store, tool, DEFAULT_ACCOUNT, now)?.pace ?? null]))
+  for (const key of Object.keys(store?.usage ?? {})) {
+    const [tool, account] = key.split('/')
+    if (account) pace[key] = accountPace(store, tool, account, now)?.pace ?? null
+  }
+  return pace
 }
 export function routingUsage(store, tools, now) {
   const usage = Object.fromEntries(tools.map(tool => [tool, usageShare(store, tool, now)]))
@@ -246,6 +288,9 @@ export function routingUsage(store, tools, now) {
 }
 
 export const activeLimits = (store, now) => store.entries.filter((entry) => Date.parse(entry.resetAt) > now)
+// What one dispatch routes by, from one read of the store at one time: a caller that reuses its catalog passes all
+// three, so the accounts are ordered by the pace of now and not by the one on the catalog's rows.
+export const routingLimits = (store, tools, now) => ({ held: activeLimits(store, now), usage: routingUsage(store, tools, now), pace: routingPace(store, tools, now) })
 // The store after a usage or rate limit: the reset the tool named, else a guess that doubles while the
 // same target keeps hitting its limit (remembered for a day after its reset).
 export function noteLimit(store, failure, now) {
@@ -257,7 +302,7 @@ export function noteLimit(store, failure, now) {
   const next = { ...entry, reason: failure.kind, at: new Date(now).toISOString(), resetAt: new Date(said ?? now + guessMs).toISOString(),
     since: previous && Date.parse(previous.resetAt) > now ? previous.since : new Date(now).toISOString(), source: said ? 'reported' : 'estimated',
     ...(guessMs ? { guessMs } : {}), hits: (previous?.hits ?? 0) + 1, ...(failure.message ? { message: String(failure.message).slice(0, 200) } : {}) }
-  return storeOf([...store.entries.filter((item) => limitKey(item) !== limitKey(entry) && Date.parse(item.resetAt) + REMEMBER_MS > now), next], store.usage)
+  return storeOf([...store.entries.filter((item) => limitKey(item) !== limitKey(entry) && Date.parse(item.resetAt) + REMEMBER_MS > now), next], store.usage, store.readDay)
 }
 // What routeAgent must skip while these entries hold.
 export const limitBlocks = (entries) => entries.map((entry) => ({ tool: entry.tool, account: entry.account ?? DEFAULT_ACCOUNT, ...(entry.family ? { family: entry.family } : {}), reason: entry.reason }))
@@ -280,18 +325,26 @@ async function writeStore(runtime, store, fs) {
     const [tool, account] = key.split('/')
     if (account === DEFAULT_ACCOUNT) usage[tool] = seen
   }
-  await fs.writeFile(temporary, `${JSON.stringify(storeOf(store.entries, usage), null, 2)}\n`)
+  await fs.writeFile(temporary, `${JSON.stringify(storeOf(store.entries, usage, store.readDay), null, 2)}\n`)
   try { await fs.rename(temporary, limitsFile(runtime)) } catch (error) { await fs.rm(temporary, { force: true }).catch(() => {}); throw error }
 }
 // One read-modify-write keeping the latest observation of the tool; returns what it wrote, else null.
-export async function recordUsage(runtime, { tool, account = DEFAULT_ACCOUNT, percent, resetAt = null, at = new Date().toISOString() }, { fs = io } = {}) {
-  const seen = { percent, resetAt, at }
+export async function recordUsage(runtime, { tool, account = DEFAULT_ACCOUNT, percent, resetAt = null, at = new Date().toISOString(), windows = null }, { fs = io } = {}) {
+  const kept = usageWindows(windows)
+  const seen = { percent, resetAt, at, ...(kept.length ? { windows: kept } : {}) }
   if (!tool || !validUsage(seen)) return null
   const store = await readLimits(runtime, { fs })
   const key = accountKey(tool, account)
   if (Date.parse(store.usage?.[key]?.at) > Date.parse(at)) return null
-  await writeStore(runtime, storeOf(store.entries, { ...store.usage, [key]: seen }), fs)
+  await writeStore(runtime, storeOf(store.entries, { ...store.usage, [key]: seen }, store.readDay), fs)
   return seen
+}
+// One read-modify-write of the day mark of the daily usage read. false: the store already carries this day.
+export async function markReadDay(runtime, day, { fs = io } = {}) {
+  const store = await readLimits(runtime, { fs })
+  if (store.readDay === day) return false
+  await writeStore(runtime, storeOf(store.entries, store.usage, day), fs)
+  return true
 }
 // One read-modify-write; returns the entry it recorded.
 export async function recordLimit(runtime, failure, { fs = io, now = Date.now() } = {}) {

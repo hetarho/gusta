@@ -915,6 +915,29 @@ const isTabs = (method: string, path: string) => method === 'GET' && path.includ
 const isPage = (method: string, path: string) => method === 'GET' && /\/conversations\/[^?]+$/.test(path);
 const photo = { mediaType: 'image/png', data: 'AAAA' };
 
+it('sends a chosen option once after a line of the server, and none after a newer answer (ARCH-23)', async () => {
+  let id = '';
+  const page = await conversing({}, (server) => { id = server.add('lobby', [['Ask', 'Old answer']]); });
+  const { store, server } = page;
+  await page.open();
+  const view = { stream: 'lobby' };
+  server.say('lobby', id, { type: 'answer', text: 'Which one?', choices: ['Yes', 'No'] });
+  server.say('lobby', id, { type: 'notice', text: 'A run ended' });
+  await settled();
+  expect(await store.choose(view, 'Other')).toBe(false);
+  expect(page.sends()).toEqual([]);
+  await store.choose(view, 'Yes');
+  expect(page.sends()).toEqual([[id, 'Yes']]);
+  // The owner's message is on its way or taken: no second one.
+  expect(await store.choose(view, 'No')).toBe(false);
+  server.say('lobby', id, { type: 'start', text: 'Yes' });
+  server.say('lobby', id, { type: 'answer', text: 'Fine.' });
+  server.say('lobby', id, { type: 'notice', text: 'A run ended' });
+  await settled();
+  expect(await store.choose(view, 'No')).toBe(false);
+  expect(page.sends()).toEqual([[id, 'Yes']]);
+});
+
 it('puts each frame into the conversation it names and keeps the draft, photos, plan and run of one out of another', async () => {
   let a = '', b = '';
   const page = await conversing({ prepare: async () => ({ image: photo }) }, (server) => {

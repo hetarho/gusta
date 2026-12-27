@@ -1,7 +1,7 @@
 // The conversations of the lobby and of each room (HYPER-39, HYPER-40): the server's records and pages, checked, and
 // the names this page keeps them under. A place is named by its stream.
 import {
-  answerMessage, emptyConversation, reduceConversation, withKeptText,
+  answerMessage, emptyConversation, reduceConversation, serverLine, withKeptText,
   type ChatFrame, type Conversation, type Message, type TurnPart,
 } from '../chat/reduce';
 import type { Attachment } from '../features/attach/image';
@@ -163,7 +163,7 @@ export function readConversationPage(data: unknown): ConversationPage | undefine
   };
 }
 
-const toldMessages = (told: string[] = []): Message[] => told.map((text) => ({ who: 'assistant', text }));
+const toldMessages = (told: string[] = []): Message[] => told.map(serverLine);
 
 export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({
   told, request, provider = 'assistant', answer, ended, written, parts = [{ messages: [request], text: ended ? written : answer }],

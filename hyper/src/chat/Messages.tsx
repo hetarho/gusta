@@ -5,7 +5,7 @@ import { publishEnd } from '../features/live/PublishCard';
 import { toldEnds } from '../features/rights/RightsCards';
 import { formatText, type ChipActions } from './format';
 import { transcriptText, type Outgoing } from '../app/outbox';
-import { firstUnread, type Conversation, type Message } from './reduce';
+import { firstUnread, questionOpen, type Conversation, type Message } from './reduce';
 import type { Attachment } from '../features/attach/image';
 import { t, type Language } from '../i18n/strings';
 
@@ -40,7 +40,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
         {formatText(text, actions)}
         {at && timeOfDay(at, lang) && <time className="passed-mark answer-time" dateTime={at}>{timeOfDay(at, lang)}</time>}
         {choices && <Choices lang={lang} options={choices} later={[...messages.slice(index + 1), ...afterTranscript]}
-          choose={choose} held={held} />}
+          open={questionOpen([...messages, ...afterTranscript], index)} choose={choose} held={held} />}
         {passed && <div className="passed-mark">{t(lang, passed.read ? 'passedRead' : 'passedOn')}</div>}
         {ended && <div className="passed-mark ended-mark">{t(lang, endedTexts[ended])}</div>}
       </article>
@@ -101,9 +101,9 @@ const HALF = 18;
 export const choiceLayout = (options: string[]) =>
   options.length > 1 && options.every((option) => option.length + (option.match(WIDE)?.length ?? 0) <= HALF) ? 'grid' : 'list';
 
-// The options of a question (ARCH-23). Once a message follows it, they only show which one the owner answered.
-function Choices({ lang, options, later, choose, held }: {
-  lang: Language; options: string[]; later: Message[]; choose?: (option: string) => void; held?: boolean;
+// The options of a question (ARCH-23). Once it is no longer `open`, they only show which one the owner answered.
+function Choices({ lang, options, later, open, choose, held }: {
+  lang: Language; options: string[]; later: Message[]; open: boolean; choose?: (option: string) => void; held?: boolean;
 }) {
   const answer = later.find(({ who }) => who === 'user')?.text.trim();
   return (
@@ -115,7 +115,7 @@ function Choices({ lang, options, later, choose, held }: {
           <span aria-hidden="true">✓</span>{option}<span className="sr-only">({t(lang, 'chosenOption')})</span>
         </> : option;
         return choose
-          ? <button type="button" className={className} key={index} disabled={held || later.length > 0}
+          ? <button type="button" className={className} key={index} disabled={held || !open}
             onClick={() => choose(option)}>{name}</button>
           : <span className={className} key={index}>{name}</span>;
       })}

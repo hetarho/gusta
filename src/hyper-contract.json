@@ -68,6 +68,7 @@
     "openPreview": { "method": "POST", "path": "/api/previews" },
     "closePreview": { "method": "DELETE", "path": "/api/previews/:id" },
     "accounts": { "method": "GET", "path": "/api/accounts" },
+    "refreshAccounts": { "method": "POST", "path": "/api/accounts/refresh" },
     "pairCode": { "method": "POST", "path": "/api/pair-code" },
     "addAccount": { "method": "POST", "path": "/api/accounts" },
     "removeAccount": { "method": "DELETE", "path": "/api/accounts/:tool/:label" },

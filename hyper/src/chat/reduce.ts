@@ -11,7 +11,14 @@ export type Message = {
   interim?: true;
   /** How a turn without a whole answer ended (HYPER-25): on its kept text, or else on the owner's message. */
   ended?: 'failed' | 'stopped' | 'cut';
+  /** A line the server itself wrote, marked by this client: it is no answer of the coordinator (ARCH-23). */
+  server?: true;
 };
+/** A line the server told in the conversation, live or saved. */
+export const serverLine = (text: string): Message => ({ who: 'assistant', text, server: true });
+/** Whether the question at `index` still takes a press (ARCH-23): no message of the owner and no answer of the
+ * coordinator follows it. `messages` has all that follows, those waiting or still to be sent too. */
+export const questionOpen = (messages: Message[], index: number) => messages.slice(index + 1).every(({ server }) => server);
 /** As the server tells it: the message of an ended turn carries the text written until then. */
 export type SavedMessage = Message & { written?: string };
 /** Of a turn whose session read several messages or answered several times (ARCH-13): those read together, what it wrote
@@ -251,7 +258,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
         : { ...state, run: undefined, report: frame.summary ?? state.report,
           showRunSummary: Boolean(frame.summary) };
     case 'notice':
-      return { ...state, messages: [...state.messages, { who: 'assistant', text: frame.text }],
+      return { ...state, messages: [...state.messages, serverLine(frame.text)],
         // The engine can refuse a decision with a notice alone. The renewed proposal takes an answer again.
         approval: state.approval && { ...state.approval } };
     case 'fatal':
