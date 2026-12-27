@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| askfix | srv2304254 | autopilot | 2026-12-27T09:49Z | 2026-12-27T10:06Z | T560 | gusta-session-start-askfix-c7c7b9ba | 9378926f0479 | 35857fcdc49c115e548be0b0 |
+| askfix | srv2304254 | autopilot | 2026-12-27T09:49Z | 2026-12-27T10:06Z | - | gusta-session-start-askfix-c7c7b9ba | 9378926f0479 | 35857fcdc49c115e548be0b0 |
 | cu31af | srv2304254 | autopilot | 2026-12-27T10:00Z | 2026-12-27T10:04Z | T561 | gusta-session-start-cu31af-ca05a667 | 7a020aaaea00 | 757b63f5eab3edcc8dc3adff |
 
 ## inbox
@@ -616,8 +616,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T559 | askfix | gusta-session-start-askfix-c7c7b9ba | a04664623b31 | 2026-12-27T09:54Z |
+| T560 | askfix | gusta-session-start-askfix-c7c7b9ba | 9378926f0479 | 2026-12-27T10:06Z |
 
 ## log
+- 261227 T560 done
 - 261227 sketch account-reset-pace done: ARCH r50 HYPER r60, T562-T567 after T561, plan-push 46182701
 - 261227 sketch account-reset-pace: ARCH r49 HYPER r59, T562-T567, ideation account-reset-pace converted
 - 261227 gusta-create-task ARCH r49 HYPER r59 → T561
@@ -637,4 +639,3 @@ gusta-kind: sessions
 - 261227 T553 done
 - 261227 T552 done
 - 261227 ideation live-env-keys converted
-- 261227 sketch live-env-keys converted: HYPER r58 HYPER-48, T552 T553 T554 T555
