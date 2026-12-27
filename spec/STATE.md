@@ -25,14 +25,13 @@ gusta-registered: true
 | past-choices-gallery | open@261225 |
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
-| account-reset-pace | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 49 | 49 | - | 0 |
-| HYPER | 59 | 59 | - | 0 |
+| ARCH | 50 | 50 | - | 0 |
+| HYPER | 60 | 60 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -47,7 +46,12 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T560 | The approved proposal test of the real engine passes under load | ARCH | - | todo |
+| T562 | Usage is recorded per window, and an account has a pace | ARCH | T561 | todo |
+| T563 | Routing takes the account whose unused quota expires soonest | ARCH | T562 | todo |
+| T564 | The CLI reads every account's usage, shows its reset and reads once a day | ARCH | T562 | todo |
+| T565 | The hyper server reads every account once a day and on a refresh request | ARCH HYPER | T564 | todo |
+| T566 | The accounts view refreshes every account | HYPER ARCH | T565 | todo |
+| T567 | Measure how Antigravity reports usage, and read what it reports | ARCH | T564 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -62,7 +66,6 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T561 (Codex usage through `account/rateLimits/read`; independent of T560)
-- gusta-implement-task T560
 - gusta-implement-task T559 (choice buttons after a line of the server; T560 is independent: the temporary folder of a rooms test under load)
 - gusta-implement-task T558 (the retry test of a rights answer under load)
 - gusta-implement-task T552 (Live environment values named by the coordinator: T552 first, then T553 and T554, T555 last)
@@ -73,3 +76,4 @@ gusta-registered: true
 - gusta-sketch inbox-owner-language (the screen that separates what needs an answer from a record: waits for the owner's answer)
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
 - gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)
+- gusta-implement-task T562 (account reset and pace: after T561; T562 first, then T563 and T564, then T565 and T567, T566 last)
