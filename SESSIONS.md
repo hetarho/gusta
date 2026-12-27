@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| acctpace | srv2304254 | autopilot | 2026-12-27T10:19Z | 2026-12-27T10:39Z | T569 | gusta-session-start-acctpace-dfa6b58e | 7c723bd23c89 | b359f167c62db5964cbf2963 |
+| acctpace | srv2304254 | autopilot | 2026-12-27T10:19Z | 2026-12-27T10:40Z | - | gusta-session-start-acctpace-dfa6b58e | 34ea92f12c10 | b359f167c62db5964cbf2963 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -621,8 +621,10 @@ gusta-kind: sessions
 | T563 | acctpace | gusta-session-start-acctpace-dfa6b58e | ae898308c74f | 2026-12-27T10:25Z |
 | T568 | acctpace | gusta-session-start-acctpace-dfa6b58e | 095863ed02db | 2026-12-27T10:29Z |
 | T564 | acctpace | gusta-session-start-acctpace-dfa6b58e | b720e35a2832 | 2026-12-27T10:38Z |
+| T569 | acctpace | gusta-session-start-acctpace-dfa6b58e | 34ea92f12c10 | 2026-12-27T10:40Z |
 
 ## log
+- 261227 T569 done
 - 261227 T564 done
 - 261227 T568 done
 - 261227 T563 done
@@ -642,4 +644,3 @@ gusta-kind: sessions
 - 261227 T558 done
 - 261227 gusta-create-task T558 (flkfix request: rights retry test under load, no SSOT change)
 - 261227 T557 done
-- 261227 T555 done
