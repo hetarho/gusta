@@ -47,14 +47,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T525 | The server tells what works and holds new starts during a tool update | HYPER | - | todo |
-| T526 | Agent tool versions are read, and a tool that stayed behind is updated the vendor's way | HYPER ARCH | - | todo |
-| T527 | The server checks its agent tools each hour and updates on the owner's command | HYPER | T524 T525 T526 | todo |
-| T528 | A tool that stays behind or stops working after an update posts a notice | HYPER | T527 | todo |
-| T529 | The lobby's Settings shows each agent tool's version and updates at a press | HYPER | T527 T528 | todo |
-| T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | todo |
-| T548 | Fix review findings of T525 | ARCH | T525 | todo |
-| T549 | A by-hand tool update runs with the setting off, and a copy a user never had is not reported | HYPER | T526 T527 T529 T530 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -68,11 +60,9 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T525 T526
 - gusta-implement-task T524 (agent tool updates: T524 T525 T526 first, then T527, T528, T529 T530)
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-implement-task T531 (inbox language: T531 T532 first, then T533; after landing the owner asks for the translation of the saved lines)
 - gusta-sketch inbox-owner-language (the screen that separates what needs an answer from a record: waits for the owner's answer)
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
 - gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)
-- gusta-implement-task T525 T526

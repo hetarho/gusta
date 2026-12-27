@@ -386,6 +386,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           error: state.themeError, choose: (theme) => void store.chooseTheme(theme) }}
                         notifications={external ? undefined : { push: store.push, dev: state.dev }}
                         gusta={external ? undefined : { actions: store.settingActions, openSetting: openLobbySetting }}
+                        tools={external ? undefined : { tools: state.tools, actions: store.toolsActions }}
                         online={state.connection === 'online'} pairCode={store.pairCode}
                         domain={{ domain: state.domain, progress: state.domainProgress, failed: state.domainError,
                           actions: store.domainActions }}

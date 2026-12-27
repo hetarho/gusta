@@ -8,7 +8,7 @@ import { createJournal } from '../src/hyper-journal.mjs'
 import { create as createOwnerView, routes as ownerRoutes } from '../src/hyper-owner-view.mjs'
 import { checkPromotion, deliversWaiting, keepVersion, ownerCLI, PROMOTE, runVersionWatcher, transactionFile } from '../src/hyper-promote.mjs'
 import { endCutTurns, openTurns } from '../src/hyper-turns.mjs'
-import { keptMessages, leaveAsCut, waitingFile } from '../src/hyper-waiting.mjs'
+import { heldFile, heldFrames, keptMessages, leaveAsCut, waitingFile } from '../src/hyper-waiting.mjs'
 import { readUpgradeCandidate, upgradeCandidateFile, upgradeRunFile, versionRoot } from '../src/hyper-upgrade.mjs'
 
 async function fixture(t) {
@@ -501,13 +501,15 @@ test('a version that knows no waiting messages shows them as cut by the stop, in
 })
 
 test('whether a version delivers what waited is read from its own files', async t => {
-  const f = await fixture(t), files = { access }, root = path.join(f.deps.env.XDG_STATE_HOME, 'versions', '1.0.0'), executable = path.join(root, 'bin', 'gusta.mjs')
+  const f = await fixture(t), files = { access, readFile }, root = path.join(f.deps.env.XDG_STATE_HOME, 'versions', '1.0.0'), executable = path.join(root, 'bin', 'gusta.mjs')
   assert.equal(await deliversWaiting(executable, files), true, 'unknown: an ordinary restart')
   await mkdir(path.join(root, 'src'), { recursive: true })
   await writeFile(path.join(root, 'package.json'), '{}')
   assert.equal(await deliversWaiting(executable, files), false)
   assert.equal(await deliversWaiting(null, files, root), false)
-  await writeFile(path.join(root, 'src', 'hyper-waiting.mjs'), '')
+  await writeFile(path.join(root, 'src', 'hyper-waiting.mjs'), 'export function keptMessages() {}\n')
+  assert.equal(await deliversWaiting(executable, files), 'messages')
+  await writeFile(path.join(root, 'src', 'hyper-waiting.mjs'), 'export function keptMessages() {}\nexport function heldFrames({ env }) {}\n')
   assert.equal(await deliversWaiting(executable, files), true)
 })
 
@@ -835,4 +837,35 @@ test('a command whose watcher began to wait after it was started leaves the move
   turn.open = false
   assert.equal((await turn.watch()).state, 'kept')
   assert.equal(f.restarts.length, 1)
+})
+
+test('a version that delivers waiting messages and knows no held commands gets the messages, and each held command or approval says that it did not run', async t => {
+  const f = await versionFixture(t), dir = path.join(hyperStateDir(f.env), 'events'), steps = [], call = f.deps.callLocal
+  await ownerCLI('owner', ['keep'], f.deps)
+  // The version the watcher goes back to, read from its own files.
+  const root = path.join(f.env.XDG_STATE_HOME, 'earlier')
+  await mkdir(path.join(root, 'src'), { recursive: true })
+  await writeFile(path.join(root, 'package.json'), '{}')
+  await writeFile(path.join(root, 'src', 'hyper-waiting.mjs'), 'export function keptMessages() {}\nexport function leaveAsCut() {}\n')
+  f.deps.deliversWaiting = (executable, files) => deliversWaiting(executable, files, root)
+  f.deps.callLocal = async (route, body, options) => body?.answering ? { answering: false, rooms: true } : call(route, body, options)
+  f.deps.callSystem = async (_command, args) => {
+    const verb = args.find(arg => ['stop', 'start', 'restart'].includes(arg))
+    if (verb) steps.push(verb)
+    // What the stopping server leaves.
+    if (verb === 'stop') {
+      keptMessages({ env: f.env, name: 'rooms' }).stop([['p1/r1', [{ id: 'a', text: 'look', images: [] }]]])
+      heldFrames({ env: f.env, name: 'rooms' }).add('p1/r1', { id: 'p1', body: { type: 'send', text: '/yammy go', conversation: 'r1' }, options: {} })
+      heldFrames({ env: f.env, name: 'lobby' }).add('l1', { body: { type: 'decision', id: 'x', approve: true, conversation: 'l1' } })
+    }
+    return { code: 0, stdout: '', stderr: '' }
+  }
+  assert.equal((await ownerCLI('owner', ['undo'], f.deps)).state, 'kept')
+  assert.deepEqual(steps, ['stop', 'start'])
+  // The messages are that version's to deliver.
+  assert.deepEqual(keptMessages({ env: f.env, name: 'rooms' }).due('p1/r1').map(({ id }) => id), ['a'])
+  for (const name of ['rooms', 'lobby']) await assert.rejects(access(heldFile(f.env, name)), { code: 'ENOENT' })
+  const told = createJournal({ dir }).since(0).filter(({ kind, data }) => kind === 'frame')
+  assert.deepEqual(told.map(({ stream, conversation, data }) => [stream, conversation, data.type, /did not run|실행되지 않았습니다/.test(data.text)]),
+    [['room:p1', 'r1', 'notice', true], ['lobby', 'l1', 'notice', true]])
 })

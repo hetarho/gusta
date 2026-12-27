@@ -6,6 +6,7 @@ import { AGENT_TOOLS } from './providers.mjs'
 import { CONTRACT, SIGN_IN_SIDES } from './hyper-contract.mjs'
 import { projectLauncher } from './hyper-launch.mjs'
 import { accountUsage, lobbyDirectory } from './hyper-lobby.mjs'
+import { TOOLS_HOLD } from './hyper-owner-view.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { accountKey, recordUsage, usageStatement } from './provider-limits.mjs'
 
@@ -75,6 +76,8 @@ export function create(context) {
     return { signedIn: status.code === 0, identifier }
   }
   const running = (tool, label) => [...sessions.values()].filter(session => session.relay && (!tool || (session.tool === tool && session.label === label)))
+  // The sign-ins whose relay is being started: { tool, label, side }.
+  const starting = new Set()
   const cancel = list => Promise.all(list.map(({ relay }) => relay.cancel()))
   // Checks what a session announced and returns the project as an event names it.
   async function checked(what, { tool, project }, labels) {
@@ -105,9 +108,15 @@ export function create(context) {
     },
     async startSignIn({ tool, label, side = 'lobby' }) {
       if (!SIGN_IN_SIDES.includes(side)) throw refusal(400, 'Choose the sign-in of the lobby or of the rooms.')
+      // The tool is not replaced under a sign-in (HYPER-51): one asked for during the update starts after it, and one
+      // that starts counts as work from here on.
+      const owner = context.services?.owner, mine = { tool, label, side }
+      while (owner?.holding?.(TOOLS_HOLD)) await owner.released(TOOLS_HOLD)
+      starting.add(mine)
       let relay
       try { relay = relayOf(side === 'rooms' ? await roomsSignIn(tool, label) : { tool, label }, { probe: (tool, label) => signIn(tool, label, { env, cwd: root }) }) }
       catch (error) { refused(error) }
+      finally { starting.delete(mine) }
       // The two sign-ins of one account run and end apart.
       for (const [id, old] of sessions) if (!old.relay && old.tool === tool && old.label === label && old.side === side) sessions.delete(id)
       const session = { tool, label, side, relay }
@@ -119,6 +128,8 @@ export function create(context) {
       }).catch(error => process.emitWarning(`A finished sign-in was not recorded: ${error.message}`))
       return { id: relay.id }
     },
+    // The sign-ins that run or are about to: [{ tool, account, side }].
+    working: () => [...starting, ...running()].map(({ tool, label, side }) => ({ tool, account: label, side })),
     readSignIn(id, after) {
       const session = sessionOf(id)
       const { lines, next, state } = session.relay?.read(after) ?? session.ended

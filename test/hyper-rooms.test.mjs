@@ -27,6 +27,7 @@ import { writeKitSecrets } from '../src/toolkit-secrets.mjs'
 import { limitsRuntime, recordLimit } from '../src/provider-limits.mjs'
 import { CURRENT_KIT, lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
+import { runningPlan } from './helpers/running-plan.mjs'
 
 // The tools of the fixture's lists can run. agy is on no machine here.
 const toolStates = (reasons = {}) => Object.entries({ claude: null, codex: null, agy: 'not-installed', ...reasons }).map(([tool, reason]) => ({ tool, available: !reason, reason }))
@@ -2343,4 +2344,207 @@ test('a workspace that does not fit takes GUSTA after it did not move, and a ref
   await assert.rejects(say(), { statusCode: 409, message: /land branch has none that this workspace can take/ })
   answer = { commit: 'c' }
   assert.equal((await say()).state, 'working')
+})
+
+test('the rooms tell each turn and each stored run of every project, also of a room that is not open, and nothing when none works', async t => {
+  const { engine } = keepingEngine()
+  const { id, context, rooms, restart, last } = setup(t, { engine })
+  const project = { id, name: 'app' }
+  assert.deepEqual(await rooms.working(), [])
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const a = last()
+  assert.deepEqual(await rooms.working(), [{ kind: 'turn', project, conversation: a }])
+  await rooms.receive(id, { type: 'interrupt' })
+  for (let n = 0; (await rooms.working()).length; n++) { assert.ok(n < 100); await settled() }
+  context.deps.openConversation = async () => ({ runs: async conversation => conversation === a ? { tag: 'x', works: [] } : null })
+  assert.deepEqual(await rooms.working(), [{ kind: 'run', project, conversation: a }])
+  await rooms.dispose()
+  assert.deepEqual(await (await restart()).working(), [{ kind: 'run', project, conversation: a }])
+})
+
+test('during an update of the agent tools a room keeps a message, an approval and a command, and each goes on by itself after it', async t => {
+  const { turns, engine: keeping } = keepingEngine(), got = [], emits = new Map()
+  const engine = async options => {
+    emits.set(options.conversation, options.emit)
+    const made = await keeping(options)
+    return { ...made, receive: frame => { got.push(frame.type); return made.receive(frame) } }
+  }
+  const { id, context, rooms, frames, last } = setup(t, { engine })
+  let held = false
+  context.services.owner = { paused: () => held, holding: name => held && name === 'tools' }
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  await rooms.receive(id, { type: 'interrupt' })
+  const a = last()
+  // The turn left a proposal open.
+  emits.get(a)({ type: 'answer', text: 'A plan', error: false, approval: { id: 'p1', action: 'work' }, canShare: false })
+  const { id: b } = await startOver(context, rooms, id)
+  held = true
+  await rooms.receive(id, { type: 'decision', id: 'p1', approve: true, conversation: a })
+  await rooms.receive(id, { type: 'send', text: '/yammy go', conversation: b })
+  await rooms.receive(id, { type: 'send', text: 'a message', conversation: a })
+  assert.deepEqual([turns.length, got.includes('decision'), waits(frames(a)).length, await rooms.working()], [1, false, 1, []])
+  held = false
+  await rooms.deliverKept()
+  for (let n = 0; turns.length < 3; n++) { assert.ok(n < 100, JSON.stringify(frames())); await settled() }
+  assert.equal(got.filter(type => type === 'decision').length, 1)
+  assert.deepEqual(turns.slice(1).map(({ conversation, texts }) => [conversation, texts]).sort(([, [one]], [, [two]]) => one.localeCompare(two)), [[b, ['/yammy go']], [a, ['a message']]])
+})
+
+// As the real engine: a command into a turn that works is refused with a notice and is gone.
+function refusingEngine() {
+  const { turns, engine: keeping } = keepingEngine(), refused = []
+  async function engine(options) {
+    let works = false
+    const made = await keeping({ ...options, emit(frame) {
+      if (frame.type === 'start') works = true
+      if (frame.type === 'answer') works = false
+      options.emit(frame)
+    } })
+    return { ...made, async receive(frame) {
+      if (frame.type === 'send' && frame.text.startsWith('/') && works) {
+        refused.push(frame.text)
+        return options.emit({ type: 'notice', text: 'Commands cannot wait.' })
+      }
+      return made.receive(frame)
+    } }
+  }
+  return { turns, refused, engine }
+}
+
+test('commands that waited for the agent tools outlast a restart and a move, and each reaches its conversation only after the turn before it', async t => {
+  const { turns, refused, engine } = refusingEngine()
+  const { id, context, rooms, restart, last } = setup(t, { engine })
+  const owner = context.services.owner = { tools: true, move: false, paused: () => owner.tools || owner.move, holding: name => owner.tools && name === 'tools' }
+  await rooms.receive(id, { type: 'send', text: '/yammy one' })
+  const a = last()
+  await rooms.receive(id, { type: 'send', text: '/yammy two', conversation: a })
+  // The owner's move begins before the update has ended, and restarts the server.
+  owner.move = true
+  owner.tools = false
+  await rooms.deliverKept()
+  assert.equal(turns.length, 0)
+  await rooms.dispose()
+  const again = await restart()
+  owner.move = false
+  await again.deliverKept()
+  assert.deepEqual(turns.map(({ texts }) => texts), [['/yammy one']])
+  await again.receive(id, { type: 'interrupt', conversation: a })
+  for (let n = 0; turns.length < 2; n++) { assert.ok(n < 100); await settled() }
+  assert.deepEqual([turns.map(({ conversation, texts }) => [conversation, texts]), refused], [[[a, ['/yammy one']], [a, ['/yammy two']]], []])
+  // Nothing is given twice.
+  await again.receive(id, { type: 'interrupt', conversation: a })
+  await again.deliverKept()
+  await again.dispose()
+  await (await restart()).deliverKept()
+  await settled()
+  assert.equal(turns.length, 2)
+})
+
+test('a command that waited for the agent tools and is then refused tells only a trusted device the tool and the command', async t => {
+  const { id, root, context, rooms, frames, received } = setup(t)
+  let held = true
+  context.services.owner = { paused: () => held, holding: name => held && name === 'tools' }
+  await rooms.receive(id, { type: 'send', text: '/yammy go' })
+  rmSync(path.join(root, '.claude'), { recursive: true })
+  held = false
+  await rooms.deliverKept()
+  const notices = frames().filter(({ type }) => type === 'notice')
+  assert.equal(received.length, 0)
+  assert.match(notices.find(notice => notice.private)?.text ?? '', /gusta install/)
+  const grant = { id: 's', projects: new Set([id]), lobby: false }
+  const outside = context.journal.since(0, [`room:${id}`]).map(event => filterEvent(event, grant)).filter(event => event?.kind === 'frame' && event.data.type === 'notice').map(({ data }) => data.text)
+  assert.equal(outside.length, 1)
+  assert.doesNotMatch(outside[0], /claude|gusta install/)
+})
+
+test('an answer to an open proposal that waits for the agent tools holds a move and runs once, and one whose proposal a restart ended says that it did not run', async t => {
+  const { engine: keeping } = keepingEngine(), got = [], emits = new Map()
+  const engine = async options => {
+    emits.set(options.conversation, options.emit)
+    const made = await keeping(options)
+    return { ...made, receive: frame => { got.push(frame.type); return made.receive(frame) } }
+  }
+  const { id, context, rooms, frames, restart, last } = setup(t, { engine })
+  let held = false
+  context.services.owner = { paused: () => held, holding: name => held && name === 'tools' }
+  await rooms.receive(id, { type: 'send', text: 'plan' })
+  const a = last(), decisions = () => got.filter(type => type === 'decision').length
+  emits.get(a)({ type: 'answer', text: 'A plan', error: false, approval: { id: 'p1', action: 'work' }, canShare: false })
+  assert.deepEqual(rooms.answering(), [])
+  held = true
+  await rooms.receive(id, { type: 'decision', id: 'p1', approve: true, conversation: a })
+  // A move that asks now waits: its restart would end the proposal.
+  assert.deepEqual([decisions(), rooms.answering().map(({ conversation }) => conversation)], [0, [a]])
+  held = false
+  await rooms.deliverKept()
+  await settled()
+  assert.deepEqual([decisions(), rooms.answering()], [1, []])
+  // The owner lets the move cut it, or the server ends another way.
+  held = true
+  await rooms.receive(id, { type: 'decision', id: 'p1', approve: true, conversation: a })
+  await rooms.dispose()
+  held = false
+  const again = await restart()
+  await again.deliverKept()
+  await settled()
+  assert.equal(decisions(), 1)
+  assert.deepEqual(frames(a).filter(({ type }) => type === 'notice').map(({ text }) => /no longer open|열려 있지 않습니다/.test(text)), [true])
+})
+
+test('a command that waited for the agent tools behind an approval is given once while the run the approval started works', async t => {
+  const run = state => ({ type: 'run', state, ...(state === 'working' ? { status: { step: '#1', saved: 0, held: 0 } } : { summary: { saved: [], held: [] } }) })
+  // As the real engine: the approval is a turn, and the run it started is read after its answer. A run refuses no command.
+  const { id, context, rooms, received, emit, last } = setup(t, { onReceive(frame, emit) {
+    if (frame.type === 'decision') for (const sent of [{ type: 'start', text: '/approve', speaker: null }, { type: 'answer', text: 'started', error: false, approval: null }, run('working')]) emit(sent)
+    else if (frame.type === 'send') for (const sent of [{ type: 'start', text: frame.text, speaker: null }, { type: 'answer', text: 'done', error: false, approval: frame.text === 'plan' ? { id: 'p1', action: 'work' } : null }]) emit(sent)
+  } })
+  let held = false
+  context.services.owner = { paused: () => held, holding: name => held && name === 'tools' }
+  await rooms.receive(id, { type: 'send', text: 'plan' })
+  const a = last(), given = () => received.map(({ type, text }) => text ?? type).slice(1)
+  held = true
+  await rooms.receive(id, { type: 'decision', id: 'p1', approve: true, conversation: a })
+  await rooms.receive(id, { type: 'send', text: '/status', conversation: a })
+  assert.deepEqual(given(), [])
+  held = false
+  await rooms.deliverKept()
+  for (let n = 0; given().length < 2; n++) { assert.ok(n < 100, JSON.stringify(given())); await settled() }
+  assert.equal(rooms.state(id), 'locked')
+  // Neither the end of the run nor another release gives it again.
+  emit(run('ended'))
+  await rooms.deliverKept()
+  await settled()
+  assert.deepEqual(given(), ['decision', '/status'])
+})
+
+test('the real engine starts an approved proposal that waited for the agent tools once and a move waits for that, and the command sent after it runs by itself', { skip: process.platform === 'win32' }, async t => {
+  const { id, root, context, rooms, frames, last } = setup(t, { engine: editorChat })
+  const { env, running } = await runningPlan(t, root, context.root)
+  context.env.PATH = env.PATH
+  const of = type => frames().filter(frame => frame.type === type)
+  const until = async met => { for (let n = 0; !met(); n++) { assert.ok(n < 800, JSON.stringify(frames())); await settled() } }
+  let held = false
+  context.services.owner = { paused: () => held, holding: name => held && name === 'tools' }
+  await rooms.receive(id, { type: 'send', text: '/stop sample' })
+  await until(() => of('answer').length)
+  const { approval } = of('answer')[0], a = last(), answering = () => rooms.answering().map(({ conversation }) => conversation)
+  assert.equal(approval.action, 'stop')
+  held = true
+  await rooms.receive(id, { type: 'decision', id: approval.id, approve: true, conversation: a })
+  await rooms.receive(id, { type: 'send', text: '/status sample', conversation: a })
+  assert.deepEqual([of('start').length, answering(), await running()], [1, [a], true])
+  // What a move sees as the turn of the approval starts, and that the work it approved has not ended before.
+  const atStart = []
+  context.journal.subscribe(({ data }) => { if (data?.type === 'start') atStart.push([data.text, answering(), of('answer').filter(({ completed }) => completed).length]) })
+  held = false
+  await rooms.deliverKept()
+  await until(() => of('answer').length === 3)
+  assert.deepEqual(atStart[0], ['/approve', [a], 0])
+  assert.deepEqual([of('start').map(({ text }) => text), of('notice')], [['/stop sample', '/approve', '/status sample'], []])
+  assert.deepEqual(of('answer').map(({ completed, error }) => [completed ?? null, error]), [[null, false], [{ action: 'stop', work: 'sample' }, false], [null, false]])
+  await until(() => !answering().length)
+  // Nothing is given twice.
+  await rooms.deliverKept()
+  await settled()
+  assert.equal(of('start').length, 3)
 })

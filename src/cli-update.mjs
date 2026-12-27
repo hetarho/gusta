@@ -8,7 +8,7 @@ import { installLock } from './install-lock.mjs'
 import { getPackageInfo } from './package-info.mjs'
 
 const name = '@haeram/gusta'
-const registry = 'https://registry.npmjs.org'
+export const registry = 'https://registry.npmjs.org'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const stable = /^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}$/
 
@@ -61,14 +61,19 @@ const installArgs = (prefix, version) => ['install', '--global', '--prefix', pre
   '--ignore-scripts', '--no-audit', '--no-fund', '--registry=' + registry, name + '@' + version]
 const quote = s => /^[\w/@.=-]+$/.test(s) ? s : "'" + s.replaceAll("'", "'\\''") + "'"
 
+// How this package asks a public source: bounded, and never following a redirect.
+export function requestOptions(signal, timeout = 3000) {
+  const timer = AbortSignal.timeout(timeout)
+  return { signal: signal ? AbortSignal.any([signal, timer]) : timer, redirect: 'error' }
+}
+
 export async function checkUpdate({
   signal, request = fetch, dir = root, current, env = process.env, timeout = 3000,
 } = {}) {
   if (env.GUSTA_VSCODE || env.GUSTA_NO_UPDATE_CHECK || env.CI || signal?.aborted) return null
   try {
     current ??= (await getPackageInfo()).version
-    const timer = AbortSignal.timeout(timeout)
-    const options = { signal: signal ? AbortSignal.any([signal, timer]) : timer, redirect: 'error' }
+    const options = requestOptions(signal, timeout)
     const response = await request(registry + '/@haeram%2fgusta/latest', options)
     if (!response.ok) return null
     const { name: pkg, version: latest } = await response.json()

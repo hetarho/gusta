@@ -16,11 +16,12 @@ import { globalSettingsFile, readSettings } from '../src/settings.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { waitingFrame } from '../src/editor-chat.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
-import { leaveAsCut, waitingFile } from '../src/hyper-waiting.mjs'
+import { heldFile, leaveAsCut, waitingFile } from '../src/hyper-waiting.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { create as createLobby, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { claudeLine, fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
+import { runningPlan } from './helpers/running-plan.mjs'
 
 const role = skillBody(await readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8')).trimEnd()
 const ready = (...names) => names.map(tool => ({ tool, available: true, usage: null }))
@@ -1493,4 +1494,161 @@ test('the state lists every tool with the reason of one that cannot run, and a t
   assert.deepEqual((await service.model()).tools, toolStates(['claude'], { codex: 'not-allowed' }))
   await assert.rejects(post({ type: 'send', text: 'hi' }), { statusCode: 409, message: /agents.*codex|codex.*agents/ })
   assert.equal(engine.opened.length, 0)
+})
+
+test('during an update of the agent tools the lobby keeps a message and a command, and each goes on by itself after it', async t => {
+  const { opened, received, editorChat: open } = fakeEngine(), carried = []
+  const owner = { on: true, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
+  const editorChat = async options => ({ ...await open(options), carry: async ({ entries = [] } = {}) => { carried.push(entries.map(({ text }) => text)) } })
+  const { frames, start } = await lobby(t, { editorChat })
+  const { post, service, conversations } = start(process.env, { owner })
+  await post({ type: 'send', text: 'one' })
+  await post({ type: 'send', text: '/status' })
+  assert.deepEqual([opened.length, frames.filter(({ data }) => data.type === 'waiting').map(({ data }) => data.text), service.answering()], [0, ['one'], []])
+  owner.on = false
+  await service.deliverKept()
+  assert.deepEqual(received.map(([, { type, text }]) => [type, text]), [['send', '/status']])
+  assert.deepEqual(carried.filter(texts => texts.length), [['one']])
+  await stop(service, conversations)
+})
+
+test('commands that waited for the agent tools outlast a restart and a move, and each reaches its conversation only after the turn before it', async t => {
+  const { opened, received, answer, editorChat } = fakeEngine()
+  const owner = { tools: true, move: false, paused: () => owner.tools || owner.move, holding: name => owner.tools && name === 'tools' }
+  const { frames, start } = await lobby(t, { editorChat })
+  const first = start(process.env, { owner })
+  await first.post({ type: 'send', text: '/status' })
+  await first.post({ type: 'send', text: '/yammy go' })
+  // The owner's move begins before the update has ended, and restarts the server.
+  owner.move = true
+  owner.tools = false
+  await first.service.deliverKept()
+  assert.equal(opened.length, 0)
+  await stop(first.service, first.conversations)
+  const { service, conversations } = start(process.env, { owner })
+  owner.move = false
+  await service.deliverKept()
+  const texts = () => received.map(([, { text }]) => text)
+  assert.deepEqual(texts(), ['/status'])
+  answer()
+  for (let n = 0; texts().length < 2; n++) { assert.ok(n < 100); await delay(10) }
+  assert.deepEqual(texts(), ['/status', '/yammy go'])
+  assert.equal(frames.some(({ data }) => ['notice', 'waiting'].includes(data.type)), false)
+  // Nothing is given twice.
+  answer()
+  await service.deliverKept()
+  await stop(service, conversations)
+  const again = start(process.env, { owner })
+  await again.service.deliverKept()
+  assert.equal(received.length, 2)
+})
+
+test('the real engine runs two commands that waited for the agent tools one after the other and refuses neither', async t => {
+  const { root, frames, start } = await lobby(t)
+  const { env } = await fakeCoordinator(root, 'claude')
+  const owner = { on: true, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
+  const { post, service } = start(env, { owner })
+  await post({ type: 'send', text: '/status' })
+  await post({ type: 'send', text: '/status' })
+  owner.on = false
+  await service.deliverKept()
+  const of = type => frames.filter(({ data }) => data.type === type).map(({ data }) => data)
+  for (let n = 0; of('answer').length < 2; n++) { assert.ok(n < 400, JSON.stringify(frames.map(({ data }) => data))); await delay(25) }
+  assert.deepEqual([of('start').map(({ text }) => text), of('notice')], [['/status', '/status'], []])
+})
+
+test('an earlier version gets no command that waited for the agent tools: its conversation says that it did not run', async t => {
+  const { received, editorChat } = fakeEngine(), owner = { on: true, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
+  const { start } = await lobby(t, { editorChat })
+  const first = start(process.env, { owner })
+  await first.post({ type: 'send', text: '/status' })
+  const conversation = first.conversations.last('lobby'), file = heldFile(process.env, 'lobby')
+  await stop(first.service, first.conversations)
+  assert.equal(JSON.parse(await readFile(file, 'utf8')).length, 1)
+  leaveAsCut({ env: process.env })
+  await assert.rejects(readFile(file), { code: 'ENOENT' })
+  const told = createJournal({ dir: path.join(hyperStateDir(process.env), 'events') }).since(0, ['lobby']).filter(({ data }) => data.type === 'notice')
+  assert.deepEqual(told.map(event => [event.conversation, /did not run|실행되지 않았습니다/.test(event.data.text)]), [[conversation, true]])
+  owner.on = false
+  await start(process.env, { owner }).service.deliverKept()
+  assert.equal(received.length, 0)
+})
+
+test('the real engine runs a message and a command that waited for the agent tools without an engine, the message first, and refuses neither', async t => {
+  const { root, frames, start } = await lobby(t)
+  const { env } = await fakeCoordinator(root, 'claude')
+  const owner = { on: true, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
+  const { post, service } = start(env, { owner })
+  await post({ type: 'send', text: 'hello' })
+  await post({ type: 'send', text: '/status' })
+  owner.on = false
+  await service.deliverKept()
+  const of = type => frames.filter(({ data }) => data.type === type).map(({ data }) => data)
+  for (let n = 0; of('answer').length < 2; n++) { assert.ok(n < 400, JSON.stringify(frames.map(({ data }) => data))); await delay(25) }
+  assert.deepEqual([of('start').map(({ text }) => text), of('notice')], [['hello', '/status'], []])
+  await assert.rejects(readFile(heldFile(env, 'lobby')), { code: 'ENOENT' })
+})
+
+test('an answer to an open proposal that waits for the agent tools holds a move and runs once, and one whose proposal a restart ended says that it did not run', async t => {
+  const { received, answer, editorChat } = fakeEngine()
+  const owner = { on: false, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
+  const { frames, start } = await lobby(t, { editorChat })
+  const first = start(process.env, { owner })
+  await first.post({ type: 'send', text: 'plan' })
+  const conversation = first.conversations.last('lobby'), decisions = () => received.filter(([, { type }]) => type === 'decision').map(([, { id }]) => id)
+  answer(conversation, { approval: { id: 'p1', action: 'work' } })
+  assert.deepEqual(first.service.answering(), [])
+  owner.on = true
+  await first.post({ type: 'decision', id: 'p1', approve: true })
+  // A move that asks now waits: its restart would end the proposal.
+  assert.deepEqual([decisions(), first.service.answering()], [[], [conversation]])
+  owner.on = false
+  await first.service.deliverKept()
+  assert.deepEqual([decisions(), first.service.answering()], [['p1'], []])
+  await first.service.deliverKept()
+  assert.deepEqual(decisions(), ['p1'])
+  // The owner lets the move cut it, or the server ends another way.
+  owner.on = true
+  await first.post({ type: 'decision', id: 'p1', approve: true })
+  await stop(first.service, first.conversations)
+  owner.on = false
+  const again = start(process.env, { owner })
+  assert.deepEqual(again.service.answering(), [])
+  await again.service.deliverKept()
+  assert.deepEqual(decisions(), ['p1'])
+  assert.deepEqual(frames.filter(({ data }) => data.type === 'notice').map(({ conversation: id, data }) => [id, /no longer open|열려 있지 않습니다/.test(data.text)]), [[conversation, true]])
+  await assert.rejects(readFile(heldFile(process.env, 'lobby')), { code: 'ENOENT' })
+})
+
+test('the real engine starts an approved proposal that waited for the agent tools once and a move waits for that, and the command sent after it runs by itself', { skip: process.platform === 'win32' }, async t => {
+  const { root, frames, journal, start } = await lobby(t)
+  const { env: found } = await fakeCoordinator(root, 'claude')
+  const { env, running } = await runningPlan(t, root, path.dirname(root))
+  const owner = { on: false, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
+  const { post, service, conversations } = start({ ...env, PATH: found.PATH }, { owner })
+  const of = type => frames.filter(({ data }) => data.type === type).map(({ data }) => data)
+  const until = async met => { for (let n = 0; !met(); n++) { assert.ok(n < 800, JSON.stringify(frames.map(({ data }) => data))); await delay(25) } }
+  await post({ type: 'send', text: '/stop sample' })
+  await until(() => of('answer').length)
+  const { approval } = of('answer')[0], conversation = conversations.last('lobby')
+  assert.equal(approval.action, 'stop')
+  owner.on = true
+  await post({ type: 'decision', id: approval.id, approve: true })
+  await post({ type: 'send', text: '/status sample' })
+  assert.deepEqual([of('start').length, service.answering(), await running()], [1, [conversation], true])
+  // What a move sees as the turn of the approval starts, and that the work it approved has not ended before.
+  const atStart = []
+  journal.subscribe(({ data }) => { if (data.type === 'start') atStart.push([data.text, service.answering(), of('answer').filter(({ completed }) => completed).length]) })
+  owner.on = false
+  await service.deliverKept()
+  await until(() => of('answer').length === 3)
+  assert.deepEqual(atStart[0], ['/approve', [conversation], 0])
+  assert.deepEqual([of('start').map(({ text }) => text), of('notice')], [['/stop sample', '/approve', '/status sample'], []])
+  assert.deepEqual(of('answer').map(({ completed, error }) => [completed ?? null, error]), [[null, false], [{ action: 'stop', work: 'sample' }, false], [null, false]])
+  assert.deepEqual(service.answering(), [])
+  await assert.rejects(readFile(heldFile(env, 'lobby')), { code: 'ENOENT' })
+  // Nothing is given twice.
+  await service.deliverKept()
+  await delay(50)
+  assert.equal(of('start').length, 3)
 })

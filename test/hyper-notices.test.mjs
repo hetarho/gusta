@@ -366,6 +366,106 @@ test('the two sign-ins of one account stand and end apart', async () => {
   await service.dispose()
 })
 
+// The `tools` event of src/hyper-tools-service.mjs, and a tools record in memory.
+function toolsFixture() {
+  const events = [], listeners = new Set()
+  let clock = Date.parse('2026-03-10T00:00:00.000Z')
+  const journal = {
+    append(stream, kind, data) { const event = { id: events.length + 1, at: new Date(clock).toISOString(), stream, kind, data }; events.push(event); for (const fn of listeners) fn(event); return event.id },
+    since(id, streams) { return events.filter(e => e.id > id && (!streams || streams.includes(e.stream))) },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+  }
+  const saved = { value: { codex: { newest: '2.0.0', last: null } } }
+  const toolsRecord = { read: async () => saved.value, write: async value => { saved.value = value } }
+  const start = () => create({ journal, services: {}, deps: { toolsRecord } })
+  const daysAgo = days => new Date(clock - days * 86400000).toISOString()
+  const tool = (more = {}) => ({ tool: 'codex', installed: true, service: '1.0.0', project: '1.0.0', newest: '2.0.0', behind: true, behindSince: daysAgo(4), last: null, ...more })
+  const tell = (event, tools, more = {}) => journal.append('system', 'tools', { event, setting: 'on', running: false, waiting: false, checkedAt: null, tools, ...more })
+  return { journal, saved, start, daysAgo, tool, tell, later(ms) { clock += ms } }
+}
+
+test('a tool that is behind for more than the notice days posts one notice for each version, also after a restart', async () => {
+  const { saved, start, daysAgo, tool, tell, later } = toolsFixture()
+  const failed = { at: daysAgo(1), result: 'failed', newest: '2.0.0', reason: 'service: the update command ended with exit code 1' }
+  let service = start()
+  tell('check', [tool({ behindSince: daysAgo(2), last: failed }), { tool: 'agy', installed: false, service: null, project: null, newest: null, behind: false, behindSince: null, last: null }])
+  tell('update', [tool({ behind: false, behindSince: null, last: { ...failed, result: 'updated', reason: undefined } })], { results: [{ tool: 'codex', result: 'updated' }] })
+  tell('check', [tool({ behind: false, behindSince: null, service: '2.0.0', project: '2.0.0' })])
+  tell('check', [tool({ last: failed })], { setting: 'off' })
+  assert.deepEqual(await service.list(), [])
+  tell('check', [tool({ project: '1.5.0', last: failed })])
+  const [notice, ...rest] = await service.list()
+  assert.deepEqual(rest, [])
+  assert.deepEqual(notice.data, {
+    project: null, kind: 'tool-behind', links: { settings: true }, at: notice.at,
+    summary: 'codex is still at 1.0.0 / 1.5.0, the newest version is 2.0.0. The last update failed: service: the update command ended with exit code 1',
+    tool: { name: 'codex', service: '1.0.0', project: '1.5.0', newest: '2.0.0', reason: failed.reason },
+  })
+  assert.equal(notice.data.alert, undefined)
+  assert.equal(saved.value.codex.notified.behind, '2.0.0')
+  assert.equal(saved.value.codex.newest, '2.0.0')
+  later(3600000)
+  tell('check', [tool({ last: failed })])
+  assert.equal((await service.list()).length, 1)
+  await service.dispose()
+  service = start()
+  tell('check', [tool({ last: failed })])
+  assert.equal((await service.list()).length, 1)
+  // The failed update was of an earlier version: no reason is told.
+  tell('check', [tool({ newest: '3.0.0', last: failed })])
+  const notices = await service.list()
+  assert.deepEqual(notices.map(e => e.data.summary), [notice.data.summary, 'codex is still at 1.0.0, the newest version is 3.0.0.'])
+  assert.equal(saved.value.codex.notified.behind, '3.0.0')
+  await service.dispose()
+})
+
+test('an update that ends not-working posts one notice at once and names no account', async () => {
+  const { saved, start, daysAgo, tool, tell } = toolsFixture()
+  const last = { at: daysAgo(0), result: 'not-working', newest: '2.0.0', notWorking: [{ copy: 'project', what: 'copy' }, { copy: 'service', what: 'account' }, { copy: 'service', what: 'account' }] }
+  const results = [{ tool: 'codex', result: 'not-working', notWorking: [{ copy: 'project' }, { copy: 'service', account: 'private-one' }, { copy: 'service', account: 'private-two' }] }]
+  let service = start()
+  tell('update', [tool({ behindSince: daysAgo(2), project: null, last })], { mode: 'scheduled', results })
+  const [notice, ...rest] = await service.list()
+  assert.deepEqual(rest, [])
+  assert.deepEqual(notice.data, {
+    project: null, kind: 'tool-not-working', links: { settings: true }, at: notice.at,
+    summary: 'codex does not work after its update to 2.0.0: project copy does not start, service account is signed out.',
+    tool: { name: 'codex', newest: '2.0.0', notWorking: [{ copy: 'project', what: 'copy' }, { copy: 'service', what: 'account' }] },
+  })
+  assert.ok(!JSON.stringify(notice).includes('private'))
+  assert.equal(saved.value.codex.notified.notWorking, '2.0.0')
+  tell('check', [tool({ behindSince: daysAgo(2), project: null, last })])
+  await service.dispose()
+  service = start()
+  tell('update', [tool({ behindSince: daysAgo(2), project: null, last })], { mode: 'scheduled', results })
+  assert.equal((await service.list()).length, 1)
+  await service.dispose()
+})
+
+test('a tool that is behind and not working at one version posts the not-working notice alone, also at later checks and after a restart', async () => {
+  const { saved, start, daysAgo, tool, tell, later } = toolsFixture()
+  const last = { at: daysAgo(0), result: 'not-working', newest: '2.0.0', notWorking: [{ copy: 'project', what: 'copy' }] }
+  const kinds = async service => (await service.list()).map(e => `${e.data.kind} ${e.data.tool.newest}`)
+  let service = start()
+  // One copy stayed behind for more than the notice days and the other does not start.
+  tell('update', [tool({ project: null, last })])
+  assert.deepEqual(await kinds(service), ['tool-not-working 2.0.0'])
+  later(3600000)
+  tell('check', [tool({ project: null, last })])
+  // The not-working record is gone and the tool is still behind that version.
+  tell('check', [tool({ last: null })])
+  await service.dispose()
+  service = start()
+  tell('check', [tool({ project: null, last })])
+  tell('check', [tool({ last: null })])
+  assert.deepEqual(await kinds(service), ['tool-not-working 2.0.0'])
+  assert.equal(saved.value.codex.notified.behind, undefined)
+  // Behind another version than the one that does not work is told.
+  tell('check', [tool({ newest: '3.0.0', project: null, last })])
+  assert.deepEqual(await kinds(service), ['tool-not-working 2.0.0', 'tool-behind 3.0.0'])
+  await service.dispose()
+})
+
 const FIRST = '11111111-1111-4111-8111-111111111111', SECOND = '22222222-2222-4222-8222-222222222222'
 
 // Two conversations of one room. `folder` is the one that works in the project folder.

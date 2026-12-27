@@ -28,6 +28,7 @@ import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
 import { readWorkspaces, workspacePath, workspacesPath, type WorkspaceActions } from '../api/workspaces';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
+import { readTools, TOOLS_UPDATE_SETTING, type ToolsActions, type ToolsState } from '../api/tools';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createProgressReads } from '../features/progress/reads';
 import {
@@ -180,6 +181,8 @@ export type State = {
   dev: boolean;
   version: Version | null;
   upgrade: UpgradeState | null;
+  /** The agent tools and the server's updates of them. null: not read yet, or the server has no such route. */
+  tools: ToolsState | null;
   upgradeStarting: boolean;
   /** Why the last start was refused. '' when the server gave no reason. */
   upgradeRefusal: string | null;
@@ -420,7 +423,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     externalHost: null, externalHostError: false,
     ownerScreens: [], additions: null, additionsError: false,
     memory: null, memoryError: null, dev: false, version: null,
-    upgrade: null, upgradeStarting: false, upgradeRefusal: null, upgradeClosed: readUpgradeClosed(),
+    upgrade: null, tools: null, upgradeStarting: false, upgradeRefusal: null, upgradeClosed: readUpgradeClosed(),
     move: null, moveStarting: false, moveRefusal: null,
   };
   const listeners = new Set<() => void>();
@@ -750,7 +753,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
-      upgrade: null, upgradeStarting: false, upgradeRefusal: null, move: null, moveStarting: false, moveRefusal: null,
+      upgrade: null, tools: null, upgradeStarting: false, upgradeRefusal: null, move: null, moveStarting: false, moveRefusal: null,
       theme: serverTheme, themePending: false, themeError: null });
   }
 
@@ -786,6 +789,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     // The transport's event type does not name this kind of the contract.
     if ((event.kind as string) === 'upgrade') onUpgrade(event.data);
+    if ((event.kind as string) === 'tools') onTools((event as { data?: unknown }).data);
     if ((event.kind as string) === 'move') onMove((event as { data?: unknown }).data);
     if (event.kind === 'conversations') onConversation(event.stream, event.data);
     if (event.kind === 'frame' && event.data) {
@@ -3123,7 +3127,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   const settingActions: SettingActions = {
     load: (project) => ask(() => transport.get(settingsPath(project)), readSettingList),
-    save: (project, change) => ask(() => transport.post(saveSettingPath(project), change), readSettingList),
+    async save(project, change) {
+      const answer = await ask(() => transport.post(saveSettingPath(project), change), readSettingList);
+      // The tools' state carries this setting and no event follows a change of it: the part that shows it reads again.
+      // A first read still on its way may carry the value from before the save: it counts as read, and one more follows.
+      if (answer.ok && change.key === TOOLS_UPDATE_SETTING && (state.tools || toolsAsked)) void loadTools();
+      return answer;
+    },
   };
 
   // By project, the confirmations that are on their way: a read waits for them, or it could show their entries again.
@@ -3252,6 +3262,33 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     void loadUpgrade();
   }
+
+  const loadTools = followed(routes.tools.path, readTools, (tools) => set({ tools }), () => set({ tools: null }));
+  // Settings has asked for the tools: their state may still be on its way.
+  let toolsAsked = false;
+
+  // An event tells the end of a check or an update. A replayed one can be old, so a read follows it.
+  function onTools(data: unknown) {
+    const tools = readTools(data);
+    // Nothing follows the tools before Settings has read them.
+    if (!tools || !state.tools) return;
+    set({ tools });
+    void loadTools();
+  }
+
+  const toolsActions: ToolsActions = {
+    load: () => {
+      toolsAsked = true;
+      void loadTools();
+    },
+    // The answer says that the update runs. A refusal goes to the part that asked, in the server's words.
+    async update() {
+      const answer = await ask(() => transport.post(routes.startToolsUpdate.path, {}), readTools);
+      if (answer.ok) set({ tools: answer.data });
+      else void loadTools();
+      return answer;
+    },
+  };
 
   function setMove(move: MoveState | null) {
     set({ move, ...(move?.state === 'waiting' ? {} : { moveRefusal: null }) });
@@ -3389,7 +3426,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, workspaceActions, dismissTabError, loadPreviews, loadAccounts, accountActions,
     changeKit, dismissKitResult,
     loadRights, answerRights, withdrawRights, loadPublishes, answerPublish, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
-    startUpgrade, closeUpgrade, moveNow, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
+    startUpgrade, closeUpgrade, toolsActions, moveNow, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
     push: pushControl,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     newLobbyConversation: () => newConversation(lobbyStream),

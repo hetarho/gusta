@@ -32,6 +32,7 @@ const HELP_EN = `gusta hyper — one always-on server for all your projects, use
   gusta hyper screens                     Check and list your own screens
   gusta hyper owner                       Keep, drop or undo a change to your screens
   gusta hyper upgrade                     Try a new GUSTA version beside this one
+  gusta hyper tools <status|update>       Show the agent tools' versions, or update those that are behind
   gusta hyper memory                      What the lobby remembers
 `
 
@@ -59,12 +60,13 @@ const HELP_KO = `gusta hyper — 모든 프로젝트를 맡아 늘 켜 두고 �
   gusta hyper screens                     내가 더한 화면 검사·조회
   gusta hyper owner                       화면 변경을 채택·버리기·되돌리기
   gusta hyper upgrade                     새 GUSTA 버전을 나란히 띄워 확인
+  gusta hyper tools <status|update>       에이전트 도구 버전 표시, 뒤처진 도구 업데이트
   gusta hyper memory                      로비가 기억하는 내용
 `
 
 // These read the server file, the settings or the records of the server, which belong to the service user.
 const LOCAL_COMMANDS = {
-  pair: {}, devices: {}, projects: {}, add: {}, remove: {}, rooms: {},
+  pair: {}, devices: {}, projects: {}, add: {}, remove: {}, rooms: {}, tools: {},
   handover: { fileOption: '--request-file' },
   // It checks the server, not the caller's folder, which the service user may be unable to enter.
   doctor: { withoutCopy: true, cwd: HYPER_USERS.root },

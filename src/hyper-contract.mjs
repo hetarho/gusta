@@ -55,6 +55,21 @@ import { fileURLToPath } from 'node:url'
  * nothing and gets the same answer. A refusal carries `reason` and `files`: 424 for `failed`, else 409. `not-held` and
  * `working` are refused before anything starts and leave the KitChange as it was.
  *
+ * @typedef {object} ToolsState the server's agent tools (HYPER-51): `GET /api/tools`, and with `event` a `tools` event on the
+ *   `system` stream at the end of each check and each update
+ * @property {'on' | 'off'} setting `hyper-tools-update` as saved now
+ * @property {boolean} running an update runs
+ * @property {boolean} waiting an update asked in a lobby turn waits for that turn to end
+ * @property {string | null} checkedAt when the versions were last read
+ * @property {{tool: string, installed: boolean, service: string | null, project: string | null, newest: string | null,
+ *   behind: boolean, behindSince: string | null, last: object | null}[]} tools `service`, `project`: the version of each
+ *   user's copy. `last`: the server's last update {at, result, newest, before, after, reason?, notWorking?}
+ * @property {'check' | 'update' | 'refused'} [event] in an event only. `held`: the names of what works and held the update
+ *   back. `mode`: `scheduled` or `hand`. `results`: [{tool, result, reason?, notWorking?}] of the tools the update took.
+ *
+ * `POST /api/tools` takes no body, starts the update by hand and answers the ToolsState once it runs. While work goes on
+ * or an update runs it is refused with 409, with `working`, the names of what works.
+ *
  * @typedef {object} MoveState a move that restarts prod, an upgrade as well as a move back (HYPER-20): `GET /api/move`, and
  *   a `move` event on the `system` stream when it changes
  * @property {string} state one of CONTRACT.moveStates. `idle`, without another field: none. `waiting`: it starts when
@@ -105,6 +120,7 @@ import { fileURLToPath } from 'node:url'
  *   it before it creates the next service.
  * @property {() => {project: {id: string, name: string}, conversation: string}[]} answering the conversations that answer a
  *   message or are about to. A run is not one. The lobby's gives ids alone.
+ *   Also those where an answer to an open proposal waits for the agent tools, unless called with false.
  * @property {() => Promise<void>} deliverKept starts the turns of the messages that waited when the server stopped. The lobby
  *   has it too. The server calls it once no move is at work. Until then `paused()` of the owner service is true, and no
  *   turn starts in the lobby or a room.
@@ -453,6 +469,7 @@ export const SERVICES = {
   owner: './hyper-owner-view.mjs',
   memory: './hyper-memory.mjs',
   upgrade: './hyper-upgrade.mjs',
+  tools: './hyper-tools-service.mjs',
   theme: './hyper-theme.mjs',
 }
 
@@ -481,6 +498,7 @@ export const HYPER_COMMANDS = {
   screens: { module: './hyper-screens.mjs', run: 'screensCLI' },
   owner: { module: './hyper-promote.mjs', run: 'ownerCLI' },
   upgrade: { module: './hyper-upgrade.mjs', run: 'upgradeCLI' },
+  tools: { module: './hyper-tools-service.mjs', run: 'toolsCLI' },
   memory: { module: './hyper-memory.mjs', run: 'memoryCLI' },
 }
 
