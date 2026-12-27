@@ -1245,8 +1245,8 @@
       "branch": "gusta-session-start-kitcmt-c57e1c61",
       "head": "633b23690f953c39e4f1a4bd349dd3c253056738",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T06:57:29.540Z",
+      "status": "paused",
+      "at": "2026-12-27T06:57:31.186Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
