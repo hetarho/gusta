@@ -598,6 +598,7 @@ gusta-kind: sessions
 - 261227 decided T552: T552에서 정한 것 넷. (1) 목록 저장 경로는 PUT /project/live/values이고 src/hyper-contract.json의 projectRoutes에 liveValues를 더했다(touches 밖, 경로 한 줄) (alt: 경로를 코드에 직접 적기). (2) needed는 true/false만 받고 없으면 이유와 함께 거절한다 (alt: 없으면 필요로 간주). (3) live 이벤트 values는 목록이 실제로 바뀐 때만 보낸다 (alt: 저장할 때마다). (4) 게시 요청에 함께 온 목록이 거절되면 요청도 만들지 않는다 (alt: 목록만 버리고 요청은 만든다). 이유: 잘못된 목록으로 센 개수가 카드에 보이지 않게 한다
 - 261227 decided T553: T553에서 정한 것 둘. (1) PUT을 보내려고 touches 밖의 src/hyper-project-channel.mjs callProject에 method 옵션을 더했다 (alt: 서버가 POST도 받게 한다). 이유: T552가 정한 경로를 그대로 쓴다. (2) docs/hyper-setup.md에 Live 절이 없어 영어와 한국어로 짧은 절을 새로 넣었다 (alt: 값 설명만 다른 절에 덧붙인다)
 - 261227 decided T554: T554 환경 값 시트에서 정한 것 넷. (1) 서버는 소유자가 추가한 이름과 목록에서 빠진 이름을 둘 다 asked: false로 답해 구분할 수 없다. 둘 다 "직접 추가한 값" 아래에 "지금은 요청하지 않음"으로 보인다 (alt: 서버가 둘을 구분해 답하게 한다). (2) 저장된 값의 바꾸기와 삭제는 줄을 눌러 연 한 값 상자 안에 둔다 (alt: 줄마다 버튼). (3) 시트의 두 안내 문장은 목록 아래로 옮겼다. 한 값 상자가 시트 맨 위에 오게 하기 위해서다. (4) readValues 타입이 바뀌어 touches 밖의 hyper/src/app/store.ts와 hyper/src/mock/transport.ts를 두 줄씩 고쳤다 (alt: 별도 태스크)
+- 261227 parked HYPER-48: T554 반영 뒤 소유자 확인: 휴대폰에서 환경 값 시트를 열어 줄을 누르면 그 값만 위 상자에 또렷이 보이고 나머지 줄이 흐려지는지, 빈 값 채우기로 차례로 넘어가는지, 긴 설명이 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## unlanded
 | id | tag | branch | commit | at |
