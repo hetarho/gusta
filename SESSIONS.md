@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| envkeys | srv2304254 | autopilot | 2026-12-27T06:45Z | 2026-12-27T07:03Z | T557 | gusta-session-start-envkeys-7b0dbb2d | 3a7a9342abe1 | 82ad97c332cccadeb0af3c2a |
+| envkeys | srv2304254 | autopilot | 2026-12-27T06:45Z | 2026-12-27T07:04Z | - | gusta-session-start-envkeys-7b0dbb2d | c9fbe4b49bc8 | 82ad97c332cccadeb0af3c2a |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -610,8 +610,10 @@ gusta-kind: sessions
 | T556 | envkeys | gusta-session-start-envkeys-7b0dbb2d | 53f657b02b78 | 2026-12-27T06:53Z |
 | T554 | envkeys | gusta-session-start-envkeys-7b0dbb2d | 939888583a1e | 2026-12-27T06:58Z |
 | T555 | envkeys | gusta-session-start-envkeys-7b0dbb2d | 2f36f638 | 2026-12-27T07:02Z |
+| T557 | envkeys | gusta-session-start-envkeys-7b0dbb2d | c9fbe4b49bc8 | 2026-12-27T07:04Z |
 
 ## log
+- 261227 T557 done
 - 261227 T555 done
 - 261227 T554 done
 - 261227 T556 done
@@ -631,4 +633,3 @@ gusta-kind: sessions
 - 261227 ideation agent-tool-updates converted
 - 261227 T549 done
 - 261227 T548 done
-- 261227 T525 review findings: the owner chose one more repair (T548)
