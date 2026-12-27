@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| abeff | srv2304254 | autopilot | 2026-12-27T12:05Z | 2026-12-27T12:08Z | T572 | gusta-session-start-abeff-5f7f2e56 | 141d95cb1adf | 397d7d35b0f812f71e7deaab |
+| abeff | srv2304254 | autopilot | 2026-12-27T12:05Z | 2026-12-27T12:08Z | - | gusta-session-start-abeff-5f7f2e56 | 141d95cb1adf | 397d7d35b0f812f71e7deaab |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -620,7 +620,13 @@ gusta-kind: sessions
 - 261227 suggest T567: ARCH-16 후속: Antigravity의 출처(agy usage, 모델 그룹별 창을 창 길이마다 가장 많이 쓴 그룹으로 합침)를 Codex 줄처럼 ARCH-16에 적는다. 측정 안 된 것: 둘째 agy 계정, 한도에 닿은 계정의 출력. 설계 노트 Usage source exploration 표의 Codex 줄(unmeasured)도 T561 결과로 고친다. /gusta sketch에서.
 - 261227 suggest ideation/kit-for-chosen-tool: 맡긴 세션(worker·reviewer)이 프로젝트에 GUSTA가 없는 도구로 배정될 때도 같은 확인이 필요한지 검토: 단위는 자기 스킬을 프롬프트로 받지만 넘겨받는 다른 스킬은 프로젝트 폴더에서 읽는다
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T572 | abeff | gusta-session-start-abeff-5f7f2e56 | 141d95cb1adf | 2026-12-27T12:08Z |
+
 ## log
+- 261227 T572 done
 - 261227 sketch kit-for-chosen-tool: HYPER r62 (HYPER-46 HYPER-38), T574 T575
 - 261227 ideation kit-for-chosen-tool converted
 - 261227 sketch ab-effort: ARCH r51 ARCH-15, T572 T573 todo
@@ -640,4 +646,3 @@ gusta-kind: sessions
 - 261227 T570 done
 - 261227 T565 done
 - 261227 gusta-create-task T570 (request askfix: owner view holds test under load; no SSOT change)
-- 261227 T569 done
