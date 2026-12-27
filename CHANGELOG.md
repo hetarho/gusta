@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.26.6
+
+Released: 2026-12-27.
+
+- An external device that closed its browser opens the same session on a Hyper server again, with no code and no approval, until the session ends. The session cookie lives for the session's idle time and is set again at each use. The server's record still decides whether a session is valid.
+- The idle time of an external session also offers 24 hours, beside 30 minutes, 1 hour, 4 hours and 8 hours.
+- A project names the environment values its product needs with `gusta hyper live values --set` or `publish --values`. The server keeps each name, description and whether it is needed, and answers Live and a publish request with each value's state, never with a value. An entry that leaves `needed` out counts as needed.
+- The values sheet of a Hyper room lists each value on one line and shows one alone with its description. Live and a waiting publish card say how many needed values are empty, and the card's count follows a save, a delete and a new list without a reload.
+- A project added by a Hyper server carries GUSTA's files in a commit of their own from the start. When the install or its commit is refused, the project stays added and `gusta hyper add` prints the reason.
+- Known limits: none of this was looked at in a browser or on a phone. Whether a real browser keeps the session cookie over a close and reopen was not observed. A restart of the server still ends every external session.
+- These changes passed the full test suite together and each task was reviewed by a second session.
+
 ## 0.26.5
 
 Released: 2026-12-27.
