@@ -626,6 +626,7 @@ gusta-kind: sessions
 - 261227 decided ideation/room-sketch-showcase-tabs: ideation/room-sketch-showcase-tabs의 lint 오류 6건을 어떻게 고칠까 → 뜻은 그대로 두고 표기만 FORMAT에 맞춤: 아직 그리지 않은 화면 후보 b-exhibit·a-wall은 views에서 open 질문 아래로 옮기고(views는 - -), domains 줄의 ID는 HYPER·ARCH로 쓰고 결정 번호는 요약에 둠 (alt: views에 [x]로 남기기 | lint 규칙 완화)
 - 261227 decided T577: T577: 경로 정의·외부 허용 목록·dev 서비스 정책이 touches 밖 파일(src/hyper-contract.json, src/hyper-external-allow.mjs, src/hyper-dev.mjs)에 있었다 → 그 세 파일과 영향받은 테스트를 touches에 더해 이 태스크에서 고쳤다 (alt: 후속 태스크로 분리). 이유: 완료기준이 외부 세션의 범위 안 읽기를 요구하고, 새 서비스는 dev 정책이 없으면 dev 서버가 시작하지 않는다. 외부 세션에는 이름을 적은 필드만 보낸다. 스케치 설명 형식: name만 필수, title·approach는 300자 이내 한 줄, strengths·weaknesses는 8줄 이내 목록, recommended는 하나까지, 모르는 필드는 거절 (alt: 모든 필드 필수). day는 YYYY-MM-DD: 스케치는 문서의 open@날짜, 쇼케이스는 비교 생성일, 지난 것은 선택 기록일
 - 261227 parked T577: T577: review findings remain after 2 fix rounds (P2 T584 src/choice-catalog.mjs:199, P2 T584 src/vibe-ab-hub.mjs:28–31,242–243); decide how to proceed
+- 261227 decided T579: T579 채팅 조정자 프롬프트의 스케치 우선 문장을 어느 접근 권한에 싣나 → 선택: 파일을 고칠 수 있는 두 권한(Bypass·Edit)에 싣고 읽기 전용에는 싣지 않음(직접 수정 문단 `direct` 안). 대안: Bypass에만. 이유: Edit 권한도 화면을 직접 고칠 수 있어 같은 규칙이 필요하다. 함께 test/skill-rules.test.mjs·test/tui-coordinator.test.mjs를 고쳤다(완료기준이 요구한 테스트, touches 밖).
 
 ## unlanded
 | id | tag | branch | commit | at |
