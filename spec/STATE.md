@@ -48,7 +48,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T631 | A showcase the planning record settled is recorded and cleaned up by the save, the server's start and prune | ARCH HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
