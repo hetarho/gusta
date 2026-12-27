@@ -382,4 +382,12 @@ test('a save past the showcase stage that keeps no variant records the showcase 
   assert.deepEqual([stored.selected, stored.discarded, stored.by], [[], true, 'record'])
   assert.deepEqual([await standing(cart), await variantHeads(a)], [[false, false], ['ab/cart/a', 'ab/cart/b']])
   await ended
+  // A ready record ends the planning whatever stage it names: stage 2 or none, with no variant kept.
+  for (const [slug, quote] of [['menu', 'st:ready@261216 | stage:2'], ['side', 'st:ready@261216']]) {
+    const made = await comparison(a, slug, ['a', 'b'])
+    await record(a, slug, quote)
+    assert.deepEqual((await sketchSave({ targetRoot: a, slug })).showcase, { selected: [], dropped: true, removed: ['a', 'b'] })
+    const choice = await recordedChoice(a, 'showcase', slug)
+    assert.deepEqual([choice.selected, choice.discarded, choice.by, await standing(made)], [[], true, 'record', [false, false]])
+  }
 })

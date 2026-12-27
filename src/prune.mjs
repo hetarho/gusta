@@ -420,8 +420,15 @@ async function pruneComparisons(context, now = Date.now) {
     const choice = await (await import('./choices.mjs')).recordedChoice(context.root, 'showcase', slug).catch(() => null)
     if (!choice || !(choice.discarded || choice.selected.length) || now() - choice.at < CLOSED_COMPARISON_KEEP_MS) continue
     if (droppedByRecord(choice)) {
-      const gone = await (await import('./vibe-ab.mjs')).abClose({ targetRoot: context.root, slug }).catch(() => [])
+      // Only branches go here. A worktree still standing is one the sweep kept (this checkout, a run, a held or
+      // changed folder): it stays with its branch, and so does the record that names it.
+      const record = JSON.parse(await readFile(path.join(context.runtime, 'ab', file), 'utf8').catch(() => 'null'))
+      const standing = []
+      for (const [name, variant] of Object.entries(record?.variants ?? {})) if (variant?.path && await exists(variant.path)) standing.push(name)
+      const only = Object.keys(record?.variants ?? {}).filter((name) => !standing.includes(name))
+      const gone = only.length ? await (await import('./vibe-ab.mjs')).abClose({ targetRoot: context.root, slug, only }).catch(() => []) : []
       pruned.push(...gone.map((name) => `ab/${slug}/${name}`))
+      if (standing.length) continue
     }
     if (await (await import('./vibe-ab.mjs')).abForget({ targetRoot: context.root, slug }).catch(() => false)) pruned.push(`ab/${slug}/record`)
   }
