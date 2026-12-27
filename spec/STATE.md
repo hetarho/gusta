@@ -47,7 +47,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T567 | Measure how Antigravity reports usage, and read what it reports | ARCH | T564 | todo |
-| T570 | The test of the two holds of the owner view passes under load | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -61,7 +60,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T570
 - gusta-implement-task T567
 - gusta-implement-task T561 (Codex usage through `account/rateLimits/read`; independent of T560)
 - gusta-implement-task T559 (choice buttons after a line of the server; T560 is independent: the temporary folder of a rooms test under load)
@@ -75,4 +73,3 @@ gusta-registered: true
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
 - gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)
 - gusta-implement-task T562 (account reset and pace: after T561; T562 first, then T563 and T564, then T565 and T567, T566 last)
-- gusta-implement-task T570 (the test of the two holds of the owner view under load; repair of a failed gate, first)

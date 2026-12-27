@@ -6,8 +6,10 @@ Released: 2026-12-27.
 
 - The buttons of a coordinator's question in a Hyper conversation stay pressable when a line of the server follows the question. They still lock once the owner answered or the coordinator answered again, and a saved conversation that is opened again follows the same rule.
 - The accounts view of a Hyper server shows each Codex account's used share, the share that is left and the reset time. The usage is read through `account/rateLimits/read` of `codex app-server` and recorded where routing's switch rule reads it.
-- A rooms test that failed now and then in CI removes its folder only after the stopped run ended.
-- Known limits: the choice buttons were not looked at on a screen. No real Codex account was read: the reply follows the schema of codex-cli 0.180.0. With a line of the server after an open question, the hint to answer shows its plain text.
+- Usage is recorded per window with its reset time, and an account has a pace: the unused share of its longest window per day until the reset. Among a tool's accounts under the switch rule, routing takes the one with the highest pace. `vibe loop` and `work run` read the pace at each dispatch.
+- `gusta accounts refresh` reads the usage and reset times of every signed-in account. `gusta agents` and `gusta accounts list` show each account's reset. The first routing of a day starts the read on a machine without a Hyper server, and a Hyper server reads every account once a day and on a refresh request.
+- Two tests that failed now and then under load wait for the event they depend on: a rooms test removes its folder only after the stopped run ended, and the owner view test awaits the end of a move.
+- Known limits: the choice buttons were not looked at on a screen. No real Codex account was read: the reply follows the schema of codex-cli 0.180.0. With a line of the server after an open question, the hint to answer shows its plain text. `gusta accounts refresh` was not run against the real tools. The lobby, the embedded chat and `vibe ab` still order accounts by the pace of the time their catalog was built.
 - These changes passed the full test suite together and each task was reviewed by a second session.
 
 ## 0.26.6
