@@ -1358,6 +1358,22 @@
       "verificationCommands": [],
       "reason": "session-ended",
       "landed": "2368aac48581ee0d4b248d73bbc9cc08fc8f05ca"
+    },
+    "397d7d35b0f812f71e7deaab": {
+      "id": "397d7d35b0f812f71e7deaab",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "abeff",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-abeff-5f7f2e56",
+      "head": "9e4978d8ac975dbc9713df86326afa62dbddd4dc",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-27T12:05:11.178Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
