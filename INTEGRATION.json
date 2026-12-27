@@ -1376,6 +1376,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "e505206c634c3c27a69ec8345183299db575b14d"
+    },
+    "edba433cd52a4224fe7f3aab": {
+      "id": "edba433cd52a4224fe7f3aab",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "kittool",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-kittool-17ff1d85",
+      "head": "b5351f688d09e71641417a687de80659162e8bfd",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-27T12:23:51.932Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
