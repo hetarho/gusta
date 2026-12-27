@@ -153,8 +153,14 @@ const CALLER_ENV = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_E
 export const NO_COPY = 'The server has no copy of GUSTA of its own. Run gusta hyper first.'
 
 const exec = promisify(execFile)
-export async function run(command, args, { env, timeout = 30000 } = {}) {
-  try { return { code: 0, ...await exec(command, args, { env, timeout, maxBuffer: 16 * 1024 * 1024 }) } }
+// `input` is what the command reads: unlike an argument, no other user of the machine can read it.
+export async function run(command, args, { env, timeout = 30000, input } = {}) {
+  try {
+    const answer = exec(command, args, { env, timeout, maxBuffer: 16 * 1024 * 1024 })
+    // A command that ends early closes the pipe; its exit code tells.
+    if (input !== undefined) answer.child.stdin?.on('error', () => {}).end(input)
+    return { code: 0, ...await answer }
+  }
   catch (error) { return { code: typeof error.code === 'number' ? error.code : 1, missing: error.code === 'ENOENT', stdout: error.stdout ?? '', stderr: error.stderr || error.message } }
 }
 
@@ -272,8 +278,11 @@ export const asProjectUser = (argv, options) => asUser(HYPER_USERS.project, argv
 // Wherever a hyper module is loaded, Git in a folder of the project user runs as that user (src/workspace.mjs).
 setOwnerCommand(argv => asProjectUser(argv))
 
-// Runs an exported function of this package in a process of its own and prints its result as JSON.
-const INVOKE = `const [file, name, input, variables] = process.argv.slice(1)
+// Runs an exported function of this package in a process of its own and prints its result as JSON. The variables come
+// on its input: they carry the owner's own lines, which an argument list would show to every user of the machine.
+const INVOKE = `const [file, name, input] = process.argv.slice(1)
+let variables = ''
+for await (const chunk of process.stdin.setEncoding('utf8')) variables += chunk
 Object.assign(process.env, JSON.parse(variables))
 const answer = await import(file).then(module => module[name](...JSON.parse(input))).then(value => ({ value }), ({ message, code, statusCode }) => ({ error: { message, code, statusCode } }))
 process.stdout.write(JSON.stringify(answer))`
@@ -305,7 +314,7 @@ export async function projectAccess({ env = process.env, call = run, uid = proce
     // package. The answer comes from the project user: treat it as project data.
     async invoke(module, name, ...args) {
       const variables = JSON.stringify({ ...await handOverSettings(project.home), ...await handOverDefaults() })
-      const result = await as([`${copy}/bin/node`, '--input-type=module', '-e', INVOKE, new URL(module, modules).href, name, JSON.stringify(args), variables], { timeout: SLOW.timeout })
+      const result = await as([`${copy}/bin/node`, '--input-type=module', '-e', INVOKE, new URL(module, modules).href, name, JSON.stringify(args)], { timeout: SLOW.timeout, input: variables })
       let answer
       try { answer = JSON.parse(result.stdout) } catch { throw new Error(said(result)) }
       if (answer.error) throw Object.assign(new Error(answer.error.message), answer.error)
