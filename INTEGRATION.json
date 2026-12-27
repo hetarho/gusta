@@ -1473,10 +1473,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-pvleak-43ad6bbb",
-      "head": "69943c7f5b9aae8ffb7fde353b898d93ad68fe0c",
+      "head": "d2a6c6d0aac9c0f711e64100a6c6508fcfc86ca0",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-27T15:46:05.638Z",
+      "status": "working",
+      "at": "2026-12-27T15:47:15.181Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
