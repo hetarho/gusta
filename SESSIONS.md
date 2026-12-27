@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | abeff | srv2304254 | autopilot | 2026-12-27T12:05Z | 2026-12-27T12:15Z | - | gusta-session-start-abeff-5f7f2e56 | e505206c634c | 397d7d35b0f812f71e7deaab |
-| kittool | srv2304254 | autopilot | 2026-12-27T12:26Z | 2026-12-27T12:26Z | T574 | gusta-session-start-kittool-17ff1d85 | 6c7a550e62da | edba433cd52a4224fe7f3aab |
+| kittool | srv2304254 | autopilot | 2026-12-27T12:26Z | 2026-12-27T12:40Z | - | gusta-session-start-kittool-17ff1d85 | 64b9016fdd9b | edba433cd52a4224fe7f3aab |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -623,7 +623,13 @@ gusta-kind: sessions
 - 261227 decided T573 ARCH-15: T573: (1) 에포트 거절 검사가 sessionRoute(src/work-providers.mjs)에 탐색 전용으로 있어 touches에 그 파일을 더하고 변형에도 적용했다(대안: vibe-ab에 같은 검사를 복제). (2) 조합이 저장된 비교에 --effort만 주면 저장된 도구·모델을 그대로 두고 에포트만 그 실행에 바꾼다(대안: 난이도 계열 모델로 다시 배정 — 에포트끼리 견줄 수 없게 된다). (3) 세션 없는 vibe ab start의 --effort는 거절한다(대안: 첫 run까지 보관). (4) 결과의 도구 자체 설정 표시는 ownSetting:true.
 - 261227 decided T574: T574 구현 중 정한 것: (1) tool-kit 거절 범위 → 대화 폴더에 그 도구용 GUSTA가 없고 land 브랜치에서도 못 가져온 경우만. 도구용 GUSTA는 있는데 버전만 오래되고 land에 가져올 것이 없는 작업 공간은 이전 문장을 유지한다 (alt: 그 경우도 tool-kit). 이유: 그 경우 설치 호출은 이미 있음(done)으로 끝나 메시지가 계속 거절된다. (2) 프로젝트에 이미 그 도구용 GUSTA가 있으면 changeKit을 부르지 않고 commit·publish 없는 done으로 답한다 (alt: changeKit 실행). 이유: lock의 설치 시각이 바뀌어 빈 커밋이 생기는 것을 막는다. (3) 방의 도구 목록에 없거나 실행할 수 없는 도구는 새 거절 tool(409)로 답한다. (4) 도구별 kit 여부는 git cat-file -e 여러 번 대신 git ls-tree 한 번으로 읽는다. (5) 메시지 거절 이유 목록 messageRefusals와 kitRefusals의 tool·newer는 src/hyper-contract.json에 더했다(touches 밖, 계약 모듈의 데이터 파일).
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T574 | kittool | gusta-session-start-kittool-17ff1d85 | 64b9016fdd9b | 2026-12-27T12:40Z |
+
 ## log
+- 261227 T574 done
 - 261227 T573 done
 - 261227 T572 done
 - 261227 sketch kit-for-chosen-tool: HYPER r62 (HYPER-46 HYPER-38), T574 T575
@@ -643,4 +649,3 @@ gusta-kind: sessions
 - 261227 T567 done
 - 261227 T566 done
 - 261227 T570 done
-- 261227 T565 done
