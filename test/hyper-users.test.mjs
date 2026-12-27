@@ -303,6 +303,25 @@ test('the project user loads a function from the root-owned copy, where it answe
   }
 })
 
+test('what the project user\'s function is handed stays out of the argument list', { skip: process.platform === 'win32' }, async () => {
+  const config = mkdtempSync(path.join(tmpdir(), 'gusta-invoke-')), before = process.env.XDG_CONFIG_HOME
+  mkdirSync(path.join(config, 'gusta'))
+  writeFileSync(path.join(config, 'gusta', 'LEARNED.json'), JSON.stringify({ schemaVersion: 1, defaults: [{ id: 'g1', line: 'Every project line', at: new Date().toISOString(), conversations: 3 }], candidates: [] }))
+  process.env.XDG_CONFIG_HOME = config
+  try {
+    const { call } = closedPackage('/opt/gusta-hyper'), lists = []
+    const { invoke } = await projectAccess({ env: {}, uid: 990, platform: 'linux', from: '/opt/gusta-hyper/gusta/', call: (command, args, options) => { lists.push([command, ...args].join(' ')); return call(command, args, options) } })
+    // The function runs with the server's lines, as a project session does.
+    assert.deepEqual(await invoke('./learned-defaults.mjs', 'handedDefaults'), ['Every project line'])
+    assert.ok(lists.some(list => list.includes('learned-defaults.mjs')))
+    assert.ok(lists.every(list => !list.includes('Every project line')))
+  } finally {
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = before
+    rmSync(config, { recursive: true, force: true })
+  }
+})
+
 test('project sessions find the programs of the copy first', async () => {
   for (const [from, copy] of [[upgraded, '/opt/gusta-hyper-running'], ['/opt/gusta-hyper/gusta/', '/opt/gusta-hyper']]) {
     const m = machine({ users: ['gusta', 'gusta-work'] })

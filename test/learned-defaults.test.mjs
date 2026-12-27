@@ -4,7 +4,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { execute, git } from './helpers/vibe-fixture.mjs'
-import { LEARNED_LIMITS, askInstruction, defaultAdd, defaultConfirm, defaultList, defaultRefuse, defaultRemove, learnedFile, listText, note } from '../src/learned-defaults.mjs'
+import { GLOBAL_DEFAULTS, LEARNED_LIMITS, handOverDefaults, handedDefaults, askInstruction, defaultAdd, defaultConfirm, defaultList, defaultRefuse, defaultRemove, learnedFile, listText, note } from '../src/learned-defaults.mjs'
 import { learnedCLI } from '../src/taste-cli.mjs'
 import { handOverSettings } from '../src/settings.mjs'
 
@@ -152,7 +152,7 @@ test('a machine file that cannot be written says who writes it', { skip: process
 // The environment is the one src/hyper-launch.mjs gives a room's tool: the project user's home and the handed settings.
 test('a project session of a server with the two users writes no default for every project', async t => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-learned-room-'))
-  const names = ['HOME', 'XDG_CONFIG_HOME', 'GUSTA_GLOBAL_SETTINGS'], before = names.map(name => process.env[name])
+  const names = ['HOME', 'XDG_CONFIG_HOME', 'GUSTA_GLOBAL_SETTINGS', GLOBAL_DEFAULTS], before = names.map(name => process.env[name])
   t.after(async () => {
     names.forEach((name, index) => before[index] === undefined ? delete process.env[name] : process.env[name] = before[index])
     await rm(dir, { recursive: true, force: true })
@@ -162,7 +162,13 @@ test('a project session of a server with the two users writes no default for eve
   await mkdir(path.dirname(own), { recursive: true })
   await execute('git', ['init', '-q', root])
   process.env.XDG_CONFIG_HOME = path.join(dir, 'service-user')
-  const session = { ...await handOverSettings(home), HOME: home, GUSTA_HYPER_PROJECT: 'p' }
+  // The server's defaults for every project, which the project user cannot read.
+  const servers = path.join(dir, 'service-user', 'gusta', 'LEARNED.json')
+  await mkdir(path.dirname(servers), { recursive: true })
+  await writeFile(servers, JSON.stringify({ schemaVersion: 1, defaults: [{ id: 'g1', line: 'Every project line', at: '2026-01-01T00:00:00.000Z', conversations: 3 }], candidates: [] }))
+  assert.deepEqual(handedDefaults({ [GLOBAL_DEFAULTS]: '["x"]' }), [])
+  const session = { ...await handOverSettings(home), ...await handOverDefaults(), HOME: home, GUSTA_HYPER_PROJECT: 'p' }
+  assert.equal(session[GLOBAL_DEFAULTS], '["Every project line"]')
   delete process.env.XDG_CONFIG_HOME
   Object.assign(process.env, session)
   const run = async (conversation, ...args) => {
@@ -181,6 +187,21 @@ test('a project session of a server with the two users writes no default for eve
   assert.doesNotMatch(await run(1, 'default', 'list'), /Planted/)
   await assert.rejects(run(1, 'default', 'remove', 'own', '--global'), /No default or candidate/)
   assert.match(await run(1, 'default', 'confirm', id), /^default · project · /)
+  // The session carries the server's lines after the project's, to read only: it hands none on and writes none.
+  const { preferencePrompt } = await import('../src/taste.mjs')
+  for (const options of [{}, { interactive: true }, { defaultsOnly: true }]) {
+    const text = await preferencePrompt(root, options)
+    assert.deepEqual(JSON.parse(text.slice(text.indexOf('{"'))).defaults, ['Line', 'Every project line'])
+    assert.doesNotMatch(text, /Planted/)
+  }
+  assert.deepEqual(await handOverDefaults(), {})
+  await assert.rejects(run(1, 'default', 'remove', 'g1', '--global'), /No default or candidate/)
+  await assert.rejects(run(1, 'default', 'add', '--line', 'Every project line', '--global'), /owner's press/)
+  assert.equal(JSON.parse(await readFile(servers, 'utf8')).defaults.length, 1)
+  process.env[GLOBAL_DEFAULTS] = JSON.stringify(['ok', 7, '', 'x'.repeat(LEARNED_LIMITS.line + 1), ...Array(20).fill('more')])
+  assert.deepEqual(handedDefaults(), ['ok', ...Array(LEARNED_LIMITS.global - 1).fill('more')])
+  process.env[GLOBAL_DEFAULTS] = '{'
+  assert.deepEqual(handedDefaults(), [])
 })
 
 test('the CLI keeps the project file in the common Git directory and refuses a delegated run', async t => {

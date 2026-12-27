@@ -47,8 +47,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T633 | Sessions carry the learned defaults, and a conversation with the owner records standing instructions | ARCH | T632 | todo |
-| T634 | The server attaches the card of an asked candidate to the answer and serves the learned defaults of a room | ARCH HYPER | T632 | todo |
 | T635 | A room's conversation shows the card that asks whether a candidate becomes a default | ARCH HYPER | T634 | todo |
 | T636 | The room menu opens a sheet that lists the learned defaults and the candidates | ARCH HYPER | T635 | todo |
 | T642 | Fix review findings of T638 | ARCH | - | todo |
@@ -66,7 +64,7 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T642
-- gusta-implement-task T633 T634
+- gusta-implement-task T635
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
 - gusta-implement-task T609 (the server's usage figures in a project's routing: T609 first, then T610)

@@ -11,6 +11,7 @@ import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
+import { askedCard } from './hyper-defaults.mjs'
 import { waitsForTools } from './hyper-owner-view.mjs'
 import { heldReason, isHeld, lacksTool, oneLine, readKit, toolKits, unfitOutside, unfitReason } from './hyper-kit.mjs'
 import { closedToProjects, projectLauncher, refuseLobbyTool } from './hyper-launch.mjs'
@@ -957,6 +958,7 @@ export function create(context) {
       // The web client shows option buttons and ticks several of them (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
       // The room places the questions of work runs (HYPER-39).
       language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'several', 'passed', 'model', 'runs'],
+      learned: () => askedCard({ root, conversation: talk.id, users }),
       modelChoice: () => ownerModels.turn(talk.key), mayDeliver: () => mayDeliver(room, talk, session), paused, emit: frame => onFrame(room, talk, session, frame),
       // The journal keeps the native session for the server after this one (HYPER-9). A stop of this server clears none.
       onSession: named => { if (!disposed) journal.append(room.place, 'session', named, talk.id) },

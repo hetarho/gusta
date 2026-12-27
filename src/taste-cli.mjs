@@ -36,7 +36,7 @@ export async function learnedCLI(args, { env = process.env, print = console.log 
   const learned = await import('./learned-defaults.mjs')
   const room = Boolean(env[PROJECT_ENV.project])
   const deps = {
-    runtime: runtimeRoot(workspace), conversation: conversationOfEnv(env) ?? (/^[\w.:-]{1,80}$/.test(env[learned.CONVERSATION_ENV] ?? '') ? env[learned.CONVERSATION_ENV] : undefined),
+    runtime: runtimeRoot(workspace), conversation: conversationOfEnv(env) ?? (learned.CONVERSATION_ID.test(env[learned.CONVERSATION_ENV] ?? '') ? env[learned.CONVERSATION_ENV] : undefined),
     guard: async text => (await agentGuard(workspace.git.root, env))(text),
   }
   const call = { note: learned.note, confirm: learned.defaultConfirm, refuse: learned.defaultRefuse, add: learned.defaultAdd, remove: learned.defaultRemove, list: learned.defaultList }[name]

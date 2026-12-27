@@ -1054,6 +1054,34 @@ $&`))
   assert.doesNotMatch(JSON.stringify((await calls()).map(call => call.prompt)), /unique reason/)
 })
 
+test('an answer carries the candidate its own turn counted for the third time, and no other turn does', async t => {
+  const setup = await project(t)
+  const { env } = await fakeCoordinator(setup.targetRoot, 'claude')
+  // What the room reads from the project's store: the count of this conversation has its time.
+  let waiting, reads = 0
+  const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits', learned: async () => { reads++; return waiting?.() } })
+  t.after(() => session.dispose())
+  const answer = async text => {
+    await session.receive({ type: 'send', text })
+    assert.equal(setup.events.at(-1).type, 'answer')
+    return setup.events.at(-1).learned
+  }
+  assert.equal(await answer('nothing asked'), undefined)
+  const card = { id: 'c1', line: 'sample line', days: ['2026-01-01', '2026-01-02', '2026-01-03'] }
+  waiting = () => ({ ...card, at: new Date().toISOString() })
+  assert.deepEqual(await answer('counted now'), card)
+  // It still waits, and was counted before this turn.
+  const counted = new Date(Date.now() - 1).toISOString()
+  waiting = () => ({ ...card, at: counted })
+  assert.equal(await answer('a later turn'), undefined)
+  waiting = () => { throw new Error('unreadable') }
+  assert.equal(await answer('store unreadable'), undefined)
+  assert.equal(setup.events.at(-1).error, false)
+  assert.equal(reads, 4)
+  assert.equal(await answer('/help'), undefined)
+  assert.equal(reads, 4)
+})
+
 // A Claude whose turn opens a Yammy run when asked to: it writes what the CLI reports for that turn.
 const png = size => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32 + size, 7)])
 async function reportingChat(t) {

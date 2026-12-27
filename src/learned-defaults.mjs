@@ -11,12 +11,31 @@ import { SkillPackageError } from './errors.mjs'
 
 export const LEARNED_LIMITS = { candidates: 12, defaults: 12, global: 12, line: 160, conversations: 3, expiryDays: 60 }
 export const CONVERSATION_ENV = 'GUSTA_CONVERSATION'
+// The ids that variable takes.
+export const CONVERSATION_ID = /^[\w.:-]{1,80}$/
 export const learnedFile = runtime => path.join(runtime, 'learned.json')
 // null in a project session of a server with the two users (ARCH-18): its home is the project user's, where the same
 // path is no store of the server. Such a session reads and writes no default for every project.
 export const globalLearnedFile = () => globalsHandedOver() ? null : machineFile('LEARNED.json')
 
 const SCHEMA = 1
+
+// A project session of a server with the two users cannot read the server's defaults for every project. The server
+// hands their lines over in this variable, to read only: such a session still writes none (ARCH-18).
+export const GLOBAL_DEFAULTS = 'GUSTA_GLOBAL_DEFAULTS'
+export async function handOverDefaults(now = () => new Date()) {
+  const file = globalLearnedFile()
+  if (file === null) return {}
+  const { defaults } = await read(file, now, { tolerant: true })
+  return { [GLOBAL_DEFAULTS]: JSON.stringify(defaults.map(item => item.line)) }
+}
+// The handed lines, in such a session alone.
+export function handedDefaults(env = process.env) {
+  if (!globalsHandedOver()) return []
+  let lines
+  try { lines = JSON.parse(env[GLOBAL_DEFAULTS] ?? '[]') } catch { return [] }
+  return Array.isArray(lines) ? lines.filter(line => typeof line === 'string' && line && line.length <= LEARNED_LIMITS.line).slice(0, LEARNED_LIMITS.global) : []
+}
 const DAY = 86400000
 const DENIED = new Set(['EACCES', 'EPERM', 'EROFS'])
 const fail = (message, details) => { throw new SkillPackageError(message, details) }
