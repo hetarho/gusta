@@ -32,7 +32,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 52 | 52 | - | 0 |
-| HYPER | 63 | 63 | - | 0 |
+| HYPER | 64 | 64 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -48,6 +48,8 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T577 | The server reads a room's sketches and showcases with what each option says | HYPER ARCH | - | todo |
+| T589 | A comparison record that cannot be read fails the exhibits read and is never overwritten | HYPER | T577 | todo |
+| T590 | The control plane frames the preview channel alone, and an exhibit frame cannot leave its place | HYPER | T580 | todo |
 | T578 | The server reads a room's record for Live: branch previews, proposals, sessions and reports | HYPER | - | todo |
 | T579 | A conversation sketches a screen change before building it and proposes a showcase | ARCH | T577 | todo |
 | T580 | A room has the views Chat, Sketch, Showcase and Live, and exhibits one option at a time | HYPER | T577 | todo |
