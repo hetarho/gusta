@@ -17,7 +17,7 @@ async function renderApp(test: (app: {
   emit: (event: HyperEvent) => void; frame: (frame: ChatFrame) => Promise<void>;
   post: ReturnType<typeof vi.fn>;
   requestReport: ReturnType<typeof vi.fn>;
-}) => Promise<void>, roomState: RoomState = 'idle') {
+}) => Promise<void>, roomState: RoomState = 'idle', reports?: unknown) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   let deliver!: (event: HyperEvent) => void;
   let id = 0;
@@ -36,7 +36,8 @@ async function renderApp(test: (app: {
   } as const;
   const store = createStore({
     get: async <T,>(path: string) => {
-      // A server with no progress route: the room shows its latest report.
+      // A server with no progress route, and with no reports unless the test lists them.
+      if (path === '/api/rooms/sample/reports' && reports) return reports as T;
       if (path === '/api/rooms/sample/progress' || path === '/api/rooms/sample/reports') throw new HttpError(404, null);
       return (path === '/api/session' ? { paired: true }
         : path === '/api/notices' ? [storedNotice]
@@ -290,9 +291,6 @@ it('shows unavailable candidates and identifies the plan with pending questions'
     expect(host.textContent).toContain('Needs an answer · 2 · sample-plan');
     await frame({ type: 'run', state: 'ended', summary: { saved: [], unavailable: true } });
     expect(host.querySelector('.run-summary')?.textContent).toContain('Could not list the saved candidates.');
-    const report = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')].find((button) => button.textContent === 'Progress')!;
-    await act(async () => report.click());
-    expect(host.textContent).toContain('Could not list the saved candidates.');
     expect(host.textContent).not.toContain('Saved 0');
   });
 });
@@ -335,7 +333,7 @@ it('opens a notice report inside its room and formats the response as read-only 
     await openNotices();
     await act(async () => panelButton('Report').click());
     expect(store.getState().view).toMatchObject({ id: 'sample', report: 'result.md' });
-    expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Progress');
+    expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Live');
     expect(host.querySelector('article h4')?.textContent).toBe('Findings');
     expect(host.querySelector('article.message strong')?.textContent).toBe('Verified');
     expect(host.querySelector('article.message')?.textContent).toContain('<script> stays text.');
@@ -344,18 +342,21 @@ it('opens a notice report inside its room and formats the response as read-only 
   });
 });
 
-it('shows the server error in the Progress view when the latest report cannot be read', async () => {
+it('reads no report until one is opened in Live, and shows the server error when it cannot be read', async () => {
   await renderApp(async ({ host, store, requestReport }) => {
     requestReport.mockRejectedValueOnce(new HttpError(404, { error: 'This report is no longer available.' }));
     await act(async () => store.navigate({ stream: 'lobby' }));
     await openNotices();
     await act(async () => panelButton('Open room').click());
+    const press = (among: string, words: string) => act(async () => [...host.querySelectorAll<HTMLButtonElement>(among)]
+      .find((button) => button.textContent?.includes(words))!.click());
+    await press('.room-tabs button', 'Live');
+    await press('.record-line', 'Reports');
     expect(requestReport).not.toHaveBeenCalled();
-    const tab = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
-      .find((button) => button.textContent === 'Progress')!;
-    await act(async () => tab.click());
+    await press('button.view-row', 'A result');
+    expect(requestReport).toHaveBeenCalledOnce();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('This report is no longer available.');
-  });
+  }, 'idle', { count: 1, reports: [{ name: 'result.md', title: 'A result', at: '2026-12-22T14:00:00Z', summary: '' }], next: null });
 });
 
 it('shows the plan count over a named bar and marks finished, current and later steps', async () => {
