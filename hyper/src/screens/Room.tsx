@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { LiveSource } from '../api/live';
 import type { RecordReads } from '../api/progress';
 import type { ExhibitReads } from '../api/exhibits';
+import type { ReleaseReads } from '../api/releases';
 import type { ReportLoader } from '../chat/Report';
 import { Live } from '../features/live/Live';
 import { Exhibit, useExhibits, waitingCount, type ExhibitPicks } from '../features/exhibit/Exhibit';
@@ -22,7 +23,7 @@ export function Room({ switchPlace, newConversation, tabbed, lang, chat, roomId,
   lang: Language; chat: ReactNode; roomId: string; roomState?: string;
   /** A link led to this report: Live opens with it (HYPER-54). */
   requestedReport?: string; loadReport: ReportLoader;
-  progress: RecordReads & ExhibitReads & { live: LiveSource };
+  progress: RecordReads & ExhibitReads & ReleaseReads & { live: LiveSource };
   /** What the picks of the record in Live lead to (HYPER-54). */
   picks: RecordPicks;
   /** What the picks of Sketch and Showcase lead to (HYPER-53). */

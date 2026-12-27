@@ -31,6 +31,7 @@ import { readTools, TOOLS_UPDATE_SETTING, type ToolsActions, type ToolsState } f
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createExhibitReads } from '../api/exhibits';
 import { createRecordReads } from '../api/progress';
+import { createReleaseReads } from '../api/releases';
 import {
   answerPublishPath, publishesPath, readPublishes, settlePresses, type PublishAnswer, type PublishPress, type RoomPublishes,
 } from '../api/publish';
@@ -903,6 +904,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   });
 
   const exhibits = createExhibitReads(transport, () => {
+    const current = generation;
+    return () => { if (current === generation) unpair(); };
+  });
+
+  const releases = createReleaseReads(transport, () => {
     const current = generation;
     return () => { if (current === generation) unpair(); };
   });
@@ -3026,7 +3032,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     readBuild: (project, version) => ask(() => transport.get(liveBuildPath(project, version)), readBuild),
   };
   // A room gets its reads as one object.
-  const roomReads = { ...progress, ...exhibits, live };
+  const roomReads = { ...progress, ...exhibits, ...releases, live };
 
   async function loadDomain() {
     if (state.phase !== 'home') return;

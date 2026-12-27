@@ -497,3 +497,20 @@ export function runReport(id: string, at: number, room: Room, steps: string[], c
     links: [reportLink(room.projectId, id), ...live.map(previewLink)],
   };
 }
+
+const releaseNames = ['0.4.0', '0.3.1', '0.3.0', '0.2.0', '0.1.0'];
+/** The answer of the release read (HYPER-55), two releases a page. A project without a product has no record. */
+export function releaseRecord(hosted: boolean, before?: string) {
+  if (!hosted) return { record: false, newest: null, published: null, waiting: [], releases: [], next: null };
+  const all = releaseNames.map((name, index) => ({
+    name, date: `2601${String(14 - index * 3).padStart(2, '0')}`,
+    entries: [{ task: `T0${40 - index}`, text: `${name}에 들어간 변경` }, { task: null, text: '작은 수정' }],
+  }));
+  const from = before === undefined ? 0 : all.findIndex(({ name }) => name === before) + 1 || all.length;
+  const releases = all.slice(from, from + 2);
+  return {
+    record: true, newest: { name: all[0].name, date: all[0].date }, published: { name: all[1].name, date: all[1].date },
+    waiting: [{ task: 'T041', text: '장바구니 수량 바꾸기' }], releases,
+    next: from + releases.length < all.length ? releases.at(-1)!.name : null,
+  };
+}

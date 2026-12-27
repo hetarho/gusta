@@ -1,13 +1,15 @@
 // A room's Live view (HYPER-48): the project's product, alone at the top, the press that publishes under it and the rows
-// that open its sheets. Under them stands the record of the room (HYPER-54).
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+// that open its sheets. Under them stands the record of the room (HYPER-54), and above them the release line (HYPER-55).
+import { useCallback, useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { LIVE_VIEW, stepNames, type LiveChange, type LiveRoom, type LiveSource, type LiveState } from '../../api/live';
 import type { RecordReads } from '../../api/progress';
+import type { ReleaseReads } from '../../api/releases';
 import { safeLink, type ReportLoader } from '../../chat/Report';
 import { fill, t, type Key, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
 import { RoomRecord, type RecordPicks } from './Record';
+import { ReleaseLine, ReleaseView, useReleases } from './Releases';
 import { LiveSheet, sheetNames, when, type SheetName } from './Sheets';
 
 const stateNames = {
@@ -75,7 +77,7 @@ export function Live({ lang, roomId, roomState, online, source, product, reads, 
   lang: Language; roomId: string; roomState?: string; online: boolean; source: LiveSource;
   /** false where the hosted product is not read: the record stands alone. */
   product: boolean;
-  reads: RecordReads; report?: string; openReport: (name?: string) => void; loadReport: ReportLoader; picks?: RecordPicks;
+  reads: RecordReads & ReleaseReads; report?: string; openReport: (name?: string) => void; loadReport: ReportLoader; picks?: RecordPicks;
 }) {
   const { shown, failed, stale, changing: pressed, refusal } = useSyncExternalStore(source.subscribe,
     useCallback(() => source.room(roomId), [source, roomId])) ?? {};
@@ -110,10 +112,20 @@ export function Live({ lang, roomId, roomState, online, source, product, reads, 
   // It holds back no press: the list can be wrong, and the owner decides.
   const empty = shown?.neededEmpty ?? 0;
   const emptyLine = fill(t(lang, 'liveValueNeededEmpty'), { n: empty });
+  const releases = useReleases(reads, roomId, roomState, online);
+  // With its room, as a sheet is.
+  const [recordOf, setRecordOf] = useState<string>();
+  const releasesId = useId();
+
+  // One work at a time: the opened record takes the view under the line. A report that is asked for comes first.
+  if (recordOf === roomId && releases.record && !report) {
+    return <ReleaseView lang={lang} online={online} releases={releases} close={() => setRecordOf(undefined)} />;
+  }
 
   return (
     <RoomRecord lang={lang} roomId={roomId} roomState={roomState} online={online} reads={reads} report={report}
       openReport={openReport} loadReport={loadReport} picks={picks} note={product}>
+      <ReleaseLine lang={lang} record={releases.record} open={false} controls={releasesId} toggle={() => setRecordOf(roomId)} />
       {product && <>
       {failed && <p className="chat-card error" role="alert">{t(lang, 'liveError')}</p>}
       {!shown && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}

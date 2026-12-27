@@ -20,6 +20,7 @@ const exhibits = `/api/rooms/${project.id}/exhibits`;
 const publishes = `/api/rooms/${project.id}/live/requests`;
 const progress = `/api/rooms/${project.id}/progress`;
 const reports = `/api/rooms/${project.id}/reports`;
+const releases = `/api/rooms/${project.id}/releases`;
 
 type Stored = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -327,7 +328,7 @@ it('requests nothing outside the external routes and writes nothing on the devic
 
   const allowed = [
     ['get', routes.session.path], ['get', routes.rooms.path], ['get', routes.notices.path], ['get', rights], ['get', publishes],
-    ['get', routes.theme.path], ['get', exhibits], ['get', progress], ['get', reports], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
+    ['get', routes.theme.path], ['get', exhibits], ['get', progress], ['get', reports], ['get', releases], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
     ['post', `/api/rooms/${project.id}/conversation`], ['post', externalRoutes.logout.path],
   ].map((entry) => entry.join(' '));
   const sent = [

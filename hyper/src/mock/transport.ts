@@ -1,5 +1,5 @@
 import { HttpError, lobbyStream, roomStream, routes, systemStream, type HyperEvent, type Room, type Transport } from '../api/transport';
-import { hostZone, liveValues, notSetUp } from './data';
+import { hostZone, liveValues, notSetUp, releaseRecord } from './data';
 import { roomStatus, type MockEngine } from './engine';
 import type { MockProduct, MockState, RoomStatus } from './types';
 
@@ -23,6 +23,7 @@ const previews = ({ rooms }: MockState, project: string) => (rooms[project]?.pre
   .filter(({ state }) => state === 'live')
   .map(({ id, name, kind, url }) => ({ id, project, name, kind, url }));
 
+const releasesPath = /^\/api\/rooms\/([^/?]+)\/releases(?:\?(.*))?$/;
 const livePath = /^\/api\/rooms\/([^/]+)\/live(?:\/(.*))?$/;
 
 function lastBuild({ live, builds, failed }: MockProduct) {
@@ -102,6 +103,11 @@ export function createMockTransport(engine: MockEngine): Transport {
       if (path === routes.rooms.path) return { rooms: rooms(engine.getState()) } as T;
       if (path === routes.notices.path) return [] as T;
       if (path === routes.accounts.path) return accounts(engine.getState()) as T;
+      const asked = releasesPath.exec(path);
+      if (asked) {
+        const project = decodeURIComponent(asked[1]);
+        return releaseRecord(Boolean(engine.getState().live[project]), new URLSearchParams(asked[2]).get('before') ?? undefined) as T;
+      }
       if (path.startsWith(`${routes.previews.path}?`)) {
         const id = new URL(path, 'http://mock').searchParams.get('project') ?? '';
         return previews(engine.getState(), id) as T;
