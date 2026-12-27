@@ -46,7 +46,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T575 | A card installs GUSTA for the conversation's tool and sends the waiting message | HYPER | T574 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -60,7 +59,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T575
 - gusta-implement-task T572 (a named difficulty and a comparison's effort: T572 first, then T573)
 - gusta-implement-task T561 (Codex usage through `account/rateLimits/read`; independent of T560)
 - gusta-implement-task T559 (choice buttons after a line of the server; T560 is independent: the temporary folder of a rooms test under load)
