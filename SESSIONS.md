@@ -628,6 +628,7 @@ gusta-kind: sessions
 - 261227 decided T580: T580: 진행(Progress) 뷰를 이 태스크에서 전환 줄에서 뺄까? → 빼지 않는다: 전환 줄은 Chat, Sketch, Showcase, Progress, Live이고 Progress는 T581이 없앤다 (alt: 지금 빼고 보고서 링크로만 열기). 이유: Progress 제거와 그 기록의 Live 이동은 T581의 완료기준이고, 지금 빼면 보고서와 진행 기록에 닿을 길이 한 마감 안에서 사라진다. 완료기준 첫 줄에 이 점을 적었다. touches에 hyper/src/App.tsx(뷰 연결), hyper/src/theme.css(액자와 표시), NoticeCard.tsx(밀기 기준값 export)를 더했고, Previews를 누르던 기존 spec은 Sketch로 고쳤다
 - 261227 decided T578: T578: 외부 세션도 새 방 기록을 읽어야 하는데 외부 허용 목록(src/hyper-external-allow.mjs, src/hyper-external-listener.mjs)이 touches에 없었고 그대로 두면 외부 읽기가 오류로 끝난다 → 두 파일과 그 테스트를 touches에 더해 이름을 적은 필드(previews, proposals, running)만 통과시켰다 (alt: 후속 태스크로 분리). 질문·권한 요청 행도 답에서 뺐다: HYPER-54가 그것들은 각 대화에 있다고 정했다 (alt: waiting 부분 유지). 보고서 쪽 답에는 전체 개수 count를 더했다: Live의 접힌 줄이 개수를 보여야 하는데 쪽마다 30행만 온다 (alt: 클라이언트가 받은 행만 세기)
 - 261227 decided T581 HYPER-54: T581: 진행 화면을 지우려면 touches 밖 파일(hyper/src/App.tsx, app/store.ts, theme.css, 영향받은 spec 다섯 개)도 고쳐야 했다 → 같은 태스크의 touches에 더해 고쳤다 (alt: 후속 태스크로 분리). 외부 세션에도 라이브 뷰를 보이되 기록만 보이고 제품은 읽지도 보이지도 않는다 (alt: 외부에는 라이브를 숨김 — HYPER-54가 기록 읽기를 허용해 택하지 않음). 기록 읽기가 404면 오류 없이 기록을 비운다. 경로가 없는 서버에서 최신 보고서를 보이던 대체 화면은 뷰와 함께 지웠다
+- 261227 decided HYPER-53 T590: T590: 액자에 넣어도 되는 주소 목록을 웹 클라이언트에 어떻게 알리나 → exhibits 응답(GET /api/rooms/:id/exhibits)에 서버가 frames 목록을 붙이고, 클라이언트는 그 아래 주소만 액자에 넣는다 (alt: 선택지 주소에서 클라이언트가 추측). 이유: 새 요청이 없고 CSP 헤더와 같은 값이라 헤더가 막을 액자를 화면이 그리지 않는다. 연결된 도메인은 previews 서비스가 가진 값을 읽어 재시작 없이 따라간다
 
 ## unlanded
 | id | tag | branch | commit | at |
