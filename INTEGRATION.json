@@ -1209,11 +1209,11 @@
       "branch": "gusta-session-start-atu1-5d93c742",
       "head": "96893e7fd782e2fdc8f0ca9e2fbab9e4558e74fa",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T00:31:45.316Z",
+      "status": "paused",
+      "at": "2026-12-27T00:31:47.012Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "61685c1de91da3e7e6ac33c63513345fa80a2bcb"
     }
   },
