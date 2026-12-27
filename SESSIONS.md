@@ -626,14 +626,6 @@ gusta-kind: sessions
 - 261227 decided T575: T575: 도구용 GUSTA 카드의 세부를 정했다. (1) 도구 목록의 kit 값을 읽으려면 hyper/src/features/model/choice.ts를 고쳐야 해서 touches 밖인 그 파일과 strings.ts를 함께 고쳤다 (대안: 후속 태스크). 이유: 그 값을 읽는 곳이 거기 하나뿐이다. (2) 카드가 서 있는 동안 입력창 아래의 서버 거절 문장은 숨긴다 (대안: 둘 다 표시). 이유: 카드가 같은 이유를 말한다. (3) 도구용 설치가 끝나면 결과 카드 없이 메시지만 보낸다 (대안: 설치 결과 카드 표시). 이유: 완료기준이 성공하면 카드가 사라진다고 정했다.
 - 261227 decided ideation/room-sketch-showcase-tabs: ideation/room-sketch-showcase-tabs의 lint 오류 6건을 어떻게 고칠까 → 뜻은 그대로 두고 표기만 FORMAT에 맞춤: 아직 그리지 않은 화면 후보 b-exhibit·a-wall은 views에서 open 질문 아래로 옮기고(views는 - -), domains 줄의 ID는 HYPER·ARCH로 쓰고 결정 번호는 요약에 둠 (alt: views에 [x]로 남기기 | lint 규칙 완화)
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T574 | kittool | gusta-session-start-kittool-17ff1d85 | 64b9016fdd9b | 2026-12-27T12:40Z |
-| T575 | kittool | gusta-session-start-kittool-17ff1d85 | a08f3fad4f9a | 2026-12-27T12:46Z |
-| T576 | kittool | gusta-session-start-kittool-17ff1d85 | 81bc5c4522b3 | 2026-12-27T12:48Z |
-| T582 | kittool | gusta-session-start-kittool-17ff1d85 | 3c5c1138644f | 2026-12-27T12:59Z |
-
 ## log
 - 261227 T582 done
 - 261227 sketch room-sketch-showcase-tabs: HYPER r63 ARCH r52, T577-T581 created; showcase auto-start waits for the owner
