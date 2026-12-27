@@ -33,7 +33,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 53 | 53 | - | 0 |
-| HYPER | 64 | 64 | - | 0 |
+| HYPER | 65 | 65 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -51,7 +51,7 @@ gusta-registered: true
 | T592 | A coordinator marks a question as taking several options and the server relays the mark | ARCH | - | todo |
 | T593 | The web client ticks several options and sends them with one Send | ARCH HYPER | T592 | todo |
 | T594 | The editor's Chat ticks several options and sends them with one Send | ARCH | T592 | todo |
-| T595 | Fix review findings of T590 | ARCH | - | todo |
+| T595 | Fix review findings of T590 | ARCH | - | doing@261227.sktabs |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
