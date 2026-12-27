@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| kitcmt | srv2304254 | autopilot | 2026-12-27T06:32Z | 2026-12-27T06:39Z | T551 | gusta-session-start-kitcmt-c57e1c61 | ed7cc43d56c8 | 7062f43912b4c3c80995fd38 |
+| kitcmt | srv2304254 | autopilot | 2026-12-27T06:32Z | 2026-12-27T06:39Z | - | gusta-session-start-kitcmt-c57e1c61 | ed7cc43d56c8 | 7062f43912b4c3c80995fd38 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -599,8 +599,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T550 | extkeep | gusta-session-start-extkeep-4dd26123 | 17152199ace4 | 2026-12-27T06:33Z |
+| T551 | kitcmt | gusta-session-start-kitcmt-c57e1c61 | ed7cc43d56c8 | 2026-12-27T06:39Z |
 
 ## log
+- 261227 T551 done
 - 261227 gusta-update-ssot HYPER start
 - 261227 gusta-update-ssot HYPER r57 HYPER-7✎; gusta-create-task T551 (adding a project commits the GUSTA it installs)
 - 261227 T550 done
@@ -620,4 +622,3 @@ gusta-kind: sessions
 - 261226 T528 done
 - 261226 T544 done
 - 261226 T527 done
-- 261226 T543 done
