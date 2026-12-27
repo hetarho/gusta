@@ -47,7 +47,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T609 | Usage figures written into a project's record | ARCH | - | todo |
 | T610 | The server's usage figures reach every project it hosts | ARCH HYPER | T609 | todo |
 
 ## work
@@ -62,6 +61,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T610
 - gusta-implement-task T609 (the server's usage figures in a project's routing: T609 first, then T610)
 - gusta-implement-task T597 (release record: T597 first, then T598 T600 T601, then T599 T602)
 - gusta-implement-task T577 (room views Sketch and Showcase: T577 T578 first, then T579 T580, T581 last)
