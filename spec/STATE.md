@@ -46,7 +46,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T559 | Choice buttons stay pressable after a line of the server | ARCH | - | todo |
 | T560 | The approved proposal test of the real engine passes under load | ARCH | - | todo |
 
 ## work
@@ -61,6 +60,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T560
 - gusta-implement-task T559 (choice buttons after a line of the server; T560 is independent: the temporary folder of a rooms test under load)
 - gusta-implement-task T558 (the retry test of a rights answer under load)
 - gusta-implement-task T552 (Live environment values named by the coordinator: T552 first, then T553 and T554, T555 last)
