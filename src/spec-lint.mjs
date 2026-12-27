@@ -12,6 +12,7 @@ import { touchesErrors, isTestPath, TASK_BUDGET } from './work-policy.mjs'
 import { dependencyErrors, laneErrors, laneValue } from './task-graph.mjs'
 import { parseSettings } from './settings.mjs'
 import { lintKits } from './toolkit-doc.mjs'
+import { parseReleases } from './release-doc.mjs'
 
 const DOMAIN_ID = /^[A-Z]{2,6}$/
 const DOC_ST = /^(open|ready|converted)@\d{6}$/ // ideation · review
@@ -906,6 +907,10 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     for (const problem of parsed.errors) errors.push(`SETTINGS.md: ${problem}`)
     for (const key of parsed.unknown) warnings.push(`SETTINGS.md: 알 수 없는 설정 ${key} — vibe settings로 지원 키를 확인하세요.`)
   }
+
+  // RELEASES.md (optional): only the CLI writes it, so anything outside its skeleton is an error.
+  const releases = await readIfExists(path.join(specRoot, 'RELEASES.md'))
+  if (releases !== null) for (const problem of parseReleases(releases).errors) errors.push(`RELEASES.md: ${problem}`)
 
   // next / log (log는 이관 전 STATE에만)
   const logLines = (stateSections.get('log') ?? []).filter((line) => line.trim().startsWith('- '))

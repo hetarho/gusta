@@ -1009,3 +1009,16 @@ test('[o] 검증 결정에 단계 선언이 없으면 검토 후보만 낸다 �
     assert.deepEqual([result.ok, result.errors, result.warnings], [baseline.ok, baseline.errors, baseline.warnings])
   })
 })
+
+test('릴리스 기록은 없어도 통과하고, 골격을 지키면 통과하며, 골격을 깨면 오류다', async () => {
+  const record = '---\ngusta-kind: releases\n---\n# RELEASES\n\n## waiting\n- T002 목록이 더 빨리 열린다\n\n## 0.1.0 | 261013\n- -\n'
+  await withFixture({}, async (root) => {
+    assert.deepEqual((await lintSpec({ targetRoot: root })).errors, [])
+    await writeFile(path.join(root, 'spec/RELEASES.md'), record)
+    assert.deepEqual((await lintSpec({ targetRoot: root })).errors, [])
+    await writeFile(path.join(root, 'spec/RELEASES.md'), record.replace('## waiting\n', '').replace('| 261013', '| 2026-10-13'))
+    const { ok, errors } = await lintSpec({ targetRoot: root })
+    assert.equal(ok, false)
+    for (const pattern of [/RELEASES\.md: .*before ## waiting/, /RELEASES\.md: .*YYMMDD/]) assert.ok(errors.some((error) => pattern.test(error)), `${pattern} not in ${errors.join('\n')}`)
+  })
+})

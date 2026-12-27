@@ -47,7 +47,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T597 | The release record document: its notation, its module and its lint | ARCH | - | todo |
+| T597 | The release record document: its notation, its module and its lint | ARCH | - | doing@261227.relrec |
 | T598 | Waiting entries are entered when a closing lands its candidate | ARCH | T597 | todo |
 | T599 | Code that lands without a task gets a waiting entry | ARCH | T598 | todo |
 | T600 | A move of the release branch turns the waiting part into a release | ARCH | T597 | todo |

@@ -15,7 +15,7 @@ gusta-kind: format
 8. A session is pair (a person drives it and decides: gusta-sketch, gusta-design-mode or a direct call) or autopilot (gusta-start's execution; nobody answers). There is no mode to choose. Autopilot never waits for input: it takes the recommended option, writes it as an ordinary decision, and lists it in the SESSIONS inbox and the session report for the owner to confirm. ssot/ never records that a decision was provisional.
 
 ## Frontmatter
-- Start each Markdown document with a YAML block between two `---` lines. Use flat, unquoted GUSTA fields. `gusta-kind` is state, settings, format, ssot, task, ideation, review, report, narrative, kit, intake, taste, choices or sessions. Keep changing values (status, revision, dependencies) in their existing quote line only.
+- Start each Markdown document with a YAML block between two `---` lines. Use flat, unquoted GUSTA fields. `gusta-kind` is state, settings, format, ssot, task, ideation, review, report, narrative, kit, intake, taste, choices, sessions or releases. Keep changing values (status, revision, dependencies) in their existing quote line only.
 - STATE has `gusta-registered: false` until registration. A true value is a hint. Check the machine registry in every clone. Never store a machine identifier or path in spec.
 - SSOT uses `gusta-parent: none` for a root, otherwise one existing domain ID. No cycles. `gusta-first: [1, 2]` lists local decision numbers to read before details, in order. Use only active [o] rules. Use [] when there are none. Keep details in children and link required rules explicitly.
 - Use `gusta outline --kind ssot --json` for the tree, then `vibe brief <ID-n> --summary` for the relevant path. Read `--only first` for prerequisites. Ancestor and local first decisions are required. Child domains are read on demand. Headerless files remain valid roots.
@@ -83,6 +83,8 @@ gusta-kind: format
   - unlanded row `id|tag|branch|commit|at`: a finished task not on the land branch yet — the session that finished it (tag `work`, reserved: a work group integrated it) and the branch and commit holding it. No other session takes it; the row goes when it lands.
   - inbox and log lines as in Notation; a ref may name another worktree's task or decision not landed here. log keeps the newest 20 lines — detailed history lives in each SSOT's chg and in task files.
 - settings (opt): `# SETTINGS` / `> <one-line note>` / `- <key>: <value>  # <note>` lines — file SETTINGS.md, written by `vibe settings --set`
+- releases (opt): `# RELEASES` / `## waiting` / `## <name> | <YYMMDD>` per release, newest first — file RELEASES.md, the release record: what waits for the next release and what each release held. Only the CLI writes it. It names no branch and no commit.
+  - entry line `- <T### or -> <text>`: one line that says what changed for someone who uses the product. `T###` = the task it came from, `-` = code that landed without a task. A task has one waiting entry. `- -` = a part without entries. name = the version of that release, or its date where the CLI sets none.
 
 ## Reading
 - Read by purpose: the rule in force → that SSOT's decisions·flow·constraints · what changed → that SSOT's chg, only the rev range you need · how something was built and verified → the one tasks/done/ file you are investigating.
@@ -210,3 +212,4 @@ gusta-kind: format
 - cfg.lang = the user's language: interviews, confirmations, and reports happen in it. cfg.docs = doc language (default en).
 - An inbox line has its text in cfg.lang. Its date, kind word and refs, and the identifiers, commands, literals and `until@<host>` clause inside the text, stay as written.
 - Exceptions: spec/NARRATIVE.md (written by gusta-create-narrative) is a human-facing prose doc in the user's language — FORMAT notation does not apply to it. It is a derived view of ssot/: it never introduces decisions, and on conflict ssot/ wins. reports/*.md are written for the owner in cfg.lang; their headings, quote-line keys and IDs stay as defined here.
+- spec/RELEASES.md: the text of an entry is written for the owner in cfg.lang. Its headings and refs stay as written.
