@@ -28,7 +28,7 @@ import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
 import { readWorkspaces, workspacePath, workspacesPath, type WorkspaceActions } from '../api/workspaces';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
-import { readTools, type ToolsActions, type ToolsState } from '../api/tools';
+import { readTools, TOOLS_UPDATE_SETTING, type ToolsActions, type ToolsState } from '../api/tools';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createProgressReads } from '../features/progress/reads';
 import {
@@ -3127,7 +3127,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   const settingActions: SettingActions = {
     load: (project) => ask(() => transport.get(settingsPath(project)), readSettingList),
-    save: (project, change) => ask(() => transport.post(saveSettingPath(project), change), readSettingList),
+    async save(project, change) {
+      const answer = await ask(() => transport.post(saveSettingPath(project), change), readSettingList);
+      // The tools' state carries this setting and no event follows a change of it: the part that shows it reads again.
+      if (answer.ok && change.key === TOOLS_UPDATE_SETTING && state.tools) void loadTools();
+      return answer;
+    },
   };
 
   // By project, the confirmations that are on their way: a read waits for them, or it could show their entries again.

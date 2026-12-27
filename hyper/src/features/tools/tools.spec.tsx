@@ -101,6 +101,37 @@ it('says that the server updates no tool with the setting off and still shows th
   expect(row('claude')).toContain('Installed 2.1.0');
 });
 
+it('follows the setting saved in the same Settings, off and on again, without opening the screen again', async () => {
+  const EVERY = '/api/settings';
+  const setting = (value: boolean) => ({ errors: [], settings: [{ key: 'hyper-tools-update', group: 'server', kind: 'switch', values: null,
+    value, own: !value, inherited: true, confirm: null, lobbyOnly: false, note: '' }] });
+  await open(state([tool('claude')]), { answers: { [EVERY]: setting(true) } });
+  const note = () => section()!.querySelector('[role="note"]');
+  const toggle = () => app.host.querySelector<HTMLButtonElement>('[data-key="hyper-tools-update"] [role="switch"]')!;
+  // The server sends no event for the setting: the state comes from the read after the save.
+  const save = async (value: boolean) => {
+    app.get.mockImplementation(async (path: string) => {
+      if (path === '/api/tools') return state([tool('claude')], { setting: value ? 'on' : 'off' });
+      throw new HttpError(404, null);
+    });
+    app.post.mockResolvedValueOnce(setting(value));
+    await act(async () => toggle().click());
+    expect(app.post).toHaveBeenLastCalledWith(EVERY, { key: 'hyper-tools-update', value });
+  };
+  expect(note()).toBeNull();
+  await save(false);
+  expect(note()!.textContent).toContain('hyper-tools-update is off');
+  await save(true);
+  expect(note()).toBeNull();
+
+  // A refused save leaves the part as it was.
+  const reads = app.get.mock.calls.length;
+  app.post.mockRejectedValueOnce(new HttpError(400, { error: 'refused' }));
+  await act(async () => toggle().click());
+  expect(app.get.mock.calls.length).toBe(reads);
+  expect(note()).toBeNull();
+});
+
 it('speaks Korean, and every text of the part exists in both languages', async () => {
   await open(mixed(), { language: 'ko' });
   expect(section()).toBeNull();
