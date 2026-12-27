@@ -646,6 +646,7 @@ gusta-kind: sessions
 | T589 | sktabs | gusta-session-start-sktabs-2f22eddd | f27d93555a56 | 2026-12-27T14:22Z |
 
 ## log
+- 261227 sketch release-ledger start
 - 261227 gusta-update-ssot ARCH start
 - 261227 T589 done
 - 261227 sketch choice-multi-select start
@@ -665,4 +666,3 @@ gusta-kind: sessions
 - 261227 sketch room-sketch-showcase-tabs: HYPER r63 ARCH r52, T577-T581 created; showcase auto-start waits for the owner
 - 261227 T576 done
 - 261227 gusta-create-task HYPER ARCH start
-- 261227 T575 done
