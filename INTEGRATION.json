@@ -1261,8 +1261,8 @@
       "branch": "gusta-session-start-extkeep-4dd26123",
       "head": "ac3b25e67d6802961b762f9dae6bf4fa498809cc",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T06:36:37.978Z",
+      "status": "paused",
+      "at": "2026-12-27T06:36:39.634Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
