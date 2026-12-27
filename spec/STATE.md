@@ -46,7 +46,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T561 | Codex usage read through its app-server, with what is left and the reset time in the accounts view | ARCH HYPER | - | todo |
 | T562 | Usage is recorded per window, and an account has a pace | ARCH | T561 | todo |
 | T563 | Routing takes the account whose unused quota expires soonest | ARCH | T562 | todo |
 | T564 | The CLI reads every account's usage, shows its reset and reads once a day | ARCH | T562 | todo |
@@ -66,7 +65,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T562 (account reset and pace: after T561; T562 first, then T563 and T564, then T565 and T567, T566 last)
+- gusta-implement-task T561 (Codex usage through `account/rateLimits/read`; independent of T560)
 - gusta-implement-task T559 (choice buttons after a line of the server; T560 is independent: the temporary folder of a rooms test under load)
 - gusta-implement-task T558 (the retry test of a rights answer under load)
 - gusta-implement-task T552 (Live environment values named by the coordinator: T552 first, then T553 and T554, T555 last)
@@ -77,4 +76,4 @@ gusta-registered: true
 - gusta-sketch inbox-owner-language (the screen that separates what needs an answer from a record: waits for the owner's answer)
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
 - gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)
-- gusta-implement-task T561 (Codex usage through `account/rateLimits/read`; independent of T560)
+- gusta-implement-task T562 (account reset and pace: after T561; T562 first, then T563 and T564, then T565 and T567, T566 last)

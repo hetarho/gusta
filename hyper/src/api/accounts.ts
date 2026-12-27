@@ -28,6 +28,8 @@ export type Account = {
   usage: number | null;
   /** When the figure was reported (ISO). Comes with a figure. */
   usageAt?: string;
+  /** When the window of the figure resets (ISO). Absent when the tool names no reset. */
+  usageResetAt?: string;
   /** Why there is no figure. Absent from a server that does not say. */
   usageReason?: UsageReason;
 };
@@ -36,7 +38,7 @@ export type AccountRef = Pick<Account, 'tool' | 'label'>;
 export function readAccounts(data: unknown): Account[] | undefined {
   if (!Array.isArray(data)) return undefined;
   return data.flatMap((item) => {
-    const { tool, label, identifier, loggedIn, sides, usage, usageAt, usageReason } = (item ?? {}) as Record<string, unknown>;
+    const { tool, label, identifier, loggedIn, sides, usage, usageAt, usageResetAt, usageReason } = (item ?? {}) as Record<string, unknown>;
     if (typeof tool !== 'string' || typeof label !== 'string') return [];
     return [{
       tool, label, ...(identifier === undefined ? {} : { identifier: typeof identifier === 'string' && identifier ? identifier : null }),
@@ -44,6 +46,7 @@ export function readAccounts(data: unknown): Account[] | undefined {
       ...(sides === undefined ? {} : { sides: readSides(sides) }),
       usage: typeof usage === 'number' && Number.isFinite(usage) ? usage : null,
       ...(typeof usageAt === 'string' ? { usageAt } : {}),
+      ...(typeof usageResetAt === 'string' ? { usageResetAt } : {}),
       ...(usageReasons.includes(usageReason as UsageReason) ? { usageReason: usageReason as UsageReason } : {}),
     }];
   });

@@ -237,6 +237,18 @@ export async function accountSignIn(tool, account, options) {
 // The app-server response with this id, from the complete lines of its output.
 const reply = (output, id) => output.split('\n').slice(0, -1).map(line => { try { return JSON.parse(line) } catch { return null } }).find(row => row?.id === id)
 
+// What `codex app-server` reads before a request, and that request as its input lines.
+const appServerInput = (id, method, params) => [
+  { jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'gusta', version: '1' }, capabilities: {} } },
+  { jsonrpc: '2.0', method: 'initialized' },
+  { jsonrpc: '2.0', id, method, params },
+].map(JSON.stringify).join('\n') + '\n'
+// One request to `codex app-server` under the account: the process result and the reply row (undefined = none).
+async function appServerRequest(call, method, params, extra) {
+  const result = await call('codex', ['app-server'], { input: appServerInput(2, method, params), until: output => Boolean(reply(output, 2)), ...extra })
+  return { result, row: reply(result.stdout ?? '', 2) }
+}
+
 export async function accountIdentity(tool, account, options) {
   try {
     const call = accountRunner(tool, account, options)
@@ -247,13 +259,9 @@ export async function accountIdentity(tool, account, options) {
       const data = JSON.parse(result.stdout)
       value = data.loggedIn === true ? data.email : null
     } else if (tool === 'codex') {
-      const input = [
-        { jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'gusta', version: '1' }, capabilities: {} } },
-        { jsonrpc: '2.0', method: 'initialized' },
-        { jsonrpc: '2.0', id: 2, method: 'account/read', params: { refreshToken: false } },
-      ].map(JSON.stringify).join('\n') + '\n'
-      result = await call('codex', ['app-server'], { input, until: output => Boolean(reply(output, 2)) })
-      value = reply(result.stdout, 2)?.result?.account?.email
+      const answer = await appServerRequest(call, 'account/read', { refreshToken: false })
+      result = answer.result
+      value = answer.row?.result?.account?.email
     } else if (tool === 'agy') {
       result = await call('agy', ['login', '--status'])
       value = result.stdout.match(/Signed in as (.+?) \(/)?.[1]
@@ -267,17 +275,27 @@ const USAGE_COMMANDS = {
   claude: ['-p', '/usage', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--setting-sources', '', '--strict-mcp-config'],
 }
 const USAGE_TIMEOUT_MS = 5000
+// How an account's usage windows are read without a model call, by tool: the answer rows reportedUsage is given.
+const USAGE_READERS = {
+  async claude(call) {
+    const { code, stdout } = await call('claude', USAGE_COMMANDS.claude, { timeout: USAGE_TIMEOUT_MS })
+    return code === 0 ? stdout.split('\n').filter(Boolean).map(line => JSON.parse(line)) : []
+  },
+  // `account/rateLimits/read` without the reset-credit lookup. Only the reply row is kept.
+  async codex(call) {
+    const { result, row } = await appServerRequest(call, 'account/rateLimits/read', { excludeResetCreditDetails: true }, { timeout: USAGE_TIMEOUT_MS })
+    return result.code === 0 && row ? [row] : []
+  },
+}
 
-// The figure that command reports for one account, as reportedUsage gives it. null = no such command or no figure.
+// The figure the tool reports for one account, as reportedUsage gives it. null = no such reading or no figure.
 // The tool can answer from its own cache, so a figure does not show that the sign-in still works.
 export async function accountUsageReport(tool, account, options) {
-  if (!Object.hasOwn(USAGE_COMMANDS, tool)) return null
+  if (!Object.hasOwn(USAGE_READERS, tool)) return null
   try {
     const call = accountRunner(tool, account, options)
     if (call.refused) return null
-    const { code, stdout } = await call(tool, USAGE_COMMANDS[tool], { timeout: USAGE_TIMEOUT_MS })
-    if (code !== 0) return null
-    return stdout.split('\n').filter(Boolean).map(line => reportedUsage(tool, JSON.parse(line))).findLast(Boolean) ?? null
+    return (await USAGE_READERS[tool](call)).map(row => reportedUsage(tool, row)).findLast(Boolean) ?? null
   } catch { return null }
 }
 

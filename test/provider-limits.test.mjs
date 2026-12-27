@@ -196,3 +196,39 @@ test('old limits become default-account records and new limits stay scoped to th
   const updated = noteLimit(store, { kind: 'usage-limit', tool: 'claude', account: 'backup' }, now)
   assert.deepEqual(limitBlocks(updated.entries).map(({ account }) => account), ['default', 'backup'])
 })
+
+test('a Codex figure is the fullest window of an app-server rate-limit reply, and a session event gives none', () => {
+  const now = at(10, 13, 10), reset = Math.floor(now / 1000) + 3600, soon = reset - 1800
+  const window = (usedPercent, resetsAt, windowDurationMins = 10080) => ({ usedPercent, windowDurationMins, resetsAt })
+  const answer = (rateLimits, more = {}) => ({ id: 2, result: { rateLimits, accountId: 'acct-test', ...more } })
+  assert.deepEqual(reportedUsage('codex', answer({ primary: null, secondary: window(41, reset) }), now), { percent: 41, resetAt: iso(reset * 1000) })
+  assert.deepEqual(reportedUsage('codex', answer({ primary: window(72, soon, 300), secondary: window(41, reset) }), now), { percent: 72, resetAt: iso(soon * 1000) })
+  // a window past its reset says nothing; one without a reset has a figure and no time.
+  assert.deepEqual(reportedUsage('codex', answer({ primary: window(99, Math.floor(now / 1000) - 1, 300), secondary: window(12, reset) }), now), { percent: 12, resetAt: iso(reset * 1000) })
+  assert.deepEqual(reportedUsage('codex', answer({ primary: window(30, null, null), secondary: null }), now), { percent: 30, resetAt: null })
+  // the windows of one model are not the tool's.
+  assert.equal(reportedUsage('codex', answer({ primary: null, secondary: null }, { rateLimitsByLimitId: { 'model-test': { primary: window(100, reset) } } }), now), null)
+  for (const event of [{ id: 2, error: { code: -32600, message: 'not signed in' } }, { id: 2, result: {} }, { id: 2, result: { rateLimits: null } },
+    { type: 'turn.completed', usage: { input_tokens: 1 } }]) assert.equal(reportedUsage('codex', event, now), null)
+})
+
+test('a figure with a reset says when, and a Codex account that was never read keeps its reason', () => {
+  const now = at(10, 13, 10), seen = iso(now - 60000), resetAt = iso(now + 3600000)
+  const store = limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage: {
+    'claude/backup': { percent: 81, resetAt, at: seen }, 'codex/team': { percent: 95, resetAt, at: seen }, 'codex/old': { percent: 20, at: iso(now - USAGE_TTL_MS) } } }))
+  for (const [tool, account, usage] of [['claude', 'backup', 81], ['codex', 'team', 95]]) assert.deepEqual(usageStatement(store, tool, { account, now }), { usage, usageAt: seen, usageResetAt: resetAt })
+  assert.deepEqual(usageStatement(store, 'codex', { account: 'team', now, since: now }), { usage: null, usageReason: 'no-report-yet' })
+  assert.deepEqual(usageStatement(store, 'codex', { account: 'old', now }), { usage: null, usageReason: 'no-report-yet' })
+  assert.deepEqual(usageStatement(store, 'codex', { account: 'spare', now }), { usage: null, usageReason: 'tool-reports-none' })
+  assert.deepEqual(usageStatement(store, 'claude', { now }), { usage: null, usageReason: 'no-report-yet' })
+})
+
+test('a recorded Codex figure at the switch share moves the choice to the next account, and one under it or none does not', () => {
+  const now = at(10, 13, 10)
+  const catalog = { tools: [{ tool: 'codex', installed: true, status: 'ok', accounts: ['team', 'spare'].map(label => ({ label, loggedIn: true })) }], options: [] }
+  const chosen = (percent) => {
+    const store = limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage: percent === null ? {} : { 'codex/team': { percent, resetAt: iso(now + 3600000), at: iso(now - 60000) } } }))
+    return routeAgent({ policy: { tools: ['codex'], switchAt: 90 }, catalog, usage: routingUsage(store, ['codex'], now) }).chosen.account
+  }
+  assert.deepEqual([chosen(90), chosen(97), chosen(89.9), chosen(null)], ['spare', 'spare', 'team', 'team'])
+})

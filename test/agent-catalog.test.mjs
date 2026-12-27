@@ -193,8 +193,54 @@ test('the usage command runs under the account\'s profile, and an answer without
   assert.deepEqual(calls, [['claude', ['-p', '/usage'], '/profile/backup', 5000]])
   for (const answer of [lines(result), ok('not json'), { ...lines(report), code: 1 }]) assert.equal(await read(answer), null)
   calls.length = 0
-  assert.equal(await read(lines(report), 'codex'), null)
+  assert.equal(await read(lines(report), 'agy'), null)
   assert.deepEqual(calls, [])
+})
+
+test('Codex usage is read through its app-server under each label\'s profile, and anything but a reply is no figure', async () => {
+  const calls = [], resetsAt = Math.floor(Date.now() / 1000) + 86400
+  const answer = row => ok(`${JSON.stringify({ id: 1, result: {} })}\n${JSON.stringify(row)}\n`)
+  const figures = answer({ id: 2, result: { rateLimits: { primary: null, secondary: { usedPercent: 64, windowDurationMins: 10080, resetsAt } }, rateLimitsByLimitId: {}, accountId: 'acct-test' } })
+  const read = (label, call) => accountUsageReport('codex', label, { env: {}, place: null, entries: ['team', 'backup'].map(name => ({ tool: 'codex', label: name, dir: `/profile/${name}` })),
+    call: async (command, args, { env, timeout, input, until }) => {
+      calls.push({ line: [command, ...args].join(' '), home: env.CODEX_HOME, timeout, sent: input.trim().split('\n').map(JSON.parse) })
+      const result = await call()
+      if (result.stdout) assert.equal(until(result.stdout), true)
+      return result
+    } })
+  for (const label of ['team', 'backup']) assert.deepEqual(await read(label, async () => figures), { percent: 64, resetAt: new Date(resetsAt * 1000).toISOString() })
+  assert.deepEqual(calls.map(({ line, home, timeout }) => [line, home, timeout]), [['codex app-server', '/profile/team', 5000], ['codex app-server', '/profile/backup', 5000]])
+  assert.deepEqual(calls[0].sent.map(({ method, params }) => [method, method === 'initialize' ? null : params]),
+    [['initialize', null], ['initialized', undefined], ['account/rateLimits/read', { excludeResetCreditDetails: true }]])
+  for (const result of [answer({ id: 2, error: { code: -32600, message: 'refused' } }), { ...figures, code: 1 }, { code: 1, stdout: '', stderr: '', timedOut: true },
+    { missing: true, code: null, stdout: '', stderr: '' }, ok('not json\n'), ok(JSON.stringify({ id: 2 }))]) assert.equal(await read('team', async () => result), null)
+  assert.equal(await read('team', async () => { throw new Error('spawn') }), null)
+})
+
+test('a Codex account whose shared sign-in is refused is not asked for usage', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-usage-refused-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  // Not a folder: the runner refuses the sign-in.
+  await writeFile(path.join(root, 'codex-team'), '')
+  const asked = []
+  assert.equal(await accountUsageReport('codex', 'team', { env: {}, entries: [{ tool: 'codex', label: 'team', dir: '/profile/team' }],
+    place: { role: 'service', look: root, folder: root }, call: async (...call) => { asked.push(call); return ok('') } }), null)
+  assert.deepEqual(asked, [])
+})
+
+test('a Codex usage read that is never answered ends at its time limit and leaves no process', { skip: process.platform === 'win32' }, async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-usage-test-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await writeFile(path.join(root, 'codex'), `#!${process.execPath}
+require('node:fs').writeFileSync(${JSON.stringify(path.join(root, 'pid'))}, String(process.pid))
+process.stdin.on('end', () => process.exit(0))
+process.stdin.resume()
+`, { mode: 0o755 })
+  const started = Date.now()
+  assert.equal(await accountUsageReport('codex', 'default', { env: { PATH: `${root}${path.delimiter}${process.env.PATH}` }, cwd: root, entries: [] }), null)
+  assert.ok(Date.now() - started >= 5000)
+  const pid = Number(await readFile(path.join(root, 'pid'), 'utf8'))
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
 })
 
 test('catalog probes sign-in under each profile and reports labels without profile paths', async () => {
