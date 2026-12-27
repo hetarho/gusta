@@ -619,6 +619,7 @@ gusta-kind: sessions
 - 261227 decided T567: agy 사용량 창 선택: agy usage에는 도구 전체 창이 없고 모델 그룹(Gemini, Claude·GPT)마다 주간·5시간 창이 있다 → 선택: 창 길이마다 가장 많이 쓴 그룹의 창을 도구의 창으로 본다(같으면 리셋 시각이 있는 쪽). 이유: 어느 그룹이든 한도에 가까우면 90% 전환이 먼저 일어난다. 대안: Gemini 그룹만 보기 | 그룹별로 따로 기록(모델 계열 한도와 연결, 범위가 큼)
 - 261227 suggest T567: ARCH-16 후속: Antigravity의 출처(agy usage, 모델 그룹별 창을 창 길이마다 가장 많이 쓴 그룹으로 합침)를 Codex 줄처럼 ARCH-16에 적는다. 측정 안 된 것: 둘째 agy 계정, 한도에 닿은 계정의 출력. 설계 노트 Usage source exploration 표의 Codex 줄(unmeasured)도 T561 결과로 고친다. /gusta sketch에서.
 - 261227 suggest ideation/kit-for-chosen-tool: 맡긴 세션(worker·reviewer)이 프로젝트에 GUSTA가 없는 도구로 배정될 때도 같은 확인이 필요한지 검토: 단위는 자기 스킬을 프롬프트로 받지만 넘겨받는 다른 스킬은 프로젝트 폴더에서 읽는다
+- 261227 decided T573 ARCH-15: T573: (1) 에포트 거절 검사가 sessionRoute(src/work-providers.mjs)에 탐색 전용으로 있어 touches에 그 파일을 더하고 변형에도 적용했다(대안: vibe-ab에 같은 검사를 복제). (2) 조합이 저장된 비교에 --effort만 주면 저장된 도구·모델을 그대로 두고 에포트만 그 실행에 바꾼다(대안: 난이도 계열 모델로 다시 배정 — 에포트끼리 견줄 수 없게 된다). (3) 세션 없는 vibe ab start의 --effort는 거절한다(대안: 첫 run까지 보관). (4) 결과의 도구 자체 설정 표시는 ownSetting:true.
 
 ## unlanded
 | id | tag | branch | commit | at |
