@@ -22,9 +22,7 @@ Today (HYPER-48): the owner enters each value in Live on a trusted device as a n
 - A description is text from a project: shown as plain text, never as a command.
 
 ## views
-- [?] A grouped list: one sheet with three groups (waiting for a value, saved, added by the owner), each row with its one-line description and its field → `.tmp/sketch/live-env-keys/a-groups.html`
-- [?] One value at a time (recommended): the sheet lists name and state only; a press shows one value alone with its description, format and what happens without it, and steps to the next empty one → `.tmp/sketch/live-env-keys/b-spotlight.html`
-- Both show the count of needed values still empty on the environment values row and a warning under the publish button.
+- -
 
 ## prototype
 - -
@@ -34,4 +32,7 @@ Today (HYPER-48): the owner enters each value in Live on a trusted device as a n
 
 ## open
 - The owner asked on 261227 to compare 2 wireframes of the values sheet first. Which one stays: the grouped list or one value at a time?
+- Draft a-groups (`ideation/live-env-keys/a-groups.html`), a grouped list: one sheet with three groups (waiting for a value, saved, added by the owner), each row with its one-line description and its field.
+- Draft b-spotlight (`ideation/live-env-keys/b-spotlight.html`), one value at a time (recommended): the sheet lists name and state only; a press shows one value alone with its description, format and what happens without it, and steps to the next empty one.
+- Both drafts show the count of needed values still empty on the environment values row and a warning under the publish button.
 - If one value at a time stays, the coordinator also gives a format and what happens without the value for each name.
