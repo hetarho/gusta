@@ -589,25 +589,6 @@ gusta-kind: sessions
 - 261226 decided T545: T545: 같은 도구·버전에 뒤처짐과 작동 불가가 겹치면 작동 불가 알림 한 건만 게시하고, 그 버전의 뒤처짐 알림은 이후 검사·재시작에서도 게시하지 않는다. 뒤처짐을 먼저 알린 버전이 나중에 작동 불가가 되면 새 정보이므로 작동 불가는 게시한다. 대안: 버전당 종류 무관 한 건(작동 불가를 놓칠 수 있어 택하지 않음)
 - 261227 decided T529: T529: Settings 화면의 props는 hyper/src/App.tsx가 넘기는데 touches에 없다 → App.tsx에 tools prop 한 줄만 더했다(외부 세션은 undefined). 도구 이름은 계정 화면의 Claude·Antigravity가 아니라 HYPER-51의 Claude Code·Codex·agy로 표시하고, 설정이 off여도 버튼은 누를 수 있으며 서버의 거절 문장을 그대로 보인다 (alt: touches를 고치는 기획 조각 먼저 / 계정 화면의 이름 재사용 / off면 버튼을 흐리게)
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T525 | atu1 | gusta-session-start-atu1-5d93c742 | e8f47e170009 | 2026-12-26T23:10Z |
-| T541 | atu1 | gusta-session-start-atu1-5d93c742 | 1d92a1c6ec5f | 2026-12-26T23:21Z |
-| T542 | atu1 | gusta-session-start-atu1-5d93c742 | 2676dd92c7be | 2026-12-26T23:30Z |
-| T526 | atu1 | gusta-session-start-atu1-5d93c742 | 433416f05686 | 2026-12-26T23:37Z |
-| T543 | atu1 | gusta-session-start-atu1-5d93c742 | ca4843b89db2 | 2026-12-26T23:40Z |
-| T527 | atu1 | gusta-session-start-atu1-5d93c742 | 2d6727597f99 | 2026-12-26T23:47Z |
-| T544 | atu1 | gusta-session-start-atu1-5d93c742 | ae714189a48f | 2026-12-26T23:51Z |
-| T528 | atu1 | gusta-session-start-atu1-5d93c742 | 355ecdecb706 | 2026-12-26T23:55Z |
-| T545 | atu1 | gusta-session-start-atu1-5d93c742 | 31d7054d67e2 | 2026-12-26T23:57Z |
-| T529 | atu1 | gusta-session-start-atu1-5d93c742 | 297f81b42c72 | 2026-12-27T00:02Z |
-| T546 | atu1 | gusta-session-start-atu1-5d93c742 | e4c0c1538dbd | 2026-12-27T00:04Z |
-| T547 | atu1 | gusta-session-start-atu1-5d93c742 | 7af0e0d5ef91 | 2026-12-27T00:06Z |
-| T530 | atu1 | gusta-session-start-atu1-5d93c742 | abcf8e6295e0 | 2026-12-27T00:07Z |
-| T548 | atu1 | gusta-session-start-atu1-5d93c742 | 1a75c6c88ade | 2026-12-27T00:21Z |
-| T549 | atu1 | gusta-session-start-atu1-5d93c742 | eb7de1b97bf2 | 2026-12-27T00:24Z |
-
 ## log
 - 261227 T549 done
 - 261227 T548 done
