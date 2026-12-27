@@ -644,6 +644,7 @@ gusta-kind: sessions
 - 261227 suggest ARCH-5: move task check `node --test test/integration-closing.test.mjs test/release-doc.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` to the final gate (ARCH batch): it averaged 68s over 2 runs
 - 261227 decided T608: T608 runs on codex instead of claude[default]: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 - 261227 decided T608: 두 브랜치를 함께 갱신하는 방법으로 순차 갱신과 사전 검사 대신 원격은 git push --atomic, 로컬은 git update-ref --stdin을 선택했다. 두 번째 갱신이 거절되어도 land에 잘못된 릴리스가 남지 않는다.
+- 261227 decided T601: T601: 릴리스 기록을 어느 ref에서, 어떤 응답으로 읽나. 선택: 새 경로 GET /api/rooms/:id/releases가 land 브랜치의 대기 항목과 릴리스 브랜치(deploy, 없으면 land)의 릴리스를 읽고, 브랜치는 로컬과 원격 추적 ref 중 더 앞선 쪽을 쓰며 원격을 fetch하지 않는다 (대안: Live 배포처럼 읽을 때마다 fetch. HYPER-55는 아무것도 바꾸지 않는다고 정한다). 다른 기기에서 옮긴 릴리스는 프로젝트가 원격과 다음에 주고받은 뒤 보인다. 릴리스는 20개씩, ?before=<릴리스 이름>으로 다음 쪽을 읽는다. land가 current이거나 미정이면 checkout의 HEAD 커밋을 읽는다. 외부 허용 목록은 src/hyper-external-allow.mjs에 있어 그 파일과 src/hyper-contract.json, src/hyper-dev.mjs(dev는 prod로 전달), 외부 테스트 둘을 touches에 더했다. src/hyper-server.mjs와 src/hyper-external.mjs는 고치지 않았다.
 
 ## unlanded
 | id | tag | branch | commit | at |
