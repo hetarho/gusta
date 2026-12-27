@@ -610,6 +610,7 @@ gusta-kind: sessions
 - 261227 decided T561: 읽은 적 없는 Codex 계정의 문구 → 선택: 조회 실패·미지원이면 지금과 같은 `tool-reports-none` 문장을 유지하고, 전에 읽은 수치가 있던 계정만 `no-report-yet`로 보인다. 대안: Codex를 항상 `no-report-yet`로 — 실패 때 화면 문구가 지금과 달라진다. 또 T561은 테스트 밖 touches가 6개(기준 5)지만 여섯째가 docs/design-notes.md 한 문단이라 요청대로 태스크 하나로 두었다(대안: 서버·웹 두 태스크).
 - 261227 suggest T560: test/hyper-lobby.test.mjs의 "the real engine starts an approved proposal…" 테스트는 중단된 실행의 호스트가 끝나기 전에 폴더를 지우고 maxRetries로 가린다(지운 뒤 폴더가 다시 생길 수 있음). lobby()의 stops에 runningPlan의 ended()를 넣고 maxRetries를 빼는 태스크
 - 261227 suggest T560: test/hyper-rooms.test.mjs 전체를 24개 프로세스로 동시에 돌리면 "what still waits after the turn is kept with the reason when the chosen tool cannot run"이 72회 중 4회 실패한다(2086행, null의 turns). 부하에서 결정적으로 통과하게 하는 태스크
+- 261227 decided T560: T560 원인은 제품 코드가 아니라 테스트 정리 순서였다. 수정은 테스트에만 했다: runningPlan이 실행 호스트 프로세스의 종료를 알리는 ended()를 돌려주고 rooms setup()이 폴더를 지우기 전에 기다린다. 대안(setup의 rmSync 재시도, 대기 연장)은 쓰는 쪽을 가리므로 쓰지 않았다
 
 ## unlanded
 | id | tag | branch | commit | at |
