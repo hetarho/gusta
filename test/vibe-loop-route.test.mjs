@@ -62,6 +62,31 @@ test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 
   }
 })
 
+test('loop의 --effort는 단위와 리뷰어에, --reviewer-effort는 리뷰어에만, 둘 다 없으면 agents-efforts의 역할 값이 간다', async (t) => {
+  const run = async (tag, options, settings = '') => {
+    const { root } = await fixture(t, 1)
+    await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: claude,codex\n${BY_DIFFICULTY}${settings}`)
+    await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'settings')
+    const seen = [], unit = complete(root, [])
+    const execute = async (given, job) => {
+      seen.push([job.role, job.route.effort, job.route.source])
+      return job.role === 'reviewer' ? { exitCode: 0, result: { verdict: 'approved', summary: 'fine', findings: [] } } : unit(given, job)
+    }
+    const result = await vibeLoop({ targetRoot: root, tag, maxUnits: 1, review: 'all', ...options }, { catalog: catalog(['claude', 'codex']), preflight: passed, execute })
+    assert.equal(result.ok, true, result.error)
+    return seen
+  }
+  assert.deepEqual(await run('eff1', { effort: 'low' }), [['unit', 'low', 'explicit'], ['reviewer', 'low', 'explicit']])
+  assert.deepEqual(await run('eff2', { effort: 'low', reviewerEffort: 'xhigh' }, '- agents-efforts: worker:medium,reviewer:medium\n'), [['unit', 'low', 'explicit'], ['reviewer', 'xhigh', 'explicit']])
+  assert.deepEqual((await run('eff3', { reviewerEffort: 'low' })).map(([role, effort]) => [role, effort]), [['unit', 'high'], ['reviewer', 'low']])
+  assert.deepEqual((await run('eff4', {}, '- agents-efforts: worker:medium,reviewer:low\n')).map(([role, effort]) => [role, effort]), [['unit', 'medium'], ['reviewer', 'low']])
+  const { root } = await fixture(t, 1), started = []
+  const deps = { catalog: catalog(['claude']), preflight: passed, execute: async () => { started.push(1); return { exitCode: 1 } } }
+  await assert.rejects(vibeLoop({ targetRoot: root, tag: 'eff5', review: 'all', reviewerEffort: 'huge' }, deps), /--reviewer-effort/)
+  await assert.rejects(vibeLoop({ targetRoot: root, tag: 'eff5', reviewerEffort: 'low' }, deps), /--review와 함께/)
+  assert.equal(started.length, 0)
+})
+
 test('--provider만 준 loop는 run: 없는 태스크의 단위와 그 리뷰어에 모델과 에포트를 넘긴다', async (t) => {
   const { root } = await fixture(t, 1)
   await plan(root, {}, 'claude,codex')

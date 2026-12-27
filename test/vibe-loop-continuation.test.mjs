@@ -134,6 +134,7 @@ test('the loop line repeats the run\'s choices as the CLI spells them, quoted fo
   assert.equal(loopCommand({ tag: 'ab12' }), 'vibe loop --tag ab12 --json')
   assert.equal(loopCommand({ tag: 'ab12', targetRoot: '/tmp/my app', provider: 'codex', maxHours: 2, tasks: ['T001', 'T002'], verify: ['npm test', 'npm run lint'], allowTool: ['Bash(make *)'], notifyCommand: "say 'done'", pushEachUnit: false, requestFile: 'request.md', dryRun: true, detach: true, json: true, env: { A: '1' } }),
     "vibe loop --tag ab12 --json --target '/tmp/my app' --provider codex --max-hours 2 --tasks T001,T002 --notify-command 'say '\\''done'\\''' --request-file request.md --allow-tool 'Bash(make *)' --verify 'npm test' --verify 'npm run lint' --no-push-each-unit")
+  assert.equal(loopCommand({ tag: 'ab12', effort: 'high', review: 'all', reviewerEffort: 'medium' }), 'vibe loop --tag ab12 --json --effort high --review all --reviewer-effort medium')
   assert.equal(loopCommand({ tag: 'ab12', maxHours: 8, requestFile: 'request.md' }, { maxHours: undefined, deadline: '2026-01-01T08:00:00.000Z', requestFile: undefined, tasks: ['T005'] }), 'vibe loop --tag ab12 --json --deadline 2026-01-01T08:00:00.000Z --tasks T005')
   assert.match(LAUNCH_WAIT, /background tool that notifies on exit.*otherwise as one blocking call.*never sleep-and-poll/)
 })

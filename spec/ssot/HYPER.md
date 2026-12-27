@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r68 | One always-on server commands every project and administers itself from the owner's phone.
+> r69 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -435,7 +435,7 @@ gusta-first: [1, 2, 5]
 - HYPER-38 [o] The owner chooses the orchestrator's tool and model in each conversation of the lobby and of a room, at any time.
   - The tool is automatic or one tool that can run in that place: installed, signed in, allowed by the `agents` policy →=ARCH-15 and, in a room, usable by a project session →=ARCH-18. Automatic is the default and means the tool that the `orchestrator` setting and the policy choose.
   - The model is automatic or one model that the conversation's tool lists. Automatic is the default and means the tool's own setting.
-  - There is no choice of effort. The tool's own effort applies.
+  - The conversation has no control for the effort. The orchestrator runs at the effort the owner sets for coordinators →=ARCH-15, and without one at the tool's own effort.
   - The control stands in the input box →=HYPER-23 of the lobby and of a room's Chat view, before voice mode. It is about the conversation that is shown. ← a mark at the title read as a way to change the project, and other assistants keep the model at the input
     - It is a word with a small mark that it can be pressed: the chosen model, the chosen tool where no model is chosen, and automatic where neither is.
     - It takes at most a third of the box's width and its word is shortened from its end. Its pressing area follows →=HYPER-23.
@@ -796,6 +796,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r69 261227 HYPER-38✎ The orchestrator always at the tool's own effort → at the effort set for coordinators, still without a control in the conversation.
 - r68 261227 HYPER-3✎ HYPER-4✎ HYPER-6✎ HYPER-29✎ HYPER-53✎ HYPER-54✎ Branch previews listed in Live and named to the owner as previews → a branch's working screen is a showcase of one option, and the owner is shown sketches and showcases only. Planning without a wireframe exhibited and counted as a Sketch topic → no topic. A topic closed by a recorded choice alone → settled as ARCH-38 says.
 - r67 261227 HYPER-6✎ A session's project channel opened a preview for whatever folder it served → for a checkout of its own project only. Closings told in the conversation used last → in the conversation that opened the preview, and in none when it named none.
 - r66 261227 HYPER-55+ Live showed no version and nothing that waits for a release → one line at its top with the newest release and the waiting count, opening the release record.

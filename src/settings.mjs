@@ -4,9 +4,9 @@ import { homedir } from 'node:os'
 import { isIP } from 'node:net'
 import { randomUUID } from 'node:crypto'
 import { inspectWorkspace, git } from './workspace.mjs'
-import { sections, isBranch } from './spec-format.mjs'
+import { sections, isBranch, EFFORTS } from './spec-format.mjs'
 import { AGENT_TOOLS, COORDINATORS, YAMMY_LEVELS } from './providers.mjs'
-import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, acceptsPolicy, agentList, parseModels, parseRoute, policyValue } from './agent-policy.mjs'
+import { DEFAULT_AGENTS_POLICY, EFFORT_ROLES, MAX_POLICY_LENGTH, acceptsPolicy, agentList, parseEfforts, parseModels, parseRoute, policyValue } from './agent-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // spec/SETTINGS.md holds package behavior the owner chose: one `- key: value  # note` line per key.
@@ -86,6 +86,8 @@ export const SETTINGS = {
     note: 'interpretation of agents, written by the CLI (gusta agents policy --set); it routes only while its digest matches agents' },
   'agents-models': { group: 'agents', default: '-', values: '-|<tool>:<model or difficulty>[,<tool>:<model or difficulty>]', accepts: (value) => parseModels(value) !== null,
     note: 'what each tool runs in delegated sessions (loop units, work workers and reviewers, scouts, variants): - or a tool not named = the own setting of the tool, <tool>:difficulty = the task run: or the difficulty of the work, <tool>:<model> = that model in place of the one of a task run:; an explicit --model or --effort wins' },
+  'agents-efforts': { group: 'agents', default: '-', values: `-|<role>:<effort>[,<role>:<effort>] (roles ${EFFORT_ROLES.join(', ')}; efforts ${EFFORTS.join(', ')})`, accepts: (value) => parseEfforts(value) !== null,
+    note: 'effort of the sessions gusta starts, per role: worker = a loop unit or a work worker, variant = a comparison scaffold and its variants, coordinator = the session of every conversation; - or a role not named = as without the setting; a set role replaces the effort of a task run: or of the difficulty and changes neither the tool nor the model; an effort the model does not take runs as its highest one below; an explicit --effort wins' },
   orchestrator: { group: 'agents', default: 'off', ...oneOf('off', ...COORDINATORS), renamed: { google: 'agy', openrouter: 'off' },
     note: 'terminal coordinator. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents' },
   // The hyper orchestrator serves every project on a machine, so its server reads these from the global file.
@@ -276,7 +278,7 @@ export async function readGlobalSettings() {
 export const SETTINGS_PROJECT = 'GUSTA_SETTINGS_PROJECT'
 // How agents run is the project's choice of now. A worktree has it as old as its branch, so in every worktree of the
 // repository these keys are read and saved in the project's folder. The other keys stay with the branch.
-const AGENT_KEYS = ['permission-mode', 'headless-mcp', 'yammy-hours', 'yammy-level', 'agents', 'agents-route', 'agents-models']
+const AGENT_KEYS = ['permission-mode', 'headless-mcp', 'yammy-hours', 'yammy-level', 'agents', 'agents-route', 'agents-models', 'agents-efforts']
 
 async function agentSettingsFolder(root) {
   const project = process.env[SETTINGS_PROJECT]
@@ -425,7 +427,7 @@ export function configEntries(result, global, t = english => english) {
 }
 
 // The entries a run started with. Set by a command of that run, they count in place of the current ones (HYPER-44).
-export const RUN_KEYS = ['agents', 'agents-route', 'agents-models']
+export const RUN_KEYS = ['agents', 'agents-route', 'agents-models', 'agents-efforts']
 let runEntries = null
 export const runSettings = () => runEntries && [...runEntries.values()]
 export function keepRunSettings(entries) { runEntries = new Map(entries.filter(({ key }) => RUN_KEYS.includes(key)).map(entry => [entry.key, entry])) }

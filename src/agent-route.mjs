@@ -10,7 +10,9 @@ import { SkillPackageError } from './errors.mjs'
 // (planned with `gusta agents`) and the SETTINGS `agents` policy, never the model of the session that
 // starts it.
 // Order: explicit --provider/--model/--effort > the owner's choice for the tool (SETTINGS agents-models: its
-// own setting, one model, or by difficulty) > the task's run: > the default. No model call, no I/O: the caller hands in the catalog (agentCatalog) or
+// own setting, one model, or by difficulty) > the task's run: > the default. The effort alone has one more step: explicit
+// --effort > the owner's effort for the role (SETTINGS agents-efforts) > that of the task's run: > that of the
+// difficulty. It never changes the tool or the model. No model call, no I/O: the caller hands in the catalog (agentCatalog) or
 // null when it did not read one (then the pin, the choice or the task's run: is taken as written).
 export const ROUTE_ROLES = ['worker', 'reviewer', 'probe', 'variant', 'scout', 'coordinator']
 export const runLabel = (route) => route?.tool ? `${route.tool}${route.account ? `[${route.account}]` : ''}${route.model ? `/${route.model}` : ''}${route.effort ? `@${route.effort}` : ''}` : '-'
@@ -79,6 +81,8 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // models: { tool: model or BY_DIFFICULTY } the owner chose for delegated sessions (modelsFromSettings), with
 // OWN_SETTING when the other tools run at their own setting: no model and no effort but a pinned one. It
 // decides the model a tool runs, never which tool runs. Only callers that start such a session pass it.
+// efforts: { role: effort } the owner set (effortsFromSettings). The role's effort replaces that of the run: and
+// of the difficulty on every route, fitted to the model, and never stops a run. A probe takes none.
 // agents: a caller's plain tool list instead of a policy; a pin may leave it.
 // catalog: { tools, options } from agentCatalog or null.
 // explicit: { tool, model, effort } the user pinned; blocked: [{ tool, family?, model?, effort?, reason? }]
@@ -86,7 +90,7 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // avoid: routes whose units on this task ended it unfinished with nothing to show; unless pinned, an
 // option on another tool at their level or above, or on their tool above it, runs first (source escalated).
 // candidates: every usable option nearest first (chosen first) — the fallback order.
-export function routeAgent({ role = 'worker', difficulty = null, recommended = null, recovery = false, policy = null, usage = {}, pace = {}, agents = null, catalog = null, models = {}, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
+export function routeAgent({ role = 'worker', difficulty = null, recommended = null, recovery = false, policy = null, usage = {}, pace = {}, agents = null, catalog = null, models = {}, efforts = {}, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
   if (!ROUTE_ROLES.includes(role)) throw new Error(`unknown route role: ${role}`)
   const start = startOf(role, difficulty)
   const pin = { tool: explicit.tool ?? null, model: explicit.model ?? null, effort: explicit.effort ?? null }
@@ -114,8 +118,23 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     // A tool that cannot run anyway has no model list to compare with.
     else if ((pin.tool ? pin.tool === tool : listedTools?.includes(tool)) && !toolState(tools.get(tool))) stale.push(`${tool}:${model}`)
   }
-  // What an option runs as: its tool's own setting or chosen model, else itself.
-  const settle = (option) => ({ ...option, ...(own(option.tool) ? { model: pin.model, effort: pin.effort } : chosenModels.get(option.tool)) })
+  // The owner's effort for the role, where no effort is pinned.
+  const roleEffort = role === 'probe' || pin.effort ? null : efforts[role] ?? null
+  const effortless = new Set()
+  // The role's effort on a route: fitted to its model. Without a model (the tool's own setting) it is given as
+  // set, and left out only when the tool's models are read and none takes it. An unread list takes it as set.
+  const withRoleEffort = (route) => {
+    const list = catalog ? tools.get(route.tool)?.models ?? [] : []
+    if (route.model) return { ...route, effort: fitEffort(list.find((entry) => entry.model === route.model)?.efforts, roleEffort) }
+    const taken = !list.length || list.some((entry) => entry.efforts?.includes(roleEffort))
+    if (!taken) effortless.add(route.tool)
+    return { ...route, effort: taken ? roleEffort : null }
+  }
+  // What an option runs as: its tool's own setting or chosen model, else itself, at the role's effort when one is set.
+  const settle = (option) => {
+    const route = { ...option, ...(own(option.tool) ? { model: pin.model, effort: pin.effort } : chosenModels.get(option.tool)) }
+    return roleEffort ? withRoleEffort(route) : route
+  }
   const exclusions = new Set(policy?.excludedAccounts ?? [])
   const choices = (tool) => (tools.get(tool)?.accounts ?? [{ label: DEFAULT_ACCOUNT }]).filter(account =>
     account.loggedIn !== false && !exclusions.has(accountKey(tool, account.label)))
@@ -158,7 +177,13 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const result = (chosen, source, candidates, skipped) => ({ role, chosen: chosen ? withAccount(chosen) : null,
     source: chosen && own(chosen.tool) && ['task', 'default', 'nearest'].includes(source) ? 'own' : chosenModels.has(chosen?.tool) && ['task', 'default'].includes(source) ? 'setting' : source,
     recommended: label, score: chosen ? scoreOf(chosen) : null, candidates: candidates.map(withAccount), skipped,
-    ...(stale.length ? { warning: `agents-models의 ${stale.join(', ')}은 도구가 지금 제공하는 모델이 아니어서 무시합니다. gusta agents로 모델을 확인하고 설정을 고치세요.` } : {}) })
+    ...warningOf(chosen) })
+  const warningOf = (chosen) => {
+    const warnings = [
+      ...(stale.length ? [`agents-models의 ${stale.join(', ')}은 도구가 지금 제공하는 모델이 아니어서 무시합니다. gusta agents로 모델을 확인하고 설정을 고치세요.`] : []),
+      ...(chosen && !chosen.model && effortless.has(chosen.tool) ? [`agents-efforts의 ${role}:${roleEffort}는 ${chosen.tool}의 어느 모델도 받지 않아 에포트 없이 돌립니다. gusta agents로 에포트를 확인하고 설정을 고치세요.`] : [])]
+    return warnings.length ? { warning: warnings.join(' ') } : {}
+  }
   const blockOf = (option) => choices(option.tool).map(account => blockedOn(option, account)).find(Boolean)
   const isBlocked = (option) => !pick(option)
   const withPin = (tool) => ({ tool, model: pin.model, effort: pin.effort })

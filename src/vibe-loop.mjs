@@ -31,7 +31,7 @@ import { validateAgentResult, compactUsage } from './agent-adapter.mjs'
 import { adapterArgs, providerFlags } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { permissionMode, SETTINGS, AGENT_TOOLS } from './settings.mjs'
-import { modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { effortsFromSettings, modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeNamed, routeRecord, routeLabel, runLabel } from './agent-route.mjs'
@@ -336,11 +336,12 @@ export async function vibeLoop(options = {}, injected = {}) {
   if (options.provider !== undefined && !AGENT_TOOLS.includes(options.provider)) throw new SkillPackageError(`--provider는 ${AGENT_TOOLS.join(', ')} 중 하나입니다.`)
   if (options.model !== undefined && options.provider === undefined) throw new SkillPackageError('--model은 --provider와 함께 지정하세요.')
   if (options.effort !== undefined && !EFFORTS.includes(options.effort)) throw new SkillPackageError(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
+  if (options.reviewerEffort !== undefined && !EFFORTS.includes(options.reviewerEffort)) throw new SkillPackageError(`--reviewer-effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
   if (options.permissionMode !== undefined && !SETTINGS['permission-mode'].accepts(options.permissionMode)) throw new SkillPackageError('--permission-mode는 bypass 또는 acceptEdits입니다.')
   if (options.notifyCommand !== undefined && (typeof options.notifyCommand !== 'string' || !options.notifyCommand.trim())) throw new SkillPackageError('--notify-command에는 실행 가능한 명령이 필요합니다.')
   if (options.review !== undefined && !REVIEW_POLICIES.includes(options.review)) throw new SkillPackageError(`--review는 ${REVIEW_POLICIES.join('|')}입니다.`)
   if (options.reviewerProvider !== undefined && !AGENT_TOOLS.includes(options.reviewerProvider)) throw new SkillPackageError(`--reviewer-provider는 ${AGENT_TOOLS.join('|')}입니다.`)
-  if ((options.reviewerProvider !== undefined || options.reviewerModel !== undefined) && options.review === undefined) throw new SkillPackageError('--reviewer-provider·--reviewer-model은 --review와 함께 씁니다.')
+  if ((options.reviewerProvider !== undefined || options.reviewerModel !== undefined || options.reviewerEffort !== undefined) && options.review === undefined) throw new SkillPackageError('--reviewer-provider·--reviewer-model·--reviewer-effort는 --review와 함께 씁니다.')
   const maxUnits = positive(options.maxUnits, 100, 'max-units', true)
   let hours = positive(options.maxHours, 8, 'max-hours')
   const batchSize = positive(options.batchSize, 3, 'batch-size', true), timeoutMs = positive(options.timeoutMs, 3600000, 'timeout-ms')
@@ -369,6 +370,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   // The tools units may run and when one yields to the next: the resolved SETTINGS agents policy.
   const policy = settings ? policyFromSettings(context.settings.settings) : null
   const models = settings ? modelsFromSettings(context.settings.settings) : {}
+  // The effort the owner set per role (agents-efforts): every route of this run takes it below a pin.
+  const efforts = settings ? effortsFromSettings(context.settings.settings) : {}
   const directory = path.join(context.runtime, 'loops', options.tag), stopFile = path.join(directory, 'STOP'), manifest = path.join(directory, 'loop.json')
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')
   const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, merge: mergeIntegration, claim: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
@@ -383,7 +386,10 @@ export async function vibeLoop(options = {}, injected = {}) {
   let catalogRead = null
   const plainPolicy = () => policy.source === 'default' && !Object.keys(models).length
   const loadCatalog = () => catalogRead ??= Promise.resolve(options.adapter && plainPolicy() ? null : deps.catalog())
-  const routeUnit = async (request) => options.provider && !options.adapter && !accounts().length && plainPolicy() ? routeNamed(request, loadCatalog) : routeAgent({ ...request, catalog: await loadCatalog() })
+  const routeUnit = async (asked) => {
+    const request = { ...asked, efforts }
+    return options.provider && !options.adapter && !accounts().length && plainPolicy() ? routeNamed(request, loadCatalog) : routeAgent({ ...request, catalog: await loadCatalog() })
+  }
   const explicit = { tool: options.provider ?? null, model: options.model ?? null, effort: options.effort ?? null }
   const runOf = (status, id) => (status.remaining ?? []).find((task) => task.id === id)?.run ?? null
   // What no unit may run on now: the clone's usage and rate limits (limits.json, every worktree and
@@ -506,7 +512,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   let reserve = await estimateReserve()
   // A rerun for a queued repair is inside the closing already: only that repair and its check are left.
   if (reserve.ms >= hours * 3600000 && !openRepair(previous?.gate?.repair)) throw new SkillPackageError(`마감 관문 실측(전체 검증 1회+수리 1회와 재검사+CI)이 ${(reserve.ms / 3600000).toFixed(2)}시간이라 max-hours 안에 구현 시간이 없습니다. --max-hours를 늘리거나 --final-reserve-hours를 지정하세요.`)
-  const plan = { schemaVersion: 1, controlVersion: 1, tag: options.tag, provider: options.provider ?? (options.adapter ? 'command' : 'route'), agents: policy?.tools ?? null, ...(options.effort ? { effort: options.effort } : {}), permissionMode: mode, headlessMcp: mcp, ...(options.review ? { review: { policy: options.review, ...(options.reviewerProvider ? { provider: options.reviewerProvider } : {}) } } : {}),
+  const plan = { schemaVersion: 1, controlVersion: 1, tag: options.tag, provider: options.provider ?? (options.adapter ? 'command' : 'route'), agents: policy?.tools ?? null, ...(options.effort ? { effort: options.effort } : {}), permissionMode: mode, headlessMcp: mcp, ...(options.review ? { review: { policy: options.review, ...(options.reviewerProvider ? { provider: options.reviewerProvider } : {}), ...(options.reviewerEffort ? { effort: options.reviewerEffort } : {}) } } : {}),
     cwd: root, concurrency: state.concurrency, route: state.route, limits: { maxUnits, maxHours: hours, batchSize, timeoutMs, exploreExitMs: EXPLORE_EXIT_MS }, scope: scopeIds, reserve, verify, batchVerify, requiredVerificationTiers,
     deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), notification: notificationCapability(directory, options.notifyCommand),
     directory, stopFile, manifest, freshSessionPerUnit: true, pushEachUnit: options.pushEachUnit ?? eachUnit, notifyCommand: options.notifyCommand ?? null }
@@ -1030,7 +1036,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (deadline - reserve.ms - deps.now() < MIN_UNIT_MS) { reviews.push({ ...record, verdict: 'not-run', reason: 'closing window' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'closing window' }); return }
     const limits = options.adapter ? null : await limitsNow()
     const routed = options.adapter ? null : await routeUnit({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, policy, usage: limits.usage, pace: limits.pace, models,
-      explicit: { tool: options.reviewerProvider ?? explicit.tool, model: options.reviewerModel ?? null, effort: null }, blocked: [...limitBlocks(limits.held), ...signedOut] })
+      explicit: { tool: options.reviewerProvider ?? explicit.tool, model: options.reviewerModel ?? null, effort: options.reviewerEffort ?? explicit.effort }, blocked: [...limitBlocks(limits.held), ...signedOut] })
     const reviewRoute = routed ? routeRecord(routed) : null
     if (routed && !reviewRoute) { reviews.push({ ...record, verdict: 'not-run', reason: 'no reviewer route' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'no reviewer route' }); return }
     const job = { schemaVersion: 1, role: 'reviewer', mode: 'autopilot', workspace: root, tag: options.tag, attempt: `loop-${options.tag}-${runId.slice(0, 8)}-${count}`, taskId, tasks: [taskId],
