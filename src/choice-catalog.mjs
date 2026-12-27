@@ -5,7 +5,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { git, batchShow } from './workspace.mjs'
 import { runRemote } from './session-publish.mjs'
 import { yammyCatalog } from './vibe-yammy.mjs'
-import { quoteFields, quoteLine, sections } from './spec-format.mjs'
+import { quoteFields, quoteLine, sections, yymmdd } from './spec-format.mjs'
 import { atomicJSON, readJSON, processAlive } from './loop-control.mjs'
 import { portable } from './vibe-ab-remote.mjs'
 import { readFeedback, approachLine } from './vibe-ab-hub.mjs'
@@ -97,55 +97,93 @@ async function improvements(ctx, published) {
   return [...byId.values()].map(group => ({ ...group, source: digest(group.options.map(o => o.id)) }))
 }
 
-// A sketch is always read from one immutable tree. Even the preview resolves
+// Planning records are always read from one immutable tree. Even the preview resolves
 // approved blob ids from that tree, never a filesystem path supplied by a page.
-async function sketches(ctx, published) {
-  const { root, branches, workspace } = ctx
+// → { remote, tip, docs: slug → { blob, body, fields, quote, done }, assets: slug → (file → blob) }. A record in
+// ideation/done/ is read as what was chosen then, never as a rule.
+const planning = new WeakMap()
+function ideation(ctx, published) {
+  if (!planning.has(published)) planning.set(published, readIdeation(ctx, published))
+  return planning.get(published)
+}
+async function readIdeation({ root, branches, workspace }, published) {
   const remote = branches.plan ? published.get('plan')?.commit : null
   const local = branches.plan && await refTip(root, 'refs/heads/' + branches.plan) || workspace.git.head
   const ahead = remote && remote !== local && await git(root, ['merge-base', '--is-ancestor', remote, local], [1, 128]) !== null
   const tip = remote && !ahead ? remote : local
   const entries = (await git(root, ['ls-tree', '-r', '-z', tip, '--', 'spec/ideation'])).split('\0')
-  const docs = new Map(), assets = new Map()
+  const blobs = new Map(), assets = new Map()
   for (const line of entries) {
-    const m = line.match(/^100(?:644|755) blob ([0-9a-f]{40,64})\tspec\/ideation\/([a-z0-9][a-z0-9-]{0,39})(?:\.md|\/([a-zA-Z0-9_./-]{1,150}\.(?:html|css|svg)))$/)
+    const m = line.match(/^100(?:644|755) blob ([0-9a-f]{40,64})\tspec\/ideation\/(done\/)?([a-z0-9][a-z0-9-]{0,39})(?:\.md|\/([a-zA-Z0-9_./-]{1,150}\.(?:html|css|svg)))$/)
     if (!m) continue
-    const [, blob, slug, file] = m
-    if (!file) docs.set(slug, blob)
-    else if (!file.split('/').some(p => !p || p.startsWith('.'))) {
+    const [, blob, done, slug, file] = m
+    // The active record stands for a slug that an old archive also names.
+    if (!file) { if (!done || !blobs.has(slug)) blobs.set(slug, { blob, done: Boolean(done) }) }
+    else if (!done && !file.split('/').some(p => !p || p.startsWith('.'))) {
       if (!assets.has(slug)) assets.set(slug, new Map())
       assets.get(slug).set(file, blob)
     }
   }
-  const groups = []
-  if (!docs.size) return groups
-  const text = await batchShow(root, [...docs.values()])
+  const docs = new Map()
+  if (!blobs.size) return { remote, tip, docs, assets }
+  const text = await batchShow(root, [...blobs.values()].map(doc => doc.blob))
   let i = 0
-  for (const [slug, blob] of docs) {
-    const body = text[i++] ?? '', quote = quoteLine(body) ?? '', fields = quoteFields(quote)
-    if (!/^open@\d{6}$/.test(fields.get('st')) || !/^[01]$/.test(fields.get('stage'))) continue
+  for (const [slug, doc] of blobs) {
+    const body = text[i++] ?? '', quote = quoteLine(body) ?? ''
+    docs.set(slug, { ...doc, body, quote, fields: quoteFields(quote) })
+  }
+  return { remote, tip, docs, assets }
+}
+// The last stage finished: absent means 1 (FORMAT).
+const stageOf = fields => /^\d$/.test(fields.get('stage') ?? '') ? Number(fields.get('stage')) : 1
+const kept = (body, section) => (sections(body).get(section) ?? []).filter(line => /^-\s+\[o\]\s/.test(line))
+
+// A sketch is a set of wireframes: planning without one yields no group. While stage 2 is open its drafts are the
+// options. Once that stage ended, the wireframes its record kept are the choice (settledBy: 'record').
+async function sketches(ctx, published) {
+  const { root } = ctx
+  const { remote, tip, docs, assets } = await ideation(ctx, published)
+  const groups = []
+  for (const [slug, { blob, body, quote, fields, done }] of docs) {
+    if (done || !/^(?:open|ready)@\d{6}$/.test(fields.get('st') ?? '')) continue
     const files = assets.get(slug) ?? new Map()
-    const html = [...files.keys()].filter(f => f.endsWith('.html'))
-    const pages = html.length > 1 ? html.filter(f => f !== 'index.html') : html
     const views = sections(body).get('views') ?? []
-    const options = pages.map(file => {
+    const named = file => {
       const line = views.find(v => v.trim().endsWith('→ ' + slug + '/' + file))
-      const title = plain(line?.replace(/^-\s*\[.\]\s*/, '').split('→')[0]) || file.slice(0, -5)
-      return { id: file, title, summary: slug + '/' + file, preview: true }
-    })
-    if (!options.length) {
-      for (const line of sections(body).get('explored') ?? []) {
-        const idea = line.match(/^-\s+\[\?\]\s+(.+)/)?.[1]
-        if (idea) options.push({ id: 'idea-' + (options.length + 1), title: plain(idea), summary: slug })
-      }
+      return plain(line?.replace(/^-\s*\[.\]\s*/, '').split('→')[0]) || file.slice(0, -5)
     }
+    const settled = stageOf(fields) >= 2
+    let pages
+    if (settled) {
+      pages = kept(body, 'views').map(line => line.trim().match(/→ (\S+\.html)$/)?.[1])
+        .filter(file => file?.startsWith(slug + '/')).map(file => file.slice(slug.length + 1))
+    } else {
+      if (!fields.get('st').startsWith('open@')) continue
+      const html = [...files.keys()].filter(f => f.endsWith('.html'))
+      pages = html.length > 1 ? html.filter(f => f !== 'index.html') : html
+    }
+    const options = pages.map(file => ({ id: file, title: named(file), summary: slug + '/' + file, ...(files.has(file) ? { preview: true } : {}) }))
+    if (!options.length) continue
     const subject = quote.split('|').slice(2).join('|').trim()
     const same = Boolean(remote && (remote === tip || await git(root, ['diff', '--quiet', '--no-ext-diff', '--no-textconv', remote, tip, '--',
       'spec/ideation/' + slug + '.md', 'spec/ideation/' + slug], [1]) !== null))
     groups.push({ kind: 'sketch', id: 'sketch:' + slug, title: plain(subject, 150) || slug, options, published: same,
-      assets: files, source: digest([blob, [...files]]) })
+      assets: files, source: digest([blob, [...files]]), ...(settled ? { settledBy: 'record', selected: options.map(o => o.id) } : {}) })
   }
   return groups
+}
+
+// The planning record of the same slug settles a comparison: a kept variant, stage 3 or later, or a converted record.
+// → the option ids it kept, or null while the comparison waits: no such record, nothing decided in it, or a comparison
+// made after the day the record names (a new one under an old slug).
+function settledShowcase(doc, record, options) {
+  if (!doc) return null
+  const variants = kept(doc.body, 'prototype').map(line => line.match(/\[o\]\s+([^:\s]+)/)?.[1]?.toLowerCase())
+  const st = doc.fields.get('st') ?? ''
+  if (!variants.length && stageOf(doc.fields) < 3 && !st.startsWith('converted@')) return null
+  const day = st.match(/@(\d{6})$/)?.[1], made = new Date(record.createdAt ?? NaN)
+  if (day && !Number.isNaN(made.getTime()) && yymmdd(made) > day) return null
+  return options.filter(o => variants.includes(o.id)).map(o => o.id)
 }
 
 // Prototypes run on one device: the hub that shows them side by side and the ports its page frames.
@@ -187,7 +225,7 @@ async function closedAt(root, tip, closed) {
 
 async function showcases(ctx, published) {
   const { root, runtime, shared } = ctx
-  const groups = [], records = new Map()
+  const groups = [], records = new Map(), { docs } = await ideation(ctx, published)
   const hubs = new Map((await liveHubs(ctx)).map(hub => [hub.slug, hub.url]))
   for (const [name, { commit: tip }] of published) {
     const slug = name.match(/^ab\/([^/]+)\/record$/)?.[1]
@@ -223,8 +261,10 @@ async function showcases(ctx, published) {
     const chosen = feedback?.chosen?.variant
     // chosenAt: when the hub noted that choice, from the same feedback that names it.
     const marked = options.some(o => o.id === chosen)
+    const settled = settledShowcase(docs.get(slug), record, options)
     groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published: listed, hub: hubs.get(slug),
-      chosen: marked ? [chosen] : [], ...(marked && feedback.chosen.at ? { chosenAt: feedback.chosen.at } : {}), source: digest([beforeClose(record), feedback?.chosen, tips]) })
+      chosen: marked ? [chosen] : [], ...(marked && feedback.chosen.at ? { chosenAt: feedback.chosen.at } : {}), source: digest([beforeClose(record), feedback?.chosen, tips]),
+      ...(settled ? { settledBy: 'record', selected: settled } : {}) })
   }
   return groups
 }

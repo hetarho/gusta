@@ -143,8 +143,13 @@ test('a proposal is listed until something is selected or it is discarded', () =
 test('the proposals are read from the project, and nothing in it changes', async t => {
   const { root } = await fixture(t, 1)
   assert.deepEqual(await readProposals(root), [])
-  await mkdir(path.join(root, 'spec/ideation'), { recursive: true })
+  await mkdir(path.join(root, 'spec/ideation/first'), { recursive: true })
   await writeFile(path.join(root, 'spec/ideation/first.md'), '# First\n> st:open@260101 | stage:1 | First idea\n\n## explored\n- [?] One way\n- [?] Another way\n')
+  await git(root, 'add', '.')
+  await git(root, 'commit', '-qm', 'ideas')
+  // Planning without a wireframe is no proposal.
+  assert.deepEqual(await readProposals(root), [])
+  await writeFile(path.join(root, 'spec/ideation/first/one.html'), '<h1>one</h1>')
   await git(root, 'add', '.')
   await git(root, 'commit', '-qm', 'sketch')
   const before = await snapshot(root)

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fixture, execute, git, configure } from './helpers/vibe-fixture.mjs'
 import { vibeSettings } from '../src/settings.mjs'
+import { yymmdd } from '../src/spec-format.mjs'
 import { choices, sketchAsset } from '../src/choices.mjs'
 import { taste } from '../src/taste.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
@@ -246,4 +247,49 @@ test('a reviewed run opens one private gallery, restricts HTTP actions and retir
   assert.deepEqual((await act(root)).groups, [])
   await assert.rejects(readFile(path.join(candidate.targetRoot, 'small.txt')))
   await assert.rejects(fetch(url))
+})
+
+test('planning without a wireframe is no sketch, and the planning record settles a sketch or a showcase with no stored choice', async t => {
+  const { root } = await setup(t, false)
+  const doc = (slug, quote, parts = {}) => writeFile(path.join(root, 'spec/ideation', slug + '.md'), `# IDEATION ${slug}\n> ${quote}\n## vision\nv\n## explored\n- [?] an idea\n- [?] another idea\n## shape\n- flow: browse\n## views\n${parts.views ?? '- -'}\n## prototype\n${parts.prototype ?? '- -'}\n## domains\n## open\n`)
+  const commit = async () => { await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'plan') }
+  const lists = async () => [(await act(root)).groups, (await choices({ targetRoot: root, archived: true })).groups]
+  const today = yymmdd()
+  await doc('ideas', `st:open@${today} | stage:1 | Only ideas`)
+  await doc('sample', `st:open@${today} | stage:2 | Compare layouts`, { views: '- [o] rows: Rows → sample/rows.html\n- [x] grid: Grid ← too dense' })
+  await commit()
+  await abStart({ targetRoot: root, slug: 'compare', variants: 2 })
+  await abStart({ targetRoot: root, slug: 'later', variants: 2 })
+  let [open, all] = await lists()
+  assert.deepEqual(open.map(g => g.id), ['showcase:compare', 'showcase:later'])
+  const sketch = all.find(g => g.id === 'sketch:sample')
+  assert.deepEqual([sketch.selected, sketch.archived, sketch.settledBy, sketch.options.map(o => o.title)], [['rows.html'], true, 'record', ['rows: Rows']])
+  assert.ok(!all.some(g => g.id === 'sketch:ideas'))
+  await assert.rejects(git(root, 'rev-parse', '--verify', '--quiet', 'refs/gusta/choices/sketch/sample'))
+
+  // A kept variant in the active record, and an archived record of a day before the comparison was made.
+  await doc('compare', `st:open@${today} | stage:2 | Compare`, { prototype: '- [o] b: second → sketch/compare' })
+  await mkdir(path.join(root, 'spec/ideation/done'), { recursive: true })
+  await doc('done/later', 'st:converted@200101 | stage:3 | Later')
+  await commit()
+  ;[open, all] = await lists()
+  assert.deepEqual(open.map(g => g.id), ['showcase:later'])
+  const settled = all.find(g => g.id === 'showcase:compare')
+  assert.deepEqual([settled.selected, settled.archived, settled.settledBy], [['b'], true, 'record'])
+  assert.deepEqual(await readProposals(root), [{ kind: 'showcase', id: 'showcase:later', title: 'later' }])
+
+  // Converted on the day the comparison was made: decided, and with no variant kept every option was dropped.
+  await doc('done/later', `st:converted@${today} | Later`)
+  await commit()
+  ;[open, all] = await lists()
+  assert.deepEqual(open, [])
+  const dropped = all.find(g => g.id === 'showcase:later')
+  assert.deepEqual([dropped.selected, dropped.archived, dropped.discarded], [[], true, true])
+
+  // A stored choice wins over the record.
+  await act(root, 'clear', settled)
+  const reopened = (await act(root)).groups.find(g => g.id === 'showcase:compare')
+  assert.deepEqual([reopened.selected, reopened.settledBy], [[], undefined])
+  const stored = (await act(root, 'select', reopened, ['a'])).group
+  assert.deepEqual([stored.selected, stored.archived, stored.settledBy], [['a'], undefined, undefined])
 })
