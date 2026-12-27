@@ -1268,6 +1268,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "17094497918a19df42126739958c96068ef02cc7"
+    },
+    "82ad97c332cccadeb0af3c2a": {
+      "id": "82ad97c332cccadeb0af3c2a",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "envkeys",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-envkeys-7b0dbb2d",
+      "head": "b4681e418c7a706abddd1f0405b7bbaa5c62332e",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-27T06:44:54.424Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
