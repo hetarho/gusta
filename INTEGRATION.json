@@ -1370,13 +1370,50 @@
       "branch": "gusta-session-start-abeff-5f7f2e56",
       "head": "e505206c634c3c27a69ec8345183299db575b14d",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T12:15:33.285Z",
+      "status": "paused",
+      "at": "2026-12-27T12:15:35.249Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "e02989a6-e6eb-45a4-b37a-f11f0dc5fac3",
+    "owner": "abeff",
+    "ownerId": "397d7d35b0f812f71e7deaab",
+    "via": "merge",
+    "land": "develop",
+    "base": "9e4978d8ac975dbc9713df86326afa62dbddd4dc",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "e505206c634c3c27a69ec8345183299db575b14d"
+    },
+    "at": "2026-12-27T12:15:35.249Z",
+    "deadline": "2026-12-27T20:05:30.029Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1544282
+    },
+    "phase": "preparing",
+    "signal": "2026-12-27T12:15:35.249Z",
+    "cohort": [
+      {
+        "id": "397d7d35b0f812f71e7deaab",
+        "tag": "abeff",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-abeff-5f7f2e56",
+        "head": "e505206c634c3c27a69ec8345183299db575b14d",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "e88610fc-4cb7-42cc-a716-411e0eedf6f0",
