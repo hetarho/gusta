@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - planning T617 T618 T619 T620: completed · claude[default] (324f12985152)
+- task T617: completed · claude/opus@high → claude[default] (64b8807fa26d)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -458,6 +459,7 @@ gusta-kind: report
 - 261227 decided ARCH-16: ARCH-16 r55 로그인이 둘인 계정(로비용·작업방용)은 서버의 한 번 읽기를 양쪽 수치로 쓴다. 대안: 작업방 쪽 로그인으로 한 번 더 읽기 — provider 호출이 늘어 요청 범위 밖이라 적용하지 않음. 두 로그인이 서로 다른 계정이면 작업방 세션이 보고하기 전까지 수치가 어긋날 수 있다.
 - 261227 decided T611: 기획 기록이 결정됐다고 하지만 남긴 변형이 없는 Showcase를 어떻게 읽을까 → 모두 버린 것으로 표시(discarded)해 어디서도 대기로 세지 않는다 (alt: 선택 없이 보관만 표시 | 대기로 둔다)
 - 261227 decided ARCH-15: effort 요청의 공백을 추천안으로 채움 — (1) 키 이름·문법: agents-efforts, -|<role>:<effort>[,...], 역할 worker·reviewer·scout·variant·coordinator, 기본 - (대안: 도구별 문법 — 역할별이 요청과 맞음). (2) 우선순위: 명령의 --effort > 설정 > 태스크 run: > 난이도. 설정은 도구·모델을 바꾸지 않고 agents-models가 도구 자체 설정(-)일 때도 effort만 싣는다 (대안: run:이 이김 — run:은 기획 추천, 설정은 소유자 선택). (3) Yammy 브랜치 세션과 probe는 agents-models처럼 이 설정을 받지 않는다. (4) 비교(ab)는 첫 세션이 variant 값을 조합에 고정하고, 이후 설정 변경은 그 비교와 bench를 바꾸지 않는다. (5) 모델이 받지 않는 값은 거절하지 않고 그 아래 가장 높은 값으로 맞추며, 도구 자체 설정에서 받는 모델이 하나도 없으면 경고와 함께 뺀다 — 설정은 실행을 멈추지 않는다(명령의 --effort 거절 규칙은 그대로). (6) 로비는 전역 설정 값을, 방·에디터·터미널 Chat은 프로젝트 값을 읽고 다음 턴부터 적용. 바꾸려면 /gusta sketch.
+- 261227 decided T617: T617: 역할 에포트를 어디서 적용할지 → 선택: 경로를 확정하는 settle 한 곳(한도·빈손 뒤 상향 비교 전)에 적용해, 한도와 상향이 실제로 도는 조합을 본다. 대안: 배정이 끝난 뒤 덧씌우기(도구·모델은 항상 같지만 한도 기록의 에포트와 어긋난다). 도구 자체 설정에서 받는 모델이 없으면 에포트를 빼고 agents-efforts 경고를 남긴다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -508,6 +510,7 @@ gusta-kind: report
 - 261227 parked HYPER-55: T602 반영 뒤 소유자 확인: 휴대폰에서 라이브 맨 위 릴리스 줄이 제품 카드 위에 한 줄로 보이는지, 누르면 기록만 보이고 끝까지 내리면 더 불러오는지, 긴 버전 이름과 대기 수가 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
+- review T617 (unit 2): approved by codex
 
 ## next
 - continue remaining work
