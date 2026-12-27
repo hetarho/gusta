@@ -1565,13 +1565,50 @@
       "branch": "gusta-session-start-sksettle-d9bf7d99",
       "head": "e8768f3189093d15974a007df04f07199870dbfa",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T23:11:51.376Z",
+      "status": "paused",
+      "at": "2026-12-27T23:11:53.570Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "23ed2d24-1af9-4785-bd08-5faa66360101",
+    "owner": "sksettle",
+    "ownerId": "56f725d74ec4dc8322e2c4e1",
+    "via": "merge",
+    "land": "develop",
+    "base": "5b90c00fbc84351dc97d46de128b74918cb6046c",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "e8768f3189093d15974a007df04f07199870dbfa"
+    },
+    "at": "2026-12-27T23:11:53.570Z",
+    "deadline": "2026-12-28T07:00:10.700Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3287151
+    },
+    "phase": "preparing",
+    "signal": "2026-12-27T23:11:53.570Z",
+    "cohort": [
+      {
+        "id": "56f725d74ec4dc8322e2c4e1",
+        "tag": "sksettle",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-sksettle-d9bf7d99",
+        "head": "e8768f3189093d15974a007df04f07199870dbfa",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "f471d134-5530-45b2-8f22-a63fd5423bdb",
