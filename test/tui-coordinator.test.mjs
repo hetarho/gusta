@@ -334,6 +334,34 @@ test('a tool that refuses the session starts a new one with the owner\'s message
   await third.answer
 })
 
+test('a resumed session that worked before it failed is not asked again in a new one (HYPER-9)', async t => {
+  const { chat, turns, start } = await played(t)
+  chat.resume({ tool: 'claude', id: 'earlier', plain: 'one' })
+  const { turn, answer } = await start('Go on with "one".')
+  await turn.send({ type: 'system', subtype: 'init', session_id: 'earlier', model: 'm' })
+  // It ran a tool and wrote no text.
+  await turn.send({ type: 'stream_event', event: { type: 'content_block_start', content_block: { type: 'tool_use', name: 'Bash' } } })
+  turn.end(1)
+  await assert.rejects(answer, /could not finish/)
+  await tick()
+  assert.equal(turns.length, 1, 'the request ran once')
+})
+
+test('the session to resume belongs to one turn: after a turn that stops before its tool starts, the next message is sent as it is', async t => {
+  const { chat, turns, start } = await played(t)
+  chat.resume({ tool: 'claude', id: 'earlier', plain: 'one' })
+  const stopped = new AbortController()
+  stopped.abort()
+  await assert.rejects(chat.turn('Go on with "one".', stopped.signal))
+  assert.equal(turns.length, 0)
+  const { turn, answer } = await start('two')
+  assert.equal(turn.args.includes('--resume'), false)
+  assert.match(turn.written[0], /User: two$/)
+  await turn.result('done')
+  turn.end(0)
+  assert.equal(await answer, 'done')
+})
+
 test('a session of another tool is not resumed: the owner\'s message starts the turn as it was sent', async t => {
   const { chat, start } = await played(t)
   chat.resume({ tool: 'codex', id: 'other', plain: 'one' })

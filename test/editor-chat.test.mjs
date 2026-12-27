@@ -2476,3 +2476,19 @@ test('a cut turn that goes on after a restart is a turn of its own before what w
   await session.carry({ entries: [{ id: 'g', text: 'go on', images: [], again: true }, { id: 'w', text: 'later', images: [] }] })
   assert.deepEqual(events.filter(event => event.type === 'start').map(event => event.text), ['go on', 'later'])
 })
+
+test('what waited behind a cut turn that goes on is not passed into it: photos and texts start the next turn in the order sent', async t => {
+  const { events, open, prompts, pictures } = await reportingChat(t)
+  const session = await open('new', PASSING)
+  const photo = { mediaType: 'image/png', bytes: png(1) }
+  await session.carry({ entries: [{ id: 'g', text: 'go on', images: [], again: true }, { id: 'p', text: 'look', images: [photo] }, { id: 'w', text: 'after', images: [] }] })
+  assert.deepEqual(events.filter(event => event.type === 'start').map(event => event.text), ['go on', 'look\n[Image 1]\n\nafter'])
+  assert.deepEqual(moved(events).filter(event => event.type === 'passed'), [])
+  assert.match((await prompts())[1], /^User: look\n\[Image 1\]\n\nafter\n/)
+  assert.deepEqual(await pictures(), [[], [1]])
+  // A later turn passes again.
+  const turn = session.send('read on')
+  await session.send('last')
+  await turn
+  assert.deepEqual(moved(events).filter(event => event.type === 'passed' && event.text).map(event => event.text), ['last'])
+})

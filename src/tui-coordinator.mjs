@@ -452,6 +452,8 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     const started = await begin(args, turn, signal), { child } = started
     // `from`: where the text after the last read message or the last answer begins in `partial`.
     let answer = '', partial = '', from = 0, activity, id, complete = false, denied = false
+    // The tool went on in the session: it wrote, thought or used a tool there. Naming the session alone is not that.
+    let began = false
     const results = []
     let stderr = '', usage, observed = null
     const terminal = new Map()
@@ -476,6 +478,9 @@ export function cliCoordinator({ root, project = root, provider, model, account,
           if (agy && event.event === 'result') terminal.set(event.event, event)
         }
         const shown = partial, was = activity
+        began ||= agy ? event.event === 'step_update'
+          : claude ? ['stream_event', 'assistant'].includes(event.type) || (event.type === 'user' && !event.isReplay)
+          : /^(turn\.started|item\.)/.test(event.type ?? '')
         let answered = false
         activity = chatActivity(provider, event) ?? activity
         if (agy) {
@@ -558,8 +563,9 @@ export function cliCoordinator({ root, project = root, provider, model, account,
         return answered
       }
       if (code !== 0 || !complete || typeof answer !== 'string' || !answer.trim()) {
-        // The tool wrote nothing in a session it was given: it does not go on there. `refused` lets the caller ask in a new one.
-        const refused = unproven && !partial
+        // The tool did nothing in a session it was given: it does not go on there. `refused` lets the caller ask in a new one.
+        // A turn that began there may have worked with its tools, so it is never asked again (HYPER-9).
+        const refused = unproven && !began && !partial
         if (refused) clear()
         const until = observed?.resetAt && limitTimes([observed])
         const reason = until ? t(`Usage limit until ${until}.`, `${until}까지 사용량 한도입니다.`) : t('Check sign-in and usage limits.', '로그인과 사용 한도를 확인하세요.')

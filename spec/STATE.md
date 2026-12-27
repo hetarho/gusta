@@ -49,7 +49,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T635 | A room's conversation shows the card that asks whether a candidate becomes a default | ARCH HYPER | T634 | todo |
 | T636 | The room menu opens a sheet that lists the learned defaults and the candidates | ARCH HYPER | T635 | todo |
-| T642 | Fix review findings of T638 | ARCH | - | todo |
+| T642 | Fix review findings of T638 | ARCH | - | doing@261227.t638a |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

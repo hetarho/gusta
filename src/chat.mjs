@@ -386,8 +386,9 @@ export function createChat({ root, project = root, whole = false, provider, env,
     return result
   }
   return {
-    turn,
-    // `{ tool, id, plain }`: the next message to the coordinator goes on in the native session `id` of `tool` (HYPER-9).
+    // `resume` holds for one turn, however that ends: a turn that fails or is stopped before its tool starts leaves none.
+    turn: (...given) => turn(...given).finally(() => { resuming = undefined }),
+    // `{ tool, id, plain }`: the next turn goes on in the native session `id` of `tool` (HYPER-9).
     // `plain` is sent instead when that tool does not answer the turn or refuses the session.
     resume(given) { resuming = given },
     pass,

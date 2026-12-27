@@ -406,6 +406,8 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   // `delivered` says that the next turn starts with it, so a message passed to the working turn leaves the list as
   // `withdrawn`.
   let waiting = []
+  // The working turn is a cut one that goes on after a restart.
+  let goingOn = false
   const joined = entries => entries.map(entry => entry.text).join('\n\n')
   // The working turn's own message and those passed to its session, in the order sent.
   // Frames: `passed` { id, text }, then { id, read: true, written } or { id, returned: true }, which starts to wait under its id.
@@ -467,7 +469,9 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     send({ type: 'waiting', id: entry.id, withdrawn: true })
   }
   // Called whenever the session may take what waits: once it is ready, and when a message in front was withdrawn.
+  // A cut turn that goes on takes none of it: what waited then starts the next turn, in the order sent (HYPER-9).
   function passWaiting() {
+    if (goingOn) return
     for (const entry of passable()) if (!pass(entry, () => leave(entry))) return
   }
   // Ends the exchange of the turn: what its session has not read waits, in the order sent.
@@ -529,7 +533,6 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     // A cut turn that goes on after a restart of the server is a turn of its own, before what waited (HYPER-9).
     const delivered = waiting[0].again ? [waiting[0]] : waiting, images = []
     waiting = waiting.slice(delivered.length)
-    if (whole && delivered[0].resume) chat.resume(delivered[0].resume)
     // The labels count through the whole turn.
     const line = delivered.map(entry => withLabels(entry.text, entry.images.length, images.push(...entry.images) - entry.images.length)).join('\n\n')
     await turn(line, { images, delivered })
@@ -593,6 +596,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     reported = null
     interrupted = false
     sent = [{ text: line, read: true }]
+    goingOn = delivered[0]?.again === true
     const { signal } = active, at = new Date().toISOString()
     // The turn keeps the choices it starts with, whatever it waits for before its tool runs (HYPER-38).
     turnModels = fromCoordinator ? modelChoice?.() : undefined
@@ -606,6 +610,8 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
         await Promise.race([inOrder(() => check()), new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))])
       }
       followed = locked() ? run.tag : null
+      // The session of the cut turn belongs to this turn alone.
+      if (whole && delivered[0]?.resume) chat.resume(delivered[0].resume)
       text = await chat.turn(line, signal, expectedDecision, images, followed ? run : undefined, passWaiting).finally(dropHeld)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
@@ -627,6 +633,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     } finally {
       started = await startedRun(followed)
       takeBack()
+      goingOn = false
       if (whole && ended && chat.unanswered) await conversation.appendEnded({ request: chat.unanswered, at, ended, written, parts, starts: chat.starts })
       active = null
     }
