@@ -689,9 +689,12 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
   // Another device's candidate must be here before this clone can land it.
   await hasCandidate(context, gate)
   if (gate.via === 'pr' && options.noPush) return pending('waiting-publication', gate, { verified: true, nextAction: 'Verified; --no-push opens no pull request. Run vibe integration finish without --no-push to open it. Do not rerun full verification.' })
-  // The waiting release entries of the finished tasks land with the code they describe (ARCH-37).
+  if (gate.via !== 'pr' && context.remote && !context.branches.push && !options.noPush) return pending('waiting-publication', gate, { verified: true, nextAction: 'The candidate is verified; code publication is disabled. Preserve it and publish only when authorized. Do not rerun full verification.' })
+  // The waiting release entries of the finished tasks land with the code they describe (ARCH-37): they
+  // are entered only where this call lands, and a record that cannot be written lands nothing.
   const entered = gate.via === 'pr' && !gate.closing ? { head: gate.candidate } : await enterWaiting(context, store, gate, injected.store)
-  const releaseEntries = entered.error ? { releaseEntries: { ok: false, error: entered.error } } : entered.tasks?.length ? { releaseEntries: { ok: true, tasks: entered.tasks } } : {}
+  if (entered.error) return pending('release-entries-failed', gate, { verified: true, error: entered.error, nextAction: 'Nothing landed: the waiting release entries could not be entered in spec/RELEASES.md (error). The gate stays verified and the handed texts are kept. Fix the cause, then run vibe integration finish again: it does not repeat the checks unless the candidate changes.' })
+  const releaseEntries = entered.tasks?.length ? { releaseEntries: { ok: true, tasks: entered.tasks } } : {}
   if (gate.via === 'pr' && gate.closing) return { ...await openPull(context, store, gate, entered.head, injected), ...releaseEntries }
   if (gate.via === 'pr') {
     const merged = await store.settleMergedPR(gate.token)
@@ -703,7 +706,6 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
     const pr = await (injected.pr ?? githubPulls(context)).open({ branch: gate.branch, land: gate.land, candidate: gate.candidate, title: `Merge ${gate.cohort.map(({ tag }) => tag).join(', ')} into ${gate.land}`, body: 'Checked work of a session outside the integration branch.' })
     return pending('waiting-pr', gate, { verified: true, pr })
   }
-  if (context.remote && !context.branches.push && !options.noPush) return pending('waiting-publication', gate, { verified: true, nextAction: 'The candidate is verified; code publication is disabled. Preserve it and publish only when authorized. Do not rerun full verification.' })
   let landedCopy = null
   const completed = await store.complete({ token: gate.token, candidate: gate.candidate }, { hold: Boolean(options.noPush), localLand: async (entry) => {
     const moved = await (injected.localLand ?? localLand)(context, entry)

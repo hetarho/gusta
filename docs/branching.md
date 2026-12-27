@@ -122,6 +122,7 @@ on:
 | 필수 관찰이 없음(`waiting-agent`) | `vibe integration pending`으로 열린 검사를 보고 `approve`(직접 관찰 `--file`, 해제 `--waive`) |
 | 원격이 답하지 않음(`remote-unreachable`) | 연결을 복구하고 `vibe integration finish` |
 | 검수는 통과했지만 반영하지 않음(`waiting-publication`) | `land-via: merge`, `push: false`면 `vibe integration finish --no-push`로 이 기기의 land에 반영합니다. `land-via: pr`이면 결과의 `error`를 해결하고 `--no-push` 없이 `vibe integration finish`를 실행합니다. 둘 다 전체 검사를 반복하지 않습니다. |
+| 검수는 통과했지만 릴리스 기록을 쓰지 못함(`release-entries-failed`) | 반영된 것이 없고, 검수된 후보와 전달한 글은 그대로 남습니다. 결과의 `error`를 해결하고 `vibe integration finish`를 다시 실행하면 전체 검사 없이 반영합니다. |
 
 원격이 있고 `land-via: merge`, `push: false`(기본값)이면 표의 `finish`와 `approve`에도 `--no-push`를 붙입니다([이유](#push-false)).
 

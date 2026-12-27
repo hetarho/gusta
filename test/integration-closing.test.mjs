@@ -4,11 +4,12 @@ import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { machines, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
-import { openClosing, mergedWork, stalledRepairs, closingEnd, handEntry } from '../src/integration-closing.mjs'
+import { openClosing, mergedWork, stalledRepairs, closingEnd, handEntry, enterWaiting } from '../src/integration-closing.mjs'
 import { openIntegrationBranch } from '../src/integration-branch.mjs'
 import { recordLanded, recordTaskDone, coordView } from '../src/vibe-coord.mjs'
 import { runRemote } from '../src/session-publish.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
+import { gitInput as input } from '../src/workspace.mjs'
 import { finalizeIntegration } from '../src/integration-run.mjs'
 import { STALE_MINUTES } from '../src/coord-doc.mjs'
 
@@ -493,4 +494,46 @@ test('a closing lands one waiting entry per finished task with the code, in a co
   const planning = await finalizeIntegration({ targetRoot: a, tag: 'one' }, { check: async () => ({ ok: true }) })
   assert.equal(planning.ok, true, JSON.stringify(planning))
   assert.deepEqual([planning.ok, planning.landed, planning.releaseEntries, await releases(a, planning.landed)], [true, planning.gate.candidate, undefined, await releases(a, landed)])
+})
+
+test('a release record that cannot be written lands nothing and keeps the verified candidate and the handed text', async (t) => {
+  const { a, land } = await project(t), one = await session(a, 'one')
+  await commit(a, 'spec/ssot/ARCH.md', VERIFIED)
+  await archiveTask(a, 'T001'); await commit(a, 'one.txt')
+  await handEntry(one.context, one.store, { task: 'T001', text: 'handed' })
+  let checks = 0, broken = true
+  const gitInput = async (root, args, data) => { if (broken && args.join(' ') === 'mktree -z') throw new Error('the object store refused the tree'); return input(root, args, data) }
+  const injected = { store: { gitInput }, check: async () => { checks++; return { ok: true } } }
+  for (const attempt of [1, 2]) {
+    const refused = await finalizeIntegration({ targetRoot: a, tag: 'one' }, injected)
+    assert.deepEqual([attempt, refused.ok, refused.reason, refused.verified, refused.gate?.phase, refused.error, checks], [attempt, false, 'release-entries-failed', true, 'verified', 'the object store refused the tree', 1], JSON.stringify(refused))
+  }
+  await git(a, 'fetch', '-q', 'origin')
+  assert.deepEqual([await git(a, 'rev-parse', 'origin/main'), (await one.store.read()).state.releaseNotes], [land, { T001: 'handed' }])
+  broken = false
+  const result = await finalizeIntegration({ targetRoot: a, tag: 'one' }, injected)
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.match(await releases(a, result.landed), /## waiting\n- T001 handed$/)
+  assert.deepEqual([checks, (await one.store.read()).state.releaseNotes], [1, {}])
+})
+
+test('a text handed while a verified candidate waits for its landing is the entry that lands', async (t) => {
+  const { a } = await project(t, { push: false }), one = await session(a, 'one')
+  await commit(a, 'spec/ssot/ARCH.md', VERIFIED)
+  await archiveTask(a, 'T001'); await archiveTask(a, 'T002'); await commit(a, 'one.txt')
+  const injected = { check: async () => ({ ok: true }) }
+  const waiting = await finalizeIntegration({ targetRoot: a, tag: 'one' }, injected)
+  assert.deepEqual([waiting.ok, waiting.reason, (await one.store.read()).state.gate.landings], [false, 'waiting-publication', undefined], JSON.stringify(waiting))
+  // Entries written for a landing that did not happen are written again once a text differs.
+  const { gate } = (await one.store.read()).state
+  const titled = await enterWaiting(one.context, one.store, gate)
+  assert.deepEqual(titled.tasks, ['T001', 'T002'])
+  const kept = (await one.store.read()).state.gate
+  assert.deepEqual(await enterWaiting(one.context, one.store, kept), { head: titled.head, tasks: [] })
+  await handEntry(one.context, one.store, { task: 'T001', text: 'handed later' })
+  const result = await finalizeIntegration({ targetRoot: a, tag: 'one', noPush: true }, injected)
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.notEqual(result.landed, titled.head)
+  assert.match(await releases(a, result.landed), /## waiting\n- T001 handed later\n- T002 /)
+  assert.deepEqual([await git(a, 'rev-parse', 'main'), result.releaseEntries], [result.landed, { ok: true, tasks: ['T001', 'T002'] }])
 })

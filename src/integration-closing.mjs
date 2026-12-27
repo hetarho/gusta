@@ -324,19 +324,29 @@ export async function handEntry(context, store, { task, text } = {}, injected = 
 // What lands for a verified gate: { head, tasks }. head is the candidate with one waiting entry per
 // finished task entered in spec/RELEASES.md, a commit that changes that file alone, so it lands by the
 // rule of a planning commit (ARCH-26) and the candidate stays the checked one. The gate keeps it
-// (landings): a repeated finish lands the same commit. A task without a handed text stands with its
-// title, and one the record names already is not entered again. Nothing to enter, a record that cannot
-// be read or a failed write leave the candidate as it is (error says why): no entry holds a landing.
+// (landings): a repeated finish lands the same commit, unless a text handed since differs from its
+// entry: the entries are then written again. A task without a handed text stands with its title, and
+// one the record names already is not entered again. With nothing to enter the candidate lands as it
+// is. A record that cannot be read or a failed write returns { error } and no head: the caller lands
+// nothing and keeps the verified gate and the handed texts, so the finish can be repeated.
 export async function enterWaiting(context, store, gate, injected = {}) {
   const { root } = context, git = injected.git ?? runGit, input = injected.gitInput ?? runInput, { candidate } = gate
   try {
-    for (const commit of (gate.landings ?? []).toReversed()) if (await here(root, git, commit) && await git(root, ['merge-base', '--is-ancestor', candidate, commit], [1]) !== null) return { head: commit, tasks: [] }
-    const doc = parseReleases(await git(root, ['show', `${candidate}:${RELEASES_FILE}`], [128]))
-    if (doc.errors.length) return { head: candidate, tasks: [], error: `${RELEASES_FILE}: ${doc.errors[0]}` }
+    const record = async (commit) => parseReleases(await git(root, ['show', `${commit}:${RELEASES_FILE}`], [128]))
+    const seen = await store.read()
+    if (!seen.ok) return { error: seen.reason }
+    const notes = seen.state?.releaseNotes ?? {}
+    for (const commit of (gate.landings ?? []).toReversed()) {
+      if (!await here(root, git, commit) || await git(root, ['merge-base', '--is-ancestor', candidate, commit], [1]) === null) continue
+      const { waiting } = await record(commit)
+      if (waiting.some(({ task, text }) => notes[task] && notes[task] !== text)) break
+      return { head: commit, tasks: [] }
+    }
+    const doc = await record(candidate)
+    if (doc.errors.length) return { error: `${RELEASES_FILE}: ${doc.errors[0]}` }
     const known = new Set([doc.waiting, ...doc.releases.map(({ entries }) => entries)].flat().map(({ task }) => task))
     const tasks = (await tasksBeyond(root, git, candidate, [gate.base, gate.upstream])).filter(({ id }) => !known.has(id))
     if (!tasks.length) return { head: candidate, tasks: [] }
-    const notes = (await store.read()).state?.releaseNotes ?? {}
     const text = formatReleases(addWaiting(doc, tasks.map(({ id, title }) => ({ task: id, text: notes[id] ?? title }))))
     const write = async (args, data) => (await input(root, args, data)).toString().trim()
     const entries = async (tree) => (await git(root, ['ls-tree', '-z', tree])).split('\0').filter(Boolean)
@@ -350,8 +360,8 @@ export async function enterWaiting(context, store, gate, injected = {}) {
       owned.landings = [...(owned.landings ?? []), head].slice(-20)
       return { head }
     })
-    return saved.ok ? { head, tasks: tasks.map(({ id }) => id) } : { head: candidate, tasks: [], error: saved.reason }
-  } catch (error) { return { head: candidate, tasks: [], error: String(error?.stderr || error?.message || error).trim().slice(-400) } }
+    return saved.ok ? { head, tasks: tasks.map(({ id }) => id) } : { error: saved.reason }
+  } catch (error) { return { error: String(error?.stderr || error?.message || error).trim().slice(-400) } }
 }
 // The handed texts of the tasks a landed commit holds are used up.
 export async function dropEntered(context, store, landed, injected = {}) {

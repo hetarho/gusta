@@ -230,6 +230,7 @@ const LANDING = {
   'waiting-agent': (landing) => `the landing waits on required acceptance nobody has observed on candidate ${landing.gate?.candidate ?? '-'}: the report's landing waits line and vibe integration pending list the checks and the owner's commands`,
   'land-unset': () => 'SETTINGS land is unset, so the work stays on the session branch and nothing landed: the owner sets the branch strategy with /gusta init',
   'waiting-publication': () => 'the candidate is verified and waits for a publication this run may not make: the owner pushes it or allows the push',
+  'release-entries-failed': (landing) => `the candidate is verified but its waiting release entries could not be written${landing.error ? ` (${said(landing.error)})` : ''}, so nothing landed: once the cause is fixed, vibe integration finish lands it without repeating the checks`,
   'session-head-unpublished': () => 'the work branch is not on the remote. Keep the session checkout, check remote access and retry integration ready from that checkout',
   'remote-unreachable': (landing) => `the remote did not answer, so the finished work is not merged or not landed. It is on the session branch ${landing.branch ?? '-'} of this device: when the remote answers, run vibe integration finish in that worktree`,
   conflict: (landing) => `the last merge conflicts with ${landing.from ?? 'the integration branch'} (${listed(landing.conflicts ?? [])}): the work is on the session branch, and the owner has it merged there before vibe integration finish`,
