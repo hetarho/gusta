@@ -45,6 +45,7 @@ send({type:'system', text:'private event'})
 const answer = prompt.endsWith('다른 도구에 질문') ? '확인해 볼게요.'
   : prompt.endsWith('long answer') ? 'if (a) {\\n\\tb()\\n}\\n' + '가'.repeat(13000) + ' the end'
   : prompt.endsWith('code first') ? '\\n\\tif (a) {\\n\\t\\tb()\\n\\t}\\n'
+  : prompt.endsWith('pick some') ? 'Which?\\n\\n\x60\x60\x60choices several\\nred\\nblue\\n\x60\x60\x60'
   : prompt.endsWith('ask me') ? 'Go on?\\n\\n\x60\x60\x60choices\\nyes\\nno\\n\x60\x60\x60' : '답변입니다.'
 if (agy) {
   const conversation_id = args.includes('--conversation') ? args[args.indexOf('--conversation') + 1] : 'example-conversation'
@@ -75,7 +76,7 @@ else if (args.includes('--print') && prompt.endsWith('in background')) {
 } else if (args.includes('--print')) {
   send({type:'stream_event',event:{type:'content_block_start',content_block:{type:'tool_use',name:'Read',input:{file_path:'/private tool input'}}}})
   send({type:'user',message:{content:[{type:'tool_result',content:'private tool output'}]}})
-  send({type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta', text: prompt.endsWith('ask me') ? 'Go on?\\n\\n\x60\x60\x60cho' : 'partial'}}})
+  send({type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta', text: prompt.endsWith('ask me') ? 'Go on?\\n\\n\x60\x60\x60cho' : prompt.endsWith('pick some') ? 'Which?\\n\\n\x60\x60\x60choices sev' : 'partial'}}})
   send({type:'result', subtype:'success', session_id:'example-session',
     result: answer})
 } else {

@@ -1,34 +1,42 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { LiveSource } from '../api/live';
-import type { Preview } from '../api/previews';
+import type { RecordReads } from '../api/progress';
+import type { ExhibitReads } from '../api/exhibits';
 import type { ReportLoader } from '../chat/Report';
-import type { RunSummary } from '../chat/reduce';
 import { Live } from '../features/live/Live';
-import { Previews } from '../features/previews/Previews';
-import { Progress, type ProgressPicks } from '../features/progress/Progress';
-import type { ProgressReads } from '../features/progress/reads';
+import { Exhibit, useExhibits, waitingCount, type ExhibitPicks } from '../features/exhibit/Exhibit';
+import type { RecordPicks } from '../features/live/Record';
 import { t, type Language } from '../i18n/strings';
 
-const views = ['chat', 'previews', 'progress', 'live'] as const;
+const views = ['chat', 'sketch', 'showcase', 'live'] as const;
 
-export function Room({ switchPlace, newConversation, tabbed, lang, chat, summary, roomId, roomState, requestedReport, latestReport, loadReport,
-  previews, previewsFailed, online, loadPreviews, progress, picks, openConversation }: {
+export function Room({ switchPlace, newConversation, tabbed, lang, chat, roomId, roomState, requestedReport, loadReport,
+  online, progress, picks, exhibitPicks }: {
   /** Where in the header the switch between the views stands. */
   switchPlace: HTMLElement | null;
   /** The button for a new conversation. It stands after the switch in each view that has no tab line (HYPER-27). */
   newConversation: ReactNode;
   /** The chat has a tab line, with a button of its own. An older server has none. */
   tabbed: boolean;
-  lang: Language; chat: ReactNode; summary?: RunSummary; roomId: string; roomState?: string;
-  requestedReport?: string; latestReport?: string; loadReport: ReportLoader;
-  progress: ProgressReads & { live: LiveSource }; picks: ProgressPicks; openConversation: (id: string) => void;
-  previews?: Preview[]; previewsFailed: boolean; online: boolean; loadPreviews: (roomId: string) => void;
+  lang: Language; chat: ReactNode; roomId: string; roomState?: string;
+  /** A link led to this report: Live opens with it (HYPER-54). */
+  requestedReport?: string; loadReport: ReportLoader;
+  progress: RecordReads & ExhibitReads & { live: LiveSource };
+  /** What the picks of the record in Live lead to (HYPER-54). */
+  picks: RecordPicks;
+  /** What the picks of Sketch and Showcase lead to (HYPER-53). */
+  exhibitPicks: ExhibitPicks; online: boolean;
 }) {
-  const [selected, select] = useState<(typeof views)[number]>(requestedReport ? 'progress' : 'chat');
+  const [selected, select] = useState<(typeof views)[number]>(requestedReport ? 'live' : 'chat');
   const [report, openReport] = useState(requestedReport);
   const { live } = progress;
-  const liveOffered = useSyncExternalStore(live.subscribe, live.offered);
+  const exhibited = selected === 'sketch' || selected === 'showcase';
+  // Read with the room and not only in its views: the words of the switch carry the counts.
+  const { exhibits, failure: exhibitFailure } = useExhibits(progress, roomId, roomState, online, exhibited);
+  const waiting = (view: (typeof views)[number]) => (view === 'sketch' || view === 'showcase' ? waitingCount(exhibits?.[view]) : 0);
+  // An external session reads the record of Live and nothing of the hosted product (HYPER-32).
+  const product = useSyncExternalStore(live.subscribe, live.offered);
   const line = useRef<HTMLDivElement>(null);
   // Only the switch scrolls: `scrollIntoView` would also move the view that slides in around it.
   function reveal() {
@@ -36,7 +44,8 @@ export function Room({ switchPlace, newConversation, tabbed, lang, chat, summary
     const view = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (row && view) row.scrollLeft = Math.max(0, view.offsetLeft - (row.clientWidth - view.offsetWidth) / 2);
   }
-  useLayoutEffect(reveal, [selected, switchPlace, lang, liveOffered]);
+  const counts = `${waiting('sketch')}/${waiting('showcase')}`;
+  useLayoutEffect(reveal, [selected, switchPlace, lang, counts]);
   // The screen was turned or the window resized.
   useEffect(() => {
     const row = line.current;
@@ -51,9 +60,12 @@ export function Room({ switchPlace, newConversation, tabbed, lang, chat, summary
         <>
           <nav className="room-tabs" aria-label={t(lang, 'roomViews')}>
             <div ref={line} className="room-tabs-line">
-              {views.filter((view) => view !== 'live' || liveOffered).map((view) => (
+              {views.map((view) => (
                 <button key={view} type="button" aria-pressed={selected === view} onClick={() => select(view)}>
                   {t(lang, view)}
+                  {waiting(view) > 0 && (
+                    <span className="view-count">{waiting(view)}<span className="sr-only"> {t(lang, 'exhibitWaiting')}</span></span>
+                  )}
                 </button>
               ))}
             </div>
@@ -61,15 +73,22 @@ export function Room({ switchPlace, newConversation, tabbed, lang, chat, summary
           {(selected !== 'chat' || !tabbed) && newConversation}
         </>, switchPlace)}
       {selected === 'chat' && chat}
-      {selected === 'previews' && <Previews lang={lang} roomId={roomId} rows={previews} failed={previewsFailed}
-        online={online} load={loadPreviews} />}
-      {selected === 'progress' && <Progress lang={lang} roomId={roomId} roomState={roomState} online={online}
-        reads={progress} report={report} openReport={openReport} loadReport={loadReport} latestReport={latestReport}
-        summary={summary} picks={picks} openConversation={(id) => {
-          select('chat');
-          openConversation(id);
+      {exhibited && <Exhibit key={selected} lang={lang} kind={selected} view={exhibits?.[selected]} failure={exhibitFailure}
+        picks={{
+          say: (text, conversation) => {
+            select('chat');
+            exhibitPicks.say(text, conversation);
+          },
+          start: exhibitPicks.start,
         }} />}
-      {selected === 'live' && liveOffered && <Live lang={lang} roomId={roomId} online={online} source={live} />}
+      {selected === 'live' && <Live lang={lang} roomId={roomId} roomState={roomState} online={online} source={live} product={product}
+        reads={progress} report={report} openReport={openReport} loadReport={loadReport}
+        picks={{
+          proposal: picks.proposal && ((row) => {
+            select('chat');
+            picks.proposal!(row);
+          }),
+        }} />}
     </>
   );
 }

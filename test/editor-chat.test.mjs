@@ -96,12 +96,43 @@ test('a closed choices block at the end becomes options only inside their limits
   for (const text of ['Go?', 'Go?\n```choices\na\nb', 'Go?\n' + block('a', 'b') + '\nmore', 'Go?\n```\na\nb\n```',
     block('a', 'b') + '\n```js title\ncode\n```']) assert.deepEqual(splitChoices(text), { text })
   assert.deepEqual(showChoices('Go?\n' + block('a', 'b')), { text: 'Go?\n\n1. a\n2. b' })
+  assert.deepEqual(showChoices('Go?\n' + block('a', 'b'), true), { text: 'Go?', choices: ['a', 'b'] })
   assert.equal(withNote('Go?\n' + block('a', 'b'), 'Note.'), 'Go?\n\nNote.\n\n' + block('a', 'b'))
   assert.equal(withNote('Done.', 'Note.'), 'Done.\n\nNote.')
 })
 
+// ARCH-23: the word `several` after the language marks a question that takes several options.
+const several = (...options) => ['```choices several', ...options, '```'].join('\n')
+
+test('a block that opens with choices several is marked, and any other word leaves it as text', () => {
+  assert.deepEqual(splitChoices('Which?\n\n' + several('red', ' blue ') + '\n'), { text: 'Which?', choices: ['red', 'blue'], several: true })
+  assert.deepEqual(splitChoices('Which?\n~~~choices  several \nred\nblue\n~~~'), { text: 'Which?', choices: ['red', 'blue'], several: true })
+  assert.equal(splitChoices(several(...'abcdef')).choices.length, 6)
+  assert.equal('several' in splitChoices(block('a', 'b')), false)
+  for (const options of [['a'], [...'abcdefg'], ['a'.repeat(81), 'b'], ['a\tb', 'c'], ['yes', '/approve']]) {
+    assert.deepEqual(splitChoices('Which?\n' + several(...options)), { text: 'Which?\n\n' + options.map(option => '- ' + option).join('\n') })
+  }
+  for (const word of ['many', 'several more', 'severally', 'constructor', 'Several']) {
+    const text = 'Which?\n```choices ' + word + '\nred\nblue\n```'
+    assert.deepEqual(splitChoices(text), { text })
+    assert.deepEqual(showChoices(text, true, true), { text })
+  }
+  assert.deepEqual(splitChoices('Which?\n```constructor\nred\nblue\n```'), { text: 'Which?\n```constructor\nred\nblue\n```' })
+  // Only a client that says it shows several gets the options as data.
+  const answer = 'Which?\n' + several('red', 'blue'), listed = { text: 'Which?\n\n1. red\n2. blue' }
+  assert.deepEqual(showChoices(answer, true, true), { text: 'Which?', choices: ['red', 'blue'], several: true })
+  assert.deepEqual(showChoices(answer, true), listed)
+  assert.deepEqual(showChoices(answer), listed)
+  assert.deepEqual(showChoices(answer, false, true), listed)
+  assert.equal(withNote(answer, 'Note.'), 'Which?\n\nNote.\n\n' + several('red', 'blue'))
+})
+
 test('a half-written answer never shows the choices block or its start', () => {
   const answer = 'Go?\n\n' + block('yes', 'no')
+  for (const marked of ['Go?\n\n' + several('yes', 'no'), 'Go?\n\n~~~choices  several\nyes\nno\n~~~']) {
+    for (let end = 'Go?\n\n`'.length; end <= marked.length; end++) assert.equal(hideChoices(marked.slice(0, end)), 'Go?', marked.slice(0, end))
+  }
+  assert.equal(hideChoices('Go?\n\n```choices sx'), 'Go?\n\n```choices sx')
   for (let end = 'Go?\n\n`'.length; end <= answer.length; end++) assert.equal(hideChoices(answer.slice(0, end)), 'Go?', answer.slice(0, end))
   for (const text of ['Go?', 'Run `x`', '```js\ncode', block('a', 'b') + '\nmore']) assert.equal(hideChoices(text), text)
 })
@@ -128,6 +159,25 @@ test('only a client that accepts choices gets them as data, and the saved answer
   t.after(() => reopened.dispose())
   await reopened.receive({ type: 'send', text: 'again' })
   assert.match((await calls()).at(-1).prompt, /```choices\\nyes\\nno\\n```/)
+
+  // A question that takes several: its mark is in the live answer and the history, also of a reopened Chat,
+  // for a client that says it shows several. Any other client reads a numbered list.
+  const some = { text: 'Which?', choices: ['red', 'blue'], several: true }, numbered = { text: 'Which?\n\n1. red\n2. blue' }
+  let conversation
+  for (const [accepts, expected] of [[['choices', 'several'], some], [['choices'], numbered], [['several'], numbered], [undefined, numbered]]) {
+    const session = await editorChat({ ...setup, env, provider: 'claude', accepts, conversation: conversation ?? 'new' })
+    t.after(() => session.dispose())
+    const pick = ({ text, choices, several }) => ({ text, ...(choices ? { choices } : {}), ...(several !== undefined ? { several } : {}) })
+    if (conversation) assert.deepEqual(pick(events.findLast(e => e.type === 'history').messages.at(-1)), expected)
+    const from = events.length
+    await session.receive({ type: 'send', text: 'pick some' })
+    const turn = events.slice(from)
+    assert.deepEqual([...new Set(turn.filter(e => e.type === 'progress' && e.text).map(e => e.text))], ['Which?'])
+    assert.deepEqual(pick(turn.at(-1)), expected)
+    assert.deepEqual(pick(turn.findLast(e => e.type === 'history').messages.at(-1)), expected)
+    conversation = events.findLast(e => e.type === 'ready').conversation
+    assert.equal(events.findLast(e => e.type === 'ready').several, true)
+  }
 
   // The terminal Chat lists the options, live and from saved history.
   const thread = await openConversation(root, 'new')

@@ -309,7 +309,7 @@ it('opens the conversation a pressed notification names, in a new client and in 
   // The room is in front already, at another view: it turns to the chat of the conversation.
   const view = (name: string) => [...app.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
     .find((button) => button.textContent === name)!;
-  await act(async () => view('Previews').click());
+  await act(async () => view('Sketch').click());
   await act(async () => state.open!('sample', other));
   expect(shown()).toBe(other);
   expect(view('Chat').getAttribute('aria-pressed')).toBe('true');

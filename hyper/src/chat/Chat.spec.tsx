@@ -17,7 +17,7 @@ async function renderApp(test: (app: {
   emit: (event: HyperEvent) => void; frame: (frame: ChatFrame) => Promise<void>;
   post: ReturnType<typeof vi.fn>;
   requestReport: ReturnType<typeof vi.fn>;
-}) => Promise<void>, roomState: RoomState = 'idle') {
+}) => Promise<void>, roomState: RoomState = 'idle', reports?: unknown) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   let deliver!: (event: HyperEvent) => void;
   let id = 0;
@@ -36,7 +36,8 @@ async function renderApp(test: (app: {
   } as const;
   const store = createStore({
     get: async <T,>(path: string) => {
-      // A server with no progress route: the room shows its latest report.
+      // A server with no progress route, and with no reports unless the test lists them.
+      if (path === '/api/rooms/sample/reports' && reports) return reports as T;
       if (path === '/api/rooms/sample/progress' || path === '/api/rooms/sample/reports') throw new HttpError(404, null);
       return (path === '/api/session' ? { paired: true }
         : path === '/api/notices' ? [storedNotice]
@@ -290,9 +291,6 @@ it('shows unavailable candidates and identifies the plan with pending questions'
     expect(host.textContent).toContain('Needs an answer · 2 · sample-plan');
     await frame({ type: 'run', state: 'ended', summary: { saved: [], unavailable: true } });
     expect(host.querySelector('.run-summary')?.textContent).toContain('Could not list the saved candidates.');
-    const report = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')].find((button) => button.textContent === 'Progress')!;
-    await act(async () => report.click());
-    expect(host.textContent).toContain('Could not list the saved candidates.');
     expect(host.textContent).not.toContain('Saved 0');
   });
 });
@@ -335,7 +333,7 @@ it('opens a notice report inside its room and formats the response as read-only 
     await openNotices();
     await act(async () => panelButton('Report').click());
     expect(store.getState().view).toMatchObject({ id: 'sample', report: 'result.md' });
-    expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Progress');
+    expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Live');
     expect(host.querySelector('article h4')?.textContent).toBe('Findings');
     expect(host.querySelector('article.message strong')?.textContent).toBe('Verified');
     expect(host.querySelector('article.message')?.textContent).toContain('<script> stays text.');
@@ -344,18 +342,21 @@ it('opens a notice report inside its room and formats the response as read-only 
   });
 });
 
-it('shows the server error in the Progress view when the latest report cannot be read', async () => {
+it('reads no report until one is opened in Live, and shows the server error when it cannot be read', async () => {
   await renderApp(async ({ host, store, requestReport }) => {
     requestReport.mockRejectedValueOnce(new HttpError(404, { error: 'This report is no longer available.' }));
     await act(async () => store.navigate({ stream: 'lobby' }));
     await openNotices();
     await act(async () => panelButton('Open room').click());
+    const press = (among: string, words: string) => act(async () => [...host.querySelectorAll<HTMLButtonElement>(among)]
+      .find((button) => button.textContent?.includes(words))!.click());
+    await press('.room-tabs button', 'Live');
+    await press('.record-line', 'Reports');
     expect(requestReport).not.toHaveBeenCalled();
-    const tab = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
-      .find((button) => button.textContent === 'Progress')!;
-    await act(async () => tab.click());
+    await press('button.view-row', 'A result');
+    expect(requestReport).toHaveBeenCalledOnce();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('This report is no longer available.');
-  });
+  }, 'idle', { count: 1, reports: [{ name: 'result.md', title: 'A result', at: '2026-12-22T14:00:00Z', summary: '' }], next: null });
 });
 
 it('shows the plan count over a named bar and marks finished, current and later steps', async () => {
@@ -1257,6 +1258,74 @@ it('takes a press after a line of the server, once, and none after a message of 
     expect(shownOptions(app.host)).toEqual([['off', 'Keep the draft'], ['off', 'Start over(chosen)']]);
     expect(await app.store.choose(roomView, 'Keep the draft')).toBe(false);
     expect(app.frames()).toEqual([{ type: 'send', text: 'Start over' }]);
+  } finally {
+    await app.unmount();
+  }
+});
+
+const kinds = ['Tea', 'Milk', 'Sugar'];
+const severalQuestion: ChatFrame = { type: 'answer', text: 'Which ones?', choices: kinds, several: true };
+const sendTicked = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('.choices-send button');
+const pressed = (host: HTMLElement) => optionButtons(host).map((button) => button.getAttribute('aria-pressed'));
+
+it('ticks the options of a question that takes several and sends them with one Send, in the order of the question', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame(severalQuestion);
+    expect(pressed(app.host)).toEqual(['false', 'false', 'false']);
+    expect(sendTicked(app.host)!.disabled).toBe(true);
+    expect(sendTicked(app.host)!.className).toBe('primary');
+    await app.click('Sugar');
+    await app.click('Milk');
+    await app.click('Tea');
+    // A second press clears it. A ticked option carries a mark before its name.
+    expect(optionButtons(app.host)[1].textContent).toBe('✓Milk');
+    await act(async () => optionButtons(app.host)[1].click());
+    expect(app.frames()).toEqual([]);
+    expect(pressed(app.host)).toEqual(['true', 'false', 'true']);
+    expect(shownOptions(app.host)).toEqual([['on', 'Tea'], ['on', 'Milk'], ['on', 'Sugar']]);
+    expect(sendTicked(app.host)!.disabled).toBe(false);
+    await act(async () => sendTicked(app.host)!.click());
+    expect(app.frames()).toEqual([{ type: 'send', text: 'Tea\nSugar' }]);
+    // Shown at once, before the server tells the turn (HYPER-35): the answer stands, the options are marked and Send is gone.
+    expect(app.host.querySelector('.owner-message')!.textContent).toMatch(/^Tea\s*Sugar$/);
+    expect(sendTicked(app.host)).toBeNull();
+    expect(shownOptions(app.host)).toEqual([['off', 'Tea(chosen)'], ['off', 'Milk'], ['off', 'Sugar(chosen)']]);
+    await app.frame({ type: 'start', text: 'Tea\nSugar' });
+    expect(shownOptions(app.host)).toEqual([['off', 'Tea(chosen)'], ['off', 'Milk'], ['off', 'Sugar(chosen)']]);
+    expect(pressed(app.host)).toEqual([null, null, null]);
+    expect(sendTicked(app.host)).toBeNull();
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('holds Send of a question that takes several while a turn works, and shows a question read again with none ticked', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'history', messages: [
+      { who: 'assistant', text: 'First?', choices: kinds, several: true }, { who: 'user', text: 'Milk\n Tea \nSomething else' },
+      { who: 'assistant', text: 'Second?', choices: kinds, several: true }, { who: 'user', text: 'None of them' },
+      { who: 'assistant', text: 'Third?', choices: kinds, several: true },
+    ] });
+    const lists = [...app.host.querySelectorAll<HTMLElement>('.choices')];
+    expect(lists.map((list) => [...list.querySelectorAll('.chosen')].map((option) => option.textContent))).toEqual([
+      ['✓Tea(chosen)', '✓Milk(chosen)'], [], [],
+    ]);
+    expect(app.host.querySelectorAll('.choices-send')).toHaveLength(1);
+    expect(pressed(app.host).slice(-3)).toEqual(['false', 'false', 'false']);
+    expect(sendTicked(app.host)!.disabled).toBe(true);
+    await act(async () => optionButtons(app.host).at(-1)!.click());
+    expect(sendTicked(app.host)!.disabled).toBe(false);
+    // A typed message starts a turn: the question is answered by it, so Send leaves with nothing sent by it.
+    await app.frame({ type: 'start', text: 'Wait' });
+    expect(sendTicked(app.host)).toBeNull();
+    expect(optionButtons(app.host).every((button) => button.disabled)).toBe(true);
+    expect(app.frames()).toEqual([]);
   } finally {
     await app.unmount();
   }

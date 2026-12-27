@@ -1,0 +1,292 @@
+import { act } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { conversationServer } from '../../api/conversations.fake';
+import { newConversationPath, openTabsPath } from '../../api/conversations';
+import { exhibitsPath, readExhibits, underFrameSource } from '../../api/exhibits';
+import { HttpError, lobbyStream } from '../../api/transport';
+import { shownKey } from '../../app/places';
+import { fill, t } from '../../i18n/strings';
+import { mount, project, roomView } from '../../test/harness';
+import { EXHIBIT_VIEW } from './Exhibit';
+
+const EXHIBITS = exhibitsPath(project.id);
+const EXTERNAL = { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, language: 'en' };
+const BOX = '.composer textarea';
+const NONE = { waiting: [], past: [] };
+/** What the server lets its pages frame: every label under the preview base. */
+const FRAMES = ['https://*.example.test'];
+
+const LIST = {
+  slug: 'list-layout', title: 'List layout', day: '2026-01-05',
+  options: [
+    { name: 'a-rows', address: 'https://list.example.test/a-rows.html', title: 'One line rows', approach: 'A plain list.',
+      strengths: ['Easy to scan'], weaknesses: ['Small pictures'], recommended: true },
+    { name: 'b-cards', title: 'Cards' },
+  ],
+};
+const OLDER = { slug: 'entry', title: 'Entry screen', day: '2026-01-02', options: [{ name: 'a', address: 'https://entry.example.test/a.html' }] };
+const PAST = [
+  { slug: 'menu', title: 'Menu', day: '2026-01-01', chosen: 'b-drawer', dropped: false, showcase: false },
+  { slug: 'cart', title: 'Cart', day: '2025-12-30', chosen: 'a', dropped: false, showcase: true },
+  { slug: 'old', title: 'Old idea', day: null, chosen: null, dropped: true },
+];
+
+let app: Awaited<ReturnType<typeof mount>> | undefined;
+afterEach(async () => {
+  await app?.unmount();
+  app = undefined;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const press = (element: Element | null | undefined) => act(async () => (element as HTMLElement).click());
+const host = () => app!.host;
+const box = () => host().querySelector<HTMLTextAreaElement>(BOX)!;
+const tabs = () => [...host().querySelectorAll<HTMLButtonElement>('.room-tabs button')];
+const tab = (word: string) => tabs().find((button) => button.textContent!.startsWith(word))!;
+const pressed = () => host().querySelector('.room-tabs [aria-pressed="true"]')!.textContent;
+const shown = () => shownKey(app!.store.getState(), roomView.stream);
+const buttons = () => [...host().querySelectorAll('.exhibit button, .exhibit a')].map((button) => button.textContent);
+const reads = () => app!.get.mock.calls.filter(([path]) => path === EXHIBITS).length;
+
+/** A room whose first conversation is a tab and whose second one is closed. */
+async function start({ sketch = NONE as unknown, showcase = NONE as unknown, session, room = {}, made = false }:
+  { sketch?: unknown; showcase?: unknown; session?: unknown; room?: Record<string, unknown>; made?: boolean } = {}) {
+  const server = conversationServer([lobbyStream, roomView.stream], { pageSize: 9 });
+  const open = server.add(roomView.stream, [['First', 'One']]);
+  const closed = server.add(roomView.stream, [['Second', 'Two']], false);
+  let answer: unknown = { sketch, showcase };
+  if (made) answer = { sketch: { waiting: [{ ...LIST, conversation: closed }, OLDER], past: PAST }, showcase };
+  const answers: Record<string, unknown> = {
+    '/api/rooms': [{ ...project, state: 'idle', status: '', ...room }],
+    ...(session ? { '/api/session': session } : {}),
+    ...Object.fromEntries([lobbyStream, roomView.stream].map((stream) => [openTabsPath(stream), server.get(openTabsPath(stream))])),
+  };
+  app = await mount({ answers });
+  const other = app.get.getMockImplementation()!;
+  const exhibits = vi.fn(async () => ({ frames: FRAMES, ...answer as object }));
+  app.get.mockImplementation(async (path) => path === EXHIBITS ? exhibits() : server.get(path) ?? other(path));
+  app.post.mockImplementation(async (path, body) => server.post(path, body as Record<string, unknown>) ?? {});
+  await app.open(roomView);
+  return { server, answers, key: (id: string) => `${roomView.stream}/${id}`, open, closed, exhibits, tell: (next: unknown) => { answer = next; } };
+}
+
+it('reads only what the contract names', () => {
+  expect(readExhibits(null)).toBeUndefined();
+  expect(readExhibits({ sketch: NONE })).toBeUndefined();
+  const read = (frames?: unknown) => readExhibits({ sketch: { waiting: [{ ...LIST, conversation: 7 }, { title: 'No slug' }], past: PAST }, showcase: {}, frames });
+  const cards = { name: 'b-cards', title: 'Cards', strengths: [], weaknesses: [], recommended: false, framed: false };
+  // An answer that names no source frames nothing.
+  expect(read()!.sketch.waiting[0]!.options).toEqual([{ ...LIST.options[0], framed: false }, cards]);
+  expect(read([7, ...FRAMES])).toEqual({
+    sketch: {
+      waiting: [{ ...LIST, options: [{ ...LIST.options[0], framed: true }, cards] }],
+      past: PAST,
+    },
+    showcase: NONE,
+  });
+});
+
+it('has the views Chat, Sketch and Showcase in the switch, with the count of what waits and none at zero', async () => {
+  await start({ made: true });
+  expect(tabs().map((button) => button.textContent!.replace(/\d.*/, '')).slice(0, 3)).toEqual(['Chat', 'Sketch', 'Showcase']);
+  expect(tabs().some((button) => button.textContent!.startsWith('Previews'))).toBe(false);
+  // A screen reader hears the number with its words.
+  expect(tab('Sketch').querySelector('.view-count')!.textContent).toBe('2 waiting for your choice');
+  expect(tab('Sketch').querySelector('.view-count .sr-only')!.textContent).toBe(' waiting for your choice');
+  expect(tab('Showcase').querySelector('.view-count')).toBeNull();
+});
+
+it('counts an address as framed only under a label of an allowed source, with its scheme and port', () => {
+  const local = ['http://*.box.example.test:4601', 'http://*.localhost:4601'];
+  for (const address of ['https://a.example.test/x.html', 'https://a.b.example.test']) expect(underFrameSource(address, FRAMES), address).toBe(true);
+  for (const address of ['http://a.box.example.test:4601/', 'http://a.localhost:4601/x']) expect(underFrameSource(address, local), address).toBe(true);
+  for (const address of [
+    'https://example.test/', 'http://a.example.test/', 'https://a.example.test:8443/', 'https://a.example.test.evil.test/',
+    'https://evilexample.test/', 'javascript:alert(1)', 'not an address',
+  ]) expect(underFrameSource(address, FRAMES), address).toBe(false);
+  for (const address of ['http://a.localhost/', 'http://a.localhost:4602/', 'https://a.localhost:4601/']) expect(underFrameSource(address, local), address).toBe(false);
+  for (const source of ['*', 'https://*', "'self'", 'https://example.test', 'https://*.example.test/path']) {
+    expect(underFrameSource('https://a.example.test/', [source]), source).toBe(false);
+  }
+});
+
+it('frames an option on its own origin, and one that is not under an allowed source offers its words and Open alone', async () => {
+  const outside = { name: 'b-out', address: 'https://elsewhere.test/b.html', approach: 'Served elsewhere.' };
+  await start({ sketch: { waiting: [{ ...LIST, options: [LIST.options[0], outside] }], past: [] } });
+  await press(tab('Sketch'));
+  const allowed = host().querySelector('iframe.exhibit-frame')!.getAttribute('sandbox')!.split(' ');
+  expect(allowed.sort()).toEqual(['allow-forms', 'allow-popups', 'allow-same-origin', 'allow-scripts']);
+  await press(host().querySelectorAll('.exhibit-marks button')[1]);
+  expect(host().querySelector('iframe')).toBeNull();
+  expect(host().querySelector('.exhibit-band')).toBeNull();
+  expect(host().querySelector('.exhibit-words')!.textContent).toContain('Served elsewhere.');
+  const link = host().querySelector<HTMLAnchorElement>('.exhibit-picks a')!;
+  expect([link.href, link.target]).toEqual([outside.address, '_blank']);
+  expect(host().querySelectorAll('.exhibit-picks button')).toHaveLength(0);
+  await press(host().querySelectorAll('.exhibit-marks button')[0]);
+  expect(host().querySelectorAll('.exhibit-picks button')).toHaveLength(2);
+});
+
+it('exhibits the newest waiting topic, one option in a frame of its address, with what its session wrote', async () => {
+  await start({ made: true });
+  await press(tab('Sketch'));
+  expect(pressed()).toContain('Sketch');
+  expect(host().querySelector('.exhibit')!.getAttribute('data-kind')).toBe('sketch');
+  expect(host().querySelector('.exhibit-head')!.textContent).toBe('List layout1 / 2');
+  const frame = host().querySelector<HTMLIFrameElement>('iframe.exhibit-frame')!;
+  expect(frame.getAttribute('src')).toBe(LIST.options[0]!.address);
+  expect(frame.title).toBe('a-rows · One line rows');
+  const words = host().querySelector('.exhibit-words')!.textContent;
+  for (const text of ['a-rows · One line rows', 'Recommended', 'A plain list.', 'Easy to scan', 'Small pictures']) expect(words).toContain(text);
+
+  // The marks are buttons: the second option has no address and says that it is not served.
+  const marks = [...host().querySelectorAll('.exhibit-marks button')];
+  expect(marks.map((mark) => [mark.getAttribute('aria-label'), mark.getAttribute('aria-pressed')]))
+    .toEqual([['a-rows · One line rows', 'true'], ['b-cards · Cards', 'false']]);
+  await press(marks[1]);
+  expect(host().querySelector('iframe')).toBeNull();
+  expect(host().querySelector('.exhibit-unserved')!.textContent).toBe(t('en', 'exhibitNotServed'));
+  expect(host().querySelector('.exhibit-words')!.textContent).not.toContain('Recommended');
+  expect(buttons()).not.toContain('Open');
+});
+
+it('says in one line how many wait and switches the topic with it', async () => {
+  await start({ made: true });
+  await press(tab('Sketch'));
+  const line = host().querySelector('.exhibit-several')!;
+  expect(line.textContent).toBe('2 wait for your choice. Show the next one');
+  await press(line);
+  expect(host().querySelector('.exhibit-head h3')!.textContent).toBe('Entry screen');
+  await press(line);
+  expect(host().querySelector('.exhibit-head h3')!.textContent).toBe('List layout');
+});
+
+it('opens the conversation that made the topic, a closed one as a tab, with the message in its box, and sends nothing', async () => {
+  const { key, open, closed } = await start({ made: true });
+  await app!.type(BOX, 'Typed before');
+  await press(tab('Sketch'));
+  await app!.click('Choose this one');
+  const named = { kind: 'Sketch', title: 'List layout', slug: 'list-layout', option: 'a-rows · One line rows' };
+  const chosen = fill(t('en', 'requestExhibitChoose'), named);
+  await expect.poll(shown).toBe(key(closed));
+  expect(pressed()).toBe('Chat');
+  await expect.poll(() => box().value).toBe(chosen);
+  for (const word of ['List layout', 'list-layout', 'a-rows']) expect(chosen).toContain(word);
+  expect(app!.post.mock.calls.map(([path]) => path)).toEqual([`/api/rooms/${project.id}/conversations/${closed}`]);
+  expect(app!.store.getState().drafts[key(open)]).toBe('Typed before');
+
+  // Say what to change names the option and leaves the rest to the owner.
+  await press(tab('Sketch'));
+  await app!.click('Say what to change');
+  const change = fill(t('en', 'requestExhibitChange'), named);
+  expect(change.endsWith(': ')).toBe(true);
+  await expect.poll(() => box().value).toBe(`${chosen}\n${change}`);
+  expect(app!.post.mock.calls.filter(([, body]) => (body as { type?: string } | undefined)?.type === 'message')).toEqual([]);
+});
+
+it('uses the open conversation for a topic without a known one, and opens the address in a new window', async () => {
+  const { key, open } = await start({ showcase: { waiting: [OLDER], past: [] } });
+  expect(tab('Showcase').querySelector('.view-count')!.textContent).toContain('1');
+  await press(tab('Showcase'));
+  const link = [...host().querySelectorAll<HTMLAnchorElement>('.exhibit a')].find((other) => other.textContent === 'Open')!;
+  expect([link.href, link.target, link.rel]).toEqual([OLDER.options[0]!.address, '_blank', 'noopener noreferrer']);
+  await app!.click('Choose this one');
+  expect(shown()).toBe(key(open));
+  expect(box().value).toBe(fill(t('en', 'requestExhibitChoose'), { kind: 'Showcase', title: 'Entry screen', slug: 'entry', option: 'a' }));
+  expect(app!.post).not.toHaveBeenCalled();
+});
+
+it('says that nothing waits and starts a sketch or a showcase in a new conversation with the request', async () => {
+  for (const [view, button, request, line] of [
+    ['Sketch', 'Start a sketch', 'requestSketch', 'exhibitNoSketch'], ['Showcase', 'Start a showcase', 'requestShowcase', 'exhibitNoShowcase'],
+  ] as const) {
+    const { key, open } = await start();
+    await press(tab(view));
+    expect(host().querySelector('.exhibit .empty-line')!.textContent).toBe(t('en', line));
+    expect(buttons()).toEqual([button]);
+    await app!.click(button);
+    expect(pressed()).toBe('Chat');
+    expect(shown()).not.toBe(key(open));
+    expect(box().value).toBe(t('en', request));
+    expect(app!.post.mock.calls.map(([path]) => path)).toEqual([newConversationPath(roomView.stream)]);
+    await app!.unmount();
+  }
+  app = undefined;
+});
+
+it('opens the past topics from the line at the foot, and offers a showcase of a chosen sketch that has none', async () => {
+  const { key, open } = await start({ made: true });
+  await press(tab('Sketch'));
+  const foot = host().querySelector('.exhibit-foot')!;
+  expect(foot.textContent).toBe('Past sketches 3');
+  expect(host().querySelector('.exhibit-past li')).toBeNull();
+  await press(foot);
+  expect([...host().querySelectorAll('.exhibit-past li')].map((row) => row.querySelector('.view-words')!.textContent))
+    .toEqual(['Menu2026-01-01 · b-drawer', 'Cart2025-12-30 · a', 'Old ideaDropped']);
+  expect([...host().querySelectorAll('.exhibit-past li button')].map((button) => button.textContent)).toEqual(['Showcase this']);
+  await app!.click('Showcase this');
+  expect(shown()).not.toBe(key(open));
+  expect(box().value).toBe(fill(t('en', 'requestShowcaseThis'), { title: 'Menu', slug: 'menu', option: 'b-drawer' }));
+  expect(app!.post.mock.calls.map(([path]) => path)).toEqual([newConversationPath(roomView.stream)]);
+});
+
+it('shows both views in a held room without the buttons that start work', async () => {
+  await start({ made: true, room: { kit: { state: 'older', installed: '1.2.0', server: '1.3.0' } } });
+  await press(tab('Sketch'));
+  expect(host().querySelector('.exhibit-head h3')!.textContent).toBe('List layout');
+  await press(host().querySelector('.exhibit-foot'));
+  expect(buttons()).not.toContain('Showcase this');
+  await press(tab('Showcase'));
+  expect(host().querySelector('.exhibit .empty-line')!.textContent).toBe(t('en', 'exhibitNoShowcase'));
+  expect(buttons()).toEqual([]);
+});
+
+it('shows the views to an external session, whose pick opens no tab', async () => {
+  const { key, open, closed } = await start({ made: true, session: EXTERNAL });
+  await press(tab('Sketch'));
+  expect(host().querySelector('iframe.exhibit-frame')).not.toBeNull();
+  await app!.click('Choose this one');
+  await expect.poll(() => box().value).toContain('list-layout');
+  expect(pressed()).toBe('Chat');
+  expect(app!.post).not.toHaveBeenCalled();
+  expect([key(open), key(closed)]).toContain(shown());
+});
+
+it('reads again on a change of the room’s state and once a minute, and keeps what was shown when a read fails', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const { exhibits, tell, answers } = await start({ made: true });
+  expect(reads()).toBe(1);
+  // No timer runs while neither view is open.
+  await act(() => vi.advanceTimersByTimeAsync(EXHIBIT_VIEW.refreshMs));
+  expect(reads()).toBe(1);
+  await press(tab('Sketch'));
+  expect(reads()).toBe(2);
+  await act(() => vi.advanceTimersByTimeAsync(EXHIBIT_VIEW.refreshMs));
+  expect(reads()).toBe(3);
+
+  exhibits.mockRejectedValueOnce(new HttpError(424, { error: 'The project could not be read.', reason: 'failed' }));
+  answers['/api/rooms'] = [{ ...project, state: 'working', status: '' }];
+  await app!.emit({ stream: 'system', kind: 'rooms', data: null });
+  await expect.poll(reads).toBe(4);
+  await expect.poll(() => host().querySelector('.exhibit [role="alert"]')?.textContent).toBe('The project could not be read.');
+  expect(host().querySelector('.exhibit-head h3')!.textContent).toBe('List layout');
+
+  exhibits.mockRejectedValueOnce(new HttpError(424, { reason: 'timeout' }));
+  await act(() => vi.advanceTimersByTimeAsync(EXHIBIT_VIEW.refreshMs));
+  expect(host().querySelector('.exhibit [role="alert"]')!.textContent).toBe(t('en', 'exhibitTimeout'));
+
+  // A choice was recorded meanwhile: the next read shows what waits now, and the reason is gone.
+  tell({ sketch: { waiting: [OLDER], past: PAST }, showcase: NONE });
+  await act(() => vi.advanceTimersByTimeAsync(EXHIBIT_VIEW.refreshMs));
+  expect(host().querySelector('.exhibit [role="alert"]')).toBeNull();
+  expect(host().querySelector('.exhibit-head h3')!.textContent).toBe('Entry screen');
+  expect(tab('Sketch').querySelector('.view-count')!.textContent).toContain('1');
+});
+
+it('has every text of the views in both languages', () => {
+  for (const key of ['sketch', 'showcase', 'exhibitChoose', 'exhibitChange', 'exhibitStartSketch', 'exhibitStartShowcase',
+    'exhibitNotServed', 'requestExhibitChoose', 'requestSketch'] as const) {
+    expect(t('ko', key)).not.toBe(t('en', key));
+  }
+});

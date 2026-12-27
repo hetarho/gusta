@@ -12,7 +12,7 @@ const YES = { action: true, marks: true }, ACTS = { action: true, marks: false }
 const ALLOWED = {
   events: QUIET, rooms: QUIET, roomFrame: QUIET, newRoomConversation: YES,
   roomConversations: QUIET, roomConversation: QUIET, lobbyConversations: QUIET, lobbyConversation: QUIET,
-  roomProgress: QUIET, roomReports: QUIET,
+  roomProgress: QUIET, roomExhibits: QUIET, roomReports: QUIET,
   report: ACTS, notices: QUIET, previews: QUIET, rights: QUIET, theme: QUIET, liveRequests: QUIET,
 }
 const REFUSED = [
@@ -52,35 +52,22 @@ test('every route of the contract is named, and only the allowed ones open', () 
   }
 })
 
-test('progress and report pages expose named fields and only readable conversations', () => {
+test('progress and report pages expose named fields, and nothing of tasks, landing or the inbox', () => {
   const extra = { secret: 'hidden' }
-  const question = { conversation: 'c', title: 'Question', status: 'waiting', at: 'now', count: 1, work: null, ...extra }
-  const right = { id: 'r', conversation: 'c', kind: 'other', reason: 'why', at: 'now', ...extra }
-  const parked = { id: 'p', date: 'today', refs: ['A', extra], text: 'held', ...extra }
-  const progress = { at: 'now', ...extra,
-    waiting: { count: 8, questions: [question, { ...question, conversation: 'other' }], rights: [right, { ...right, conversation: 'other' }, { ...right, conversation: null }], parked: [parked], ...extra },
-    running: { count: 1, sessions: [{ kind: 'worker', account: 'label', accountId: 'hidden', ...extra }], ...extra },
-    tasks: { count: 1, working: [{ id: 'T001', title: 'Task', ...extra }], done: [], left: [], ...extra },
-    landing: { count: 1, running: null, tag: null, holds: [{ reason: 'waiting', tag: null, detail: null, ...extra }], ...extra },
+  const preview = { id: 'p', branch: 'feature', url: 'https://feature.example', openedAt: 'now' }, proposal = { kind: 'yammy', id: 'yammy:a', title: 'A' }
+  const session = { kind: 'worker', tag: 'group', task: 'T001', question: null, tool: 'codex', model: null, account: 'label', startedAt: 'then', seenAt: 'now' }
+  const progress = { at: 'now', ...extra, previews: [{ ...preview, port: 4000, ...extra }], proposals: [{ ...proposal, ...extra }, { ...proposal, kind: 'sketch' }],
+    running: { count: 9, sessions: [{ ...session, accountId: 'hidden', ...extra }, { kind: 'loop', account: { id: 'hidden' } }], ...extra },
+    holding: 9, inbox: { decided: 1, suggest: 2 }, waiting: { count: 1, questions: [], rights: [], parked: [{ id: 'p', text: 'held' }], entries: [] },
+    tasks: { count: 1, working: [{ id: 'T001', title: 'Task' }], done: [], left: [] }, landing: { count: 1, running: null, tag: null, holds: [] },
   }
-  assert.deepEqual(filterAnswer('roomProgress', progress, GRANT, new Set(['c'])), {
-    at: 'now', waiting: { count: 3, questions: [{ conversation: 'c', title: 'Question', status: 'waiting', at: 'now', count: 1, work: null }],
-      rights: [{ id: 'r', conversation: 'c', kind: 'other', reason: 'why', at: 'now' }], parked: [{ id: 'p', date: 'today', text: 'held', refs: ['A'] }] },
-    running: { count: 1, sessions: [{ kind: 'worker', account: 'label' }] },
-    tasks: { count: 1, working: [{ id: 'T001', title: 'Task' }], done: [], left: [] },
-    landing: { count: 1, running: null, tag: null, holds: [{ reason: 'waiting', tag: null, detail: null }] },
+  assert.deepEqual(filterAnswer('roomProgress', progress, GRANT), {
+    at: 'now', previews: [preview], proposals: [proposal], running: { count: 2, sessions: [session, { kind: 'loop' }] },
   })
-  assert.deepEqual(filterAnswer('roomProgress', progress, GRANT).waiting.count, 1)
-  const blocked = { id: 'T002', title: 'Next', tasks: ['T001'], entries: ['p'], session: null, marked: true, reason: 'No key.' }, proposal = { kind: 'sketch', id: 'sketch:a', title: 'A' }
-  const now = filterAnswer('roomProgress', { ...progress, holding: 9, proposals: [{ ...proposal, ...extra }], inbox: { decided: 1, suggest: 2, ...extra },
-    waiting: { ...progress.waiting, entries: [{ ...parked, id: 'w' }] },
-    tasks: { ...progress.tasks, ready: [{ id: 'T003', title: null, ...extra }], blocked: [{ ...blocked, ...extra }] } }, GRANT, new Set(['c']))
-  // The rows of conversations it cannot read are not counted.
-  assert.deepEqual([now.holding, now.waiting.count, now.proposals, now.inbox], [5, 3, [proposal], { decided: 1, suggest: 2 }])
-  assert.deepEqual(now.waiting.entries, [{ id: 'w', date: 'today', text: 'held', refs: ['A'] }])
-  assert.deepEqual([now.tasks.ready, now.tasks.blocked], [[{ id: 'T003', title: null }], [blocked]])
-  assert.deepEqual(filterAnswer('roomReports', { reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result', ...extra }], next: 'cursor', ...extra }, GRANT),
-    { reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result' }], next: 'cursor' })
+  // An older production server, asked by a development one, answers without the previews and the proposals.
+  assert.deepEqual(filterAnswer('roomProgress', { at: 'now', running: { count: 0, sessions: [] } }, GRANT), { at: 'now', previews: [], proposals: [], running: { count: 0, sessions: [] } })
+  assert.deepEqual(filterAnswer('roomReports', { count: 4, reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result', ...extra }], next: 'cursor', ...extra }, GRANT),
+    { count: 4, reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result' }], next: 'cursor' })
 })
 
 test('local, project, asset and unknown paths are refused', () => {
@@ -283,6 +270,8 @@ test('the options of a question and a passed message are shown with their named 
     const cut = data => filterEvent(event(stream, 'frame', data, 1, 'c'), READER, OPEN).data
     assert.deepEqual(cut({ type: 'answer', text: 't', choices: ['yes', 'no'], error: false, approval: null, canShare: true }),
       { type: 'answer', text: 't', choices: ['yes', 'no'], error: false, approval: null })
+    const several = { type: 'answer', text: 't', choices: ['one', 'two'], several: true, error: false, approval: null }
+    assert.deepEqual(cut({ ...several, canShare: true }), several)
     for (const passed of [{ id: 'p1', text: 'more' }, { id: 'p1', read: true }, { id: 'p1', read: true, written: 'Half' }, { id: 'p1', returned: true }]) {
       assert.deepEqual(cut({ type: 'passed', ...passed, account: 'secret' }), { type: 'passed', ...passed })
     }

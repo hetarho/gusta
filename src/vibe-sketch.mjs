@@ -147,12 +147,60 @@ async function ensureIgnored(root, run) {
 const served = (record, reused, received) => ({ schemaVersion: 1, ok: true, slug: record.slug, dir: record.dir, url: sketchUrl(record.port), port: record.port, pid: record.pid, reused,
   ...(received.restored.length || received.removed.length ? { restored: received.restored, removed: received.removed } : {}), ...(received.conflicts.length ? { conflicts: received.conflicts } : {}) })
 
+// The description of a sketch's options, `options.json` beside its wireframes: a list of
+// { name, title, approach, strengths, weaknesses, recommended }. `name` is the wireframe's file name without `.html` and
+// the only field every entry has. `strengths` and `weaknesses` are lists of lines. At most one entry is recommended.
+export const SKETCH_OPTIONS = { file: 'options.json', maxOptions: 12, maxLines: 8, maxChars: 300 }
+const OPTION_NAME = /^[a-zA-Z0-9_][a-zA-Z0-9_./-]{0,144}$/
+const OPTION_FIELDS = ['name', 'title', 'approach', 'strengths', 'weaknesses', 'recommended']
+
+// Pure: what is wrong in a parsed description, one line each. Empty when it is the form.
+export function sketchOptionErrors(value) {
+  const { maxOptions, maxLines, maxChars } = SKETCH_OPTIONS
+  if (!Array.isArray(value)) return ['it is not a list of options']
+  const errors = [], names = new Set()
+  const line = (text) => typeof text === 'string' && text.trim() !== '' && text.length <= maxChars
+  if (value.length > maxOptions) errors.push(`it has more than ${maxOptions} options`)
+  value.forEach((option, index) => {
+    const at = `option ${index + 1}`
+    if (!option || typeof option !== 'object' || Array.isArray(option)) return errors.push(`${at} is not an object`)
+    const { name, title, approach, strengths, weaknesses, recommended } = option
+    for (const key of Object.keys(option)) if (!OPTION_FIELDS.includes(key)) errors.push(`${at} has an unknown field: ${key.slice(0, 40)}`)
+    if (typeof name !== 'string' || !OPTION_NAME.test(name) || name.endsWith('.html') || name.split('/').some((part) => !part || part.startsWith('.'))) errors.push(`${at}: name is the wireframe's file name without .html`)
+    else if (names.has(name)) errors.push(`${at}: name ${name} is used twice`)
+    else names.add(name)
+    for (const [key, text] of Object.entries({ title, approach })) if (text !== undefined && !line(text)) errors.push(`${at}: ${key} is one line of text, at most ${maxChars} characters`)
+    for (const [key, lines] of Object.entries({ strengths, weaknesses })) {
+      if (lines !== undefined && !(Array.isArray(lines) && lines.length <= maxLines && lines.every(line))) errors.push(`${at}: ${key} is a list of at most ${maxLines} lines of text, each at most ${maxChars} characters`)
+    }
+    if (recommended !== undefined && typeof recommended !== 'boolean') errors.push(`${at}: recommended is true or false`)
+  })
+  if (value.filter((option) => option?.recommended === true).length > 1) errors.push('more than one option is recommended')
+  return errors
+}
+
+// The description in `dir`, or null without the file. A file that is not the form is refused with what is wrong.
+export async function readSketchOptions(dir) {
+  const file = path.join(dir, SKETCH_OPTIONS.file)
+  const text = await readFile(file, 'utf8').catch((error) => { if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null; throw error })
+  if (text === null) return null
+  let value
+  try { value = JSON.parse(text) } catch { fail(`스케치 설명 파일이 JSON이 아닙니다: ${file}`) }
+  const errors = sketchOptionErrors(value)
+  if (errors.length) fail(`스케치 설명 파일이 형식에 맞지 않습니다: ${file}`, errors)
+  return value.map((option) => Object.fromEntries(OPTION_FIELDS.filter((key) => option[key] !== undefined).map((key) => [key, option[key]])))
+}
+
+// Where a checkout draws the wireframes of a sketch.
+export const sketchDir = (root, slug) => path.join(root, '.tmp', 'sketch', slug)
+
 export async function sketchServe(options = {}, injected = {}) {
   const deps = { ...DEFAULTS, ...injected }
   const slug = slugOf(options.slug, 'vibe sketch serve <slug>')
   const port = integer(options.port, 'port', 0, 65535, 0), ttlMs = integer(options.ttlMs, 'ttl-ms', 1000, MAX_TIMER_MS, TTL_MS)
   const ctx = await context(options, deps)
-  const dir = path.join(ctx.root, '.tmp', 'sketch', slug)
+  const dir = sketchDir(ctx.root, slug)
+  await readSketchOptions(dir)
   await mkdir(dir, { recursive: true })
   await ensureIgnored(ctx.root, deps.git)
   // Wireframes another device saved (they came with the planning branch) are drawn on from here.
@@ -217,7 +265,14 @@ export async function sketchStatus(options = {}, injected = {}) {
   return { schemaVersion: 1, ok: true, sketches }
 }
 
-export const SKETCH_STEPS = { serve: sketchServe, save: sketchSave, stop: sketchStop, status: sketchStatus }
+// A description that is not the form is refused before anything is saved.
+async function sketchSaveChecked(options = {}, injected = {}) {
+  const deps = { ...DEFAULTS, ...injected }
+  if (SLUG.test(options.slug ?? '')) await readSketchOptions(sketchDir((await context(options, deps)).root, options.slug))
+  return (deps.save ?? sketchSave)(options)
+}
+
+export const SKETCH_STEPS = { serve: sketchServe, save: sketchSaveChecked, stop: sketchStop, status: sketchStatus }
 
 // The line a person reads without --json.
 export function renderSketch(step, result) {

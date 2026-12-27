@@ -43,13 +43,18 @@ export class ClaimError extends SkillPackageError {
   }
 }
 
+const activeRows = (body) => tableRows(body).map((row) => ({ ...record(ACTIVE_KEYS)(row), ...(row[8] && row[8] !== '-' ? { session: row[8] } : {}) }))
+
+// The session rows alone: no line of another section is read as data.
+export const readActive = (text) => activeRows(parseState(text ?? '').find((block) => block.name === 'active')?.body ?? [])
+
 // The four sections as data. A six-cell active row (carried over from STATE) reads with `-` in
 // the cells it lacks.
 export function readSessions(text) {
   const blocks = parseState(text ?? '')
   const body = (name) => blocks.find((block) => block.name === name)?.body ?? []
   const bullets = (name) => body(name).map((line) => line.trimEnd()).filter((line) => line.startsWith('- '))
-  return { active: tableRows(body('active')).map((row) => ({ ...record(ACTIVE_KEYS)(row), ...(row[8] && row[8] !== '-' ? { session: row[8] } : {}) })), inbox: bullets('inbox'), log: bullets('log'),
+  return { active: activeRows(body('active')), inbox: bullets('inbox'), log: bullets('log'),
     unlanded: tableRows(body('unlanded')).map(record(UNLANDED_KEYS)) }
 }
 

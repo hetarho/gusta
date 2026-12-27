@@ -28,8 +28,9 @@ function fileOf(pathname) {
  * @param {object} options
  * @param {any} options.external the service of hyper-external.mjs
  * @param {{method: string, pattern: string, handler: Function}[]} options.routes the control server's route table
+ * @param {() => string[]} [options.frames] the sources a page of this plane may frame (HYPER-53), asked for each response
  */
-export function createExternalListener(context, { external, routes, clientDist, createServer, fs, log, t }) {
+export function createExternalListener(context, { external, routes, clientDist, createServer, fs, log, t, frames = () => [] }) {
   const { settings, services, journal, instance } = context
   const own = externalRoutes(context, external)
   const streams = new Set() // {session, stop} of each open event stream
@@ -110,15 +111,13 @@ export function createExternalListener(context, { external, routes, clientDist, 
       // A room's refusal carries the room's state. Nothing else of it is for an external session.
       throw refuse(error.statusCode, error.message, filterAnswer('roomFrame', error.data, grant))
     })
-    // A progress row must belong to a conversation this room can actually read, including saved conversations.
-    const readable = name === 'roomProgress' && services.conversations
-      ? new Set((await runHandler(() => services.conversations.list(ROOM + params.id, { limit: Infinity }), 'external progress conversations', log)).conversations.map(({ id }) => id))
-      : undefined
-    if (name === 'roomProgress') grant = requireSession(external, caller)
-    const shown = filterAnswer(name, value, grant, readable)
+    // The session can end while a read waits for the project, and nothing is answered to one that ended.
+    if (method === 'GET') grant = requireSession(external, caller)
+    const shown = filterAnswer(name, value, grant)
     // The words for an id that does not exist: a closed conversation of the lobby is not told apart from it.
     if (shown === null) throw refuse(404, 'There is no such conversation.')
-    return shown
+    // As on the control plane: the client frames an option only under the sources the header allows.
+    return name === 'roomExhibits' ? { ...shown, frames: frames() } : shown
   }
 
   async function openStream(req, res, query, caller) {
@@ -141,7 +140,7 @@ export function createExternalListener(context, { external, routes, clientDist, 
     // Opens the listener when a host name is connected. It can be called again after `close`.
     async listen() {
       if (instance === 'dev' || !external.host() || server) return
-      const next = server = createServer(requestListener(answer, log))
+      const next = server = createServer(requestListener(answer, log, frames))
       try {
         await listenOn(next, { host: '127.0.0.1', port: Number(settings[PORT_KEY] ?? SETTINGS[PORT_KEY].default) }, PORT_KEY, t)
       } catch (error) {

@@ -1,8 +1,8 @@
 import type { Attachment, ImageLimit } from '../features/attach/image';
 
-/** `choices` are the options of a coordinator's question (ARCH-23). */
+/** `choices` are the options of a coordinator's question, `several` says that it takes more than one of them (ARCH-23). */
 export type Message = {
-  who: string; text: string; choices?: string[];
+  who: string; text: string; choices?: string[]; several?: boolean;
   /** When an answer was written, where a turn has several (ARCH-13). */
   at?: string;
   /** Passed to the working turn (ARCH-13). Marked until that turn ends. */
@@ -19,6 +19,13 @@ export const serverLine = (text: string): Message => ({ who: 'assistant', text, 
 /** Whether the question at `index` still takes a press (ARCH-23): no message of the owner and no answer of the
  * coordinator follows it. `messages` has all that follows, those waiting or still to be sent too. */
 export const questionOpen = (messages: Message[], index: number) => messages.slice(index + 1).every(({ server }) => server);
+/** The lines of an answer, each of which may equal an option of a question that takes several (ARCH-23). */
+export const answerLines = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+/** The options of `question` that `text` answers, in the order of the question. Empty when it is no answer by its buttons. */
+export function answeredOptions({ choices = [], several }: Message, text: string) {
+  const lines = several ? answerLines(text) : [text];
+  return lines.length > 0 && lines.every((line) => choices.includes(line)) ? choices.filter((option) => lines.includes(option)) : [];
+}
 /** As the server tells it: the message of an ended turn carries the text written until then. */
 export type SavedMessage = Message & { written?: string };
 /** Of a turn whose session read several messages or answered several times (ARCH-13): those read together, what it wrote
@@ -94,7 +101,7 @@ export type ChatFrame =
   | { type: 'answered'; text: string; at?: string }
   | { type: 'plan'; snapshot: Plan }
   /** A turn without a whole answer: `written` is its kept text. `stopped` comes from a room, `cut` from a restart. */
-  | { type: 'answer'; text: string; choices?: string[]; error?: boolean; written?: string; stopped?: boolean; cut?: boolean;
+  | { type: 'answer'; text: string; choices?: string[]; several?: boolean; error?: boolean; written?: string; stopped?: boolean; cut?: boolean;
     parts?: TurnPart[]; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; model?: string }
   | ({ type: 'setup' } & SetupReply)
   | { type: 'questions'; questions: Conversation['questions'] }
@@ -140,8 +147,9 @@ export function firstUnread(messages: Message[]) {
   return at < 0 ? messages.length : at;
 }
 
-export const answerMessage = (text = '', choices?: string[], at?: string): Message[] =>
-  text.trim() || choices?.length ? [{ who: 'assistant', text, choices: choices?.length ? choices : undefined, ...(at ? { at } : {}) }] : [];
+export const answerMessage = (text = '', choices?: string[], at?: string, several?: boolean): Message[] =>
+  text.trim() || choices?.length ? [{ who: 'assistant', text, choices: choices?.length ? choices : undefined,
+    ...(choices?.length && several ? { several } : {}), ...(at ? { at } : {}) }] : [];
 
 // The turn's messages with the text of each part but the last below them. Notices stay where they are. Undefined when
 // this page did not see every message of the turn.
@@ -237,7 +245,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       let messages = split ?? turn;
       // In place of the streamed text, which leaves with `partial`. Without the parts it is the joined text.
       const last = split ? frame.parts?.at(-1)?.text : frame.error ? frame.written : frame.text;
-      if (!frame.error) messages = [...messages, ...answerMessage(last, choices, split ? frame.parts?.at(-1)?.at : undefined)];
+      if (!frame.error) messages = [...messages, ...answerMessage(last, choices, split ? frame.parts?.at(-1)?.at : undefined, frame.several)];
       else if (last) messages = [...messages, { who: 'assistant', text: last, ended: endOf(frame) }];
       else if (state.active) messages = endedWithoutText(messages, endOf(frame));
       messages = unmarked([...messages, ...state.messages.slice(unread)], 'keep');

@@ -78,7 +78,7 @@ export type LiveRoom = {
 /** The Live part of the store, for the view. */
 export type LiveSource = {
   subscribe(listener: () => void): () => void;
-  /** false in an external session, which has no Live view (HYPER-32). */
+  /** false in an external session, which reads nothing of the hosted product (HYPER-32). */
   offered(): boolean;
   room(id: string): LiveRoom | undefined;
   load(id: string): void;

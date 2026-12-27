@@ -520,6 +520,8 @@ it('rounds surfaces and buttons plainly, and fills the main action', () => {
   for (const button of ['.yammy-button', '.status-stop > span', '.newest-button']) expect(bodies(button), button).toContain('border-color: var(--edge-gold);');
   // What cannot be chosen is quieter by its ink and its fill. The faint tone of a disabled button would take the contrast away.
   expect(staged('.chat-actions.choices > :not(button:enabled, .chosen)')).toContain('text-muted opacity-100');
+  // Send of a question that takes several is a row of its own under the options: nothing beside them widens the message.
+  expect(bodies('.message > .choices-send')).toContain('margin-top: calc(var(--spacing) * 2);');
 });
 
 it('gives every view, sheet and panel a target of 44 px, also under a button that is drawn smaller', () => {

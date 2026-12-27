@@ -12,7 +12,7 @@ import { pairingCLI } from '../src/hyper-pairing.mjs'
 import { createPreviewServer } from '../src/hyper-preview-server.mjs'
 import { transactionFile } from '../src/hyper-promote.mjs'
 import * as ownerView from '../src/hyper-owner-view.mjs'
-import { createHyperServer, SERVER } from '../src/hyper-server.mjs'
+import { createHyperServer, frameSources, securityHeaders, SERVER } from '../src/hyper-server.mjs'
 import { PROTOCOL } from '../src/hyper-dev.mjs'
 
 const refusal = (statusCode, data) => Object.assign(new Error('refused'), { statusCode, data })
@@ -544,4 +544,30 @@ test('what waited over a restart is delivered once the move is over, and not by 
     await new Promise(resolve => setImmediate(resolve))
     assert.deepEqual(steps, ['rooms resumes', ...(stops ? [] : ['rooms delivers', 'lobby delivers'])])
   }
+})
+
+test('the control plane frames the preview channel alone, and its header follows the connected domain', async t => {
+  const policy = sources => `default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src ${sources}; frame-ancestors 'none'`
+  let base = null
+  const previews = { create: () => ({ productAddress: label => base && `https://${label}.${base}` }) }
+  const exhibits = { create: () => ({}), routes: () => [{ ...CONTRACT.routes.roomExhibits, handler: () => ({ sketch: {}, showcase: {} }) }] }
+  const { call, pair } = await start(t, { settings: { 'hyper-hosts': 'Box.Net.Example', 'hyper-preview-base': 'stale.example' }, services: { previews, exhibits } })
+  const page = async () => (await call('GET', '/')).headers
+  const local = 'http://*.box.net.example:4601 http://*.localhost:4601'
+  // The base the server started with is not the one that counts: the previews service holds the connected one.
+  assert.equal((await page())['content-security-policy'], policy(local))
+  assert.equal((await page())['x-frame-options'], undefined)
+  const trusted = { headers: await pair() }
+  assert.deepEqual((await call('GET', '/api/rooms/x/exhibits', trusted)).json().frames, local.split(' '))
+  base = 'Preview.Example'
+  assert.equal((await page())['content-security-policy'], policy('https://*.preview.example'))
+  assert.deepEqual((await call('GET', '/api/rooms/x/exhibits', trusted)).json(), { sketch: {}, showcase: {}, frames: ['https://*.preview.example'] })
+  base = null
+  assert.equal((await page())['content-security-policy'], policy(local))
+
+  // Without the service the setting counts, and an address that carries no label frames nothing.
+  assert.deepEqual(frameSources({ 'hyper-bind': '192.0.2.7', 'hyper-preview-port': '4601', 'hyper-preview-base': 'p.example' }), ['https://*.p.example'])
+  assert.deepEqual(frameSources({ 'hyper-bind': '192.0.2.7', 'hyper-preview-port': '4601' }), [])
+  assert.equal(securityHeaders([])['content-security-policy'], policy("'none'"))
+  assert.equal(securityHeaders()['content-security-policy'], policy("'none'"))
 })

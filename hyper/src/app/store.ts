@@ -23,14 +23,14 @@ import {
   readHosts, readLive, readValueNames, readValues, type LiveChange, type LiveRoom, type LiveSource, type LiveState,
 } from '../api/live';
 import { heldKit, kitPath, lackedTool, readKitChange, type KitChange, type ToolKit } from '../api/kit';
-import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
 import { readWorkspaces, workspacePath, workspacesPath, type WorkspaceActions } from '../api/workspaces';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import { readTools, TOOLS_UPDATE_SETTING, type ToolsActions, type ToolsState } from '../api/tools';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
-import { createProgressReads } from '../features/progress/reads';
+import { createExhibitReads } from '../api/exhibits';
+import { createRecordReads } from '../api/progress';
 import {
   answerPublishPath, publishesPath, readPublishes, settlePresses, type PublishAnswer, type PublishPress, type RoomPublishes,
 } from '../api/publish';
@@ -38,7 +38,7 @@ import {
   applyRightsChange, readRights, readRightsMark, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
 } from '../api/rights';
 import {
-  emptyConversation, questionOpen, reduceConversation, type ChatFrame, type Conversation, type InputFrame, type SettingSuggestion,
+  answeredOptions, emptyConversation, questionOpen, reduceConversation, type ChatFrame, type Conversation, type InputFrame, type SettingSuggestion,
 } from '../chat/reduce';
 import {
   DEFAULT_IMAGE_LIMIT, prepareImage, type Attachment, type ImageIssue, type ImagePreparer,
@@ -142,8 +142,6 @@ export type State = {
   yammy: Record<string, YammySheet>;
   /** The orchestrator's model by key, of the conversations this page showed. */
   modelChoices: Record<string, ModelChoice>;
-  previews: Record<string, Preview[]>;
-  previewErrors: Record<string, boolean>;
   /** By project id, the install or update of its GUSTA as last read (HYPER-46). */
   kits: Record<string, KitChange>;
   /** By project id, one that this page saw end well: the room says what changed until the owner closes it. */
@@ -419,7 +417,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
-    modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {},
+    modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -489,7 +487,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   type Draft = ReturnType<typeof returnDraft>;
   const returned = new Map<string, { entry: Outgoing; restored: Draft; remaining: Draft }>();
   const imageQueues = new Map<string, Promise<void>>();
-  const previewLoads = new Map<string, symbol>();
   const rightsLoads = new Map<string, symbol>();
   const liveLoads = new Map<string, symbol>();
   const publishLoads = new Map<string, symbol>();
@@ -746,12 +743,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     single = true;
     forgetConversations();
     forgetLive();
-    for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads, kitLoads, kitWatched]) collection.clear();
+    for (const collection of [opened, told, staged, imageQueues, rightsLoads, kitLoads, kitWatched]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     models.clear();
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
-      attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {}, previews: {}, previewErrors: {},
+      attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -764,7 +761,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function onEvent(event: HyperEvent) {
     cursor = event.id;
     if (event.kind === 'rooms') void refreshRooms();
-    if (event.kind === 'previews') onPreviews(event.data);
     if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
     if (event.kind === 'rights') onRights(event.data);
     // The transport's event type does not name this kind.
@@ -901,7 +897,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return {};
   }
 
-  const progress = createProgressReads(transport, () => {
+  const progress = createRecordReads(transport, () => {
+    const current = generation;
+    return () => { if (current === generation) unpair(); };
+  });
+
+  const exhibits = createExhibitReads(transport, () => {
     const current = generation;
     return () => { if (current === generation) unpair(); };
   });
@@ -1880,6 +1881,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     await openConversation(stream, id);
   }
 
+  /** Words into the input box of that conversation, after what is typed there. Where it cannot be opened they go to the shown one. */
+  async function quoteInLinked(stream: string, id: string, text: string) {
+    await openLinked(stream, id);
+    // The owner can have shown another tab while it opened: the words still belong to the one they named.
+    if (placeTabs(state.places[stream]).some((record) => record.id === id)) restoreDraft(conversationKey(stream, id), text);
+    else if (state.view?.stream === stream) restoreDraft(keyOf(stream), text);
+  }
+
   function isEmpty(stream: string, { id, title, state: work, result }: ConversationRecord) {
     const key = conversationKey(stream, id);
     return !title && work === 'idle' && result === null && !state.outbox[key]?.length && !state.conversations[key]?.messages.length;
@@ -2517,7 +2526,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   async function choose(view: View, text: string) {
     const conversation = state.conversations[view.stream];
     const asked = conversation?.messages.findLastIndex(({ choices }) => choices) ?? -1;
-    if (!conversation?.messages[asked]?.choices?.includes(text) || !questionOpen(conversation.messages, asked) || conversation.waiting?.length
+    // Of a question that takes several, the ticked options come as its lines (ARCH-23).
+    if (!conversation || asked < 0 || !answeredOptions(conversation.messages[asked], text).length || !questionOpen(conversation.messages, asked) || conversation.waiting?.length
       || state.outbox[view.stream]?.length || isWorking(conversation, roomOf(view.stream))) return false;
     return enqueue(view, { text, photos: [], origin: 'option' });
   }
@@ -2712,36 +2722,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   function closeYammy(stream: string) {
     set({ yammy: without(state.yammy, stream) });
-  }
-
-  async function loadPreviews(project: string) {
-    if (state.phase !== 'home') return;
-    const current = generation;
-    const request = Symbol();
-    previewLoads.set(project, request);
-    const latest = () => current === generation && previewLoads.get(project) === request;
-    try {
-      const data = await transport.get(`${routes.previews.path}?project=${encodeURIComponent(project)}`);
-      if (!latest()) return;
-      const open = readPreviews(data);
-      set({
-        previewErrors: { ...state.previewErrors, [project]: !open },
-        ...(open ? { previews: { ...state.previews, [project]: mergePreviews(state.previews[project] ?? [], open) } } : {}),
-      });
-    } catch (error) {
-      if (!latest()) return;
-      if (error instanceof HttpError && error.status === 401) unpair();
-      else set({ previewErrors: { ...state.previewErrors, [project]: true } });
-    }
-  }
-
-  function onPreviews(data: unknown) {
-    const change = readPreviewChange(data);
-    // Only a project whose list was asked for: replayed history would show long-gone previews.
-    if (!change || !previewLoads.has(change.project)) return;
-    const rows = applyPreviewChange(state.previews[change.project] ?? [], change);
-    set({ previews: { ...state.previews, [change.project]: rows } });
-    void loadPreviews(change.project);
   }
 
   function takeKit(project: string, change: KitChange) {
@@ -3046,7 +3026,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     readBuild: (project, version) => ask(() => transport.get(liveBuildPath(project, version)), readBuild),
   };
   // A room gets its reads as one object.
-  const roomReads = { ...progress, live };
+  const roomReads = { ...progress, ...exhibits, live };
 
   async function loadDomain() {
     if (state.phase !== 'home') return;
@@ -3473,11 +3453,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     inboxActions,
     /** Words put into a conversation's input box, after what is typed there. Nothing is sent. */
     quoteInDraft: (stream: string, text: string) => restoreDraft(keyOf(stream), text),
+    quoteInLinked,
     dismissSuggestion: (stream: string) => dismissSuggestion(keyOf(stream)),
     openYammy: (view: View) => openYammy(inConversation(view)),
     startYammy: (view: View, choices: YammyChoices) => startYammy(inConversation(view), choices),
     closeYammy: (stream: string) => closeYammy(keyOf(stream)),
-    showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, workspaceActions, dismissTabError, loadPreviews, loadAccounts, accountActions,
+    showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, workspaceActions, dismissTabError, loadAccounts, accountActions,
     changeKit, installToolKit, dismissKitResult,
     loadRights, answerRights, withdrawRights, loadPublishes, answerPublish, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade, toolsActions, moveNow, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,

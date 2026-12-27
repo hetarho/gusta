@@ -133,6 +133,7 @@ article.queued {opacity:.75}
 .options {display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .options button {white-space:normal;text-align:left;padding:5px 10px;border-color:var(--line);color:var(--accent)}
 .options .chosen {opacity:1;border-color:var(--accent);font-weight:600}
+.options + .primary {display:block;margin-top:8px}
 @media(max-width:250px){.tools button {padding:3px}#provider {gap:2px}}
 #share {font-size:.9em;padding:5px;margin:0 0 5px;color:var(--vscode-textLink-foreground);white-space:normal}
 .hint {justify-content:space-between;padding-right:4px}

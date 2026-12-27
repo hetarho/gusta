@@ -28,8 +28,9 @@ const ROUTES = {
   newRoomConversation: { ...commands, answer: record => conversation(record) },
   roomConversations: { ...quiet, answer: list => conversationList(list) },
   roomConversation: { ...quiet, answer: page => conversationPage(page) },
-  roomProgress: { ...quiet, answer: (progress, grant, readable) => roomProgress(progress, readable) },
-  roomReports: { ...quiet, answer: page => ({ reports: page.reports.map(row => pick(row, ['name', 'title', 'at', 'summary'])), next: page.next }) },
+  roomProgress: { ...quiet, answer: progress => roomProgress(progress) },
+  roomExhibits: { ...quiet, answer: exhibits => roomExhibits(exhibits) },
+  roomReports: { ...quiet, answer: page => ({ ...pick(page, ['count']), reports: page.reports.map(row => pick(row, ['name', 'title', 'at', 'summary'])), next: page.next }) },
   lobbyConversations: { ...quiet, lobby: true, answer: list => openOnly(conversationList(list)) },
   lobbyConversation: { ...quiet, lobby: true, answer: page => page.conversation.open ? conversationPage(page) : null },
   report: { ...acts, answer: report => pick(report, ['name', 'text']) },
@@ -80,7 +81,7 @@ const SHOWN = {
   progress: ['text', 'activity'],
   answered: ['text', 'at'],
   plan: ['snapshot'],
-  answer: ['text', 'choices', 'error', 'stopped', 'approval', WRITTEN, 'parts'],
+  answer: ['text', 'choices', 'several', 'error', 'stopped', 'approval', WRITTEN, 'parts'],
   questions: ['questions'],
   run: ['state', 'status', 'unreadable', 'stopFailed', 'stopReason', 'summary'],
   notice: ['text'],
@@ -105,31 +106,29 @@ const rightsRequest = value => pick(value, ['id', 'project', 'kind', 'reason', '
 // Without the build and serve commands, which only a trusted device reads.
 const liveRequest = value => pick(value, ['id', 'project', 'conversation', 'commit', 'subject', 'ahead', 'at', 'state', 'reason'])
 const conversation = value => pick(value, ['id', 'title', 'state', 'status', 'open', 'at', 'result', 'removed'])
-function roomProgress(value, readable = new Set()) {
-  const waiting = value.waiting
-  const questions = waiting.questions.filter(row => readable.has(row.conversation))
-    .map(row => pick(row, ['conversation', 'title', 'status', 'at', 'count', 'work']))
-  const rights = waiting.rights.filter(row => readable.has(row.conversation))
-    .map(row => pick(row, ['id', 'conversation', 'kind', 'reason', 'at']))
-  const entry = row => ({ ...pick(row, ['id', 'date', 'text']), refs: row.refs.filter(ref => typeof ref === 'string') })
-  const parked = waiting.parked.map(entry), count = questions.length + rights.length + parked.length
-  const task = row => pick(row, ['id', 'title'])
-  // An older production server, asked by a development one, answers without these.
-  const added = value.proposals !== undefined
-  const entries = added && waiting.entries.map(entry), proposals = added && value.proposals.map(row => pick(row, ['kind', 'id', 'title']))
+// Only the named fields of a topic and of an option.
+function roomExhibits(value) {
+  const view = ({ waiting, past }) => ({
+    waiting: waiting.map(topic => ({ ...pick(topic, ['slug', 'title', 'day', 'conversation']),
+      options: topic.options.map(option => pick(option, ['name', 'address', 'title', 'approach', 'strengths', 'weaknesses', 'recommended'])) })),
+    past: past.map(topic => pick(topic, ['slug', 'title', 'day', 'chosen', 'dropped', 'showcase'])),
+  })
+  return { sketch: view(value.sketch), showcase: view(value.showcase) }
+}
+
+// Only the named fields. A part that an older production server, asked by a development one, leaves out is empty.
+function roomProgress(value) {
+  const rows = (part, fields) => (Array.isArray(part) ? part : []).map(row => pick(row, fields))
+  const sessions = rows(value.running?.sessions, ['kind', 'tag', 'task', 'question', 'tool', 'model', 'account', 'startedAt', 'seenAt'])
+    .map(({ account, ...row }) => typeof account === 'string' || account === null ? { ...row, account } : row)
   return {
     ...pick(value, ['at']),
-    ...(added && { holding: count + entries.length + proposals.length, proposals, inbox: pick(value.inbox, ['decided', 'suggest']) }),
-    waiting: { count, questions, rights, parked, ...(added && { entries }) },
-    running: { ...pick(value.running, ['count']), sessions: value.running.sessions.map(row => ({
-      ...pick(row, ['kind', 'tag', 'task', 'question', 'tool', 'model', 'startedAt', 'seenAt']),
-      ...(typeof row.account === 'string' || row.account === null ? { account: row.account } : {}),
-    })) },
-    tasks: { ...pick(value.tasks, ['count']), working: value.tasks.working.map(task), done: value.tasks.done.map(task), left: value.tasks.left.map(task),
-      ...(added && { ready: value.tasks.ready.map(task), blocked: value.tasks.blocked.map(row => pick(row, ['id', 'title', 'tasks', 'entries', 'session', 'marked', 'reason'])) }) },
-    landing: { ...pick(value.landing, ['count', 'running', 'tag']), holds: value.landing.holds.map(row => pick(row, ['reason', 'tag', 'detail'])) },
+    previews: rows(value.previews, ['id', 'branch', 'url', 'openedAt']),
+    proposals: rows(value.proposals, ['kind', 'id', 'title']).filter(({ kind }) => kind === 'yammy'),
+    running: { count: sessions.length, sessions },
   }
 }
+
 const conversationList = ({ conversations, next, last, at }) => ({
   conversations: conversations.map(conversation), next, last, at,
 })
@@ -216,10 +215,10 @@ function decidable({ id, approve }, proposal) {
 }
 
 // Reduces the answer of an allowed route. It throws for a route without a filter, so its answer is never sent whole.
-export function filterAnswer(name, value, grant, readable) {
+export function filterAnswer(name, value, grant) {
   const answer = named(ROUTES, name)?.answer
   if (!answer) throw new Error(`The external allow-list has no filter for the answer of ${name}.`)
-  return answer(value, grant, readable)
+  return answer(value, grant)
 }
 
 /**

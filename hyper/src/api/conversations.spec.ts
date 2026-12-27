@@ -73,6 +73,12 @@ it('puts the buttons of the last answer under its last part and adds no second c
   ]);
 });
 
+it('keeps the mark of a question that takes several on the answer read again (ARCH-23)', () => {
+  const saved = { id: 'a', request: 'Ask', answer: 'Which ones?\n\n```choices several\nYes\nNo\n```' };
+  const end = { id: 8, data: { type: 'answer', text: 'Which ones?', choices: ['Yes', 'No'], several: true } };
+  expect(read([saved], [end])).toEqual([{ who: 'user', text: 'Ask' }, { who: 'assistant', text: 'Which ones?', choices: ['Yes', 'No'], several: true }]);
+});
+
 // T488
 it('shows each answer of a turn read again by itself with its time, also one that no message brought (ARCH-13)', () => {
   const [first, second] = ['2026-01-01T10:00:00.000Z', '2026-01-01T10:05:00.000Z'];

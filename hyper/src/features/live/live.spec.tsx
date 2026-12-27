@@ -369,7 +369,7 @@ function holdPost() {
 it('is the fourth view, reads the product when it opens and sends nothing', async () => {
   app = await mount({ answers: { [LIVE]: running } });
   await app.open(roomView);
-  expect([...host().querySelectorAll('.room-tabs button')].map((tab) => tab.textContent)).toEqual(['Chat', 'Previews', 'Progress', 'Live']);
+  expect([...host().querySelectorAll('.room-tabs button')].map((tab) => tab.textContent)).toEqual(['Chat', 'Sketch', 'Showcase', 'Live']);
   const reads = () => app!.get.mock.calls.filter(([path]) => path === LIVE).length;
   expect(reads()).toBe(0);
   await app.click('Live');

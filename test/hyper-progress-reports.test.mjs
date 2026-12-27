@@ -91,7 +91,7 @@ test('the route pages newest first with stable ties, and returns an empty page o
   const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-pages-')))
   t.after(() => rm(temp, { recursive: true, force: true }))
   const api = service(temp)
-  assert.deepEqual(await api.get('one'), { reports: [], next: null })
+  assert.deepEqual(await api.get('one'), { count: 0, reports: [], next: null })
   await assert.rejects(api.get('other'), { statusCode: 404 })
   for (let i = 0; i < PROGRESS.pageSize + 3; i++) {
     const name = `${String(i).padStart(3, '0')}.md`
@@ -113,6 +113,6 @@ test('the route pages newest first with stable ties, and returns an empty page o
 test('all workspace discovery and report reads use the second user when available', async () => {
   const invoked = [], rows = [{ name: 'a.md', title: 'A', at: '2026-01-01T00:00:00.000Z', summary: 'text' }]
   const api = service('/project', { projectAccess: async () => ({ invoke: async (...args) => { invoked.push(args); return rows } }) })
-  assert.deepEqual(await api.get('one'), { reports: rows, next: null })
+  assert.deepEqual(await api.get('one'), { count: rows.length, reports: rows, next: null })
   assert.deepEqual(invoked, [['./hyper-progress.mjs', 'readReports', '/project', ['abcdefgh-one']]])
 })

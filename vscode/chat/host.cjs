@@ -107,13 +107,13 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
       updateAge: state.active ? Date.now() - updatedAt : 0 } : base)
   }
   // A coordinator's answer with the options of its question (ARCH-23). They pass the CLI's own check again.
-  // Others, or a GUSTA without that check, leave them in the text as a plain list.
-  function question(text, choices) {
+  // Others, or a GUSTA without that check, leave them in the text as a plain list. `several`: the question takes several.
+  function question(text, choices, several) {
     if (!Array.isArray(choices)) return { text }
     const options = choices.filter(option => typeof option === 'string')
     const checked = protocol.splitChoices?.(['```choices', ...options, '```'].join('\n')).choices
     return checked?.length === choices.length && checked.every((option, index) => option === choices[index])
-      ? { text, choices: checked } : { text: [text, options.map(option => '- ' + option).join('\n')].filter(Boolean).join('\n\n') }
+      ? { text, choices: checked, ...(several === true ? { several } : {}) } : { text: [text, options.map(option => '- ' + option).join('\n')].filter(Boolean).join('\n\n') }
   }
   // The marks of passed messages leave with their turn. The unread ones were returned, or left with their engine.
   function unmark() {
@@ -185,7 +185,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         // start/answer and can contain transient reports and approvals.
         if (!event.updated && !state.messages.length && !state.active && Array.isArray(event.messages)) {
           state.messages = event.messages.filter(item => typeof item?.text === 'string' && typeof item.who === 'string')
-            .map(({ who, text, error, choices }) => ({ who, error: !!error, ...(who === 'user' ? { text } : question(text, choices)) }))
+            .map(({ who, text, error, choices, several }) => ({ who, error: !!error, ...(who === 'user' ? { text } : question(text, choices, several)) }))
           state.revision++
         }
         break
@@ -293,7 +293,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.canShare = event.canShare
         state.suggestion = suggestion(event.setting)
         unmark()
-        const { text, ...options } = question(event.text, event.choices)
+        const { text, ...options } = question(event.text, event.choices, event.several)
         append(state.speaker, text, event.error, options)
         if (event.completed) {
           refresh()

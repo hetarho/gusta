@@ -12,7 +12,7 @@ import { processAlive } from '../src/loop-control.mjs'
 import { projectId } from '../src/hyper-contract.mjs'
 import { fakeHyper } from './helpers/fake-hyper.mjs'
 import { abStart, abRun, abServe, abExec, abStatus, abKeep, abStop, copyTree, scaffoldWarnings } from '../src/vibe-ab.mjs'
-import { renderHub, hubModel, viewPath, createHub, readFeedback, hubMain, refusesFrame } from '../src/vibe-ab-hub.mjs'
+import { renderHub, hubModel, viewPath, createHub, readFeedback, hubMain, refusesFrame, saveError, hubPost } from '../src/vibe-ab-hub.mjs'
 
 const exists = (file) => access(file).then(() => true, () => false)
 const providers = async () => ({ autoProvider: 'claude', providers: [{ provider: 'claude', compatible: true }] })
@@ -459,6 +459,49 @@ test('hub page escapes session text and frames each variant at URL plus view pat
   assert.match(html, /<span id="chosen">chosen: b — tell the session to keep it<\/span>/)
   const unchosen = renderHub(hubModel({ slug: 'hero', variants: { a: { port: 1, runs: [] } } }, { notes: {}, chosen: null }, () => false))
   assert.match(unchosen, /<section data-variant="a">/); assert.match(unchosen, /<span id="chosen"><\/span>/)
+})
+
+test('feedback is empty only without its file, and the hub saves nothing over one it cannot read', async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'gusta-ab-hub-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const recordFile = path.join(directory, 'hero.json'), feedbackFile = path.join(directory, 'hero', 'feedback.json')
+  assert.deepEqual(await readFeedback(feedbackFile), { notes: {}, chosen: null })
+  await mkdir(feedbackFile, { recursive: true })
+  await assert.rejects(readFeedback(feedbackFile), { code: 'EISDIR' })
+  await rm(feedbackFile, { recursive: true })
+  const damaged = '{"notes":{"a":{"note":"keep me"'
+  await writeFile(feedbackFile, damaged)
+  await assert.rejects(readFeedback(feedbackFile), /feedback\.json of the comparison is damaged/)
+  await writeFile(recordFile, JSON.stringify({ slug: 'hero', variants: { a: { port: 4101, runs: [] }, b: { port: 4102, runs: [] } } }))
+  const server = createHub({ recordFile, feedbackFile, alive: () => false, now: () => 'T' })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const hub = `http://127.0.0.1:${server.address().port}`
+  // The page's own save call, taken from the script of the page it was opened with (before the damage): both of its failure handlers show the message it rejects with.
+  const page = renderHub({ slug: 'hero', variants: [{ name: 'a', url: 'u', summary: '', view: '' }] })
+  const pagePost = new Function('fetch', `${page.slice(page.indexOf('const post='), page.indexOf("document.querySelectorAll('textarea')"))}\nreturn post`)((route, init) => fetch(`${hub}/${route}`, init))
+  assert.ok(page.includes("(error)=>state.textContent=error.message") && page.includes("(error)=>alert(error.message)") && !page.includes("'not saved'"))
+  for (const [route, body] of [['note', { variant: 'a', note: 'bigger' }], ['choose', { variant: 'b' }]]) {
+    await assert.rejects(pagePost(route, body), (error) => /^not saved: feedback\.json of the comparison is damaged \(.*feedback\.json\): /.test(error.message) && !error.message.includes('\n'))
+    const answer = await post(`${hub}/${route}`, body)
+    assert.equal(answer.status, 500)
+    assert.match(await answer.text(), /feedback\.json of the comparison is damaged/)
+    assert.equal(await readFile(feedbackFile, 'utf8'), damaged)
+  }
+  // Once the file is whole again the hub saves as before.
+  await writeFile(feedbackFile, JSON.stringify({ notes: {}, chosen: null }))
+  assert.deepEqual((await pagePost('choose', { variant: 'b' })).chosen, { variant: 'b', at: 'T' })
+  assert.deepEqual((await readFeedback(feedbackFile)).chosen, { variant: 'b', at: 'T' })
+})
+
+test('a failed hub save names its reason in one line, whatever the answer was', async () => {
+  assert.equal(saveError(500, 'feedback.json is damaged\nstack'), 'not saved: feedback.json is damaged')
+  assert.equal(saveError(502, ' \n'), 'not saved: the hub answered 502')
+  assert.equal(saveError(500, 'x'.repeat(900)).length, 'not saved: '.length + 400)
+  const down = hubPost(() => Promise.reject(new TypeError('fetch failed')), saveError)
+  await assert.rejects(down('note', {}), { message: 'not saved: the hub does not answer' })
+  const unread = hubPost(async () => ({ ok: false, status: 500, text: () => Promise.reject(new Error('cut')) }), saveError)
+  await assert.rejects(unread('note', {}), { message: 'not saved: the hub answered 500' })
 })
 
 test('hub records notes and a choice for known variants only, and ends with its comparison', async (t) => {

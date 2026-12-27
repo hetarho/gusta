@@ -60,7 +60,8 @@ function slugOf(options) {
   return options.slug
 }
 async function load(ctx, slug) {
-  const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
+  // A record that is there and cannot be read is no missing comparison: that failure is thrown as it is.
+  const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(error => { if (error.code === 'ENOENT' || error instanceof SyntaxError) return null; throw error })
   if (!record) fail(await remoteRecord(ctx, slug) ? `비교 ${slug}는 이 기기에 없고 원격 ${ctx.remote}에 있습니다. vibe ab resume ${slug}로 받아 이어 가세요.` : `비교 ${slug}가 없습니다. vibe ab start ${slug}로 시작하세요.`)
   return record
 }

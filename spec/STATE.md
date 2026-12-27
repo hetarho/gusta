@@ -33,7 +33,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 53 | 53 | - | 0 |
-| HYPER | 64 | 64 | - | 0 |
+| HYPER | 65 | 65 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -48,16 +48,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T577 | The server reads a room's sketches and showcases with what each option says | HYPER ARCH | - | todo |
-| T589 | A comparison record that cannot be read fails the exhibits read and is never overwritten | HYPER | T577 | todo |
-| T590 | The control plane frames the preview channel alone, and an exhibit frame cannot leave its place | HYPER | T580 | todo |
-| T578 | The server reads a room's record for Live: branch previews, proposals, sessions and reports | HYPER | - | todo |
-| T579 | A conversation sketches a screen change before building it and proposes a showcase | ARCH | T577 | todo |
-| T580 | A room has the views Chat, Sketch, Showcase and Live, and exhibits one option at a time | HYPER | T577 | todo |
-| T581 | Live lists branch previews, proposals, sessions and reports, and the Progress view is removed | HYPER | T578 T580 | todo |
-| T592 | A coordinator marks a question as taking several options and the server relays the mark | ARCH | - | todo |
-| T593 | The web client ticks several options and sends them with one Send | ARCH HYPER | T592 | todo |
-| T594 | The editor's Chat ticks several options and sends them with one Send | ARCH | T592 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -71,8 +61,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T592 (answer buttons that take several options: T592 first, then T593 and T594)
-- gusta-implement-task T577 T578
 - gusta-implement-task T577 (room views Sketch and Showcase: T577 T578 first, then T579 T580, T581 last)
 - gusta-sketch room-sketch-showcase-tabs (whether a showcase starts by itself: waits for the owner's answer)
 - gusta-implement-task T572 (a named difficulty and a comparison's effort: T572 first, then T573)
@@ -89,3 +77,4 @@ gusta-registered: true
 - gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)
 - gusta-implement-task T562 (account reset and pace: after T561; T562 first, then T563 and T564, then T565 and T567, T566 last)
 - gusta-implement-task T574 (Install for the tool of a conversation: T574 first, then T575)
+- gusta-implement-task T592 (answer buttons that take several options: T592 first, then T593 and T594)
