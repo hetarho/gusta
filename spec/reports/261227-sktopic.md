@@ -536,14 +536,18 @@ gusta-kind: report
 - review T625 (unit 8): approved by codex
 - review T615 (unit 9): approved by codex, 1 findings
 - review T616 (unit 10): approved by codex
-- shared integration: held (-); full verification is not repeated automatically.
-- usage: Usage (complete, CLI adapter only): 10 sessions / 10/10 invocations; processed input 13059157, output 154577, cache read 12279575, cache creation 779226; cache read / processed input 94.0%; USD 21.109459 (10/10 reported). Models: claude/claude-fable-5-2 10. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/000f5bdc-7e81-4a8d-a8e2-493b6f7cf74b/report.md>)
 - review T628 (unit 1): changes_requested by codex, 1 findings → T629
 - review T629 (unit 2): approved by codex
-- time: 7m — implementation 6m/2 (model 4m, task checks 2m), gate 0m, CI 0m, host 1m; slowest T628 5m; input 1.2M tokens, cache read 90%
+- shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: fail (assertion or error) (/srv/gusta/gusta/.git/gusta/v1/logs/check-018da6b3-3d3d-4960-82f0-6e033710f580.log)
+- shared integration: integration-failed (262f8d09b9fd6cd47565462eba70a5a04fad446b); full verification is not repeated automatically.
+- time: 14m — implementation 6m/2 (model 4m, task checks 2m), gate 0m, CI 0m, host 8m; slowest T628 5m; input 1.2M tokens, cache read 90%
 - task checks: 4 runs, 2m
+- usage: Usage (complete, CLI adapter only): 2 sessions / 2/2 invocations; processed input 1153407, output 15731, cache read 1042936, cache creation 110425; cache read / processed input 90.4%; USD 2.6049952 (2/2 reported). Models: claude/claude-fable-5-2 2. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/0c3121a8-aafa-4a12-94bc-c756c10b28e2/report.md>)
 
 ## next
-- loop stopped: scope-done
-- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-sktopic-bb91650c at 5b80e7b8d89ab6b5a0176a3c5ce9ce4adfd26ccf
+- loop stopped: gate-failed — 최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요
+- verification: 1 rounds, 1 failed; pending repair: T630; code pushed: false
+- priority task: T630
+- landing waits: integration-failed (gate f471d134-5530-45b2-8f22-a63fd5423bdb) — The host queued T630 for a fresh unit. Follow continuation to resume within the original deadline.
+  - failed: XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check (log /srv/gusta/gusta/.git/gusta/v1/logs/check-018da6b3-3d3d-4960-82f0-6e033710f580.log)
+- session branch on origin: gusta-session-start-sktopic-bb91650c at 262f8d09b9fd6cd47565462eba70a5a04fad446b
