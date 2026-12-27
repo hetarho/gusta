@@ -1855,6 +1855,36 @@ it('closes and opens a tab at once, stops nothing, and takes both back with the 
   expect(page.posts.every(({ body }) => typeof body.open === 'boolean')).toBe(true);
 });
 
+it('puts quoted words into the conversation that was named, though another tab is shown before it opens', async () => {
+  let a = '', b = '', past = '', gone = '';
+  const page = await conversing({}, (server) => {
+    a = server.add('lobby', [['A', 'a']]);
+    b = server.add('lobby', [['B', 'b']]);
+    past = server.add('lobby', [['P', 'p']], false);
+    gone = server.add('lobby', [['G', 'g']], false);
+  });
+  const { store, state } = page;
+  await page.open();
+  page.hold((method) => method === 'POST');
+  const quoting = store.quoteInLinked('lobby', past, 'Quoted');
+  await settled();
+  expect(page.shown()).toBe(past);
+  store.showConversation('lobby', a);
+  page.held[0]!.settle();
+  await quoting;
+  expect(state().drafts[`lobby/${past}`]).toBe('Quoted');
+  expect(state().drafts[`lobby/${a}`]).toBeUndefined();
+
+  // One that cannot be opened: the words go to the shown conversation.
+  const failing = store.quoteInLinked('lobby', gone, 'Other');
+  await settled();
+  store.showConversation('lobby', b);
+  page.held[1]!.settle(new Error('offline'));
+  await failing;
+  expect(state().drafts[`lobby/${gone}`]).toBeUndefined();
+  expect(state().drafts[`lobby/${b}`]).toBe('Other');
+});
+
 it('follows the tabs another device opens and closes', async () => {
   let a = '', b = '';
   const page = await conversing({}, (server) => { a = server.add('lobby', [['A', 'a']]); b = server.add('lobby', [['B', 'b']]); });

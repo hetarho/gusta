@@ -49,7 +49,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T578 | The server reads a room's record for Live: branch previews, proposals, sessions and reports | HYPER | - | todo |
 | T581 | Live lists branch previews, proposals, sessions and reports, and the Progress view is removed | HYPER | T578 T580 | todo |
-| T586 | Fix review findings of T580 | ARCH | - | todo |
+| T586 | Fix review findings of T580 | ARCH | - | doing@261227.sktabs |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

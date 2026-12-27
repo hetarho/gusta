@@ -1884,7 +1884,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   /** Words into the input box of that conversation, after what is typed there. Where it cannot be opened they go to the shown one. */
   async function quoteInLinked(stream: string, id: string, text: string) {
     await openLinked(stream, id);
-    if (state.view?.stream === stream) restoreDraft(keyOf(stream), text);
+    // The owner can have shown another tab while it opened: the words still belong to the one they named.
+    if (placeTabs(state.places[stream]).some((record) => record.id === id)) restoreDraft(conversationKey(stream, id), text);
+    else if (state.view?.stream === stream) restoreDraft(keyOf(stream), text);
   }
 
   function isEmpty(stream: string, { id, title, state: work, result }: ConversationRecord) {
