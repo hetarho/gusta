@@ -23,6 +23,9 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
   const [result, setResult] = useState<{ key: string; text: string; error: boolean } | null>(null);
   const shown = useRef(false);
   const running = useRef<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const reading = useRef(false);
 
   useEffect(() => { if (online) load(); }, [load, online]);
 
@@ -51,6 +54,18 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
     setRelay({ id: answer.data, ...target });
   }
 
+  async function refresh() {
+    if (reading.current) return;
+    reading.current = true;
+    setRefreshing(true);
+    setRefreshError(null);
+    const answer = await actions.refresh();
+    reading.current = false;
+    if (!shown.current) return;
+    setRefreshing(false);
+    if (!answer.ok) setRefreshError(answer.refusal || t(lang, 'refreshUsageFailed'));
+  }
+
   const relayKey = relay && signInKey(relay);
   const end = useCallback((outcome: SignInEnd) => {
     running.current = null;
@@ -73,6 +88,12 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
   return (
     <>
       <div className="chat-scroll">
+        <div className="chat-actions items-center justify-end">
+          {refreshError && <p className="error mr-auto" role="alert">{refreshError}</p>}
+          {/* A button of `.chat-actions` is pressed over at least 44 CSS px each way: the theme reaches past its edge (HYPER-10). */}
+          <PendingButton lang={lang} pending={refreshing} type="button"
+            disabled={!online || refreshing} onClick={() => void refresh()}>{t(lang, 'refreshUsage')}</PendingButton>
+        </div>
         {failed && <p className="chat-card error" role="alert">{t(lang, 'accountsError')}</p>}
         {!accounts && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
         {accounts && !accounts.length && <p className="chat-card empty-line">{t(lang, 'noAccounts')}</p>}
@@ -117,6 +138,7 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
                     {figure && <p>{figure}</p>}
                   </>
                 ) : <p><SignInState lang={lang} state={stateOf(loggedIn)} />{figure && ` · ${figure}`}</p>}
+                {account.usageReadFailed && <p className="error">{t(lang, 'usageReadFailed')}</p>}
                 {usage !== null && <ProgressBar label={`${t(lang, 'usage')} ${name}`} value={usage} />}
                 {!sides && outcome({ account })}
                 <div className="chat-actions">

@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { HttpError } from '../api/transport';
 import { mountAccounts } from '../features/accounts/fixture';
-import { clockLabel, usageLabel } from '../i18n/strings';
+import { clockLabel, tables, usageLabel } from '../i18n/strings';
 import { mount } from '../test/harness';
 
 let app: { unmount: () => Promise<void> } & Pick<Awaited<ReturnType<typeof mount>>, 'host'>;
@@ -140,4 +140,37 @@ it('asks inside the page before it removes an account', async () => {
   expect(view.dialog()).toBeNull();
   expect(rows()).toHaveLength(1);
   expect(native).not.toHaveBeenCalled();
+});
+
+it('refreshes every account with one request, shows that it runs and marks a failed read', async () => {
+  const before = [
+    { tool: 'claude', label: 'default', loggedIn: true, usage: 20 },
+    { tool: 'codex', label: 'default', loggedIn: true, usage: 63 },
+  ];
+  const view = await mountAccounts({ accounts: before });
+  app = view;
+  const button = view.button('Refresh usage')!;
+  // The theme gives a button of `.chat-actions` its 44 px target (theme.spec.ts).
+  expect(button.parentElement!.classList.contains('chat-actions')).toBe(true);
+  expect(Object.values(tables).map((table) => [table.refreshUsage, table.usageReadFailed, table.refreshUsageFailed].every(Boolean))).toEqual([true, true]);
+
+  let answer!: (rows: unknown) => void;
+  view.post.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+  await view.click('Refresh usage');
+  await act(async () => button.click());
+  expect(view.post.mock.calls).toEqual([['/api/accounts/refresh', {}]]);
+  expect([button.disabled, button.getAttribute('aria-busy')]).toEqual([true, 'true']);
+
+  await act(async () => answer([{ ...before[0], usage: 35 }, { ...before[1], usageReadFailed: true }]));
+  expect([button.disabled, button.getAttribute('aria-busy')]).toEqual([false, null]);
+  expect(rows()).toEqual([
+    ['Claude default', 'Signed in · Usage 35% · 65% left'],
+    ['Codex default', 'Signed in · Usage 63% · 37% left', 'Could not read the usage. What is shown is from before.'],
+  ]);
+
+  view.post.mockRejectedValueOnce(new HttpError(500, null));
+  await view.click('Refresh usage');
+  expect(button.parentElement!.querySelector('[role="alert"]')!.textContent).toBe('Could not refresh the usage. Try again.');
+  expect(rows()).toHaveLength(2);
+  expect(rows()[1]).toContain('Signed in · Usage 63% · 37% left');
 });

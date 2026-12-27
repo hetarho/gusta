@@ -46,7 +46,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T566 | The accounts view refreshes every account | HYPER ARCH | T565 | todo |
 | T567 | Measure how Antigravity reports usage, and read what it reports | ARCH | T564 | todo |
 | T570 | The test of the two holds of the owner view passes under load | HYPER | - | todo |
 
@@ -62,7 +61,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T566
+- gusta-implement-task T570
 - gusta-implement-task T567
 - gusta-implement-task T561 (Codex usage through `account/rateLimits/read`; independent of T560)
 - gusta-implement-task T559 (choice buttons after a line of the server; T560 is independent: the temporary folder of a rooms test under load)

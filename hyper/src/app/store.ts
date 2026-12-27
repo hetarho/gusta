@@ -3193,6 +3193,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       ask(() => transport.get(`${signInPath(routes.signInState.path, id)}?after=${after}`), readSignInChunk),
     sendSignInLine: (id, text) => ask(() => transport.post(signInPath(routes.signInInput.path, id), { text })),
     cancelSignIn: (id) => ask(() => transport.del(signInPath(routes.signInCancel.path, id))),
+    async refresh() {
+      // A list asked for before the answer must not replace it.
+      const request = accountsLoad = Symbol();
+      const answer = await ask(() => transport.post(routes.refreshAccounts.path, {}), readAccounts);
+      if (answer.ok && accountsLoad === request) set({ accounts: answer.data, accountsError: false });
+      return answer;
+    },
   };
 
   function closeUpgrade(version: string) {
