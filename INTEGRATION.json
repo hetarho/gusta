@@ -1429,6 +1429,22 @@
       "verificationCommands": [],
       "reason": "session-ended",
       "landed": "cdd1cdc58a957a4383550e012b00b286b63df203"
+    },
+    "0ba323c05291f2a5e1fd6ec9": {
+      "id": "0ba323c05291f2a5e1fd6ec9",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "relrec",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-relrec-28c0107e",
+      "head": "88c2336feb0aeeab4764f6b73c2e67dcc537ba50",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-27T15:29:29.092Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
