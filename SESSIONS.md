@@ -606,6 +606,7 @@ gusta-kind: sessions
 - 261227 decided T559: T559 touches에 hyper/src/api/conversations.ts(한 줄)를 더했다. 선택: 저장된 페이지의 서버 줄(told)을 같은 serverLine으로 표시. 대안: 서버의 페이지 응답에 새 표시 추가. 이유: 페이지가 이미 told로 서버 줄을 구분해 주므로 서버 계약을 바꿀 필요가 없다.
 - 261227 suggest T559: hyper/src/chat/Chat.tsx의 asks(끝으로 가기 버튼의 '답하기' 표시)는 아직 마지막 메시지만 본다. 질문 뒤에 서버가 알린 줄이 있으면 버튼은 눌리지만 표시는 일반 '최신으로'로 보인다. questionOpen을 쓰도록 고치기
 - 261227 decided HYPER-10: Codex 사용량을 화면에 어떻게 보일까 → 선택: 배정이 쓰는 수치의 창(가장 많이 찬 창) 하나를 사용량·잔여량·초기화 시각으로 보인다. 저장 형식과 "가장 찬 창" 규칙이 그대로라 정책·설정이 바뀌지 않는다. 대안: Codex가 알려 주는 창(짧은 창과 주간)을 줄마다 모두 보이기 — 저장 형식에 창 목록을 더해야 한다. 바꾸려면 /gusta sketch.
+- 261227 decided HYPER-10: Codex 사용량을 언제 읽을까 → 선택: 지금 Claude의 명령 읽기와 같이 계정 화면을 열 때 읽고 로비의 기록에 남겨 기존 90% 전환이 쓴다. 대안: 하루 한 번 읽기·새로 고침 버튼·배정 직전 읽기 — ideation account-reset-pace의 열린 질문이라 이번 범위에 넣지 않았다.
 
 ## unlanded
 | id | tag | branch | commit | at |
