@@ -25,7 +25,7 @@ function machine(t, settings = {}) {
     rmSync(dir, { recursive: true, force: true })
   })
   // `theirs` are pids of another user's processes, `startedIn` the project a pid's environment names.
-  const world = { ports: new Set([5001, 5002, 5003, 5004]), pids: new Set(), theirs: new Set(), startedIn: new Map(), signals: [], commands: [], events: [], trees: [], told: [], time: 0 }
+  const world = { ports: new Set([5001, 5002, 5003, 5004]), pids: new Set(), theirs: new Set(), startedIn: new Map(), signals: [], commands: [], events: [], trees: [], told: [], toldIn: [], time: 0 }
   const context = {
     env: { XDG_STATE_HOME: dir },
     root: '/srv',
@@ -33,7 +33,12 @@ function machine(t, settings = {}) {
     journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
     services: {
       projects: { find: async key => PROJECTS.find(({ id, name }) => [id, name].includes(key)) },
-      rooms: { tell: async (project, text) => { world.told.push([project, text]) } },
+      // Each project has the conversations c1 and c2. `toldIn` holds where each line of `told` stands.
+      conversations: { resolve: async (place, id) => {
+        if (!PROJECTS.some(project => place === `room:${project.id}`) || !['c1', 'c2'].includes(id)) throw Object.assign(new Error('no such conversation'), { statusCode: 404 })
+        return id
+      } },
+      rooms: { tell: async (project, text, conversation) => { world.told.push([project, text]); world.toldIn.push(conversation) } },
     },
     clock: () => world.time,
     // The projects run under this account.
@@ -63,7 +68,8 @@ function machine(t, settings = {}) {
   }
   return { world, context, start }
 }
-const branch = (name, port, extra) => ({ project: 'aaa', kind: 'branch', name, port, ...extra })
+// Opened by a session of the conversation c1, unless `extra` says otherwise.
+const branch = (name, port, extra) => ({ project: 'aaa', kind: 'branch', name, port, conversation: 'c1', ...extra })
 const names = async service => (await service.list()).map(({ name }) => name)
 const closed = world => world.events.filter(({ data }) => data.closed).map(({ data: { closed: { project, name, reason } } }) => [project, name, reason])
 
@@ -658,7 +664,7 @@ function comparing(t) {
   })
   return made
 }
-const preview = (kind, name, port, pid) => ({ project: 'aaa', kind, name, port, stop: { pid } })
+const preview = (kind, name, port, pid, conversation = 'c1') => ({ project: 'aaa', kind, name, port, stop: { pid }, conversation })
 const chose = (slug, ...chosen) => ({ slug, chosen, dropped: false, at: 1000 })
 
 test('the previews of a comparison close together when its choice is recorded, and the room is told once', async t => {
@@ -777,4 +783,80 @@ test('only a choice that decides the comparison as it is now counts, and it stil
   assert.deepEqual([existsSync(variants.a.path), existsSync(variants.b.path), existsSync(variants.c.path)], [false, true, false])
   // The choice names the same comparison after the removal.
   assert.deepEqual([(await listed()).selected, (await choiceStates(root, asked))[0].chosen], [['b'], ['b']])
+})
+
+// The lines told, as [conversation, text], in an order that does not depend on which closing ended first.
+const lines = world => world.told.map(([, text], at) => [world.toldIn[at], text]).sort()
+
+test('previews opened by two conversations and closed together are told to each in one line with its own only', async t => {
+  const { world, start } = machine(t)
+  const { service } = await start()
+  await service.open(branch('one', 5001))
+  await service.open(branch('two', 5002, { conversation: 'c2' }))
+  await service.open(branch('three', 5003))
+  await service.closeMatching({ project: 'aaa' })
+  await settled(() => world.told.length === 2)
+  assert.deepEqual(lines(world), [['c1', 'Previews closed: one, three — closed on request.'], ['c2', 'Previews closed: two — closed on request.']])
+  assert.ok(world.told.every(([project]) => project === 'aaa'))
+})
+
+test('every way a preview closes tells the conversation that opened it, and one that names none or another project\'s tells none', async t => {
+  const { world, context, start } = comparing(t)
+  world.branches = new Map([['idle', { state: 'landed', empty: true }]])
+  context.deps.previews.branchState = async (root, name) => world.branches.get(name) ?? { state: 'ahead', empty: false }
+  const { service } = await start()
+  for (let port = 5005; port <= 5011; port++) world.ports.add(port)
+  for (const pid of [71, 72, 73]) world.pids.add(pid)
+  await service.open(preview('variant', 'cart-a', 5001, 71))
+  await service.open(preview('variant', 'cart-b', 5002, 72, 'c2'))
+  await service.open(preview('sketch', 'home', 5003, 73, 'c2'))
+  await service.open(branch('landed', 5004))
+  await service.open(branch('gone', 5005, { conversation: 'c2' }))
+  await service.open(branch('ended', 5006))
+  await service.open(branch('idle', 5007, { conversation: 'c2' }))
+  await service.open(branch('asked', 5008, { conversation: 'c2' }))
+  await service.open(branch('unnamed', 5009, { conversation: undefined }))
+  // No conversation of the project has this name, and a name of another kind places nothing either.
+  await service.open(branch('foreign', 5010, { conversation: 'zz' }))
+  await service.open(branch('odd', 5011, { conversation: 7 }))
+  assert.ok((await service.list()).every(view => !('conversation' in view)))
+
+  for (const name of ['cart-a', 'cart-b']) world.choices.set(`variant:${name}`, chose('cart', 'a'))
+  world.choices.set('sketch:home', { slug: 'home', chosen: [], dropped: true, at: 1000 })
+  world.branches.set('landed', { state: 'landed', empty: false }).set('unnamed', { state: 'landed', empty: false }).set('gone', { gone: true })
+  world.ports.delete(5006)
+  world.time += PREVIEW_IDLE_MS
+  assert.deepEqual(await names(service), ['asked', 'foreign', 'odd'])
+  await settled(() => world.told.length === 2)
+  await service.closeMatching({ project: 'aaa' })
+  await settled(() => world.told.length === 3)
+  assert.deepEqual(lines(world), [
+    ['c1', 'Previews closed: cart-a — the choice for cart was recorded; landed — its branch landed; ended — server gone.'],
+    ['c2', 'Previews closed: asked — closed on request.'],
+    ['c2', 'Previews closed: cart-b — the choice for cart was recorded; home — the comparison home was dropped; gone — its branch is gone; idle — not opened for 24 hours.'],
+  ])
+  // Those told nowhere closed with their journal entry all the same.
+  assert.deepEqual(closed(world).filter(([, name]) => ['unnamed', 'foreign', 'odd'].includes(name)),
+    [['aaa', 'unnamed', 'closed'], ['aaa', 'foreign', 'closed'], ['aaa', 'odd', 'closed']])
+})
+
+test('a preview kept across a restart is told in its conversation, a reopened one in that of the newest request', async t => {
+  const { world, context, start } = machine(t)
+  const first = await start()
+  await first.service.open(branch('kept', 5001, { conversation: 'c2' }))
+  await first.service.open(branch('again', 5002, { conversation: 'c2' }))
+  await first.service.open(branch('before', 5003))
+  await first.dispose()
+  // An entry saved by an earlier version carries no conversation.
+  const file = path.join(context.env.XDG_STATE_HOME, 'gusta', 'hyper', 'previews.json')
+  const saved = JSON.parse(readFileSync(file, 'utf8'))
+  assert.deepEqual(saved.map(({ name, conversation }) => [name, conversation]), [['kept', 'c2'], ['again', 'c2'], ['before', 'c1']])
+  writeFileSync(file, JSON.stringify(saved.map(({ conversation, ...entry }) => entry.name === 'before' ? entry : { ...entry, conversation })))
+
+  const { service } = await start()
+  await service.open(branch('again', 5002))
+  await service.closeMatching({ project: 'aaa' })
+  await settled(() => world.told.length === 2)
+  assert.deepEqual(lines(world), [['c1', 'Previews closed: again — closed on request.'], ['c2', 'Previews closed: kept — closed on request.']])
+  assert.equal(closed(world).length, 3)
 })

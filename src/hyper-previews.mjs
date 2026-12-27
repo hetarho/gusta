@@ -1,6 +1,7 @@
 // The registry of open previews and the listener in front of them.
 // Local route: GET /local/preview?project=<id> lists. POST takes one of
-//   {open: {project, kind, name, port, stop?}}  stop = {pid} (a process group leader) or {command}
+//   {open: {project, kind, name, port, stop?, conversation?}}  stop = {pid} (a process group leader) or {command}
+//     conversation = the one whose session opens it: the line of its closing stands there (HYPER-6)
 //   {close: {id} | {project, kind?, name?}}
 //   {failed: {project, name, reason}}
 // Project route: GET /project/preview and POST with the same bodies. The project is the token's and stop takes a pid only.
@@ -31,6 +32,7 @@ export const PREVIEW_IDLE_MS = 24 * 60 * 60 * 1000
 const WHY = { branchGone: 'its branch is gone', landed: 'its branch landed', serverGone: 'server gone', idle: 'not opened for 24 hours' }
 // Why the room reads that a preview closed when it was asked to: by the owner, or by the session that served it.
 const ASKED = 'closed on request'
+const ROOM = 'room:'
 
 const refusal = (statusCode, message) => Object.assign(new Error(message), { statusCode })
 const isText = value => typeof value === 'string' && value.trim() !== '' && value.length <= 300
@@ -236,6 +238,13 @@ export async function create({ env, root, settings: initial, journal, services, 
     return text.split('\0').includes(`${PROJECT_ENV.project}=${project}`)
   }
 
+  // The project's conversation of this id, or null. A session can name any (ARCH-18): the name only places a line.
+  async function conversationOf(project, asked) {
+    if (!isText(asked) || !services.conversations) return null
+    return services.conversations.resolve(ROOM + project, asked).then(() => asked, error => { if (error.statusCode !== 404) throw error; return null })
+  }
+
+  // Not the conversation: that is no part of what the web client reads.
   const view = ({ id, project, kind, name, port, label, openedAt, lastSeenAt }) =>
     ({ id, project, kind, name, url: previewAddress(settings, label, listenPort), port, openedAt, lastSeenAt })
 
@@ -353,9 +362,9 @@ export async function create({ env, root, settings: initial, journal, services, 
       return { entry, ok, branch }
     })), choicesOf(all)])
     let changed = false
-    // Project → what closed in this pass: [{ names, why, done }]. The room is told once, when all of it is done.
+    // Project → what closed in this pass: [{ entries, why, done }]. It is told once, when all of it is done.
     const closed = new Map()
-    const note = (project, names, why, done) => closed.set(project, [...closed.get(project) ?? [], { names, why, done }])
+    const note = (entries, why, done) => closed.set(entries[0].project, [...closed.get(entries[0].project) ?? [], { entries, why, done }])
     const comparisons = new Map()
     for (const [entry, choice] of choices) {
       if (entries.get(entry.id) !== entry) continue
@@ -365,13 +374,13 @@ export async function create({ env, root, settings: initial, journal, services, 
     }
     for (const { closing, choice } of comparisons.values()) {
       const why = choice.dropped ? `the comparison ${choice.slug} was dropped` : `the choice for ${choice.slug} was recorded`
-      note(closing[0].project, closing.map(entry => entry.name), why, endComparison(closing, choice))
+      note(closing, why, endComparison(closing, choice))
     }
     for (const { entry, ok, branch } of checked) {
       // An entry opened again during the check is a new object.
       if (entries.get(entry.id) !== entry) continue
       const why = closes({ entry, ok, branch })
-      if (why) note(entry.project, [entry.name], why, end(entry, why === WHY.serverGone ? 'gone' : 'closed', { stop: why !== WHY.serverGone }))
+      if (why) note([entry], why, end(entry, why === WHY.serverGone ? 'gone' : 'closed', { stop: why !== WHY.serverGone }))
       // It holds work now, and closes when that lands.
       else if (emptyAtOpen(entry) && branch?.state === 'ahead') entry.emptyAtOpen = false
       else continue
@@ -381,23 +390,29 @@ export async function create({ env, root, settings: initial, journal, services, 
     if (changed || closed.size) await save()
   }
 
-  // Tells each room once, in one line, what closed and why, when all of it is done.
-  // `closed`: project → [{ names, why, done }].
+  // Tells each conversation that opened some of them once, in one line, which of its previews closed and why, when
+  // all of that is done. A preview that names no conversation is told in none (HYPER-6): `rooms.tell` without one
+  // would use the conversation used last. `closed`: project → [{ entries, why, done }].
   function tellClosed(closed) {
     for (const [project, parts] of closed) {
-      const reasons = [...new Set(parts.map(({ why }) => why))]
-      const line = `Previews closed: ${reasons.map(why => `${parts.filter(part => part.why === why).flatMap(({ names }) => names).join(', ')} — ${why}`).join('; ')}.`
-      later(Promise.all(parts.map(({ done }) => done)).then(() => services.rooms?.tell(project, line)), `The room was not told that previews closed: ${line}`)
+      const conversations = new Set(parts.flatMap(({ entries }) => entries.map(entry => entry.conversation)).filter(Boolean))
+      for (const conversation of conversations) {
+        const own = parts.map(({ entries, why, done }) => ({ names: entries.filter(entry => entry.conversation === conversation).map(entry => entry.name), why, done }))
+          .filter(({ names }) => names.length)
+        const reasons = [...new Set(own.map(({ why }) => why))]
+        const line = `Previews closed: ${reasons.map(why => `${own.filter(part => part.why === why).flatMap(({ names }) => names).join(', ')} — ${why}`).join('; ')}.`
+        later(Promise.all(own.map(({ done }) => done)).then(() => services.rooms?.tell(project, line, conversation)), `The conversation was not told that previews closed: ${line}`)
+      }
     }
   }
 
-  // Closes the entries someone asked to close. The room of each project is told once.
+  // Closes the entries someone asked to close.
   async function closeAsked(asked) {
     const closed = new Map()
     const stopping = asked.filter(entry => entries.get(entry.id) === entry).map(entry => {
       remove(entry, 'closed')
       const stopped = stopProcess(entry)
-      closed.set(entry.project, [...closed.get(entry.project) ?? [], { names: [entry.name], why: ASKED, done: dropTreeOf(entry, stopped) }])
+      closed.set(entry.project, [...closed.get(entry.project) ?? [], { entries: [entry], why: ASKED, done: dropTreeOf(entry, stopped) }])
       return stopped
     })
     tellClosed(closed)
@@ -418,7 +433,7 @@ export async function create({ env, root, settings: initial, journal, services, 
       if (!(await deps.connects(preview.port))) throw refusal(409, `Nothing answers on 127.0.0.1:${preview.port}.`)
       // A restarted server leaves its entry behind. Keeping it keeps the address.
       const isSame = entry => entry.project === project.id && entry.kind === preview.kind && entry.name === preview.name
-      const branch = await branchOf({ ...preview, project: project.id })
+      const [branch, conversation] = await Promise.all([branchOf({ ...preview, project: project.id }), conversationOf(project.id, input.conversation)])
       if (branch?.gone) throw refusal(409, `The project has no branch ${preview.name}.`)
       await prune(isSame)
 
@@ -435,6 +450,8 @@ export async function create({ env, root, settings: initial, journal, services, 
         ...preview,
         project: project.id,
         ...(channel && { channel }),
+        // Of this request, also for a preview that was open: the newest one places the line.
+        conversation,
         label: known?.label ?? labelFor(slug(preview.name) || preview.kind, slug(project.name) || project.id, new Set(others.map(other => other.label))),
         openedAt: known?.openedAt ?? now(),
         lastSeenAt: now(),

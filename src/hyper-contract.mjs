@@ -411,7 +411,9 @@ import { fileURLToPath } from 'node:url'
  *   name that was not connected, or what is left of a removed one. The next change of a name clears it.
  *
  * @typedef {object} Previews
- * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number}) => Promise<{id: string, url: string}>} open
+ * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number, conversation?: string}) => Promise<{id: string, url: string}>} open
+ *   `conversation`: the one whose session opens it. Its closing is told there, and in none when it is not the project's
+ *   (HYPER-6). The registry keeps it with the entry. No view carries it.
  * @property {(id: string) => Promise<void>} close
  * @property {(project?: string) => Promise<object[]>} list
  *
