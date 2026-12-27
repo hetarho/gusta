@@ -631,6 +631,7 @@ gusta-kind: sessions
 | T575 | kittool | gusta-session-start-kittool-17ff1d85 | a08f3fad4f9a | 2026-12-27T12:46Z |
 
 ## log
+- 261227 gusta-create-task HYPER ARCH start
 - 261227 T575 done
 - 261227 gusta-update-ssot HYPER start
 - 261227 sketch room-sketch-showcase-tabs start
@@ -650,4 +651,3 @@ gusta-kind: sessions
 - 261227 gusta-update-ssot HYPER-31 start
 - 261227 gusta-doc-review HYPER start
 - 261227 owner confirmed: Antigravity stays without a usage figure (T571)
-- 261227 T571 done
