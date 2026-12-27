@@ -153,8 +153,14 @@ test('the hold of the agent tools and the hold of a move are released apart, and
   await service.moveOver()
   assert.deepEqual([service.paused(), delivered], [true, []], 'the tools still hold')
   // A go for a move that ends without a restart delivers nothing under the other hold either.
+  // The end of that move is the event the service tells. Event loop turns say nothing of it: the service asks the
+  // file system first, and that answer comes late on a busy machine.
+  const idle = new Promise(resolve => {
+    const off = journal.subscribe(({ kind, data }) => { if (kind === 'move' && data.state === 'idle') { off(); resolve() } })
+  })
   assert.deepEqual(await service.answering({ from: '1.0.0', to: '2.0.0' }), { answering: false, rooms: true })
-  for (let n = 0; service.move().state !== 'idle'; n++) { assert.ok(n < 100); await tick() }
+  await idle
+  assert.equal(service.move().state, 'idle')
   assert.deepEqual([service.paused(), delivered], [true, []])
   let waited = false
   service.released('tools').then(() => { waited = true })
