@@ -1352,14 +1352,50 @@
       "branch": "gusta-session-start-acctpace-dfa6b58e",
       "head": "2368aac48581ee0d4b248d73bbc9cc08fc8f05ca",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T10:58:22.502Z",
+      "status": "paused",
+      "at": "2026-12-27T10:58:24.097Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "e88610fc-4cb7-42cc-a716-411e0eedf6f0",
+    "owner": "acctpace",
+    "ownerId": "b359f167c62db5964cbf2963",
+    "via": "merge",
+    "land": "main",
+    "base": "b9ce17f4ef9b096b01f649d6ab7c560186f39ffa",
+    "closing": {
+      "branch": "main-next",
+      "tip": "2368aac48581ee0d4b248d73bbc9cc08fc8f05ca"
+    },
+    "at": "2026-12-27T10:58:24.097Z",
+    "deadline": "2026-12-27T18:19:17.586Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3634605
+    },
+    "phase": "preparing",
+    "signal": "2026-12-27T10:58:24.097Z",
+    "cohort": [
+      {
+        "id": "b359f167c62db5964cbf2963",
+        "tag": "acctpace",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-acctpace-dfa6b58e",
+        "head": "2368aac48581ee0d4b248d73bbc9cc08fc8f05ca",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "95e54d23-8881-413e-a0c2-8dcc36fad38c",
