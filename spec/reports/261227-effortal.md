@@ -11,6 +11,7 @@ gusta-kind: report
 - task T619: completed · claude/sonnet@high → claude[default] (e225db5df7da)
 - task T622: completed · claude[default] (fb6e0dfb5b42)
 - task T620: completed · claude/opus@medium → claude[default] (62a34f08e5f8)
+- task T626: completed · claude[default] (8e61a8be69f2)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -468,6 +469,7 @@ gusta-kind: report
 - 261227 decided T613: T613 스케치 단계가 끝났다고 보는 때 → 저장된 기록이 stage 2 미만이었거나 남긴 와이어프레임이 달라졌고 지금 stage 2 이상인 저장 한 번(같은 기록을 다시 저장하면 다시 기록하지 않음) (alt: stage 2 이상인 저장마다 기록). 함께 정한 것: 선택은 src/choices.mjs의 settleChoice로 쓰고, 하나도 남기지 않은 단계 종료는 spec/ideation/<slug>/의 css·svg까지 지우며, 시안 서버는 그 저장에서만 내린다. 버린 스케치는 저장 뒤 선택지가 없어 지난 목록에 나오지 않는다(src/choice-catalog.mjs, touches 밖)
 - 261227 decided T614: T614: 대화에 남기는 닫힘 줄과 시작 실패 알림을 어떻게 쓰나 → 닫힘 줄은 "Closed: sketch home — 이유; showcases cart-a, cart-b — 이유." 형태로 종류별로 묶고, 실패는 서버가 사유 앞에 "The sketch|showcase did not open:"을 붙인다(종류를 모르면 "The sketch or showcase") (alt: 알림 글을 hyper-notices에서 조립 — touches 밖). 브랜치 화면 주제의 slug와 title은 브랜치 이름이고 single: true로 표시한다. 서버가 쓰는 줄은 영어뿐이라 다른 언어는 없다
 - 261227 decided T620 ARCH-15: T620: 조정자 에포트를 모델에 맞추는 방법 → 선택: 에포트가 설정된 대화만 도구의 모델 목록을 대화당 한 번 읽어(agentCatalog) T617 규칙으로 맞추고, 못 읽으면 적은 대로 넘긴다. 읽기와 맞춤은 embeddedChat 한 곳에 두어 로비·방·에디터·터미널 Chat이 함께 쓴다. 대안: 맞추지 않고 그대로 넘긴다(모델이 받지 않는 값이면 턴이 실패할 수 있다), 턴마다 목록을 다시 읽는다(턴마다 몇 초 늦어진다). 실제 도구로 --resume·exec resume에 에포트 인자를 넣어 보지는 않았다.
+- 261227 decided T615: T615: touches 밖 파일을 고칠까 → 완료기준에 필요한 hyper/src/api/exhibits.ts(single 읽기), hyper/src/api/progress.ts(previews 제거)와 영향받은 spec 셋을 같은 태스크에서 고쳤다 (alt: 후속 태스크로 분리). 설정 행 hyper-preview-port·hyper-preview-base와 Live의 preview base·preview domain 문구는 도메인 설정의 이름과 안내로 보고 그대로 두었다 (alt: 모두 다른 말로 바꾼다). 알림 링크의 기본 이름은 Open, preview-failed 상태 이름은 Did not open으로 바꿨다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -524,6 +526,7 @@ gusta-kind: report
 - review T619 (unit 4): changes_requested by codex, 2 findings → T622
 - review T622 (unit 5): approved by codex
 - review T620 (unit 6): changes_requested by codex, 3 findings → T626
+- review T626 (unit 7): approved by codex
 
 ## next
 - continue remaining work
