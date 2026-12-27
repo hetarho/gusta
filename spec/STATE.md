@@ -55,6 +55,7 @@ gusta-registered: true
 | T565 | The hyper server reads every account once a day and on a refresh request | ARCH HYPER | T564 | todo |
 | T566 | The accounts view refreshes every account | HYPER ARCH | T565 | todo |
 | T567 | Measure how Antigravity reports usage, and read what it reports | ARCH | T564 | todo |
+| T570 | The test of the two holds of the owner view passes under load | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -80,3 +81,4 @@ gusta-registered: true
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
 - gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)
 - gusta-implement-task T561 (Codex usage through `account/rateLimits/read`; independent of T560)
+- gusta-implement-task T570 (the test of the two holds of the owner view under load; repair of a failed gate, first)
