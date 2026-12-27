@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r66 | One always-on server commands every project and administers itself from the owner's phone.
+> r67 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -47,6 +47,7 @@ gusta-first: [1, 2, 5]
 - HYPER-6 [o] A preview is a public address, one per project branch or comparison variant.
   - Anyone with the address opens a preview without signing in.
   - A comparison's prototype variants and sketch wireframes get their addresses when they are served: three variants open three addresses. The room exhibits wireframes in its Sketch view and variants in its Showcase view →=HYPER-53, and the owner states the choice in the room.
+  - A project session opens previews of its own project only. What it serves from a folder that is no checkout of that project gets no address and no entry in the room, and its failure is not told. ← a suite that runs inside a session serves fixture projects
   - A branch preview starts when the owner or the project's coordinator asks for it in the room. The coordinator supplies the command that serves it. A project that cannot serve one has no branch preview and the room says so.
   - The coordinator is told what the serve command must do before it runs one:
     - It runs in a new worktree that holds tracked files only. The command itself supplies the environment values and the API the screen needs.
@@ -60,7 +61,10 @@ gusta-first: [1, 2, 5]
     - its server no longer runs, or never started
     - it shows the land branch, or a branch that held nothing beyond the land branch when it opened, and nobody has opened its address for 24 hours ← such a branch never lands, and its preview would stay open for good
     - the owner closes it
-  - A closed preview is stopped and leaves the room's views, and its address no longer answers. The room is told in one line which previews closed and why, without a model call →~HYPER-4.
+  - A closed preview is stopped and leaves the room's views, and its address no longer answers.
+  - A closing is told in one line, which previews closed and why, without a model call →~HYPER-4. The line stands in the conversation whose session opened the preview.
+    - A session names its conversation when it opens a preview. That name only places the line, as for a rights request →=HYPER-18.
+    - A preview that names no conversation, or one that is not the project's, is told in no conversation. ← a line about a preview that another conversation opened is noise where the owner has just started
   - Closing removes the preview's own worktree and its record, whichever of these closed it. For a comparison it also removes the variants that were not chosen, with their worktrees and branches. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
   - At every start the server closes the previews these rules close. ← a choice or a landing can happen while the server is down
   - The number of open previews has no limit, and no preview is stopped to make room for another. ← the owner compares every variant side by side, and one that is gone cannot be compared
@@ -790,6 +794,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r67 261227 HYPER-6✎ A session's project channel opened a preview for whatever folder it served → for a checkout of its own project only. Closings told in the conversation used last → in the conversation that opened the preview, and in none when it named none.
 - r66 261227 HYPER-55+ Live showed no version and nothing that waits for a release → one line at its top with the newest release and the waiting count, opening the release record.
 - r65 261227 HYPER-53✎ An external session's pages framed nothing → they frame the addresses under the preview base. An option that is not framed offered the picks → it offers its words and Open alone.
 - r64 261227 HYPER-53✎ The control plane framed no other origin → it frames the addresses of the preview channel alone, and the framed page cannot move the room's page.

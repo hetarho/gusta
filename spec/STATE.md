@@ -32,7 +32,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 54 | 54 | - | 0 |
-| HYPER | 66 | 66 | - | 0 |
+| HYPER | 67 | 67 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -52,6 +52,7 @@ gusta-registered: true
 | T601 | The server reads a room's release record for Live | HYPER ARCH | T597 | todo |
 | T602 | Live opens with the release line and its record | HYPER | T601 | todo |
 | T605 | Fix review findings of T598 | ARCH | - | todo |
+| T604 | A preview's closing is told in the conversation that opened it | HYPER | T603 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -86,3 +87,4 @@ gusta-registered: true
 - gusta-implement-task T562 (account reset and pace: after T561; T562 first, then T563 and T564, then T565 and T567, T566 last)
 - gusta-implement-task T574 (Install for the tool of a conversation: T574 first, then T575)
 - gusta-implement-task T592 (answer buttons that take several options: T592 first, then T593 and T594)
+- gusta-implement-task T603 (previews of a session's own project only: T603 first, then T604)
