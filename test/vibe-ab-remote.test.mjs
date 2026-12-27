@@ -127,6 +127,52 @@ test('a keep whose pushes fail records the choice on this machine: the published
   assert.deepEqual([(await state({ archived: true })).selected, await state()], [['a'], undefined])
 })
 
+test('a keep whose pushes fail stands before the choice published earlier: the comparison no longer waits', async (t) => {
+  const { a, remote, temporary } = await devices(t, 'prior')
+  await abStart({ targetRoot: a, slug: 'prior', variants: 2, basePort: 4981 })
+  for (const variant of ['a', 'b']) await run(a, 'prior', variant, { promptFile: await prompt(temporary, `${variant}.md`, `Make it ${variant}.`) }, session(variant))
+  const state = (options) => choices({ targetRoot: a, ...options }).then(({ groups }) => groups.find((group) => group.id === 'showcase:prior'))
+  const open = await state()
+  await choices({ targetRoot: a, action: 'select', id: open.id, revision: open.revision, selected: ['b'] })
+  assert.deepEqual([(await state()).selected, (await state()).archived], [['b'], undefined])
+  await git(a, 'remote', 'set-url', 'origin', path.join(temporary, 'gone.git'))
+  const kept = await abKeep({ targetRoot: a, slug: 'prior', variant: 'a' })
+  assert.deepEqual([kept.ok, kept.pushed], [true, false], JSON.stringify(kept))
+  assert.deepEqual([(await state({ localOnly: true, archived: true })).selected, await state({ localOnly: true })], [['a'], undefined])
+  // The remote answers again and still has the earlier choice: the one held here was made over it.
+  await git(a, 'remote', 'set-url', 'origin', remote)
+  assert.deepEqual([(await state({ archived: true })).selected, await state()], [['a'], undefined])
+})
+
+test('stop --remove on a device that still holds a comparison kept elsewhere leaves that choice on both devices', async (t) => {
+  const { a, b, temporary } = await devices(t, 'both')
+  await abStart({ targetRoot: a, slug: 'both', variants: 2, basePort: 4985 })
+  await run(a, 'both', 'a', { promptFile: await prompt(temporary, 'a.md', 'Make it a.') }, session('a'))
+  assert.equal((await abResume({ targetRoot: b, slug: 'both', basePort: 4987 })).ok, true)
+  assert.equal((await abKeep({ targetRoot: a, slug: 'both', variant: 'a' })).pushed, true)
+  const state = (root) => choices({ targetRoot: root, archived: true }).then(({ groups }) => groups.find((group) => group.id === 'showcase:both'))
+  assert.deepEqual([(await state(a)).selected, (await state(a)).discarded], [['a'], undefined])
+  const stopped = await abStop({ targetRoot: b, slug: 'both', remove: true })
+  assert.deepEqual([stopped.ok, stopped.removed, await local(b, 'both')], [true, true, []], JSON.stringify(stopped))
+  for (const root of [b, a]) assert.deepEqual([(await state(root)).selected, (await state(root)).discarded, (await state(root)).archived], [['a'], undefined, true])
+})
+
+test('a keep after a run whose publish failed leaves the choice standing on the closed record that goes up with that run', async (t) => {
+  const { a, remote, temporary } = await devices(t, 'late')
+  await abStart({ targetRoot: a, slug: 'late', variants: 2, basePort: 4989 })
+  assert.equal((await run(a, 'late', 'a', { promptFile: await prompt(temporary, 'a.md', 'Make it a.') }, session('a'))).published.pushed, true)
+  await git(a, 'remote', 'set-url', 'origin', path.join(temporary, 'gone.git'))
+  assert.equal((await run(a, 'late', 'a', { promptFile: await prompt(temporary, 'more.md', 'Make it more.') }, session('more'))).published.pushed, false)
+  await git(a, 'remote', 'set-url', 'origin', remote)
+  const kept = await abKeep({ targetRoot: a, slug: 'late', variant: 'a' })
+  assert.deepEqual([kept.pushed, kept.remoteCopy?.reason], [true, undefined], JSON.stringify(kept))
+  // The closed record on the remote holds the run that never went up before, and names the source the choice was made on.
+  const closed = JSON.parse(await git(remote, 'show', 'refs/heads/ab/late/record:record.json'))
+  assert.deepEqual([closed.variants.a.runs.length, typeof closed.closed.source], [2, 'string'])
+  const state = (options) => choices({ targetRoot: a, ...options }).then(({ groups }) => groups.find((group) => group.id === 'showcase:late'))
+  assert.deepEqual([(await state({ archived: true })).selected, await state()], [['a'], undefined])
+})
+
 test('SETTINGS session-push false keeps the comparison on this device and every step says so', async (t) => {
   const { a, remote } = await devices(t, 'local')
   await writeFile(path.join(a, 'spec/SETTINGS.md'), '# SETTINGS\n- push: false\n- session-push: false\n'); await git(a, 'add', 'spec/SETTINGS.md'); await git(a, 'commit', '-q', '-m', 'local only')

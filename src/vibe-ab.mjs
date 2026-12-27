@@ -1092,7 +1092,8 @@ async function tidy(ctx, slug, trees, prune, closed = false) {
 // drop), then everything it made goes, the branches under the pruning rule, here and on the remote where they stand as
 // last published (`remote` false leaves the remote branches; one that moved since stays, standing in the record that
 // goes up). The record stays as closed, here and published, so the recorded choice keeps naming the comparison and no
-// later read turns it back to waiting. A choice or a record the remote does not take stays on this machine. A comparison the catalog does not list has no choice to record: its
+// later read turns it back to waiting: the closed record names the source the choice was made on (closed.source), whatever
+// runs it holds that never went up before. A choice or a record the remote does not take stays on this machine. A comparison the catalog does not list has no choice to record: its
 // record goes as it always did. Returns { discarded, remoteCopy }.
 async function settle(ctx, slug, record, { selected, why, prune, remote = true }) {
   const trees = made(record)
@@ -1108,6 +1109,7 @@ async function settle(ctx, slug, record, { selected, why, prune, remote = true }
   }
   const live = await update(ctx, slug, (live) => {
     if (live.published?.state) live.closed ??= { state: live.published.state, ...(live.published.state === record.published?.state && Object.keys(last).length ? { tips: last } : {}) }
+    if (live.closed) live.closed.source = choice.source
     for (const [name, tree] of trees) Object.assign(name === BASE ? live.scaffoldTree : live.variants[name], { path: null, tip: tips[tree.branch] })
   })
   await tidy(ctx, slug, trees, prune, true)

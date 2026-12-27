@@ -36,11 +36,12 @@ async function decorate(ctx, group) {
   }
   const decides = stored => stored?.schemaVersion === 1 && stored.id === id && stored.source === source && valid(options, stored.selected, kind)
   let { at: tip, stored } = await read(local)
-  // A choice the remote did not take (settleChoice) is held at this machine's own ref: it decides here until a published one does.
+  // A choice the remote did not take (settleChoice) is held at this machine's own ref: it decides here until a published
+  // one does. The published choice it was made over (`over`) is an older one, so the held one stands before it.
   let held = ''
-  if (share && !decides(stored)) {
+  if (share) {
     const own = await read(ref)
-    if (decides(own.stored)) ({ at: held, stored } = own)
+    if (decides(own.stored) && (!decides(stored) || own.stored.over === tip)) ({ at: held, stored } = own)
   }
   const matches = decides(stored)
   // Where no choice is stored the planning record settles it (group.settledBy): what it kept is the choice, and a
@@ -84,14 +85,18 @@ async function save(ctx, entry, selected, dismissed, discarded, { hold = false }
   const { data, source, ref, local, tip } = entry
   const { root, t } = ctx
   const content = { schemaVersion: 1, id: data.id, source, selected, dismissed, ...(discarded ? { discarded } : {}), change: randomUUID() }
-  const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], JSON.stringify(content))).trim()
-  const tree = String(await gitInput(root, ['mktree'], `100644 blob ${blob}\tselection.json\n`)).trim()
-  const next = (await git(root, ['-c', 'commit.gpgsign=false', '-c', 'user.name=GUSTA', '-c', 'user.email=choices@localhost', 'commit-tree', tree, '-m', 'Record choice'])).trim()
+  const commit = async content => {
+    const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], JSON.stringify(content))).trim()
+    const tree = String(await gitInput(root, ['mktree'], `100644 blob ${blob}\tselection.json\n`)).trim()
+    return (await git(root, ['-c', 'commit.gpgsign=false', '-c', 'user.name=GUSTA', '-c', 'user.email=choices@localhost', 'commit-tree', tree, '-m', 'Record choice'])).trim()
+  }
+  const next = await commit(content)
   const stale = t('Could not save. Refresh to check the remote and the latest selection.', '저장하지 못했습니다. 새로 고침해 원격 연결과 최신 선택을 확인하세요.')
   if (data.shared) {
     const sent = await runRemote(ctx, ['push', '--quiet', '--no-follow-tags', `--force-with-lease=${ref}:${tip}`, ctx.remote, next + ':' + ref]).then(() => true, () => false)
     if (!sent && !hold) fail(stale)
-    if (!sent) { await git(root, ['update-ref', ref, next]); return false }
+    // `over`: the published choice this one was made over, which it stands before (decorate). It stays on this machine.
+    if (!sent) { await git(root, ['update-ref', ref, await commit({ ...content, over: tip })]); return false }
   }
   await git(root, ['update-ref', local, next, tip]).catch(() => fail(stale))
   return data.shared
@@ -177,7 +182,9 @@ async function processChoices(ctx, options) {
 
 // The step that settles a comparison records its choice (ARCH-38): `selected` as chosen, none as dropped. Either way
 // the set leaves the open list. A remote that does not answer leaves the record on this machine, where it decides.
-// → { selected, shared }, or null when the catalog has no such set or it lacks an option named.
+// A drop of a set whose choice already settled it (kept on another device) records nothing: that choice stands.
+// → { selected, shared, source }: the choice that stands and the source it names. null when the catalog has no such
+// set or it lacks an option named.
 export async function settleChoice({ targetRoot, kind, slug, selected = [], why }) {
   const ctx = await context(targetRoot)
   if (!ctx) return null
@@ -185,12 +192,14 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why 
     const { entries } = await readChoices(ctx, { action: 'settle' }).catch(() => readChoices(ctx, { action: 'list', localOnly: true }))
     const entry = entries.find(e => e.data.id === kind + ':' + slug)
     if (!entry || !valid(entry.data.options, selected, kind)) return null
+    const { data, source } = entry
+    if (!selected.length && entry.decided && data.archived && data.selected.length) return { selected: data.selected, shared: data.shared, source }
     const shared = await save(ctx, entry, selected, true, !selected.length, { hold: true })
     if (selected.length) {
       const { galleryChoice } = await import('./taste.mjs')
       await galleryChoice(ctx, entry.data, selected, typeof why === 'string' ? why.replace(/[|\x00-\x1f\x7f\u2028\u2029]+/gu, ' ').slice(0, 140) : undefined).catch(() => {})
     }
-    return { selected, shared }
+    return { selected, shared, source }
   })
 }
 
