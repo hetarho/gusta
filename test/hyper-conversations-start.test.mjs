@@ -222,7 +222,9 @@ test('the first start on the files of 0.25.7 shows the conversations, and the fi
 
   const tools = [{ tool: 'claude', available: true, reason: null }, ...['codex', 'agy'].map(tool => ({ tool, available: false, reason: 'not-installed' }))]
   assert.deepEqual(await get(`/api/lobby/model`), { ...modelState('claude', 'opus', ['opus', 'sonnet']), tools })
-  assert.deepEqual(await get(`/api/rooms/${old.app}/model`), { ...modelState('claude', 'sonnet', ['opus', 'sonnet']), tools })
+  // A room also says which tools the project has GUSTA for.
+  assert.deepEqual(await get(`/api/rooms/${old.app}/model`),
+    { ...modelState('claude', 'sonnet', ['opus', 'sonnet']), tools: tools.map(state => ({ ...state, kit: state.tool === 'claude' })) })
   const rights = await get(`/api/rooms/${old.app}/rights`)
   assert.deepEqual([rights.external, rights.always], [true, ['network-port']])
 
