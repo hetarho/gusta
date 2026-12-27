@@ -1251,8 +1251,8 @@
       "host": "srv2304254",
       "pid": 2910466
     },
-    "phase": "checking",
-    "signal": "2026-12-27T00:39:21.627Z",
+    "phase": "failed",
+    "signal": "2026-12-27T00:45:28.476Z",
     "cohort": [
       {
         "id": "02e4e9c80a622d68207b5c53",
@@ -1267,14 +1267,99 @@
       }
     ],
     "candidate": "5e0fe6311a7e078501e6100bb476d601d0dec2fa",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 364186,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "61685c1de91da3e7e6ac33c63513345fa80a2bcb",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "5e0fe6311a7e078501e6100bb476d601d0dec2fa",
+        "tree": "3cdc6c265b36f77afd2078340917b28736b3d12b",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-3932584a-a22d-45d7-beea-08f4c860b05e.log",
+        "tail": [
+          "ℹ todo 0",
+          "ℹ duration_ms 345277.355946",
+          "",
+          "✖ failing tests:",
+          "",
+          "test at test/hyper-lobby.test.mjs:1623:1",
+          "✖ the real engine starts an approved proposal that waited for the agent tools once and a move waits for that, and the command sent after it runs by itself (783.572955ms)",
+          "  [Error: ENOTEMPTY: directory not empty, rmdir '/tmp/gusta-lobby-Oetp0J/projects/.git/gusta/v1'] { errno: -39, code: 'ENOTEMPTY', syscall: 'rmdir', path: '/tmp/gusta-lobby-Oetp0J/projects/.git/gusta/v1' }"
+        ],
+        "failedTests": [],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "5e0fe6311a7e078501e6100bb476d601d0dec2fa",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 364186,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "61685c1de91da3e7e6ac33c63513345fa80a2bcb",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "5e0fe6311a7e078501e6100bb476d601d0dec2fa",
+            "tree": "3cdc6c265b36f77afd2078340917b28736b3d12b",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-3932584a-a22d-45d7-beea-08f4c860b05e.log",
+            "tail": [
+              "ℹ todo 0",
+              "ℹ duration_ms 345277.355946",
+              "",
+              "✖ failing tests:",
+              "",
+              "test at test/hyper-lobby.test.mjs:1623:1",
+              "✖ the real engine starts an approved proposal that waited for the agent tools once and a move waits for that, and the command sent after it runs by itself (783.572955ms)",
+              "  [Error: ENOTEMPTY: directory not empty, rmdir '/tmp/gusta-lobby-Oetp0J/projects/.git/gusta/v1'] { errno: -39, code: 'ENOTEMPTY', syscall: 'rmdir', path: '/tmp/gusta-lobby-Oetp0J/projects/.git/gusta/v1' }"
+            ],
+            "failedTests": [],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-27T00:45:28.476Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-8473cd15-d5f4-4ac9-8f05-1961c6a3dfd0",
     "branch": "integration/8473cd15-d5f4-4ac9-8f05-1961c6a3dfd0",
     "version": {
       "skipped": "off"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
