@@ -1245,10 +1245,11 @@
       "branch": "gusta-session-start-kitcmt-c57e1c61",
       "head": "ecc54ea1162ce514184afa7c33f294b4639c9ea4",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T06:42:45.325Z",
+      "status": "paused",
+      "at": "2026-12-27T06:42:47.019Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "cd2a986b32749ff13ce73112": {
       "id": "cd2a986b32749ff13ce73112",
