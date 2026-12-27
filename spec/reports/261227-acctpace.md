@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-acctpace
-> mode:autopilot | host:srv2304254 | from:2026-12-27T10:10:29.674Z | to:2026-12-27T10:10:46.343Z | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-27T10:10:29.674Z | to:- | push:-
 
 ## done
 
