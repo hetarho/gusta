@@ -38,7 +38,9 @@ async function openPage({ lobby = false, language = 'en', storage, server, clien
     [rights]: { requests: [{ id: 'r1', project: project.id, kind: 'system-package', reason: 'Needs a package.',
       at: '2026-01-05T00:00:00.000Z', state: 'waiting' }] },
     [report]: { name: '261223-a.md', text: 'All checks passed.' },
+    // As the external listener answers: the public preview base is the one source its pages may frame.
     [exhibits]: {
+      frames: ['https://*.example.test'],
       sketch: { waiting: [{ slug: 'topic', title: 'Topic', day: null, options: [{ name: 'a', address: 'https://topic.example.test/a.html' }] }], past: [] },
       showcase: { waiting: [], past: [] },
     },

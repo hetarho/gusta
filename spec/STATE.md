@@ -33,7 +33,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 53 | 53 | - | 0 |
-| HYPER | 64 | 64 | - | 0 |
+| HYPER | 65 | 65 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -48,7 +48,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T590 | The control plane frames the preview channel alone, and an exhibit frame cannot leave its place | HYPER | T580 | todo |
 | T593 | The web client ticks several options and sends them with one Send | ARCH HYPER | T592 | todo |
 | T594 | The editor's Chat ticks several options and sends them with one Send | ARCH | T592 | todo |
 | T596 | Fix review findings of T592 | ARCH | - | todo |
@@ -67,7 +66,6 @@ gusta-registered: true
 ## next
 - gusta-implement-task T596
 - gusta-implement-task T593 T594
-- gusta-implement-task T590
 - gusta-implement-task T577 (room views Sketch and Showcase: T577 T578 first, then T579 T580, T581 last)
 - gusta-sketch room-sketch-showcase-tabs (whether a showcase starts by itself: waits for the owner's answer)
 - gusta-implement-task T572 (a named difficulty and a comparison's effort: T572 first, then T573)
