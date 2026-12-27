@@ -1,5 +1,6 @@
 // `gusta hyper live`: a project session reads what its project hosts (HYPER-48) over the project's channel and asks the
-// owner to publish. No step here publishes or changes anything, and the server's answers hold no saved value.
+// owner to publish, and names the environment values the product needs. No step here publishes or takes a value of an
+// environment value, and the server's answers hold no saved value.
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
@@ -13,9 +14,33 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 export const LIVE_CLI = { timeoutMs: 30_000 }
 // `gusta hyper request` ends with the same code when the owner has not answered: the session ends its turn.
 const LATER = 75
-const USAGE = 'gusta hyper live status [--json] | publish [--build <command> --serve <command>]'
+const FIELDS = 'name, needed, about, form, without'
+const USAGE = `gusta hyper live status [--json] | publish [--build <command> --serve <command>] [--values '<JSON list>'] | values --set '<JSON list>'
+  <JSON list>: the environment values the product needs, each an object with ${FIELDS}. It replaces the earlier list, and [] empties it.`
 
 const listed = values => values.join(', ') || '-'
+
+// The argument is checked for its shape only: every other rule is the server's refusal.
+function namedList(text, t) {
+  let list
+  try { list = JSON.parse(text) } catch { /* Refused below. */ }
+  if (Array.isArray(list) && list.every(entry => entry && typeof entry === 'object' && !Array.isArray(entry))) return list
+  throw new SkillPackageError(t(
+    `Give the environment values as a JSON list of objects with the fields ${FIELDS}, for example '[{"name":"API_KEY","about":"The key of the payment API"}]'.`,
+    `환경 값은 ${FIELDS} 필드를 가진 객체의 JSON 목록으로 주세요. 예: '[{"name":"API_KEY","about":"결제 API의 키"}]'`,
+  ))
+}
+
+// One line for each value, never with a value, then the count of needed ones the owner has not entered.
+function valueLines(values, t) {
+  if (!values.length) return [`${t('Environment values', '환경 값')}: -`]
+  const kind = ({ asked, needed }) => asked === false ? t('no longer asked for', '더 이상 요청하지 않음') : needed === false ? t('optional', '선택') : t('needed', '필수')
+  return [
+    `${t('Environment values', '환경 값')}:`,
+    ...values.map(value => `  ${value.name}: ${kind(value)}, ${value.saved ? t('saved', '저장됨') : t('empty', '비어 있음')}`),
+    `${t('Needed values that are empty', '비어 있는 필수 값')}: ${values.filter(({ asked, needed, saved }) => asked !== false && needed !== false && !saved).length}`,
+  ]
+}
 
 function statusText(state, t) {
   const { commit, lastBuild, request } = state
@@ -26,7 +51,7 @@ function statusText(state, t) {
     `${t('Published commit', '공개한 커밋')}: ${commit ? `${commit.id.slice(0, 12)} ${commit.subject ?? ''}`.trim() : '-'}`,
     `${t('Commits ahead', '앞선 커밋 수')}: ${state.ahead ?? (commit ? t('unknown', '알 수 없음') : '-')}`,
     `${t('Host names', '호스트 이름')}: ${listed(state.hosts)}`,
-    `${t('Value names', '환경 값 이름')}: ${listed(state.valueNames)}`,
+    ...valueLines(state.values ?? [], t),
     ...(request ? [`${t('Last request', '마지막 요청')}: ${liveRequestMessage(request)}`] : []),
   ].join('\n')
 }
@@ -62,23 +87,39 @@ export async function liveCLI(command, args, deps = {}) {
   } = deps
   const t = translator(await readUiLanguage())
   let parsed
-  try { parsed = parseArgs({ args, options: { json: { type: 'boolean' }, build: { type: 'string' }, serve: { type: 'string' } }, allowPositionals: true }) }
+  try { parsed = parseArgs({ args, options: { json: { type: 'boolean' }, build: { type: 'string' }, serve: { type: 'string' }, values: { type: 'string' }, set: { type: 'string' } }, allowPositionals: true }) }
   catch { throw new SkillPackageError(USAGE) }
-  const { positionals, values: { json, ...commands } } = parsed, [step] = positionals
+  const { positionals, values: { json, set, values, ...commands } } = parsed, [step] = positionals
   // The project is the channel's: no argument names one.
-  const fits = positionals.length === 1 && (step === 'status' ? !Object.keys(commands).length
-    : step === 'publish' && !json && (commands.build === undefined) === (commands.serve === undefined))
+  const bare = !Object.keys(commands).length && values === undefined
+  const fits = positionals.length === 1 && (step === 'status' ? bare && set === undefined
+    : step === 'values' ? bare && !json && set !== undefined
+      : step === 'publish' && !json && set === undefined && (commands.build === undefined) === (commands.serve === undefined))
   if (!fits) throw new SkillPackageError(USAGE)
+  // Refused before any request.
+  const list = set ?? values
+  const named = list === undefined ? undefined : namedList(list, t)
   // A server that hangs must not hold the command past the tool's time limit.
-  const call = async (route, body, limitMs) => {
-    const answer = await ask(route, body, { env, signal: AbortSignal.timeout(limitMs) })
+  const call = async (route, body, limitMs, method) => {
+    const answer = await ask(route, body, { env, signal: AbortSignal.timeout(limitMs), ...(method && { method }) })
     if (answer) return answer
     throw new SkillPackageError(t(
       'gusta hyper live works only in a project session of the hyper orchestrator: the coordinator of a room, or a session it starts.',
       'gusta hyper live는 hyper orchestrator의 프로젝트 세션(방의 조정자와 조정자가 시작한 세션)에서만 실행됩니다.',
     ))
   }
-  if (step === 'publish') return publish(commands, { env, call, clock, sleep, write, exit, t })
+  if (step === 'publish') return publish({ ...commands, ...(named && { values: named }) }, { env, call, clock, sleep, write, exit, t })
+  if (step === 'values') {
+    let answer
+    try { answer = await call(CONTRACT.projectRoutes.liveValues, { values: named }, LIVE_CLI.timeoutMs, 'PUT') }
+    catch (error) {
+      // The server's reason is the instruction: the earlier list is kept.
+      if (!(error.statusCode >= 400 && error.statusCode < 500)) throw error
+      write(`${error.message}\n`)
+      return exit(1)
+    }
+    return write(`${valueLines(answer.values, t).join('\n')}\n`)
+  }
   const state = await call(CONTRACT.projectRoutes.live, undefined, LIVE_CLI.timeoutMs)
   write(`${json ? JSON.stringify(state) : statusText(state, t)}\n`)
 }

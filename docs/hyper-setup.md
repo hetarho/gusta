@@ -173,6 +173,14 @@ A Caddy with that module that is already on the server is used as it is. Without
 
 The server creates the wildcard record, gets the certificate and sets the base. It never shows the token again. The automatic setup needs the server's public address on one of its own network interfaces; behind address translation, set the channel up by hand (below). Disconnect in the same place to close the previews to the public. The lobby can use `gusta hyper domain`; that command works only as the user `gusta`, not from your own shell.
 
+## Live
+
+A room's **Live** view hosts the project's product on this server. The project's coordinator supplies the build and serve commands and asks to publish with `gusta hyper live publish`; nothing is public until you press publish in Live or on the card in the room.
+
+The coordinator also names the environment values the product needs, with `gusta hyper live values --set '<JSON list>'` or with `--values '<JSON list>'` on `gusta hyper live publish`. Each entry has `name`, `needed` (true unless given), `about`, `form` and `without`. A newer list replaces the earlier one, and `[]` empties it. `gusta hyper live status` prints each name as needed or optional and empty or saved, and never a value.
+
+You enter every value yourself, in the values sheet of Live on a trusted device. No command takes a value, and a session never asks you for one in the conversation. A name that left the list keeps its saved value until you remove it. A changed value applies from the next publishing.
+
 ## External access
 
 The private network stays the way in for your trusted devices, the paired ones. External access is for a place where you cannot use that network. It gives a temporary session with limited rights under a host name of your own, such as `remote.example.com`. It is off until you connect a host name, and it works with or without a preview domain.
@@ -471,6 +479,14 @@ Cloudflare에 있는 내 도메인으로 미리보기를 공개하려면 다음�
 서버에 그 모듈이 든 Caddy가 이미 있으면 그대로 씁니다. 없고 SHA-256이 기록된 x64·arm64라면 서버가 이 프로젝트에서 빌드한 실행 파일을 내려받고, SHA-256이 기록된 값과 같을 때만 실행합니다.
 
 서버가 와일드카드 레코드를 만들고 인증서를 받은 뒤 기준 이름을 설정합니다. 토큰은 다시 보여 주지 않습니다. 자동 설정은 서버의 공인 주소가 자신의 네트워크 인터페이스에 있어야 합니다. 주소 변환(NAT) 뒤라면 아래처럼 직접 설정하세요. 같은 곳에서 연결을 해제하면 공개 미리보기가 닫힙니다. 로비는 `gusta hyper domain`을 쓸 수 있습니다. 이 명령은 `gusta` 사용자로만 동작하며 소유자의 셸에서는 안 됩니다.
+
+### 라이브
+
+방의 **라이브** 화면은 프로젝트의 제품을 이 서버에서 호스팅합니다. 프로젝트의 조정자가 빌드·서빙 명령을 주고 `gusta hyper live publish`로 게시를 요청합니다. 라이브나 방의 카드에서 게시를 누르기 전에는 아무것도 공개되지 않습니다.
+
+조정자는 제품에 필요한 환경 값의 이름도 알려 줍니다. `gusta hyper live values --set '<JSON 목록>'`을 쓰거나 `gusta hyper live publish`에 `--values '<JSON 목록>'`을 붙입니다. 항목마다 `name`, `needed`(주지 않으면 true), `about`, `form`, `without`이 있습니다. 새 목록은 이전 목록을 대신하고 `[]`는 목록을 비웁니다. `gusta hyper live status`는 이름마다 필수인지 선택인지, 비어 있는지 저장됐는지를 보여 주고 값은 보여 주지 않습니다.
+
+값은 모두 신뢰 기기의 라이브 값 시트에서 직접 넣습니다. 값을 받는 명령은 없고, 세션은 대화에서 값을 묻지 않습니다. 목록에서 빠진 이름의 저장된 값은 직접 지울 때까지 남습니다. 바꾼 값은 다음 게시부터 적용됩니다.
 
 ### 외부 접속
 

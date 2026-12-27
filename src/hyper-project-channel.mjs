@@ -14,11 +14,11 @@ function endpoint(control) {
 }
 
 /**
- * Calls a `/project/` route: GET without a body, POST with one. Resolves to its JSON, or to null outside a
+ * Calls a `/project/` route: GET without a body, POST with one, or `method` when a route names another. Resolves to its JSON, or to null outside a
  * project session, so a caller can fall back. A refusal throws with the answer's `statusCode`.
  * As `callLocal` it uses no proxy, looks up no name and follows no redirect.
  */
-export async function callProject(path, body, { env = process.env, request = http.request, signal } = {}) {
+export async function callProject(path, body, { env = process.env, request = http.request, signal, method = body === undefined ? 'GET' : 'POST' } = {}) {
   const token = env[PROJECT_ENV.token]
   if (!token) return null
   const target = endpoint(env[PROJECT_ENV.control])
@@ -26,7 +26,7 @@ export async function callProject(path, body, { env = process.env, request = htt
   const options = {
     ...target,
     path,
-    method: body === undefined ? 'GET' : 'POST',
+    method,
     headers: { [PROJECT_TOKEN_HEADER]: token, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
     agent: new http.Agent(),
     signal,

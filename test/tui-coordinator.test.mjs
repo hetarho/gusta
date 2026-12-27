@@ -46,8 +46,10 @@ test('a coordinator under the hyper orchestrator learns the preview command once
   // HYPER-48: one line reads the hosted product, one asks for a publishing and says who publishes.
   const status = /^`gusta hyper live status` prints .*\n/m
   const publish = /^To ask for a publishing .*`gusta hyper live publish`.* it publishes nothing, the owner's press on the card in the room publishes\. On exit 75 end the turn\.\n/m
-  for (const told of [status, publish]) assert.match(first.prompt, told)
-  assert.equal([line, rights, status, publish].reduce((prompt, told) => prompt.replace(told, ''), first.prompt), plain.prompt)
+  // One line names the values: the command, the fields, that the list replaces, and that only the owner enters a value.
+  const values = /^Name the environment values the product needs with `gusta hyper live values --set '<JSON list>'`, or with `--values '<JSON list>'` on `publish`: each entry has `name`, `needed` \(default true\), `about`, `form` and `without`, and the list replaces the earlier one\. The owner enters every value in Live: never ask the owner for a value in the conversation, and never enter, suggest or read one\.\n/m
+  for (const told of [status, publish, values]) assert.match(first.prompt, told)
+  assert.equal([line, rights, status, publish, values].reduce((prompt, told) => prompt.replace(told, ''), first.prompt), plain.prompt)
   assert.doesNotMatch(plain.prompt, /administrator|gusta hyper/)
 })
 
