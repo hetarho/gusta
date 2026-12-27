@@ -31,8 +31,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 56 | 56 | - | 0 |
-| HYPER | 68 | 68 | - | 0 |
+| ARCH | 57 | 57 | - | 0 |
+| HYPER | 69 | 69 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -53,6 +53,10 @@ gusta-registered: true
 | T614 | The server exhibits a branch's working screen as a showcase of one option and names no preview to the owner | HYPER ARCH | T611 | todo |
 | T615 | The room shows a branch's working screen in Showcase, and the Start button of an empty view is readable | HYPER | T614 | todo |
 | T616 | The sketch skill and the coordinator's prompt name the steps that settle a sketch or showcase | ARCH HYPER | T612 T613 | todo |
+| T617 | The `agents-efforts` setting gives a role its effort when a session is routed | ARCH | - | todo |
+| T618 | `vibe loop` gives its effort to the reviewer too, takes `--reviewer-effort` and reads the role efforts | ARCH | T617 | todo |
+| T619 | `work run` takes `--reviewer-effort`, and work sessions, scouts and variants read the role efforts | ARCH | T617 | todo |
+| T620 | A coordinator session runs at the effort set for coordinators | ARCH HYPER | T617 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -66,6 +70,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
 - gusta-implement-task T609 (the server's usage figures in a project's routing: T609 first, then T610)
 - gusta-implement-task T597 (release record: T597 first, then T598 T600 T601, then T599 T602)

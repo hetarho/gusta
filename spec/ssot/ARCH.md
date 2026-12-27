@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r56 | Development and verification rules for the GUSTA kit.
+> r57 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -141,7 +141,17 @@ gusta-first: [1, 3, 5]
     - With one model, a session routed to that tool runs it in place of the model its task `run:` names or its difficulty gives. The effort stays that of the `run:` or the difficulty. An explicit pin on the command still wins.
     - A chosen model that the tool no longer lists is ignored with a warning. ← a run must not stop for a stale choice
     - The choice does not change the coordinator's own model, probes or Yammy.
-  - A coordinator is never given a model or an effort by difficulty. It runs its tool's own setting, or the model the owner picks for it →~HYPER-38.
+  - The owner sets per role the effort of the sessions GUSTA starts, in the `agents-efforts` setting. The roles are worker (a loop unit or a work worker), reviewer, scout, variant (a comparison's scaffold and its variants) and coordinator. It is changed with `vibe settings` or by asking in the conversation →=ARCH-14. ← wherever GUSTA starts a model session the owner can set its effort, by an option of the command or by this setting
+    - No role is set by default. A session of a role that is not set runs as without the setting.
+    - An effort named on the command always wins over the setting.
+    - A set role's effort replaces that of the task `run:` and of the difficulty. It changes neither the tool nor the model of the session. ← a `run:` is the plan's recommendation, and the setting is the owner's choice
+    - An effort that the session's model does not take runs as the highest effort below it that the model takes, else as the model's lowest. A tool whose models cannot be read gets the effort as set, and a tool that takes no effort runs without one. The setting never stops a run. ← a setting holds for many runs, unlike a pin on one command
+    - At the tool's own setting the session is given the effort and no model. GUSTA does not know the model there, so the effort is given as set. It is left out with a warning only when no model the tool lists takes it.
+    - A comparison takes the variant effort when its first session fixes the combination. A later change of the setting does not change that comparison, and its bench runs on the combination.
+    - The coordinator effort is given to the session of every conversation: the lobby and a room →~HYPER-38, Chat in the terminal and in the editor, and the terminal coordinator. The lobby reads the value for all projects, and every other conversation its project's. A change applies from the conversation's next turn.
+    - The setting does not change probes or the sessions of a Yammy branch.
+  - An effort named on `vibe loop` or `work run` holds for the workers and the reviewers of that run. A reviewer's effort named beside it wins for the reviewers. ← a review can need another depth than the work it reads
+  - A coordinator is never given a model or an effort by difficulty. It runs its tool's own setting, or the model the owner picks for it →~HYPER-38 and the effort the owner sets for coordinators.
   - A Chat coordinator delegates scouting, implementation and review to sessions the CLI starts. It tells the owner in its answer which sessions it started. ← the policy can only route sessions that the CLI starts
 - ARCH-16 [o] A tool can hold several signed-in accounts on one machine.
   - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
@@ -460,6 +470,7 @@ gusta-first: [1, 3, 5]
   - After the record, the wireframes not kept and the variants not chosen are removed, with their worktrees and branches. The kept wireframe, the chosen variant's branch and the choice record stay.
   - A settled sketch or showcase is listed as past by its title, its day and the option chosen, in words only.
 ## chg
+- r57 261227 ARCH-15✎ An effort only by a command's option, a task `run:` or the difficulty, and none for a coordinator → also set per role in `agents-efforts`, the coordinator included. An effort named on `vibe loop` reached its units only → its reviewers too, and a reviewer's effort can be named by itself.
 - r56 261227 ARCH-38+ A choice recorded by a command of its own, ideas of planning without a wireframe listed as options → recorded by the step that keeps or drops, the planning record settling what no step recorded, and no option without a wireframe.
 - r55 261227 ARCH-16✎ A figure the hyper orchestrator's server read stayed in the server's record → it reaches the record of every project the server hosts, where the later read of two figures stands.
 - r54 261227 ARCH-37+ No record of what waits for a release → `spec/RELEASES.md`: waiting entries written when code lands, moved under the release when the release branch moves.
