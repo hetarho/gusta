@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| sktopic | srv2304254 | autopilot | 2026-12-27T22:06Z | 2026-12-27T22:06Z | T630 | gusta-session-start-sktopic-bb91650c | 2990e1511dc9 | 71032e514f7b88aac2ae724c |
+| sktopic | srv2304254 | autopilot | 2026-12-27T22:06Z | 2026-12-27T22:12Z | - | gusta-session-start-sktopic-bb91650c | 2990e1511dc9 | 71032e514f7b88aac2ae724c |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -673,8 +673,10 @@ gusta-kind: sessions
 | T616 | sktopic | gusta-session-start-sktopic-bb91650c | 86eb65597170 | 2026-12-27T20:23Z |
 | T628 | sktopic | gusta-session-start-sktopic-bb91650c | 468b25228b24 | 2026-12-27T21:56Z |
 | T629 | sktopic | gusta-session-start-sktopic-bb91650c | d16af5cff69b | 2026-12-27T21:58Z |
+| T630 | sktopic | gusta-session-start-sktopic-bb91650c | 2990e1511dc9 | 2026-12-27T22:12Z |
 
 ## log
+- 261227 T630 done
 - 261227 T629 done
 - 261227 T628 done
 - 261227 T613 review finding: the owner chose one more fix before integration, as T628
@@ -694,4 +696,3 @@ gusta-kind: sessions
 - 261227 T612 done
 - 261227 T618 done
 - 261227 T617 done
-- 261227 gusta-update-ssot ARCH r57 HYPER r69 (ARCH-15✎ HYPER-38✎), gusta-create-task T617 T618 T619 T620
