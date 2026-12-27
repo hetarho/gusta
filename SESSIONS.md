@@ -643,6 +643,7 @@ gusta-kind: sessions
 | T597 | relrec | gusta-session-start-relrec-28c0107e | 68ce1d5e84dc | 2026-12-27T15:32Z |
 
 ## log
+- 261227 sketch preview-leak-notices: HYPER r67 HYPER-6✎, T603 T604; closed-preview list needs no task (gone from the client since 0.27.0)
 - 261227 gusta-update-ssot HYPER start
 - 261227 T597 done
 - 261227 sketch preview-leak-notices start
@@ -662,4 +663,3 @@ gusta-kind: sessions
 - 261227 T591 done
 - 261227 sketch release-ledger start
 - 261227 gusta-update-ssot ARCH start
-- 261227 T589 done
