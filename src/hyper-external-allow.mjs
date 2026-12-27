@@ -72,7 +72,8 @@ const COMMANDS = new Set(['/gusta-yammy', '/reply', '/stop', '/cancel', '/choice
 // The proposals of src/chat-actions.mjs: an answer to a worker's question and the stop of a plan's run.
 const PROPOSALS = new Set(['reply', 'stop'])
 
-// Engine frame → the fields shown. Accounts, tools, models, access modes and settings are left out.
+// Engine frame → the fields shown. Accounts, tools, models, access modes, settings and the card of a learned default
+// (`learned`, HYPER-56) are left out: its routes `roomDefaults` and `changeRoomDefault` are not named above either.
 const SHOWN = {
   ready: ['images', 'waiting'],
   history: ['messages', 'updated'],

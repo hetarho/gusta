@@ -24,7 +24,7 @@ const REFUSED = [
   'domain', 'connectDomain', 'disconnectDomain', 'ownerScreens', 'additions', 'version', 'upgrade', 'startUpgrade', 'memory', 'deleteMemory',
   'lobbyModel', 'chooseLobbyModel', 'roomModel', 'chooseRoomModel',
   'openLobbyConversation', 'openRoomConversation', 'lobbyWaiting', 'roomWaiting', 'chooseTheme',
-  'roomSettings', 'saveRoomSetting', 'settings', 'saveSetting',
+  'roomSettings', 'saveRoomSetting', 'settings', 'saveSetting', 'roomDefaults', 'changeRoomDefault',
   'roomInbox', 'confirmInboxEntry', 'roomWorkspaces', 'removeRoomWorkspace', 'roomKit', 'changeRoomKit', 'move', 'startMove', 'tools', 'startToolsUpdate',
   'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveHosts', 'addLiveHost', 'removeLiveHost', 'liveBuild', 'liveOutput',
   'answerLiveRequest',
@@ -249,7 +249,7 @@ test('the lobby conversation needs the grant, and no frame shows accounts or set
   assert.deepEqual(filterEvent(event('lobby', 'frame', frame, 1, 'c'), READER, OPEN).data, frame)
   const cut = (stream, data) => filterEvent(event(stream, 'frame', data, 1, 'c'), READER, OPEN)?.data
   for (const stream of ['lobby', 'room:a']) {
-    assert.deepEqual(cut(stream, { type: 'answer', text: 't', error: true, approval: null, setting: { key: 'agents' }, failure: { account: 'secret' } }),
+    assert.deepEqual(cut(stream, { type: 'answer', text: 't', error: true, approval: null, setting: { key: 'agents' }, learned: { id: 'c', line: 'l', days: [] }, failure: { account: 'secret' } }),
       { type: 'answer', text: 't', error: true, approval: null })
     const ended = { type: 'answer', text: 'Request stopped.', error: true, stopped: true, written: 'Half', parts: [{ messages: ['q'], text: 'Half' }] }
     assert.deepEqual(cut(stream, { ...ended, model: 'secret' }), ended)

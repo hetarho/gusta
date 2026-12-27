@@ -47,7 +47,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T634 | The server attaches the card of an asked candidate to the answer and serves the learned defaults of a room | ARCH HYPER | T632 | todo |
+| T634 | The server attaches the card of an asked candidate to the answer and serves the learned defaults of a room | ARCH HYPER | T632 | doing@261227.lrndef1 |
 | T635 | A room's conversation shows the card that asks whether a candidate becomes a default | ARCH HYPER | T634 | todo |
 | T636 | The room menu opens a sheet that lists the learned defaults and the candidates | ARCH HYPER | T635 | todo |
 | T638 | A turn that a stop or a restart of the server ended goes on once by itself after the next start | HYPER ARCH | - | todo |
