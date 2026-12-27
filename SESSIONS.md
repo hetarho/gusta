@@ -652,6 +652,7 @@ gusta-kind: sessions
 - 261227 decided ARCH-16: ARCH-16 r55 로그인이 둘인 계정(로비용·작업방용)은 서버의 한 번 읽기를 양쪽 수치로 쓴다. 대안: 작업방 쪽 로그인으로 한 번 더 읽기 — provider 호출이 늘어 요청 범위 밖이라 적용하지 않음. 두 로그인이 서로 다른 계정이면 작업방 세션이 보고하기 전까지 수치가 어긋날 수 있다.
 
 ## log
+- 261227 gusta-update-ssot ARCH r55 ARCH-16✎; gusta-create-task ARCH T609 T610
 - 261227 gusta-update-ssot ARCH start
 - 261227 fix hyper accounts: reset time shows how far ahead it is, on its own emphasized line
 - 261227 T602 done
@@ -671,4 +672,3 @@ gusta-kind: sessions
 - 261227 sketch preview-leak-notices start
 - 261227 fix test vibe-ab: the run result test takes a fixed tool catalog instead of the installed tools
 - 261227 sketch room-sketch-showcase-tabs: T577-T581 T589 T590 landed on develop fee5487a; showcase auto-start still open
-- 261227 sketch release-ledger converted: ARCH-37 HYPER-55, T597-T602
