@@ -1334,10 +1334,11 @@
       "branch": "gusta-session-start-cu31af-ca05a667",
       "head": "3e5a338b85ffc83bb03e4c557ec17d1667bb6bc0",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T10:11:55.162Z",
+      "status": "paused",
+      "at": "2026-12-27T10:11:56.914Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     },
     "b359f167c62db5964cbf2963": {
       "id": "b359f167c62db5964cbf2963",
