@@ -72,7 +72,10 @@
 - 로컬 설치·대상 lint·brief 측정 명령과 다른 기기·맡김 실행기·loop 재현 방법: [설계 노트](docs/design-notes.md#검증-세부).
 
 ## 배포
-- `npm version patch` 후 main에 push한다. release.yml·배포용 npm 고정(npm/cli#10078 임시 대응)의 세부는 [설계 노트](docs/design-notes.md#배포-세부)에 있다.
+- 마감을 통과한 작업은 `develop`에 올라가 원격에 push된다. 배포가 아니다.
+- 배포는 사용자가 요청할 때만 `gusta vibe deploy`로 한다. `main`이 `develop`까지 전진하고 CLI가 버전 커밋을 얹으며, `main`의 CI가 통과하면 npm에 게시된다.
+- `npm version`을 직접 돌리지 않고 `main`에 직접 커밋·push하지 않는다. `main`이 `develop`과 갈라지면 배포가 거절된다.
+- 브랜치와 버전 동작은 `spec/SETTINGS.md`(land·push·deploy·version)가 정한다. release.yml·배포용 npm 고정(npm/cli#10078 임시 대응)의 세부는 [설계 노트](docs/design-notes.md#배포-세부)에 있다.
 
 <!-- gusta:begin managed by gusta: do not edit inside this block (gusta-update rewrites it with "gusta agent-block"); write project rules outside it -->
 ## GUSTA

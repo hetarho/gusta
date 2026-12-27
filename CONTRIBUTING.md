@@ -39,12 +39,13 @@ python3 -m http.server --directory site 4173   # http://localhost:4173
 
 ## 릴리스
 
-`package.json`의 버전을 올려 `main`에 푸시하면 GitHub Actions(`release.yml`)가 npm에 자동 배포합니다. 이미 배포된 버전이면 배포를 건너뛰므로, 버전을 올리지 않은 일반 푸시는 안전합니다.
+끝난 작업은 `develop`에 모입니다. 배포할 때 `main`을 `develop`까지 전진시키면 버전 커밋이 함께 올라가고, GitHub Actions(`release.yml`)가 CI를 통과한 그 커밋을 npm에 자동 배포합니다. 이미 배포된 버전이면 배포를 건너뜁니다.
 
 ```bash
-npm version patch   # 또는 minor / major — 버전 커밋과 태그가 함께 생성됩니다
-git push origin main --follow-tags
+gusta vibe deploy   # main을 develop까지 fast-forward하고 버전을 올려 푸시합니다 (새 SSOT 결정이면 minor, 아니면 patch)
 ```
+
+`npm version`을 직접 실행하지 않습니다. major 버전만 `package.json`을 직접 고쳐 `develop`에 올려 둡니다. `main`에 직접 커밋하면 `develop`과 갈라져 배포가 거절됩니다.
 
 ### VS Code 확장 배포
 
