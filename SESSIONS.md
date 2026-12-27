@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| cu31af | srv2304254 | autopilot | 2026-12-27T10:00Z | 2026-12-27T10:04Z | T561 | gusta-session-start-cu31af-ca05a667 | 7a020aaaea00 | 757b63f5eab3edcc8dc3adff |
+| cu31af | srv2304254 | autopilot | 2026-12-27T10:00Z | 2026-12-27T10:08Z | - | gusta-session-start-cu31af-ca05a667 | 4c1c12b201eb | 757b63f5eab3edcc8dc3adff |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -616,8 +616,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T559 | askfix | gusta-session-start-askfix-c7c7b9ba | a04664623b31 | 2026-12-27T09:54Z |
 | T560 | askfix | gusta-session-start-askfix-c7c7b9ba | 9378926f0479 | 2026-12-27T10:06Z |
+| T561 | cu31af | gusta-session-start-cu31af-ca05a667 | 4c1c12b201eb | 2026-12-27T10:08Z |
 
 ## log
+- 261227 T561 done
 - 261227 T560 done
 - 261227 sketch account-reset-pace done: ARCH r50 HYPER r60, T562-T567 after T561, plan-push 46182701
 - 261227 sketch account-reset-pace: ARCH r49 HYPER r59, T562-T567, ideation account-reset-pace converted
@@ -637,4 +639,3 @@ gusta-kind: sessions
 - 261227 T556 done
 - 261227 T553 done
 - 261227 T552 done
-- 261227 ideation live-env-keys converted
