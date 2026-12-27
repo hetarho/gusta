@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "tag": "cu31af",
+  "branch": "gusta-session-start-cu31af-ca05a667",
+  "host": "srv2304254",
+  "report": "spec/reports/261227-cu31af.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {
+    "T562": [
+      {
+        "tool": "claude",
+        "model": null,
+        "effort": null,
+        "account": "default",
+        "source": "own",
+        "recommended": "claude/sonnet@high"
+      }
+    ]
+  },
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T561",
+    "T562",
+    "T563",
+    "T564",
+    "T565",
+    "T566",
+    "T567"
+  ],
+  "request": {
+    "digest": "ee8c536263d9663d",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
