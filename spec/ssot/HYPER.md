@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r57 | One always-on server commands every project and administers itself from the owner's phone.
+> r58 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -611,14 +611,27 @@ gusta-first: [1, 2, 5]
     - Removing a name removes its DNS record and its certificate, and the name no longer answers.
     - Disconnecting the preview domain closes the product to the public with the previews →~HYPER-6. Its names are kept and connect again with the domain.
   - The owner enters the environment values the product needs in Live on a trusted device, each a name and a value.
+    - The project's coordinator names the values the product needs, and the owner types no name it named. The list comes with a publish request or by itself, and a newer list replaces the earlier one.
+    - Each named value has a name, one line saying what it is, whether the product needs it or runs without it, the form of a value, and what happens without it.
+    - A list holds at most 50 names, and each of its texts at most 200 characters. A name has the form of an environment variable name. A list that breaks one of these is refused with the reason.
+    - The coordinator never enters, suggests or reads a value. Only the owner enters one. ← a value is the owner's secret, and what a session writes reaches a prompt
+    - A named value shows in Live at once as waiting for its value, without a card. ← a name without a value changes nothing that runs
+    - What the coordinator wrote about a value is shown as plain text. ← it is text from a project →~ARCH-18
+    - The owner also adds a name the list lacks.
+    - A name that left the list keeps its saved value and is shown as no longer asked for. Only the owner removes it. ← a session never deletes a saved value
+    - A publishing with a needed value still empty is not refused. The publish button and a publish card say how many needed values are empty. ← the list can be wrong, and the owner decides
     - A value is kept on the server only. The web client lists the names and never shows a value again. The owner replaces or removes one.
     - A changed value applies from the next publishing, and the view says so while what runs is older than the values.
     - The build and the product's process get the values. No project session, prompt, report, notice or log gets them, and a build record shows a saved value masked.
     - The product runs as the same user as project sessions →~ARCH-18, so a session working in a project on the same server could read the values from the running product. The values sheet says so. ← every project runs as one user without administrator rights
+  - The values sheet lists each value on one line: its name, needed or optional, and empty or saved. The values the project named come first, then the ones the owner added.
+    - A press on a line shows that value alone, with the other lines dimmer: what it is, the form of a value, what happens without it, and the field. ← what a value is must be read before it is typed
+    - One button above the list goes through the empty values in turn, the needed ones first. Saving one shows the next, and the owner skips one.
+    - The sheet says how many needed values are empty.
   - The view shows, from the top:
     - the product's card: the state (running, publishing, failed, stopped or not set up), the first address, the published commit with its subject and when it was published
     - the publish button with the count of commits ahead
-    - rows that open sheets →~HYPER-24: host names, environment values, earlier versions and build records
+    - rows that open sheets →~HYPER-24: host names, environment values with the count of needed values still empty, earlier versions and build records
     - open and stop
   - A press is shown at once as in progress and as done only after the server confirms →=HYPER-37.
   - An external session neither sees the Live view nor changes anything of it, and the server refuses its request →=HYPER-32. It sees a publish card without its buttons and without the commands.
@@ -703,6 +716,7 @@ gusta-first: [1, 2, 5]
 - move: move that restarts prod → a conversation of the lobby or a room answers(⇒ waits, shown in the lobby | owner presses move now ⇒ cut) | none answers → restart → waiting messages delivered → result in the lobby
 - live: owner(room → Live) → publish(release branch tip) → build → start beside the old one(answers ⇒ takes over | fails ⇒ old one stays, reason shown, notice) → address(under the preview base | owner's host name)
 - live from the room: owner asks in the room → coordinator asks(commit | changed commands) → publish card(publish | not now) → owner presses on a trusted device ⇒ live
+- live values: coordinator names values(name | what it is | needed or optional) → Live(waiting for a value, count of needed ones empty) → owner(values sheet → one value alone → value) → next publishing
 - live host name: owner(Live → host names → name inside the saved token's zone) → server(DNS record → certificate → route) → the product answers under it
 - restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(turns shown as cut | rooms, notices and previews restored)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
@@ -734,6 +748,7 @@ gusta-first: [1, 2, 5]
 - The hyper orchestrator never edits a project and never reads a project's files.
 - A project session, a preview server and a hosted product never hold administrator rights.
 - A saved environment value never leaves the server and is never shown, logged or put in a prompt.
+- A project session names environment values and never enters, reads or removes one.
 - A screen definition never runs code.
 - No credential, pairing secret, external code, session token or audio is written to the spec, a report, a notice or a log.
 - No model is called while waiting.
@@ -743,6 +758,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r58 261227 HYPER-48✎ The owner typed every environment value's name → the project's coordinator names the values the product needs, with what each is, and only the owner enters a value. The values sheet listed names → it lists name and state, shows one value alone with what it is, and goes through the empty ones. Live and a publish card say how many needed values are empty.
 - r57 261227 HYPER-7✎ Adding a project installed GUSTA and committed nothing → it commits the installer's files alone at once, as the Install button does. A failed install after a clone registered nothing → the project is added with its folder as before, and its room offers Install.
 - r56 261227 HYPER-31✎ A closed browser lost the session on the device while it stayed open on the server → the device opens the same session again until it ends. Idle time up to 8 hours → also 24 hours.
 - r55 261227 HYPER-51✎ Both copies checked after an update → each copy that existed before, and a copy a user never had is not reported. A run by hand refused with the setting at off → it updates.
