@@ -25,6 +25,7 @@ gusta-registered: true
 | past-choices-gallery | open@261225 |
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
+| ab-effort | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
