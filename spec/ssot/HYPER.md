@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r55 | One always-on server commands every project and administers itself from the owner's phone.
+> r56 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -322,7 +322,7 @@ gusta-first: [1, 2, 5]
   - Settings on a trusted device has an external access section. There the owner chooses the scope, the lobby's conversation and the idle time, then issues an external code.
     - Scope: every project, or the projects the owner ticks. Nothing is chosen beforehand.
     - Lobby's conversation: readable or not. Not readable unless the owner chooses it.
-    - Idle time: how long the session stays open after its last use. 30 minutes, 1 hour, 4 hours or 8 hours. 30 minutes unless the owner chooses another.
+    - Idle time: how long the session stays open after its last use. 30 minutes, 1 hour, 4 hours, 8 hours or 24 hours. 30 minutes unless the owner chooses another.
   - An external code is 8 random digits. It works once and expires after 2 minutes. Five wrong entries discard it. The owner can cancel it, and issuing a new one discards the earlier one.
   - Code entries are limited to 10 a minute for the whole server. Past that an entry is refused unchecked. ← a flood of guesses must not reach the code
   - The external page asks for the code and shows nothing else of the server before a session starts. A device that may reconnect is also offered Reconnect →=HYPER-52.
@@ -335,6 +335,7 @@ gusta-first: [1, 2, 5]
     - the external host name being disconnected →=HYPER-30
     - a stop or a restart of the server
   - A session in use has no longest duration and no idle limit but the chosen one. ← a session must not end in the middle of the owner's work
+  - Closing the browser on the external device ends no session. The device opens the same session again, without a code and without an approval, until the session ends →=ARCH-22. ← the idle time the owner chose must not be cut short by the device's browser
   - The event stream, its reconnection and any request the page sends by itself are no action of the owner. Nothing renews a session by itself, and no action brings an ended session back. A reconnection starts a new session →=HYPER-52.
   - The external page and the external access section say how long after the last use a session ends, never a clock time. ← each use moves the end
   - The external access section lists the active sessions with the device's label, the scope, the start and the idle time. It ends one of them or all.
@@ -737,6 +738,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r56 261227 HYPER-31✎ A closed browser lost the session on the device while it stayed open on the server → the device opens the same session again until it ends. Idle time up to 8 hours → also 24 hours.
 - r55 261227 HYPER-51✎ Both copies checked after an update → each copy that existed before, and a copy a user never had is not reported. A run by hand refused with the setting at off → it updates.
 - r54 261226 HYPER-4✎ HYPER-51✎ Claude Code and Codex updated at a time of day the owner sets, off by default, with a day of waiting and a return → the tools update themselves and the server updates only one that stayed behind for 24 hours, on by default, agy included, without a return. Notice for a failed or returned update → for a tool still behind after 3 days or not working after an update.
 - r53 261226 HYPER-31✎ HYPER-32✎ HYPER-34✎ HYPER-52+ A new external session only after a new code → a device whose session ended by its idle time asks with one press for 24 hours, and the owner's approval starts a new session with the same scope. No notification for an external approval → one for a reconnect request.

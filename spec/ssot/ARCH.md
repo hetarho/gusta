@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r46 | Development and verification rules for the GUSTA kit.
+> r47 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -226,11 +226,13 @@ gusta-first: [1, 3, 5]
   - One module holds the allow-list: each route an external session may call with its check of the room, of the client frame's kind and of the answer's fields, and the streams and kinds of event it may receive. The listener mounts only what that list names. ← a deny-list would open every route, frame and event added later
   - Replayed and live events pass one filter. Each reconnection applies it again with the session's state at that time.
   - The listener mounts no pairing route, no `/local/` route and no `/project/` route, and never reads or sets the device cookie. The control listener never accepts an external session's cookie.
-  - The session cookie carries the `__Host-` prefix and is HttpOnly, Secure and SameSite=Strict, without a lifetime of its own. Its value is random and the server keeps only its hash.
+  - The session cookie carries the `__Host-` prefix and is HttpOnly, Secure and SameSite=Strict. Its value is random and the server keeps only its hash.
+    - It has a lifetime of its own: the session's idle time →=HYPER-31. The server sets it again at each action of the owner. ← a cookie without a lifetime is lost when the browser closes
+    - The server alone decides whether it still works.
   - Every request that is not a read carries an `Origin` header equal to `https://` followed by the external host name. A request without it or with another is refused.
   - External codes, waiting approvals, sessions and reconnect rights live in the server's memory alone. They are never written to a file, the journal, a log or a notice. An event tells the trusted devices only that the list changed.
   - The reconnect mark →~HYPER-52 is a second cookie with the session cookie's prefix and attributes and a random value of its own. The server keeps only its hash.
-    - It has a lifetime of its own that outlasts the reconnect period. The server alone decides whether it still works. ← a cookie without a lifetime is lost when the browser closes
+    - It has a lifetime of its own that outlasts the longest idle time and the reconnect period after it. The server alone decides whether it still works.
     - The server sets it with the session cookie at the approval and clears it at log-out.
     - The allow-list names the reconnect request as a route that needs no session. It is answered for a valid mark alone, and it is no action of the owner.
     - An approved reconnection issues a new session cookie and a new mark. The earlier values work no more.
@@ -388,6 +390,7 @@ gusta-first: [1, 3, 5]
   - A change of cfg.lang translates nothing. The same request translates the saved lines again.
 
 ## chg
+- r47 261227 ARCH-22✎ The session cookie had no lifetime of its own → the session's idle time, set again at each action of the owner.
 - r46 261226 ARCH-22✎ The external device kept the session cookie alone → also a reconnect mark, a cookie with a lifetime whose hash the server keeps in memory, answered on one route without a session.
 - r45 261226 ARCH-35+ No rule named the language of an inbox line → its text is in cfg.lang, and saved lines in another language are translated on the owner's request by a session, with the CLI replacing only the text.
 - r44 261226 ARCH-33+ ARCH-34+ Each kind of worktree had its own removal, some none → one removal by landing for every kind, with run records and Git maintenance. Probes ended by a signal that can be ignored, and tests left processes and folders → a kill after the limit, and tests that clean up.
