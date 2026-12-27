@@ -1464,7 +1464,43 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "b0bfa79c-6475-482c-8db6-3c2c9990f1a4",
+    "owner": "cifix",
+    "ownerId": "1142e1af69027b1f4f1e4a88",
+    "via": "merge",
+    "land": "develop",
+    "base": "8371dc918f9adf2dd47cdf66cbfe1ed87fa71728",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "27209321cdaafaecc3738dc0af7547f0b09953a7"
+    },
+    "at": "2026-12-27T15:33:12.546Z",
+    "deadline": "2026-12-27T16:33:06.500Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 435472
+    },
+    "phase": "preparing",
+    "signal": "2026-12-27T15:33:12.546Z",
+    "cohort": [
+      {
+        "id": "1142e1af69027b1f4f1e4a88",
+        "tag": "cifix",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-cifix-16c1b17c",
+        "head": "27209321cdaafaecc3738dc0af7547f0b09953a7",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "8cd5cd07-bc4d-4fde-a7db-0a64f8616591",
