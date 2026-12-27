@@ -281,16 +281,17 @@ test('serve and save refuse a description file that is not the form with what is
   const started = [], saved = []
   // A pid above any pid_max: the cleanup hook can never signal a real process. An empty env: no orchestrator is told.
   const start = async () => { started.push(1); return { pid: 2 ** 30 + 1, port: 5999 } }
-  const steps = () => [sketchServe({ targetRoot: root, slug: 'home', env: {} }, { start }), SKETCH_STEPS.save({ targetRoot: root, slug: 'home' }, { save: async (options) => saved.push(options.slug) })]
+  // Each step starts when it is awaited: a rejection that nobody awaits yet fails the test under load.
+  const steps = () => [() => sketchServe({ targetRoot: root, slug: 'home', env: {} }, { start }), () => SKETCH_STEPS.save({ targetRoot: root, slug: 'home' }, { save: async (options) => saved.push(options.slug) })]
   for (const [text, message, detail] of [['{', /JSON이 아닙니다/, undefined], ['[{"name":"cards.html","note":1}]', /형식에 맞지 않습니다/, /unknown field: note/]]) {
     await writeFile(file, text)
     for (const step of steps()) {
-      await assert.rejects(step, (error) => error instanceof SkillPackageError && message.test(error.message) && error.message.includes(file) && (!detail || detail.test(error.details.join('\n'))))
+      await assert.rejects(step(), (error) => error instanceof SkillPackageError && message.test(error.message) && error.message.includes(file) && (!detail || detail.test(error.details.join('\n'))))
     }
   }
   assert.deepEqual([started, saved, (await sketchStatus({ targetRoot: root })).sketches], [[], [], []])
   await writeFile(file, JSON.stringify([{ name: 'cards', approach: 'One card for each room', recommended: true, strengths: ['Reads at a glance'] }]))
   assert.deepEqual(await readSketchOptions(dir), [{ name: 'cards', approach: 'One card for each room', strengths: ['Reads at a glance'], recommended: true }])
-  await Promise.all(steps())
+  await Promise.all(steps().map(step => step()))
   assert.deepEqual([started, saved], [[1], ['home']])
 })

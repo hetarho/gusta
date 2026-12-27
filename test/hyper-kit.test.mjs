@@ -238,7 +238,9 @@ test('a second press starts nothing and gets the same answer, and the room stays
     return result
   } })
   const first = change(), second = change()
-  while ((await read()).state !== 'running' || await installedVersion(root) !== SERVER_VERSION) await new Promise(resolve => setTimeout(resolve, 5))
+  // A lock read while the install writes it is not JSON yet.
+  const installed = () => installedVersion(root).catch(() => null)
+  while ((await read()).state !== 'running' || await installed() !== SERVER_VERSION) await new Promise(resolve => setTimeout(resolve, 5))
   // The folder is current already. A push that fails would still take it back.
   assert.equal(await state(), 'older')
   await assert.rejects(send(), { statusCode: 409 })
