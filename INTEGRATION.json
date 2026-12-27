@@ -1350,10 +1350,11 @@
       "branch": "gusta-session-start-acctpace-dfa6b58e",
       "head": "b2d0a9b44ae0d040475d6f0d79ebd06bf2515093",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T10:10:57.217Z",
+      "status": "paused",
+      "at": "2026-12-27T10:10:59.067Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": {
