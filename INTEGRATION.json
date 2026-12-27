@@ -1393,6 +1393,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
+    },
+    "3f0e3388dc3de7fc8f16bb5c": {
+      "id": "3f0e3388dc3de7fc8f16bb5c",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "sktabs",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-sktabs-2f22eddd",
+      "head": "bf43e7e95081a0820a46047f28211e420369b7c5",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-27T13:02:46.158Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
