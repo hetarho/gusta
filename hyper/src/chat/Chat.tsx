@@ -301,7 +301,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
         {/* It waits whatever the conversation does: a working turn or a sent message leaves it pressable (HYPER-56). */}
         {project && !external && <ConversationDefault key={view.stream} lang={lang} project={project} conversation={splitKey(view.stream).id}
-          asked={conversation.learned} messages={conversation.messages} online={!offline} actions={store.defaultActions} />}
+          asked={conversation.learned} messages={conversation.messages} online={!offline} actions={store.defaultActions}
+          known={state.learned[project]} />}
         {!locked && !conversation.active && conversation.showRunSummary && conversation.report && (
           <section className="chat-card run-summary" aria-label={t(lang, 'runEnded')}>
             <strong>{t(lang, 'runEnded')}</strong>

@@ -1,7 +1,7 @@
 // The card that asks in a room's conversation whether a candidate becomes a learned default (HYPER-56). A press goes to
 // the server's route and sends no message: it is not the option buttons of a question (ARCH-23).
-import { useEffect, useState } from 'react';
-import type { AskedDefault, Candidate, DefaultActions, LearnedScope } from '../../api/defaults';
+import { useEffect, useRef, useState } from 'react';
+import type { AskedDefault, Candidate, DefaultActions, LearnedList, LearnedScope } from '../../api/defaults';
 import type { Message } from '../../chat/reduce';
 import { fill, t, type Language } from '../../i18n/strings';
 
@@ -44,9 +44,11 @@ export function DefaultCard({ lang, card, online, error, press }: {
  * later reads the waiting one from the server's list. The server keeps the closed line in the conversation: until that
  * line is among `messages`, the pressed card stands for it.
  */
-export function ConversationDefault({ lang, project, conversation, asked, messages, online, actions }: {
+export function ConversationDefault({ lang, project, conversation, asked, messages, online, actions, known }: {
   lang: Language; project: string; conversation?: string; asked?: AskedDefault; messages: Message[]; online: boolean;
   actions: DefaultActions;
+  /** What the store last read of the project: the menu's sheet changes it too. */
+  known?: LearnedList;
 }) {
   // `seen`: the asked candidate the list was read with. A later answer's candidate is newer than the list.
   const [list, setList] = useState<{ seen?: string; candidates: Candidate[] }>();
@@ -62,6 +64,11 @@ export function ConversationDefault({ lang, project, conversation, asked, messag
     });
     return () => { current = false; };
   }, [actions, project, conversation, seen, online, reads]);
+
+  // A candidate confirmed or discarded in the menu's sheet no longer asks here.
+  // What was known before this card came may be older than the answer that asks.
+  const before = useRef(known);
+  useEffect(() => { if (known && known !== before.current) setList({ seen, candidates: known.candidates }); }, [known]);
 
   const waiting = list && list.seen === seen ? list.candidates.findLast((candidate) => candidate.asked === conversation) : asked;
   const card = waiting && waiting.id !== closed?.id ? waiting : undefined;
