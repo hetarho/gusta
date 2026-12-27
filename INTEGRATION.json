@@ -1299,11 +1299,11 @@
       "branch": "gusta-session-start-flkfix-825d612a",
       "head": "5f3ca1e7e7b2c5869fc83e72d98870751c525177",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T08:05:56.018Z",
+      "status": "paused",
+      "at": "2026-12-27T08:05:57.624Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "4bf8240cb86781fca4d177f1f715a1272a330ac5"
     }
   },
