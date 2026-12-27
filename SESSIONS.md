@@ -615,6 +615,7 @@ gusta-kind: sessions
 - 261227 suggest T567: ARCH-16 후속: Antigravity의 출처(agy usage, 모델 그룹별 창을 창 길이마다 가장 많이 쓴 그룹으로 합침)를 Codex 줄처럼 ARCH-16에 적는다. 측정 안 된 것: 둘째 agy 계정, 한도에 닿은 계정의 출력. 설계 노트 Usage source exploration 표의 Codex 줄(unmeasured)도 T561 결과로 고친다. /gusta sketch에서.
 
 ## log
+- 261227 sketch kit-for-chosen-tool start
 - 261227 sketch ab-effort start
 - 261227 gusta-update-ssot HYPER r61 HYPER-31✎ reference kind only, no task; gusta-doc-review HYPER no edit (rev unchanged by it)
 - 261227 gusta-update-ssot HYPER-31 start
@@ -634,4 +635,3 @@ gusta-kind: sessions
 - 261227 T561 done
 - 261227 T560 done
 - 261227 sketch account-reset-pace done: ARCH r50 HYPER r60, T562-T567 after T561, plan-push 46182701
-- 261227 sketch account-reset-pace: ARCH r49 HYPER r59, T562-T567, ideation account-reset-pace converted
