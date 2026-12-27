@@ -48,7 +48,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T593 | The web client ticks several options and sends them with one Send | ARCH HYPER | T592 | doing@261227.chmulti |
 | T594 | The editor's Chat ticks several options and sends them with one Send | ARCH | T592 | todo |
 
 ## work
@@ -63,7 +62,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T593 T594
+- gusta-implement-task T594
 - gusta-implement-task T577 (room views Sketch and Showcase: T577 T578 first, then T579 T580, T581 last)
 - gusta-sketch room-sketch-showcase-tabs (whether a showcase starts by itself: waits for the owner's answer)
 - gusta-implement-task T572 (a named difficulty and a comparison's effort: T572 first, then T573)
