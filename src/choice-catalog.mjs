@@ -196,7 +196,8 @@ async function showcases(ctx, published) {
     records.set(slug, { tip, record: parse(record), feedback: parse(feedback), published: true })
   }
   const dir = path.join(runtime, 'ab')
-  for (const name of await readdir(dir).catch(() => [])) {
+  // No folder is no comparison on this machine. Any other failure of reading it fails the list.
+  for (const name of await readdir(dir).catch(error => { if (error.code === 'ENOENT') return []; throw error })) {
     const slug = name.slice(0, -5)
     if (!name.endsWith('.json') || !slugPattern.test(slug) || records.has(slug)) continue
     // Only a record that is not JSON is skipped. One that cannot be read fails the list.

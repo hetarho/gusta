@@ -1,4 +1,5 @@
 import http from 'node:http'
+import path from 'node:path'
 import { readFile, access } from 'node:fs/promises'
 import { atomicJSON, processAlive } from './loop-control.mjs'
 
@@ -23,11 +24,12 @@ export function approachLine(text) {
 }
 
 const EMPTY = () => ({ notes: {}, chosen: null })
-// No file is no feedback yet. A file that is there and cannot be read is thrown: a choice must not read as none.
+// No file is no feedback yet. A file that is there and cannot be read or is not JSON is thrown: a choice must not
+// read as none, and a save over it would lose what it held.
 export async function readFeedback(file) {
   const text = await readFile(file, 'utf8').catch(error => { if (error.code === 'ENOENT') return 'null'; throw error })
-  let value = null
-  try { value = JSON.parse(text) } catch { /* Not JSON: no feedback. */ }
+  let value
+  try { value = JSON.parse(text) } catch (error) { throw new Error(`${path.basename(file)} of the comparison is damaged (${file}): ${error.message}`, { cause: error }) }
   return value && typeof value === 'object' ? { notes: value.notes ?? {}, chosen: value.chosen ?? null } : EMPTY()
 }
 

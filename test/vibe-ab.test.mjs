@@ -461,6 +461,34 @@ test('hub page escapes session text and frames each variant at URL plus view pat
   assert.match(unchosen, /<section data-variant="a">/); assert.match(unchosen, /<span id="chosen"><\/span>/)
 })
 
+test('feedback is empty only without its file, and the hub saves nothing over one it cannot read', async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'gusta-ab-hub-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const recordFile = path.join(directory, 'hero.json'), feedbackFile = path.join(directory, 'hero', 'feedback.json')
+  assert.deepEqual(await readFeedback(feedbackFile), { notes: {}, chosen: null })
+  await mkdir(feedbackFile, { recursive: true })
+  await assert.rejects(readFeedback(feedbackFile), { code: 'EISDIR' })
+  await rm(feedbackFile, { recursive: true })
+  const damaged = '{"notes":{"a":{"note":"keep me"'
+  await writeFile(feedbackFile, damaged)
+  await assert.rejects(readFeedback(feedbackFile), /feedback\.json of the comparison is damaged/)
+  await writeFile(recordFile, JSON.stringify({ slug: 'hero', variants: { a: { port: 4101, runs: [] }, b: { port: 4102, runs: [] } } }))
+  const server = createHub({ recordFile, feedbackFile, alive: () => false, now: () => 'T' })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const hub = `http://127.0.0.1:${server.address().port}`
+  for (const [route, body] of [['note', { variant: 'a', note: 'bigger' }], ['choose', { variant: 'b' }]]) {
+    const answer = await post(`${hub}/${route}`, body)
+    assert.equal(answer.status, 500)
+    assert.match(await answer.text(), /feedback\.json of the comparison is damaged/)
+    assert.equal(await readFile(feedbackFile, 'utf8'), damaged)
+  }
+  // Once the file is whole again the hub saves as before.
+  await writeFile(feedbackFile, JSON.stringify({ notes: {}, chosen: null }))
+  assert.equal((await post(`${hub}/choose`, { variant: 'b' })).status, 200)
+  assert.deepEqual((await readFeedback(feedbackFile)).chosen, { variant: 'b', at: 'T' })
+})
+
 test('hub records notes and a choice for known variants only, and ends with its comparison', async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'gusta-ab-hub-'))
   t.after(() => rm(directory, { recursive: true, force: true }))

@@ -274,6 +274,28 @@ test('a comparison whose record or feedback is there and cannot be read fails th
   await fails()
 })
 
+test('a damaged feedback or an unreadable folder of comparisons fails the read, and a chosen showcase never waits again', async t => {
+  const { root } = await project(t)
+  const reads = () => create({ env: {}, services: { projects: { find: async () => ({ id: 'a', root }) } }, deps: { projectAccess: async () => null } }).exhibits('a')
+  const fails = words => assert.rejects(reads(), error => {
+    assert.deepEqual([error.statusCode, error.data], [424, { reason: 'failed' }])
+    assert.match(error.message, words)
+    return true
+  })
+  const files = await localShowcase(root, 'cart', { notes: {}, chosen: { variant: 'a', at: '2026-02-03T04:05:06.000Z' } })
+  const chosen = await reads()
+  assert.deepEqual([chosen.showcase.waiting.length, chosen.showcase.past.map(({ slug }) => slug)], [0, ['cart']])
+  // The choice can no longer be read: no list at all, rather than the showcase waiting again.
+  await writeFile(files.feedback, '{"notes":{},"chosen":{"vari')
+  await fails(/could not be read: feedback\.json of the comparison is damaged/)
+  // A file where the folder of comparisons stands is no missing folder.
+  const folder = path.dirname(files.record)
+  await rm(folder, { recursive: true })
+  assert.deepEqual((await reads()).showcase.waiting, [])
+  await writeFile(folder, '')
+  await fails(/could not be read: ENOTDIR/)
+})
+
 test('a file that is there and cannot be read fails the read with its reason, and a missing one does not', async t => {
   const { root } = await project(t)
   const reads = () => create({ env: {}, services: { projects: { find: async () => ({ id: 'a', root }) } }, deps: { projectAccess: async () => null } }).exhibits('a')

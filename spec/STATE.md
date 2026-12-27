@@ -47,7 +47,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T589 | A comparison record that cannot be read fails the exhibits read and is never overwritten | HYPER | T577 | todo |
+| T589 | A comparison record that cannot be read fails the exhibits read and is never overwritten | HYPER | T577 | doing@261227.sktabs |
 | T590 | The control plane frames the preview channel alone, and an exhibit frame cannot leave its place | HYPER | T580 | todo |
 
 ## work
