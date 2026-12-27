@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| acctpace | srv2304254 | autopilot | 2026-12-27T10:19Z | 2026-12-27T10:46Z | T566 | gusta-session-start-acctpace-dfa6b58e | a24ac51a6516 | b359f167c62db5964cbf2963 |
+| acctpace | srv2304254 | autopilot | 2026-12-27T10:19Z | 2026-12-27T10:48Z | - | gusta-session-start-acctpace-dfa6b58e | a24ac51a6516 | b359f167c62db5964cbf2963 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -627,8 +627,10 @@ gusta-kind: sessions
 | T569 | acctpace | gusta-session-start-acctpace-dfa6b58e | 34ea92f12c10 | 2026-12-27T10:40Z |
 | T565 | acctpace | gusta-session-start-acctpace-dfa6b58e | a2d4b3c9dc28 | 2026-12-27T10:45Z |
 | T570 | askfix | gusta-session-start-askfix-c7c7b9ba | 45616923b1f0 | 2026-12-27T10:46Z |
+| T566 | acctpace | gusta-session-start-acctpace-dfa6b58e | a24ac51a6516 | 2026-12-27T10:48Z |
 
 ## log
+- 261227 T566 done
 - 261227 T570 done
 - 261227 T565 done
 - 261227 gusta-create-task T570 (request askfix: owner view holds test under load; no SSOT change)
@@ -648,4 +650,3 @@ gusta-kind: sessions
 - 261227 sketch account-reset-pace start
 - 261227 T559 done
 - 261227 gusta-update-ssot ARCH r48 ARCH-23✎; gusta-create-task T559 T560 (request askfix)
-- 261227 gusta-update-ssot ARCH start
