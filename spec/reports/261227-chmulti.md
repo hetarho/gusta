@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-chmulti
-> mode:autopilot | host:srv2304254 | from:2026-12-27T14:29:28.846Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-27T14:29:28.846Z | to:2026-12-27T14:47:34.878Z | push:develop
 
 ## done
 - task T592: completed · claude/sonnet@high → claude[default] (76aefa43a9f5)
@@ -501,6 +501,10 @@ gusta-kind: report
 - review T596 (unit 2): approved by codex
 - review T593 (unit 3): approved by codex, 1 findings
 - review T594 (unit 4): approved by codex, 1 findings
+- time: 18m — implementation 15m/4 (model 13m, task checks 2m), gate 0m, CI 0m, host 3m; slowest T593 5m; input 4.5M tokens, cache read 94%
+- task checks: 5 runs, 2m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-chmulti-4eae3ec4 at 68ad9e51ae3010f725260d89fe569e9e41141cc5
