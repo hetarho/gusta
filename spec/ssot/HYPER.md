@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r63 | One always-on server commands every project and administers itself from the owner's phone.
+> r64 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -691,6 +691,9 @@ gusta-first: [1, 2, 5]
   - Both are read from the project's files and its coordination record, as the second user →=ARCH-18. Reading them calls no model →~HYPER-4, starts no session and changes nothing.
   - A view shows one topic: the newest one without a choice. Where several wait, one line names how many and switches between them.
   - One option fills the view, shown from its preview address, and the owner uses it there. A swipe sideways goes to the next option, and marks show which of how many is shown. ← on a phone options side by side are too small to judge →~HYPER-37
+  - The control plane's pages frame addresses of the preview channel only: those under the preview base →=HYPER-6 and, without a connected domain, the server's preview addresses on the private network. They frame no other origin, and no page frames the control plane.
+    - The framed page is of another origin: it reads nothing of the control plane and cannot move the room's page to another address. ← an option is code a session wrote
+    - An option whose address is not one of these is not framed and offers Open alone.
   - Under the option stand its name, one line on its approach, its strengths and weaknesses, and a mark on the recommended one, as the session that made it wrote them.
   - The word of each view in the switch →=HYPER-10 carries the count of its topics without a choice. No count is shown at zero.
   - A pick leads to a conversation, and the view itself chooses, starts and changes nothing. ← a choice is recorded by the coordinator with its reason →~HYPER-6, and starting work uses provider quota
@@ -776,6 +779,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r64 261227 HYPER-53✎ The control plane framed no other origin → it frames the addresses of the preview channel alone, and the framed page cannot move the room's page.
 - r63 261227 HYPER-6✎ HYPER-10✎ HYPER-32✎ HYPER-42- HYPER-46✎ HYPER-48✎ HYPER-53+ HYPER-54+ A room's views Chat, Previews, Progress, Live → Chat, Sketch, Showcase, Live. Previews as one list → one waiting comparison shown an option at a time. The Progress dashboard → removed, with previews, proposals, sessions and reports under Live.
 - r62 261227 HYPER-46✎ HYPER-38✎ A message to a tool the project has no GUSTA for was refused with a step for the land branch → a card with Install for that tool, and the message is sent after the install. The sheet of tools named no such tool → it notes it.
 - r61 261227 HYPER-31✎ Reconnection cited as canonical →=HYPER-52 while HYPER-52 delegated back → cited as related →~HYPER-52. HYPER-31 owns the session rules alone.
