@@ -1,7 +1,7 @@
 // How the commands that serve a screen reach the preview registry of a running hyper orchestrator.
 import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './hyper-cli.mjs'
-import { CONTRACT, PROJECT_ENV, projectId } from './hyper-contract.mjs'
+import { CONTRACT, conversationOfEnv, PROJECT_ENV, projectId } from './hyper-contract.mjs'
 import { callProject } from './hyper-project-channel.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -41,8 +41,9 @@ const unlessForeign = (answer, instead) => answer.catch(error => {
 export const previewsOf = (root, options) => unlessForeign(send(root, undefined, options), [])
 
 // Registers a served screen and returns it with its `url`, or null when no hyper orchestrator runs.
+// The request names the conversation of the session's environment: the closing is told there (HYPER-6).
 export async function announce({ root, kind, name, port, stop }, options) {
-  try { return await send(root, { open: { kind, name, port, stop } }, options) }
+  try { return await send(root, { open: { kind, name, port, stop, conversation: conversationOfEnv(options?.env ?? process.env) } }, options) }
   catch (error) {
     if (error.code === 'HYPER_NOT_RUNNING' || error.code === FOREIGN) return null
     throw error

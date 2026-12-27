@@ -198,6 +198,19 @@ test('a project session announces, lists and withdraws over its project route an
     ['POST', '/project/preview', 'token', { close: { kind: 'sketch', name: 'one' } }],
     ['POST', '/project/preview', 'token', { failed: { name: 'one', reason: 'why' } }],
   ])
+  // The open request of a session names the conversation of its environment, whatever kind it serves (HYPER-6).
+  const conversation = '0f0e0d0c-0b0a-4990-8807-060504030201'
+  const inConversation = { ...options, env: { ...options.env, [PROJECT_ENV.conversation]: conversation } }
+  sent.length = 0
+  for (const kind of ['variant', 'sketch']) await previewFields({ ...preview, kind }, inConversation)
+  await announce({ ...preview, kind: 'branch' }, inConversation)
+  await withdraw({ root, kind: 'sketch', name: 'one' }, inConversation)
+  await announce(preview, { ...options, env: { ...options.env, [PROJECT_ENV.conversation]: 'not an id' } })
+  assert.deepEqual(sent.map(([, , , body]) => body), [
+    ...['variant', 'sketch', 'branch'].map(kind => ({ open: { kind, name: 'one', port: 5001, stop: { pid: 71 }, conversation } })),
+    { close: { kind: 'sketch', name: 'one' } },
+    { open: { kind: 'sketch', name: 'one', port: 5001, stop: { pid: 71 } } },
+  ])
   refused = Object.assign(new Error('refused'), { code: 'ECONNREFUSED' })
   assert.deepEqual(await previewFields(preview, options), {})
   await assert.rejects(previewsOf(root, options), { code: 'HYPER_NOT_RUNNING' })
