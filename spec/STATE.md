@@ -52,7 +52,6 @@ gusta-registered: true
 | T579 | A conversation sketches a screen change before building it and proposes a showcase | ARCH | T577 | todo |
 | T580 | A room has the views Chat, Sketch, Showcase and Live, and exhibits one option at a time | HYPER | T577 | todo |
 | T581 | Live lists branch previews, proposals, sessions and reports, and the Progress view is removed | HYPER | T578 T580 | todo |
-| T582 | Fix final gate failure | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -66,7 +65,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T582
+- gusta-implement-task T577 T578
 - gusta-implement-task T577 (room views Sketch and Showcase: T577 T578 first, then T579 T580, T581 last)
 - gusta-sketch room-sketch-showcase-tabs (whether a showcase starts by itself: waits for the owner's answer)
 - gusta-implement-task T572 (a named difficulty and a comparison's effort: T572 first, then T573)
