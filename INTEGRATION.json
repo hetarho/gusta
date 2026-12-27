@@ -1513,13 +1513,50 @@
       "branch": "gusta-session-start-limsync-4d33b81d",
       "head": "d323b896a113946f701238cea31661e14ac870bb",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T19:10:30.351Z",
+      "status": "paused",
+      "at": "2026-12-27T19:10:32.033Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "4dc2efe0-0638-4caa-b053-e966eb233ab2",
+    "owner": "limsync",
+    "ownerId": "76272bc94d63f8b24f94c4b6",
+    "via": "merge",
+    "land": "develop",
+    "base": "1575cd57a19c6b0265804379b7649f34da02716b",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "d323b896a113946f701238cea31661e14ac870bb"
+    },
+    "at": "2026-12-27T19:10:32.033Z",
+    "deadline": "2026-12-28T02:55:38.329Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 317746
+    },
+    "phase": "preparing",
+    "signal": "2026-12-27T19:10:32.033Z",
+    "cohort": [
+      {
+        "id": "76272bc94d63f8b24f94c4b6",
+        "tag": "limsync",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-limsync-4d33b81d",
+        "head": "d323b896a113946f701238cea31661e14ac870bb",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "7ec8314b-7043-4db2-b76b-a7d27877a0fd",
