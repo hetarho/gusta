@@ -646,6 +646,7 @@ gusta-kind: sessions
 - 261227 decided T608: 두 브랜치를 함께 갱신하는 방법으로 순차 갱신과 사전 검사 대신 원격은 git push --atomic, 로컬은 git update-ref --stdin을 선택했다. 두 번째 갱신이 거절되어도 land에 잘못된 릴리스가 남지 않는다.
 - 261227 decided T601: T601: 릴리스 기록을 어느 ref에서, 어떤 응답으로 읽나. 선택: 새 경로 GET /api/rooms/:id/releases가 land 브랜치의 대기 항목과 릴리스 브랜치(deploy, 없으면 land)의 릴리스를 읽고, 브랜치는 로컬과 원격 추적 ref 중 더 앞선 쪽을 쓰며 원격을 fetch하지 않는다 (대안: Live 배포처럼 읽을 때마다 fetch. HYPER-55는 아무것도 바꾸지 않는다고 정한다). 다른 기기에서 옮긴 릴리스는 프로젝트가 원격과 다음에 주고받은 뒤 보인다. 릴리스는 20개씩, ?before=<릴리스 이름>으로 다음 쪽을 읽는다. land가 current이거나 미정이면 checkout의 HEAD 커밋을 읽는다. 외부 허용 목록은 src/hyper-external-allow.mjs에 있어 그 파일과 src/hyper-contract.json, src/hyper-dev.mjs(dev는 prod로 전달), 외부 테스트 둘을 touches에 더했다. src/hyper-server.mjs와 src/hyper-external.mjs는 고치지 않았다.
 - 261227 decided T602: T602에서 정한 것 넷. (1) Live가 릴리스 읽기를 받으려면 touches 밖인 hyper/src/app/store.ts(읽기 생성)와 hyper/src/screens/Room.tsx(타입)를 고쳐야 했다 → 최소로 고쳤다 (alt: 후속 태스크로 분리 — 그러면 줄이 화면에 나오지 않는다). 외부 세션 테스트(external-mode.spec.tsx)의 허용 요청 목록에 릴리스 읽기를 더했다(HYPER-55가 허용). (2) 줄을 누르면 기록이 줄 아래 화면 전체를 대신하고, 다시 누르면 제품으로 돌아온다 (alt: 접힌 줄처럼 제품 위에 펼치기 — impl notes와 design/exhibit-focus에 따라 택하지 않음). (3) 첫 읽기가 실패하면 줄도 오류도 보이지 않고 30초마다 다시 읽는다 (alt: 오류 카드 표시 — Live는 먼저 제품이라 택하지 않음). 펼친 기록에서 다음 쪽이 실패하면 이유와 다시 시도 버튼을 보인다. (4) 날짜 YYMMDD는 언어에 맞춘 긴 날짜로 보이고(예: 2026년 1월 5일), 한국어는 대기 <n>, 배포된 버전: <이름>이다.
+- 261227 parked HYPER-55: T602 반영 뒤 소유자 확인: 휴대폰에서 라이브 맨 위 릴리스 줄이 제품 카드 위에 한 줄로 보이는지, 누르면 기록만 보이고 끝까지 내리면 더 불러오는지, 긴 버전 이름과 대기 수가 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## unlanded
 | id | tag | branch | commit | at |
