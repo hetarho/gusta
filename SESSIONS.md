@@ -590,6 +590,7 @@ gusta-kind: sessions
 - 261226 decided T545: T545: 같은 도구·버전에 뒤처짐과 작동 불가가 겹치면 작동 불가 알림 한 건만 게시하고, 그 버전의 뒤처짐 알림은 이후 검사·재시작에서도 게시하지 않는다. 뒤처짐을 먼저 알린 버전이 나중에 작동 불가가 되면 새 정보이므로 작동 불가는 게시한다. 대안: 버전당 종류 무관 한 건(작동 불가를 놓칠 수 있어 택하지 않음)
 - 261227 decided T529: T529: Settings 화면의 props는 hyper/src/App.tsx가 넘기는데 touches에 없다 → App.tsx에 tools prop 한 줄만 더했다(외부 세션은 undefined). 도구 이름은 계정 화면의 Claude·Antigravity가 아니라 HYPER-51의 Claude Code·Codex·agy로 표시하고, 설정이 off여도 버튼은 누를 수 있으며 서버의 거절 문장을 그대로 보인다 (alt: touches를 고치는 기획 조각 먼저 / 계정 화면의 이름 재사용 / off면 버튼을 흐리게)
 - 261227 suggest HYPER-31: spec lint 경고(T550 이전부터, HYPER r56): 정본 위임이 순환한다 HYPER-31 →= HYPER-52 →= HYPER-31. gusta-update-ssot에서 한쪽을 →~로 바꾼다. T550은 SSOT를 고치지 않았다.
+- 261227 decided T551: 프로젝트 추가 때 만든 GUSTA 설치 커밋의 게시·첫 커밋·land 브랜치 반영을 어떻게 할지 → Install 버튼의 커밋(changeKit)과 똑같이 한다: 브랜치가 세션 대상이고 원격 끝이 폴더와 같을 때만 게시, 커밋 없는 프로젝트는 첫 커밋, 폴더가 다른 브랜치면 land 브랜치에도 같은 파일. 대안: 추가 전용 규칙을 따로 둔다. 이유: 커밋 경로가 하나여야 두 동작이 어긋나지 않는다.
 
 ## unlanded
 | id | tag | branch | commit | at |
