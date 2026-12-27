@@ -60,8 +60,11 @@ after(() => {
 function setup(t, { skills = true, kit = SERVER_VERSION, onReceive, onOpen, orchestrator = 'claude', projectAccess = async () => null, sharedSignIns, engine, accountSignIn = async () => false, agentCatalog = async () => assert.fail('no list is read without a choice') } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-rooms-')))
   const services = []
+  // What still writes under `base` after the services ended: each is awaited before the folder goes.
+  const writers = []
   t.after(async () => {
     for (const service of services) await Promise.resolve().then(() => service.dispose()).catch(error => disposeFailures.push({ name: t.name, error }))
+    for (const ended of writers) await Promise.resolve().then(ended).catch(error => disposeFailures.push({ name: t.name, error }))
     rmSync(base, { recursive: true, force: true })
   })
   const root = path.join(base, 'app')
@@ -134,7 +137,7 @@ function setup(t, { skills = true, kit = SERVER_VERSION, onReceive, onOpen, orch
   const listed = () => journal.since(0, ['lobby']).filter(({ kind }) => kind === 'rooms').map(({ data }) => data)
   // Without the events that tell a change of the project's GUSTA alone.
   const states = () => listed().filter(({ state, kit }, index, all) => state !== (all[index - 1]?.state ?? 'idle') || kit?.state === all[index - 1]?.kit?.state).map(({ state }) => state)
-  return { id, root, context, rooms, restart, last, records, log, received, engines, frames, listed, states, emit: frame => engines.at(-1).emit(frame) }
+  return { id, root, context, rooms, restart, last, records, log, received, engines, frames, listed, states, writers, emit: frame => engines.at(-1).emit(frame) }
 }
 
 test('a posted frame reaches the engine and its frames reach the stream unchanged and in order', async t => {
@@ -2518,8 +2521,9 @@ test('a command that waited for the agent tools behind an approval is given once
 })
 
 test('the real engine starts an approved proposal that waited for the agent tools once and a move waits for that, and the command sent after it runs by itself', { skip: process.platform === 'win32' }, async t => {
-  const { id, root, context, rooms, frames, last } = setup(t, { engine: editorChat })
-  const { env, running } = await runningPlan(t, root, context.root)
+  const { id, root, context, rooms, frames, last, writers } = setup(t, { engine: editorChat })
+  const { env, running, ended } = await runningPlan(t, root, context.root)
+  writers.push(ended)
   context.env.PATH = env.PATH
   const of = type => frames().filter(frame => frame.type === type)
   const until = async met => { for (let n = 0; !met(); n++) { assert.ok(n < 800, JSON.stringify(frames())); await settled() } }
