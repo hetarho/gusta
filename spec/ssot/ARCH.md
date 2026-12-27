@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r54 | Development and verification rules for the GUSTA kit.
+> r55 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -170,6 +170,14 @@ gusta-first: [1, 3, 5]
     - The read uses the tool's command that calls no model. Where a tool has none, it runs one session on the account with the tool's cheapest model and the shortest prompt. ← the owner accepts this quota for a known reset time
     - No other session runs only to read usage. An account at a limit, and an account the `agents` text excludes, is never read by a session.
     - On the hyper orchestrator's server the server starts the daily read. On a machine without it the first routing of a day starts it and does not wait for it.
+  - On the hyper orchestrator's server every figure the server reads reaches the record that each project it hosts routes by. ← routing reads the project's record alone, and an account without a figure there stands last and is never tried
+    - This holds for the daily read, the owner's refresh and the read of an opened accounts view.
+    - At its start and when a project is added, the server brings that project's record up to the figures it holds.
+    - The server writes them as the second user →=ARCH-18. Routing reads no record of the server. ← the second user cannot read the service user's files
+    - Of two figures of one account the one read later stands, whichever side read it. Each figure keeps the time it was read.
+    - A project whose record cannot be written keeps what it had. The read, the other projects and routing go on.
+    - The server's read serves both sign-ins of an account that has two. No second read runs for the project's side.
+    - No read runs more often for it, and the order of accounts follows the same rule as before.
   - An account without a figure has one of two stated reasons: nothing has reported one since its sign-in, or its tool reports none.
   - The `agents` text can exclude an account by its label.
   - A conversation whose account changes continues from the saved history →=ARCH-12.
@@ -442,6 +450,7 @@ gusta-first: [1, 3, 5]
   - It names no branch and no commit. ← the owner reads versions and changes, not Git
 
 ## chg
+- r55 261227 ARCH-16✎ A figure the hyper orchestrator's server read stayed in the server's record → it reaches the record of every project the server hosts, where the later read of two figures stands.
 - r54 261227 ARCH-37+ No record of what waits for a release → `spec/RELEASES.md`: waiting entries written when code lands, moved under the release when the release branch moves.
 - r53 261227 ARCH-23✎ No choice of several options at once, asked in text → a question the coordinator marks as taking several: options tick, and Send sends the ticked ones as one message.
 - r52 261227 ARCH-35✎ ARCH-36+ A sketch offered where arrangements diverged and skipped by a request to build → two wireframes drawn first for every request that changes a screen, a showcase proposed where a drawing cannot answer, started on the go-ahead.
