@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-effortal
-> mode:autopilot | host:srv2304254 | from:2026-12-27T19:41:36.317Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-27T19:41:36.317Z | to:2026-12-27T20:26:10.689Z | push:develop
 
 ## done
 - planning T617 T618 T619 T620: completed · claude[default] (324f12985152)
@@ -527,6 +527,10 @@ gusta-kind: report
 - review T622 (unit 5): approved by codex
 - review T620 (unit 6): changes_requested by codex, 3 findings → T626
 - review T626 (unit 7): approved by codex
+- time: 45m — planning 4m/1, implementation 36m/6 (model 30m, task checks 6m), gate 0m, CI 0m, host 5m; slowest T620 12m; input 11.5M tokens, cache read 95%
+- task checks: 10 runs, 6m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-effortal-243aa127 at bc172494eeab1dc228b0317e98b2187d3ffe8ed2
