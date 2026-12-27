@@ -6,6 +6,7 @@ import type { PairCode } from '../app/store';
 import { DomainSection, type DomainProps } from '../features/domain/DomainSection';
 import { Countdown, ExternalSection, type ExternalProps } from '../features/external/ExternalSection';
 import { PushSection, type PushProps } from '../features/push/PushSection';
+import { ToolsSection, type ToolsProps } from '../features/tools/ToolsSection';
 import { ProjectSettings } from '../features/settings/ProjectSettings';
 import { t, type Language } from '../i18n/strings';
 
@@ -74,7 +75,7 @@ function ThemeSection({ lang, online, current, pending, error, choose }: ThemePr
   );
 }
 
-export function Settings({ lang, secure, setLanguage, online, pairCode, domain, external, notifications, theme, gusta }: PairProps & {
+export function Settings({ lang, secure, setLanguage, online, pairCode, domain, external, notifications, theme, gusta, tools }: PairProps & {
   secure: boolean; setLanguage: (lang: Language) => void; domain: DomainProps; external: ExternalProps;
   /** Absent on the external page. */
   notifications?: PushProps;
@@ -82,6 +83,8 @@ export function Settings({ lang, secure, setLanguage, online, pairCode, domain, 
   theme?: ThemeProps;
   /** The GUSTA settings of every project. Absent on the external page. */
   gusta?: { actions: SettingActions; openSetting: (key: string) => void };
+  /** The agent tools and their updates. Absent on the external page. */
+  tools?: ToolsProps;
 }) {
   return (
     <div className="chat-scroll">
@@ -102,6 +105,7 @@ export function Settings({ lang, secure, setLanguage, online, pairCode, domain, 
           <ProjectSettings lang={lang} online={online} {...gusta} />
         </section>
       )}
+      {tools && <ToolsSection lang={lang} online={online} {...tools} />}
       {notifications && <PushSection lang={lang} secure={secure} online={online} {...notifications} />}
       <PairDevice lang={lang} online={online} pairCode={pairCode} />
       <DomainSection lang={lang} online={online} {...domain} />
