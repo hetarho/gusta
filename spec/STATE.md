@@ -47,7 +47,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T628 | A drop never overwrites a choice another device recorded since, also for a wireframe kept again under the same name | ARCH | T613 | todo |
+| T628 | A drop never overwrites a choice another device recorded since, also for a wireframe kept again under the same name | ARCH | T613 | doing@261227.sktopic |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

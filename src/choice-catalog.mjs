@@ -111,6 +111,19 @@ async function readIdeation({ root, branches, workspace }, published) {
   const local = branches.plan && await refTip(root, 'refs/heads/' + branches.plan) || workspace.git.head
   const ahead = remote && remote !== local && await git(root, ['merge-base', '--is-ancestor', remote, local], [1, 128]) !== null
   const tip = remote && !ahead ? remote : local
+  const { blobs, assets } = await ideationTree(root, tip)
+  const docs = new Map()
+  if (!blobs.size) return { remote, tip, docs, assets }
+  const text = await batchShow(root, [...blobs.values()].map(doc => doc.blob))
+  let i = 0
+  for (const [slug, doc] of blobs) {
+    const body = text[i++] ?? '', quote = quoteLine(body) ?? ''
+    docs.set(slug, { ...doc, body, quote, fields: quoteFields(quote) })
+  }
+  return { remote, tip, docs, assets }
+}
+// The planning records and wireframes of one commit: { blobs: slug → { blob, done }, assets: slug → (file → blob) }.
+async function ideationTree(root, tip) {
   const entries = (await git(root, ['ls-tree', '-r', '-z', tip, '--', 'spec/ideation'])).split('\0')
   const blobs = new Map(), assets = new Map()
   for (const line of entries) {
@@ -124,15 +137,15 @@ async function readIdeation({ root, branches, workspace }, published) {
       assets.get(slug).set(file, blob)
     }
   }
-  const docs = new Map()
-  if (!blobs.size) return { remote, tip, docs, assets }
-  const text = await batchShow(root, [...blobs.values()].map(doc => doc.blob))
-  let i = 0
-  for (const [slug, doc] of blobs) {
-    const body = text[i++] ?? '', quote = quoteLine(body) ?? ''
-    docs.set(slug, { ...doc, body, quote, fields: quoteFields(quote) })
-  }
-  return { remote, tip, docs, assets }
+  return { blobs, assets }
+}
+// The source a sketch has: its planning record and its wireframes, by content. A choice names the source it was made on.
+const sketchSource = (blob, files) => digest([blob, [...files]])
+// The source of the sketch <slug> as one commit holds it, null when that commit has no active record of it.
+export async function sketchSourceAt(root, commit, slug) {
+  const { blobs, assets } = await ideationTree(root, commit)
+  const doc = blobs.get(slug)
+  return doc && !doc.done ? sketchSource(doc.blob, assets.get(slug) ?? new Map()) : null
 }
 // The last stage finished: absent means 1 (FORMAT).
 const stageOf = fields => /^\d$/.test(fields.get('stage') ?? '') ? Number(fields.get('stage')) : 1
@@ -168,7 +181,7 @@ async function sketches(ctx, published) {
     const same = Boolean(remote && (remote === tip || await git(root, ['diff', '--quiet', '--no-ext-diff', '--no-textconv', remote, tip, '--',
       'spec/ideation/' + slug + '.md', 'spec/ideation/' + slug], [1]) !== null))
     groups.push({ kind: 'sketch', id: 'sketch:' + slug, title: plain(subject, 150) || slug, options, published: same,
-      assets: files, source: digest([blob, [...files]]), ...(settled ? { settledBy: 'record', selected: options.map(o => o.id) } : {}) })
+      assets: files, source: sketchSource(blob, files), ...(settled ? { settledBy: 'record', selected: options.map(o => o.id) } : {}) })
   }
   return groups
 }

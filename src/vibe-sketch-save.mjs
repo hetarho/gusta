@@ -10,6 +10,7 @@ import { sections, quoteLine, quoteFields, rowCells } from './spec-format.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { settleChoice } from './choices.mjs'
+import { sketchSourceAt } from './choice-catalog.mjs'
 
 // What a sketch has settled so far, kept where another device finds it. The ideation document is the
 // record; the wireframes are drawn in the git-ignored .tmp/sketch/<slug>/, so `save` copies them beside the
@@ -146,8 +147,9 @@ export async function sketchSave(input = {}) {
   // The stage ends with this save when the saved record had it open, or kept other pages.
   const before = sketchStage(await git(root, ['show', `HEAD:${doc}`], [128]) ?? '', slug)
   const ends = stage >= 2 && (before.stage < 2 || before.pages.join() !== pages.join())
-  // Keeping none now drops the choice of the pages the record saved before kept, not one made elsewhere since.
-  const settle = (selected) => options.settle({ targetRoot: root, kind: 'sketch', slug, selected, replaces: before.pages }).catch(() => null)
+  // Keeping none now drops the choice made on the record saved before, which kept pages: not one made elsewhere since.
+  const replaces = ends && !pages.length && before.pages.length ? await sketchSourceAt(root, 'HEAD', slug) : null
+  const settle = (selected) => options.settle({ targetRoot: root, kind: 'sketch', slug, selected, replaces }).catch(() => null)
   // A drop is recorded while the drafts are still the listed options: the commit below takes them away.
   let choice = ends && !pages.length ? await settle([]) : null
   const saved = await saveWireframes(root, slug, { kept: keptViews(text, slug), stage })

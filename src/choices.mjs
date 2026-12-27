@@ -183,11 +183,11 @@ async function processChoices(ctx, options) {
 // The step that settles a comparison records its choice (ARCH-38): `selected` as chosen, none as dropped. Either way
 // the set leaves the open list. A remote that does not answer leaves the record on this machine, where it decides.
 // A drop of a set whose choice already settled it (kept on another device) records nothing: that choice stands.
-// `replaces` names the choice the drop is of (what the planning record kept before it kept none): the drop is recorded
-// over that very choice, never over a different one made since on another device.
+// `replaces` is the source of the choice the drop is of (the planning record that kept it, before it kept none): the
+// drop is recorded over that very choice, never over one made since on another device, be it of the same pages.
 // → { selected, shared, source }: the choice that stands and the source it names. null when the catalog has no such
 // set or it lacks an option named.
-export async function settleChoice({ targetRoot, kind, slug, selected = [], why, replaces = [] }) {
+export async function settleChoice({ targetRoot, kind, slug, selected = [], why, replaces = null }) {
   const ctx = await context(targetRoot)
   if (!ctx) return null
   return controlTransaction(path.join(ctx.runtime, 'choices', 'sync'), async () => {
@@ -195,7 +195,8 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why,
     const entry = entries.find(e => e.data.id === kind + ':' + slug)
     if (!entry || !valid(entry.data.options, selected, kind)) return null
     const { data, source } = entry
-    const own = replaces.length > 0 && [...replaces].sort().join('|') === [...data.selected].sort().join('|')
+    // A stored choice decides only at the source the catalog reads now, so that source is the one it names.
+    const own = Boolean(replaces) && replaces === source
     if (!selected.length && !own && entry.decided && data.archived && data.selected.length) return { selected: data.selected, shared: data.shared, source }
     const shared = await save(ctx, entry, selected, true, !selected.length, { hold: true })
     if (selected.length) {
