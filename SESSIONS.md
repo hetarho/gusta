@@ -659,6 +659,7 @@ gusta-kind: sessions
 - 261227 parked T613: T613: review findings remain after 2 fix rounds (P2 T624 · src/choices.mjs:198–200, src/vibe-sketch-save.mjs:150); decide how to proceed
 - 261227 decided T614: T614: 대화에 남기는 닫힘 줄과 시작 실패 알림을 어떻게 쓰나 → 닫힘 줄은 "Closed: sketch home — 이유; showcases cart-a, cart-b — 이유." 형태로 종류별로 묶고, 실패는 서버가 사유 앞에 "The sketch|showcase did not open:"을 붙인다(종류를 모르면 "The sketch or showcase") (alt: 알림 글을 hyper-notices에서 조립 — touches 밖). 브랜치 화면 주제의 slug와 title은 브랜치 이름이고 single: true로 표시한다. 서버가 쓰는 줄은 영어뿐이라 다른 언어는 없다
 - 261227 suggest HYPER-53: T614: 외부 세션 화면(src/hyper-external-allow.mjs)은 exhibits에서 single 표시를 떨어뜨려 브랜치 화면에도 Choose this one이 보일 수 있고, progress에 빈 previews를 계속 싣는다. 실패를 알리는 쪽(src/hyper-preview-sources.mjs, src/vibe-ab.mjs, src/hyper-preview-cli.mjs)은 kind를 보내지 않아 알림이 "The sketch or showcase did not open"으로 나오고, 그쪽이 쓴 사유에는 preview라는 말이 남을 수 있다 → single 통과, previews 제거, kind 전달과 사유 문구를 고치는 작은 태스크를 추천 (T614 touches 밖)
+- 261227 decided T620 ARCH-15: T620: 조정자 에포트를 모델에 맞추는 방법 → 선택: 에포트가 설정된 대화만 도구의 모델 목록을 대화당 한 번 읽어(agentCatalog) T617 규칙으로 맞추고, 못 읽으면 적은 대로 넘긴다. 읽기와 맞춤은 embeddedChat 한 곳에 두어 로비·방·에디터·터미널 Chat이 함께 쓴다. 대안: 맞추지 않고 그대로 넘긴다(모델이 받지 않는 값이면 턴이 실패할 수 있다), 턴마다 목록을 다시 읽는다(턴마다 몇 초 늦어진다). 실제 도구로 --resume·exec resume에 에포트 인자를 넣어 보지는 않았다.
 
 ## unlanded
 | id | tag | branch | commit | at |
