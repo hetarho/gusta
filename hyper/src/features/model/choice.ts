@@ -8,6 +8,8 @@ export type ToolState = {
   available: boolean;
   /** Why it cannot run here, one of the contract's toolReasons. */
   reason: string | null;
+  /** In a room: whether the project has GUSTA for the tool (HYPER-46). Missing with a server that does not say. */
+  kit?: boolean;
 };
 export type SavedModel = {
   /** The tool of the conversation, the chosen one at once. null when no tool can run now. */
@@ -35,9 +37,10 @@ export type ModelChoice = {
 
 function readTools(tools: unknown[]): ToolState[] {
   return tools.flatMap((entry) => {
-    const { tool, available, reason } = (entry ?? {}) as Record<string, unknown>;
+    const { tool, available, reason, kit } = (entry ?? {}) as Record<string, unknown>;
     if (typeof tool !== 'string') return [];
-    return [{ tool, available: available === true, reason: typeof reason === 'string' ? reason : null }];
+    return [{ tool, available: available === true, reason: typeof reason === 'string' ? reason : null,
+      ...(typeof kit === 'boolean' ? { kit } : {}) }];
   });
 }
 

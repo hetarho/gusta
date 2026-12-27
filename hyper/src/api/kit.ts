@@ -16,7 +16,11 @@ export type KitChange = {
   land: string; landDetail: string;
   /** `failed`: the reason in the owner's words. */
   error: string;
+  /** The tool it installs GUSTA for beside what the project has. '' when it is the project's own install or update. */
+  tool: string;
 };
+/** A conversation whose message was refused because the project has no GUSTA for its tool, and the install of it. */
+export type ToolKit = { tool: string; starting?: boolean; refusal?: true | string };
 
 const fields = (value: unknown) => (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
 const text = (value: unknown) => typeof value === 'string' ? value : '';
@@ -34,12 +38,18 @@ export function heldKit(room?: Room) {
 }
 
 export function readKitChange(data: unknown): KitChange | undefined {
-  const { state, action, from, to, commit, publish, land, landDetail, error } = fields(data);
+  const { state, action, from, to, commit, publish, land, landDetail, error, tool } = fields(data);
   const known = changes.find((entry) => entry === state);
   return known && {
     state: known, action: action === 'update' ? 'update' : 'install', from: text(from), to: text(to),
-    commit: text(commit), publish: text(publish), land: text(land), landDetail: text(landDetail), error: text(error),
+    commit: text(commit), publish: text(publish), land: text(land), landDetail: text(landDetail), error: text(error), tool: text(tool),
   };
+}
+
+/** The tool that a refused message names: the project has no GUSTA for it. */
+export function lackedTool(data: unknown) {
+  const { reason, tool } = fields(data);
+  return reason === 'tool-kit' ? text(tool) || undefined : undefined;
 }
 
 /** The read and the press share their path. */

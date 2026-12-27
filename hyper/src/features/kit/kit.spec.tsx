@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { HttpError } from '../../api/transport';
+import { conversationServer } from '../../api/conversations.fake';
 import { mount, project } from '../../test/harness';
 
 const ROOMS = '/api/rooms';
@@ -211,4 +212,155 @@ it('shows an external session the card without its button and nothing to send wi
   expect(draft()).toBeNull();
   await report(change('running'));
   expect(app!.get.mock.calls.map(([path]) => path)).not.toContain(KIT);
+});
+
+// A conversation whose tool the project has no GUSTA for: the card above the input box.
+const NO_KIT = 'This project has no GUSTA for codex.';
+const INSTALL = 'Install for codex';
+const installed = { state: 'done', action: 'install', from: '1.3.0', to: '1.3.0', tool: 'codex' };
+const sends = () => app!.frames().filter((body) => (body as { type?: string } | null)?.type === 'send');
+const sendButton = () => app!.host.querySelector<HTMLButtonElement>('.composer .tool-send')!;
+/** The server refuses the next message for the tool, and answers the install as told. */
+function lackTool(kitAnswer: () => Promise<unknown> = async () => installed, refusals = 1) {
+  app!.post.mockImplementation(async (path, body) => {
+    if ((body as { type?: string } | null)?.type === 'send' && refusals-- > 0) {
+      throw new HttpError(409, { error: 'The project has no GUSTA for codex.', reason: 'tool-kit', tool: 'codex', state: 'idle', status: '' });
+    }
+    return path === KIT ? kitAnswer() : {};
+  });
+}
+async function refusedMessage(text = 'Build the page', options: Parameters<typeof mount>[0] = {}, kitAnswer?: () => Promise<unknown>) {
+  answers[ROOMS] = options.answers?.[ROOMS] ?? [roomWith(current)];
+  await open(options);
+  lackTool(kitAnswer);
+  await app!.type('#draft', text);
+  await press(sendButton());
+}
+
+it.each([['en', NO_KIT, INSTALL], ['ko', '이 프로젝트에는 codex용 GUSTA가 없습니다.', 'codex용 설치']] as const)(
+  'puts a card with one button above the input box when a message is refused for a tool without GUSTA (%s)', async (language, reason, action) => {
+    await refusedMessage('Build the page', { language });
+    expect(card()!.textContent).toContain(reason);
+    expect(cardButtons().map((button) => button.textContent)).toEqual([action]);
+    expect(cardButtons()[0].disabled).toBe(false);
+    expect(draft()!.value).toBe('Build the page');
+    expect(app!.host.querySelector<HTMLButtonElement>('.composer .model-control')!.disabled).toBe(false);
+    expect(card()!.compareDocumentPosition(draft()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sends()).toHaveLength(1);
+  });
+
+it('shows at once that the install runs, then sends what stands in the input box by itself', async () => {
+  let done!: (value: unknown) => void;
+  await refusedMessage('Build the page', {}, () => new Promise((resolve) => { done = resolve; }));
+  await app!.type('#draft', 'Build the page, with a footer');
+  await press(cardButtons()[0]);
+  expect(app!.post).toHaveBeenCalledWith(KIT, { tool: 'codex' });
+  expect(card()!.querySelector('[role="status"]')!.textContent).toContain('Installing GUSTA for codex');
+  expect(cardButtons()[0].disabled).toBe(true);
+  expect(sends()).toHaveLength(1);
+
+  await act(async () => done(installed));
+  expect(card()).toBeNull();
+  expect(sends()).toEqual([expect.anything(), { type: 'send', text: 'Build the page, with a footer' }]);
+  expect(draft()!.value).toBe('');
+});
+
+it('sends nothing after the install when the input box is empty', async () => {
+  await refusedMessage();
+  await app!.type('#draft', '');
+  await press(cardButtons()[0]);
+  expect(card()).toBeNull();
+  expect(sends()).toHaveLength(1);
+});
+
+it('says why the install for the tool failed, keeps the message and takes another press', async () => {
+  const reason = 'Nothing was changed. These files have changes that are not committed: AGENTS.md. Commit or undo them first.';
+  let fails = true;
+  await refusedMessage('Build the page', {}, async () => {
+    if (fails) throw new HttpError(409, { error: reason, reason: 'uncommitted', files: ['AGENTS.md'] });
+    return installed;
+  });
+  await press(cardButtons()[0]);
+  expect(card()!.querySelector('[role="alert"]')!.textContent).toBe(reason);
+  expect(draft()!.value).toBe('Build the page');
+  expect(sends()).toHaveLength(1);
+  expect(cardButtons().map((button) => button.textContent)).toEqual([INSTALL]);
+  expect(cardButtons()[0].disabled).toBe(false);
+
+  fails = false;
+  await press(cardButtons()[0]);
+  expect(card()).toBeNull();
+  expect(sends()).toHaveLength(2);
+});
+
+it('dims the install for the tool with the reason while the room works', async () => {
+  await refusedMessage();
+  await rooms(current, 'working');
+  const [button] = cardButtons();
+  expect(button.disabled).toBe(true);
+  expect(described(button)).toBe(WORKING);
+  await rooms(current);
+  expect(cardButtons()[0].disabled).toBe(false);
+  expect(cardButtons()[0].getAttribute('aria-describedby')).toBeNull();
+});
+
+it('has no button for the tool where the server is behind the project’s GUSTA', async () => {
+  const newer = { state: 'newer', installed: '1.4.0', server: '1.3.0' };
+  await refusedMessage('Build the page', { answers: { ...answers, [ROOMS]: [roomWith(newer)] } });
+  expect(card()!.textContent).toContain(NO_KIT);
+  expect(card()!.textContent).toContain('The server is behind: it runs GUSTA 1.3.0, this project has 1.4.0.');
+  expect(cardButtons()).toEqual([]);
+  expect(draft()!.value).toBe('Build the page');
+});
+
+it('takes the card away when the owner chooses another tool for the conversation', async () => {
+  await refusedMessage();
+  // A model of the same tool leaves it.
+  await act(async () => app!.store.chooseModel('room:sample', 'codex', 'model-small'));
+  expect(card()).not.toBeNull();
+  await act(async () => app!.store.chooseModel('room:sample', 'claude'));
+  expect(card()).toBeNull();
+  expect(draft()!.value).toBe('Build the page');
+});
+
+it('shows an external session no card for the tool', async () => {
+  answers['/api/session'] = { plane: 'external', state: 'active', projects: [project], lobby: false, minutes: 30, language: 'en' };
+  await refusedMessage();
+  expect(card()).toBeNull();
+  expect(draft()!.value).toBe('Build the page');
+});
+
+it('keeps the card to the conversation whose message was refused', async () => {
+  const server = conversationServer(['lobby', 'room:sample']);
+  const first = server.add('room:sample', [['First', 'Done']]);
+  const second = server.add('room:sample', [['Second', 'Done']]);
+  answers[ROOMS] = [roomWith(current)];
+  for (const path of ['/api/lobby/conversations?open=1', '/api/rooms/sample/conversations?open=1',
+    `/api/rooms/sample/conversations/${first}`, `/api/rooms/sample/conversations/${second}`]) answers[path] = server.get(path);
+  await open();
+  const show = (id: string) => act(async () => app!.store.showConversation('room:sample', id));
+  await show(first);
+  lackTool();
+  await app!.type('#draft', 'Build the page');
+  await press(sendButton());
+  expect(card()!.textContent).toContain(NO_KIT);
+
+  await show(second);
+  expect(card()).toBeNull();
+  await app!.type('#draft', 'Another task');
+  await press(sendButton());
+  expect(card()).toBeNull();
+  expect(sends().at(-1)).toEqual(expect.objectContaining({ type: 'send', text: 'Another task' }));
+  await show(first);
+  expect(card()!.textContent).toContain(NO_KIT);
+  expect(draft()!.value).toBe('Build the page');
+});
+
+it('shows no card of what changed for an install for a tool that another device ran', async () => {
+  answers[ROOMS] = [roomWith(current)];
+  await open();
+  await report({ ...installed, state: 'running' });
+  await report(installed);
+  expect(card()).toBeNull();
+  expect(draft()).not.toBeNull();
 });

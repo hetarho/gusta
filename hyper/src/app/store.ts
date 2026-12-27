@@ -22,7 +22,7 @@ import {
   LIVE_VIEW, liveBuildPath, liveChangePath, liveHostPath, liveHostsPath, livePath, liveValuePath, liveValuesPath, readBuild,
   readHosts, readLive, readValueNames, readValues, type LiveChange, type LiveRoom, type LiveSource, type LiveState,
 } from '../api/live';
-import { heldKit, kitPath, readKitChange, type KitChange } from '../api/kit';
+import { heldKit, kitPath, lackedTool, readKitChange, type KitChange, type ToolKit } from '../api/kit';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
@@ -151,6 +151,8 @@ export type State = {
   /** By project id, the presses that wait for their answer, and why one was not taken. */
   kitStarting: Record<string, boolean>;
   kitRefusals: Record<string, true | string>;
+  /** By key, the tool of a refused message that the project has no GUSTA for, and its install. */
+  kitTools: Record<string, ToolKit>;
   accounts: Account[] | null;
   accountsError: boolean;
   /** By project id, for the rooms this page opened. */
@@ -418,7 +420,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     latestNotice: '', places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
     modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {},
-    kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {},
+    kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
     ownerScreens: [], additions: null, additionsError: false,
@@ -540,6 +542,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   function chooseModel(key: string, tool: string | null, model?: string | null) {
     if (state.phase !== 'home' || state.external || state.dev || state.connection !== 'online') return;
+    // The card of a tool without GUSTA is of that tool.
+    if (state.kitTools[key] && state.kitTools[key].tool !== tool) set({ kitTools: without(state.kitTools, key) });
     void models.choose(key, tool, model);
   }
 
@@ -748,7 +752,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {}, previews: {}, previewErrors: {},
-      kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {},
+      kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
@@ -1904,6 +1908,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (current !== generation) return false;
       changePlace(stream, (now) => ({ closing: ended(now), order: now.order.filter((entry) => entry !== id),
         records: { ...now.records, [id]: record ?? { ...tab, open: false } } }));
+      set({ kitTools: without(state.kitTools, conversationKey(stream, id)) });
       void loadTabs(stream);
       return true;
     } catch (error) {
@@ -2452,7 +2457,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (error instanceof HttpError && error.status === 401) return unpair();
       // A matching event may have arrived while the HTTP response was in flight.
       if (!state.outbox[stream]?.some((message) => message.id === id)) return confirmMessage(stream, id);
-      if (error instanceof HttpError) return failMessages(stream, entry, postRefusal(view, error));
+      if (error instanceof HttpError) {
+        const tool = lackedTool(error.data);
+        failMessages(stream, entry, postRefusal(view, error));
+        if (tool && view.id && !state.external) set({ kitTools: { ...state.kitTools, [stream]: { tool } } });
+        return;
+      }
       changeMessage(stream, id, 'unsure');
       settleAfterReconnect(stream, id);
     }
@@ -2737,7 +2747,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     set({
       kits: { ...state.kits, [project]: change },
       ...(change.state === 'running' || ended ? { kitRefusals: without(state.kitRefusals, project) } : {}),
-      ...(ended ? { kitResults: { ...state.kitResults, [project]: change } } : {}),
+      // The install for a tool ends with the message that waited for it, not with a card.
+      ...(ended && !change.tool ? { kitResults: { ...state.kitResults, [project]: change } } : {}),
     });
   }
 
@@ -2792,6 +2803,32 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       void refreshRooms();
     } finally {
       if (current === generation) set({ kitStarting: without(state.kitStarting, project) });
+    }
+  }
+
+  /**
+   * Installs GUSTA for the tool that the conversation's message was refused for, then sends what stands in the input box.
+   * The server answers when the install has ended.
+   */
+  async function installToolKit(view: View) {
+    const key = view.stream;
+    const { tool, starting } = state.kitTools[key] ?? {};
+    if (!view.id || !tool || starting || !canPost() || state.external) return;
+    const current = generation;
+    // Another tool chosen meanwhile took the card away.
+    const mine = () => current === generation && state.kitTools[key]?.tool === tool;
+    const tell = (change: Partial<ToolKit>) => set({ kitTools: { ...state.kitTools, [key]: { tool, ...change } } });
+    tell({ starting: true });
+    try {
+      const change = readKitChange(await transport.post(kitPath(view.id), { tool }));
+      if (!mine()) return;
+      if (change?.state !== 'done') return tell({ refusal: change?.error || true });
+      set({ kitTools: without(state.kitTools, key) });
+      void models.load(key);
+      await send(view);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401 && current === generation) return unpair();
+      if (mine()) tell({ refusal: (error instanceof HttpError && refusalText(error)) || true });
     }
   }
 
@@ -3434,7 +3471,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     startYammy: (view: View, choices: YammyChoices) => startYammy(inConversation(view), choices),
     closeYammy: (stream: string) => closeYammy(keyOf(stream)),
     showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, workspaceActions, dismissTabError, loadPreviews, loadAccounts, accountActions,
-    changeKit, dismissKitResult,
+    changeKit, installToolKit, dismissKitResult,
     loadRights, answerRights, withdrawRights, loadPublishes, answerPublish, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade, toolsActions, moveNow, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
     push: pushControl,

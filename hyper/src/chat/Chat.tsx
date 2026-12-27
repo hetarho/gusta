@@ -179,8 +179,10 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const project = view.id;
   const kit = kitOf(room);
   const kitHeld = Boolean(heldKit(room));
+  // The project has no GUSTA for the tool of this conversation: its card stands above the input box.
+  const lacks = project && !kitHeld && !external ? state.kitTools[view.stream] : undefined;
   // The room's own state is the most urgent one, so a working conversation can stand behind a question.
-  const roomWorks = kitHeld && (isWorking(conversation, state.rooms.find(({ id }) => id === project))
+  const roomWorks = (kitHeld || Boolean(lacks)) && (isWorking(conversation, state.rooms.find(({ id }) => id === project))
     || Object.values(state.places[roomStream(project!)]?.records ?? {}).some(({ state }) => state === 'working' || state === 'locked'));
   // An option answers only a free conversation: no turn works and no message waits to be delivered.
   const held = kitHeld || blocked || Boolean(view.id && !room) || conversation.active || room?.state === 'working'
@@ -344,10 +346,11 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         </p>}
         {yammy ? <div className="foot-line" data-run={locked || undefined}>{locked ? band : yammy}{status}</div> : band}
         {project && viewOnly(<KitCard lang={lang} kit={kit} change={state.kits[project]} result={state.kitResults[project]}
-          starting={Boolean(state.kitStarting[project])} refusal={state.kitRefusals[project]} working={roomWorks}
-          online={!offline} external={external} press={() => void store.changeKit(project)}
+          lacks={lacks?.tool} starting={Boolean(lacks ? lacks.starting : state.kitStarting[project])}
+          refusal={lacks ? lacks.refusal : state.kitRefusals[project]} working={roomWorks}
+          online={!offline} external={external} press={() => void (lacks ? store.installToolKit(view) : store.changeKit(project))}
           dismiss={() => store.dismissKitResult(project)} />)}
-        {viewOnly(!boxTaken && !kitHeld && <Composer lang={lang} draft={draft} error={boxError} edit={fill}
+        {viewOnly(!boxTaken && !kitHeld && <Composer lang={lang} draft={draft} error={!lacks && boxError} edit={fill}
           disabled={offline || Boolean(view.id && !room) || isSendBlocked(conversation, room)}
           send={() => andShow(() => void store.send(view))}
           images={state.attachments[view.stream] ?? []} preparing={Boolean(state.preparing[view.stream])}

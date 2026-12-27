@@ -1,6 +1,7 @@
 // What a room says about its project's GUSTA (HYPER-46): in the place of the input box the card of a held room with its
-// one button or what an install or update changed, and as a resting warning that the server is behind.
-import { useId } from 'react';
+// one button or what an install or update changed, above the input box the card of a conversation whose tool the project
+// has no GUSTA for, and as a resting warning that the server is behind.
+import { useId, type ReactNode } from 'react';
 import type { HeldKit, KitChange, KitState } from '../../api/kit';
 import { ProgressBar } from '../../app/ProgressBar';
 import { fill, t, type Language } from '../../i18n/strings';
@@ -15,10 +16,41 @@ export const kitReason = (lang: Language, { state, installed, server }: HeldKit)
 const publishing = { published: 'kitPublished', off: 'kitUnpublished', apart: 'kitApart' } as const;
 const CARD = 'chat-card mt-0 mb-2 animate-[notice-in_0.15s_ease-out]';
 
-export function KitCard({ lang, kit, change, result, starting, refusal, working, online, external, press, dismiss }: {
+/** The one button of a card, with the step that runs, why the last press failed and why it is dimmed. */
+function Press({ lang, step, running, failure, working, online, press, children }: {
+  lang: Language; step: string; running: boolean; failure?: true | string; working: boolean; online: boolean;
+  press: () => void; children: ReactNode;
+}) {
+  const reasonId = useId();
+  return (
+    <>
+      {running && (
+        <div role="status">
+          <p>{step}</p>
+          <ProgressBar label={step} />
+        </div>
+      )}
+      {failure !== undefined && (
+        <p className="error approval-preview" role="alert">{failure === true ? t(lang, 'actionFailed') : failure}</p>
+      )}
+      {working && !running && <p id={reasonId}>{t(lang, 'kitWorking')}</p>}
+      <div className="chat-actions">
+        <PendingButton lang={lang} pending={running} type="button" className="primary"
+          aria-describedby={working && !running ? reasonId : undefined}
+          disabled={!online || working || running} onClick={press}>
+          {children}
+        </PendingButton>
+      </div>
+    </>
+  );
+}
+
+export function KitCard({ lang, kit, change, result, lacks, starting, refusal, working, online, external, press, dismiss }: {
   lang: Language; kit?: KitState;
   /** The change as last read, and one that this page saw end well. */
   change?: KitChange; result?: KitChange;
+  /** The tool of this conversation that the project has no GUSTA for. `starting`, `refusal` and `press` are then of its install. */
+  lacks?: string;
   starting: boolean;
   /** Why the last press was not taken. `true` when the server gave no reason. */
   refusal?: true | string;
@@ -29,7 +61,6 @@ export function KitCard({ lang, kit, change, result, starting, refusal, working,
   external: boolean;
   press: () => void; dismiss: () => void;
 }) {
-  const reasonId = useId();
   if (kit?.state === 'missing' || kit?.state === 'older') {
     const held = kit as HeldKit;
     const running = starting || change?.state === 'running';
@@ -40,24 +71,26 @@ export function KitCard({ lang, kit, change, result, starting, refusal, working,
       <section className={`${CARD} caution-card`} aria-label="GUSTA">
         <p className="caution-title"><WarningIcon /><strong>{kitReason(lang, held)}</strong></p>
         {external ? <p>{t(lang, 'kitExternal')}</p> : (
+          <Press lang={lang} step={step} running={running} failure={failure} working={working} online={online} press={press}>
+            {t(lang, action)}
+          </Press>
+        )}
+      </section>
+    );
+  }
+  // An external session installs nothing and is not told what the project lacks (HYPER-32).
+  if (lacks && !external) {
+    return (
+      <section className={`${CARD} caution-card`} aria-label="GUSTA">
+        <p className="caution-title"><WarningIcon /><strong>{fill(t(lang, 'kitToolMissing'), { tool: lacks })}</strong></p>
+        {/* The server's version would take the project back, so it installs nothing there. */}
+        {kit?.state === 'newer' ? <p>{fill(t(lang, 'kitBehind'), { ...kit })}</p> : (
           <>
-            {running && (
-              <div role="status">
-                <p>{step}</p>
-                <ProgressBar label={step} />
-              </div>
-            )}
-            {failure !== undefined && (
-              <p className="error approval-preview" role="alert">{failure === true ? t(lang, 'actionFailed') : failure}</p>
-            )}
-            {working && !running && <p id={reasonId}>{t(lang, 'kitWorking')}</p>}
-            <div className="chat-actions">
-              <PendingButton lang={lang} pending={running} type="button" className="primary"
-                aria-describedby={working && !running ? reasonId : undefined}
-                disabled={!online || working || running} onClick={press}>
-                {t(lang, action)}
-              </PendingButton>
-            </div>
+            {!starting && !working && <p>{t(lang, 'kitToolSends')}</p>}
+            <Press lang={lang} step={fill(t(lang, 'kitToolInstalling'), { tool: lacks })} running={starting}
+              failure={starting ? undefined : refusal} working={working} online={online} press={press}>
+              {fill(t(lang, 'kitToolInstall'), { tool: lacks })}
+            </Press>
           </>
         )}
       </section>

@@ -479,3 +479,17 @@ it('keeps two models apart that have the same name', async () => {
   await openSheet();
   expect(options().map((entry) => entry.textContent)).toEqual(['Automatic', 'opus 5.6', '✓opus 5.6']);
 });
+
+it.each([['en', 'no GUSTA in this project yet'], ['ko', '이 프로젝트에 아직 GUSTA 없음']])(
+  'notes a tool that the project has no GUSTA for and lets it be pressed (%s)', async (language, note) => {
+    const room = offered();
+    room.tools = room.tools.map((entry) => ({ ...entry, kit: entry.tool !== 'codex' }));
+    const { app } = await open({ language, room });
+    await app.open(roomView);
+    await openSheet();
+    const listed = groups()[0].slice(1);
+    expect(listed.map((entry) => entry.textContent)).toEqual(['claude', `codex — ${note}`, 'agy']);
+    expect(listed.every((entry) => !entry.disabled)).toBe(true);
+    await press(listed[1]);
+    expect(app.post).toHaveBeenLastCalledWith(ROOM, expect.objectContaining({ choice: { tool: 'codex' } }));
+  });

@@ -92,13 +92,14 @@ export function ModelControl({ lang, status, choice, conversation, working, conn
     close();
   }
 
-  function option(value: string | null, label: string, chosen: boolean, press: () => void, unavailable?: string) {
+  /** `unavailable` says why it cannot be pressed, `note` what a press on it means. */
+  function option(value: string | null, label: string, chosen: boolean, press: () => void, unavailable?: string, note = unavailable) {
     return (
       <button key={value ?? ''} type="button" aria-pressed={chosen} disabled={unavailable !== undefined}
         className={chosen ? 'chosen' : undefined} onClick={press}>
         {chosen && <span aria-hidden="true">✓</span>}
         {label}
-        {unavailable !== undefined && <> <span className="font-normal text-muted">— {unavailable}</span></>}
+        {note !== undefined && <> <span className="font-normal text-muted">— {note}</span></>}
       </button>
     );
   }
@@ -139,7 +140,9 @@ export function ModelControl({ lang, status, choice, conversation, working, conn
                       {option(null, t(lang, 'modelAuto'), chosenTool === null, () => pressTool(null))}
                       {tools.map((entry) => option(entry.tool, entry.tool, entry.tool === chosenTool, () => pressTool(entry.tool),
                         entry.available ? undefined
-                          : t(lang, TOOL_REASONS[entry.reason as keyof typeof TOOL_REASONS] ?? 'toolCannotRun')))}
+                          : t(lang, TOOL_REASONS[entry.reason as keyof typeof TOOL_REASONS] ?? 'toolCannotRun'),
+                        // It can be chosen: its first message brings the card that installs it.
+                        entry.available && entry.kit === false ? t(lang, 'toolNoKit') : undefined))}
                     </div>
                   </fieldset>
                   {noTool && <p>{t(lang, 'modelNoTool')}</p>}
