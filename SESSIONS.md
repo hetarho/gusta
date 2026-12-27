@@ -640,6 +640,7 @@ gusta-kind: sessions
 | T588 | sktabs | gusta-session-start-sktabs-2f22eddd | 977b8e13e187 | 2026-12-27T13:48Z |
 
 ## log
+- 261227 sketch choice-multi-select start
 - 261227 owner 261227: fix the two findings left on T577 (T589); frame the preview channel alone (HYPER-53 r64, T590)
 - 261227 T588 done
 - 261227 T581 done
@@ -659,4 +660,3 @@ gusta-kind: sessions
 - 261227 T575 done
 - 261227 gusta-update-ssot HYPER start
 - 261227 sketch room-sketch-showcase-tabs start
-- 261227 T574 done
