@@ -31,7 +31,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 47 | 47 | - | 0 |
-| HYPER | 56 | 56 | - | 0 |
+| HYPER | 57 | 57 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -47,6 +47,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T550 | An external session survives a closed browser, and the idle time also offers 24 hours | HYPER ARCH | - | todo |
+| T551 | Adding a project commits the GUSTA files it installs | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -60,6 +61,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T551 (adding a project commits the GUSTA it installs)
 - gusta-implement-task T550 (external session: kept through a closed browser, 24 hours)
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-implement-task T531 (inbox language: T531 T532 first, then T533; after landing the owner asks for the translation of the saved lines)
