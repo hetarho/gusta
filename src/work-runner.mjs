@@ -29,7 +29,7 @@ import { keepRunSettings, permissionMode, readSettings, runSettings, AGENT_TOOLS
 import { modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
-import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitTarget, routingUsage } from './provider-limits.mjs'
+import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, limitBlocks, earliestReset, limitTarget, routingLimits } from './provider-limits.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
@@ -395,8 +395,8 @@ async function runGroup(options, deps, taken) {
     // worker's capability or more on another tool first. A command adapter gets the route in its job.
     const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort: options.effort ?? null } : { effort: options.effort ?? null }
     const store = await readLimits(context.root), at = limitNow()
-    const held = activeLimits(store, at), usage = routingUsage(store, policy.tools, at)
-    const routed = await routeDispatch({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, policy, usage, models, explicit: pin,
+    const { held, usage, pace } = routingLimits(store, policy.tools, at)
+    const routed = await routeDispatch({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, policy, usage, pace, models, explicit: pin,
       blocked: [...incompatible, ...limitBlocks(held), ...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
     if (routed.warning && !warned.has(routed.warning)) {
       warned.add(routed.warning)

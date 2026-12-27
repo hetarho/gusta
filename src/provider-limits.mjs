@@ -287,6 +287,9 @@ export function routingUsage(store, tools, now) {
 }
 
 export const activeLimits = (store, now) => store.entries.filter((entry) => Date.parse(entry.resetAt) > now)
+// What one dispatch routes by, from one read of the store at one time: a caller that reuses its catalog passes all
+// three, so the accounts are ordered by the pace of now and not by the one on the catalog's rows.
+export const routingLimits = (store, tools, now) => ({ held: activeLimits(store, now), usage: routingUsage(store, tools, now), pace: routingPace(store, tools, now) })
 // The store after a usage or rate limit: the reset the tool named, else a guess that doubles while the
 // same target keeps hitting its limit (remembered for a day after its reset).
 export function noteLimit(store, failure, now) {

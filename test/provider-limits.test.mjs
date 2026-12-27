@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { routeAgent } from '../src/agent-route.mjs'
 import { classifyFailure, parseResetText, parseFailure, failureLine, noteLimit, activeLimits, limitBlocks, earliestReset, readLimits, recordLimit, limitHint, fallbackNote,
-  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, PACE_UNIT_MS, accountPace, routingPace, reportedUsage, recordUsage, routingUsage, usageShare, usageStatement, limitStore } from '../src/provider-limits.mjs'
+  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, PACE_UNIT_MS, accountPace, routingPace, routingLimits, reportedUsage, recordUsage, routingUsage, usageShare, usageStatement, limitStore } from '../src/provider-limits.mjs'
 // The fullest window alone, as the switch rule reads it.
 const reportedFigure = (...args) => { const seen = reportedUsage(...args); return seen && { percent: seen.percent, resetAt: seen.resetAt } }
 
@@ -233,6 +233,22 @@ test('a recorded Codex figure at the switch share moves the choice to the next a
     return routeAgent({ policy: { tools: ['codex'], switchAt: 90 }, catalog, usage: routingUsage(store, ['codex'], now) }).chosen.account
   }
   assert.deepEqual([chosen(90), chosen(97), chosen(89.9), chosen(null)], ['spare', 'spare', 'team', 'team'])
+})
+
+test('dispatches that reuse one catalog order its accounts by the pace of the limits each one reads', () => {
+  const now = at(10, 13, 10), day = 86400000
+  const week = (percent) => ({ percent, resetAt: iso(now + 2 * day), at: iso(now), windows: [{ spanMs: 7 * day, percent, resetAt: iso(now + 2 * day) }] })
+  // The rows carry the pace of the moment the catalog was built: first 40, second 30.
+  const catalog = { tools: [{ tool: 'claude', installed: true, status: 'ok', accounts: [{ label: 'first', loggedIn: true, pace: 40 }, { label: 'second', loggedIn: true, pace: 30 }] }], options: [] }
+  const chosen = (usage) => {
+    const { held, usage: share, pace } = routingLimits(limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage })), ['claude'], now)
+    assert.deepEqual(held, [])
+    return routeAgent({ policy: { tools: ['claude'], switchAt: 90 }, catalog, usage: share, pace }).chosen.account
+  }
+  // Both stay under the switch; only their order turns over between the two dispatches.
+  assert.deepEqual([chosen({ 'claude/first': week(20), 'claude/second': week(40) }), chosen({ 'claude/first': week(70), 'claude/second': week(40) })], ['first', 'second'])
+  // A figure whose reset passed leaves the account without a pace now, whatever its row says.
+  assert.equal(chosen({ 'claude/first': { ...week(20), resetAt: iso(now - 1) }, 'claude/second': week(40) }), 'second')
 })
 
 test('every reported window is stored with its percent and reset beside the fullest one', async () => {
