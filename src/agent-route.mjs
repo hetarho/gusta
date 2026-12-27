@@ -74,6 +74,8 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // split, continuation, gate or CI repair) never drops below what it would get otherwise.
 // policy: the resolved SETTINGS agents (agent-policy): its tools, in order, bound pins and run: alike,
 // and a tool at switchAt or above goes behind the others. usage: { tool: percent }, missing = unknown.
+// pace: { tool or tool/account: number or null } (routingPace), read with usage. It orders the accounts of one tool
+// under the switch, highest first, and never the tools. Missing = the pace on the catalog's account row.
 // models: { tool: model or BY_DIFFICULTY } the owner chose for delegated sessions (modelsFromSettings), with
 // OWN_SETTING when the other tools run at their own setting: no model and no effort but a pinned one. It
 // decides the model a tool runs, never which tool runs. Only callers that start such a session pass it.
@@ -85,7 +87,7 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // avoid: routes whose units on this task ended it unfinished with nothing to show; unless pinned, an
 // option on another tool at their level or above, or on their tool above it, runs first (source escalated).
 // candidates: every usable option nearest first (chosen first) — the fallback order.
-export function routeAgent({ role = 'worker', difficulty = null, recommended = null, recovery = false, policy = null, usage = {}, agents = null, catalog = null, models = {}, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
+export function routeAgent({ role = 'worker', difficulty = null, recommended = null, recovery = false, policy = null, usage = {}, pace = {}, agents = null, catalog = null, models = {}, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
   if (!ROUTE_ROLES.includes(role)) throw new Error(`unknown route role: ${role}`)
   const start = startOf(role, difficulty)
   const pin = { tool: explicit.tool ?? null, model: explicit.model ?? null, effort: explicit.effort ?? null }
@@ -122,10 +124,18 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     const share = usage[accountKey(tool, label)] ?? observed?.percent ?? (label === DEFAULT_ACCOUNT ? usage[tool] : null)
     return typeof share === 'number' && share >= (policy?.switchAt ?? Infinity)
   }
+  // The caller's pace, read with its usage, comes before the one the catalog saw when it was built.
+  const paceOf = (tool, { label, pace: observed }) => {
+    const mine = pace[accountKey(tool, label)], given = mine !== undefined ? mine : label === DEFAULT_ACCOUNT ? pace[tool] : undefined
+    const value = given !== undefined ? given : observed
+    return Number.isFinite(value) ? value : null
+  }
   const blockedOn = (option, account) => blocked.find(pattern => (!pattern.account || pattern.account === account.label) && matches(pattern, settle(option)))
   const pick = option => {
     const eligible = choices(option.tool).filter(account => !blockedOn(option, account))
-    return eligible.find(account => !atSwitch(option.tool, account)) ?? eligible[0]
+    // Under the switch the highest pace first; an account without one keeps its place after them (a stable sort).
+    const rank = account => paceOf(option.tool, account) ?? -Infinity
+    return eligible.filter(account => !atSwitch(option.tool, account)).sort((a, b) => rank(b) - rank(a) || 0)[0] ?? eligible[0]
   }
   const over = tool => choices(tool).every(account => atSwitch(tool, account) ||
     blocked.some(pattern => !pattern.family && !pattern.model && !pattern.effort && pattern.tool === tool && (!pattern.account || pattern.account === account.label)))

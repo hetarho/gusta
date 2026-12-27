@@ -39,7 +39,7 @@ import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { announceAccountSwitch, announceSignIn, announceSignedIn, acquireLoop, releaseLoop, bindLoopDirectory, atomicJSON, readJSON, readRequests, requestPath, requestControl, waitLoopEvent, inspectLoop, loopEvent, finishedEvent, finishedSummary, judgmentItems, judgmentNotice, foreignTasks, startLoopMonitor, controlTransaction, processAlive, notificationCapability, loopDeadline, requestedLoopConfig, loopHint, loopCommand, loopContinuation, lostContinuation, objectiveBlockers, CLEAN_ENDS, LAUNCH_WAIT } from './loop-control.mjs'
 import { LoopMetadata, recoverLoopMetadata } from './loop-metadata.mjs'
 import { timeBreakdown, timeLine, taskCheckLine } from './loop-time.mjs'
-import { parseFailure, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitHint, fallbackNote, limitTarget, routingUsage } from './provider-limits.mjs'
+import { parseFailure, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, readLimits, recordLimit, limitBlocks, earliestReset, limitHint, fallbackNote, limitTarget, routingLimits } from './provider-limits.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { finalizeIntegration, mergeIntegration, endClosing } from './integration-run.mjs'
 import { takeLanding, holdsUnlanded } from './integration-closing.mjs'
@@ -395,15 +395,15 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (failure?.kind === 'auth') await announceSignIn({ tool: failure.tool || route?.tool, account: route?.account ?? failure.account }, target)
     else if (exitCode === 0 && !stopped && !options.adapter) await announceSignedIn({ tool: route.tool, account: route.account, startedAt }, target)
   }
-  // One read of limits.json: what holds now and how much of each tool's usage is spent.
+  // One read of limits.json: what holds now, how much of each tool's usage is spent and each account's pace.
   const limitsNow = async () => {
     const store = await deps.readLimits(context.runtime), now = deps.now()
-    return { held: activeLimits(store, now), usage: routingUsage(store, policy.tools, now) }
+    return routingLimits(store, policy.tools, now)
   }
   const heldLimits = async () => (await limitsNow()).held
   const routeFor = async (status, id, recovering = false, { limits = null, extra = [], recommended = runOf(status, id) } = {}) => {
-    const { held, usage } = limits ?? await limitsNow()
-    return routeUnit({ role: 'worker', recommended, recovery: recovering, policy, usage, models, explicit,
+    const { held, usage, pace } = limits ?? await limitsNow()
+    return routeUnit({ role: 'worker', recommended, recovery: recovering, policy, usage, pace, models, explicit,
       blocked: [...limitBlocks(held), ...(limits ? [] : signedOut), ...extra], avoid: stalled.get(id) ?? [] })
   }
   let previous = await readJSON(manifest)
@@ -1027,7 +1027,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     // The closing window belongs to the gate and its repairs: a review there would only be cut.
     if (deadline - reserve.ms - deps.now() < MIN_UNIT_MS) { reviews.push({ ...record, verdict: 'not-run', reason: 'closing window' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'closing window' }); return }
     const limits = options.adapter ? null : await limitsNow()
-    const routed = options.adapter ? null : await routeUnit({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, policy, usage: limits.usage, models,
+    const routed = options.adapter ? null : await routeUnit({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, policy, usage: limits.usage, pace: limits.pace, models,
       explicit: { tool: options.reviewerProvider ?? explicit.tool, model: options.reviewerModel ?? null, effort: null }, blocked: [...limitBlocks(limits.held), ...signedOut] })
     const reviewRoute = routed ? routeRecord(routed) : null
     if (routed && !reviewRoute) { reviews.push({ ...record, verdict: 'not-run', reason: 'no reviewer route' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'no reviewer route' }); return }

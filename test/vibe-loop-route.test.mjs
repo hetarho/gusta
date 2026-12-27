@@ -9,6 +9,7 @@ import path from 'node:path'
 import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { executeVibeUnit } from '../src/vibe-loop.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
+import { limitStore } from '../src/provider-limits.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const passed = async () => ({ ok: true, checks: [] })
@@ -197,4 +198,23 @@ test('named account routes reach the unit receipt and report', async t => {
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
   assert.equal(manifest.dispatches[0].route.account, 'backup')
   assert.match(await readFile(path.join(root, result.report), 'utf8'), /claude\[backup\]/)
+})
+
+test('each unit takes the account with the highest pace of the limits it reads now, not of the catalog the loop reuses', async t => {
+  const { root } = await fixture(t, 2)
+  await plan(root, {}, 'claude')
+  const day = 86400000, now = Date.now(), at = new Date(now).toISOString()
+  const week = (percent) => ({ percent, resetAt: new Date(now + 2 * day).toISOString(), at, windows: [{ spanMs: 7 * day, percent, resetAt: new Date(now + 2 * day).toISOString() }] })
+  // Both accounts stay under the switch: only their order changes after the first unit.
+  let usage = { 'claude/first': week(20), 'claude/second': week(40) }, catalogs = 0
+  const seen = [], run = complete(root, seen)
+  const result = await vibeLoop({ targetRoot: root, tag: 'route9', maxUnits: 2 }, {
+    catalog: () => { catalogs += 1; return buildCatalog({ claude: { ...CLAUDE, accounts: [{ label: 'first', loggedIn: true, pace: 40 }, { label: 'second', loggedIn: true, pace: 30 }] } }, ['claude']) },
+    readLimits: async () => limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage })),
+    preflight: passed,
+    execute: async (options, job) => { usage = { 'claude/first': week(70), 'claude/second': week(40) }; return run(options, job) },
+  })
+  assert.equal(result.ok, true, result.error)
+  assert.equal(catalogs, 1, 'the catalog is read once')
+  assert.deepEqual(seen.map(({ route }) => route.account), ['first', 'second'])
 })

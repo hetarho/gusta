@@ -636,7 +636,7 @@ test('a session records the usage percentage its tool reports, and nothing for a
   const claude = await session('claude', prints([{ type: 'system', subtype: 'init' }, info({ unifiedWindows: { seven_day: { utilization: 0.34, resetsAt: reset, status: 'allowed' } } }), done]))
   assert.equal(claude.result.outcome, 'completed')
   const { at, ...seen } = claude.store.usage.claude
-  assert.deepEqual([seen, claude.store.entries], [{ percent: 34, resetAt: new Date(reset * 1000).toISOString() }, []])
+  assert.deepEqual([seen, claude.store.entries], [{ percent: 34, resetAt: new Date(reset * 1000).toISOString(), windows: [{ spanMs: 7 * 86400000, percent: 34, resetAt: new Date(reset * 1000).toISOString() }] }, []])
   assert.ok(Number.isFinite(Date.parse(at)))
   assert.equal((await session('claude', prints([info({}), done]))).store.usage, undefined)
   const codex = await session('codex', `const fs=require('fs');process.stdin.resume();process.stdin.on('end',()=>{const args=process.argv;fs.writeFileSync(args[args.indexOf('--output-last-message')+1],${JSON.stringify(JSON.stringify(answer))});for(const event of ${JSON.stringify([{ type: 'thread.started', thread_id: 'thread-1' }, { type: 'turn.started' }, { type: 'turn.completed', usage: { input_tokens: 11443, cached_input_tokens: 0, output_tokens: 206, reasoning_output_tokens: 184 } }])})console.log(JSON.stringify(event))})`)
