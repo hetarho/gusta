@@ -398,6 +398,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   // One read of limits.json: what holds now, how much of each tool's usage is spent and each account's pace.
   const limitsNow = async () => {
     const store = await deps.readLimits(context.runtime), now = deps.now()
+    // The CLI entry hands in the day check of the daily usage read. It starts at most one detached read and is not waited for.
+    await deps.dailyRead?.({ runtime: context.runtime, store, now, cwd: root, env: { ...process.env, ...options.env } })
     return routingLimits(store, policy.tools, now)
   }
   const heldLimits = async () => (await limitsNow()).held

@@ -3,9 +3,11 @@ import { signInTerminal } from './account-sign-in.mjs'
 import { accounts, addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount, signInPlace } from './accounts.mjs'
 import { accountIdentity, accountSignIn } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { limitsRuntime, readLimits, resetLabel, usageStatement } from './provider-limits.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
+import { refreshUsage } from './usage-read.mjs'
 
-const USAGE = 'Usage: gusta accounts [list] | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label>'
+const USAGE = 'Usage: gusta accounts [list] | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label> | refresh [--json]'
 
 // A file or parse error can quote a profile folder, so only its code is shown.
 export const accountFailure = error => error instanceof SkillPackageError ? error.message
@@ -41,20 +43,41 @@ async function projectSignIn(tool, label, { identity }) {
   } catch { return { signedIn: null, identifier: null } }
 }
 
-async function run(args, { write, probe, identity, signIn, confirm, place, rooms }) {
+// The figures of this checkout's clone, as its sessions and reads recorded them. null outside Git.
+async function recordedUsage() {
+  const runtime = await limitsRuntime(process.cwd())
+  return runtime ? readLimits(runtime) : null
+}
+
+// An account's usage and the time it resets, or why there is none, in words.
+const NO_FIGURE = { 'no-report-yet': 'no figure reported since sign-in', 'tool-reports-none': 'the tool reports no usage' }
+const NOT_READ = { failed: 'read failed', 'signed-out': 'signed out', 'at-limit': 'not read at a limit', excluded: 'not read, excluded by agents' }
+export function usageColumns({ usage, usageResetAt, usageReason, state }, now = Date.now()) {
+  const known = usage !== null && usage !== undefined
+  const figure = known ? usageResetAt ? `resets ${resetLabel(usageResetAt, now)}` : 'reset unknown' : NO_FIGURE[usageReason] ?? '-'
+  const note = state === 'failed' && known ? `${NOT_READ.failed}, earlier figure kept` : NOT_READ[state]
+  return [known ? `${usage}%` : '-', note ? known ? `${figure}, ${note}` : note : figure]
+}
+
+async function run(args, { write, probe, identity, signIn, confirm, place, rooms, usage, refresh }) {
   const [action = 'list', tool, label] = args
   async function enter(name) {
     if (!await signIn({ tool, label: name }, { probe })) throw new SkillPackageError(`${tool}/${name} is not signed in.`)
     write(`${tool}/${name}: signed in\n`)
   }
   if (action === 'list' && args.length <= 1) {
-    const states = await accountStates({ entries: accounts(), probe, identity })
+    const [states, limits] = await Promise.all([accountStates({ entries: accounts(), probe, identity }), usage().catch(() => null)])
     const line = ({ tool, label, signedIn, identifier }, side) =>
-      [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown', identifier ?? '', ...side].join('\t')
+      [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown', identifier ?? '', ...usageColumns(usageStatement(limits, tool, { account: label })), ...side].join('\t')
     // The service user sees both sign-ins of such an account. Any other user sees its own.
     const lines = await Promise.all(states.map(async state => place?.role === 'service' && ownSignIn(state.tool, place)
       ? [line(state, ['lobby']), line({ ...state, ...await rooms(state.tool, state.label, { identity }) }, ['project sessions'])] : [line(state, [])]))
     write(lines.flat().join('\n') + '\n')
+    return
+  }
+  if (action === 'refresh' && (args.length === 1 || (args.length === 2 && args[1] === '--json'))) {
+    const rows = await refresh()
+    write(args.length === 2 ? `${JSON.stringify(rows, null, 2)}\n` : rows.map(row => [row.tool, row.label, ...usageColumns(row)].join('\t') + '\n').join(''))
     return
   }
   if (args.length === 3 && action === 'add') {
@@ -74,7 +97,7 @@ async function run(args, { write, probe, identity, signIn, confirm, place, rooms
 }
 
 export async function accountsCLI(args, { write = text => process.stdout.write(text), probe = accountSignIn,
-  identity = accountIdentity, signIn = signInTerminal, confirm = askTerminal, place = signInPlace(), rooms = projectSignIn } = {}) {
-  try { await run(args, { write, probe, identity, signIn, confirm, place, rooms }) }
+  identity = accountIdentity, signIn = signInTerminal, confirm = askTerminal, place = signInPlace(), rooms = projectSignIn, usage = recordedUsage, refresh = refreshUsage } = {}) {
+  try { await run(args, { write, probe, identity, signIn, confirm, place, rooms, usage, refresh }) }
   catch (error) { throw new SkillPackageError(accountFailure(error), error.details) }
 }

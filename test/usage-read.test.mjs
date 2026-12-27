@@ -1,0 +1,85 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { limitsFile, readLimits, recordLimit, recordUsage } from '../src/provider-limits.mjs'
+import { localDay, readAllUsage, SESSION_READS, startDailyRead } from '../src/usage-read.mjs'
+
+const NOW = Date.parse('2026-03-04T10:00:00.000Z'), AT = new Date(NOW).toISOString()
+const RESET = new Date(NOW + 3 * 3600_000).toISOString()
+const account = (label, loggedIn = true) => ({ label, loggedIn })
+const tool = (name, accounts, installed = true) => ({ tool: name, installed, accounts })
+
+test('readAllUsage asks each signed-in account by the tool command, records the answers and returns one row per account', async () => {
+  const catalog = { tools: [tool('claude', [account('default'), account('team'), account('away', false), account('unsure', null)]),
+    tool('codex', [account('default')]), tool('agy', [account('default'), account('out', false)]), tool('ghost', [account('default')], false)] }
+  const earlier = { percent: 12, resetAt: RESET, at: new Date(NOW - 60_000).toISOString() }
+  const limits = { schemaVersion: 1, entries: [], usage: { 'claude/team': earlier } }
+  const asked = [], recorded = []
+  let writing = 0
+  const rows = await readAllUsage({ catalog, limits, deps: { now: () => NOW, asks: name => name !== 'agy',
+    report: async (name, label) => {
+      asked.push(`${name}/${label}`)
+      if (label === 'team') throw new Error('timed out')
+      return name === 'codex' ? null : { percent: 40, resetAt: RESET, windows: [{ spanMs: 1000, percent: 40, resetAt: RESET }] }
+    },
+    record: async seen => { assert.equal(writing++, 0); await new Promise(resolve => setImmediate(resolve)); recorded.push(seen); writing-- } } })
+  // A signed-out account is not asked. A tool without the command and without a session read is not asked either.
+  assert.deepEqual(asked.sort(), ['claude/default', 'claude/team', 'claude/unsure', 'codex/default'])
+  assert.deepEqual(recorded.map(seen => [seen.tool, seen.account, seen.percent, seen.resetAt, seen.at]), [['claude', 'default', 40, RESET, AT], ['claude', 'unsure', 40, RESET, AT]])
+  assert.deepEqual(rows.map(row => [row.tool, row.label, row.state, row.usage, row.usageResetAt]), [
+    ['claude', 'default', 'read', 40, RESET], ['claude', 'team', 'failed', 12, RESET], ['claude', 'away', 'signed-out', null, null], ['claude', 'unsure', 'read', 40, RESET],
+    ['codex', 'default', 'failed', null, null], ['agy', 'default', 'none', null, null], ['agy', 'out', 'signed-out', null, null]])
+  assert.equal(rows.find(row => row.tool === 'agy').usageReason, 'tool-reports-none')
+})
+
+test('the session read is empty, and where a tool has one it never runs for an account at a limit or excluded by agents', async () => {
+  assert.deepEqual(SESSION_READS, {})
+  const catalog = { tools: [tool('agy', [account('default'), account('spent'), account('kept'), account('out', false)])] }
+  const limits = { schemaVersion: 1, entries: [{ tool: 'agy', account: 'spent', reason: 'usage-limit', resetAt: RESET }], usage: {} }
+  const ran = []
+  const sessions = { agy: async (name, label) => { ran.push(`${name}/${label}`); return { percent: 5, resetAt: RESET } } }
+  const read = (table) => readAllUsage({ catalog, limits, policy: { excludedAccounts: ['agy/kept'] }, deps: { now: () => NOW, asks: () => false, sessions: table,
+    report: async () => assert.fail('agy has no command') } })
+  assert.deepEqual((await read(sessions)).map(row => [row.label, row.state, row.usage]), [['default', 'read', 5], ['spent', 'at-limit', null], ['kept', 'excluded', null], ['out', 'signed-out', null]])
+  assert.deepEqual(ran, ['agy/default'])
+  // With the table empty no session runs.
+  assert.deepEqual((await read(SESSION_READS)).map(row => row.state), ['none', 'none', 'none', 'signed-out'])
+  assert.deepEqual(ran, ['agy/default'])
+})
+
+test('the first routing of a local day starts one detached read without waiting, a second starts none, and none where the hyper server runs', async t => {
+  const runtime = await mkdtemp(path.join(os.tmpdir(), 'gusta-usage-read-'))
+  t.after(() => rm(runtime, { recursive: true, force: true }))
+  const spawned = []
+  const spawner = (command, args, options) => { const child = { unrefd: false, on() { return child }, unref() { child.unrefd = true } }; spawned.push({ command, args, options, child }); return child }
+  const route = async (now, deps = {}) => startDailyRead({ runtime, store: await readLimits(runtime), now, cwd: runtime, env: {} }, { served: async () => false, spawner, ...deps })
+  // What a session recorded before stays through the day mark and after it.
+  await recordUsage(runtime, { tool: 'claude', percent: 30, resetAt: RESET, at: AT })
+  assert.equal(await route(NOW, { served: async () => true }), false)
+  assert.equal(spawned.length, 0)
+  assert.equal((await readLimits(runtime)).readDay, undefined)
+  assert.equal(await route(NOW), true)
+  assert.equal(spawned.length, 1)
+  const [{ command, args, options, child }] = spawned
+  assert.equal(command, process.execPath)
+  assert.deepEqual(args.slice(1), ['accounts', 'refresh'])
+  assert.match(args[0], /bin[\\/]gusta\.mjs$/)
+  assert.deepEqual([options.detached, options.stdio, child.unrefd], [true, 'ignore', true])
+  assert.equal((await readLimits(runtime)).readDay, localDay(NOW))
+  assert.equal(await route(NOW + 60_000), false)
+  // A session that read the record before the mark was written starts none either.
+  assert.equal(await startDailyRead({ runtime, store: { entries: [] }, now: NOW, env: {} }, { served: async () => false, spawner }), false)
+  assert.equal(spawned.length, 1)
+  // The mark outlives the writes of sessions, and the next local day starts one read again.
+  await recordUsage(runtime, { tool: 'claude', percent: 31, resetAt: RESET, at: new Date(NOW + 1000).toISOString() })
+  await recordLimit(runtime, { kind: 'usage-limit', tool: 'codex', resetAt: RESET }, { now: NOW })
+  const kept = JSON.parse(await readFile(limitsFile(runtime), 'utf8'))
+  assert.deepEqual([kept.readDay, kept.usage['claude/default'].percent, kept.entries.length], [localDay(NOW), 31, 1])
+  assert.equal(await route(NOW + 86_400_000), true)
+  assert.equal(spawned.length, 2)
+  // A failing spawner or store never reaches the routing that asked.
+  assert.equal(await route(NOW + 2 * 86_400_000, { spawner() { throw new Error('no process') } }), false)
+  assert.equal(await startDailyRead({ runtime: null, now: NOW }, { spawner }), false)
+})
