@@ -30,7 +30,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 47 | 47 | - | 0 |
+| ARCH | 48 | 48 | - | 0 |
 | HYPER | 58 | 58 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -46,6 +46,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T559 | Choice buttons stay pressable after a line of the server | ARCH | - | todo |
+| T560 | The approved proposal test of the real engine passes under load | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -59,6 +61,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T559 (choice buttons after a line of the server; T560 is independent: the temporary folder of a rooms test under load)
 - gusta-implement-task T558 (the retry test of a rights answer under load)
 - gusta-implement-task T552 (Live environment values named by the coordinator: T552 first, then T553 and T554, T555 last)
 - gusta-implement-task T551 (adding a project commits the GUSTA it installs)
