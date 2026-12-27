@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| sktabs | srv2304254 | autopilot | 2026-12-27T13:03Z | 2026-12-27T13:48Z | T588 | gusta-session-start-sktabs-2f22eddd | 977b8e13e187 | 3f0e3388dc3de7fc8f16bb5c |
+| sktabs | srv2304254 | autopilot | 2026-12-27T13:03Z | 2026-12-27T13:48Z | - | gusta-session-start-sktabs-2f22eddd | 977b8e13e187 | 3f0e3388dc3de7fc8f16bb5c |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -644,8 +644,10 @@ gusta-kind: sessions
 | T578 | sktabs | gusta-session-start-sktabs-2f22eddd | c3a7dbcb63e4 | 2026-12-27T13:36Z |
 | T587 | sktabs | gusta-session-start-sktabs-2f22eddd | 903c201cb0bb | 2026-12-27T13:39Z |
 | T581 | sktabs | gusta-session-start-sktabs-2f22eddd | d6c0b32e0fad | 2026-12-27T13:45Z |
+| T588 | sktabs | gusta-session-start-sktabs-2f22eddd | 977b8e13e187 | 2026-12-27T13:48Z |
 
 ## log
+- 261227 T588 done
 - 261227 T581 done
 - 261227 T587 done
 - 261227 T578 done
@@ -665,4 +667,3 @@ gusta-kind: sessions
 - 261227 sketch room-sketch-showcase-tabs start
 - 261227 T574 done
 - 261227 T573 done
-- 261227 T572 done
