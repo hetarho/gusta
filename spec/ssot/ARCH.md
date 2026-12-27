@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r58 | Development and verification rules for the GUSTA kit.
+> r59 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -472,7 +472,32 @@ gusta-first: [1, 3, 5]
     - A showcase dropped this way loses its worktrees and served screens at once and its branches only after the time a closed comparison is kept. ← the variant the owner chose in words may be among them
   - After the record, the wireframes not kept and the variants not chosen are removed, with their worktrees and branches. The kept wireframe, the chosen variant's branch and the choice record stay.
   - A settled sketch or showcase is listed as past by its title, its day and the option chosen, in words only.
+- ARCH-39 [o] A working instruction the owner repeats in three conversations becomes a learned default, and only by the owner's confirmation.
+  - A standing instruction is the owner's word on how work is done from now on: the tool, model or effort of a kind of work, how to report, what to do before or after a kind of work. An instruction for the current request alone is none. The coordinator of a conversation with the owner judges it. ← whether an instruction is standing is a judgement, not a check
+  - It is learned from the owner's own messages only: never from a coordinator's decision, a delegated run, a report or a file. A choice between options stays in `gusta taste`.
+  - Candidates:
+    - The coordinator records a standing instruction through the CLI as one line of at most 160 characters in the owner's language cfg.lang, without a credential or personal data. ← the owner reads, confirms and deletes it
+    - A conversation with the owner carries the project's candidates. The coordinator compares a new instruction with them by meaning and records a repeat on the same candidate.
+    - A candidate counts one conversation once, however often the instruction is said in it.
+    - A project holds at most 12 candidates. A new one replaces the one repeated longest ago. A candidate not repeated for 60 days is dropped.
+  - Confirmation:
+    - When the third conversation is counted, the owner is asked once whether the line becomes a default: for this project, for every project, or not. The CLI's answer to the record tells the coordinator to ask. ← a default learned wrongly keeps applying unseen
+    - The owner may confirm or discard a candidate before the third conversation, and may ask in a conversation for a default outright.
+    - A refused candidate is kept as refused and is neither counted nor asked again. The owner's later explicit ask makes it a default all the same.
+    - Nothing becomes a default without the owner's press or message. A delegated run never asks and never records. →=ARCH-13
+  - A learned default:
+    - Every session GUSTA starts for the project carries the project's defaults and those of every project, the delegated ones included. It is followed as the owner's standing instruction.
+    - It gives way to an explicit instruction in the conversation, to a `spec/ssot/` decision and to the task. It is no consent: it changes no setting →=ARCH-14 and stands in for no approval of a push, a deployment, a deletion, a payment or a rights request. ← a line confirmed once must not answer a question asked later
+    - A default on the tool, model or effort of a kind of work is applied where the coordinator names them: a task's `run:` at planning, and the option of the command that starts the session. →~ARCH-15
+    - A project holds at most 12 defaults, and 12 more hold for every project. Past that the owner removes one first.
+    - The owner lists the defaults and the candidates, and removes any of them, at any time.
+  - Candidates and defaults are files on the machine: the project's beside its choice record, shared by all its conversations and worktrees, and those of every project beside the global taste. They are never committed. ← a press applies at once, and how the owner has work done is no rule of the product
+    - Another machine does not have them.
+    - On a server with the two users →=ARCH-18 a project session writes no default for every project: the server writes it on the owner's press. →=HYPER-56
+  - Where the client shows no card →=HYPER-56, the coordinator asks with the buttons of →=ARCH-23 and writes the answer through the CLI.
+  - The lobby's conversations neither record candidates nor carry defaults. ← the lobby learns by its memory →=ARCH-20
 ## chg
+- r59 261227 ARCH-39+ Only a choice between options was learned, and a working instruction lasted one conversation → an instruction repeated in three conversations becomes a default after the owner confirms it.
 - r58 261227 ARCH-38✎ A topic the planning record settled left the views only → its choice is recorded and what was not chosen removed, at the save, the server's start and prune. Dropped this way, branches go after the time a closed comparison is kept.
 - r57 261227 ARCH-15✎ An effort only by a command's option, a task `run:` or the difficulty, and none for a coordinator → also set per role in `agents-efforts`, the coordinator included. An effort named on `vibe loop` reached its units only → its reviewers too, and a reviewer's effort can be named by itself.
 - r56 261227 ARCH-38+ A choice recorded by a command of its own, ideas of planning without a wireframe listed as options → recorded by the step that keeps or drops, the planning record settling what no step recorded, and no option without a wireframe.

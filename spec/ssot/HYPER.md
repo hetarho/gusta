@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r69 | One always-on server commands every project and administers itself from the owner's phone.
+> r70 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -497,7 +497,7 @@ gusta-first: [1, 2, 5]
   - A project without a commit cannot have a second workspace. There a message into a further conversation is refused with that reason and returns to the input box →=HYPER-35.
 - HYPER-42 [x] A room's Progress view: a dashboard of what waits for the owner's choice, what can start, what runs and what is finished.
 - HYPER-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
-  - The sheet lists a new conversation →=HYPER-27, project settings →=HYPER-44, the inbox →=HYPER-45, a Yammy run →=HYPER-28 and past conversations →=HYPER-40, in this order.
+  - The sheet lists a new conversation →=HYPER-27, project settings →=HYPER-44, the learned defaults →=HYPER-56, the inbox →=HYPER-45, a Yammy run →=HYPER-28 and past conversations →=HYPER-40, in this order.
   - The menu button shows a mark while the inbox holds an entry that waits for the owner's answer, and the inbox row shows how many.
   - In the views without a tab line the header has one more button, for a new conversation →=HYPER-27. It keeps no other button for what the sheet lists. The button at the end of the tab line →~HYPER-40 and the Yammy button above the input box →~HYPER-28 stay.
   - An action that cannot run now is shown dimmed with its reason, as on its own button.
@@ -736,6 +736,22 @@ gusta-first: [1, 2, 5]
   - No branch and no commit is shown, and no state of CI or of a package registry. ← reading them needs a service outside the project
   - An external session reads the line and the record of a room in its scope →=HYPER-32.
 
+- HYPER-56 [o] A room asks about a candidate with one card in the conversation, and lists the learned defaults and the candidates in a sheet of the menu. →=ARCH-39
+  - The card:
+    - It appears under the coordinator's answer in the conversation that counted the third one, one candidate to a card. ← the owner has just said it, and one question is answered at a time
+    - It shows the question, the candidate's line and the days of the conversations that were counted.
+    - Its buttons are: a default of this project, a default of every project, and no.
+    - A press is applied by the server without a model call and without a message of the owner. →=HYPER-35
+    - After the press the card stays in the conversation as one closed line with the result. A default's line says that the menu removes it.
+    - An unanswered card stays pressable when the conversation is opened again. It never blocks the input box.
+  - The sheet:
+    - The menu's sheet →=HYPER-43 has a row for it, without a mark on the menu button and without a count. ← a candidate waits for nothing
+    - It lists the defaults first, each with the day it was confirmed and a button that removes it. A default of every project is marked as such, and removing it removes it for every project.
+    - Under them it lists the candidates, each with how many of the three conversations are counted, a button that confirms it now for this project and a button that discards it.
+    - A removal, a confirmation or a discarding is applied at once, without a model call.
+    - With no default and no candidate the sheet says in one line how one comes about.
+  - An external session neither sees the card's buttons nor the sheet's row unless its allow-list names them. →=HYPER-32
+  - No card and no sheet in the lobby. No screen that edits a line's words: the owner removes it and says it anew.
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
@@ -777,6 +793,7 @@ gusta-first: [1, 2, 5]
 - tool kit: owner chooses a tool → sends a message → no GUSTA for it in the folder and on the land branch ⇒ card above the input box → owner presses Install for the tool(work going ⇒ dimmed) → run without a model → commit reaches the land branch → workspace takes the files → the message is sent(fails ⇒ reason on the card, message stays)
 - theme: owner(lobby Settings) → one of four → kept on the server → every device at once
 - yammy: owner(button above the input box) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
+- learn: owner(standing instruction in a room) → coordinator records(new candidate | repeat) → third conversation ⇒ card(this project | every project | no) → default carried by later sessions → menu sheet(remove | confirm a candidate now | discard)
 
 ## constraints
 - The control listener is never reachable through the preview listener, the external listener or a public channel.
@@ -796,6 +813,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r70 261227 HYPER-56+ HYPER-43✎ No screen for what the owner repeats → a card asks at the third conversation, and the menu lists the learned defaults and the candidates.
 - r69 261227 HYPER-38✎ The orchestrator always at the tool's own effort → at the effort set for coordinators, still without a control in the conversation.
 - r68 261227 HYPER-3✎ HYPER-4✎ HYPER-6✎ HYPER-29✎ HYPER-53✎ HYPER-54✎ Branch previews listed in Live and named to the owner as previews → a branch's working screen is a showcase of one option, and the owner is shown sketches and showcases only. Planning without a wireframe exhibited and counted as a Sketch topic → no topic. A topic closed by a recorded choice alone → settled as ARCH-38 says.
 - r67 261227 HYPER-6✎ A session's project channel opened a preview for whatever folder it served → for a checkout of its own project only. Closings told in the conversation used last → in the conversation that opened the preview, and in none when it named none.
