@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r60 | One always-on server commands every project and administers itself from the owner's phone.
+> r61 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -326,14 +326,14 @@ gusta-first: [1, 2, 5]
   - A connection that fails says why, as a failed preview domain connection does →=HYPER-6.
   - Disconnecting the external host name ends every external session and closes the external page.
   - Without a connected external host name there is no external page, no external code and no external session.
-- HYPER-31 [o] An external session starts with a trusted device's approval, after a one-time external code or a reconnect request →=HYPER-52, and ends by itself.
+- HYPER-31 [o] An external session starts with a trusted device's approval, after a one-time external code or a reconnect request →~HYPER-52, and ends by itself.
   - Settings on a trusted device has an external access section. There the owner chooses the scope, the lobby's conversation and the idle time, then issues an external code.
     - Scope: every project, or the projects the owner ticks. Nothing is chosen beforehand.
     - Lobby's conversation: readable or not. Not readable unless the owner chooses it.
     - Idle time: how long the session stays open after its last use. 30 minutes, 1 hour, 4 hours, 8 hours or 24 hours. 30 minutes unless the owner chooses another.
   - An external code is 8 random digits. It works once and expires after 2 minutes. Five wrong entries discard it. The owner can cancel it, and issuing a new one discards the earlier one.
   - Code entries are limited to 10 a minute for the whole server. Past that an entry is refused unchecked. ← a flood of guesses must not reach the code
-  - The external page asks for the code and shows nothing else of the server before a session starts. A device that may reconnect is also offered Reconnect →=HYPER-52.
+  - The external page asks for the code and shows nothing else of the server before a session starts. A device that may reconnect is also offered Reconnect →~HYPER-52.
   - After a right code the external page and the trusted devices show the same confirmation number, the external device's label, the idle time and the scope. The session starts only when the owner approves it on a trusted device. A refusal, or no answer within 2 minutes, ends the request. ← a code that someone else entered first shows a number the owner does not see on their own screen
   - Scope, lobby reading and idle time are the ones chosen when the code was issued. Nothing sent from the external page changes them.
   - A session ends at whichever comes first:
@@ -344,7 +344,7 @@ gusta-first: [1, 2, 5]
     - a stop or a restart of the server
   - A session in use has no longest duration and no idle limit but the chosen one. ← a session must not end in the middle of the owner's work
   - Closing the browser on the external device ends no session. The device opens the same session again, without a code and without an approval, until the session ends →=ARCH-22. ← the idle time the owner chose must not be cut short by the device's browser
-  - The event stream, its reconnection and any request the page sends by itself are no action of the owner. Nothing renews a session by itself, and no action brings an ended session back. A reconnection starts a new session →=HYPER-52.
+  - The event stream, its reconnection and any request the page sends by itself are no action of the owner. Nothing renews a session by itself, and no action brings an ended session back. A reconnection starts a new session →~HYPER-52.
   - The external page and the external access section say how long after the last use a session ends, never a clock time. ← each use moves the end
   - The external access section lists the active sessions with the device's label, the scope, the start and the idle time. It ends one of them or all.
   - When a session ends its event stream closes at once and its next request is refused. Work it started in a room continues →~HYPER-9.
@@ -762,6 +762,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r61 261227 HYPER-31✎ Reconnection cited as canonical →=HYPER-52 while HYPER-52 delegated back → cited as related →~HYPER-52. HYPER-31 owns the session rules alone.
 - r60 261227 HYPER-10✎ The accounts view had no way to read usage again → a refresh button reads every account again.
 - r59 261227 HYPER-10✎ The accounts view showed the used share with its time → also the share that is left and the reset time of the figure's window.
 - r58 261227 HYPER-48✎ The owner typed every environment value's name → the project's coordinator names the values the product needs, with what each is, and only the owner enters a value. The values sheet listed names → it lists name and state, shows one value alone with what it is, and goes through the empty ones. Live and a publish card say how many needed values are empty.
