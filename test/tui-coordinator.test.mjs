@@ -1145,3 +1145,45 @@ test('an answer that no message brought is checked for secrets as any part is', 
   const whole = await play(['The key is ' + secret.slice(0, 9), secret.slice(9)], first.at)
   assert.deepEqual([whole.parts, whole.written], [undefined, undefined])
 })
+
+// ARCH-39
+test('a conversation with the owner learns how to record a standing instruction, the lobby does not', async t => {
+  const { learnedNote } = await import('../src/tui-coordinator.mjs')
+  const { LEARNED_LIMITS } = await import('../src/learned-defaults.mjs')
+  for (const part of ["the owner's own message", 'compare it by meaning with the `candidates` given above first', 'gusta taste note --repeat <id>', "gusta taste note --line '<instruction>'",
+    "in the owner's language, without a credential or personal data", 'Do what the command prints.']) assert.ok(learnedNote.includes(part), part)
+  for (const number of Object.values(LEARNED_LIMITS)) assert.doesNotMatch(learnedNote, new RegExp(`\\b${number}\\b`))
+  assert.doesNotMatch(learnedNote, /\d|three|third/i)
+  const [first, second] = await conversation(t)
+  assert.ok(first.prompt.includes(learnedNote))
+  assert.match(first.prompt, /Leave provider, model, effort and reviewer selection to project SETTINGS agents and task run: routing, except where a learned default names one: pass it as the option of the command that starts the session\./)
+  assert.ok(!second.prompt.includes(learnedNote))
+  const [lobby] = await conversation(t, { instructions: 'You are the lobby.' })
+  assert.ok(!lobby.prompt.includes(learnedNote))
+  assert.doesNotMatch(lobby.prompt, /GUSTA context/)
+})
+
+test('a conversation outside hyper gets one conversation id for all its turns, a hyper one keeps its own', async t => {
+  const environments = []
+  const launch = (command, args, options) => { environments.push(options.env); return spawn(command, args, options) }
+  const turns = async (extra = {}) => {
+    environments.length = 0
+    await conversation(t, { spawn: launch }, { GUSTA_HYPER_CONVERSATION: undefined, GUSTA_CONVERSATION: undefined, ...extra })
+    return environments.map(env => env.GUSTA_CONVERSATION)
+  }
+  const [one, two] = await turns()
+  assert.match(one, /^[\w.:-]{1,80}$/)
+  assert.equal(two, one)
+  assert.notEqual((await turns())[0], one)
+  assert.deepEqual(await turns({ GUSTA_HYPER_CONVERSATION: '11111111-2222-3333-4444-555555555555' }), [undefined, undefined])
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { env } = await fakeCoordinator(root, 'claude')
+  for (const key of ['GUSTA_HYPER', 'GUSTA_HYPER_CONVERSATION']) delete env[key]
+  environments.length = 0
+  const coordinator = cliCoordinator({ root, provider: 'claude', access: 'bypass', language: 'en', progress() {}, env, spawn: launch })
+  await coordinator.ask('one', undefined, new AbortController().signal)
+  coordinator.clear()
+  await coordinator.ask('two', undefined, new AbortController().signal)
+  assert.notEqual(environments[0].GUSTA_CONVERSATION, environments[1].GUSTA_CONVERSATION)
+})

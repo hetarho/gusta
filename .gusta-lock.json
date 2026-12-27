@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
-  "packageVersion": "0.27.3",
+  "packageVersion": "0.28.0",
   "agents": [
     "claude",
     "shared"
   ],
   "agentVersions": {
-    "claude": "0.27.3",
-    "shared": "0.27.3"
+    "claude": "0.28.0",
+    "shared": "0.28.0"
   },
   "files": {
     ".agents/gusta/gusta-config/agents/openai.yaml": {
@@ -333,7 +333,7 @@
       "sha256": "8d4542aec2e71fabb419d74bbfb0b24d90e15fba409d3830fc918447b5647765"
     },
     ".agents/skills/gusta/references/taste.md": {
-      "sha256": "c2e0d526d9bec2d2d0814edef610723cbdc212b9afe4bcf94e4b38ba7a175c7b"
+      "sha256": "325aa043815768f0db3fd67d57893ac70292165be4a085739dcde81404c1e239"
     },
     ".agents/skills/gusta/SKILL.md": {
       "sha256": "6fe6e52aad2b7f00dd614ba3c34c7be7a44546ac2a6f2edfb30debe7edcbd456"
@@ -582,7 +582,7 @@
       "sha256": "1278f6d471add8c6ccf6ed884308211d511c43cf641bd70cc95cd3684420b61a"
     },
     ".claude/skills/gusta/references/taste.md": {
-      "sha256": "c2e0d526d9bec2d2d0814edef610723cbdc212b9afe4bcf94e4b38ba7a175c7b"
+      "sha256": "325aa043815768f0db3fd67d57893ac70292165be4a085739dcde81404c1e239"
     },
     ".claude/skills/gusta/SKILL.md": {
       "sha256": "795ba24c617f96da13ced33d55a478d1911f336a0e6074e3d4f40b1f2cf46263"

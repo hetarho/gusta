@@ -1,5 +1,6 @@
 import { preferencePrompt } from './taste.mjs'
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir, userInfo } from 'node:os'
 import path from 'node:path'
@@ -16,6 +17,7 @@ import { chatActivity } from './chat-activity.mjs'
 import { withNote } from './chat-frames.mjs'
 import { planInstruction, settingInstruction, watchTurn } from './chat-progress.mjs'
 import { identityEnvironment } from './git-identity.mjs'
+import { CONVERSATION_ENV } from './learned-defaults.mjs'
 import { PROJECT_ENV } from './hyper-contract.mjs'
 import { HYPER_USERS } from './hyper-users.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
@@ -58,10 +60,12 @@ async function stageImages(images) {
     throw error
   }
 }
-const routing = cli => `Use the bundled GUSTA CLI (node ${JSON.stringify(cli)}) for all GUSTA commands. Delegate scouting that needs more than a few source files via work scout. Delegate implementation and independent review via the loop or work run the routed skill names, with --review all on vibe loop or work start. Leave provider, model, effort and reviewer selection to project SETTINGS agents and task run: routing. Add work scout --difficulty hard only when the question needs a design judgement across modules or an earlier scout's answer was not good enough. Never launch subagents directly. When you started sessions, name each in your answer: loop, scout, worker or reviewer, its task or question, and its tool and model once known. ${settingRule} If blocked, report the reason.`
+const routing = cli => `Use the bundled GUSTA CLI (node ${JSON.stringify(cli)}) for all GUSTA commands. Delegate scouting that needs more than a few source files via work scout. Delegate implementation and independent review via the loop or work run the routed skill names, with --review all on vibe loop or work start. Leave provider, model, effort and reviewer selection to project SETTINGS agents and task run: routing, except where a learned default names one: pass it as the option of the command that starts the session. Add work scout --difficulty hard only when the question needs a design judgement across modules or an earlier scout's answer was not good enough. Never launch subagents directly. When you started sessions, name each in your answer: loop, scout, worker or reviewer, its task or question, and its tool and model once known. ${settingRule} If blocked, report the reason.`
 const editSettings = cli => `${settingRule} Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, name Bypass access for the change.`
 
 // A room under the hyper orchestrator (GUSTA_HYPER) can put a branch on a public address.
+// ARCH-39: what the command prints at the repeat that asks is its own instruction, so this names no count.
+export const learnedNote = "When the owner's own message gives a standing instruction (how to work from now on, beyond this request), record it: compare it by meaning with the `candidates` given above first, then run gusta taste note --repeat <id> for a match or gusta taste note --line '<instruction>' for a new one. Write the line in the owner's language, without a credential or personal data. Do what the command prints."
 const hyperPreview = "This conversation runs under the hyper orchestrator. A preview's serve command runs in a new worktree with tracked files only, so it supplies the environment values and API the screen needs. The address is public HTTPS: the screen calls an API on its own origin or over HTTPS, never localhost. `/api/` and `/local/` paths are not answered. The server binds to 127.0.0.1 on `$PORT` only. To show a branch's working screen as a showcase, run `gusta hyper preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
 // The project's sessions hold no administrator rights there (ARCH-18).
 const hyperRights = 'This server gives the project no administrator rights. When a step needs them, run `gusta hyper request --kind <containers|system-package|network-port|other> --reason "<why>"` and follow its output. On exit 75 end the turn.'
@@ -273,6 +277,9 @@ export function cliCoordinator({ root, project = root, provider, model, account,
   const allowed = bypass ? tools : 'Read,Glob,Grep' + (instructions && writes ? `,Bash(gusta hyper:*),Bash(node ${JSON.stringify(cli)} hyper:*)` : '')
   // One conversation is one native session (ARCH-12). `briefed`: it has the ordinary rules and guide.
   let session, briefed = false
+  // What a repeat of a standing instruction is counted by (ARCH-39). A hyper conversation has its id already. Elsewhere
+  // the native session id comes only with the first answer, so the conversation gets one here, kept beside `session`.
+  let conversation = env[PROJECT_ENV.conversation] ? undefined : randomUUID()
   // The model of the next turns, undefined for the tool's own setting (HYPER-38).
   let chosen = model
   // The model this native session was last given, and whether the owner had chosen it. Claude and Codex stay on it when
@@ -308,7 +315,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     if (instructions) return instructions.trimEnd() + '\n\n' + roleCommands(cli) + '\n' + choiceInstruction + '\n'
     const context = await preferences({ interactive: true })
     const rules = bypass ? direct + '\n' + routing(cli) : writes ? direct + ' ' + editOnly + ' ' + editSettings(cli) : agy ? plan + ' ' + readOnlyNote : plan
-    return context + rules + ownPlace + (writes ? settingsPlace : '') + '\n' + guide + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' + hyperRights + '\n' + hyperLive + '\n' : '')
+    return context + rules + ownPlace + (writes ? settingsPlace : '') + '\n' + guide + (bypass ? '\n' + learnedNote : '') + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' + hyperRights + '\n' + hyperLive + '\n' : '')
   }
   async function ask(request, shared, signal, history = [], images = []) {
     // Set before anything is awaited: a message can come before the process runs.
@@ -419,6 +426,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
           '--skip-git-repo-check', '--json', ...selection, ...depth, '-']
     const turn = {
       ...(project !== root && { [SETTINGS_PROJECT]: project }),
+      ...(conversation && { [CONVERSATION_ENV]: conversation }),
       ...(tracker && { GUSTA_CHAT_PROGRESS: tracker.directory }),
       // It outranks --effort, so one left in the owner's environment would win over the setting.
       ...(claude && effort && { CLAUDE_CODE_EFFORT_LEVEL: claudeEffort(effort) }),
@@ -563,5 +571,9 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     },
     // The effort of the next turns, already fitted to the tool and its model, or nothing for the tool's own setting.
     useEffort(value) { effort = value ?? null },
-    clear: () => { session = given = undefined; briefed = warned = false } }
+    clear: () => {
+      session = given = undefined
+      briefed = warned = false
+      if (conversation) conversation = randomUUID()
+    } }
 }
