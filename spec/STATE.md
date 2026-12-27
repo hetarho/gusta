@@ -24,7 +24,6 @@ gusta-registered: true
 | hyper-look-menu-and-kit-gate | ready@261224 |
 | past-choices-gallery | open@261225 |
 | cleanup-on-land | open@261226 |
-| agent-tool-updates | ready@261226 |
 | inbox-owner-language | ready@261226 |
 
 ## ssot
@@ -60,7 +59,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T524 (agent tool updates: T524 T525 T526 first, then T527, T528, T529 T530)
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-implement-task T531 (inbox language: T531 T532 first, then T533; after landing the owner asks for the translation of the saved lines)
 - gusta-sketch inbox-owner-language (the screen that separates what needs an answer from a record: waits for the owner's answer)
