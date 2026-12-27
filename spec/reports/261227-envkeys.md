@@ -8,6 +8,7 @@ gusta-kind: report
 - task T552: completed · claude/sonnet@high → claude[default] (0d5ebe1be3a8)
 - task T553: completed · claude/sonnet@medium → claude[default] (7b59b8979f7e)
 - task T556: completed · claude[default] (66a1eab605a3)
+- task T554: completed · claude/sonnet@high → claude[default] (610087e10a71)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -419,6 +420,7 @@ gusta-kind: report
 - 261227 decided ideation/live-env-keys: T551 spec 검사 복구: ideation/live-env-keys.md의 views에 아직 고르지 않은 초안 [?] 줄이 있어 lint 오류 → views는 `- -`로 두고 두 초안 설명과 파일 경로를 open으로 옮겼다 (alt: 하나를 [o]로 남김 — 소유자가 아직 고르지 않음). 내용은 그대로이고 초안 파일도 그대로다. main의 같은 파일에도 같은 오류가 있어 sketch를 이어 갈 때 병합이 겹칠 수 있다
 - 261227 decided T552: T552에서 정한 것 넷. (1) 목록 저장 경로는 PUT /project/live/values이고 src/hyper-contract.json의 projectRoutes에 liveValues를 더했다(touches 밖, 경로 한 줄) (alt: 경로를 코드에 직접 적기). (2) needed는 true/false만 받고 없으면 이유와 함께 거절한다 (alt: 없으면 필요로 간주). (3) live 이벤트 values는 목록이 실제로 바뀐 때만 보낸다 (alt: 저장할 때마다). (4) 게시 요청에 함께 온 목록이 거절되면 요청도 만들지 않는다 (alt: 목록만 버리고 요청은 만든다). 이유: 잘못된 목록으로 센 개수가 카드에 보이지 않게 한다
 - 261227 decided T553: T553에서 정한 것 둘. (1) PUT을 보내려고 touches 밖의 src/hyper-project-channel.mjs callProject에 method 옵션을 더했다 (alt: 서버가 POST도 받게 한다). 이유: T552가 정한 경로를 그대로 쓴다. (2) docs/hyper-setup.md에 Live 절이 없어 영어와 한국어로 짧은 절을 새로 넣었다 (alt: 값 설명만 다른 절에 덧붙인다)
+- 261227 decided T554: T554 환경 값 시트에서 정한 것 넷. (1) 서버는 소유자가 추가한 이름과 목록에서 빠진 이름을 둘 다 asked: false로 답해 구분할 수 없다. 둘 다 "직접 추가한 값" 아래에 "지금은 요청하지 않음"으로 보인다 (alt: 서버가 둘을 구분해 답하게 한다). (2) 저장된 값의 바꾸기와 삭제는 줄을 눌러 연 한 값 상자 안에 둔다 (alt: 줄마다 버튼). (3) 시트의 두 안내 문장은 목록 아래로 옮겼다. 한 값 상자가 시트 맨 위에 오게 하기 위해서다. (4) readValues 타입이 바뀌어 touches 밖의 hyper/src/app/store.ts와 hyper/src/mock/transport.ts를 두 줄씩 고쳤다 (alt: 별도 태스크)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -464,11 +466,13 @@ gusta-kind: report
 - 261225 parked HYPER-10: T449 반영 뒤 소유자 확인: 휴대폰에서 브라우저 글자 크기를 크게 하고 방을 열어, 뷰 전환이 머리줄 둘째 줄에 다 보이고 눌리는지, 읽는 동안 두 줄이 함께 비켜나고 돌아오는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261226 parked T459: T459 반영 뒤 소유자 확인: 휴대폰에서 입력 상자의 모델 단어가 엄지로 눌리는지, 긴 모델 이름이 말줄임되고 입력칸이 좁아지지 않는지, 여러 줄일 때 도구 줄에 남는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261227 parked HYPER-7: 이미 설치만 되고 커밋되지 않은 기존 프로젝트(이번 변경 전에 추가된 것)는 이번 범위 밖이다. 지금은 그 프로젝트의 대화에서 GUSTA 파일을 land 브랜치에 커밋해 달라고 하면 풀린다. 제안: 방이 lock이 커밋되지 않은 상태를 알아채 한 번 눌러 커밋하게 하는 규칙 — 원하면 /gusta sketch.
+- 261227 parked HYPER-48: T554 반영 뒤 소유자 확인: 휴대폰에서 환경 값 시트를 열어 줄을 누르면 그 값만 위 상자에 또렷이 보이고 나머지 줄이 흐려지는지, 빈 값 채우기로 차례로 넘어가는지, 긴 설명이 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
 - review T552 (unit 1): approved by codex, 1 findings
 - review T553 (unit 2): changes_requested by codex, 2 findings → T556
 - review T556 (unit 3): approved by codex
+- review T554 (unit 4): approved by codex, 1 findings
 
 ## next
 - continue remaining work
