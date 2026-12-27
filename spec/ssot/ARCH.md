@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r47 | Development and verification rules for the GUSTA kit.
+> r48 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -252,7 +252,8 @@ gusta-first: [1, 3, 5]
   - An option that starts with `/` never becomes a button. ← model output never supplies a command →=ARCH-11
   - Pressing a button sends the option's text as the owner's message. Nothing is sent without the press. It counts as the owner's typed answer, for consent too →=ARCH-14.
   - Typing an answer stays possible at all times.
-  - The buttons can be pressed only while the question is the last message of the conversation and no turn works. Reopening Chat shows them again under the same rule.
+  - The buttons can be pressed only while no message of the owner and no answer of the coordinator follows the question, and no turn works. Reopening Chat shows them again under the same rule.
+    - A line the server itself wrote into the conversation after the question does not count as following it. ← it is no answer, and the owner has not answered yet
   - After the answer the options stay in view without being pressable, and the chosen one is marked. A typed answer that equals no option marks none.
   - The hyper orchestrator's web client and the editor's Chat show buttons. The terminal Chat, and a client that does not say it shows buttons, get the options as a numbered list in the answer.
   - No choice of several options at once. A question that needs one is asked in text.
@@ -390,6 +391,7 @@ gusta-first: [1, 3, 5]
   - A change of cfg.lang translates nothing. The same request translates the saved lines again.
 
 ## chg
+- r48 261227 ARCH-23✎ The buttons took an answer only while the question was the last message → while no message of the owner and no answer of the coordinator follows it. A line of the server does not count.
 - r47 261227 ARCH-22✎ The session cookie had no lifetime of its own → the session's idle time, set again at each action of the owner.
 - r46 261226 ARCH-22✎ The external device kept the session cookie alone → also a reconnect mark, a cookie with a lifetime whose hash the server keeps in memory, answered on one route without a session.
 - r45 261226 ARCH-35+ No rule named the language of an inbox line → its text is in cfg.lang, and saved lines in another language are translated on the owner's request by a session, with the CLI replacing only the text.
