@@ -8,6 +8,7 @@ gusta-kind: report
 - task T611: completed · claude/sonnet@high → claude[default] (352d823b9a35)
 - task T612: completed · claude/sonnet@high → claude[default] (289066bc5bec)
 - task T621: completed · claude[default] (389b6b7103d7)
+- task T613: completed · claude/sonnet@medium → claude[default] (ca8cfb09db92)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -462,6 +463,7 @@ gusta-kind: report
 - 261227 decided ARCH-15: effort 요청의 공백을 추천안으로 채움 — (1) 키 이름·문법: agents-efforts, -|<role>:<effort>[,...], 역할 worker·reviewer·scout·variant·coordinator, 기본 - (대안: 도구별 문법 — 역할별이 요청과 맞음). (2) 우선순위: 명령의 --effort > 설정 > 태스크 run: > 난이도. 설정은 도구·모델을 바꾸지 않고 agents-models가 도구 자체 설정(-)일 때도 effort만 싣는다 (대안: run:이 이김 — run:은 기획 추천, 설정은 소유자 선택). (3) Yammy 브랜치 세션과 probe는 agents-models처럼 이 설정을 받지 않는다. (4) 비교(ab)는 첫 세션이 variant 값을 조합에 고정하고, 이후 설정 변경은 그 비교와 bench를 바꾸지 않는다. (5) 모델이 받지 않는 값은 거절하지 않고 그 아래 가장 높은 값으로 맞추며, 도구 자체 설정에서 받는 모델이 하나도 없으면 경고와 함께 뺀다 — 설정은 실행을 멈추지 않는다(명령의 --effort 거절 규칙은 그대로). (6) 로비는 전역 설정 값을, 방·에디터·터미널 Chat은 프로젝트 값을 읽고 다음 턴부터 적용. 바꾸려면 /gusta sketch.
 - 261227 decided T617: T617: 역할 에포트를 어디서 적용할지 → 선택: 경로를 확정하는 settle 한 곳(한도·빈손 뒤 상향 비교 전)에 적용해, 한도와 상향이 실제로 도는 조합을 본다. 대안: 배정이 끝난 뒤 덧씌우기(도구·모델은 항상 같지만 한도 기록의 에포트와 어긋난다). 도구 자체 설정에서 받는 모델이 없으면 에포트를 빼고 agents-efforts 경고를 남긴다.
 - 261227 decided ARCH-38: T612 닫힌 비교 기록을 얼마나 두나 → 선택이 기록된 뒤 14일(src/prune.mjs CLOSED_COMPARISON_KEEP_MS, 실행 기록 보존과 같은 길이)이고 vibe prune이 이 기기와 원격에서 지운다 (alt: 30일 | 지우지 않음). 함께 정한 것: 끝난 비교에 다시 vibe ab stop <slug> --remove를 하면 닫힌 기록까지 지워 같은 이름을 다시 쓸 수 있다. 원격이 받지 않은 선택은 이 기기의 refs/gusta/choices 아래에 두고 이 기기에서만 결정으로 읽는다. 다른 기기가 고쳐 둔 원격 변형은 전처럼 원격에 남기고 올리는 기록에 열린 채로 둔다
+- 261227 decided T613: T613 스케치 단계가 끝났다고 보는 때 → 저장된 기록이 stage 2 미만이었거나 남긴 와이어프레임이 달라졌고 지금 stage 2 이상인 저장 한 번(같은 기록을 다시 저장하면 다시 기록하지 않음) (alt: stage 2 이상인 저장마다 기록). 함께 정한 것: 선택은 src/choices.mjs의 settleChoice로 쓰고, 하나도 남기지 않은 단계 종료는 spec/ideation/<slug>/의 css·svg까지 지우며, 시안 서버는 그 저장에서만 내린다. 버린 스케치는 저장 뒤 선택지가 없어 지난 목록에 나오지 않는다(src/choice-catalog.mjs, touches 밖)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -515,6 +517,7 @@ gusta-kind: report
 - review T611 (unit 1): approved by codex, 1 findings
 - review T612 (unit 2): changes_requested by codex, 3 findings → T621
 - review T621 (unit 3): approved by codex
+- review T613 (unit 4): changes_requested by codex, 1 findings → T623
 
 ## next
 - continue remaining work
