@@ -14,8 +14,6 @@ import { createHyperServer } from '../src/hyper-server.mjs'
 import { lockKit } from './helpers/kit.mjs'
 
 const { create, RIGHTS, routes } = rightsModule
-// The tests replace the global one.
-const realTimeout = setTimeout
 
 const STATE = path.resolve('/state')
 const FILE = path.join(STATE, 'gusta/hyper/rights.json')
@@ -240,8 +238,17 @@ async function live(t, { fs = memoryFs(), journal = memoryJournal(), saved = new
   const rights = context.services.rights = await create(context)
   const stop = async () => { rights.dispose(); await conversations.dispose() }
   t.after(async () => { await stop(); await rooms.dispose() })
-  // Every announcement of a conversation is out after a moment: a message reads the project's lock file first.
-  const rest = () => new Promise(resolve => realTimeout(resolve, 20))
+  // A message of the rights reads the project's lock file from the disk first, which takes as long as the machine
+  // needs. So the rest ends with the last of them that is on its way, not after a time.
+  const sending = new Set(), sendTo = rooms.send
+  rooms.send = (...args) => {
+    const sent = sendTo(...args).finally(() => sending.delete(sent))
+    sending.add(sent)
+    return sent
+  }
+  const turn = () => new Promise(resolve => setImmediate(resolve))
+  // Every announcement of a conversation is out after a turn of the event loop: nothing before a message waits for the disk.
+  const rest = async () => { do await turn(); while (sending.size) }
   const send = (text, conversation, options) => rooms.receive('a', { type: 'send', text, conversation }, options)
   const outside = (text, conversation) => send(text, conversation, { external: true })
   const end = async (id, frame = { type: 'answer', text: 'ok' }) => { engines.get(id)(frame); await rest() }
