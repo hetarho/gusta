@@ -46,6 +46,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T558 | The retry test of a rights answer passes under load | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -59,6 +60,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T558 (the retry test of a rights answer under load)
 - gusta-implement-task T552 (Live environment values named by the coordinator: T552 first, then T553 and T554, T555 last)
 - gusta-implement-task T551 (adding a project commits the GUSTA it installs)
 - gusta-implement-task T550 (external session: kept through a closed browser, 24 hours)
