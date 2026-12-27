@@ -11,7 +11,8 @@ import { readSessions } from '../src/coord-doc.mjs'
 import { processAlive } from '../src/loop-control.mjs'
 import { projectId } from '../src/hyper-contract.mjs'
 import { fakeHyper } from './helpers/fake-hyper.mjs'
-import { abStart, abRun, abServe, abExec, abStatus, abKeep, abStop, copyTree, scaffoldWarnings } from '../src/vibe-ab.mjs'
+import { abStart, abRun, abServe, abExec, abStatus, abKeep, abStop, abClose, copyTree, scaffoldWarnings } from '../src/vibe-ab.mjs'
+import { choices } from '../src/choices.mjs'
 import { renderHub, hubModel, viewPath, createHub, readFeedback, hubMain, refusesFrame, saveError, hubPost } from '../src/vibe-ab-hub.mjs'
 
 const exists = (file) => access(file).then(() => true, () => false)
@@ -112,13 +113,24 @@ test('variants get their own branch, worktree, port and host-made commit, then s
   for (const entry of started.variants) assert.equal(await exists(entry.path), false)
   // The emptied sibling worktree folders go; with pruning, so do the comparison's logs, feedback and prompts.
   assert.equal(await exists(path.join(temporary, '.gusta-worktrees')), false)
-  assert.equal(await exists(path.dirname(measured.variants[0].log)), false)
+  assert.deepEqual((await readdir(path.dirname(measured.variants[0].log)).catch(() => [])).filter((name) => name !== 'feedback.json'), [])
   // prune-branches defaults to true: no variant branch outlives the keep, only the reference.
   assert.deepEqual(kept.branches, [])
   assert.equal(await git(root, 'branch', '--list', 'ab/hero/*'), '')
   await settle()
   await assert.rejects(fetch(served.variants[0].url))
   await assert.rejects(fetch(served.hub))
+  // The keep recorded the choice: the showcase is past, with b selected, and the record stays as closed.
+  const past = (await choices({ targetRoot: root, archived: true })).groups.find((group) => group.id === 'showcase:hero')
+  assert.deepEqual([past.selected, past.archived, past.discarded], [['b'], true, undefined])
+  assert.equal((await choices({ targetRoot: root })).groups.some((group) => group.id === 'showcase:hero'), false)
+  assert.deepEqual((await abStatus({ targetRoot: root, slug: 'hero' })).variants.map((variant) => variant.path), [null, null])
+  await assert.rejects(abRun({ targetRoot: root, slug: 'hero', variant: 'a', promptFile: path.join(temporary, 'a.md') }), /끝났습니다/)
+  // Closing again (the previews service, after the recorded choice) changes nothing, and a later read still shows it as past.
+  assert.deepEqual(await abClose({ targetRoot: root, slug: 'hero', chosen: ['b'] }), [])
+  assert.deepEqual((await choices({ targetRoot: root, archived: true })).groups.find((group) => group.id === 'showcase:hero').selected, ['b'])
+  // Removing the ended comparison frees its name.
+  await abStop({ targetRoot: root, slug: 'hero', remove: true })
   await assert.rejects(abStatus({ targetRoot: root, slug: 'hero' }), /없습니다/)
 })
 
@@ -147,7 +159,7 @@ test('keep refuses a branch taken here or on the remote and pushes the reference
   assert.deepEqual([kept.branch, kept.pushed, kept.remote, kept.pushError], ['sketch/ref-a', true, 'origin', undefined])
   assert.equal(await git(bare, 'rev-parse', 'refs/heads/sketch/ref-a'), kept.commit); assert.equal(await git(root, 'rev-parse', 'sketch/ref-a'), kept.commit)
   for (const entry of started.variants) assert.equal(await exists(entry.path), false)
-  await assert.rejects(abStatus({ targetRoot: root, slug: 'ref' }), /없습니다/)
+  assert.deepEqual((await abStatus({ targetRoot: root, slug: 'ref' })).variants.map((variant) => variant.path), [null, null])
 })
 
 test('a push that fails is reported and does not undo the keep', async (t) => {
@@ -159,7 +171,10 @@ test('a push that fails is reported and does not undo the keep', async (t) => {
   const kept = await abKeep({ targetRoot: root, slug: 'offline', variant: 'b' })
   assert.deepEqual([kept.ok, kept.pushed, kept.remote], [true, false, 'gone']); assert.ok(kept.pushError)
   assert.equal(await git(root, 'rev-parse', 'sketch/offline'), kept.commit); assert.equal(await git(root, 'show', 'sketch/offline:app.js'), 'module.exports = "b"')
-  await assert.rejects(abStatus({ targetRoot: root, slug: 'offline' }), /없습니다/)
+  // The choice is recorded on this machine though nothing went up: the showcase no longer waits here.
+  const past = (await choices({ targetRoot: root, archived: true, localOnly: true })).groups.find((group) => group.id === 'showcase:offline')
+  assert.deepEqual([past.selected, past.archived], [['b'], true])
+  assert.equal((await choices({ targetRoot: root, localOnly: true })).groups.some((group) => group.id === 'showcase:offline'), false)
 })
 
 // A checkout with an ignored install matching the root lockfile at HEAD (the lockfile changed once before).
@@ -261,6 +276,10 @@ test('start refuses uncommitted user changes; stop --remove keeps branches when 
   const logs2 = path.dirname((await abExec({ targetRoot: root, slug: 'nav2', variant: 'a', command: 'node -e 1' })).variants[0].log)
   await abStop({ targetRoot: root, slug: 'nav2', remove: true, pruneBranches: true })
   assert.equal(await git(root, 'branch', '--list', 'ab/nav2/*'), ''); assert.equal(await exists(logs2), false)
+  // Ended without a pick: the group is past as discarded, and the open list no longer has it.
+  const dropped = (await choices({ targetRoot: root, archived: true })).groups.find((group) => group.id === 'showcase:nav2')
+  assert.deepEqual([dropped.selected, dropped.archived, dropped.discarded], [[], true, true])
+  assert.equal((await choices({ targetRoot: root })).groups.some((group) => group.id === 'showcase:nav2'), false)
   assert.equal(again.ok, true)
 })
 

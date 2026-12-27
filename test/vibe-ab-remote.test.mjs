@@ -71,10 +71,15 @@ test('a comparison stopped on one device goes on from another: branches, runs, m
   assert.equal(await readFile(path.join(started.variants[0].path, 'app.js'), 'utf8'), 'module.exports = "alpha2"\n')
 
   const kept = await abKeep({ targetRoot: b, slug: 'hero', variant: 'a' })
-  assert.deepEqual([kept.pushed, kept.remoteCopy.removed], [true, ['ab/hero/a', 'ab/hero/b', 'ab/hero/record']])
-  assert.deepEqual(await heads(remote, 'hero'), []); assert.equal(await git(remote, 'rev-parse', 'refs/heads/sketch/hero'), kept.commit)
-  await assert.rejects(abResume({ targetRoot: a, slug: 'hero' }), /다른 기기에서 끝났습니다.*stop hero --remove/)
-  assert.deepEqual((await abStop({ targetRoot: a, slug: 'hero', remove: true })).remoteCopy, { removed: [] })
+  assert.deepEqual([kept.pushed, kept.remoteCopy.removed], [true, ['ab/hero/a', 'ab/hero/b']])
+  // The record stays on the remote as closed, and the choice reads as past on both devices after the keep.
+  assert.deepEqual(await heads(remote, 'hero'), ['ab/hero/record']); assert.equal(await git(remote, 'rev-parse', 'refs/heads/sketch/hero'), kept.commit)
+  const closed = JSON.parse(await git(remote, 'show', 'refs/heads/ab/hero/record:record.json'))
+  assert.deepEqual([typeof closed.closed.state, Object.values(closed.variants).every((variant) => variant.tip)], ['string', true])
+  for (const root of [b, a]) {
+    assert.deepEqual((await choices({ targetRoot: root, archived: true })).groups.find((group) => group.id === 'showcase:hero')?.selected, ['a'], root)
+    assert.equal((await choices({ targetRoot: root })).groups.some((group) => group.id === 'showcase:hero'), false)
+  }
 })
 
 test('a variant session that dies leaves what it wrote committed and on the remote', async (t) => {
@@ -105,6 +110,21 @@ test('publish commits what a sub-session the host did not run left, and leaves a
   assert.equal(await git(remote, 'show', 'refs/heads/ab/native/a:native.js'), 'by a sub-session')
   assert.equal(result.published.pushed, true); assert.equal(await git(remote, 'show', 'refs/heads/ab/native/b:app.js'), 'module.exports = "beta"')
   assert.equal(await git(a, 'rev-list', '--count', `${started.base}..ab/native/b`), '1')
+})
+
+test('a keep whose pushes fail records the choice on this machine: the published comparison no longer waits there, also once the remote answers again', async (t) => {
+  const { a, remote, temporary } = await devices(t, 'cut')
+  await abStart({ targetRoot: a, slug: 'cut', variants: 2, basePort: 4991 })
+  assert.equal((await run(a, 'cut', 'a', { promptFile: await prompt(temporary, 'a.md', 'Make it a.') }, session('a'))).published.pushed, true)
+  const state = (options) => choices({ targetRoot: a, ...options }).then(({ groups }) => groups.find((group) => group.id === 'showcase:cut'))
+  assert.deepEqual((await state()).selected, [])
+  await git(a, 'remote', 'set-url', 'origin', path.join(temporary, 'gone.git'))
+  const kept = await abKeep({ targetRoot: a, slug: 'cut', variant: 'a' })
+  assert.deepEqual([kept.ok, kept.pushed, kept.branches], [true, false, []], JSON.stringify(kept))
+  assert.deepEqual([(await state({ localOnly: true, archived: true })).selected, await state({ localOnly: true })], [['a'], undefined])
+  // The remote answers again with the record as it was published: the choice held here still decides it.
+  await git(a, 'remote', 'set-url', 'origin', remote)
+  assert.deepEqual([(await state({ archived: true })).selected, await state()], [['a'], undefined])
 })
 
 test('SETTINGS session-push false keeps the comparison on this device and every step says so', async (t) => {
@@ -213,7 +233,7 @@ test('after a choice closed the other variants, another device resumes the chose
   assert.deepEqual((await git(b, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/ab/left/')).split('\n'), ['ab/left/b'])
   assert.deepEqual(await standing(b), ['b'])
   const kept = await abKeep({ targetRoot: b, slug: 'left', variant: 'b' })
-  assert.deepEqual([kept.pushed, kept.remoteCopy.removed], [true, ['ab/left/b', 'ab/left/record']])
+  assert.deepEqual([kept.pushed, kept.remoteCopy.removed], [true, ['ab/left/b']])
   assert.equal(await git(remote, 'show', 'refs/heads/sketch/left:app.js'), 'module.exports = "b"')
 })
 

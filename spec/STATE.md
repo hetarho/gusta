@@ -47,7 +47,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T612 | Keeping a variant records the choice and ending a comparison records the drop | ARCH HYPER | T611 | todo |
+| T612 | Keeping a variant records the choice and ending a comparison records the drop | ARCH HYPER | T611 | doing@261227.sktopic |
 | T613 | Ending the sketch stage records the kept wireframe, and dropped planning records the drop | ARCH | T611 | todo |
 | T614 | The server exhibits a branch's working screen as a showcase of one option and names no preview to the owner | HYPER ARCH | T611 | todo |
 | T615 | The room shows a branch's working screen in Showcase, and the Start button of an empty view is readable | HYPER | T614 | todo |
