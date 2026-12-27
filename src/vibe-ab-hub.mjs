@@ -116,7 +116,21 @@ section.chosen{border-color:var(--chosen);box-shadow:0 0 0 1px var(--chosen)}
 #pager{display:none;gap:8px;align-items:center}.single #pager{display:flex}#position{min-width:4.5em;text-align:center;font-weight:600}
 .single main{grid-template-columns:minmax(0,1fr)}.single.mobile main{grid-template-columns:390px;justify-content:center}.single section:not(.current){display:none}
 textarea{width:100%;min-height:56px;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px;resize:vertical}
-.row{display:flex;gap:8px;align-items:center}.measure{margin:0;overflow-wrap:anywhere}.measure.bad{color:var(--bad)}`
+.row{display:flex;gap:8px;align-items:center}.measure,.saved{margin:0;overflow-wrap:anywhere;min-width:0}.measure.bad{color:var(--bad)}`
+
+// The two functions below run in the hub page (their source is put into its script), so they use only
+// what a browser has. A save that fails says why: the server's first line, shown as text, never as markup.
+export function saveError(status, text) {
+  const line = String(text ?? '').trim().split('\n')[0].slice(0, 400)
+  return 'not saved: ' + (line || (status ? 'the hub answered ' + status : 'the hub does not answer'))
+}
+
+export function hubPost(fetch, saveError) {
+  return (action, body) => fetch(action, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(async (response) => {
+    if (!response.ok) throw new Error(saveError(response.status, await response.text().catch(() => '')))
+    return response.json()
+  }, () => { throw new Error(saveError(0, '')) })
+}
 
 const SCRIPT = `const sections=[...document.querySelectorAll('section')],watch=new Map(),narrow=matchMedia('(max-width: 900px)')
 let width=1280,current=0,manual=false
@@ -167,9 +181,9 @@ document.getElementById('next').onclick=()=>go(current+1)
 narrow.onchange=()=>{if(!manual)layout(narrow.matches)}
 addEventListener('keydown',(event)=>{if(!document.body.classList.contains('single')||event.target.closest?.('textarea'))return;if(event.key==='ArrowLeft')go(current-1);if(event.key==='ArrowRight')go(current+1)})
 layout(narrow.matches)
-const post=(action,body)=>fetch(action,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then((response)=>{if(!response.ok)throw new Error(response.status);return response.json()})
-document.querySelectorAll('textarea').forEach((area)=>{let timer;const state=area.closest('.foot').querySelector('.saved');area.oninput=()=>{clearTimeout(timer);state.textContent='…';timer=setTimeout(()=>post('note',{variant:area.dataset.variant,note:area.value}).then(()=>state.textContent='saved',()=>state.textContent='not saved'),500)}})
-document.querySelectorAll('.choose').forEach((button)=>button.onclick=()=>post('choose',{variant:button.dataset.variant}).then((feedback)=>{const chosen=feedback.chosen.variant;document.querySelectorAll('section').forEach((section)=>section.classList.toggle('chosen',section.dataset.variant===chosen));document.getElementById('chosen').textContent='chosen: '+chosen+' — tell the session to keep it'},()=>alert('not saved')))`
+const post=(${hubPost})(fetch,${saveError})
+document.querySelectorAll('textarea').forEach((area)=>{let timer;const state=area.closest('.foot').querySelector('.saved');area.oninput=()=>{clearTimeout(timer);state.textContent='…';timer=setTimeout(()=>post('note',{variant:area.dataset.variant,note:area.value}).then(()=>state.textContent='saved',(error)=>state.textContent=error.message),500)}})
+document.querySelectorAll('.choose').forEach((button)=>button.onclick=()=>post('choose',{variant:button.dataset.variant}).then((feedback)=>{const chosen=feedback.chosen.variant;document.querySelectorAll('section').forEach((section)=>section.classList.toggle('chosen',section.dataset.variant===chosen));document.getElementById('chosen').textContent='chosen: '+chosen+' — tell the session to keep it'},(error)=>alert(error.message)))`
 
 // The latest `vibe ab exec` under a frame: median, exit codes and the last output line, led by the
 // command when the variants' latest measurements ran different commands (their numbers do not compare).
