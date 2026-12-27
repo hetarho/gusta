@@ -50,8 +50,13 @@ test('a turn without a session starts with the message as it was sent, and one w
 })
 
 test('the entry of a turn that goes on never shows as waiting, and its start has a line, the owner\'s message and the mark', () => {
-  const going = goingOn({ request: 'one' }, { resumes: true }), { entry } = going
+  const session = { tool: 'claude', id: 's1' }
+  const going = goingOn({ request: 'one', session }, { resumes: true, interrupted: ['containers'] }), { entry } = going
   assert.deepEqual([entry.images, entry.again], [[], true])
+  // The engine resumes that session. A tool that refuses it gets the text of a turn without one.
+  assert.deepEqual(entry.resume, { ...session, plain: goOnText('one', { interrupted: ['containers'] }) })
+  assert.equal(goingOn({ request: 'one', session }, { resumes: false }).entry.resume, undefined, 'the tool changed')
+  assert.equal(goingOn({ request: 'one' }, { resumes: true }).entry.resume, undefined)
   assert.notEqual(entry.text, 'one')
   const other = { type: 'waiting', id: 'w', text: 'later' }, early = { type: 'start', text: 'not yet' }
   assert.deepEqual(going.shown({ type: 'waiting', id: entry.id, text: entry.text }), [])

@@ -80,6 +80,8 @@ export async function checkChatFolder(requested, cwd) {
 // `project`: the folder the conversation belongs to, when its coordinator runs in another one, `targetRoot`: its
 // history, stored run and settings are used (HYPER-41).
 // `keepId`: see openConversation in src/conversations.mjs.
+// `onSession({ tool, id })`: see src/embedded-chat.mjs. A `whole` Chat alone tells it, and it alone gives the `resume` of a carried
+// entry that goes on after a restart to its tool (HYPER-9, `goingOn` in src/hyper-turns.mjs).
 // `whole`: nothing is cut (HYPER-25). The `answer` frame has the whole text. The `history` frame has the newest turns
 // whole, and with earlier ones `more: true` and `before`, the cursor for `read()` of the store. A turn that failed or
 // was stopped is saved too: its message has `ended`. That message and the `answer` frame of such a turn have
@@ -89,7 +91,7 @@ export async function checkChatFolder(requested, cwd) {
 // session read several messages has their `parts` (src/conversations.mjs), and `history` has these messages one by one.
 // Each answer of a turn is one of these parts, with `at`, the time it was written. An answer that ends while the turn goes on
 // is told at once with the frame `answered` { text, at }, and later `progress` frames have only the text after it.
-export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, keepId, accepts = [], deps = {} }) {
+export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, onSession, language = 'en', conversation: requested, keepId, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const inspect = async folder => instructions ? { targetRoot: await realpath(folder), git: null } : inspectWorkspace({ targetRoot: folder })
@@ -212,7 +214,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     send({ type: 'plan', snapshot })
   }
   const chat = embeddedChat({ root, project: home, whole, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
-    onModel: name => { ranModel = name }, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
+    onModel: name => { ranModel = name }, onSession: whole ? onSession : undefined, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
   const initial = await history()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
@@ -520,6 +522,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     // A cut turn that goes on after a restart of the server is a turn of its own, before what waited (HYPER-9).
     const delivered = waiting[0].again ? [waiting[0]] : waiting, images = []
     waiting = waiting.slice(delivered.length)
+    if (whole && delivered[0].resume) chat.resume(delivered[0].resume)
     // The labels count through the whole turn.
     const line = delivered.map(entry => withLabels(entry.text, entry.images.length, images.push(...entry.images) - entry.images.length)).join('\n\n')
     await turn(line, { images, delivered })

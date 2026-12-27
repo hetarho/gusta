@@ -184,6 +184,8 @@ async function wholeOf(get, place, id) {
   } while (before)
   return turns
 }
+// The turn of the app room that the earlier server left open goes on by itself after the start (HYPER-9).
+const wentOn = (until, old) => until(event => event.stream === `room:${old.app}` && event.id > old.last && event.data?.type === 'answer' && !event.data.cut)
 const said = turns => turns.map(({ request, answer, ended }) => ended ? { request, ended } : { request, answer })
 const written = ({ turns }) => turns.map(({ request, answer }) => ({ request, answer }))
 
@@ -194,14 +196,17 @@ test('the first start on the files of 0.25.7 shows the conversations, and the fi
   const { get, call, until, opened } = await serve(t, host)
   // The watched run: its engine opens without a visit, and its room is locked.
   await until(event => event.stream === `room:${old.web}` && event.id > old.last && event.data?.type === 'run')
-  assert.deepEqual(opened, [old.places.web.current.id])
+  const went = await wentOn(until, old)
+  assert.deepEqual([went.conversation, went.data.error], [old.places.app.current.id, false])
+  assert.deepEqual(opened.toSorted(), [old.places.web.current.id, old.places.app.current.id].toSorted())
   // The last chat of a room has the time of its newest past conversation (HYPER-10).
   const newest = async id => {
     const { at: lastChat, result } = (await get(`/api/rooms/${id}/conversations`)).conversations[0]
     return { lastChat, result }
   }
   assert.deepEqual(await get('/api/rooms'), [
-    { id: old.app, name: 'app', state: 'idle', status: '', kit: CURRENT_KIT, ...await newest(old.app) },
+    // The status is the last progress of the turn that went on.
+    { id: old.app, name: 'app', state: 'idle', status: 'partial', kit: CURRENT_KIT, ...await newest(old.app) },
     { id: old.web, name: 'web', state: 'locked', status: '#1 · saved 0 · held 0', kit: CURRENT_KIT, ...await newest(old.web) },
   ])
 
@@ -214,7 +219,7 @@ test('the first start on the files of 0.25.7 shows the conversations, and the fi
     assert.deepEqual(all.map(({ id, title, open }) => ({ id, title, open })).sort((a, b) => Number(b.open) - Number(a.open)),
       [current, older].filter(Boolean).map(({ id, title }) => ({ id, title, open: id === current.id })), name)
     if (older) assert.deepEqual(said(await wholeOf(get, place, older.id)), written(older), name)
-    const cut = name === 'app' ? [{ request: 'app open question', ended: 'cut' }] : []
+    const cut = name === 'app' ? [{ request: 'app open question', ended: 'cut' }, { request: 'app open question', answer: went.data.text }] : []
     assert.deepEqual(said(await wholeOf(get, place, current.id)), [...written(current), ...cut], name)
   }
   const ends = (await until(event => event.stream === `room:${old.app}` && event.data?.type === 'answer' && event.data.cut)).data
@@ -224,19 +229,22 @@ test('the first start on the files of 0.25.7 shows the conversations, and the fi
   assert.deepEqual(await get(`/api/lobby/model`), { ...modelState('claude', 'opus', ['opus', 'sonnet']), tools })
   // A room also says which tools the project has GUSTA for.
   assert.deepEqual(await get(`/api/rooms/${old.app}/model`),
-    { ...modelState('claude', 'sonnet', ['opus', 'sonnet']), tools: tools.map(state => ({ ...state, kit: state.tool === 'claude' })) })
+    { ...modelState('claude', 'sonnet', ['opus', 'sonnet']), tools: tools.map(state => ({ ...state, kit: state.tool === 'claude' })), ran: { model: 'sonnet', name: 'sonnet' } })
   const rights = await get(`/api/rooms/${old.app}/rights`)
   assert.deepEqual([rights.external, rights.always], [true, ['network-port']])
 
-  // No native session outlived the earlier server, so the coordinator gets the saved history. The page of an
-  // earlier client names no conversation.
+  // No native session outlived the earlier server, so the coordinator gets the saved history: in the room with the
+  // turn that goes on, in the lobby with the next message. The page of an earlier client names no conversation.
   for (const [name, stream, folder, model] of [['app', `room:${old.app}`, host.folders.app, 'sonnet'], ['lobby', 'lobby', host.root, 'opus']]) {
     const { current, older } = old.places[name]
     await call('POST', `${base(old)[name]}/frame`, { type: 'send', text: `${name} next message` })
-    const answer = await until(event => event.stream === stream && event.id > old.last && event.data?.type === 'answer' && !event.data.cut)
+    const answer = await until(event => event.stream === stream && event.id > (name === 'app' ? went.id : old.last) && event.data?.type === 'answer' && !event.data.cut)
     assert.deepEqual([answer.conversation, answer.data.error], [current.id, false], name)
-    const [run, ...more] = (await host.calls()).filter(({ prompt }) => prompt.includes(`${name} next message`))
+    const [next, ...more] = (await host.calls()).filter(({ prompt }) => prompt.includes(`${name} next message`))
     assert.equal(more.length, 0)
+    // The room's next message goes on in the session of the turn that went on.
+    assert.equal(next.args.includes('--resume'), name === 'app', name)
+    const run = name === 'app' ? (await host.calls()).find(({ prompt }) => prompt.includes('app open question')) : next
     assert.equal(run.cwd, folder)
     assert.ok(!run.args.includes('--resume'), name)
     assert.equal(run.args[run.args.indexOf('--model') + 1], model)
@@ -267,7 +275,8 @@ test('a second start changes nothing more, and the files of 0.25.7 keep their by
   const before = read([...old.kept, old.journal]), marked = JSON.parse(readFileSync(old.rights, 'utf8'))
   const look = async ({ get, until }, after) => {
     await until(event => event.stream === `room:${old.web}` && event.id > after && event.data?.type === 'run')
-    const seen = [await get('/api/rooms')]
+    // The status of the app room is the last progress of a turn of this server: the first one had the turn that went on.
+    const seen = [(await get('/api/rooms')).map(room => room.id === old.app ? { ...room, status: '' } : room)]
     for (const [name, place] of Object.entries(base(old))) {
       const list = (await get(`${place}/conversations`)).conversations
       // `result` and `state` come from the journal.
@@ -277,6 +286,7 @@ test('a second start changes nothing more, and the files of 0.25.7 keep their by
     return seen
   }
   const first = await serve(t, host)
+  await wentOn(first.until, old)
   const shown = await look(first, old.last)
   await first.server.close()
   const state = stored(process.env.XDG_STATE_HOME)

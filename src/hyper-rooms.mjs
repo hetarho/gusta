@@ -958,6 +958,8 @@ export function create(context) {
       // The room places the questions of work runs (HYPER-39).
       language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'several', 'passed', 'model', 'runs'],
       modelChoice: () => ownerModels.turn(talk.key), mayDeliver: () => mayDeliver(room, talk, session), paused, emit: frame => onFrame(room, talk, session, frame),
+      // The journal keeps the native session for the server after this one (HYPER-9). A stop of this server clears none.
+      onSession: named => { if (!disposed) journal.append(room.place, 'session', named, talk.id) },
       ...(users && {
         launcher,
         deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary'), saveSettings },

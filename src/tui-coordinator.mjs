@@ -255,7 +255,8 @@ function writtenText(now = () => new Date().toISOString()) {
 // `now()`: the time, as it is saved.
 // `onModel` gets the model of the running turn when it is known, `notify` a line for the owner alone:
 // it can name the tool and its model.
-export function cliCoordinator({ root, project = root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, onModel, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user, now }) {
+// `onSession(id)` hears the ID of the native session as soon as the tool names it, and nothing when it is cleared.
+export function cliCoordinator({ root, project = root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, onModel, onSession, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user, now }) {
   const t = translator(language)
   // The service user has administrator rights, and a project session must never get them (ARCH-18).
   if (!launcher && env[PROJECT_ENV.token] && (user ?? userInfo().username) === HYPER_USERS.service) throw new SkillPackageError(`A project session does not start as ${HYPER_USERS.service}.`)
@@ -273,6 +274,17 @@ export function cliCoordinator({ root, project = root, provider, model, account,
   const allowed = bypass ? tools : 'Read,Glob,Grep' + (instructions && writes ? `,Bash(gusta hyper:*),Bash(node ${JSON.stringify(cli)} hyper:*)` : '')
   // One conversation is one native session (ARCH-12). `briefed`: it has the ordinary rules and guide.
   let session, briefed = false
+  // The session was given by `resume` and its tool has not gone on in it yet.
+  let unproven = false
+  // What `onSession` heard last.
+  let told
+  const SESSION_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/
+  function tell(id) {
+    if (id !== undefined && (typeof id !== 'string' || !SESSION_ID.test(id))) return
+    if (id === told) return
+    told = id
+    onSession?.(id)
+  }
   // The model of the next turns, undefined for the tool's own setting (HYPER-38).
   let chosen = model
   // The model this native session was last given, and whether the owner had chosen it. Claude and Codex stay on it when
@@ -460,6 +472,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
             written.add(step.text_delta)
           } else if (event.event === 'result') {
             id = agyConversation(event)
+            tell(session ?? id)
             complete = event.result?.status === 'SUCCESS'
             denied = Boolean(event.result?.denied_actions?.length)
             answer = event.result?.response
@@ -467,6 +480,8 @@ export function cliCoordinator({ root, project = root, provider, model, account,
           }
         } else if (claude) {
           // A choice keeps the name the owner picked. The ID still tells which version that name stands for.
+          // Claude names its session before it works: a server that is killed in this turn leaves the ID (HYPER-9).
+          if (event.type === 'system' && event.subtype === 'init') tell(session ?? event.session_id)
           if (event.type === 'system' && event.subtype === 'init' && typeof event.model === 'string') {
             reportedModels.add(event.model)
             if (!chosen) onModel?.(event.model)
@@ -503,7 +518,10 @@ export function cliCoordinator({ root, project = root, provider, model, account,
           } else if (event.type === 'user' && event.isReplay) {
             if (input.read(event)) from = partial.length
           }
-        } else if (event.type === 'thread.started') id = event.thread_id
+        } else if (event.type === 'thread.started') {
+          id = event.thread_id
+          tell(session ?? id)
+        }
         else if (event.type === 'item.completed' && event.item?.type === 'agent_message') {
           answer = partial = event.item.text
           written.block(answer)
@@ -527,14 +545,19 @@ export function cliCoordinator({ root, project = root, provider, model, account,
         return answered
       }
       if (code !== 0 || !complete || typeof answer !== 'string' || !answer.trim()) {
+        // The tool wrote nothing in a session it was given: it does not go on there. `refused` lets the caller ask in a new one.
+        const refused = unproven && !partial
+        if (refused) clear()
         const until = observed?.resetAt && limitTimes([observed])
         const reason = until ? t(`Usage limit until ${until}.`, `${until}까지 사용량 한도입니다.`) : t('Check sign-in and usage limits.', '로그인과 사용 한도를 확인하세요.')
-        throw Object.assign(new SkillPackageError(provider + t(' could not finish. ', ' 응답을 완료하지 못했습니다. ') + reason), { failure: observed })
+        throw Object.assign(new SkillPackageError(provider + t(' could not finish. ', ' 응답을 완료하지 못했습니다. ') + reason), { failure: observed, ...(refused && { refused }) })
       }
-      if (!session && (typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(id))) {
+      if (!session && (typeof id !== 'string' || !SESSION_ID.test(id))) {
         throw new SkillPackageError(t('Missing session ID. Start a new conversation.', '대화를 이어갈 세션 ID가 없습니다.'))
       }
       session ??= id
+      unproven = false
+      tell(session)
       const noted = text => denied ? withNote(text, t('Some permissions were denied. Use gusta run to approve them directly.', '일부 권한이 거절됐습니다. 직접 승인하려면 gusta run을 사용하세요.')) : text
       written.succeed(noted)
       return noted(framed(answer))
@@ -563,5 +586,20 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     },
     // The effort of the next turns, already fitted to the tool and its model, or nothing for the tool's own setting.
     useEffort(value) { effort = value ?? null },
-    clear: () => { session = given = undefined; briefed = warned = false } }
+    // Goes on in a native session an earlier engine of this conversation used (HYPER-9). That session has the rules
+    // and the conversation, so its first turn here gets neither.
+    resume(id) {
+      if (typeof id !== 'string' || !SESSION_ID.test(id)) return false
+      given = undefined
+      warned = false
+      session = told = id
+      briefed = unproven = true
+      return true
+    },
+    clear }
+  function clear() {
+    session = given = undefined
+    briefed = warned = unproven = false
+    tell(undefined)
+  }
 }

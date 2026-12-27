@@ -349,6 +349,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     const [{ route }, skill, language] = await Promise.all([nextRoute(talk),
       readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage(), cut.saved])
     const opened = await openChat({ targetRoot: root, env: { ...cleaned, [CONVERSATION_ENV]: talk.id }, emit: frame => emit(talk, frame), language, instructions: skillBody(skill),
+      // The journal keeps the native session for the server after this one (HYPER-9). A stop of this server clears none.
+      onSession: named => { if (!disposed) journal.append(STREAM, 'session', named, talk.id) },
       provider: route.tool, account: route.account,
       // Called as a turn starts, before its route: a later choice is for the next turn (HYPER-38).
       modelChoice() {

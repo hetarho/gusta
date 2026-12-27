@@ -130,7 +130,7 @@ function setup(t, { skills = true, kit = SERVER_VERSION, onReceive, onOpen, orch
     return start()
   }
   // Of one conversation, or of all.
-  const frames = conversation => journal.since(0, [`room:${id}`]).filter(({ kind }) => !['conversations', 'model'].includes(kind)).map(event => {
+  const frames = conversation => journal.since(0, [`room:${id}`]).filter(({ kind }) => !['conversations', 'model', 'session'].includes(kind)).map(event => {
     assert.equal(event.kind, 'frame')
     assert.match(event.conversation, /^[0-9a-f-]{36}$/)
     return event

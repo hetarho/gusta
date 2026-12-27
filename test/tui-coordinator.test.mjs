@@ -269,6 +269,82 @@ test('a message passed into a working Claude turn is read there and answered by 
   assert.equal(chat.history.request, 'two')
 })
 
+test('a turn that goes on resumes the native session an earlier engine named, without the rules and the saved history (HYPER-9)', async t => {
+  const named = []
+  const { chat, store, start } = await played(t, { onSession: id => named.push(id) })
+  Object.assign(store, { history: [{ request: 'before', answer: 'done' }], last: 'saved' })
+  chat.resume({ tool: 'claude', id: 'earlier', plain: 'one' })
+  const { turn, answer } = await start('Go on with "one".')
+  assert.equal(turn.args[turn.args.indexOf('--resume') + 1], 'earlier')
+  assert.deepEqual(turn.written, ['User: Go on with "one".'], 'the session has its rules and the conversation')
+  await turn.send({ type: 'system', subtype: 'init', session_id: 'earlier', model: 'm' })
+  await turn.result('went on', { session_id: 'earlier' })
+  turn.end(0)
+  assert.equal(await answer, 'went on')
+  assert.deepEqual(named, [], 'the journal has this session already')
+  store.last = chat.history.id
+  // The next turn stays there.
+  const second = await start('two')
+  assert.equal(second.turn.args[second.turn.args.indexOf('--resume') + 1], 'earlier')
+  await second.turn.result('more', { session_id: 'earlier' })
+  second.turn.end(0)
+  await second.answer
+})
+
+test('a new session is named as soon as its tool names it, and cleared with a failed turn', async t => {
+  const named = []
+  const { start } = await played(t, { onSession: id => named.push(id) })
+  const { turn, answer } = await start('one')
+  assert.equal(turn.args.includes('--resume'), false)
+  await turn.send({ type: 'system', subtype: 'init', session_id: 'fresh', model: 'm' })
+  assert.deepEqual(named, ['fresh'], 'before the turn has a result: a killed server leaves it')
+  await turn.result('done', { session_id: 'fresh' })
+  turn.end(0)
+  await answer
+  assert.deepEqual(named, ['fresh'])
+  const second = await start('two')
+  second.turn.end(1)
+  await assert.rejects(second.answer)
+  assert.deepEqual(named, ['fresh', undefined])
+})
+
+test('a tool that refuses the session starts a new one with the owner\'s message as it was sent, and later turns go on there', async t => {
+  const named = []
+  const { chat, store, next, start } = await played(t, { onSession: id => named.push(id) })
+  Object.assign(store, { history: [{ request: 'before', answer: 'done' }], last: 'saved' })
+  chat.resume({ tool: 'claude', id: 'gone', plain: 'one' })
+  const { turn, answer } = await start('Go on with "one".')
+  assert.equal(turn.args[turn.args.indexOf('--resume') + 1], 'gone')
+  const again = next()
+  turn.end(1)
+  const fresh = await again
+  await tick()
+  assert.equal(fresh.args.includes('--resume'), false)
+  assert.match(fresh.written[0], /^Role\.[^]*Prior conversation[^]*"before"[^]*User: one$/)
+  await fresh.send({ type: 'system', subtype: 'init', session_id: 'fresh', model: 'm' })
+  await fresh.result('anew', { session_id: 'fresh' })
+  fresh.end(0)
+  assert.equal(await answer, 'anew')
+  assert.deepEqual(named, [undefined, 'fresh'])
+  store.last = chat.history.id
+  const third = await start('two')
+  assert.equal(third.turn.args[third.turn.args.indexOf('--resume') + 1], 'fresh')
+  await third.turn.result('more', { session_id: 'fresh' })
+  third.turn.end(0)
+  await third.answer
+})
+
+test('a session of another tool is not resumed: the owner\'s message starts the turn as it was sent', async t => {
+  const { chat, start } = await played(t)
+  chat.resume({ tool: 'codex', id: 'other', plain: 'one' })
+  const { turn, answer } = await start('Go on with "one".')
+  assert.equal(turn.args.includes('--resume'), false)
+  assert.match(turn.written[0], /User: one$/)
+  await turn.result('anew')
+  turn.end(0)
+  await answer
+})
+
 test('messages read after the first result keep the turn open until each has its own', async t => {
   const { chat, start, progress } = await played(t)
   const { turn, answer } = await start('one')

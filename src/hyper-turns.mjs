@@ -128,11 +128,13 @@ export function goOnText(request, { resumes = false, interrupted = [] } = {}) {
  * knows that the turn goes on only once.
  * `began()`: whether that turn has started.
  */
-export function goingOn({ request }, options) {
+export function goingOn({ request, session }, options) {
   const id = randomUUID(), text = goOnText(request, options)
+  // The engine gives the session to its tool, and `plain` when the tool does not go on in it.
+  const resume = options?.resumes && session ? { resume: { ...session, plain: goOnText(request, { ...options, resumes: false }) } } : {}
   let delivered = false, began = false
   return {
-    entry: { id, text, images: [], again: true },
+    entry: { id, text, images: [], again: true, ...resume },
     began: () => began,
     shown(frame) {
       if (began) return [frame]
