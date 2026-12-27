@@ -603,6 +603,7 @@ gusta-kind: sessions
 - 261227 decided T558: flkfix 요청은 규칙을 바꾸지 않으므로 SSOT 개정 없이 태스크 T558 하나로 기획했다(근거 결정 HYPER-18, rev 그대로). 부하 기준은 그 파일을 여러 프로세스로 동시에·반복 실행하는 것으로 정했고, 전체 검사 재현은 요구하지 않는다(대안: npm run check 반복 — 느리고 최종 관문 몫이라 제외). 원인은 미확인이며 먼저 볼 가설로 실제 시계 20ms 대기 rest를 impl notes에 적었다.
 
 ## log
+- 261227 gusta-update-ssot ARCH start
 - 261227 T558 done
 - 261227 gusta-create-task T558 (flkfix request: rights retry test under load, no SSOT change)
 - 261227 T557 done
@@ -622,4 +623,3 @@ gusta-kind: sessions
 - 261227 sketch live-env-keys start
 - 261227 sketch external-session-keep: HYPER-31✎ r56 ARCH-22✎ r47 → T550
 - 261227 sketch external-session-keep start
-- 261227 ideation agent-tool-updates converted
