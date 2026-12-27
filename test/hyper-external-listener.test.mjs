@@ -305,12 +305,28 @@ test('progress and report pages are scoped to the rooms of the session and carry
   assert.deepEqual([exhibits.status, exhibits.json()], [200, {
     sketch: { waiting: [{ slug: 's', title: 'S', day: '2026-01-01', options: [{ name: 'a', address: 'https://s.example/a.html', approach: 'plain' }] }], past: [] },
     showcase: { waiting: [], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false }] },
+    frames: [],
   }])
+  // Without a connected preview base nothing is framed outside, not the private-network previews either.
+  assert.match(exhibits.headers['content-security-policy'], /frame-src 'none'; frame-ancestors 'none'/)
   for (const target of ['/api/rooms/b/progress', '/api/rooms/b/exhibits', '/api/rooms/b/reports']) {
     const denied = await get(target)
     assert.equal(denied.status, unknown.status)
     assert.deepEqual(denied.json(), unknown.json())
   }
+})
+
+test('the pages frame the public preview base alone, in the header and in the exhibits answer alike', async t => {
+  const { call, session } = await start(t, { settings: { 'hyper-preview-base': 'Preview.Example' } })
+  const { headers } = await session()
+  const sources = ['https://*.preview.example']
+  const exhibits = await call('GET', '/api/rooms/a/exhibits', { headers })
+  assert.deepEqual(exhibits.json().frames, sources)
+  for (const answer of [exhibits, await call('GET', '/')]) {
+    assert.match(answer.headers['content-security-policy'], /; frame-src https:\/\/\*\.preview\.example; frame-ancestors 'none'$/)
+  }
+  // No other answer names the sources.
+  assert.equal((await call('GET', '/api/rooms/a/progress', { headers })).json().frames, undefined)
 })
 
 test('a frame is checked before the room receives it, and a command reaches the room as external', async t => {

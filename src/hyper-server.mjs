@@ -388,11 +388,14 @@ export async function createHyperServer({ env = process.env, root, settings, ins
 
   // The previews service holds the connected base and follows a connection without a restart. It tells the base only
   // in a product's address, which is null without one.
-  function frames() {
+  function previewBase() {
     const { previews } = context.services
-    if (!previews?.productAddress) return frameSources(settings)
-    return frameSources(settings, previews.productAddress('x')?.slice('https://x.'.length) ?? '-')
+    if (!previews?.productAddress) return settings['hyper-preview-base'] ?? '-'
+    return previews.productAddress('x')?.slice('https://x.'.length) ?? '-'
   }
+  const frames = () => frameSources(settings, previewBase())
+  // The external plane frames the public previews alone: a private-network address is not reached from outside.
+  const publicFrames = () => previewBase() === '-' ? [] : frames()
   const handle = requestListener(answer, log, frames)
 
   async function shutdown() {
@@ -460,7 +463,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
     if (instance === 'dev') await deps.beforeDevRecord?.(control)
     else if (context.services.external) {
       // On the context, so a service can open and close it while the server runs.
-      context.externalListener = createExternalListener(context, { external: context.services.external, routes, clientDist, createServer, fs, log, t })
+      context.externalListener = createExternalListener(context, { external: context.services.external, routes, clientDist, createServer, fs, log, t, frames: publicFrames })
       await context.externalListener.listen()
     }
     record(file, {

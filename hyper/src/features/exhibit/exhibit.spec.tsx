@@ -123,6 +123,9 @@ it('frames an option on its own origin, and one that is not under an allowed sou
   expect(host().querySelector('.exhibit-words')!.textContent).toContain('Served elsewhere.');
   const link = host().querySelector<HTMLAnchorElement>('.exhibit-picks a')!;
   expect([link.href, link.target]).toEqual([outside.address, '_blank']);
+  expect(host().querySelectorAll('.exhibit-picks button')).toHaveLength(0);
+  await press(host().querySelectorAll('.exhibit-marks button')[0]);
+  expect(host().querySelectorAll('.exhibit-picks button')).toHaveLength(2);
 });
 
 it('exhibits the newest waiting topic, one option in a frame of its address, with what its session wrote', async () => {

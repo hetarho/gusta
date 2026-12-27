@@ -51,7 +51,6 @@ gusta-registered: true
 | T592 | A coordinator marks a question as taking several options and the server relays the mark | ARCH | - | todo |
 | T593 | The web client ticks several options and sends them with one Send | ARCH HYPER | T592 | todo |
 | T594 | The editor's Chat ticks several options and sends them with one Send | ARCH | T592 | todo |
-| T595 | Fix review findings of T590 | ARCH | - | doing@261227.sktabs |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -65,7 +64,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T595
 - gusta-implement-task T592
 - gusta-implement-task T577 (room views Sketch and Showcase: T577 T578 first, then T579 T580, T581 last)
 - gusta-sketch room-sketch-showcase-tabs (whether a showcase starts by itself: waits for the owner's answer)
