@@ -1270,7 +1270,43 @@
       "landed": "17094497918a19df42126739958c96068ef02cc7"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "36b4f1e9-b980-411e-937c-847694ede488",
+    "owner": "extkeep",
+    "ownerId": "cd2a986b32749ff13ce73112",
+    "via": "merge",
+    "land": "main",
+    "base": "17094497918a19df42126739958c96068ef02cc7",
+    "closing": {
+      "branch": "main-next",
+      "tip": "f9c9cf5063c821357649393cf49ee7975a246e77"
+    },
+    "at": "2026-12-27T06:43:35.686Z",
+    "deadline": "2026-12-27T07:36:32.679Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 4132061
+    },
+    "phase": "preparing",
+    "signal": "2026-12-27T06:43:35.686Z",
+    "cohort": [
+      {
+        "id": "7062f43912b4c3c80995fd38",
+        "tag": "kitcmt",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-kitcmt-c57e1c61",
+        "head": "ecc54ea1162ce514184afa7c33f294b4639c9ea4",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "6ce715bd-270d-487c-a615-848396d33fbd",
