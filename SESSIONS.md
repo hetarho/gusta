@@ -630,6 +630,7 @@ gusta-kind: sessions
 - 261227 decided T581 HYPER-54: T581: 진행 화면을 지우려면 touches 밖 파일(hyper/src/App.tsx, app/store.ts, theme.css, 영향받은 spec 다섯 개)도 고쳐야 했다 → 같은 태스크의 touches에 더해 고쳤다 (alt: 후속 태스크로 분리). 외부 세션에도 라이브 뷰를 보이되 기록만 보이고 제품은 읽지도 보이지도 않는다 (alt: 외부에는 라이브를 숨김 — HYPER-54가 기록 읽기를 허용해 택하지 않음). 기록 읽기가 404면 오류 없이 기록을 비운다. 경로가 없는 서버에서 최신 보고서를 보이던 대체 화면은 뷰와 함께 지웠다
 - 261227 decided HYPER-53 T590: T590: 액자에 넣어도 되는 주소 목록을 웹 클라이언트에 어떻게 알리나 → exhibits 응답(GET /api/rooms/:id/exhibits)에 서버가 frames 목록을 붙이고, 클라이언트는 그 아래 주소만 액자에 넣는다 (alt: 선택지 주소에서 클라이언트가 추측). 이유: 새 요청이 없고 CSP 헤더와 같은 값이라 헤더가 막을 액자를 화면이 그리지 않는다. 연결된 도메인은 previews 서비스가 가진 값을 읽어 재시작 없이 따라간다
 - 261227 parked HYPER-53: T590 반영 뒤 소유자 확인: 휴대폰에서 방의 Sketch(와 Showcase)를 열어 선택지가 액자 안에 실제로 보이는지, 옆으로 밀면 다음 선택지로 넘어가는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261227 suggest HYPER-53: T590: 도메인을 연결하지 않은 서버의 미리보기 주소는 http://<label>.<host>:<port>다. 제어 주소가 사설망 HTTPS이면 브라우저가 혼합 콘텐츠로 그 액자를 막을 수 있다(관찰하지 않음). 또 외부 화면은 exhibits 응답에서 frames가 빠지고 헤더도 frame-src 'none'이라 선택지를 액자에 넣지 않고 Open만 보인다(T590 touches 밖: src/hyper-external-allow.mjs, src/hyper-external-listener.mjs). 외부 화면도 액자에 넣을지, 사설망 미리보기를 HTTPS로 낼지 /gusta sketch로 정하기를 추천
 
 ## unlanded
 | id | tag | branch | commit | at |
