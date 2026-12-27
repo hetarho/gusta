@@ -644,6 +644,7 @@ gusta-kind: sessions
 - 261227 parked HYPER-55: T602 반영 뒤 소유자 확인: 휴대폰에서 라이브 맨 위 릴리스 줄이 제품 카드 위에 한 줄로 보이는지, 누르면 기록만 보이고 끝까지 내리면 더 불러오는지, 긴 버전 이름과 대기 수가 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## log
+- 261227 fix hyper accounts: reset time shows how far ahead it is, on its own emphasized line
 - 261227 T602 done
 - 261227 T601 done
 - 261227 T608 done
@@ -663,4 +664,3 @@ gusta-kind: sessions
 - 261227 sketch room-sketch-showcase-tabs: T577-T581 T589 T590 landed on develop fee5487a; showcase auto-start still open
 - 261227 sketch release-ledger converted: ARCH-37 HYPER-55, T597-T602
 - 261227 gusta-create-task ARCH HYPER start
-- 261227 gusta-update-ssot ARCH HYPER start
