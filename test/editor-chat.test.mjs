@@ -2441,3 +2441,10 @@ test('a line told while the coordinator answers stands in that turn when the con
     ['last', undefined], ['About last.', undefined],
     ['one', undefined], ['told after one, stopped', undefined], ['About one.', 'stopped']])
 })
+
+test('a cut turn that goes on after a restart is a turn of its own before what waited (HYPER-9)', async t => {
+  const { events, open } = await reportingChat(t)
+  const session = await open('new')
+  await session.carry({ entries: [{ id: 'g', text: 'go on', images: [], again: true }, { id: 'w', text: 'later', images: [] }] })
+  assert.deepEqual(events.filter(event => event.type === 'start').map(event => event.text), ['go on', 'later'])
+})

@@ -122,7 +122,7 @@ function fakeEngine() {
       let working = false
       const end = options.emit
       options.emit = frame => { if (frame.type === 'answer') working = false; end(frame) }
-      return { dispose() { disposals++ }, waits: id => id === 'w-later' ? { text: 'later', photos: [] } : undefined, async receive(frame) {
+      return { dispose() { disposals++ }, async carry() {}, waits: id => id === 'w-later' ? { text: 'later', photos: [] } : undefined, async receive(frame) {
         received.push([conversation, frame])
         if (frame.type === 'send' && working) emit({ type: 'waiting', id: `w-${frame.text}`, text: frame.text })
         else if (frame.type === 'send') { working = true; emit({ type: 'start', text: frame.text, speaker: 'claude' }) }
@@ -322,7 +322,13 @@ test('what waits in the lobby when the server stops is the next turn of its conv
   assert.deepEqual(await next.waiting(id, 'w-look'), { text: 'look', photos: [{ mediaType: 'image/png', data: Buffer.from('photo').toString('base64') }] })
   assert.equal(turns.length, 1)
   await next.service.deliverKept()
-  assert.deepEqual(turns.slice(1), [[id, [['look', 1], ['and this', 0]]]])
+  // The turn that was cut stands first. The engine makes it a turn of its own, and this one does not.
+  assert.deepEqual(turns.slice(1), [[id, [['x', 0], ['look', 1], ['and this', 0]]]])
+  const after = frames.slice(from).map(({ data }) => data)
+  assert.equal(after.find(({ cut }) => cut).text, 'This turn was cut because the server restarted. It goes on by itself.')
+  assert.deepEqual(after.filter(({ type }) => ['notice', 'start'].includes(type)),
+    [{ type: 'notice', text: 'The answer goes on after a restart of the server.' }, { type: 'start', text: 'x', speaker: 'claude', again: true }])
+  assert.ok(after.every(({ type, id }) => type !== 'waiting' || id.startsWith('w-')), 'the turn that goes on never shows as waiting')
   assert.ok(next.turn(), 'it is the owner\'s turn')
   assert.deepEqual(next.service.answering(), [id])
   await assert.rejects(readFile(file), { code: 'ENOENT' })

@@ -10,6 +10,10 @@ import { fileURLToPath } from 'node:url'
  *   `at` is an ISO time. A `frame` event carries a Chat engine frame unchanged. `conversation` is the id of the
  *   conversation the event belongs to. Without it the event is about the whole stream or comes from an earlier version.
  *   A `conversations` event on the stream of a place carries one ConversationRecord that changed.
+ *   The `start` frame of a turn that goes on by itself after a restart cut it has `again: true` (HYPER-9): such a turn
+ *   stays cut when a restart ends it once more. Its `text` is the owner's message of the cut turn.
+ *   A `session` event names the native session of a conversation's tool as { tool, id }, or ends it without an `id`.
+ *   Only the start of the server reads it, for a cut turn that goes on (src/hyper-turns.mjs).
  *
  * @typedef {object} Journal
  * @property {(stream: string, kind: string, data?: any, conversation?: string) => number} append returns the event id

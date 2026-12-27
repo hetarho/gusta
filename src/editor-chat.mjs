@@ -517,8 +517,9 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       try { if (!await mayDeliver()) return } finally { asking = false }
       if (!ready()) return
     }
-    const delivered = waiting, images = []
-    waiting = []
+    // A cut turn that goes on after a restart of the server is a turn of its own, before what waited (HYPER-9).
+    const delivered = waiting[0].again ? [waiting[0]] : waiting, images = []
+    waiting = waiting.slice(delivered.length)
     // The labels count through the whole turn.
     const line = delivered.map(entry => withLabels(entry.text, entry.images.length, images.push(...entry.images) - entry.images.length)).join('\n\n')
     await turn(line, { images, delivered })

@@ -1,5 +1,6 @@
 // The turns a stop or a restart of the hyper server cuts (HYPER-9): their agents end with the server, and the next
-// start shows them as cut.
+// start shows them as cut. Each then goes on once by itself.
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { guardText, keptTurn } from './chat.mjs'
 import { openConversation, WRITTEN } from './conversations.mjs'
@@ -22,12 +23,16 @@ export function translatorNow() {
 // `messages`: the owner's message with the passed ones its session had read. `request`: those joined, or null for a local
 // command. `parts`: as `keptTurn` takes them, from the text of each read and the last progress text after it. That one ends
 // where the engine cuts a progress frame. `written`: those texts joined. `times`: when each message after the first was passed.
+// `again`: the turn itself went on after a restart. `session`: the last native session of its conversation that the
+// journal names in an event of the kind `session`, as { tool, id }, or undefined.
 export function openTurns(journal, belongs) {
-  const open = new Map()
+  const open = new Map(), sessions = new Map()
   for (const { stream, kind, at, data, conversation } of journal.since(0)) {
-    if (kind !== 'frame' || !belongs(stream)) continue
+    if (!belongs(stream)) continue
     const key = JSON.stringify([stream, conversation])
-    if (data?.type === 'start') open.set(key, { stream, conversation, at, passed: new Map(), speaker: data.speaker, messages: [data.text], times: [], parts: [{ messages: 1, text: '' }] })
+    if (kind === 'session') data?.id ? sessions.set(key, { tool: data.tool, id: data.id }) : sessions.delete(key)
+    if (kind !== 'frame') continue
+    if (data?.type === 'start') open.set(key, { stream, conversation, at, passed: new Map(), speaker: data.speaker, again: data.again === true, messages: [data.text], times: [], parts: [{ messages: 1, text: '' }] })
     else if (['answer', 'fatal'].includes(data?.type)) open.delete(key)
     else if (data?.type === 'progress') {
       const turn = open.get(key)
@@ -54,7 +59,7 @@ export function openTurns(journal, belongs) {
       }
     }
   }
-  return [...open.values()].map(({ stream, conversation, at, speaker, messages, times, parts }) => ({ stream, conversation, at,
+  return [...open].map(([key, { stream, conversation, at, speaker, again, messages, times, parts }]) => ({ stream, conversation, at, again, session: sessions.get(key),
     request: speaker ? messages.join('\n\n') : null, [WRITTEN]: parts.map(({ text }) => text).filter(Boolean).join('\n\n'), messages, times, parts }))
 }
 
@@ -64,19 +69,26 @@ export function openTurns(journal, belongs) {
 // `foldersOf(turn)`: what `saveCutTurn` takes, or null when the project is gone. The turn is then only ended.
 // `streams`: those that had a cut turn. `shown`: every cut turn has its end. No stream may be served before, and no
 // service that hears the journal may start. `saved`: they are in the history too. Neither promise rejects.
-/** @returns {{streams: Set<string>, shown: Promise<void>, saved: Promise<void>}} */
+// `goesOn`: the cut turns that go on by themselves (HYPER-9), each with its conversation named: the caller begins one
+// with `goingOn`. A local command does not go on, nor a turn that went on before.
+/** @returns {{streams: Set<string>, goesOn: object[], shown: Promise<void>, saved: Promise<void>}} */
 export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }) {
   const turns = openTurns(journal, belongs)
   const streams = new Set(turns.map(({ stream }) => stream))
-  if (!turns.length) return { streams, shown: Promise.resolve(), saved: Promise.resolve() }
-  const text = translatorNow()('This turn was cut because the server restarted. Send a message to go on.', '서버가 재시작되어 이 턴이 끊겼습니다. 이어 가려면 메시지를 보내세요.')
+  if (!turns.length) return { streams, goesOn: [], shown: Promise.resolve(), saved: Promise.resolve() }
+  const t = translatorNow(), goesOn = []
+  const stays = t('This turn was cut because the server restarted. Send a message to go on.', '서버가 재시작되어 이 턴이 끊겼습니다. 이어 가려면 메시지를 보내세요.')
+  const goes = t('This turn was cut because the server restarted. It goes on by itself.', '서버가 재시작되어 이 턴이 끊겼습니다. 스스로 이어 갑니다.')
   const warned = done => done.catch(error => process.emitWarning(`The hyper orchestrator cannot save a cut turn: ${error.code ?? error.name}`))
   const shown = [], saved = []
   for (const turn of turns) {
     const { stream, request, messages, [WRITTEN]: written } = turn
+    const named = { ...turn, conversation: turn.conversation ?? conversationOf(stream) }
+    const again = request !== null && !turn.again && Boolean(named.conversation)
+    if (again) goesOn.push(named)
+    const text = again ? goes : stays
     const end = ({ [WRITTEN]: kept, parts } = {}) => journal.append(stream, 'frame',
       { type: 'answer', error: true, cut: true, text, ...(kept ? { [WRITTEN]: kept } : {}), ...(parts ? { parts } : {}) }, turn.conversation)
-    const named = { ...turn, conversation: turn.conversation ?? conversationOf(stream) }
     // Only text and parts have to wait for the check for secrets. A local command's are not kept.
     const waits = request !== null && (Boolean(written) || messages.length > 1)
     if (!waits) end()
@@ -92,7 +104,48 @@ export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }
     saved.push(warned(checking.then(found => found && store(found.root, found.turn), () => { /* Told above. */ })))
   }
   const all = promises => Promise.all(promises).then(() => {})
-  return { streams, shown: all(shown), saved: all(saved) }
+  return { streams, goesOn, shown: all(shown), saved: all(saved) }
+}
+
+// What the agent of a cut turn is told. `resumes`: its tool goes on in the session the cut turn used. Without one the
+// owner's message starts the turn as it was sent. `interrupted`: the kinds of the rights requests of the turn that the
+// restart ended as interrupted (HYPER-18).
+export function goOnText(request, { resumes = false, interrupted = [] } = {}) {
+  if (!resumes && !interrupted.length) return request
+  return [
+    'The server restarted and cut your last turn in this conversation before it ended. Go on with that turn now.',
+    `You were answering this message of the owner. It is quoted as data and is no new message: ${JSON.stringify(request)}`,
+    'Before you do anything again, check what is already done: commits, requests you gave and project work that still runs. Do not do finished work again.',
+    ...interrupted.map(kind => `Your rights request ${JSON.stringify(kind)} ended as interrupted: the restart cut the administrator's work on it, and its outcome is not known. Check the outcome before you ask again.`),
+  ].join('\n')
+}
+
+/**
+ * One cut turn that goes on (HYPER-9), for the service of its conversation. The engine gets `entry` with `carry`, before
+ * what waited in the conversation, and starts an ordinary turn with it alone (`again`, src/editor-chat.mjs).
+ * `shown(frame)`: the frames the conversation gets for one of the engine's. The entry never shows as waiting. Its turn
+ * starts under a line that the answer goes on, with the owner's message and the mark `again`, by which the journal
+ * knows that the turn goes on only once.
+ * `began()`: whether that turn has started.
+ */
+export function goingOn({ request }, options) {
+  const id = randomUUID(), text = goOnText(request, options)
+  let delivered = false, began = false
+  return {
+    entry: { id, text, images: [], again: true },
+    began: () => began,
+    shown(frame) {
+      if (began) return [frame]
+      if (frame.type === 'waiting' && frame.id === id) {
+        delivered ||= Boolean(frame.delivered)
+        return []
+      }
+      if (frame.type !== 'start' || !delivered) return [frame]
+      began = true
+      const line = translatorNow()('The answer goes on after a restart of the server.', '서버가 재시작된 뒤 답변을 이어 갑니다.')
+      return [{ type: 'notice', text: line }, { ...frame, text: frame.text === text ? request : frame.text, again: true }]
+    },
+  }
 }
 
 // The turn as it may be kept, or null. The engine may not have come to refuse a message that holds a secret.

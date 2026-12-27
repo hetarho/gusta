@@ -1464,6 +1464,8 @@ test('after a restart a new conversation starts beside a stored run that still w
 })
 
 const CUT = { type: 'answer', error: true, cut: true, text: 'This turn was cut because the server restarted. Send a message to go on.' }
+// A turn that goes on by itself (HYPER-9).
+const GOES = { ...CUT, text: 'This turn was cut because the server restarted. It goes on by itself.' }
 
 test('every room turn a stop cut ends once at the next start in its own conversation, and the next message is a new turn', async t => {
   const { id, rooms, context, restart, engines, frames, states, last, records } = setup(t, { onReceive: (frame, emit) => { if (frame.type === 'send') emit({ type: 'start', text: frame.text, speaker: 'claude' }) } })
@@ -1478,7 +1480,7 @@ test('every room turn a stop cut ends once at the next start in its own conversa
   assert.equal(left[0].at(-1).type, 'start')
   await (await restart()).dispose()
   const again = await restart()
-  assert.deepEqual([a, b, idle].map(conversation => frames(conversation)), [[...left[0], CUT], [...left[1], CUT], left[2]])
+  assert.deepEqual([a, b, idle].map(conversation => frames(conversation)), [[...left[0], GOES], [...left[1], GOES], left[2]])
   assert.deepEqual(states(), ['working', 'idle'], 'an open list reads the room again')
   // The last chat is the answer that the start gave the cut turns.
   const { id: result, at: lastChat } = context.journal.since(0, [`room:${id}`]).filter(event => event.kind === 'frame' && event.data.type === 'answer').at(-1)
@@ -1523,7 +1525,7 @@ test('a cut turn is checked for the kit secrets of its project and of its worksp
     context.journal.append(place, 'frame', { type: 'progress', text }, conversation)
     server = await restart()
     await server.cutShown
-    assert.deepEqual(frames(conversation).at(-1), index ? CUT : { ...CUT, written: text }, text)
+    assert.deepEqual(frames(conversation).at(-1), index ? GOES : { ...GOES, written: text }, text)
   }
   // A message with such a value is not kept either.
   await server.dispose()
@@ -1619,8 +1621,8 @@ function keepingEngine() {
     }
     async function deliver() {
       if (works || paused() || !waiting.length || !await mayDeliver() || works || disposed) return
-      const given = waiting
-      waiting = []
+      const given = waiting[0].again ? [waiting[0]] : waiting
+      waiting = waiting.slice(given.length)
       for (const { id } of given) emit({ type: 'waiting', id, delivered: true })
       begin(given)
     }
@@ -1680,19 +1682,23 @@ test('what waits when the server stops is the next turn of its conversation afte
   assert.equal(turns.length, 2, 'nothing starts before the move is over')
   await again.deliverKept()
   assert.deepEqual(again.answering().map(({ conversation }) => conversation).sort(), [a, b].sort(), 'on their way')
-  for (let n = 0; turns.length < 4; n++) {
-    assert.ok(n < 100)
-    await settled()
-  }
-  assert.deepEqual(turns.slice(2).sort((x, y) => y.texts.length - x.texts.length), [
+  const wait = async count => { for (let n = 0; turns.length < count; n++) { assert.ok(n < 100); await settled() } }
+  await wait(4)
+  // The turns that were cut go on first, each alone (HYPER-9).
+  assert.deepEqual(turns.slice(2).map(({ conversation, texts }) => [conversation, texts]).sort(), [[a, ['one']], [b, ['two']]].sort())
+  for (const conversation of [a, b]) await again.receive(id, { type: 'interrupt', conversation })
+  await wait(6)
+  assert.deepEqual(turns.slice(4).sort((x, y) => y.texts.length - x.texts.length), [
     { conversation: a, texts: ['look', 'and this'], photos: ['first photo', 'second photo'] }, { conversation: b, texts: ['other'], photos: [] }])
   // Under the ids they had, behind the end of the turn that was cut.
   assert.deepEqual(waits(frames(a)).filter(({ delivered }) => delivered).map(({ id }) => id), shown.map(({ id }) => id))
   assert.ok(frames(a).findIndex(({ cut }) => cut) < frames(a).findLastIndex(({ type }) => type === 'start'))
   assert.equal(existsSync(file), false)
+  for (const conversation of [a, b]) await again.receive(id, { type: 'interrupt', conversation })
   await again.dispose()
   await (await restart()).deliverKept()
-  assert.equal(turns.length, 4, 'once')
+  await settled()
+  assert.equal(turns.length, 6, 'once')
   const written = [...context.journal.since(0), ...(await (await openConversation(root, a, { keepId: true })).read(a)).turns]
   assert.doesNotMatch(JSON.stringify(written), new RegExp(`first photo|${Buffer.from('first photo').toString('base64')}`))
 })
@@ -1743,6 +1749,7 @@ test('while no turn may start a room keeps a message without an engine, and an o
   await rooms.deliverKept()
   for (let n = 0; turns.length < 3; n++) { assert.ok(n < 100); await settled() }
   assert.deepEqual(turns.slice(1).map(({ conversation, texts }) => [conversation, texts]), [[a, ['to the engine']], [b, ['to nobody']]])
+  for (const conversation of [a, b]) await rooms.receive(id, { type: 'interrupt', conversation })
   // It came.
   await startOver(context, rooms, id)
   const c = last()
@@ -1827,6 +1834,8 @@ test('what an earlier version showed as cut comes back with its photos for the o
   await rooms.receive(id, { type: 'send', text: 'look', photos: ['a photo'] })
   await rooms.dispose()
   leaveAsCut({ env: context.env })
+  // The earlier version ended the turn when it started.
+  context.journal.append(`room:${id}`, 'frame', CUT, last())
   const before = frames().length, again = await restart()
   const [shown] = waits(frames().slice(before))
   assert.equal(shown.text, 'look\n[Image 1]')
@@ -1848,6 +1857,9 @@ test('a new message goes out behind what waited over the restart, and removing t
   await rooms.dispose()
   const again = await restart()
   await again.receive(id, { type: 'send', text: 'new' })
+  await settled()
+  assert.deepEqual(turns.at(-1).texts, ['one'], 'the cut turn goes on first')
+  await again.receive(id, { type: 'interrupt' })
   await settled()
   assert.deepEqual(turns.at(-1).texts, ['later', 'new'])
   await again.receive(id, { type: 'send', text: 'waits' })
@@ -2586,4 +2598,84 @@ test('the real engine starts an approved proposal that waited for the agent tool
   await rooms.deliverKept()
   await settled()
   assert.equal(of('start').length, 3)
+})
+
+test('a room turn that a restart cut goes on once by itself after the move, before what waited, and stays cut the second time (HYPER-9)', async t => {
+  const { turns, engine } = keepingEngine()
+  const { id, context, rooms, restart, last, frames } = setup(t, { engine })
+  for (const text of ['one', 'later']) await rooms.receive(id, { type: 'send', text })
+  const a = last(), place = `room:${id}`
+  await rooms.dispose()
+  const again = await restart()
+  await again.cutShown
+  assert.deepEqual(frames(a).findLast(({ type }) => type === 'answer'), GOES)
+  assert.equal((await again.list())[0].state, 'idle', 'cut and not working until it begins')
+  await again.resume()
+  await settled()
+  assert.equal(turns.length, 1, 'nothing starts before the move is over')
+  const from = frames(a).length
+  await again.deliverKept()
+  for (let n = 0; turns.length < 2; n++) { assert.ok(n < 100); await settled() }
+  // No session to resume: the owner's message as it was sent, in a turn of its own.
+  assert.deepEqual(turns[1], { conversation: a, texts: ['one'], photos: [] })
+  const shown = frames(a).slice(from)
+  assert.deepEqual(shown.filter(({ type }) => ['notice', 'start'].includes(type)),
+    [{ type: 'notice', text: 'The answer goes on after a restart of the server.' }, { type: 'start', text: 'one', speaker: 'claude', again: true }])
+  assert.deepEqual([...new Set(waits(shown).filter(({ text }) => text).map(({ text }) => text))], ['later'], 'it never shows as a waiting message')
+  await again.receive(id, { type: 'interrupt' })
+  for (let n = 0; turns.length < 3; n++) { assert.ok(n < 100); await settled() }
+  assert.deepEqual(turns[2].texts, ['later'], 'what waited comes after it')
+  await again.receive(id, { type: 'interrupt' })
+
+  // A turn that went on and is cut again stays cut. The owner's next message is taken as usual.
+  await again.dispose()
+  context.journal.append(place, 'frame', { type: 'start', text: 'one', speaker: 'claude', again: true }, a)
+  const third = await restart()
+  await third.cutShown
+  assert.deepEqual(frames(a).at(-1), CUT)
+  await third.deliverKept()
+  await settled()
+  assert.equal(turns.length, 3, 'nothing starts')
+  await third.receive(id, { type: 'send', text: 'next' })
+  await settled()
+  assert.deepEqual(turns.at(-1).texts, ['next'])
+  await third.receive(id, { type: 'interrupt' })
+  assert.equal(existsSync(waitingFile(context.env, 'rooms')), false)
+})
+
+test('a cut room turn with a session is told of the restart, the message it answered and its interrupted rights request (HYPER-9, HYPER-18)', async t => {
+  const { turns, engine } = keepingEngine()
+  const { id, context, rooms, restart, last } = setup(t, { engine })
+  await rooms.receive(id, { type: 'send', text: 'build "it"' })
+  const a = last(), place = `room:${id}`
+  context.journal.append(place, 'session', { tool: 'claude', id: 's1' }, a)
+  await rooms.dispose()
+  const requests = [
+    { state: 'interrupted', kind: 'system-package', conversation: a, at: '9999' }, { state: 'interrupted', kind: 'containers', conversation: a, at: '0000' },
+    { state: 'interrupted', kind: 'network-port', conversation: 'other', at: '9999' }, { state: 'done', kind: 'other', conversation: a, at: '9999' }]
+  context.services.rights = { list: project => ({ requests: project === id ? requests : [] }), isExternal: () => false, remark() {}, markExternal() {} }
+  const again = await restart()
+  await again.deliverKept()
+  for (let n = 0; turns.length < 2; n++) { assert.ok(n < 100); await settled() }
+  const [text] = turns[1].texts
+  assert.match(text, /^The server restarted and cut your last turn/)
+  assert.ok(text.includes(JSON.stringify('build "it"')), 'the message is quoted as data')
+  assert.match(text, /check what is already done: commits, requests you gave and project work that still runs/)
+  assert.match(text, /rights request "system-package" ended as interrupted.*Check the outcome before you ask again/)
+  assert.doesNotMatch(text, /containers|network-port|"other"/)
+  // The conversation shows the owner's message, not what the agent is told.
+  assert.deepEqual(context.journal.since(0, [place]).findLast(({ kind }) => kind === 'frame').data, { type: 'start', text: 'build "it"', speaker: 'claude', again: true })
+  await again.receive(id, { type: 'interrupt' })
+})
+
+test('a cut turn of a project that is gone does not go on', async t => {
+  const { turns, engine } = keepingEngine()
+  const { id, context, rooms, restart } = setup(t, { engine })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  await rooms.dispose()
+  context.services.projects = { list: async () => [], find: async () => undefined }
+  const again = await restart()
+  await again.deliverKept()
+  await settled()
+  assert.equal(turns.length, 1)
 })

@@ -16,7 +16,7 @@ import { heldReason, isHeld, lacksTool, oneLine, readKit, toolKits, unfitOutside
 import { closedToProjects, projectLauncher, refuseLobbyTool } from './hyper-launch.mjs'
 import { allowedLabels, chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { ownSetting } from './own-model.mjs'
-import { endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
+import { endCutTurns, goingOn, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { heldDecision, heldFrames, keptMessages, proposalGone } from './hyper-waiting.mjs'
 import { findWorkspace, followLand, openWorkspace, removeWorkspace, sweepWorkspaces, takeKit } from './hyper-workspaces.mjs'
@@ -148,6 +148,8 @@ export function create(context) {
       return project ? foldersOf(project, conversation) : null
     } })
   const swept = closeCut()
+  // `key` of a conversation → its cut turn that goes on, until an engine has it (HYPER-9).
+  const goesOn = new Map(cut.goesOn.map(turn => [`${turn.stream.slice(5)}/${turn.conversation}`, turn]))
   // The clients dropped them with the earlier server.
   for (const key of kept.keys()) showKept(key)
   // Project id → digests of its tokens. Only the session holds a token, so a restarted server mints another,
@@ -472,7 +474,11 @@ export function create(context) {
       return
     }
     // A turn the owner stopped ends as a failed one does. The mark tells the two apart.
-    journal.append(room.place, 'frame', frame.type === 'answer' && frame.error && talk.interrupted ? { ...frame, stopped: true } : frame, talk.id)
+    const shows = talk.going?.shown(frame) ?? [frame]
+    if (talk.going?.began()) talk.going = null
+    for (const shown of shows) {
+      journal.append(room.place, 'frame', shown.type === 'answer' && shown.error && talk.interrupted ? { ...shown, stopped: true } : shown, talk.id)
+    }
     if (frame.type === 'answer') ownerModels.finished(talk.key, session.provider, frame.model)
     switch (frame.type) {
       case 'ready':
@@ -715,7 +721,7 @@ export function create(context) {
   let delivering = false
   // Opens the engine of each conversation of the project that has such messages. It takes them, and asks `mayDeliver`.
   async function deliverKept(id) {
-    const keys = kept.keys().filter(key => key.startsWith(`${id}/`) && kept.due(key).length)
+    const keys = [...new Set([...goesOn.keys(), ...kept.keys().filter(key => kept.due(key).length)])].filter(key => key.startsWith(`${id}/`))
     if (!keys.length) return
     const room = await roomOf(id).catch(() => null)
     if (!room) return
@@ -731,8 +737,17 @@ export function create(context) {
     })).catch(error => process.emitWarning(`What waited over the restart is not delivered yet: ${error.code ?? error.name}`))
   }
   // Called for an engine that may work. One that already has them is given none.
+  // A cut turn that goes on stands before them: the engine makes it a turn of its own (HYPER-9).
   function giveKept(room, talk, session) {
-    const entries = kept.due(talk.key).filter(({ id }) => !session.waiting.has(id)), images = kept.release(talk.key)
+    const turn = goesOn.get(talk.key), first = []
+    if (turn) {
+      goesOn.delete(talk.key)
+      const interrupted = (context.services.rights?.list(room.project.id).requests ?? [])
+        .filter(({ state, conversation, at }) => state === 'interrupted' && (conversation ?? talk.id) === talk.id && at >= turn.at).map(({ kind }) => kind)
+      talk.going = goingOn(turn, { resumes: turn.session?.tool === session.provider, interrupted })
+      first.push(talk.going.entry)
+    }
+    const entries = [...first, ...kept.due(talk.key).filter(({ id }) => !session.waiting.has(id))], images = kept.release(talk.key)
     if (entries.length || images.length) track(room, talk, session, session.engine.carry({ entries, images }), true)
   }
 
@@ -1443,7 +1458,7 @@ export function create(context) {
         const { session } = talk
         if (session?.engine && session.waiting.size) track(room, talk, session, session.engine.carry(), true)
       }
-      await Promise.all([...new Set(kept.keys().map(key => key.split('/')[0]))].map(deliverKept))
+      await Promise.all([...new Set([...goesOn.keys(), ...kept.keys()].map(key => key.split('/')[0]))].map(deliverKept))
     },
     // The id of the project whose session holds this token, or undefined.
     projectOfToken(token) {
@@ -1460,6 +1475,7 @@ export function create(context) {
       endTokens(id)
       ownerModels.forget(id)
       kept.forget(`${id}/`)
+      for (const key of [...goesOn.keys()]) if (key.startsWith(`${id}/`)) goesOn.delete(key)
       held.forget(`${id}/`)
       for (const known of [kits, kitRead]) known.delete(id)
       flags.live.delete(id)
@@ -1476,7 +1492,7 @@ export function create(context) {
       const stopped = new Map()
       const add = (talk, entries) => stopped.set(talk.key, [...stopped.get(talk.key) ?? [], ...entries])
       for (const { talk, text } of onWay) if (text) add(talk, [{ id: randomUUID(), text, images: [] }])
-      for (const { talks } of rooms.values()) for (const talk of talks.values()) add(talk, talk.session?.engine?.park?.() ?? [])
+      for (const { talks } of rooms.values()) for (const talk of talks.values()) add(talk, (talk.session?.engine?.park?.() ?? []).filter(({ again }) => !again))
       kept.stop(stopped)
       disposed = true
       for (const { talks } of rooms.values()) for (const talk of talks.values()) drop(talk)
