@@ -12,6 +12,7 @@ import { callLocal } from '../src/hyper-cli.mjs'
 import { CONTRACT, PROJECT_ENV, projectId, serverFile, SERVICES } from '../src/hyper-contract.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
+import { toolKits } from '../src/hyper-kit.mjs'
 import * as noticesModule from '../src/hyper-notices.mjs'
 import * as rightsModule from '../src/hyper-rights.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
@@ -30,8 +31,11 @@ import { modelEvent, modelState as runningState } from './helpers/model-state.mj
 import { runningPlan } from './helpers/running-plan.mjs'
 
 // The tools of the fixture's lists can run. agy is on no machine here.
-const toolStates = (reasons = {}) => Object.entries({ claude: null, codex: null, agy: 'not-installed', ...reasons }).map(([tool, reason]) => ({ tool, available: !reason, reason }))
-const modelState = (tool, model, models, reasons) => ({ ...runningState(tool, model, models), tools: toolStates(reasons) })
+// `kits`: the tools the project has GUSTA for.
+const toolStates = (reasons = {}, kits = ['claude']) => Object.entries({ claude: null, codex: null, agy: 'not-installed', ...reasons }).map(([tool, reason]) => ({ tool, available: !reason, reason, kit: kits.includes(tool) }))
+// With the shared layout beside the one of Claude.
+const ALL_KITS = ['claude', 'codex', 'agy']
+const modelState = (tool, model, models, reasons, kits) => ({ ...runningState(tool, model, models), tools: toolStates(reasons, kits) })
 
 const { create, REPORT, routes } = roomsModule
 
@@ -865,17 +869,28 @@ test('a start reads the GUSTA of every project, and one that was added later is 
 test('a message for a tool the project has no GUSTA for is refused, and an external session reads no tool of it', async t => {
   const { id, root, rooms, frames, received, listed, records } = setup(t, { orchestrator: 'off' })
   const send = external => rooms.receive(id, { type: 'send', text: 'hi' }, { external })
-  const data = { state: 'idle', status: '' }
-  await assert.rejects(send(false), { statusCode: 409, data, message: /^GUSTA is not installed for codex in this project\. .*gusta install --agent codex/ })
+  const data = { state: 'idle', status: '' }, lacks = { ...data, reason: 'tool-kit', tool: 'codex' }
+  assert.ok(CONTRACT.messageRefusals.includes(lacks.reason))
+  const kitOf = async () => Object.fromEntries((await rooms.model(id)).tools.map(({ tool, kit }) => [tool, kit]))
+  const usable = async () => (await rooms.model(id)).tools.map(({ available, reason }) => [available, reason])
+  const before = await usable()
+  assert.deepEqual(await kitOf(), { claude: true, codex: false, agy: false })
+  await assert.rejects(send(false), error => {
+    assert.deepEqual([error.statusCode, error.data], [409, lacks])
+    assert.match(error.message, /^GUSTA is not installed for codex in this project\. Install GUSTA for codex, or choose another tool/)
+    assert.doesNotMatch(error.message, /land branch|gusta install/)
+    return true
+  })
   await assert.rejects(send(true), { statusCode: 409, data, message: /^GUSTA is not ready in the folder of this conversation\. / })
   // The same with an engine that opened to show something.
   await rooms.receive(id, { type: 'models' })
-  await assert.rejects(send(false), { statusCode: 409, data, message: /for codex/ })
+  await assert.rejects(send(false), { statusCode: 409, data: lacks, message: /for codex/ })
   await assert.rejects(send(true), { statusCode: 409, data, message: /^GUSTA is not ready/ })
   assert.deepEqual([received.map(({ type }) => type), listed().at(-1).kit.state, (await records())[0].state], [['models'], 'current', 'idle'])
   assert.deepEqual(frames().map(({ type }) => type), ['ready'], 'nothing is written into the conversation')
   mkdirSync(path.join(root, '.agents/skills/gusta'), { recursive: true })
   writeFileSync(path.join(root, '.agents/skills/gusta/SKILL.md'), '')
+  assert.deepEqual([(await kitOf()).codex, await usable()], [true, before], 'whether a tool can be chosen does not depend on it')
   assert.equal((await send(false)).state, 'working')
 })
 
@@ -977,6 +992,7 @@ function projectUser(t, answers = {}, own = []) {
     },
     invoke: async (module, name, ...args) => {
       if (module === './hyper-workspaces.mjs') return plainFolders[name](...args)
+      if (name === 'toolKits') return toolKits(...args)
       invoked.push([module, name, ...args])
       return name === 'installedVersion' ? SERVER_VERSION : answers[name]
     },
@@ -1933,7 +1949,7 @@ test('a room that opens with another tool says so, and one that cannot open has 
   assert.deepEqual(moved(), modelEvent('codex', null))
   // The open engine keeps its tool whatever the setting says now.
   orchestrator('claude')
-  assert.deepEqual(await rooms.model(id), modelState('codex', null, ['terra']))
+  assert.deepEqual(await rooms.model(id), modelState('codex', null, ['terra'], undefined, ALL_KITS))
   await rooms.newConversation(id)
   assert.equal(engines.length, 1)
   assert.equal((await rooms.model(id)).model, 'opus')
@@ -2181,10 +2197,10 @@ test('what still waits is kept with the reason when the project has no GUSTA for
   }
   await settled()
   assert.equal(engines.length, 1)
-  assert.match(frames().at(-2).text, /gusta install --agent codex/)
+  assert.match(frames().at(-2).text, /Install GUSTA for codex/)
   const grant = { id: 's', projects: new Set([id]), lobby: false }
   const outside = context.journal.since(0, [`room:${id}`]).map(event => filterEvent(event, grant)).filter(event => event?.kind === 'frame').map(({ data }) => data)
-  assert.doesNotMatch(JSON.stringify(outside), /codex|gusta install/)
+  assert.doesNotMatch(JSON.stringify(outside), /codex|Install GUSTA/)
   assert.deepEqual(outside.slice(-2).map(({ type, text }) => [type, text.slice(0, 18)]), [['start', 'later'], ['answer', 'GUSTA is not ready']])
   assert.equal((await (await openConversation(root, last(), { keepId: true })).read(last())).turns.at(-1).request, 'later')
 })
@@ -2197,7 +2213,7 @@ test('a chosen tool at its limit or signed out refuses the message with the reas
   await assert.rejects(say('hi'), { statusCode: 409, message: /codex.*(not signed in|로그인되어 있지)/, data: { state: 'idle', status: '' } })
   await assert.rejects(rooms.receive(id, { type: 'attach', index: 0, mediaType: 'image/png', data: 'AA==' }), { statusCode: 409 })
   assert.deepEqual([engines.length, received.length, frames()], [0, 0, []])
-  assert.deepEqual((({ choice, tool, tools }) => ({ choice, tool, tools }))(await rooms.model(id)), { choice: { tool: 'codex' }, tool: 'codex', tools: toolStates({ codex: 'signed-out' }) })
+  assert.deepEqual((({ choice, tool, tools }) => ({ choice, tool, tools }))(await rooms.model(id)), { choice: { tool: 'codex' }, tool: 'codex', tools: toolStates({ codex: 'signed-out' }, ALL_KITS) })
   signedIn.add('codex')
   await say('hi')
   emit({ type: 'answer', text: 'done' })
@@ -2213,7 +2229,7 @@ test('a room lists the tool that is not signed in for rooms and one the policy d
   const { options, own, probes } = projectUser(t)
   const { id, root, rooms, say, choose } = twoTools(t, options)
   const listed = async () => (await rooms.model(id)).tools
-  assert.deepEqual(await listed(), toolStates({ agy: 'signed-out-in-rooms' }))
+  assert.deepEqual(await listed(), toolStates({ agy: 'signed-out-in-rooms' }, ALL_KITS))
   assert.equal(probes.length, 1, 'one look asks once')
   await assert.rejects(choose('agy'), error => {
     assert.match(error.message, /not signed in for rooms.*accounts view|작업방용으로 로그인.*계정 화면/)
@@ -2222,13 +2238,13 @@ test('a room lists the tool that is not signed in for rooms and one the policy d
   })
   await choose('codex')
   writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude\n')
-  assert.deepEqual(await listed(), toolStates({ agy: 'signed-out-in-rooms', codex: 'not-allowed' }))
+  assert.deepEqual(await listed(), toolStates({ agy: 'signed-out-in-rooms', codex: 'not-allowed' }, ALL_KITS))
   await assert.rejects(say('hi'), { statusCode: 409, message: /agents.*codex|codex.*agents/ })
   // Signed in for rooms alone: the lobby's own state of the tool does not count.
   own.push('agy')
-  assert.deepEqual(await listed(), toolStates({ agy: 'not-allowed', codex: 'not-allowed' }))
+  assert.deepEqual(await listed(), toolStates({ agy: 'not-allowed', codex: 'not-allowed' }, ALL_KITS))
   writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude,agy\n')
-  assert.deepEqual(await listed(), toolStates({ agy: null, codex: 'not-allowed' }))
+  assert.deepEqual(await listed(), toolStates({ agy: null, codex: 'not-allowed' }, ALL_KITS))
   await choose('agy')
   own.pop()
   await assert.rejects(say('hi'), { statusCode: 409, message: /agy.*(not signed in for rooms|작업방용으로 로그인)/ })
@@ -2338,13 +2354,32 @@ test('a workspace that does not fit takes GUSTA after it did not move, and a ref
   calls.length = 0
 
   answer = { refused: 'changed', files: ['a.md', 'b.md', 'c.md', 'd.md', 'e.md'] }
-  await assert.rejects(say(), { statusCode: 409, message: /changed there: a\.md, b\.md, c\.md and 2 more\. .*commit them.*merge the land branch/ })
+  const plain = { state: 'idle', status: '' }
+  await assert.rejects(say(), { statusCode: 409, data: plain, message: /changed there: a\.md, b\.md, c\.md and 2 more\. .*commit them.*merge the land branch/ })
   await assert.rejects(say(true), { statusCode: 409, message: /^GUSTA is not ready in the folder of this conversation\. Prepare it from a trusted device, then send the message again\.$/ })
   assert.deepEqual(calls, ['followLand', 'takeKit', 'followLand', 'takeKit'])
   answer = { refused: 'failed', detail: 'fatal: no' }
-  await assert.rejects(say(), { statusCode: 409, message: /could not be taken from the land branch: fatal: no/ })
+  await assert.rejects(say(), { statusCode: 409, data: plain, message: /could not be taken from the land branch: fatal: no/ })
   answer = false
-  await assert.rejects(say(), { statusCode: 409, message: /land branch has none that this workspace can take/ })
+  await assert.rejects(say(), { statusCode: 409, data: plain, message: /land branch has none that this workspace can take/ })
+  // Without GUSTA for the tool there, and none from the land branch: the project lacks it, and the install is the step.
+  const skill = path.join(folder, '.claude/skills/gusta')
+  rmSync(skill, { recursive: true })
+  for (const [version, found] of [['0.0.1', /GUSTA 0\.0\.1, which is older than the server's/], [undefined, /workspace of this conversation has no GUSTA for claude\./]]) {
+    lockKit(folder, version)
+    await assert.rejects(say(), error => {
+      assert.deepEqual([error.statusCode, error.data], [409, { ...plain, reason: 'tool-kit', tool: 'claude' }])
+      assert.match(error.message, found)
+      assert.match(error.message, /Install GUSTA for claude, or choose another tool/)
+      assert.doesNotMatch(error.message, /land branch/)
+      return true
+    })
+    await assert.rejects(say(true), { statusCode: 409, data: plain, message: /^GUSTA is not ready/ })
+  }
+  // After the install the workspace takes the files from the land branch.
+  lockKit(folder, '0.0.1')
+  mkdirSync(skill, { recursive: true })
+  writeFileSync(path.join(skill, 'SKILL.md'), '')
   answer = { commit: 'c' }
   assert.equal((await say()).state, 'working')
 })
@@ -2453,11 +2488,11 @@ test('a command that waited for the agent tools and is then refused tells only a
   await rooms.deliverKept()
   const notices = frames().filter(({ type }) => type === 'notice')
   assert.equal(received.length, 0)
-  assert.match(notices.find(notice => notice.private)?.text ?? '', /gusta install/)
+  assert.match(notices.find(notice => notice.private)?.text ?? '', /Install GUSTA for claude/)
   const grant = { id: 's', projects: new Set([id]), lobby: false }
   const outside = context.journal.since(0, [`room:${id}`]).map(event => filterEvent(event, grant)).filter(event => event?.kind === 'frame' && event.data.type === 'notice').map(({ data }) => data.text)
   assert.equal(outside.length, 1)
-  assert.doesNotMatch(outside[0], /claude|gusta install/)
+  assert.doesNotMatch(outside[0], /claude|Install GUSTA/)
 })
 
 test('an answer to an open proposal that waits for the agent tools holds a move and runs once, and one whose proposal a restart ended says that it did not run', async t => {

@@ -12,7 +12,7 @@ import { openConversation } from './conversations.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
 import { waitsForTools } from './hyper-owner-view.mjs'
-import { heldReason, isHeld, oneLine, readKit, unfitOutside, unfitReason } from './hyper-kit.mjs'
+import { heldReason, isHeld, lacksTool, oneLine, readKit, toolKits, unfitOutside, unfitReason } from './hyper-kit.mjs'
 import { closedToProjects, projectLauncher, refuseLobbyTool } from './hyper-launch.mjs'
 import { allowedLabels, chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { ownSetting } from './own-model.mjs'
@@ -167,7 +167,12 @@ export function create(context) {
     // Without its two users the room says what is wrong when it opens.
     const [users, policy] = await Promise.all([access().catch(() => null), policyOf(root)])
     const launcher = launcherOf(users)
-    return toolbox.states(policy, launcher ? (tool, labels) => closedToProjects(tool, labels, launcher.signedIn) : undefined)
+    const [states, kits] = await Promise.all([
+      toolbox.states(policy, launcher ? (tool, labels) => closedToProjects(tool, labels, launcher.signedIn) : undefined),
+      (users ? users.invoke('./hyper-kit.mjs', 'toolKits', root, AGENT_TOOLS) : toolKits(root, AGENT_TOOLS)).catch(() => ({})),
+    ])
+    // Whether the project has GUSTA for the tool. One without it can still be chosen, and its message says what is missing.
+    return states.map(state => ({ ...state, kit: Boolean(kits?.[state.tool]) }))
   }
   // The own setting as a session of the project has it. With the two users only the project user runs a tool there.
   async function ownOf(key, tool) {
@@ -878,7 +883,8 @@ export function create(context) {
     // The state of the project's folder was read just before.
     const look = async () => {
       const kit = shared ? null : await readKit({ root: folder, users, server: await serverVersion }).catch(() => null)
-      return { kit, fits: !isHeld(kit) && await hasSkill(session) }
+      const bare = !await hasSkill(session)
+      return { kit, bare, fits: !isHeld(kit) && !bare }
     }
     let now = await look()
     // A run in the workspace keeps the files it began with.
@@ -890,8 +896,8 @@ export function create(context) {
     }
     if (now.fits) return
     const t = translator(await readUiLanguage())
-    throw Object.assign(new Error(unfitReason(t, { kit: now.kit, provider, shared, busy, files: taken?.files, detail: taken?.detail })),
-      { outside: unfitOutside(t) })
+    const facts = { kit: now.kit, bare: now.bare, provider, shared, busy, files: taken?.files, detail: taken?.detail }
+    throw Object.assign(new Error(unfitReason(t, facts)), { outside: unfitOutside(t), ...lacksTool(facts) && { lacks: { reason: 'tool-kit', tool: provider } } })
   }
 
   // `turns`: frames that can run a turn, until the engine is done with them. `waiting`: id → { text, photos } of a
@@ -948,7 +954,8 @@ export function create(context) {
     else settle(room, talk)
   }
 
-  const refused = (room, talk, error) => Object.assign(refuse(409, error.message, view(room, talk)), { outside: error.outside })
+  // `lacks`: the reason `tool-kit` and the tool, which an external session does not read.
+  const refused = (room, talk, error) => Object.assign(refuse(409, error.message, { ...view(room, talk), ...error.lacks }), { outside: error.outside })
 
   // Looks at the folder of an open engine before something new starts in it.
   async function refit(room, talk, session) {
@@ -1208,7 +1215,9 @@ export function create(context) {
     let session
     for (;;) {
       const opening = ready().catch(error => unlessStale(error, stale())).catch(error => {
-        throw external && error.outside ? refuse(409, error.outside, error.data) : error
+        if (!external || !error.outside) throw error
+        const { reason, tool, ...shown } = error.data ?? {}
+        throw refuse(409, error.outside, shown)
       })
       // The move can begin while the engine opens. The engine takes what is kept if it still comes to that.
       if (works) {
@@ -1248,14 +1257,15 @@ export function create(context) {
     },
     async kit(id) { return refreshKit(await projectOf(id)) },
     // A held room starts nothing, so what does not work now does not begin to before `change` has ended.
-    async changeKit(id, change) {
+    // `tool`: a room that is not held is let through, for the install of GUSTA for that tool. A held one ignores it.
+    async changeKit(id, change, tool) {
       const room = await roomOf(id), refused = reason => Object.assign(new Error(`The GUSTA of the project is not changed: ${reason}`), { refused: reason })
-      const kit = await refreshKit(room.project)
-      if (!isHeld(kit)) throw refused('not-held')
+      const kit = await refreshKit(room.project), held = isHeld(kit)
+      if (!held && tool === undefined) throw refused('not-held')
       kitChanging.add(id)
       try {
         if (await worksIn(room)) throw refused('working')
-        return await change(kit)
+        return await change(kit, held ? undefined : tool)
       } finally {
         kitChanging.delete(id)
         await refreshKit(room.project)

@@ -27,6 +27,9 @@ import { fileURLToPath } from 'node:url'
  * @typedef {'idle' | 'working' | 'question' | 'locked' | 'stopped'} RoomState
  * @typedef {object} KitState the project's GUSTA beside the server's (HYPER-46). `missing` and `older` hold the room: it
  *   starts nothing new, and a message is refused with 409 and the reason.
+ *   In a room that is not held, a message for a tool that the project has no GUSTA for is refused with 409 and, beside the
+ *   state of the conversation, `reason` (one of CONTRACT.messageRefusals: `tool-kit`) and `tool`. `POST …/kit` with that
+ *   tool installs it. An external session reads neither field (HYPER-32).
  * @property {string} state one of CONTRACT.kitStates
  * @property {string | null} installed the project's version, null when it is missing
  * @property {string} server the version the server runs
@@ -38,6 +41,7 @@ import { fileURLToPath } from 'node:url'
  *   event with the project's `id` beside it on the `system` stream when it starts and ends. The server forgets it when it stops.
  * @property {string} state one of CONTRACT.kitChanges. `idle`, without another field: none ran since the server's start
  * @property {'install' | 'update'} action
+ * @property {string} [tool] an install of GUSTA for this tool beside what the project has, in a room that is not held
  * @property {string | null} from the version before, null for an install
  * @property {string} to the server's version, or the newer one that the project turned out to have and kept
  * @property {string} at when it started or ended
@@ -52,9 +56,13 @@ import { fileURLToPath } from 'node:url'
  * @property {string[]} [files] `failed`: the files that `uncommitted` and `changed` mean
  * @property {string} [error] `failed`: the reason in the owner's words
  *
- * `POST /api/rooms/:id/kit` takes no body, does it and answers the KitChange when it is done. A second one meanwhile starts
- * nothing and gets the same answer. A refusal carries `reason` and `files`: 424 for `failed`, else 409. `not-held` and
- * `working` are refused before anything starts and leave the KitChange as it was.
+ * `POST /api/rooms/:id/kit` does it and answers the KitChange when it is done. A second one meanwhile starts
+ * nothing and gets the same answer. A refusal carries `reason` and `files`: 424 for `failed`, else 409. `not-held`,
+ * `working` and `tool` are refused before anything starts and leave the KitChange as it was.
+ * With the body `{tool}` in a room that is not held it installs GUSTA for that tool beside what the project has. The tool
+ * is one that the room's ModelState lists as able to run, else `tool`. A project with a newer GUSTA than the server's gets
+ * nothing: `newer`. A project that has it already answers `done` without `commit` and `publish`. A held room ignores `tool`, and
+ * without it a room that is not held is refused `not-held`.
  *
  * @typedef {object} ToolsState the server's agent tools (HYPER-51): `GET /api/tools`, and with `event` a `tools` event on the
  *   `system` stream at the end of each check and each update
@@ -94,8 +102,9 @@ import { fileURLToPath } from 'node:url'
  *   event carries neither: a client reads the list again after one.
  * @property {(id: string) => RoomState} state the most urgent one of its conversations, as in `list`
  * @property {(id: string) => Promise<KitState | null>} kit reads the project's GUSTA again
- * @property {<T>(id: string, change: (kit: KitState) => Promise<T>) => Promise<T>} changeKit runs `change` while the room stays
- *   held, whatever the project's folder says meanwhile. It throws an Error with `refused`, `not-held` or `working`, without it.
+ * @property {<T>(id: string, change: (kit: KitState | null, tool?: string) => Promise<T>, tool?: string) => Promise<T>} changeKit
+ *   runs `change` while the room stays held, whatever the project's folder says meanwhile. It throws an Error with
+ *   `refused`, `not-held` or `working`, without it. With `tool` a room that is not held runs it too, and `change` gets the tool.
  * @property {(id: string, text: string, conversation?: string) => Promise<{ok: boolean, state: RoomState, status: string}>} send
  *   a hand-over. Refuses while that conversation works or needs an answer, and answers its state. A held room throws.
  * @property {(id: string, frame: object, options?: {external?: boolean}) => Promise<{state: RoomState, status: string}>} receive
@@ -183,8 +192,9 @@ import { fileURLToPath } from 'node:url'
  * The frame routes take `conversation` beside the fields of the frame. The model routes take it in the query (GET)
  * or the body (POST). Without it the conversation used last is meant.
  *
- * @typedef {{tool: string, available: boolean, reason: string | null}} ToolState whether a tool can run in a place.
- *   `reason` is one of CONTRACT.toolReasons when it cannot, else null.
+ * @typedef {{tool: string, available: boolean, reason: string | null, kit?: boolean}} ToolState whether a tool can run in a place.
+ *   `reason` is one of CONTRACT.toolReasons when it cannot, else null. `kit`, in a room: whether the project has GUSTA
+ *   for the tool (HYPER-46). A tool without it can be chosen, and its message is refused with `tool-kit`.
  *
  * @typedef {object} ModelState the answer of the model routes
  * @property {{tool: string | null}} choice the tool the owner chose, null for automatic

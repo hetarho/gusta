@@ -46,7 +46,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T574 | The server installs GUSTA for the tool of a conversation on the owner's press | HYPER ARCH | - | todo |
+| T574 | The server installs GUSTA for the tool of a conversation on the owner's press | HYPER ARCH | - | doing@261227.kittool |
 | T575 | A card installs GUSTA for the conversation's tool and sends the waiting message | HYPER | T574 | todo |
 
 ## work

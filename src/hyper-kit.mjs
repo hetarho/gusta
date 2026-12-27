@@ -8,9 +8,11 @@ import { CONTRACT } from './hyper-contract.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { installSkills, installedAgents, readLock } from './installer.mjs'
 import { getPackageInfo } from './package-info.mjs'
+import { coordinatorSkill } from './orchestrator.mjs'
 import { gitAt } from './project-git.mjs'
 import { PROVIDERS, SHARED_CLIENTS } from './providers.mjs'
 import { fetchTracking, runRemote } from './session-publish.mjs'
+import { branchPlan, readSettings } from './settings.mjs'
 import { SEMVER } from './spec-format.mjs'
 import { compareVersions } from './toolkit-manifest.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -53,15 +55,34 @@ export const heldReason = (t, { state, installed, server }) => state === 'missin
 // Why a conversation takes no message although its room is not held: its folder has no GUSTA for its tool, or an older one.
 // `kit`: the state of its workspace. `shared`: it works in the project's folder, whose state the room shows. Why the
 // workspace did not get it from the land branch: a run works there (`busy`), `files` of its own stand in the way, a step
-// failed (`detail`), or else the land branch has nothing it can take.
-export function unfitReason(t, { kit, provider, shared, busy, files, detail }) {
-  if (shared) return t(`GUSTA is not installed for ${provider} in this project. Choose another tool for this conversation, or run gusta install --agent ${provider} in the project's folder. Then send the message again.`,
-    `이 프로젝트에 ${provider}용 GUSTA가 설치되어 있지 않습니다. 이 대화의 도구를 바꾸거나 프로젝트 폴더에서 gusta install --agent ${provider}를 실행한 뒤 다시 보내세요.`)
+// failed (`detail`), or else the land branch has nothing it can take. `bare`: the folder has no GUSTA for the tool at all.
+export function unfitReason(t, facts) {
+  const { kit, provider, shared, busy, files, detail } = facts
+  const install = t(`Install GUSTA for ${provider}, or choose another tool for this conversation. Then send the message again.`,
+    `${provider}용 GUSTA를 설치하거나 이 대화의 도구를 바꾼 뒤 다시 보내세요.`)
+  if (shared) return `${t(`GUSTA is not installed for ${provider} in this project.`, `이 프로젝트에 ${provider}용 GUSTA가 설치되어 있지 않습니다.`)} ${install}`
   const found = kit?.state === 'older'
     ? t(`The workspace of this conversation has GUSTA ${kit.installed}, which is older than the server's ${kit.server}.`,
       `이 대화의 작업 공간에 있는 GUSTA ${kit.installed}이 서버의 ${kit.server}보다 오래되었습니다.`)
     : t(`The workspace of this conversation has no GUSTA for ${provider}.`, `이 대화의 작업 공간에 ${provider}용 GUSTA가 없습니다.`)
-  return `${found} ${unfitStep(t, { busy, files, detail })}`
+  return `${found} ${lacksTool(facts) ? install : unfitStep(t, { busy, files, detail })}`
+}
+
+// Whether the project has no GUSTA for the tool: none in the folder and none that came from the land branch. The
+// refusal then carries the reason `tool-kit`, and the install for that tool helps (HYPER-46).
+export const lacksTool = ({ shared, bare, busy, files, detail }) => Boolean(shared || bare && !busy && !files?.length && !detail)
+
+// Tool → whether the project has GUSTA for it: the entry skill in one of the tool's layouts, in the commit of the land
+// branch when the project names one that exists, else in its folder. No model is called. Runs as the project user when
+// there is one.
+export async function toolKits(root, tools) {
+  const found = await Promise.all(tools.map(tool => coordinatorSkill(root, tool)))
+  const { land } = branchPlan((await readSettings({ root })).values), git = gitAt(root)
+  const commit = land ? await git(['rev-parse', '--verify', '--quiet', `refs/heads/${land}^{commit}`]).catch(() => null) : null
+  if (!commit) return Object.fromEntries(tools.map((tool, index) => [tool, Boolean(found[index].skill)]))
+  const paths = [...new Set(found.flatMap(({ candidates }) => candidates))]
+  const there = (await git(['--literal-pathspecs', 'ls-tree', '-z', '--name-only', '--full-tree', commit, '--', ...paths])).split('\0')
+  return Object.fromEntries(tools.map((tool, index) => [tool, found[index].candidates.some(file => there.includes(file))]))
 }
 
 function unfitStep(t, { busy, files, detail }) {
@@ -433,11 +454,14 @@ function landText(t, { landReason, landFiles = [], landBranch, landVersion }, se
 }
 
 // Why nothing was installed or updated, for the owner.
-function refusalText(t, { refused, files = [], detail }) {
+function refusalText(t, { refused, files = [], detail, tool, installed, server }) {
   const named = namedFiles(t, files)
   return {
     'not-held': () => t('The GUSTA of this project needs no install and no update.', '이 프로젝트의 GUSTA는 설치하거나 업데이트할 필요가 없습니다.'),
     working: () => t('A turn or a run works in this room. Try again when it has ended.', '이 방에서 작업이 진행 중입니다. 끝난 뒤 다시 누르세요.'),
+    tool: () => t(`Nothing was installed. The tool ${tool} cannot run in this room now.`, `아무것도 설치하지 않았습니다. 도구 ${tool}는 지금 이 방에서 쓸 수 없습니다.`),
+    newer: () => t(`Nothing was installed. This project's GUSTA ${installed} is newer than the server's ${server}. Update the server first.`,
+      `아무것도 설치하지 않았습니다. 이 프로젝트의 GUSTA ${installed}이 서버의 ${server}보다 새 버전입니다. 먼저 서버를 업데이트하세요.`),
     // Files of GUSTA, or files of the project in the way of the move on to the remote land branch.
     uncommitted: () => t(`Nothing was changed. These files have changes that are not committed: ${named}. Commit or undo them first.`,
       `아무것도 바꾸지 않았습니다. 커밋하지 않은 변경이 있는 파일: ${named}. 먼저 커밋하거나 되돌리세요.`),
@@ -479,15 +503,26 @@ export function create({ env, services, journal, clock = Date.now, deps = {} }) 
     journal.append('system', 'kit', { id, ...changes.get(id) })
   }
 
-  async function run({ id, root }, { state, installed, server }) {
-    const change = { action: state === 'missing' ? 'install' : 'update', from: installed, to: server }
+  // `tool`: the room is not held, and the project gets GUSTA for that tool beside what it has.
+  async function run({ id, root }, kit, tool) {
+    const { state, installed, server } = kit ?? { state: null, installed: null, server: (await getPackageInfo()).version }
+    if (tool !== undefined) {
+      const listed = (await services.rooms.model(id)).tools?.find(entry => entry.tool === tool)
+      if (!listed?.available) throw refuse(409, refusalText(translator(await readUiLanguage()), { refused: 'tool', tool: String(tool) }), { reason: 'tool', files: [] })
+    }
+    const change = { action: tool || state === 'missing' ? 'install' : 'update', from: installed, to: server, ...tool && { tool } }
+    const users = await (deps.projectAccess ?? projectAccess)({ env })
+    // The project has it already: nothing is written, and no commit is named.
+    const has = tool && (await (users ? users.invoke('./hyper-kit.mjs', 'toolKits', root, [tool]) : toolKits(root, [tool])).catch(() => null))?.[tool]
+    if (has) return tell(id, { state: 'done', ...change, land: null })
     tell(id, { state: 'running', ...change })
-    const result = await (async () => {
-      const users = await (deps.projectAccess ?? projectAccess)({ env })
-      const tool = state === 'missing' ? (await services.rooms.model(id).catch(() => null))?.tool : null
-      const options = { version: server, layout: tool ? layoutOf(tool) : null }
+    let result = await (async () => {
+      const coordinator = tool ?? (state === 'missing' ? (await services.rooms.model(id).catch(() => null))?.tool : null)
+      const options = { version: server, layout: coordinator ? layoutOf(coordinator) : null, ...tool && { addLayout: true } }
       return users ? users.invoke('./hyper-kit.mjs', 'changeKit', root, options) : changeKit(root, options)
     })().catch(error => ({ refused: 'unknown', detail: oneLine(error) }))
+    // The server's version would take the project back, so it has nothing to add there.
+    if (tool && result.installed) result = { refused: 'newer', installed: result.installed, server }
     if (!result.refused) {
       const { commit, publish, land } = result
       // The project had a newer GUSTA after all, and kept it.
@@ -501,8 +536,8 @@ export function create({ env, services, journal, clock = Date.now, deps = {} }) 
     throw refuse(reason === 'failed' ? 424 : 409, error, { reason, files })
   }
 
-  async function press(project) {
-    try { await services.rooms.changeKit(project.id, kit => run(project, kit)) } catch (error) {
+  async function press(project, tool) {
+    try { await services.rooms.changeKit(project.id, (kit, forTool) => run(project, kit, forTool), tool) } catch (error) {
       const { refused } = error
       throw refused ? refuse(409, refusalText(translator(await readUiLanguage()), { refused }), { reason: refused, files: [] }) : error
     }
@@ -513,10 +548,11 @@ export function create({ env, services, journal, clock = Date.now, deps = {} }) 
     /** @returns {Promise<KitChange>} */
     read: async id => changes.get((await projectOf(id)).id) ?? { state: 'idle' },
     /** Installs or updates, and answers when that has ended. A press while one works starts nothing and gets its answer.
+     * `tool`: in a room that is not held, GUSTA for that tool is installed beside what the project has.
      * @returns {Promise<KitChange>} */
-    async change(id) {
+    async change(id, tool) {
       const project = await projectOf(id)
-      if (!working.has(project.id)) working.set(project.id, press(project).finally(() => working.delete(project.id)))
+      if (!working.has(project.id)) working.set(project.id, press(project, tool).finally(() => working.delete(project.id)))
       return working.get(project.id)
     },
     // A stop of the server would cut the install between two files.
@@ -527,6 +563,6 @@ export function create({ env, services, journal, clock = Date.now, deps = {} }) 
 export function routes(context, service) {
   return [
     { ...CONTRACT.routes.roomKit, handler: ({ params }) => service.read(params.id) },
-    { ...CONTRACT.routes.changeRoomKit, handler: ({ params }) => service.change(params.id) },
+    { ...CONTRACT.routes.changeRoomKit, handler: ({ params, body }) => service.change(params.id, body?.tool) },
   ]
 }

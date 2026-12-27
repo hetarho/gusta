@@ -8,9 +8,9 @@ import { openConversation } from '../src/conversations.mjs'
 import { CONTRACT, projectId } from '../src/hyper-contract.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
-import { changeKit, create, heldReason, installedVersion, isHeld, kitState, readKit, routes } from '../src/hyper-kit.mjs'
+import { changeKit, create, heldReason, installedVersion, isHeld, kitState, readKit, routes, toolKits } from '../src/hyper-kit.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
-import { installSkills } from '../src/installer.mjs'
+import { installSkills, installedAgents } from '../src/installer.mjs'
 import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
 
@@ -98,14 +98,14 @@ async function room(t, { old = true, commit = true, settings } = {}) {
   const conversations = context.services.conversations = conversationsModule.create(context)
   const rooms = context.services.rooms = roomsModule.create(context)
   // The tool of the coordinator, whatever is installed on this machine.
-  rooms.model = async () => ({ tool: 'claude' })
+  rooms.model = async () => ({ tool: 'claude', tools: [{ tool: 'claude', available: true, reason: null }, { tool: 'codex', available: true, reason: null }, { tool: 'agy', available: false, reason: 'not-installed' }] })
   const kit = create(context), [read, change] = routes(context, kit)
   t.after(async () => { for (const service of [kit, rooms, conversations]) await service.dispose() })
   assert.deepEqual([read, change].map(({ method, path }) => ({ method, path })), [CONTRACT.routes.roomKit, CONTRACT.routes.changeRoomKit])
   const params = { id }
   return {
-    id, root, rooms, context, put, run, at, read: () => read.handler({ params }), change: () => change.handler({ params }),
-    state: async () => (await rooms.kit(id))?.state, send: () => rooms.receive(id, { type: 'send', text: 'hi' }),
+    id, root, rooms, context, put, run, at, read: () => read.handler({ params }), change: body => change.handler({ params, body }),
+    state: async () => (await rooms.kit(id))?.state, send: conversation => rooms.receive(id, { type: 'send', text: 'hi', conversation }),
     told: () => journal.since(0, ['system']).filter(({ kind }) => kind === 'kit').map(({ data }) => data),
     // Everything an action could have touched.
     folder: async () => [await run('rev-parse', '--verify', '--quiet', 'HEAD').catch(() => null), await run('status', '--porcelain', '--untracked-files=all'), await run('diff'), await readFile(at(LOCK), 'utf8').catch(() => null)],
@@ -575,4 +575,78 @@ test('a folder on no branch, one in a merge and a server that waits for its rest
   context.deps.projectAccess = async () => ({ invoke: async (module, name, ...args) => { if (name === 'installedVersion') return installedVersion(...args); throw new Error('the process ended') } })
   await assert.rejects(change(), refused('failed', { words: /did not finish: the process ended/ }))
   await assert.rejects(create({ env: {}, services: { projects: { find: async () => undefined } } }).change('x'), { statusCode: 404 })
+})
+
+// A project with the server's GUSTA for Claude alone, committed. Its room is not held, and its coordinator is Codex.
+const AGENTS = '.agents/skills/gusta/SKILL.md'
+async function forClaude(t, { settings = ['- land: main'], version } = {}) {
+  const made = await room(t, { old: false, settings: [...settings, '- orchestrator: codex'] })
+  await installSkills({ targetRoot: made.root, agents: ['claude'], ...version && { packageVersion: version } })
+  await made.run('add', '--all')
+  await made.run('commit', '--quiet', '-m', 'GUSTA for Claude')
+  return made
+}
+const lacks = { statusCode: 409, data: { state: 'idle', status: '', reason: 'tool-kit', tool: 'codex' } }
+
+test('in a room that is not held one call installs GUSTA for a tool beside what the project has, and its message then begins a turn', async t => {
+  const { id, root, rooms, change, read, state, send, told, run, put } = await forClaude(t)
+  await run('checkout', '--quiet', '-b', 'topic')
+  await put('app.txt', 'two\n')
+  const head = await run('rev-parse', 'HEAD'), tools = ['claude', 'codex', 'agy']
+  assert.deepEqual([await state(), await toolKits(root, tools)], ['current', { claude: true, codex: false, agy: false }])
+  await assert.rejects(send(), lacks)
+  await assert.rejects(change(), refused('not-held'))
+  await assert.rejects(change({}), refused('not-held'))
+
+  const { at: time, ...done } = await change({ tool: 'codex' }), commit = await run('rev-parse', 'topic')
+  assert.deepEqual(done, { state: 'done', action: 'install', from: SERVER_VERSION, to: SERVER_VERSION, tool: 'codex', commit, publish: 'off', land: 'committed' })
+  assert.deepEqual([await read(), told().map(({ state, tool }) => [state, tool])], [{ ...done, at: time }, [['running', 'codex'], ['done', 'codex']]])
+  // One commit of GUSTA's own files on the folder's branch, and the land branch has the same files.
+  assert.deepEqual([await run('rev-parse', 'topic^'), await run('rev-parse', 'main^')], [head, head])
+  const changed = (await run('diff', '--name-only', head, 'topic')).split('\n')
+  assert.ok(changed.includes('.codex/skills/gusta/SKILL.md') && changed.includes(LOCK) && changed.every(file => file === LOCK || file.startsWith('.codex/')), changed.join())
+  assert.deepEqual(await kitOf(run, 'main'), await kitOf(run, 'topic'))
+  assert.deepEqual([(await installedAgents(root)).sort(), await run('status', '--porcelain')], [['claude', 'codex'], 'M app.txt'])
+  assert.deepEqual(await toolKits(root, tools), { claude: true, codex: true, agy: false })
+
+  // The project has it now: no commit, and the call answers done.
+  const { at, ...again } = await change({ tool: 'codex' })
+  assert.deepEqual([again, await run('rev-parse', 'topic'), await run('rev-parse', 'main^')], [{ state: 'done', action: 'install', from: SERVER_VERSION, to: SERVER_VERSION, tool: 'codex', land: null }, commit, head])
+  assert.deepEqual([await state(), (await send()).state], ['current', 'working'])
+})
+
+test('the install for a tool is refused before anything starts for a tool that cannot run and while the room works, and a newer project gets nothing', async t => {
+  const { root, change, read, send, told, folder, context, put, run, state } = await forClaude(t), before = await folder()
+  for (const tool of ['agy', 'none', 5]) await assert.rejects(change({ tool }), refused('tool', { words: /cannot run in this room/ }))
+  // A turn works there.
+  await put(AGENTS, '')
+  await send()
+  await rm(path.join(root, '.agents'), { recursive: true })
+  await assert.rejects(change({ tool: 'codex' }), refused('working'))
+  context.emit({ type: 'answer', text: 'done' })
+  assert.deepEqual([await read(), told(), await folder()], [{ state: 'idle' }, [], before])
+
+  const lock = JSON.parse(await readFile(path.join(root, LOCK), 'utf8'))
+  await put(LOCK, JSON.stringify({ ...lock, packageVersion: '999.0.0' }))
+  await run('commit', '--quiet', '--all', '-m', 'a newer GUSTA')
+  const newer = await folder()
+  assert.equal(await state(), 'newer')
+  await assert.rejects(change({ tool: 'codex' }), refused('newer', { words: /999\.0\.0 is newer than the server's/ }))
+  assert.deepEqual([await folder(), told().map(({ state, reason }) => [state, reason])], [newer, [['running', undefined], ['failed', 'newer']]])
+})
+
+test('a held room ignores the tool: the call is the ordinary update', async t => {
+  const { change } = await room(t)
+  const { action, from, to, tool } = await change({ tool: 'codex' })
+  assert.deepEqual({ action, from, to, tool }, { action: 'update', from: OLD, to: SERVER_VERSION, tool: undefined })
+})
+
+test('whether the project has GUSTA for a tool is read from the land branch when it names one that exists, else from its folder', async t => {
+  const tools = ['claude', 'codex']
+  for (const [settings, expected] of [[['- land: main'], { claude: true, codex: false }], [['- land: none'], { claude: true, codex: true }], [[], { claude: true, codex: true }]]) {
+    const { root, put } = await forClaude(t, { settings })
+    // In the folder alone, not in a commit.
+    await put(AGENTS, '')
+    assert.deepEqual(await toolKits(root, tools), expected)
+  }
 })
