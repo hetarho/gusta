@@ -501,6 +501,23 @@
   .switch[aria-checked="true"] .switch-track::after { @apply bg-canvas; transform: translateX(calc(var(--spacing) * 4)); }
   .chat-actions .setting-back { @apply px-2 text-accent underline; }
   .setting-confirm { @apply space-y-2 border border-edge p-3; border-radius: var(--radius-well); background-color: var(--fill-well); }
+  /* The environment values of a product (HYPER-48): one line per value, and the pressed one alone in a raised box above the rest. */
+  .value-list { @apply space-y-1; }
+  .value-list h3 { @apply pt-2 type-secondary font-semibold text-muted; }
+  .value-list ul { @apply list-none pl-0; }
+  .value-line { @apply flex w-full items-center gap-2 border-t border-edge py-3 text-left hover:bg-raised; min-height: var(--size-target); overflow-wrap: anywhere; outline-offset: -2px; }
+  .value-line code, .value-focus code { @apply min-w-0 flex-1 type-code; }
+  .value-line > span:last-child { @apply shrink-0 type-secondary text-muted; }
+  .value-dot { @apply size-2 shrink-0 rounded-full border border-muted; }
+  .value-dot[data-state="needed"] { @apply border-warning bg-warning; }
+  .value-dot[data-state="saved"] { @apply border-positive bg-positive; }
+  .value-rest[inert] { @apply opacity-45; }
+  .value-focus { @apply space-y-2 rounded-xl border border-edge border-t-2 border-t-accent bg-raised p-3; box-shadow: var(--shadow-frame); overflow-wrap: anywhere; animation: notice-in 0.15s ease-out; }
+  .value-back { @apply block w-full text-left type-secondary text-muted; min-height: var(--size-control); }
+  .value-badge { @apply shrink-0 type-caption font-semibold text-muted; }
+  .value-badge[data-needed="true"] { @apply text-warning; }
+  .value-facts { @apply grid gap-x-3 gap-y-1 type-caption; grid-template-columns: max-content 1fr; }
+  .value-facts dt { @apply text-muted; }
   /* A row of the room's menu. A dimmed one keeps its reason readable. */
   .menu-row { @apply flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-raised; outline-offset: -2px; }
   .menu-row .icon { @apply shrink-0 text-accent; }

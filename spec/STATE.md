@@ -46,7 +46,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T554 | The values sheet shows one value alone with what it is | HYPER | T552 | todo |
+| T554 | The values sheet shows one value alone with what it is | HYPER | T552 | doing@261227.envkeys |
 | T555 | Live and a publish card say how many needed environment values are empty | HYPER | T554 | todo |
 
 ## work

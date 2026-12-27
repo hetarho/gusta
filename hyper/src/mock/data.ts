@@ -1,4 +1,4 @@
-import type { LiveVersion } from '../api/live';
+import type { LiveValue, LiveVersion } from '../api/live';
 import type {
   Account,
   Link,
@@ -308,6 +308,25 @@ const lobbyMessages: Message[] = [
 export const hostZone = 'example.com';
 
 export const baseAddress = (projectId: string) => `https://live--${projectId}.preview.${hostZone}/`;
+
+/** The values each project named. With the saved names of the shop they show all four states of a value. */
+const namedValues: Record<string, Omit<LiveValue, 'saved' | 'asked'>[]> = {
+  shop: [
+    { name: 'PAYMENT_KEY', needed: true, about: '결제 API의 비밀 키', form: 'sk_live_로 시작하는 문자열', without: '결제가 실패합니다' },
+    { name: 'DATABASE_URL', needed: true, about: '주문을 저장하는 데이터베이스 주소', form: 'postgres://사용자:비밀번호@호스트/이름', without: '제품이 시작되지 않습니다' },
+    { name: 'SENTRY_DSN', needed: false, about: '오류를 보내는 곳', form: '', without: '오류가 기록되지 않습니다' },
+  ],
+};
+
+/** What `GET values` answers: the named values in the project's order, then the saved names it did not name. */
+export function liveValues(projectId: string, saved: string[]) {
+  const named = namedValues[projectId] ?? [];
+  const values: LiveValue[] = [
+    ...named.map((value) => ({ ...value, saved: saved.includes(value.name), asked: true })),
+    ...saved.filter((name) => !named.some((value) => value.name === name)).map((name) => ({ name, saved: true, asked: false })),
+  ];
+  return { names: saved, values };
+}
 
 export const notSetUp: MockProduct = {
   live: {

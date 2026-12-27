@@ -134,27 +134,111 @@ it('says to connect a preview domain first and has no field without one', async 
 
 const VALUES = `${LIVE}/values`;
 
-it('lists only the names of the values and leaves a saved value nowhere in the page', async () => {
+const named = [
+  { name: 'DB_URL', saved: false, asked: true, needed: true, about: 'Where the orders are kept <b>bold</b>', form: 'postgres://user:pass@host/name', without: 'The product does not start' },
+  { name: 'SENTRY_DSN', saved: false, asked: true, needed: false, about: 'Where errors are sent', form: '', without: '' },
+  { name: 'API_KEY', saved: true, asked: true, needed: true, about: 'The key of the payment API', form: 'sk_live_…', without: 'A payment fails' },
+  { name: 'MAIL_KEY', saved: false, asked: true, needed: true, about: 'The key of the mail service', form: '', without: 'No mail is sent' },
+  { name: 'OLD_TITLE', saved: true, asked: false },
+];
+const valuesOf = (values: object[]) => ({ names: [], values });
+const savedNow = (...names: string[]) => valuesOf(named.map((value) => names.includes(value.name) ? { ...value, saved: true } : value));
+const alone = () => sheet().querySelector<HTMLElement>('.value-focus');
+const valueLines = () => lines().map((row) => row.textContent);
+const openLine = (name: string) => act(async () => line(name).querySelector('button')!.click());
+
+it('lists one line per value, the named ones first, and counts the needed ones that are empty', async () => {
   const answers = await openLive(running);
-  answers[VALUES] = { names: ['API_KEY'] };
+  answers[VALUES] = valuesOf(named);
   await openSheet('Environment values');
+  expect([...sheet().querySelectorAll('h3')].map(({ textContent }) => textContent))
+    .toEqual(['Asked for by the project', 'Added by you', 'Add a value of your own']);
+  expect(valueLines()).toEqual([
+    'DB_URLneeded · empty', 'SENTRY_DSNoptional · empty', 'API_KEYneeded · saved', 'MAIL_KEYneeded · empty', 'OLD_TITLEnot asked for now · saved',
+  ]);
+  expect(lines().map((row) => row.querySelector('.value-dot')!.getAttribute('data-state')))
+    .toEqual(['needed', 'optional', 'saved', 'needed', 'saved']);
+  expect(sheet().querySelector('[role="status"]')!.textContent).toBe('Needed values that are empty: 2');
+  expect(inSheet('Fill the empty values · 3')).toBeDefined();
   expect(sheet().textContent).toContain('A changed value applies from the next publishing.');
   expect(sheet().textContent).toContain('could read these values from the running product');
-  expect(lines().map((row) => row.querySelector('code')!.textContent)).toEqual(['API_KEY']);
-  expect(field('value')!.type).toBe('password');
 
-  await pressSheet('Replace', line('API_KEY'));
-  expect([field('name')!.value, document.activeElement]).toEqual(['API_KEY', field('value')]);
+  // With none empty neither the count nor the button is there.
+  answers[VALUES] = savedNow('DB_URL', 'SENTRY_DSN', 'MAIL_KEY');
+  await told({ change: 'values' });
+  expect(valueLines()[0]).toBe('DB_URLneeded · saved');
+  expect(sheet().querySelector('[role="status"]')).toBeNull();
+  expect([...sheet().querySelectorAll('button')].some(({ textContent }) => textContent!.startsWith('Fill the empty values'))).toBe(false);
+});
+
+it('shows a pressed value alone above the dimmer list, with what the project wrote as plain text', async () => {
+  const answers = await openLive(running);
+  answers[VALUES] = valuesOf(named);
+  await openSheet('Environment values');
+  expect(alone()).toBeNull();
+  await openLine('DB_URL');
+  expect(alone()!.getAttribute('aria-label')).toBe('DB_URL');
+  expect(alone()!.querySelector('code')!.textContent).toBe('DB_URL');
+  expect(alone()!.querySelector('.value-badge')!.textContent).toBe('needed');
+  expect(alone()!.querySelector('b')).toBeNull();
+  expect(alone()!.textContent).toContain('Where the orders are kept <b>bold</b>');
+  expect([...alone()!.querySelectorAll('dt, dd')].map(({ textContent }) => textContent))
+    .toEqual(['Form', 'postgres://user:pass@host/name', 'Without it', 'The product does not start']);
+  expect(alone()!.querySelector('.value-back')!.textContent).toBe('← Environment values · empty 3 / 5');
+  expect([field('value')!.type, document.activeElement]).toEqual(['password', field('value')]);
+  // The list stays below, dimmer and not pressable, and nothing else takes a value.
+  const rest = sheet().querySelector('.value-rest')!;
+  expect([rest.hasAttribute('inert'), lines().length, line('DB_URL').querySelector('button')!.getAttribute('aria-current')])
+    .toEqual([true, 5, 'true']);
+  expect(alone()!.compareDocumentPosition(rest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect([field('name'), sheet().querySelectorAll('input').length, inSheet('Skip')]).toEqual([null, 1, undefined]);
+
+  await act(async () => alone()!.querySelector<HTMLButtonElement>('.value-back')!.click());
+  expect([alone(), rest.hasAttribute('inert')]).toEqual([null, false]);
+  // An empty form or without has no row, and an empty pair has no block.
+  await openLine('MAIL_KEY');
+  expect([...alone()!.querySelectorAll('dt')].map(({ textContent }) => textContent)).toEqual(['Without it']);
+  await act(async () => alone()!.querySelector<HTMLButtonElement>('.value-back')!.click());
+  await openLine('SENTRY_DSN');
+  expect([alone()!.querySelector('dl'), alone()!.querySelector('.value-badge')!.textContent]).toEqual([null, 'optional']);
+});
+
+it('goes through the empty values in turn, the needed ones first, and returns to the list after the last', async () => {
+  const answers = await openLive(running);
+  answers[VALUES] = valuesOf(named);
+  await openSheet('Environment values');
+  await pressSheet('Fill the empty values · 3');
+  expect(alone()!.getAttribute('aria-label')).toBe('DB_URL');
+
   const saved = holdPost();
   await enter('value', 's3cret-value');
-  await pressSheet('Save');
-  expect(app!.post).toHaveBeenLastCalledWith(VALUES, { name: 'API_KEY', value: 's3cret-value' });
-  expect(busy(inSheet('Save'))).toEqual(['true', true]);
-  await saved.resolve({ names: ['API_KEY'] });
-  expect([field('name')!.value, field('value')!.value]).toEqual(['', '']);
+  await pressSheet('Save and next');
+  expect(app!.post).toHaveBeenLastCalledWith(VALUES, { name: 'DB_URL', value: 's3cret-value' });
+  expect(busy(inSheet('Save and next'))).toEqual(['true', true]);
+  answers[VALUES] = savedNow('DB_URL');
+  await saved.resolve({ names: ['DB_URL'] });
+  // The next needed one, before the optional one that the project named earlier.
+  expect([alone()!.getAttribute('aria-label'), field('value')!.value, document.activeElement])
+    .toEqual(['MAIL_KEY', '', field('value')]);
   expect(document.body.innerHTML).not.toContain('s3cret-value');
   expect(JSON.stringify(app!.store.getState())).not.toContain('s3cret-value');
 
+  await pressSheet('Skip');
+  expect(alone()!.getAttribute('aria-label')).toBe('SENTRY_DSN');
+  expect(app!.post).toHaveBeenCalledTimes(1);
+  // The last one: nothing follows it.
+  expect([inSheet('Save and next'), Boolean(inSheet('Save'))]).toEqual([undefined, true]);
+  await pressSheet('Skip');
+  expect(alone()).toBeNull();
+  expect(valueLines().slice(0, 2)).toEqual(['DB_URLneeded · saved', 'SENTRY_DSNoptional · empty']);
+  expect(inSheet('Fill the empty values · 2')).toBeDefined();
+});
+
+it('adds a name of the owner, replaces a saved value and removes one, and shows no saved value again', async () => {
+  const answers = await openLive(running);
+  answers[VALUES] = valuesOf(named);
+  await openSheet('Environment values');
+  expect(field('value')!.type).toBe('password');
   // A refused value stays for another try.
   app!.post.mockRejectedValueOnce(new HttpError(409, { error: 'The name of a value does not start with a digit.' }));
   await enter('name', '1X');
@@ -162,14 +246,48 @@ it('lists only the names of the values and leaves a saved value nowhere in the p
   await pressSheet('Save');
   expect([sheetAlert(), field('name')!.value, field('value')!.value])
     .toEqual(['The name of a value does not start with a digit.', '1X', 'other']);
+  await enter('name', 'SHOP_TITLE');
+  answers[VALUES] = valuesOf([...named, { name: 'SHOP_TITLE', saved: true, asked: false }]);
+  app!.post.mockResolvedValueOnce({ names: ['SHOP_TITLE'] });
+  await pressSheet('Save');
+  expect(app!.post).toHaveBeenLastCalledWith(VALUES, { name: 'SHOP_TITLE', value: 'other' });
+  expect([sheetAlert(), field('name')!.value, field('value')!.value, valueLines().at(-1)])
+    .toEqual([undefined, '', '', 'SHOP_TITLEnot asked for now · saved']);
 
+  // A saved one opens empty: it is replaced, never shown.
+  await openLine('API_KEY');
+  expect([field('value')!.value, field('value')!.type]).toEqual(['', 'password']);
+  await enter('value', 'n3w-value');
+  app!.post.mockResolvedValueOnce({ names: ['API_KEY'] });
+  await pressSheet('Save');
+  expect(app!.post).toHaveBeenLastCalledWith(VALUES, { name: 'API_KEY', value: 'n3w-value' });
+  expect(alone()).toBeNull();
+  expect(document.body.innerHTML).not.toMatch(/n3w-value|other/);
+
+  await openLine('OLD_TITLE');
+  expect(alone()!.textContent).toContain('The project does not ask for this value now.');
   const removed = holdDelete();
-  await pressSheet('Remove', line('API_KEY'));
-  expect(app!.del).toHaveBeenCalledWith(`${VALUES}/API_KEY`);
-  expect(busy(inSheet('Remove', line('API_KEY')))).toEqual(['true', true]);
-  answers[VALUES] = { names: [] };
+  await pressSheet('Remove');
+  expect(app!.del).toHaveBeenCalledWith(`${VALUES}/OLD_TITLE`);
+  expect(busy(inSheet('Remove'))).toEqual(['true', true]);
+  answers[VALUES] = valuesOf(named.slice(0, 4));
   await removed({ names: [] });
+  expect([alone(), lines().length]).toEqual([null, 4]);
+
+  answers[VALUES] = valuesOf([]);
+  await told({ change: 'values' });
   expect(sheet().textContent).toContain('No value is saved yet.');
+});
+
+it('lists the saved names of an older server that answers names alone', async () => {
+  const answers = await openLive(running);
+  answers[VALUES] = { names: ['API_KEY', 'SHOP_TITLE'] };
+  await openSheet('Environment values');
+  expect(valueLines()).toEqual(['API_KEYnot asked for now · saved', 'SHOP_TITLEnot asked for now · saved']);
+  expect([...sheet().querySelectorAll('h3')].map(({ textContent }) => textContent)).toEqual(['Added by you', 'Add a value of your own']);
+  expect(sheet().querySelector('[role="status"]')).toBeNull();
+  await openLine('API_KEY');
+  expect([Boolean(inSheet('Remove')), field('value')!.type]).toEqual([true, 'password']);
 });
 
 const version = (id: string, hash: string, subject: string, published = false) =>

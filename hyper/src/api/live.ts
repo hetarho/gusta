@@ -18,6 +18,13 @@ export type LiveVersion = { id: string; commit: string; subject: string; publish
 /** How the build of one version ended. */
 export type LiveResult = { version: string; commit: string; ok: boolean; reason: string; at: string };
 export type LiveBuild = LiveResult & { output: string };
+/** One environment value: named by the project (`asked`), saved by the owner, or both. The texts are the project's. */
+export type LiveValue = {
+  name: string; saved: boolean; asked: boolean;
+  /** false: the product runs without it. Only of an asked one. */
+  needed?: boolean;
+  about?: string; form?: string; without?: string;
+};
 /** The owner's host names of the product. */
 export type LiveHosts = {
   /** null: no preview domain is connected, so no name can be added. */
@@ -79,8 +86,8 @@ export type LiveSource = {
   /** Answers once the connection begins. Its end comes as an event. */
   addHost(id: string, host: string): Promise<Answer<LiveHosts>>;
   removeHost(id: string, host: string): Promise<Answer<LiveHosts>>;
-  /** The names of the saved environment values. No route answers a value. */
-  readValues(id: string): Promise<Answer<string[]>>;
+  /** The environment values the project named and the owner saved, without a value: no route answers one. */
+  readValues(id: string): Promise<Answer<LiveValue[]>>;
   setValue(id: string, name: string, value: string): Promise<Answer<string[]>>;
   removeValue(id: string, name: string): Promise<Answer<string[]>>;
   readBuild(id: string, version: string): Promise<Answer<LiveBuild>>;
@@ -137,6 +144,19 @@ export function readHosts(data: unknown): LiveHosts | undefined {
 export function readValueNames(data: unknown): string[] | undefined {
   const names = fields(data)?.names;
   return Array.isArray(names) ? names.filter((name) => typeof name === 'string') : undefined;
+}
+
+/** `values` of the server, or the saved `names` alone of a server that names no value. */
+export function readValues(data: unknown): LiveValue[] | undefined {
+  const answer = fields(data);
+  if (!Array.isArray(answer?.values)) return readValueNames(data)?.map((name) => ({ name, saved: true, asked: false }));
+  return rows(answer.values).filter(({ name }) => typeof name === 'string' && name).map((value) => {
+    const asked = value.asked === true;
+    return {
+      name: text(value.name), saved: value.saved === true, asked,
+      ...(asked && { needed: value.needed !== false, about: text(value.about), form: text(value.form), without: text(value.without) }),
+    };
+  });
 }
 
 export function readBuild(data: unknown): LiveBuild | undefined {

@@ -1,5 +1,5 @@
 import { HttpError, lobbyStream, roomStream, routes, systemStream, type HyperEvent, type Room, type Transport } from '../api/transport';
-import { hostZone, notSetUp } from './data';
+import { hostZone, liveValues, notSetUp } from './data';
 import { roomStatus, type MockEngine } from './engine';
 import type { MockProduct, MockState, RoomStatus } from './types';
 
@@ -56,7 +56,7 @@ function liveRoute(engine: MockEngine, method: 'GET' | 'POST' | 'DELETE', projec
   };
   const state = () => liveState(engine.product(project));
   const hosts = () => ({ zone: hostZone, names: engine.product(project).hosts, failed: null });
-  const values = () => ({ names: engine.product(project).values });
+  const values = () => liveValues(project, engine.product(project).values);
 
   switch (route) {
     case 'GET ': return state();
