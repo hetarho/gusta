@@ -621,6 +621,7 @@ gusta-kind: sessions
 - 261227 suggest T567: ARCH-16 후속: Antigravity의 출처(agy usage, 모델 그룹별 창을 창 길이마다 가장 많이 쓴 그룹으로 합침)를 Codex 줄처럼 ARCH-16에 적는다. 측정 안 된 것: 둘째 agy 계정, 한도에 닿은 계정의 출력. 설계 노트 Usage source exploration 표의 Codex 줄(unmeasured)도 T561 결과로 고친다. /gusta sketch에서.
 - 261227 suggest ideation/kit-for-chosen-tool: 맡긴 세션(worker·reviewer)이 프로젝트에 GUSTA가 없는 도구로 배정될 때도 같은 확인이 필요한지 검토: 단위는 자기 스킬을 프롬프트로 받지만 넘겨받는 다른 스킬은 프로젝트 폴더에서 읽는다
 - 261227 decided T573 ARCH-15: T573: (1) 에포트 거절 검사가 sessionRoute(src/work-providers.mjs)에 탐색 전용으로 있어 touches에 그 파일을 더하고 변형에도 적용했다(대안: vibe-ab에 같은 검사를 복제). (2) 조합이 저장된 비교에 --effort만 주면 저장된 도구·모델을 그대로 두고 에포트만 그 실행에 바꾼다(대안: 난이도 계열 모델로 다시 배정 — 에포트끼리 견줄 수 없게 된다). (3) 세션 없는 vibe ab start의 --effort는 거절한다(대안: 첫 run까지 보관). (4) 결과의 도구 자체 설정 표시는 ownSetting:true.
+- 261227 decided T574: T574 구현 중 정한 것: (1) tool-kit 거절 범위 → 대화 폴더에 그 도구용 GUSTA가 없고 land 브랜치에서도 못 가져온 경우만. 도구용 GUSTA는 있는데 버전만 오래되고 land에 가져올 것이 없는 작업 공간은 이전 문장을 유지한다 (alt: 그 경우도 tool-kit). 이유: 그 경우 설치 호출은 이미 있음(done)으로 끝나 메시지가 계속 거절된다. (2) 프로젝트에 이미 그 도구용 GUSTA가 있으면 changeKit을 부르지 않고 commit·publish 없는 done으로 답한다 (alt: changeKit 실행). 이유: lock의 설치 시각이 바뀌어 빈 커밋이 생기는 것을 막는다. (3) 방의 도구 목록에 없거나 실행할 수 없는 도구는 새 거절 tool(409)로 답한다. (4) 도구별 kit 여부는 git cat-file -e 여러 번 대신 git ls-tree 한 번으로 읽는다. (5) 메시지 거절 이유 목록 messageRefusals와 kitRefusals의 tool·newer는 src/hyper-contract.json에 더했다(touches 밖, 계약 모듈의 데이터 파일).
 
 ## log
 - 261227 T573 done
