@@ -24,6 +24,7 @@ import {
 } from '../api/live';
 import { heldKit, kitPath, lackedTool, readKitChange, type KitChange, type ToolKit } from '../api/kit';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
+import { createDefaultActions } from '../api/defaults';
 import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
 import { readWorkspaces, workspacePath, workspacesPath, type WorkspaceActions } from '../api/workspaces';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
@@ -3173,6 +3174,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const confirming = new Map<string, Promise<void>>();
   // By project, the number of the read the waiting count is from: an older answer never replaces a newer one.
   const waitingFrom = new Map<string, number>();
+  const defaultActions = createDefaultActions(transport, ask);
+
   let inboxReads = 0;
   const inboxActions: InboxActions = {
     async load(project, kind, before) {
@@ -3457,6 +3460,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     openSetting: (view: View, key: string) => openSetting(inConversation(view), key),
     settingActions,
     inboxActions,
+    /** The learned defaults of a room (HYPER-56). */
+    defaultActions,
     /** Words put into a conversation's input box, after what is typed there. Nothing is sent. */
     quoteInDraft: (stream: string, text: string) => restoreDraft(keyOf(stream), text),
     quoteInLinked,
