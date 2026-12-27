@@ -1565,11 +1565,11 @@
       "branch": "gusta-session-start-sksettle-d9bf7d99",
       "head": "499127eb920755e7813e004b19f9fe3b4c528165",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T23:21:50.038Z",
+      "status": "paused",
+      "at": "2026-12-27T23:21:51.770Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "d2b42ffe636f5aacbbce75cff14cd8d73188dd1a"
     },
     "1ff888c6efbd0d9f02aaf350": {
