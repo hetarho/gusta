@@ -657,6 +657,7 @@ gusta-kind: sessions
 - 261227 decided ARCH-38: T612 닫힌 비교 기록을 얼마나 두나 → 선택이 기록된 뒤 14일(src/prune.mjs CLOSED_COMPARISON_KEEP_MS, 실행 기록 보존과 같은 길이)이고 vibe prune이 이 기기와 원격에서 지운다 (alt: 30일 | 지우지 않음). 함께 정한 것: 끝난 비교에 다시 vibe ab stop <slug> --remove를 하면 닫힌 기록까지 지워 같은 이름을 다시 쓸 수 있다. 원격이 받지 않은 선택은 이 기기의 refs/gusta/choices 아래에 두고 이 기기에서만 결정으로 읽는다. 다른 기기가 고쳐 둔 원격 변형은 전처럼 원격에 남기고 올리는 기록에 열린 채로 둔다
 - 261227 decided T613: T613 스케치 단계가 끝났다고 보는 때 → 저장된 기록이 stage 2 미만이었거나 남긴 와이어프레임이 달라졌고 지금 stage 2 이상인 저장 한 번(같은 기록을 다시 저장하면 다시 기록하지 않음) (alt: stage 2 이상인 저장마다 기록). 함께 정한 것: 선택은 src/choices.mjs의 settleChoice로 쓰고, 하나도 남기지 않은 단계 종료는 spec/ideation/<slug>/의 css·svg까지 지우며, 시안 서버는 그 저장에서만 내린다. 버린 스케치는 저장 뒤 선택지가 없어 지난 목록에 나오지 않는다(src/choice-catalog.mjs, touches 밖)
 - 261227 parked T613: T613: review findings remain after 2 fix rounds (P2 T624 · src/choices.mjs:198–200, src/vibe-sketch-save.mjs:150); decide how to proceed
+- 261227 decided T614: T614: 대화에 남기는 닫힘 줄과 시작 실패 알림을 어떻게 쓰나 → 닫힘 줄은 "Closed: sketch home — 이유; showcases cart-a, cart-b — 이유." 형태로 종류별로 묶고, 실패는 서버가 사유 앞에 "The sketch|showcase did not open:"을 붙인다(종류를 모르면 "The sketch or showcase") (alt: 알림 글을 hyper-notices에서 조립 — touches 밖). 브랜치 화면 주제의 slug와 title은 브랜치 이름이고 single: true로 표시한다. 서버가 쓰는 줄은 영어뿐이라 다른 언어는 없다
 
 ## unlanded
 | id | tag | branch | commit | at |
