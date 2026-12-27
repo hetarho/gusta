@@ -47,7 +47,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T635 | A room's conversation shows the card that asks whether a candidate becomes a default | ARCH HYPER | T634 | todo |
 | T636 | The room menu opens a sheet that lists the learned defaults and the candidates | ARCH HYPER | T635 | todo |
 | T638 | A turn that a stop or a restart of the server ended goes on once by itself after the next start | HYPER ARCH | - | todo |
 
@@ -63,7 +62,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T635
+- gusta-implement-task T636
 - gusta-implement-task T638
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
