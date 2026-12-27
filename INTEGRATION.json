@@ -1423,11 +1423,11 @@
       "branch": "gusta-session-start-chmulti-4eae3ec4",
       "head": "c718876bfeb884dcee986f3b1bddf113d461525a",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T14:56:57.866Z",
+      "status": "paused",
+      "at": "2026-12-27T14:56:59.678Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "cdd1cdc58a957a4383550e012b00b286b63df203"
     }
   },
