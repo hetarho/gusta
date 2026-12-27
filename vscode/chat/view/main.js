@@ -18,23 +18,44 @@ function element(tag, text, className) {
   return node
 }
 
-// The options of a question (ARCH-23). Once a message follows it, they only show which one the owner answered.
+// The options of a question (ARCH-23). Once a message follows it, they only show which the owner answered.
+// A question that takes several: an option is ticked, and Send under the options sends the ticked ones.
 let answerable = []
-function options({ choices }, later) {
+function options({ choices, several }, later) {
   const box = element('div', null, 'options')
   const answer = later.find(item => item.who === 'user')?.text.trim()
+  const lines = several ? answer?.split('\n').map(line => line.trim()) ?? [] : [answer]
+  const ticked = new Set(), open = !later.length
+  const mark = (button, option, chosen) => {
+    button.textContent = (chosen ? '✓ ' : '') + option
+    button.className = chosen ? 'chosen' : ''
+  }
+  const sendTicked = open && several && element('button', t('Send', '보내기'), 'primary')
   for (const option of choices) {
-    const chosen = option === answer
-    const button = element('button', (chosen ? '✓ ' : '') + option, chosen ? 'chosen' : '')
+    const chosen = lines.includes(option)
+    const button = element('button')
+    mark(button, option, chosen)
     if (chosen) button.setAttribute('aria-label', option + t(' (chosen)', ' (선택함)'))
     button.disabled = true
-    if (!later.length) {
-      button.onclick = () => submit(option)
+    if (open) {
+      if (several) button.setAttribute('aria-pressed', 'false')
+      button.onclick = !several ? () => submit(option) : () => {
+        const on = !ticked.delete(option)
+        if (on) ticked.add(option)
+        mark(button, option, on)
+        button.setAttribute('aria-pressed', String(on))
+        sendTicked.disabled = !ticked.size
+      }
       answerable.push(button)
     }
     box.append(button)
   }
-  return box
+  if (!sendTicked) return [box]
+  sendTicked.disabled = true
+  sendTicked.idle = () => !ticked.size
+  sendTicked.onclick = () => submit(choices.filter(option => ticked.has(option)).join('\n'))
+  answerable.push(sendTicked)
+  return [box, sendTicked]
 }
 
 function renderMessages() {
@@ -49,7 +70,7 @@ function renderMessages() {
     if (!mine) row.append(element('strong', names[item.who] || retired[item.who] || 'GUSTA'))
     if (mine || item.error || !names[item.who]) row.append(item.text)
     else markdown(row, item.text)
-    if (item.choices) row.append(options(item, state.messages.slice(index + 1)))
+    if (item.choices) row.append(...options(item, state.messages.slice(index + 1)))
     if (item.passed) row.append(element('small', item.passed.read ? t('Read', '읽음') : t('Passed on', '전달함'), 'passedMark'))
     thread.append(row)
   }
@@ -161,7 +182,7 @@ function updateComposer() {
   $('#provider').disabled = busy
   // An option answers only a free conversation: no turn, proposal or waiting message, and a CLI that takes a message.
   const held = busy || !!state.approval || !!state.waiting?.length || runWorking() && !state.canWait
-  for (const button of answerable) button.disabled = held
+  for (const button of answerable) button.disabled = held || !!button.idle?.()
   const label = state.provider ? t('Message ' + names[state.provider], names[state.provider] + '에게 메시지 보내기') : t('Write a message', '메시지를 입력하세요')
   input.placeholder = yammy ? t('Time or focus (leave blank for defaults)', '시간이나 관심 영역 (비우면 설정값 사용)') : label
   const status = imageQueue ? t('Preparing images…', '이미지 준비 중…') : ''

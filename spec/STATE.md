@@ -48,7 +48,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T594 | The editor's Chat ticks several options and sends them with one Send | ARCH | T592 | todo |
+| T594 | The editor's Chat ticks several options and sends them with one Send | ARCH | T592 | doing@261227.chmulti |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
