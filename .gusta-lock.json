@@ -165,7 +165,7 @@
       "sha256": "30c506b2919e84a65d099b4903353d45216d81a2ba26c81a4bb34d9113bfbb56"
     },
     ".agents/gusta/gusta-manage-work/references/runner.md": {
-      "sha256": "52ba0c4cfb0538d93ea786373d435479560f5822106bb7b416ea9a3a9b877c53"
+      "sha256": "cd918244a00ff335ddbeb7ab0bb3ef8c911ef8407d2e1d779a60f868e0b169f4"
     },
     ".agents/gusta/gusta-manage-work/references/workflow.md": {
       "sha256": "e21b209ba1750c6e27916ac6f31c648fc398476886b5ca7b74d7d5b2191ae358"
@@ -453,7 +453,7 @@
       "sha256": "30c506b2919e84a65d099b4903353d45216d81a2ba26c81a4bb34d9113bfbb56"
     },
     ".claude/skills/gusta-manage-work/references/runner.md": {
-      "sha256": "52ba0c4cfb0538d93ea786373d435479560f5822106bb7b416ea9a3a9b877c53"
+      "sha256": "cd918244a00ff335ddbeb7ab0bb3ef8c911ef8407d2e1d779a60f868e0b169f4"
     },
     ".claude/skills/gusta-manage-work/references/workflow.md": {
       "sha256": "e21b209ba1750c6e27916ac6f31c648fc398476886b5ca7b74d7d5b2191ae358"

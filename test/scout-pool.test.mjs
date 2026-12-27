@@ -92,6 +92,36 @@ test('SETTINGS agents-models reaches scouts and variants, a pinned tool included
   assert.deepEqual(await route({ difficulty: 'hard' }, 'scout'), ['claude', 'opus', 'high'])
 })
 
+test('SETTINGS agents-efforts gives a scout and the first session of a comparison their role effort, but no Yammy session', async t => {
+  const { options, deps } = await setup(t)
+  const root = options.targetRoot
+  const settings = (efforts) => writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents-models: claude:sonnet\n- agents-efforts: ${efforts}\n`)
+  const route = async (input, role) => {
+    const { tool, model, effort } = await sessionRoute(input, role, { root, inspect: deps.inspect, catalog })
+    return [tool, model, effort]
+  }
+  // Without the setting a scout starts low and a variant high on these models (the case above).
+  await settings('scout:high,variant:low')
+  assert.deepEqual(await route({}, 'scout'), ['claude', 'sonnet', 'high'])
+  assert.deepEqual(await route({ provider: 'claude' }, 'scout'), ['claude', 'sonnet', 'high'])
+  assert.deepEqual(await route({ difficulty: 'hard' }, 'variant'), ['claude', 'sonnet', 'low'])
+  // The effort on the command wins over the setting.
+  assert.deepEqual(await route({ effort: 'low' }, 'scout'), ['claude', 'sonnet', 'low'])
+  // A comparison saves what its first session was given and routes later sessions with it as a pin, so a
+  // later change of the setting leaves them on it.
+  const [provider, model, effort] = await route({}, 'variant')
+  assert.equal(effort, 'low')
+  await settings('variant:high')
+  assert.deepEqual(await route({ provider, model, effort }, 'variant'), ['claude', 'sonnet', 'low'])
+  assert.deepEqual(await route({}, 'variant'), ['claude', 'sonnet', 'high'])
+  // A role that is not set runs as without the setting.
+  assert.deepEqual(await route({}, 'scout'), ['claude', 'sonnet', 'low'])
+  await settings('scout:high,variant:low')
+  await git(root, 'checkout', '-q', '-b', 'yammy/run01/1')
+  assert.deepEqual(await route({}, 'scout'), ['claude', 'sonnet', 'low'])
+  assert.deepEqual(await route({}, 'variant'), ['claude', 'sonnet', 'high'])
+})
+
 test('a one-off session takes the difficulty and the routes to avoid, and refuses an unknown difficulty', async t => {
   const { options, deps } = await setup(t)
   const both = async () => buildCatalog({ claude: TOOL, codex: { ...TOOL, models: ['terra', 'sol'].map(model => ({ ...TOOL.models[0], model })) } }, ['claude', 'codex'])

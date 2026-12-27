@@ -50,7 +50,6 @@ gusta-registered: true
 | T614 | The server exhibits a branch's working screen as a showcase of one option and names no preview to the owner | HYPER ARCH | T611 | todo |
 | T615 | The room shows a branch's working screen in Showcase, and the Start button of an empty view is readable | HYPER | T614 | todo |
 | T616 | The sketch skill and the coordinator's prompt name the steps that settle a sketch or showcase | ARCH HYPER | T612 T613 | todo |
-| T619 | `work run` takes `--reviewer-effort`, and work sessions, scouts and variants read the role efforts | ARCH | T617 | todo |
 | T620 | A coordinator session runs at the effort set for coordinators | ARCH HYPER | T617 | todo |
 | T624 | Fix review findings of T623 | ARCH | - | todo |
 
@@ -68,7 +67,6 @@ gusta-registered: true
 ## next
 - gusta-implement-task T624
 - gusta-implement-task T616
-- gusta-implement-task T619
 - gusta-implement-task T614
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
 - gusta-implement-task T609 (the server's usage figures in a project's routing: T609 first, then T610)
@@ -92,3 +90,4 @@ gusta-registered: true
 - gusta-implement-task T592 (answer buttons that take several options: T592 first, then T593 and T594)
 - gusta-implement-task T603 (previews of a session's own project only: T603 first, then T604)
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
+- gusta-implement-task T620

@@ -26,7 +26,7 @@ import { pruneWork, dispatchLogDir } from './prune.mjs'
 import { publishWork, publishedLine, snapshotWorkspace, pushSnapshot, remoteLink, remoteTwin } from './work-remote.mjs'
 import { processAlive, atomicJSON, readJSON } from './loop-control.mjs'
 import { keepRunSettings, permissionMode, readSettings, runSettings, AGENT_TOOLS } from './settings.mjs'
-import { modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { effortsFromSettings, modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { startDailyRead } from './usage-read.mjs'
@@ -174,6 +174,7 @@ export async function runWork(options, deps = {}) {
 async function runGroup(options, deps, taken) {
   for (const key of ['verify', 'taskVerify', 'groupVerify']) if (options[key] !== undefined) commands(options, key, true)
   if (options.effort !== undefined && !EFFORTS.includes(options.effort)) fail(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
+  if (options.reviewerEffort !== undefined && !EFFORTS.includes(options.reviewerEffort)) fail(`--reviewer-effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
   const config = await adapterConfig(options)
   // The interactive host can keep an idle runner while a person decides,
   // without turning on unattended edits, retries or provisional decisions.
@@ -209,8 +210,9 @@ async function runGroup(options, deps, taken) {
   const limitNow = deps.now ?? Date.now
   const stored = groupOf(await readRuntime(context.root), options.work)
   const deadline = await yammyDeadline(context.root, stored.branch)
-  // The owner's model choices leave Yammy's sessions alone.
+  // The owner's model choices and role efforts (agents-efforts) leave Yammy's sessions alone.
   const models = deadline === null ? modelsFromSettings(read.settings) : {}, warned = new Set()
+  const efforts = deadline === null ? effortsFromSettings(read.settings) : {}
   const verify = tierChecks(options, stored, 'unit')
   const taskVerify = options.taskVerify ?? stored.verify?.task ?? []
   const groupVerify = options.groupVerify ?? stored.verify?.group ?? []
@@ -394,12 +396,14 @@ async function runGroup(options, deps, taken) {
     const key = role === 'worker' ? `worker:${attempt.id}:${attempt.taskId}` : `reviewer:${attempt.id}`
     // The dispatch's route: its task's run:, a correction or retry never below it, a reviewer at its
     // worker's capability or more on another tool first. A command adapter gets the route in its job.
-    const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort: options.effort ?? null } : { effort: options.effort ?? null }
+    // --effort holds for both roles, and --reviewer-effort wins for a reviewer.
+    const effort = (role === 'reviewer' ? options.reviewerEffort : undefined) ?? options.effort ?? null
+    const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort } : { effort }
     const store = await readLimits(context.root), at = limitNow()
     // The CLI entry hands in the day check of the daily usage read. It starts at most one detached read and is not waited for.
     await deps.dailyRead?.({ runtime: context.root, store, now: at, cwd: context.cwd, env: options.env ?? process.env })
     const { held, usage, pace } = routingLimits(store, policy.tools, at)
-    const routed = await routeDispatch({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, policy, usage, pace, models, explicit: pin,
+    const routed = await routeDispatch({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, policy, usage, pace, models, efforts, explicit: pin,
       blocked: [...incompatible, ...limitBlocks(held), ...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
     if (routed.warning && !warned.has(routed.warning)) {
       warned.add(routed.warning)

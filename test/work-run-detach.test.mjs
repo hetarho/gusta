@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import { EventEmitter } from 'node:events'
+import { readFileSync } from 'node:fs'
 import { mkdtemp, mkdir, readFile, writeFile, rm, realpath, access } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -152,6 +154,24 @@ test('work run --detach: 끝난 실행의 결과를 --status로 보고, 합쳐�
     assert.ok(full.pruned.pruned.includes(dispatchLogDir(setup.runtime, attempt.id)), JSON.stringify(full.pruned))
     assert.equal(await exists(dispatchLogDir(setup.runtime, attempt.id)), false)
   }
+})
+
+test('work run --detach hands --reviewer-effort to its host as it hands --effort (injected spawn)', async (t) => {
+  const setup = await fixture(t)
+  await startWork({ ...setup, name: 'handed', workers: 1 })
+  let config = null
+  const spawn = (command, args) => {
+    config = JSON.parse(readFileSync(args[1], 'utf8'))
+    const child = new EventEmitter()
+    child.pid = 0
+    child.unref = () => {}
+    // The exit comes after detachWork listens for it.
+    setImmediate(() => { child.emit('spawn'); setTimeout(() => child.emit('exit', 0), 20) })
+    return child
+  }
+  // The stand-in host registers no runner, so the detach reports that after its config was written.
+  await assert.rejects(detachWork({ ...setup, work: 'handed', adapter: setup.adapter, verify: checks, effort: 'medium', reviewerEffort: 'low', detach: true }, { spawn }), /runner를 등록하기 전에 종료/)
+  assert.deepEqual([config.options.effort, config.options.reviewerEffort, config.options.detach], ['medium', 'low', undefined])
 })
 
 test('work run --detach: Yammy의 분리된 호스트도 실행이 시작할 때의 agents 정책으로 배정한다', async (t) => {

@@ -448,6 +448,27 @@ test('도구를 고정한 자체 설정 실행은 카탈로그를 읽지 않는�
   assert.deepEqual([label(await route({ tool: 'claude' })), label(await route({ tool: 'claude', model: 'opus' }))], ['claude', 'claude/opus'])
 })
 
+test('도구를 고정한 실행의 agents-efforts: 지원 목록을 읽어 받는 모델이 없으면 경고와 함께 에포트를 빼고, 도구와 모델은 그대로 둔다', async () => {
+  const named = (input, read = async () => catalog(BOTH)) => routeNamed({ role: 'worker', policy: policy(BOTH), models: chosen('-'), explicit: { tool: 'claude' }, efforts: set('worker:ultra'), ...input }, read)
+  // The tool's own setting (no agents-models): no model Claude lists takes ultra.
+  for (const recommended of [null, 'claude/opus@high']) {
+    const none = await named({ recommended })
+    assert.deepEqual(none.chosen, { tool: 'claude', model: null, effort: null })
+    assert.match(none.warning, /agents-efforts.*worker:ultra.*claude/)
+  }
+  const taken = await named({ efforts: set('worker:max') })
+  assert.deepEqual([taken.chosen, taken.warning], [{ tool: 'claude', model: null, effort: 'max' }, undefined])
+  // A run: is fitted to its model, and one the catalog does not list still runs as written.
+  assert.equal(label(await named({ recommended: 'codex/sol@high', explicit: { tool: 'codex' }, models: { codex: 'difficulty' } })), 'codex/sol@xhigh')
+  assert.equal(label(await named({ recommended: 'claude/unlisted@high', models: { claude: 'difficulty' } })), 'claude/unlisted@ultra')
+  // A tool that cannot be read gets the effort as set; a pinned effort and a role that is not set read nothing.
+  assert.equal(label(await named({}, async () => catalog(BOTH, { claude: { ...CLAUDE, loggedIn: false } }))), 'claude@ultra')
+  const unread = () => assert.fail('no catalog read')
+  assert.equal(label(await named({ explicit: { tool: 'claude', effort: 'ultra' } }, unread)), 'claude@ultra')
+  assert.equal(label(await named({ role: 'reviewer' }, unread)), 'claude')
+})
+
+
 const set = (value) => effortsFromSettings([{ key: 'agents-efforts', value }])
 const pair = ({ tool, model }) => `${tool}/${model ?? '-'}`
 test('agents-efforts: 정한 역할의 경로는 모두 그 에포트로 돌고 도구·모델과 그 순서는 설정 없을 때와 같다', () => {
