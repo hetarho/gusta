@@ -8,6 +8,7 @@ gusta-kind: report
 - task T574: completed · claude/sonnet@high → claude[default] (75b77d078b89)
 - task T575: completed · claude/sonnet@high → claude[default] (b2632463d68d)
 - task T576: completed · claude[default] (8510dc475315)
+- task T576: completed · claude[default] (6a92a28ee7fd)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -437,6 +438,7 @@ gusta-kind: report
 - 261227 decided T573 ARCH-15: T573: (1) 에포트 거절 검사가 sessionRoute(src/work-providers.mjs)에 탐색 전용으로 있어 touches에 그 파일을 더하고 변형에도 적용했다(대안: vibe-ab에 같은 검사를 복제). (2) 조합이 저장된 비교에 --effort만 주면 저장된 도구·모델을 그대로 두고 에포트만 그 실행에 바꾼다(대안: 난이도 계열 모델로 다시 배정 — 에포트끼리 견줄 수 없게 된다). (3) 세션 없는 vibe ab start의 --effort는 거절한다(대안: 첫 run까지 보관). (4) 결과의 도구 자체 설정 표시는 ownSetting:true.
 - 261227 decided T574: T574 구현 중 정한 것: (1) tool-kit 거절 범위 → 대화 폴더에 그 도구용 GUSTA가 없고 land 브랜치에서도 못 가져온 경우만. 도구용 GUSTA는 있는데 버전만 오래되고 land에 가져올 것이 없는 작업 공간은 이전 문장을 유지한다 (alt: 그 경우도 tool-kit). 이유: 그 경우 설치 호출은 이미 있음(done)으로 끝나 메시지가 계속 거절된다. (2) 프로젝트에 이미 그 도구용 GUSTA가 있으면 changeKit을 부르지 않고 commit·publish 없는 done으로 답한다 (alt: changeKit 실행). 이유: lock의 설치 시각이 바뀌어 빈 커밋이 생기는 것을 막는다. (3) 방의 도구 목록에 없거나 실행할 수 없는 도구는 새 거절 tool(409)로 답한다. (4) 도구별 kit 여부는 git cat-file -e 여러 번 대신 git ls-tree 한 번으로 읽는다. (5) 메시지 거절 이유 목록 messageRefusals와 kitRefusals의 tool·newer는 src/hyper-contract.json에 더했다(touches 밖, 계약 모듈의 데이터 파일).
 - 261227 decided T575: T575: 도구용 GUSTA 카드의 세부를 정했다. (1) 도구 목록의 kit 값을 읽으려면 hyper/src/features/model/choice.ts를 고쳐야 해서 touches 밖인 그 파일과 strings.ts를 함께 고쳤다 (대안: 후속 태스크). 이유: 그 값을 읽는 곳이 거기 하나뿐이다. (2) 카드가 서 있는 동안 입력창 아래의 서버 거절 문장은 숨긴다 (대안: 둘 다 표시). 이유: 카드가 같은 이유를 말한다. (3) 도구용 설치가 끝나면 결과 카드 없이 메시지만 보낸다 (대안: 설치 결과 카드 표시). 이유: 완료기준이 성공하면 카드가 사라진다고 정했다.
+- 261227 decided ideation/room-sketch-showcase-tabs: ideation/room-sketch-showcase-tabs의 lint 오류 6건을 어떻게 고칠까 → 뜻은 그대로 두고 표기만 FORMAT에 맞춤: 아직 그리지 않은 화면 후보 b-exhibit·a-wall은 views에서 open 질문 아래로 옮기고(views는 - -), domains 줄의 ID는 HYPER·ARCH로 쓰고 결정 번호는 요약에 둠 (alt: views에 [x]로 남기기 | lint 규칙 완화)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -488,6 +490,7 @@ gusta-kind: report
 - review T574 (unit 1): approved by codex, 1 findings
 - review T575 (unit 2): changes_requested by codex, 2 findings → T576
 - review T576 (unit 3): approved by codex
+- review T576 (unit 4): approved by codex, 1 findings
 
 ## next
 - continue remaining work
