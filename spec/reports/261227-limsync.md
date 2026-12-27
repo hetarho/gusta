@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-limsync
-> mode:autopilot | host:srv2304254 | from:2026-12-27T18:55:38.328Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-27T18:55:38.328Z | to:2026-12-27T19:10:21.342Z | push:develop
 
 ## done
 - planning T609 T610: completed · claude[default] (f2e0ac9034b6)
@@ -510,6 +510,10 @@ gusta-kind: report
 ## checks
 - review T609 (unit 2): approved by codex, 1 findings
 - review T610 (unit 3): approved by codex, 1 findings
+- time: 15m — planning 3m/1, implementation 10m/2 (model 10m, task checks 0m), gate 0m, CI 0m, host 2m; slowest T610 8m; input 3.9M tokens, cache read 94%
+- task checks: 2 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-limsync-4d33b81d at cc8c0fcdd597763b89ada3baf4b4e31eeacf86e8
