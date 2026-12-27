@@ -25,14 +25,13 @@ gusta-registered: true
 | past-choices-gallery | open@261225 |
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
-| ab-effort | open@261227 |
 | kit-for-chosen-tool | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 50 | 50 | - | 0 |
+| ARCH | 51 | 51 | - | 0 |
 | HYPER | 61 | 61 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -48,6 +47,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T572 | Refuse a named difficulty that the tool's own setting would drop | ARCH | - | todo |
+| T573 | Pin the effort of a comparison and show what each session was given | ARCH | T572 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -61,6 +62,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T572 (a named difficulty and a comparison's effort: T572 first, then T573)
 - gusta-implement-task T561 (Codex usage through `account/rateLimits/read`; independent of T560)
 - gusta-implement-task T559 (choice buttons after a line of the server; T560 is independent: the temporary folder of a rooms test under load)
 - gusta-implement-task T558 (the retry test of a rights answer under load)
