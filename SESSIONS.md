@@ -594,7 +594,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T550 | extkeep | gusta-session-start-extkeep-4dd26123 | 17152199ace4 | 2026-12-27T06:33Z |
 | T551 | kitcmt | gusta-session-start-kitcmt-c57e1c61 | ed7cc43d56c8 | 2026-12-27T06:39Z |
 
 ## log
