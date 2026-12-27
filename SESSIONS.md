@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| t638a | srv2304254 | autopilot | 2026-12-27T23:12Z | 2026-12-27T23:29Z | T638 | gusta-session-start-t638a-2989a18a | 8bf02892847a | 1ff888c6efbd0d9f02aaf350 |
+| t638a | srv2304254 | autopilot | 2026-12-27T23:12Z | 2026-12-27T23:40Z | - | gusta-session-start-t638a-2989a18a | 199223d21481 | 1ff888c6efbd0d9f02aaf350 |
 | lrndef1 | srv2304254 | autopilot | 2026-12-27T23:12Z | 2026-12-27T23:40Z | T635 | gusta-session-start-lrndef1-2090dc68 | a7f4c3d782c7 | 9186c6c8dcfaae55cbd615dc |
 
 ## inbox
@@ -679,8 +679,10 @@ gusta-kind: sessions
 | T640 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | 68fb879e1356 | 2026-12-27T23:29Z |
 | T641 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | 72d149b65eae | 2026-12-27T23:32Z |
 | T634 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | 200ce6c4eab5 | 2026-12-27T23:39Z |
+| T638 | t638a | gusta-session-start-t638a-2989a18a | 199223d21481 | 2026-12-27T23:40Z |
 
 ## log
+- 261227 T638 done
 - 261227 T634 done
 - 261227 T641 done
 - 261227 T640 done
@@ -700,4 +702,3 @@ gusta-kind: sessions
 - 261227 gusta-update-ssot ARCH HYPER start
 - 261227 gusta-update-ssot ARCH start
 - 261227 sketch learned-defaults start
-- 261227 T630 done
