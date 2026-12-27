@@ -616,6 +616,7 @@ gusta-kind: sessions
 - 261227 suggest ideation/kit-for-chosen-tool: 맡긴 세션(worker·reviewer)이 프로젝트에 GUSTA가 없는 도구로 배정될 때도 같은 확인이 필요한지 검토: 단위는 자기 스킬을 프롬프트로 받지만 넘겨받는 다른 스킬은 프로젝트 폴더에서 읽는다
 
 ## log
+- 261227 sketch kit-for-chosen-tool: HYPER r62 (HYPER-46 HYPER-38), T574 T575
 - 261227 ideation kit-for-chosen-tool converted
 - 261227 sketch ab-effort: ARCH r51 ARCH-15, T572 T573 todo
 - 261227 ideation ab-effort converted
@@ -635,4 +636,3 @@ gusta-kind: sessions
 - 261227 T565 done
 - 261227 gusta-create-task T570 (request askfix: owner view holds test under load; no SSOT change)
 - 261227 T569 done
-- 261227 T564 done
