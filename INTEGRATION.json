@@ -1317,11 +1317,11 @@
       "branch": "gusta-session-start-askfix-c7c7b9ba",
       "head": "0135ff2390838593ec4f1bc2535164d85e4c0f04",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T10:47:46.099Z",
+      "status": "paused",
+      "at": "2026-12-27T10:47:47.826Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "0b47949cf2db725f3d475b67ab8c75e833ffa224"
     },
     "757b63f5eab3edcc8dc3adff": {
