@@ -621,12 +621,6 @@ gusta-kind: sessions
 - 261227 suggest ideation/kit-for-chosen-tool: 맡긴 세션(worker·reviewer)이 프로젝트에 GUSTA가 없는 도구로 배정될 때도 같은 확인이 필요한지 검토: 단위는 자기 스킬을 프롬프트로 받지만 넘겨받는 다른 스킬은 프로젝트 폴더에서 읽는다
 - 261227 decided T573 ARCH-15: T573: (1) 에포트 거절 검사가 sessionRoute(src/work-providers.mjs)에 탐색 전용으로 있어 touches에 그 파일을 더하고 변형에도 적용했다(대안: vibe-ab에 같은 검사를 복제). (2) 조합이 저장된 비교에 --effort만 주면 저장된 도구·모델을 그대로 두고 에포트만 그 실행에 바꾼다(대안: 난이도 계열 모델로 다시 배정 — 에포트끼리 견줄 수 없게 된다). (3) 세션 없는 vibe ab start의 --effort는 거절한다(대안: 첫 run까지 보관). (4) 결과의 도구 자체 설정 표시는 ownSetting:true.
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T572 | abeff | gusta-session-start-abeff-5f7f2e56 | 141d95cb1adf | 2026-12-27T12:08Z |
-| T573 | abeff | gusta-session-start-abeff-5f7f2e56 | d2f873c39627 | 2026-12-27T12:14Z |
-
 ## log
 - 261227 T573 done
 - 261227 T572 done
