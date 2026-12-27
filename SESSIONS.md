@@ -596,6 +596,7 @@ gusta-kind: sessions
 - 261227 decided T551: T551: 설치가 실패해도 프로젝트를 등록하려면 GUSTA가 없는 폴더도 등록돼야 한다 → touches 밖인 src/project-registry.mjs의 registerProject에 kitless 옵션을 더해 hyper 서버의 추가만 그렇게 등록한다 (alt: 설치 뒤에만 등록해 실패 시 추가를 거절 — 완료기준과 어긋남). 추가 응답의 이유 필드 이름은 notInstalled.
 - 261227 decided ideation/live-env-keys: T551 spec 검사 복구: ideation/live-env-keys.md의 views에 아직 고르지 않은 초안 [?] 줄이 있어 lint 오류 → views는 `- -`로 두고 두 초안 설명과 파일 경로를 open으로 옮겼다 (alt: 하나를 [o]로 남김 — 소유자가 아직 고르지 않음). 내용은 그대로이고 초안 파일도 그대로다. main의 같은 파일에도 같은 오류가 있어 sketch를 이어 갈 때 병합이 겹칠 수 있다
 - 261227 decided T552: T552에서 정한 것 넷. (1) 목록 저장 경로는 PUT /project/live/values이고 src/hyper-contract.json의 projectRoutes에 liveValues를 더했다(touches 밖, 경로 한 줄) (alt: 경로를 코드에 직접 적기). (2) needed는 true/false만 받고 없으면 이유와 함께 거절한다 (alt: 없으면 필요로 간주). (3) live 이벤트 values는 목록이 실제로 바뀐 때만 보낸다 (alt: 저장할 때마다). (4) 게시 요청에 함께 온 목록이 거절되면 요청도 만들지 않는다 (alt: 목록만 버리고 요청은 만든다). 이유: 잘못된 목록으로 센 개수가 카드에 보이지 않게 한다
+- 261227 decided T553: T553에서 정한 것 둘. (1) PUT을 보내려고 touches 밖의 src/hyper-project-channel.mjs callProject에 method 옵션을 더했다 (alt: 서버가 POST도 받게 한다). 이유: T552가 정한 경로를 그대로 쓴다. (2) docs/hyper-setup.md에 Live 절이 없어 영어와 한국어로 짧은 절을 새로 넣었다 (alt: 값 설명만 다른 절에 덧붙인다)
 
 ## unlanded
 | id | tag | branch | commit | at |
