@@ -4,6 +4,7 @@ import { routeAgent } from './agent-route.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 // The lobby: the owner's conversations with the hyper orchestrator (HYPER-2, HYPER-3), each with an engine of its own
 // (HYPER-39).
+import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { skillBody } from './agent-adapter.mjs'
@@ -15,9 +16,11 @@ import { waitsForTools } from './hyper-owner-view.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
 import { chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { CONVERSATION_ENV, endCutTurns, openFrames } from './hyper-turns.mjs'
+import { asProjectUser, projectAccess } from './hyper-users.mjs'
 import { heldDecision, heldFrames, keptMessages, proposalGone } from './hyper-waiting.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
+import { shareUsage } from './usage-read.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const STREAM = 'lobby'
@@ -64,6 +67,68 @@ export async function accountUsage({ env = process.env, services, deps = {} }) {
     }
   }
   return { usage, entries: [...limits.values()] }
+}
+
+// How long the write of one project's limits record may take.
+export const SHARE_MS = 15_000
+
+// Runs `argv` in `cwd` with `input` on its standard input. The time limit ends the process.
+const fed = (argv, { cwd, input, timeout }) => new Promise((resolve, reject) => {
+  const child = execFile(argv[0], argv.slice(1), { cwd, env: { PATH: process.env.PATH }, timeout, windowsHide: true }, error => error ? reject(error) : resolve())
+  // A command that ends early closes the pipe. Its exit code tells.
+  child.stdin?.on('error', () => {}).end(input)
+})
+function within(promise, ms) {
+  let timer
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('not in time')), ms) })
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer))
+}
+// The figures of a limits record as a list of { tool, account, percent, resetAt, at, windows }, one per account.
+function figuresOf(store) {
+  const latest = new Map()
+  for (const [key, seen] of Object.entries(store?.usage ?? {})) {
+    const id = key.includes('/') ? key : accountKey(key), [tool, account] = id.split('/')
+    if (!(Date.parse(latest.get(id)?.at) > Date.parse(seen.at))) latest.set(id, { tool, account, ...seen })
+  }
+  return [...latest.values()]
+}
+
+// Writes usage figures the server read into the limits record of the projects it hosts, where their routing reads
+// them (ARCH-16). `figures`: [{ tool, account, percent, resetAt, at, windows }], by default what the server's own
+// record holds. `projects`: [{ name, root }], by default every hosted one. No tool is asked for it.
+// With the two users `gusta accounts record` of the copy the rooms run writes as the project user (ARCH-18).
+// It never throws: a project whose write fails or is late keeps its record and is named in one warning.
+// Answers the names of the projects it wrote. deps: shareUsage(project, figures) replaces the write, shareMs the
+// time limit, projectAccess, asProjectUser and feed (the process with standard input) their defaults.
+export async function shareAccountUsage({ env = process.env, services, deps = {} }, figures = null, projects = null) {
+  const { readLimits: read = readLimits, shareMs = SHARE_MS, projectAccess: access = projectAccess, asProjectUser: command = asProjectUser, feed = fed } = deps
+  const written = []
+  try {
+    const list = figures ?? figuresOf(await read(lobbyDirectory(env)))
+    if (!list.length) return written
+    const hosted = projects ?? await services?.projects?.list() ?? []
+    if (!hosted.length) return written
+    let write = deps.shareUsage
+    if (!write) {
+      const users = await access({ env })
+      const input = JSON.stringify({ figures: list })
+      write = users
+        ? async ({ root }) => {
+          const argv = await command([path.join(users.copy, 'bin/node'), path.join(users.copy, 'gusta/bin/gusta.mjs'), 'accounts', 'record'])
+          if (!argv) throw new Error('no project user')
+          return feed(argv, { cwd: root, input, timeout: shareMs })
+        }
+        : ({ root }) => shareUsage({ cwd: root }, list)
+    }
+    // One after another: each is a process or a read and a write of a file.
+    for (const project of hosted) {
+      try {
+        await within(Promise.resolve().then(() => write(project, list)), shareMs)
+        written.push(project.name)
+      } catch { process.emitWarning(`The usage figures were not written into the limits record of the project ${project.name}.`) }
+    }
+  } catch (error) { process.emitWarning(`The usage figures were not written into the projects' limits records: ${error?.name ?? 'Error'} ${error?.code ?? ''}`) }
+  return written
 }
 
 export function create({ env, root, journal, services, clock = Date.now, deps = {} }) {

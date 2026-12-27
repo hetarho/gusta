@@ -5,7 +5,7 @@ import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { CONTRACT, SIGN_IN_SIDES } from './hyper-contract.mjs'
 import { projectLauncher } from './hyper-launch.mjs'
-import { accountUsage, lobbyDirectory } from './hyper-lobby.mjs'
+import { accountUsage, lobbyDirectory, shareAccountUsage } from './hyper-lobby.mjs'
 import { TOOLS_HOLD } from './hyper-owner-view.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { accountKey, markReadDay, recordUsage, usageStatement } from './provider-limits.mjs'
@@ -52,6 +52,10 @@ export function create(context) {
   const record = deps.recordUsage ?? recordUsage
   // A figure the list does not need to answer: the lobby routes by it.
   const keep = seen => record(lobbyDirectory(env), seen).catch(error => process.emitWarning(`A usage figure was not recorded: ${error.message}`))
+  // The figures just read, or with null those the server holds, reach every project's record (ARCH-16). One write at
+  // a time: each is a read and a write of the same files. It never rejects.
+  let sharing = Promise.resolve()
+  const share = (figures = null) => sharing = sharing.then(() => shareAccountUsage(context, figures))
   const relayOf = deps.startSignIn ?? startSignIn
   // Sign-in relays by id. An ended one keeps its state and position, never a line.
   const sessions = new Map()
@@ -119,6 +123,8 @@ export function create(context) {
       record: seen => { fresh.set(accountKey(seen.tool, seen.account), seen); return keep(seen) },
       ...(deps.usageRead?.asks && { asks: deps.usageRead.asks }), ...(deps.usageRead?.sessions && { sessions: deps.usageRead.sessions }) } })
     const failed = new Set(read.filter(({ state }) => state === 'failed').map(({ tool, label }) => accountKey(tool, label)))
+    // Awaited: the new figure is in each project's record when the refresh answers.
+    if (fresh.size) await share([...fresh.values()])
     return rowsOf(found.tools, limits, ({ tool, label }) => { const key = accountKey(tool, label); return { seen: fresh.get(key), failed: failed.has(key) } })
   })().finally(() => { reading = null })
   return {
@@ -220,11 +226,15 @@ export function create(context) {
       })
       // One at a time: each is a read and a write of the same file.
       for (const seen of read) await keep(seen)
+      // The answer does not wait for the projects.
+      if (read.length) share(read)
       return rows
     },
     // The owner's refresh: one read of every account, which a second request joins while it runs. The rows of the
     // list, where an account whose read failed has `usageReadFailed: true` beside its earlier figure.
     refresh: () => readAll(),
+    // What the server holds, for the records of the projects: at its start, whether or not the day is marked.
+    shareHeld: () => share(),
     // The server's daily read: at start when the stored day is not today, then when the local day changes.
     // Returns what the start decided, for a caller that waits for it.
     readDaily() {

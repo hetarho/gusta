@@ -476,6 +476,8 @@ export async function createHyperServer({ env = process.env, root, settings, ins
     // The server starts the daily read of every account's usage (ARCH-16) and never waits for it. `gusta hyper serve`
     // asks for it: a server that a test creates asks no tool of the machine.
     if (deps.dailyUsageRead) Promise.resolve().then(() => accounts?.readDaily?.()).catch(told('The daily usage read did not start'))
+    // Beside it, whatever the day: the projects' records get the figures the server already holds.
+    if (deps.dailyUsageRead) Promise.resolve().then(() => accounts?.shareHeld?.()).catch(told('The usage figures did not reach the projects'))
     // They start turns, which a move that still can go back would cut (HYPER-20).
     Promise.resolve(owner?.moveOver?.()).then(() => closing || Promise.all([rooms?.deliverKept?.(), lobby?.deliverKept?.()]))
       .catch(told('What waited over the restart is not delivered yet'))

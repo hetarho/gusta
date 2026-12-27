@@ -6,7 +6,9 @@ import { mkdtemp, mkdir, readFile, readdir, realpath, rm, writeFile, symlink } f
 import os from 'node:os'
 import path from 'node:path'
 import { installSkills } from '../src/installer.mjs'
+import { lobbyDirectory } from '../src/hyper-lobby.mjs'
 import { create, routes, projectsCLI } from '../src/hyper-projects.mjs'
+import { limitsRuntime, readLimits, recordUsage } from '../src/provider-limits.mjs'
 import { projectAccess, run } from '../src/hyper-users.mjs'
 import { worktreeHome } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
@@ -96,6 +98,32 @@ test('projects clone, reject failures, add existing repositories and preserve da
   assert.equal(request[1].id, project.id)
   await projectsCLI('add', ['host:owner/repo.git'], { callLocal: async (...args) => { request = args } })
   assert.equal(request[1].source.url, 'host:owner/repo.git')
+})
+
+test('an added project receives the figures the server holds, and a failed write leaves it added', async t => {
+  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'hyper-projects-usage-')))
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = path.join(temp, 'config')
+  t.after(async () => { if (previous === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = previous; await rm(temp, { recursive: true, force: true }) })
+  const root = path.join(temp, 'root'), env = { XDG_STATE_HOME: path.join(temp, 'state') }
+  await mkdir(root)
+  const held = { tool: 'claude', account: 'default', percent: 40, resetAt: null, at: new Date().toISOString() }
+  await recordUsage(lobbyDirectory(env), held)
+  const context = (deps = {}) => ({ root, env, settings: { orchestrator: 'codex' }, deps: { projectAccess: async () => null, ...deps }, journal: { append() {} }, services: {} })
+  execFileSync('git', ['init', '--quiet', path.join(root, 'fresh')])
+  const fresh = await create(context()).add({ name: 'fresh' })
+  assert.deepEqual((await readLimits(await limitsRuntime(fresh.root))).usage['claude/default'], { percent: 40, resetAt: null, at: held.at })
+  // The hook gets the project, and its failure never undoes the adding.
+  const warnings = [], warned = warning => warnings.push(warning.message), asked = []
+  process.on('warning', warned)
+  t.after(() => process.off('warning', warned))
+  execFileSync('git', ['init', '--quiet', path.join(root, 'closed')])
+  const service = create(context({ shareUsage: async project => { asked.push(project); throw new Error(`EACCES ${project.root}`) } }))
+  const closed = await service.add({ name: 'closed' })
+  assert.deepEqual(asked, [{ id: closed.id, name: 'closed', root: closed.root }])
+  assert.deepEqual((await service.list()).map(({ name }) => name).sort(), ['closed', 'fresh'])
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(warnings, ['The usage figures were not written into the limits record of the project closed.'])
 })
 
 test('a removal calls the cleanup of the hosted product while the project is listed, and tells what it left', async t => {

@@ -121,11 +121,12 @@ test('handlers get decoded input, and their refusals and failures answer as the 
 
 test('the server starts the accounts\' daily usage read where its caller asks for it, and does not wait for it', async t => {
   const started = []
-  const accounts = name => ({ create: () => ({ readDaily: () => { started.push(name); return new Promise(() => {}) } }) })
+  const accounts = name => ({ create: () => ({ readDaily: () => { started.push(name); return new Promise(() => {}) }, shareHeld: () => { started.push(`${name} shares`); return new Promise(() => {}) } }) })
   await start(t, { services: { accounts: accounts('asked') }, deps: { dailyUsageRead: true } })
   await start(t, { services: { accounts: accounts('silent') } })
   await new Promise(resolve => setImmediate(resolve))
-  assert.deepEqual(started, ['asked'])
+  // Beside it the projects' records get the figures the server holds, whatever the read decides.
+  assert.deepEqual(started, ['asked', 'asked shares'])
 })
 
 test('a service is created with the prod instance', async t => {

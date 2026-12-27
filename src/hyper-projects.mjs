@@ -10,6 +10,7 @@ import { callLocal } from './hyper-cli.mjs'
 import { projectId } from './hyper-contract.mjs'
 import { HYPER_USERS, projectAccess } from './hyper-users.mjs'
 import { changeKit, installRefusal, oneLine } from './hyper-kit.mjs'
+import { shareAccountUsage } from './hyper-lobby.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { registerProject, registeredProjects, removeProject } from './project-registry.mjs'
 
@@ -27,6 +28,7 @@ export function create(context) {
   const baseEnv = { ...process.env, ...context.env }
   // `users`: what projectAccess returned. With the two users a project is the project user's, and so is all Git in it (ARCH-18).
   const access = () => (context.deps?.projectAccess ?? projectAccess)({ env: context.env })
+  const shareUsage = context.deps?.shareUsage ?? (project => shareAccountUsage(context, null, [project]))
   async function asProject(users, argv, options) {
     const result = await users.as(argv, options)
     if (result.code !== 0) throw Object.assign(new Error(`${argv[0]} failed (${result.code})`), { stderr: result.stderr })
@@ -140,7 +142,10 @@ export function create(context) {
     // After the registration: Git then names the project's own folder, and a failure here discards nothing.
     const notInstalled = await install(users, target, provider)
     context.journal.append('lobby', 'rooms')
-    return { id: projectId(target), name, root: target, ...notInstalled && { notInstalled } }
+    const project = { id: projectId(target), name, root: target }
+    // Its routing counts the accounts by the figures the server holds (ARCH-16). A failure leaves the project added.
+    await Promise.resolve().then(() => shareUsage(project)).catch(() => process.emitWarning(`The usage figures were not written into the limits record of the project ${name}.`))
+    return { ...project, ...notInstalled && { notInstalled } }
   }
   // Answers nothing, or with what the hosted product left on the server (`left`).
   async function remove(id) {

@@ -46,14 +46,14 @@ test('accounts endpoint projects the public fields and leaves missing usage unkn
 })
 
 // The view over a real journal, with every tool answer replaced.
-async function usageView(t, { rows, usage = {}, report = async () => null, ...deps }) {
+async function usageView(t, { rows, usage = {}, report = async () => null, projects = [{ root: '/project' }], ...deps }) {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-account-usage-'))
   t.after(() => rm(temporary, { recursive: true, force: true }))
   const world = { now: Date.UTC(2026, 0, 1), asked: [], recorded: [] }
   const clock = () => world.now
   world.journal = createJournal({ dir: path.join(temporary, 'events'), clock })
-  const service = create({ env: {}, root: temporary, clock, journal: world.journal, services: { projects: { list: async () => [{ root: '/project' }] } }, deps: {
-    accountIdentity: async () => null, limitsRuntime: async () => '/runtime',
+  const service = create({ env: {}, root: temporary, clock, journal: world.journal, services: { projects: { list: async () => projects } }, deps: {
+    accountIdentity: async () => null, limitsRuntime: async () => '/runtime', shareUsage: async () => {},
     readLimits: async directory => ({ usage: directory === '/runtime' ? usage : {} }),
     agentCatalog: async () => ({ tools: [{ tool: 'claude', accounts: rows }] }),
     accountUsageReport: async (tool, label) => { world.asked.push(label); return report(label) },
@@ -245,6 +245,44 @@ test('the server reads once per local day: at start when the stored day is not t
   next.now += DAY
   assert.equal(await next.tick(), true)
   assert.deepEqual(next.asked, ['default'])
+})
+
+test('the figures of the daily read, of a refresh and of the opened view reach the record of every project', async t => {
+  const shared = [], rows = [{ label: 'default', loggedIn: true }, { label: 'backup', loggedIn: true }]
+  const projects = [{ name: 'one', root: '/one' }, { name: 'two', root: '/two' }]
+  let percent = 40, stored = null, broken = null
+  const world = await usageView(t, { rows, projects, agentCatalog: async () => ({ tools: [{ tool: 'claude', installed: true, accounts: rows }] }),
+    report: async label => { if (label === 'backup') throw new Error('timeout'); return { percent, resetAt: null } },
+    shareUsage: async ({ name }, figures) => { if (name === broken) throw new Error('/one is closed'); shared.push([name, figures]) },
+    usageRead: { timers: { set: () => ({}), clear() {} }, mark: async (directory, day) => stored === day ? false : Boolean(stored = day) } })
+  const both = figure => projects.map(({ name }) => [name, [figure]])
+  const figure = () => ({ tool: 'claude', account: 'default', percent, resetAt: null, at: new Date(world.now).toISOString() })
+  // The read is over when its figures are in the records.
+  assert.equal(await world.service.readDaily(), true)
+  assert.deepEqual(shared.splice(0), both(figure()))
+  percent = 55
+  await world.service.refresh()
+  assert.deepEqual(shared.splice(0), both(figure()))
+  // The list answers without waiting for the projects.
+  percent = 70
+  await world.service.list()
+  await world.service.shareHeld()
+  assert.deepEqual(shared.splice(0, 2), both(figure()))
+  // A project that cannot be written: the read answers its rows, the other project is written and one warning names it.
+  const warnings = []
+  const warned = warning => warnings.push(warning.message)
+  process.on('warning', warned)
+  t.after(() => process.off('warning', warned))
+  broken = 'one'
+  shared.length = 0
+  percent = 80
+  const answer = await world.service.refresh()
+  assert.deepEqual(answer.map(({ label, usage }) => [label, usage]), [['default', 80], ['backup', null]])
+  assert.deepEqual(shared, [['two', [figure()]]])
+  await settle()
+  assert.deepEqual(warnings, ['The usage figures were not written into the limits record of the project one.'])
+  // The failed read of `backup` was asked once per read, and nothing else asked a tool.
+  assert.deepEqual(world.asked, ['default', 'backup', 'default', 'backup', 'default', 'backup', 'default', 'backup'])
 })
 
 test('an account switch crosses the local route and emits only labels with project identity', async () => {

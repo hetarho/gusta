@@ -10,7 +10,7 @@ import { buildCatalog } from '../src/agent-catalog.mjs'
 import { openConversation } from '../src/conversations.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
 import { CONTRACT, hyperStateDir } from '../src/hyper-contract.mjs'
-import { limitsFile, readLimits, recordLimit, recordUsage } from '../src/provider-limits.mjs'
+import { limitsFile, limitsRuntime, readLimits, recordLimit, recordUsage, routingPace } from '../src/provider-limits.mjs'
 import { readSetup } from '../src/chat-setup.mjs'
 import { globalSettingsFile, readSettings } from '../src/settings.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
@@ -18,7 +18,7 @@ import { waitingFrame } from '../src/editor-chat.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
 import { heldFile, leaveAsCut, waitingFile } from '../src/hyper-waiting.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
-import { create as createLobby, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
+import { create as createLobby, lobbyDirectory, lobbyProvider, routes, shareAccountUsage } from '../src/hyper-lobby.mjs'
 import { claudeLine, fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
 import { runningPlan } from './helpers/running-plan.mjs'
@@ -1652,4 +1652,63 @@ test('the real engine starts an approved proposal that waited for the agent tool
   await service.deliverKept()
   await delay(50)
   assert.equal(of('start').length, 3)
+})
+
+function warningsOf(t) {
+  const warnings = []
+  const warned = warning => warnings.push(warning.message)
+  process.on('warning', warned)
+  t.after(() => process.off('warning', warned))
+  return warnings
+}
+
+test('a figure that only the server\'s record held gives the account a pace in the project\'s routing', async t => {
+  const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-share-usage-')))
+  t.after(() => rm(temporary, { recursive: true, force: true }))
+  const env = { XDG_STATE_HOME: path.join(temporary, 'state') }, root = path.join(temporary, 'sample'), now = Date.now()
+  await mkdir(root)
+  const { execFileSync } = await import('node:child_process')
+  execFileSync('git', ['init', '--quiet', root])
+  const runtime = await limitsRuntime(root), resetAt = new Date(now + 3 * 86400000).toISOString()
+  const held = { tool: 'codex', account: 'backup', percent: 30, resetAt, at: new Date(now).toISOString(), windows: [{ percent: 30, resetAt, spanMs: 7 * 86400000 }] }
+  await recordUsage(lobbyDirectory(env), held)
+  // What a session of the project reported later than the server read stands.
+  const later = { tool: 'claude', account: 'default', percent: 60, resetAt: null, at: new Date(now + 1000).toISOString() }
+  await recordUsage(runtime, later)
+  await recordUsage(lobbyDirectory(env), { ...later, percent: 10, at: new Date(now - 1000).toISOString() })
+  assert.equal(routingPace(await readLimits(runtime), ['claude', 'codex'], now)['codex/backup'], undefined)
+  const context = { env, services: { projects: { list: async () => [{ name: 'sample', root }] } }, deps: { projectAccess: async () => null } }
+  assert.deepEqual(await shareAccountUsage(context), ['sample'])
+  const store = await readLimits(runtime)
+  assert.ok(routingPace(store, ['claude', 'codex'], now)['codex/backup'] > 0)
+  assert.equal(store.usage['claude/default'].percent, 60)
+})
+
+test('a project whose write fails or is late keeps its record, the others are written and one warning names it', async t => {
+  const warnings = warningsOf(t), written = []
+  const projects = ['closed', 'slow', 'open'].map(name => ({ name, root: `/srv/secret/${name}` }))
+  const figures = [{ tool: 'claude', account: 'default', percent: 40, resetAt: null, at: new Date().toISOString() }]
+  const context = { env: {}, services: { projects: { list: async () => projects } }, deps: { shareMs: 20,
+    readLimits: async () => { throw new Error('the server\'s record is not read for figures that are given') },
+    shareUsage: ({ name, root }, given) => name === 'closed' ? Promise.reject(new Error(`EACCES ${root}`)) : name === 'slow' ? new Promise(() => {}) : written.push([name, given]) } }
+  assert.deepEqual(await shareAccountUsage(context, figures), ['open'])
+  assert.deepEqual(written, [['open', figures]])
+  await delay(10)
+  assert.deepEqual(warnings, ['closed', 'slow'].map(name => `The usage figures were not written into the limits record of the project ${name}.`))
+  // Without a figure nothing is written, and one named project is written alone.
+  assert.deepEqual(await shareAccountUsage(context, []), [])
+  assert.deepEqual(await shareAccountUsage(context, figures, [projects[2]]), ['open'])
+  assert.equal(written.length, 2)
+})
+
+test('with the two users the record is written by the project user through the copy the rooms run', async t => {
+  const fed = [], figures = [{ tool: 'claude', account: 'default', percent: 40, resetAt: null, at: new Date().toISOString() }]
+  const projects = [{ name: 'one', root: '/srv/one' }, { name: 'two', root: '/srv/two' }]
+  const context = { env: {}, services: { projects: { list: async () => projects } }, deps: {
+    projectAccess: async () => ({ copy: '/opt/copy' }), asProjectUser: async argv => ['sudo', '-n', '-u', 'work', '--', ...argv],
+    feed: async (argv, options) => { fed.push([argv, options.cwd, JSON.parse(options.input), options.timeout > 0]) } } }
+  assert.deepEqual(await shareAccountUsage(context, figures), ['one', 'two'])
+  const argv = ['sudo', '-n', '-u', 'work', '--', '/opt/copy/bin/node', '/opt/copy/gusta/bin/gusta.mjs', 'accounts', 'record']
+  // One command per project and nothing else: no tool is asked.
+  assert.deepEqual(fed, projects.map(({ root }) => [argv, root, { figures }, true]))
 })
