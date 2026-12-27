@@ -1529,10 +1529,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-sktopic-bb91650c",
-      "head": "262f8d09b9fd6cd47565462eba70a5a04fad446b",
+      "head": "a076b5adb8837300690cb246b9028c3e8f2a7ec5",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-27T21:59:02.027Z",
+      "status": "working",
+      "at": "2026-12-27T22:06:26.302Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
@@ -1573,7 +1573,7 @@
       "pid": 2051565
     },
     "phase": "failed",
-    "signal": "2026-12-27T22:05:46.403Z",
+    "signal": "2026-12-27T22:06:26.302Z",
     "cohort": [
       {
         "id": "71032e514f7b88aac2ae724c",
