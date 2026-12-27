@@ -198,6 +198,7 @@ test('a drop of the choice this device kept leaves the different choice another 
   await writeFile(path.join(a, DOC), ideation({ stage: 2, views: '- [x] cards: card grid ← too playful' }))
   const dropped = await save(a)
   assert.deepEqual(dropped.settled.selected, ['table.html'], JSON.stringify(dropped))
+  assert.match(renderSketch('save', dropped), /^스케치 tag-filter: 다른 기기에서 고른 최신 선택이 유지됐습니다\(table\.html\)/)
   const stored = await choice(remote)
   assert.deepEqual([stored.selected, Boolean(stored.discarded)], [['table.html'], false])
 })
@@ -222,9 +223,11 @@ test('a drop of the choice this device kept leaves the choice another device mad
   const theirs = await choice(remote)
   await writeFile(path.join(a, DOC), ideation({ stage: 2, views: '- [x] cards: card grid ← too playful' }))
   const dropped = await save(a)
-  assert.deepEqual(dropped.settled.selected, ['cards.html'], JSON.stringify(dropped))
+  assert.deepEqual(dropped.settled, { selected: ['cards.html'], recorded: true, shared: true, kept: true }, JSON.stringify(dropped))
   assert.deepEqual(await choice(remote), theirs)
-  assert.match(renderSketch('save', dropped), /cards\.html/)
+  const line = renderSketch('save', dropped)
+  assert.match(line, /^스케치 tag-filter: 다른 기기에서 고른 최신 선택이 유지됐습니다\(cards\.html\)/)
+  assert.doesNotMatch(line, /선택으로 기록했습니다/)
 })
 
 test('a kept wireframe the remote does not take is still recorded where the save runs', async (t) => {

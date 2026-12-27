@@ -284,7 +284,8 @@ export function renderSketch(step, result) {
     + (result.preview ? `  미리보기 주소: ${result.preview}\n` : result.previewError ? `  미리보기 주소를 열지 못했습니다: ${result.previewError}\n` : '')
     + (result.restored ? `  spec/ideation/${result.slug}/에 저장된 와이어프레임을 받았습니다: ${[...result.restored, ...result.removed.map((file) => `-${file}`)].join(', ')}\n` : '')
     + (result.conflicts ? `  여기서 고친 초안은 그대로 뒀습니다(저장된 것과 다름): ${result.conflicts.join(', ')}\n` : '')
-  const settled = result.settled?.recorded ? `스케치 ${result.slug}: ${result.settled.selected.length ? `고른 와이어프레임을 선택으로 기록했습니다(${result.settled.selected.join(', ')})` : '버린 것으로 기록했습니다'}${result.settled.shared ? '' : ' — 이 기기에만'}.\n` : ''
+  const settled = result.settled?.kept ? `스케치 ${result.slug}: 다른 기기에서 고른 최신 선택이 유지됐습니다(${result.settled.selected.join(', ')}) — 여기서 버린 것은 선택으로 기록하지 않았습니다.\n`
+    : result.settled?.recorded ? `스케치 ${result.slug}: ${result.settled.selected.length ? `고른 와이어프레임을 선택으로 기록했습니다(${result.settled.selected.join(', ')})` : '버린 것으로 기록했습니다'}${result.settled.shared ? '' : ' — 이 기기에만'}.\n` : ''
   if (step === 'save') return settled + (result.remote ? `스케치 ${result.slug} 저장: ${result.remote}${result.backup ? '(기획 사본)' : ''}에 올렸습니다${result.commit ? ` (${result.commit.slice(0, 12)})` : ''}.\n`
     : ['plan-disabled', 'no-remote', 'plan-branch-not-on-remote'].includes(result.reason) ? `스케치 ${result.slug} 저장: 이 기기에만 저장했습니다(${result.reason}).\n`
       : `스케치 ${result.slug} 저장: 원격에 올리지 못했습니다(${result.plan.error ?? result.reason}) — 다른 기기에서 이어 갈 수 없다고 보고하세요.\n${(result.plan.details ?? []).map((line) => `  ${line}\n`).join('')}${result.plan.nextAction ? `  ${result.plan.nextAction}\n` : ''}`)

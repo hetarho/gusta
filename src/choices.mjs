@@ -185,8 +185,8 @@ async function processChoices(ctx, options) {
 // A drop of a set whose choice already settled it (kept on another device) records nothing: that choice stands.
 // `replaces` is the source of the choice the drop is of (the planning record that kept it, before it kept none): the
 // drop is recorded over that very choice, never over one made since on another device, be it of the same pages.
-// → { selected, shared, source }: the choice that stands and the source it names. null when the catalog has no such
-// set or it lacks an option named.
+// → { selected, shared, source }: the choice that stands and the source it names, with `kept: true` when it is a choice
+// that stood already and nothing was recorded. null when the catalog has no such set or it lacks an option named.
 export async function settleChoice({ targetRoot, kind, slug, selected = [], why, replaces = null }) {
   const ctx = await context(targetRoot)
   if (!ctx) return null
@@ -197,7 +197,7 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why,
     const { data, source } = entry
     // A stored choice decides only at the source the catalog reads now, so that source is the one it names.
     const own = Boolean(replaces) && replaces === source
-    if (!selected.length && !own && entry.decided && data.archived && data.selected.length) return { selected: data.selected, shared: data.shared, source }
+    if (!selected.length && !own && entry.decided && data.archived && data.selected.length) return { selected: data.selected, shared: data.shared, source, kept: true }
     const shared = await save(ctx, entry, selected, true, !selected.length, { hold: true })
     if (selected.length) {
       const { galleryChoice } = await import('./taste.mjs')

@@ -47,7 +47,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T629 | Fix review findings of T628 | ARCH | - | todo |
+| T629 | Fix review findings of T628 | ARCH | - | doing@261227.sktopic |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

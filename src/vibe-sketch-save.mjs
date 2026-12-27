@@ -127,7 +127,8 @@ function withIdeationRow(state, slug, st) {
 // A save that ends the sketch stage settles the sketch (ARCH-38): the pages its record keeps are recorded as the
 // choice of sketch:<slug>, none kept as dropped — also over the choice an earlier save of this record made. `settled`
 // is then { selected, recorded, shared }: the choice that stands, `recorded` false when no choice was written (no
-// wireframe was ever saved, or the write failed: the record itself still settles it).
+// wireframe was ever saved, or the write failed: the record itself still settles it). `kept: true` marks a drop that left
+// the choice another device made since standing.
 export async function sketchSave(input = {}) {
   const options = { settle: settleChoice, ...input }
   const slug = options.slug
@@ -173,7 +174,7 @@ export async function sketchSave(input = {}) {
     })
   // A keep is recorded on the record as saved, after it went up, so the choice names what every device reads.
   if (ends && pages.length) choice = await settle(pages)
-  const settled = ends ? { selected: choice?.selected ?? pages, recorded: Boolean(choice), shared: Boolean(choice?.shared) } : null
+  const settled = ends ? { selected: choice?.selected ?? pages, recorded: Boolean(choice), shared: Boolean(choice?.shared), ...(choice?.kept ? { kept: true } : {}) } : null
   return { schemaVersion: 1, ok: plan.ok !== false, slug, stage, commit, changed: Boolean(commit), wireframes: saved, settled, plan, ...await published(session, plan, [doc, folder]) }
 }
 
