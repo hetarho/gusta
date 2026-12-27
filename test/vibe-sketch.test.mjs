@@ -9,7 +9,7 @@ import path from 'node:path'
 import { execute, git } from './helpers/vibe-fixture.mjs'
 import { projectId } from '../src/hyper-contract.mjs'
 import { fakeHyper } from './helpers/fake-hyper.mjs'
-import { renderSketch, sketchServe, sketchStop, sketchStatus, sketchServeMain } from '../src/vibe-sketch.mjs'
+import { readSketchOptions, renderSketch, SKETCH_OPTIONS, SKETCH_STEPS, sketchOptionErrors, sketchServe, sketchStop, sketchStatus, sketchServeMain } from '../src/vibe-sketch.mjs'
 import { processAlive } from '../src/loop-control.mjs'
 import { SkillPackageError } from '../src/errors.mjs'
 
@@ -257,4 +257,40 @@ test('vibe sketch on the command line: JSON with --json, one line without, liste
   assert.match((await run('status')).stdout, /없습니다/)
   const help = (await execute(process.execPath, [cli, 'vibe', '--help'], { encoding: 'utf8' })).stdout
   for (const usage of ['vibe sketch serve <slug> [--port 0] [--ttl-ms 28800000] [--json]', 'vibe sketch stop <slug> | --all [--json]', 'vibe sketch status [--json]']) assert.ok(help.includes(usage), usage)
+})
+
+test('a sketch description is a list of options named by their wireframe, and each thing wrong is said', () => {
+  const full = { name: 'cards', title: 'Cards', approach: 'One card for each room', strengths: ['Reads at a glance'], weaknesses: [], recommended: true }
+  for (const good of [[], [{ name: 'a' }], [full, { name: 'flows/list', recommended: false }]]) assert.deepEqual(sketchOptionErrors(good), [], JSON.stringify(good))
+  const long = 'x'.repeat(SKETCH_OPTIONS.maxChars + 1)
+  for (const [bad, words] of [
+    [{ options: [] }, /not a list/], [['cards'], /option 1 is not an object/], [[{ title: 'Cards' }], /option 1: name/], [[{ name: 'cards.html' }], /without \.html/],
+    [[{ name: '../cards' }], /option 1: name/], [[{ name: 'a' }, { name: 'a' }], /option 2: name a is used twice/], [[{ name: 'a', note: 'x' }], /unknown field: note/],
+    [[{ name: 'a', title: '' }], /title is one line/], [[{ name: 'a', approach: long }], /approach is one line/], [[{ name: 'a', strengths: 'fast' }], /strengths is a list/],
+    [[{ name: 'a', weaknesses: [1] }], /weaknesses is a list/], [[{ name: 'a', recommended: 'yes' }], /recommended is true or false/],
+    [[{ name: 'a', recommended: true }, { name: 'b', recommended: true }], /more than one option is recommended/],
+    [Array.from({ length: SKETCH_OPTIONS.maxOptions + 1 }, (_, index) => ({ name: `n${index}` })), /more than 12 options/],
+  ]) assert.match(sketchOptionErrors(bad).join('\n'), words, JSON.stringify(bad).slice(0, 80))
+})
+
+test('serve and save refuse a description file that is not the form with what is wrong, and start or save nothing', async (t) => {
+  const { root } = await repo(t)
+  const dir = path.join(root, '.tmp', 'sketch', 'home'), file = path.join(dir, 'options.json')
+  assert.equal(await readSketchOptions(dir), null)
+  await mkdir(dir, { recursive: true })
+  const started = [], saved = []
+  // A pid above any pid_max: the cleanup hook can never signal a real process. An empty env: no orchestrator is told.
+  const start = async () => { started.push(1); return { pid: 2 ** 30 + 1, port: 5999 } }
+  const steps = () => [sketchServe({ targetRoot: root, slug: 'home', env: {} }, { start }), SKETCH_STEPS.save({ targetRoot: root, slug: 'home' }, { save: async (options) => saved.push(options.slug) })]
+  for (const [text, message, detail] of [['{', /JSON이 아닙니다/, undefined], ['[{"name":"cards.html","note":1}]', /형식에 맞지 않습니다/, /unknown field: note/]]) {
+    await writeFile(file, text)
+    for (const step of steps()) {
+      await assert.rejects(step, (error) => error instanceof SkillPackageError && message.test(error.message) && error.message.includes(file) && (!detail || detail.test(error.details.join('\n'))))
+    }
+  }
+  assert.deepEqual([started, saved, (await sketchStatus({ targetRoot: root })).sketches], [[], [], []])
+  await writeFile(file, JSON.stringify([{ name: 'cards', approach: 'One card for each room', recommended: true, strengths: ['Reads at a glance'] }]))
+  assert.deepEqual(await readSketchOptions(dir), [{ name: 'cards', approach: 'One card for each room', strengths: ['Reads at a glance'], recommended: true }])
+  await Promise.all(steps())
+  assert.deepEqual([started, saved], [[1], ['home']])
 })

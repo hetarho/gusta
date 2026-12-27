@@ -29,6 +29,7 @@ const ROUTES = {
   roomConversations: { ...quiet, answer: list => conversationList(list) },
   roomConversation: { ...quiet, answer: page => conversationPage(page) },
   roomProgress: { ...quiet, answer: (progress, grant, readable) => roomProgress(progress, readable) },
+  roomExhibits: { ...quiet, answer: exhibits => roomExhibits(exhibits) },
   roomReports: { ...quiet, answer: page => ({ reports: page.reports.map(row => pick(row, ['name', 'title', 'at', 'summary'])), next: page.next }) },
   lobbyConversations: { ...quiet, lobby: true, answer: list => openOnly(conversationList(list)) },
   lobbyConversation: { ...quiet, lobby: true, answer: page => page.conversation.open ? conversationPage(page) : null },
@@ -105,6 +106,16 @@ const rightsRequest = value => pick(value, ['id', 'project', 'kind', 'reason', '
 // Without the build and serve commands, which only a trusted device reads.
 const liveRequest = value => pick(value, ['id', 'project', 'conversation', 'commit', 'subject', 'ahead', 'at', 'state', 'reason'])
 const conversation = value => pick(value, ['id', 'title', 'state', 'status', 'open', 'at', 'result', 'removed'])
+// Only the named fields of a topic and of an option.
+function roomExhibits(value) {
+  const view = ({ waiting, past }) => ({
+    waiting: waiting.map(topic => ({ ...pick(topic, ['slug', 'title', 'day', 'conversation']),
+      options: topic.options.map(option => pick(option, ['name', 'address', 'title', 'approach', 'strengths', 'weaknesses', 'recommended'])) })),
+    past: past.map(topic => pick(topic, ['slug', 'title', 'day', 'chosen', 'dropped', 'showcase'])),
+  })
+  return { sketch: view(value.sketch), showcase: view(value.showcase) }
+}
+
 function roomProgress(value, readable = new Set()) {
   const waiting = value.waiting
   const questions = waiting.questions.filter(row => readable.has(row.conversation))

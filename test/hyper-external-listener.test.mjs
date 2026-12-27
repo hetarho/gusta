@@ -33,9 +33,9 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
   const env = { XDG_STATE_HOME: dir }
   const time = { now: Date.now() }, calls = [], logs = [], made = []
   const note = (name, answer) => (...args) => { calls.push([name, ...args]); return answer?.(...args) }
-  const { rooms: list, roomFrame, newRoomConversation, report, notices, previews, rights, lobbyConversations, lobbyConversation, roomConversations, roomConversation, roomProgress, roomReports } = CONTRACT.routes
+  const { rooms: list, roomFrame, newRoomConversation, report, notices, previews, rights, lobbyConversations, lobbyConversation, roomConversations, roomConversation, roomProgress, roomExhibits, roomReports } = CONTRACT.routes
   // Every route of the contract that no stub names answers a secret, so one that is mounted by mistake shows.
-  const named = new Set([list, roomFrame, newRoomConversation, report, notices, previews, rights, roomProgress, roomReports,
+  const named = new Set([list, roomFrame, newRoomConversation, report, notices, previews, rights, roomProgress, roomExhibits, roomReports,
     ...(saved ? [lobbyConversations, lobbyConversation, roomConversations, roomConversation] : [])])
   const store = async place => saved[place] && {
     list: async () => ({ conversations: saved[place].map(id => ({ id, title: `title ${id}`, at: '2026-01-01T00:00:00.000Z', provider: SECRET })), next: null }),
@@ -58,6 +58,10 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
         { ...newRoomConversation, handler: note('control newConversation') },
         { ...report, handler: ({ params }) => ({ name: params.name, text: 'report', root: SECRET }) },
         { ...roomProgress, handler: () => ({ at: 'now', waiting: { count: 2, questions: [{ conversation: uuid(1), title: 'yes', secret: SECRET }, { conversation: uuid(2), title: SECRET }], rights: [], parked: [] }, running: { count: 0, sessions: [] }, tasks: { count: 0, working: [], done: [], left: [] }, landing: { count: 0, running: null, tag: null, holds: [] }, secret: SECRET }) },
+        { ...roomExhibits, handler: () => ({
+          sketch: { waiting: [{ slug: 's', title: 'S', day: '2026-01-01', secret: SECRET, options: [{ name: 'a', address: 'https://s.example/a.html', approach: 'plain', secret: SECRET }] }], past: [] },
+          showcase: { waiting: [], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false, secret: SECRET }] }, secret: SECRET,
+        }) },
         { ...roomReports, handler: ({ query }) => ({ reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result', secret: SECRET }], next: query.get('before'), secret: SECRET }) },
       ],
     },
@@ -264,7 +268,7 @@ test('an active session reaches the allowed routes of its rooms only, with reduc
   assert.deepEqual((await get('/api/rooms/a/rights')).json(), { requests: [{ id: 'r', project: 'a', kind: 'other', reason: 'why', state: 'waiting' }] })
   assert.deepEqual((await get('/api/rooms/a/reports/x%20y.md')).json(), { name: 'x y.md', text: 'report' })
 
-  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'report', 'notices', 'previews', 'rights', 'roomConversations', 'roomConversation', 'roomProgress', 'roomReports', 'theme', 'liveRequests'])
+  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'report', 'notices', 'previews', 'rights', 'roomConversations', 'roomConversation', 'roomProgress', 'roomExhibits', 'roomReports', 'theme', 'liveRequests'])
   for (const [name, { method, path: target }] of Object.entries(CONTRACT.routes)) {
     const inside = target.replace(/:\w+/g, 'a')
     if (!allowed.has(name)) assert.equal((await call(method, inside, { headers })).status, 404, name)
@@ -285,7 +289,12 @@ test('progress and report pages are scoped and progress omits unreadable convers
   const reports = await get('/api/rooms/a/reports?before=cursor')
   assert.deepEqual(reports.json(), { reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result' }], next: 'cursor' })
   const unknown = await get('/api/unknown')
-  for (const target of ['/api/rooms/b/progress', '/api/rooms/b/reports']) {
+  const exhibits = await get('/api/rooms/a/exhibits')
+  assert.deepEqual([exhibits.status, exhibits.json()], [200, {
+    sketch: { waiting: [{ slug: 's', title: 'S', day: '2026-01-01', options: [{ name: 'a', address: 'https://s.example/a.html', approach: 'plain' }] }], past: [] },
+    showcase: { waiting: [], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false }] },
+  }])
+  for (const target of ['/api/rooms/b/progress', '/api/rooms/b/exhibits', '/api/rooms/b/reports']) {
     const denied = await get(target)
     assert.equal(denied.status, unknown.status)
     assert.deepEqual(denied.json(), unknown.json())

@@ -312,6 +312,33 @@ import { fileURLToPath } from 'node:url'
  *
  * A refused read answers 424 with `reason`, one of CONTRACT.progressRefusals.
  *
+ * @typedef {{sketch: ExhibitView, showcase: ExhibitView}} RoomExhibits the answer of `GET /api/rooms/:id/exhibits` (HYPER-53).
+ *   A refused read answers 424 with `reason`, one of CONTRACT.progressRefusals, and no list. An external session reads it
+ *   for a room in its scope (HYPER-32).
+ * @typedef {{waiting: ExhibitTopic[], past: PastExhibit[]}} ExhibitView both newest first. `waiting`: those without a choice.
+ * @typedef {object} ExhibitTopic
+ * @property {string} slug
+ * @property {string} title
+ * @property {string | null} day YYYY-MM-DD: when it was made, or else when its preview opened
+ * @property {string} [conversation] the conversation that made it. Absent where none is recorded.
+ * @property {ExhibitOption[]} options
+ * @typedef {object} ExhibitOption Everything but `name` and `address` is what the session that made it wrote, and absent
+ *   where it wrote nothing.
+ * @property {string} name a wireframe's file name without `.html`, or a variant's letter
+ * @property {string} [address] its preview address, while it is served
+ * @property {string} [title]
+ * @property {string} [approach] one line
+ * @property {string[]} [strengths]
+ * @property {string[]} [weaknesses]
+ * @property {boolean} [recommended]
+ * @typedef {object} PastExhibit one with a recorded choice or dropped. It has no address.
+ * @property {string} slug
+ * @property {string} title
+ * @property {string | null} day YYYY-MM-DD: when the choice was recorded
+ * @property {string | null} chosen the name of the chosen option. null when it was dropped.
+ * @property {boolean} dropped
+ * @property {boolean} [showcase] of a sketch with a chosen wireframe: whether a showcase of that slug exists
+ *
  * @typedef {object} SettingList the answer of `GET` and `POST` on `/api/rooms/:id/settings` and `/api/settings` (HYPER-44)
  * @property {SettingRow[]} settings every key of the registry
  * @property {string[]} errors what is wrong in the files. Such a key shows the value it falls back to.
@@ -494,6 +521,7 @@ export const SERVICES = {
   accounts: './hyper-accounts-view.mjs',
   rights: './hyper-rights.mjs',
   progress: './hyper-progress.mjs',
+  exhibits: './hyper-exhibits.mjs',
   settings: './hyper-settings.mjs',
   inbox: './hyper-inbox.mjs',
   kit: './hyper-kit.mjs',
