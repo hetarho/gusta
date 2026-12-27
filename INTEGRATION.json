@@ -1321,6 +1321,22 @@
       "at": "2026-12-27T09:54:53.379Z",
       "agentChecks": [],
       "verificationCommands": []
+    },
+    "757b63f5eab3edcc8dc3adff": {
+      "id": "757b63f5eab3edcc8dc3adff",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "cu31af",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-cu31af-ca05a667",
+      "head": "d0e942df68e2d4e0645b25e294f989e3c3bbb362",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-27T10:00:18.023Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
