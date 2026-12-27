@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { promisify } from 'node:util'
 import { COORD_BRANCH, openCoord } from '../src/coord-branch.mjs'
 import { EMPTY_SESSIONS } from '../src/coord-doc.mjs'
 import { CONTRACT } from '../src/hyper-contract.mjs'
-import { create, openProposals, PROGRESS, readProposals, readSessions, routes, runningSessions } from '../src/hyper-progress.mjs'
+import { create, openProposals, PROGRESS, readProposals, readRegistered, readSessions, routes, runningSessions } from '../src/hyper-progress.mjs'
 import { SESSION_ACTIVE_HEADER } from '../src/state-doc.mjs'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 
+const execute = promisify(execFile)
 const AT = '2026-01-01T00:00:00.000Z', NOW = Date.parse(AT)
 const none = { question: null, tool: null, model: null, account: null }
 
@@ -209,6 +212,21 @@ test('the sessions of the coordination record are read without its inbox, the ta
   const sessions = await readSessions(root)
   assert.deepEqual(sessions.map(({ kind, tag, task }) => [kind, tag, task]), [['loop', 'night', 'T001']])
   assert.deepEqual(Object.keys(sessions[0]).sort(), ['account', 'kind', 'model', 'question', 'seenAt', 'startedAt', 'tag', 'task', 'tool'])
+
+  // An inbox line that only STATE holds makes the full view ask the record for its history. The session read never does.
+  await writeFile(path.join(root, 'spec/STATE.md'), `${await readFile(path.join(root, 'spec/STATE.md'), 'utf8')}\n## inbox\n- 260101 parked T001: old\n`)
+  const { inspectWorkspace } = await import('../src/workspace.mjs'), { coordView } = await import('../src/vibe-coord.mjs'), { vibeSession } = await import('../src/vibe-session.mjs')
+  const inspection = await inspectWorkspace({ targetRoot: root })
+  const spied = () => {
+    const commands = []
+    return { commands, coord: { git: async (cwd, args) => { commands.push(args); return (await execute('git', args, { cwd, encoding: 'utf8' })).stdout } } }
+  }
+  const history = ({ commands }) => commands.filter(args => args[0] === 'log' && args.includes('-p')).length
+  const full = spied(), active = spied()
+  await coordView(await vibeSession({ targetRoot: root, inspection }), { fetch: false, injected: full })
+  const rows = await readRegistered(inspection, active)
+  assert.deepEqual([history(full), history(active)], [1, 0])
+  assert.deepEqual(rows.map(({ tag, doing, inbox, unlanded }) => [tag, doing, inbox, unlanded]), [['night', 'T001', undefined, undefined]])
 })
 
 test('a project without Git or without spec/ answers no session and no proposal', async t => {

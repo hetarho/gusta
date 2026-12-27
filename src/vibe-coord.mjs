@@ -12,7 +12,7 @@ import { readInOrder } from './read-in-order.mjs'
 import { readRuntime } from './work-runtime.mjs'
 import { readJSON, atomicJSON } from './loop-control.mjs'
 import { openCoord } from './coord-branch.mjs'
-import { readSessions, applyEvent, claimTask, sweepStale, refreshDue, mergeLegacy, legacySections, isStale, isoMinute, ClaimError, RESERVED_TAGS, STALE_MINUTES } from './coord-doc.mjs'
+import { readSessions, readActive, applyEvent, claimTask, sweepStale, refreshDue, mergeLegacy, legacySections, isStale, isoMinute, ClaimError, RESERVED_TAGS, STALE_MINUTES } from './coord-doc.mjs'
 import { delegatedCheckout } from './work-policy.mjs'
 import { activeRows, taskRow } from './state-doc.mjs'
 import { quoteLine, quoteFields, TASK_ID } from './spec-format.mjs'
@@ -329,6 +329,18 @@ export async function coordView(context, { fetch = true, tag = null, activeFrom 
 // Whether a commit another session stands on is on the remote, as far as this clone knows:
 // true, false ("not pushed yet"), or null when that cannot be told (no remote, no commit named,
 // or a commit this clone lacks with nothing fetched to compare).
+// The session rows alone, for a reader that may see nothing else: no inbox entry, no unlanded task and no history of the
+// branch is read, and nothing is fetched. A row only STATE still holds is marked legacy, as in `coordView`.
+export async function coordActive(context, injected = {}) {
+  let rows = []
+  try {
+    rows = readActive((await (await coordFor(context, injected)).store.read()).text)
+  } catch (error) {
+    if (!(error instanceof SkillPackageError)) throw error
+  }
+  return [...rows, ...readActive(context.state).filter((row) => !rows.some((entry) => entry.tag === row.tag)).map((row) => ({ ...row, legacy: true }))]
+}
+
 export async function commitOnRemote(context, commit, fetched) {
   if (!context.remote || !commit || commit === '-') return null
   const full = (await git(context.root, ['rev-parse', '--verify', '--quiet', `${commit}^{commit}`], [1, 128]))?.trim()

@@ -128,11 +128,11 @@ async function readWorkers(runtime) {
 }
 
 // The sessions the coordination record holds, with their last sign of life. Nothing is fetched.
-async function readRegistered(inspection) {
-  const [{ vibeSession }, { coordView, sessionActivity }] = await Promise.all([import('./vibe-session.mjs'), import('./vibe-coord.mjs')])
+// Only the session rows are read: no inbox entry, no unlanded task and no history of the record (HYPER-54).
+export async function readRegistered(inspection, injected) {
+  const [{ vibeSession }, { coordActive, sessionActivity }] = await Promise.all([import('./vibe-session.mjs'), import('./vibe-coord.mjs')])
   const context = await vibeSession({ targetRoot: inspection.targetRoot, inspection }, { unborn: true })
-  const { doc } = await coordView(context, { fetch: false })
-  return (await sessionActivity(context, { active: doc.active, unlanded: [] }, { fetched: false })).others
+  return (await sessionActivity(context, { active: await coordActive(context, injected), unlanded: [] }, { fetched: false })).others
 }
 
 // The sessions at work, from the project's records. It runs as the project user when there is one.

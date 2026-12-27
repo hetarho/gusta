@@ -57,7 +57,7 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
         { ...roomFrame, handler: ({ params, body }) => service.receive(params.id, body) },
         { ...newRoomConversation, handler: note('control newConversation') },
         { ...report, handler: ({ params }) => ({ name: params.name, text: 'report', root: SECRET }) },
-        { ...roomProgress, handler: ({ params }) => ({ at: 'now', previews: [{ id: 'p', branch: 'feature', url: `https://${params.id}.example`, openedAt: 'now', port: SECRET }], proposals: [{ kind: 'yammy', id: 'yammy:a', title: 'A', secret: SECRET }], running: { count: 1, sessions: [{ kind: 'loop', tag: 'night', secret: SECRET }] }, waiting: { count: 1, parked: [{ id: 'p', text: SECRET }] }, inbox: { decided: 1 }, secret: SECRET }) },
+        { ...roomProgress, handler: async ({ params }) => (await rooms.progress?.(), { at: 'now', previews: [{ id: 'p', branch: 'feature', url: `https://${params.id}.example`, openedAt: 'now', port: SECRET }], proposals: [{ kind: 'yammy', id: 'yammy:a', title: 'A', secret: SECRET }], running: { count: 1, sessions: [{ kind: 'loop', tag: 'night', secret: SECRET }] }, waiting: { count: 1, parked: [{ id: 'p', text: SECRET }] }, inbox: { decided: 1 }, secret: SECRET }) },
         { ...roomExhibits, handler: () => ({
           sketch: { waiting: [{ slug: 's', title: 'S', day: '2026-01-01', secret: SECRET, options: [{ name: 'a', address: 'https://s.example/a.html', approach: 'plain', secret: SECRET }] }], past: [] },
           showcase: { waiting: [], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false, secret: SECRET }] }, secret: SECRET,
@@ -276,6 +276,18 @@ test('an active session reaches the allowed routes of its rooms only, with reduc
   }
   assert.deepEqual(calls, [])
   assert.equal((await call('HEAD', '/api/rooms', { headers })).status, 404)
+})
+
+test('a read answers nothing to a session that ended while the project was read', async t => {
+  let during
+  const { call, external, session, time } = await start(t, { rooms: { progress: () => during?.() } })
+  for (const end of [id => external.end(id), () => { time.now += 31 * MINUTE }]) {
+    const { id, headers } = await session()
+    during = () => end(id)
+    const late = await call('GET', '/api/rooms/a/progress', { headers })
+    assert.equal(late.status, 401)
+    assert.equal(/feature|yammy|night/.test(late.text), false)
+  }
 })
 
 test('progress and report pages are scoped to the rooms of the session and carry named fields only', async t => {

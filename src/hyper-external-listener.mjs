@@ -110,6 +110,8 @@ export function createExternalListener(context, { external, routes, clientDist, 
       // A room's refusal carries the room's state. Nothing else of it is for an external session.
       throw refuse(error.statusCode, error.message, filterAnswer('roomFrame', error.data, grant))
     })
+    // The session can end while a read waits for the project, and nothing is answered to one that ended.
+    if (method === 'GET') grant = requireSession(external, caller)
     const shown = filterAnswer(name, value, grant)
     // The words for an id that does not exist: a closed conversation of the lobby is not told apart from it.
     if (shown === null) throw refuse(404, 'There is no such conversation.')
