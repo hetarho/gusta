@@ -1388,13 +1388,50 @@
       "branch": "gusta-session-start-kittool-17ff1d85",
       "head": "eb20c983b0c5b1708c7cae1917ec4b598e828f8d",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T12:51:59.832Z",
+      "status": "paused",
+      "at": "2026-12-27T12:52:01.569Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "d930d204-8f13-4e22-8b42-c02baf8f10b8",
+    "owner": "kittool",
+    "ownerId": "edba433cd52a4224fe7f3aab",
+    "via": "merge",
+    "land": "develop",
+    "base": "3e08a3add5d25854a913eadab58d4ff6ed4e9ea6",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "eb20c983b0c5b1708c7cae1917ec4b598e828f8d"
+    },
+    "at": "2026-12-27T12:52:01.569Z",
+    "deadline": "2026-12-27T20:26:12.508Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 2133736
+    },
+    "phase": "preparing",
+    "signal": "2026-12-27T12:52:01.569Z",
+    "cohort": [
+      {
+        "id": "edba433cd52a4224fe7f3aab",
+        "tag": "kittool",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-kittool-17ff1d85",
+        "head": "eb20c983b0c5b1708c7cae1917ec4b598e828f8d",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "e02989a6-e6eb-45a4-b37a-f11f0dc5fac3",
