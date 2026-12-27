@@ -1441,10 +1441,11 @@
       "branch": "gusta-session-start-relrec-28c0107e",
       "head": "accd3a3cdda08b27a7b82db20fb6eb989f0683ca",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T16:37:56.183Z",
+      "status": "paused",
+      "at": "2026-12-27T16:37:57.797Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     },
     "1142e1af69027b1f4f1e4a88": {
       "id": "1142e1af69027b1f4f1e4a88",
