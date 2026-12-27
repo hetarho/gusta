@@ -201,9 +201,27 @@ test('the usage command runs under the account\'s profile, and an answer without
   assert.deepEqual(await read(lines({ type: 'system' }, report, result)), { percent: 81, resetAt: resets_at, windows: [{ spanMs: 7 * 86400000, percent: 81, resetAt: resets_at }] })
   assert.deepEqual(calls, [['claude', ['-p', '/usage'], '/profile/backup', 5000]])
   for (const answer of [lines(result), ok('not json'), { ...lines(report), code: 1 }]) assert.equal(await read(answer), null)
-  calls.length = 0
-  assert.equal(await read(lines(report), 'agy'), null)
-  assert.deepEqual(calls, [])
+})
+
+test('Antigravity usage is read by its usage command under the label\'s profile, and anything but its answer is no figure', async () => {
+  const calls = [], reset = new Date(Date.now() + 5 * 86400000).toISOString()
+  // `agy usage --output-format json` of agy 1.6.4, signed in: the reset times are moved and the long texts cut.
+  const captured = { conversation_id: '', status: 'SUCCESS', response: 'Gemini Models\tWeekly Limit Remaining\t97%\n', duration_seconds: 0, num_turns: 0,
+    usage: { input_tokens: 0, output_tokens: 0, thinking_tokens: 0, cache_read_tokens: 0, total_tokens: 0 },
+    command: { name: 'usage', data: { description: 'Within each group, models share a weekly limit and a 5-hour limit.', groups: [
+      { name: 'Gemini Models', description: 'Models within this group: …', buckets: [
+        { id: 'gemini-weekly', name: 'Weekly Limit Remaining', description: 'You have used some of your weekly limit', window: 'weekly', remaining_fraction: 0.9670490622520447, reset_time: reset },
+        { id: 'gemini-5h', name: 'Five Hour Limit Remaining', window: '5h', remaining_fraction: 1, reset_time: reset }] },
+      { name: 'Claude and GPT models', description: 'Models within this group: …', buckets: [
+        { id: '3p-weekly', name: 'Weekly Limit Remaining', window: 'weekly', remaining_fraction: 1 },
+        { id: '3p-5h', name: 'Five Hour Limit Remaining', window: '5h', remaining_fraction: 1 }] }] } } }
+  const read = (answer) => accountUsageReport('agy', 'team', { env: { GEMINI_API_KEY: 'k' }, place: null, entries: [{ tool: 'agy', label: 'team', dir: '/profile/team' }],
+    call: async (command, args, { env, timeout }) => { calls.push([command, ...args, env.GEMINI_API_KEY, timeout]); return answer } })
+  assert.deepEqual(await read(ok(JSON.stringify(captured))), { percent: 3.3, resetAt: reset, windows: [{ spanMs: 7 * 86400000, percent: 3.3, resetAt: reset }, { spanMs: 5 * 3600000, percent: 0, resetAt: reset }] })
+  assert.deepEqual(calls, [['agy', '--gemini_dir=/profile/team', 'usage', '--output-format', 'json', undefined, 5000]])
+  // Signed out it exits 1 with nothing on stdout.
+  for (const answer of [{ code: 1, stdout: '', stderr: 'Error: Please sign in to view account usage.' }, ok('not json'), ok('{}'), { ...ok(JSON.stringify(captured)), code: 1 },
+    { code: 1, stdout: '', stderr: '', timedOut: true }, { missing: true, code: null, stdout: '', stderr: '' }]) assert.equal(await read(answer), null)
 })
 
 test('Codex usage is read through its app-server under each label\'s profile, and anything but a reply is no figure', async () => {

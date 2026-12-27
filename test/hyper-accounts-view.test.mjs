@@ -184,7 +184,7 @@ test('opening the view starts no session for a tool without the command, and a r
   const sessions = [], resetAt = new Date(Date.UTC(2026, 0, 2)).toISOString()
   const rows = [{ label: 'default', loggedIn: true }]
   const world = await usageView(t, { rows, agentCatalog: async () => ({ tools: [{ tool: 'agy', installed: true, accounts: rows }] }),
-    usageRead: { sessions: { agy: async (tool, label) => { sessions.push([tool, label]); return { percent: 7, resetAt } } } } })
+    usageRead: { asks: () => false, sessions: { agy: async (tool, label) => { sessions.push([tool, label]); return { percent: 7, resetAt } } } } })
   await world.rows()
   assert.deepEqual([sessions, world.asked, world.recorded], [[], ['default'], []])
   const [row] = await world.service.refresh()

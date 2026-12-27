@@ -199,6 +199,25 @@ test('old limits become default-account records and new limits stay scoped to th
   assert.deepEqual(limitBlocks(updated.entries).map(({ account }) => account), ['default', 'backup'])
 })
 
+test('an Antigravity figure is the fullest group of each window length in its usage answer, and a session event gives none', () => {
+  const now = at(10, 13, 10), week = iso(now + 5 * 86400000), hours = iso(now + 3 * 3600000)
+  const bucket = (window, remaining_fraction, reset_time) => ({ id: `id-${window}`, name: 'Limit Remaining', window, remaining_fraction, ...(reset_time ? { reset_time } : {}) })
+  const answer = (...groups) => ({ status: 'SUCCESS', num_turns: 0, command: { name: 'usage', data: { groups: groups.map(buckets => ({ name: 'group', buckets })) } } })
+  const WEEK = 7 * 86400000, FIVE = 5 * 3600000
+  // every model group has its own windows: the tool's is the fullest of a length.
+  assert.deepEqual(reportedUsage('agy', answer([bucket('weekly', 0.75, week), bucket('5h', 1, hours)], [bucket('weekly', 0.4, week), bucket('5h', 0.9, hours)]), now),
+    { percent: 60, resetAt: week, windows: [{ spanMs: WEEK, percent: 60, resetAt: week }, { spanMs: FIVE, percent: 10, resetAt: hours }] })
+  // an unused window can come without a reset: among equally full ones the one with a reset stands.
+  assert.deepEqual(reportedUsage('agy', answer([bucket('weekly', 1), bucket('5h', 1)], [bucket('weekly', 1, week), bucket('5h', 0.2, hours)]), now),
+    { percent: 80, resetAt: hours, windows: [{ spanMs: WEEK, percent: 0, resetAt: week }, { spanMs: FIVE, percent: 80, resetAt: hours }] })
+  assert.deepEqual(reportedUsage('agy', answer([bucket('weekly', 1)]), now), { percent: 0, resetAt: null, windows: [{ spanMs: WEEK, percent: 0, resetAt: null }] })
+  assert.deepEqual(reportedUsage('agy', answer([bucket('monthly', 0.5, week)]), now).windows, [{ spanMs: null, percent: 50, resetAt: week }])
+  for (const event of [answer(), answer([{ window: 'weekly' }]), { command: { name: 'models', data: { groups: [{ buckets: [bucket('weekly', 0.5, week)] }] } } },
+    { event: 'result', result: { status: 'SUCCESS', usage: { input_tokens: 1, total_tokens: 2 } } }]) assert.equal(reportedUsage('agy', event, now), null)
+  // asked only: no figure is `tool-reports-none` until the tool has answered for the account.
+  assert.equal(usageStatement({ usage: { 'agy/default': { percent: 0, resetAt: null, at: iso(now - 2 * USAGE_TTL_MS) } } }, 'agy', { now }).usageReason, 'no-report-yet')
+})
+
 test('a Codex figure is the fullest window of an app-server rate-limit reply, and a session event gives none', () => {
   const now = at(10, 13, 10), reset = Math.floor(now / 1000) + 3600, soon = reset - 1800
   const window = (usedPercent, resetsAt, windowDurationMins = 10080) => ({ usedPercent, windowDurationMins, resetsAt })

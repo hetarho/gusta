@@ -34,7 +34,7 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
   - `--dry-run`의 `launch`(`command`·`wait`)는 시작·대기 방법을 스킬 문장이 아니라 CLI 출력으로 준다(원칙 14). `vibe task start`가 시작 대화의 호출을 거절하는 것도 같다: 스킬 문장만으로는 시작 대화가 직접 구현하는 일이 반복됐고, 거절 메시지는 그 순간에 읽힌다.
 - `src/agent-catalog.mjs` — `gusta agents`: 설치된 도구(claude·codex)별 로그인·모델·에포트를 모델 호출 없이 모아 조합마다 능력 점수·비용 순서를 매긴다(계열 순위 표 × 에포트, 버전 ID 없음, 못 읽으면 unknown). SETTINGS `agents` 정책의 해석(`src/agent-policy.mjs`)이 허용 도구와 순서를 정하고, gusta-create-task가 그중 충분한 가장 싼 조합을 태스크 `run:`에 쓴다(lint는 형식만). 태스크 크기 예산은 `src/work-policy.mjs`의 `taskBudget`(`vibe brief --json`의 `size.budget`). `conversation`은 gusta를 여는 대화(사람이 모델을 고르는 유일한 세션)에 맞는 모델을 이름이 아니라 특성으로 추천한다(`CONVERSATION` — speed·balance·capability, 모델 이름을 적지 않는다는 것을 테스트가 강제한다). 이름은 실행 때 읽어 낸 도구의 계열 순위에서만 나온다(balance=순위 2, speed·capability=그 도구의 가장 작은·큰 순위). 맡김 대화(`/gusta start`)는 **balance**다. 근거는 실측이다: 태스크 2개짜리 임시 프로젝트에서 헤드리스로 띄운 시작 대화에 요청 셋(인자 없이 실행, 한 줄 문구 수정, 규칙 변경)을 계열마다 맡기고 gusta-start 계약(세션 열기 → dry-run → 맡기기, 경량 경로의 `vibe log`·`integration finish`, 규칙 변경은 `--request-file`로 넘기기)을 지켰는지 단계 기록과 Git 상태로 봤다. 단위 세션은 뜨지 않게 막았으므로 영수증은 모두 preflight 실패였다.
   - `agents`는 자연어 정책이고, 해석(도구·전환 비율)은 정책을 저장하는 세션이 함께 쓴다(`gusta agents policy --set`). 배정 중에 CLI가 모델을 부르지 않으면서 문장의 제약을 지키려는 것이다 — 대기와 배정에 사용량을 쓰지 않는다. 해석에는 문장의 digest를 붙여, 문장만 바뀌면 낡은 해석을 쓰지 않고 기본 정책과 경고로 간다.
-  - 사용량 전환은 도구가 알려 준 사용률만 쓴다(261222 실측): Claude Code 2.1.355는 `rate_limit_event.rate_limit_info.unifiedWindows.<window>.utilization`(0~1, `resetsAt` 포함)을 낸다. Codex는 `codex app-server`의 `account/rateLimits/read`가 창별 `usedPercent`와 `resetsAt`(초)을 낸다(codex-cli 0.180.0 스키마, 261227 측정, 계정은 읽지 않음). 세션 이벤트에는 수치가 없어 계정 화면이 물을 때만 읽고, 모델별 창인 `rateLimitsByLimitId`는 읽지 않는다. agy 1.6.2의 결과는 토큰 수만 내므로 unknown으로 두고 한도에 걸렸을 때 넘긴다.
+  - 사용량 전환은 도구가 알려 준 사용률만 쓴다(261222 실측): Claude Code 2.1.355는 `rate_limit_event.rate_limit_info.unifiedWindows.<window>.utilization`(0~1, `resetsAt` 포함)을 낸다. Codex는 `codex app-server`의 `account/rateLimits/read`가 창별 `usedPercent`와 `resetsAt`(초)을 낸다(codex-cli 0.180.0 스키마, 261227 측정, 계정은 읽지 않음). 세션 이벤트에는 수치가 없어 계정 화면이 물을 때만 읽고, 모델별 창인 `rateLimitsByLimitId`는 읽지 않는다. agy는 세션 결과에 토큰 수만 내고, `agy usage --output-format json`이 모델 그룹별 창을 낸다(agy 1.6.4, 261227 측정, [Antigravity: `usage` command](#antigravity-usage-command)). 계정 화면이 물을 때만 읽는다.
   - 리뷰어는 워커의 능력 점수 이상인 가장 가까운 조합을 다른 도구에서 먼저 고르고 동점이면 싼 쪽을 고른다. 그래서 한 계열 아래 모델이 에포트를 올려 배정된다. [리뷰 계열 실측](history/review-tiers/README.md)(261226, 합성 과제 리뷰 616세션·코딩 210세션, medium·high): 300줄 이하 독립 모듈에서는 가장 작은 Codex 계열을 뺀 모든 조합이 심은 결함을 다 찾아 차이를 가리지 못했다. 저장소 맥락이 필요한 리뷰와 xhigh 이상은 재지 않았으므로 규칙은 그대로 둔다.
 
   | 계열 순위 | 실행 | 계약대로 | 소요(중앙값) | 비용(평균) |
@@ -335,7 +335,7 @@ agy는 Claude·Codex와 같은 자리의 에이전트 CLI다: 발견·자동 배
 - `--disable-slash-commands`는 쓰지 않는다. `--mode plan`과 함께 주면 plan 모드가 조용히 꺼져 읽기 전용이 아니게 된다.
 - 거절된 명령은 헤드리스 실행을 답 없이 끝낸다(`result.denied_actions`). 어댑터와 조정자는 같은 대화를 `--conversation <id>`로 한 번 이어 간다.
 - 모델: `agy models`의 ID는 에포트 접미사(`-low`…`-max`)가 붙은 이름이다. 카탈로그는 접미사를 떼어 기본 모델과 에포트로 묶고, 실행에는 `--model <기본 모델> --effort <에포트>`를 넘긴다. agy에는 ultra가 없어 max로 넘긴다. 능력 등급(TIERS)은 Claude 계열에 더해 Gemini를 Carbon 4·Neon 3·Helium과 Hydrogen 1로 둔다(구글의 설명과 API 가격 순서, Helium·Hydrogen은 같은 가격). 계획·실행 모델을 묶은 Orchestrator는 등급이 없다.
-- 환경: `GOOGLE_API_KEY`·`GEMINI_API_KEY`·`GOOGLE_APPLICATION_CREDENTIALS`·`AGY_ADC_AUTH`를 지운다. 이 값들은 저장된 로그인 대신 API 키나 ADC 인증으로 바꾼다. 로그인 여부는 `agy login --status`의 종료 코드로만 본다. 그 출력과 `agy usage`에는 계정 정보가 있어 읽지 않는다.
+- 환경: `GOOGLE_API_KEY`·`GEMINI_API_KEY`·`GOOGLE_APPLICATION_CREDENTIALS`·`AGY_ADC_AUTH`를 지운다. 이 값들은 저장된 로그인 대신 API 키나 ADC 인증으로 바꾼다. 로그인 여부는 `agy login --status`의 종료 코드로만 본다. 그 출력에는 계정 정보가 있어 읽지 않는다. `agy usage`에서는 창의 남은 비율과 리셋 시각만 쓴다.
 - 사용량: `result.usage`(input·output·thinking·cache_read·total)는 대화 누적치이고 input에는 캐시 읽기가 빠져 있다. 처리한 입력은 input+cache_read로 센다.
 - 대화 정리: 끝난 헤드리스 작업의 대화(약 480 KB)는 `agy conversations clean -y <id>`로 지운다. 워커 대화는 다음 실행이 이어 쓰므로 남긴다. 조정자 대화는 사용자의 대화라 남긴다.
 - MCP 격리는 확인하지 못했다. agy에서 Claude의 `--strict-mcp-config`에 해당하는 옵션을 찾지 못했으므로 `headless-mcp: isolate`는 agy 세션의 MCP 서버를 막는다고 보장하지 않는다. 확인할 때까지 설정 키를 만들지 않는다.
@@ -656,7 +656,8 @@ Question: what usage figure does each tool report per account that GUSTA can rea
 | Claude | `claude -p /usage` (tool command, no model call) | percent per window, reset time | yes: the profile in the environment |
 | Claude | session transcripts under `projects/` | none found | — |
 | Codex | — | reports none (unmeasured) | — |
-| Antigravity | — | reports none (unmeasured) | — |
+| Antigravity | `agy usage --output-format json` (tool command, no model call; agy 1.6.4, measured 2026-12-27) | remaining fraction per window of each model group, reset time | yes: the profile of `--gemini_dir` |
+| Antigravity | the events of a session | none: token counts only | — |
 
 ### Claude: session event
 
@@ -684,7 +685,23 @@ Its figure is missing because no session reported one: the loop job records in t
 ### Codex and Antigravity
 
 - Tried: `command -v codex` and `agy` (both absent), the project user's `~/.codex` (only the link to the shared sign-in, not opened), and this project's runtime logs for their events (none).
-- T131 treats both as reporting none (unmeasured). Candidates for a later measurement on a host that has them, none checked: `rate_limits` in the `token_count` events of Codex rollout files, `codex exec --json` events, the Codex app-server; for Antigravity, `agy usage` (its output also holds account information, see [agy](#agy-antigravity-cli)). The `result.usage` of agy is the conversation's token count, not a quota.
+- T131 treated both as reporting none (unmeasured). Codex is read through its app-server since T561 and Antigravity by `agy usage` since T567 (below). The candidates named then, none checked at the time: `rate_limits` in the `token_count` events of Codex rollout files, `codex exec --json` events, the Codex app-server; for Antigravity, `agy usage`. The `result.usage` of agy is the conversation's token count, not a quota.
+
+### Antigravity: `usage` command
+
+Measured on 2026-12-27 (T567) with agy 1.6.4 as the project user of the hyper orchestrator host, on its default account. No measuring session ran (0 of the 3 allowed), no credential file was opened.
+
+- Run: `agy usage --output-format json`, with the account's `--gemini_dir` before the subcommand and its environment (`accountRunner`). `--json` is the shorthand. `--no-server` is accepted and changes nothing seen.
+- Figure: `command.data.groups[].buckets[]` of the one JSON object, where `command.name` is `usage`. A bucket has `id` (`gemini-weekly`, `gemini-5h`, `3p-weekly`, `3p-5h`), `name`, `window` (`weekly`, `5h`), `remaining_fraction` (0–1) and `reset_time` (ISO, UTC). The used share is `1 - remaining_fraction`.
+- Sample (long texts cut): `{"conversation_id":"","status":"SUCCESS","num_turns":0,"usage":{"total_tokens":0},"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.967,"reset_time":"2027-01-01T18:01:02Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":1,"reset_time":"2026-12-27T15:50:11Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":1},{"id":"3p-5h","window":"5h","remaining_fraction":1}]}]}}}`
+- No whole-tool window: there are two groups of models (the tool's own and the third-party ones), each with a weekly and a 5-hour window. `USAGE_WINDOWS.agy` takes, per window length, the fullest group's as the tool's (a judgment, recorded in the inbox under T567).
+- An unused window can come without `reset_time` (both third-party buckets). The unused 5-hour window of the other group did carry one that moved with each call (now + 5 h).
+- No model call: `num_turns` 0, every token count 0, `duration_seconds` 0. Wall time 1.3–1.5 s (4 runs). Not checked with the network closed.
+- Leaves nothing: `conversation_id` is empty, `agy conversations list` is unchanged, `agy server status` stays inactive and no agy process remains.
+- Signed out (the default keyring profile, and an empty `--gemini_dir`): exit 1, nothing on stdout, `Error: Please sign in to view account usage.` on stderr.
+- No account identifier, e-mail or plan in the answer of this version, in `json`, `stream-json` or text. The text form is tab-separated rows of group, window name, percent left and reset. `stream-json` gives a `command_result` line and a `result` line with the same `command`.
+- The events of a session were not measured again: the `result.usage` of a headless run is token counts ([agy](#agy-antigravity-cli)). `SESSION_READS` stays empty.
+- Not measured: a second signed-in account, an account at its limit, `agy acp` (not needed with the command).
 
 ## Agent tool updates (2026-12-26)
 
