@@ -5,7 +5,7 @@ import { activityLabel } from './chat-activity.mjs'
 import { hideChoices, showChoices } from './chat-frames.mjs'
 import { yammyCommand } from './chat.mjs'
 
-export function conversation(ui, { root, orchestrator: provider, model, skill, env, back, open, thread, snapshot, controls }) {
+export function conversation(ui, { root, orchestrator: provider, model, skill, env, back, open, thread, snapshot, controls, modelCatalog }) {
   const { t } = ui
   const welcome = () => t(
     'Describe what to build, or ask a question. Your coordinator picks the GUSTA skill and runs agents.\n\nTab     Show chat actions\nCtrl+G  Track work and answer agent questions\nCtrl+P  Choose coordinator',
@@ -17,7 +17,9 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
     content: history || welcome(), subtitle: model ?? undefined,
     savedAt: snapshot.conversations.find(item => item.id === thread.id)?.at,
   }
-  const chat = embeddedChat({ root, orchestrator: provider, model, skill, env, progress, conversation: thread, language: () => ui.language })
+  // Lines for the owner that came during a turn. They show as the page's message when it ends: the hint is the turn's until then.
+  const notices = []
+  const chat = embeddedChat({ root, orchestrator: provider, model, skill, env, progress, notify: text => notices.push(text), conversation: thread, language: () => ui.language, modelCatalog })
   let prefix = '', painted = 0
   const working = activity => (activityLabel(activity, t) ?? t('Working', '진행 중')) + t('…    Esc to interrupt', '…    Esc 중단')
   function progress(text, activity) {
@@ -147,6 +149,7 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
     } finally {
       history = page.content.slice(-96000) + '\n\n'
       ui.abort = null
+      if (notices.length) page.message = [page.message, ...notices.splice(0)].filter(Boolean).join('\n')
       restore()
     }
   }

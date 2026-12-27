@@ -47,7 +47,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T620 | A coordinator session runs at the effort set for coordinators | ARCH HYPER | T617 | todo |
+| T628 | A drop never overwrites a choice another device recorded since, also for a wireframe kept again under the same name | ARCH | T613 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -83,4 +83,3 @@ gusta-registered: true
 - gusta-implement-task T592 (answer buttons that take several options: T592 first, then T593 and T594)
 - gusta-implement-task T603 (previews of a session's own project only: T603 first, then T604)
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
-- gusta-implement-task T620

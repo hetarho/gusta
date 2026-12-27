@@ -6,7 +6,7 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { classifyFailure, limitTimes, reportedUsage, BLOCKING } from './provider-limits.mjs'
-import { providerEnvironment } from './agent-adapter.mjs'
+import { claudeEffort, providerEnvironment } from './agent-adapter.mjs'
 import { accountArguments } from './accounts.mjs'
 import { policyFromSettings, policyStamp } from './agent-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -278,6 +278,8 @@ export function cliCoordinator({ root, project = root, provider, model, account,
   // The model this native session was last given, and whether the owner had chosen it. Claude and Codex stay on it when
   // they resume without one.
   let given, warned = false
+  // The effort of the next turns, null for the tool's own setting (ARCH-15 `coordinator`). The native session goes on.
+  let effort = null
   // The input of the running ordinary turn. A Yammy turn takes no message, nor do Codex and agy.
   let passing
   // What the last turn wrote, also when it was stopped or failed.
@@ -405,18 +407,21 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     const resume = denial ?? session
     const input = claude ? passing ?? claudeTurn(signal) : null
     const selection = model ? ['--model', model] : []
-    const args = agy ? agyArguments({ access: bypass ? 'bypass' : writes ? 'acceptEdits' : 'plan', model, resume }) : claude
+    const depth = !effort ? [] : claude ? ['--effort', claudeEffort(effort)] : ['-c', `model_reasoning_effort=${effort}`]
+    const args = agy ? agyArguments({ access: bypass ? 'bypass' : writes ? 'acceptEdits' : 'plan', model, effort, resume }) : claude
       ? ['--print', '--verbose', '--output-format', 'stream-json', '--include-partial-messages', '--input-format', 'stream-json', '--replay-user-messages',
           '--strict-mcp-config', '--allowedTools', allowed, '--permission-mode', bypass ? 'bypassPermissions' : writes ? 'acceptEdits' : 'plan',
           '--permission-prompts', 'none', '--tools', tools,
-          ...selection, ...(resume ? ['--resume', resume] : [])]
+          ...selection, ...depth, ...(resume ? ['--resume', resume] : [])]
       : [...(bypass ? [] : ['-a', 'never', '--sandbox', writes ? 'workspace-write' : 'read-only']),
           'exec', ...(resume ? ['resume', resume] : []), ...(attached?.files.flatMap(file => ['--image', file]) ?? []),
           ...(bypass ? ['--dangerously-bypass-approvals-and-sandbox'] : []),
-          '--skip-git-repo-check', '--json', ...selection, '-']
+          '--skip-git-repo-check', '--json', ...selection, ...depth, '-']
     const turn = {
       ...(project !== root && { [SETTINGS_PROJECT]: project }),
       ...(tracker && { GUSTA_CHAT_PROGRESS: tracker.directory }),
+      // It outranks --effort, so one left in the owner's environment would win over the setting.
+      ...(claude && effort && { CLAUDE_CODE_EFFORT_LEVEL: claudeEffort(effort) }),
       ...(yammy && { GUSTA_ORCHESTRATOR: provider, GUSTA_YAMMY_AGENTS: yammy.agents, GUSTA_YAMMY_SETTINGS: yammy.kept, GUSTA_YAMMY_ACCESS: yammy.access }),
     }
     const started = await begin(args, turn, signal), { child } = started
@@ -556,5 +561,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
       if (model) warned = false
       chosen = model ?? undefined
     },
+    // The effort of the next turns, already fitted to the tool and its model, or nothing for the tool's own setting.
+    useEffort(value) { effort = value ?? null },
     clear: () => { session = given = undefined; briefed = warned = false } }
 }

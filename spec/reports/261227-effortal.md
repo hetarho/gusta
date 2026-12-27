@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-effortal
-> mode:autopilot | host:srv2304254 | from:2026-12-27T19:41:36.317Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-27T19:41:36.317Z | to:2026-12-27T20:28:49.703Z | push:develop
 
 ## done
 - planning T617 T618 T619 T620: completed · claude[default] (324f12985152)
@@ -10,6 +10,9 @@ gusta-kind: report
 - task T618: completed · claude/sonnet@high → claude[default] (0f1cf21b90ce)
 - task T619: completed · claude/sonnet@high → claude[default] (e225db5df7da)
 - task T622: completed · claude[default] (fb6e0dfb5b42)
+- task T620: completed · claude/opus@medium → claude[default] (62a34f08e5f8)
+- task T626: completed · claude[default] (8e61a8be69f2)
+- task T627: completed · claude[default] (62857cef1661)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -465,6 +468,9 @@ gusta-kind: report
 - 261227 decided T617: T617: 역할 에포트를 어디서 적용할지 → 선택: 경로를 확정하는 settle 한 곳(한도·빈손 뒤 상향 비교 전)에 적용해, 한도와 상향이 실제로 도는 조합을 본다. 대안: 배정이 끝난 뒤 덧씌우기(도구·모델은 항상 같지만 한도 기록의 에포트와 어긋난다). 도구 자체 설정에서 받는 모델이 없으면 에포트를 빼고 agents-efforts 경고를 남긴다.
 - 261227 decided ARCH-38: T612 닫힌 비교 기록을 얼마나 두나 → 선택이 기록된 뒤 14일(src/prune.mjs CLOSED_COMPARISON_KEEP_MS, 실행 기록 보존과 같은 길이)이고 vibe prune이 이 기기와 원격에서 지운다 (alt: 30일 | 지우지 않음). 함께 정한 것: 끝난 비교에 다시 vibe ab stop <slug> --remove를 하면 닫힌 기록까지 지워 같은 이름을 다시 쓸 수 있다. 원격이 받지 않은 선택은 이 기기의 refs/gusta/choices 아래에 두고 이 기기에서만 결정으로 읽는다. 다른 기기가 고쳐 둔 원격 변형은 전처럼 원격에 남기고 올리는 기록에 열린 채로 둔다
 - 261227 decided T613: T613 스케치 단계가 끝났다고 보는 때 → 저장된 기록이 stage 2 미만이었거나 남긴 와이어프레임이 달라졌고 지금 stage 2 이상인 저장 한 번(같은 기록을 다시 저장하면 다시 기록하지 않음) (alt: stage 2 이상인 저장마다 기록). 함께 정한 것: 선택은 src/choices.mjs의 settleChoice로 쓰고, 하나도 남기지 않은 단계 종료는 spec/ideation/<slug>/의 css·svg까지 지우며, 시안 서버는 그 저장에서만 내린다. 버린 스케치는 저장 뒤 선택지가 없어 지난 목록에 나오지 않는다(src/choice-catalog.mjs, touches 밖)
+- 261227 decided T614: T614: 대화에 남기는 닫힘 줄과 시작 실패 알림을 어떻게 쓰나 → 닫힘 줄은 "Closed: sketch home — 이유; showcases cart-a, cart-b — 이유." 형태로 종류별로 묶고, 실패는 서버가 사유 앞에 "The sketch|showcase did not open:"을 붙인다(종류를 모르면 "The sketch or showcase") (alt: 알림 글을 hyper-notices에서 조립 — touches 밖). 브랜치 화면 주제의 slug와 title은 브랜치 이름이고 single: true로 표시한다. 서버가 쓰는 줄은 영어뿐이라 다른 언어는 없다
+- 261227 decided T620 ARCH-15: T620: 조정자 에포트를 모델에 맞추는 방법 → 선택: 에포트가 설정된 대화만 도구의 모델 목록을 대화당 한 번 읽어(agentCatalog) T617 규칙으로 맞추고, 못 읽으면 적은 대로 넘긴다. 읽기와 맞춤은 embeddedChat 한 곳에 두어 로비·방·에디터·터미널 Chat이 함께 쓴다. 대안: 맞추지 않고 그대로 넘긴다(모델이 받지 않는 값이면 턴이 실패할 수 있다), 턴마다 목록을 다시 읽는다(턴마다 몇 초 늦어진다). 실제 도구로 --resume·exec resume에 에포트 인자를 넣어 보지는 않았다.
+- 261227 decided T615: T615: touches 밖 파일을 고칠까 → 완료기준에 필요한 hyper/src/api/exhibits.ts(single 읽기), hyper/src/api/progress.ts(previews 제거)와 영향받은 spec 셋을 같은 태스크에서 고쳤다 (alt: 후속 태스크로 분리). 설정 행 hyper-preview-port·hyper-preview-base와 Live의 preview base·preview domain 문구는 도메인 설정의 이름과 안내로 보고 그대로 두었다 (alt: 모두 다른 말로 바꾼다). 알림 링크의 기본 이름은 Open, preview-failed 상태 이름은 Did not open으로 바꿨다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -513,12 +519,23 @@ gusta-kind: report
 - 261227 parked HYPER-48: T554 반영 뒤 소유자 확인: 휴대폰에서 환경 값 시트를 열어 줄을 누르면 그 값만 위 상자에 또렷이 보이고 나머지 줄이 흐려지는지, 빈 값 채우기로 차례로 넘어가는지, 긴 설명이 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261227 parked HYPER-53: T590 반영 뒤 소유자 확인: 휴대폰에서 방의 Sketch(와 Showcase)를 열어 선택지가 액자 안에 실제로 보이는지, 옆으로 밀면 다음 선택지로 넘어가는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261227 parked HYPER-55: T602 반영 뒤 소유자 확인: 휴대폰에서 라이브 맨 위 릴리스 줄이 제품 카드 위에 한 줄로 보이는지, 누르면 기록만 보이고 끝까지 내리면 더 불러오는지, 긴 버전 이름과 대기 수가 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261227 parked T613: T613: review findings remain after 2 fix rounds (P2 T624 · src/choices.mjs:198–200, src/vibe-sketch-save.mjs:150); decide how to proceed
 
 ## checks
 - review T617 (unit 2): approved by codex
 - review T618 (unit 3): approved by codex, 1 findings
 - review T619 (unit 4): changes_requested by codex, 2 findings → T622
 - review T622 (unit 5): approved by codex
+- review T620 (unit 6): changes_requested by codex, 3 findings → T626
+- review T626 (unit 7): approved by codex
+- shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: fail (assertion or error) (/srv/gusta/gusta/.git/gusta/v1/logs/check-4dcea9be-b23a-49c6-8ce8-cab28795f756.log)
+- shared integration: integration-failed (4258fbc995a4e30603af1ed5d19db2c2d01d107c); full verification is not repeated automatically.
+- usage: Usage (complete, CLI adapter only): 7 sessions / 7/7 invocations; processed input 11489049, output 120667, cache read 10890485, cache creation 598266; cache read / processed input 94.8%; USD 16.579417000000003 (7/7 reported). Models: claude/claude-fable-5-2 7. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/3ffa7809-848a-47f8-a8aa-b60d537ba1f2/report.md>)
+- review T627 (unit 1): approved by codex
+- time: 2m — implementation 1m/1 (model 1m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T627 1m; input 0.4M tokens, cache read 91%
+- task checks: 2 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-effortal-243aa127 at 281a691770d9ad3b8f3a2d516ba2c32be72269ca

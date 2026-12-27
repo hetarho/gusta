@@ -2,7 +2,8 @@ import { createChat } from './chat.mjs'
 import { cliCoordinator } from './tui-coordinator.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { accounts, DEFAULT_ACCOUNT, sharedSignIn } from './accounts.mjs'
-import { accountSignIn, chatAccountCache } from './agent-catalog.mjs'
+import { accountSignIn, agentCatalog, chatAccountCache } from './agent-catalog.mjs'
+import { coordinatorEffort, fitCoordinatorEffort } from './orchestrator.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { routeAgent } from './agent-route.mjs'
 import { activeLimits, limitBlocks, limitsRuntime, limitTimes, readLimits, recordLimit, recordUsage, routingUsage } from './provider-limits.mjs'
@@ -16,9 +17,15 @@ import { translator } from './ui-language.mjs'
 // `modelChoice()` is called once as a turn starts and resolves to the owner's models at that moment, { [tool]: model }.
 // A tool without one runs on its own setting. It replaces `model`, which stays for the whole conversation.
 // `selectRoute(failed, models)` gets the same models.
+// `effortChoice()` is called once as a turn starts too and resolves to the owner's effort for coordinators (ARCH-15), null for
+// none: the lobby's from the global settings, any other chat's from its project's. `modelCatalog()` reads the tools' model
+// lists that effort is fitted to, once per chat and only when an effort is set. Under a launcher the tools are asked
+// outside the project, as for the sign-in: there they run as the service user and must not read the project's settings (ARCH-18).
 // `project` and `whole`: see createChat in src/chat.mjs. The coordinator runs in `root`.
-export function embeddedChat({ root, project = root, whole, orchestrator: provider, model, modelChoice, account, selectRoute, lobby = false, limitsDirectory, launcher, access, skill, instructions, env, progress = () => {}, onPlan, onModel, notify, inlinePreview, language, conversation }) {
+export function embeddedChat({ root, project = root, whole, orchestrator: provider, model, modelChoice, effortChoice = () => coordinatorEffort({ root: project, global: lobby }), modelCatalog,
+  account, selectRoute, lobby = false, limitsDirectory, launcher, access, skill, instructions, env, progress = () => {}, onPlan, onModel, notify, inlinePreview, language, conversation }) {
   const options = { root, project, whole, provider, model, language, conversation, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
+  modelCatalog ??= () => launcher ? agentCatalog({ targetRoot: launcher.outside, env }, { limits: () => null }) : agentCatalog({ targetRoot: root, env })
   let current = { tool: provider, account }
   let directory, failed, checkSignIn = false
   const chooseAccount = chatAccountCache(async entries => {
@@ -84,9 +91,22 @@ export function embeddedChat({ root, project = root, whole, orchestrator: provid
   async function coordinatorForTurn() {
     // Before the route, which takes time and settles the tool: a later change is for the next turn (HYPER-38).
     const models = await modelChoice?.()
+    const wanted = await Promise.resolve().then(effortChoice).catch(() => null)
     if (pick) await followRoute(models)
     if (modelChoice) native?.use(models?.[current.tool])
+    if (native) native.useEffort(await turnEffort(wanted, models))
     return native
+  }
+  let lists, warned
+  // The effort of this turn on the tool and model it runs on. The owner hears once of an effort that is left out.
+  async function turnEffort(wanted, models) {
+    if (!wanted) return null
+    const chosen = modelChoice ? models?.[current.tool] ?? undefined : current.tool === provider ? model : undefined
+    const { effort, warning } = await fitCoordinatorEffort({ tool: current.tool, model: chosen, effort: wanted },
+      () => lists ??= Promise.resolve().then(modelCatalog).catch(() => { lists = undefined; return null }))
+    if (warning && warning !== warned) notify?.(warning)
+    warned = warning
+    return effort
   }
   async function followRoute(models) {
     const lastFailure = failed

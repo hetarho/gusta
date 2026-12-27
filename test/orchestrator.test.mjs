@@ -183,3 +183,48 @@ test('a terminal session opened for a project without a Git author gets the GUST
   for (const sent of launched.slice(1)) assert.deepEqual(Object.fromEntries(Object.keys(identity).map(name => [name, sent[name]])), identity)
   assert.deepEqual(notices, [identity])
 })
+
+test('a terminal session starts claude, codex and agy at the coordinator effort and gives a client that takes none no argument', async t => {
+  const { root, run, env } = await setup(t)
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = env.XDG_CONFIG_HOME
+  t.after(() => {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = previous
+  })
+  for (const agent of ['claude', 'codex', 'agy']) await run(['install', '--agent', agent])
+  const launched = [], warnings = []
+  const levels = []
+  const launch = (command, args, options) => {
+    launched.push([command, ...args])
+    levels.push(options.env.CLAUDE_CODE_EFFORT_LEVEL ?? null)
+    const child = new EventEmitter()
+    setImmediate(() => child.emit('exit', 0))
+    return child
+  }
+  const lists = { tools: [{ tool: 'claude', models: [{ model: 'opus', efforts: ['low', 'medium', 'high'] }] }, { tool: 'codex', models: [{ model: 'coder', efforts: ['low'] }] }] }
+  const open = async (orchestrator, options = {}) => {
+    await vibeSettings({ root, set: ['orchestrator=' + orchestrator] })
+    const result = await terminalSession({ targetRoot: root, ...options }, { env: { CLAUDE_CODE_EFFORT_LEVEL: 'low' }, launch, catalog: async () => lists, warn: text => warnings.push(text) })
+    return options.dryRun ? result : launched.at(-1)
+  }
+  const plain = Object.keys(await open('claude', { dryRun: true }))
+  assert.deepEqual(await open('claude'), ['claude', '/gusta'])
+  await vibeSettings({ root, set: ['agents-efforts=coordinator:ultra'] })
+  assert.deepEqual(await open('claude', { model: 'opus' }), ['claude', '--model', 'opus', '--effort', 'high', '/gusta'])
+  // The terminal's own CLAUDE_CODE_EFFORT_LEVEL outranks --effort: it stays without a set effort and gives way to one.
+  assert.deepEqual(levels, ['low', 'high'])
+  // The tool's own setting and no model that takes it: left out, and the owner is told.
+  assert.deepEqual([await open('codex'), warnings.length], [['codex', '$gusta'], 1])
+  assert.match(warnings[0], /coordinator:ultra.*codex/)
+  // agy's models were not read: as set, in the tool's own word.
+  assert.deepEqual(await open('agy'), ['agy', '--effort', 'max', '--prompt-interactive', '/gusta'])
+  await vibeSettings({ root, set: ['agents-efforts=coordinator:low'] })
+  assert.deepEqual(await open('codex'), ['codex', '-c', 'model_reasoning_effort=low', '$gusta'])
+  for (const [client, flag] of [['copilot', '-i'], ['gemini', '--prompt-interactive'], ['opencode', '--prompt']]) assert.deepEqual((await open(client)).slice(0, 2), [client, flag])
+  assert.equal(launched.slice(-3).flat().some(arg => /effort/.test(arg)), false)
+  assert.deepEqual(Object.keys(await open('claude', { dryRun: true })), plain)
+  // Only Claude reads that variable: another tool's start keeps the terminal's.
+  assert.deepEqual(levels.slice(2), levels.slice(2).map(() => 'low'))
+  assert.equal(warnings.length, 1)
+})
