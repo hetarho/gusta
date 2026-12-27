@@ -1475,8 +1475,8 @@
       "branch": "gusta-session-start-pvleak-43ad6bbb",
       "head": "d2a6c6d0aac9c0f711e64100a6c6508fcfc86ca0",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T15:47:15.181Z",
+      "status": "paused",
+      "at": "2026-12-27T15:47:16.907Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
