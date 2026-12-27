@@ -1227,13 +1227,50 @@
       "branch": "gusta-chat-a402b14a",
       "head": "5e0fe6311a7e078501e6100bb476d601d0dec2fa",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T00:39:15.582Z",
+      "status": "paused",
+      "at": "2026-12-27T00:39:17.399Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "8473cd15-d5f4-4ac9-8f05-1961c6a3dfd0",
+    "owner": "582b8c19",
+    "ownerId": "02e4e9c80a622d68207b5c53",
+    "via": "merge",
+    "land": "main",
+    "base": "61685c1de91da3e7e6ac33c63513345fa80a2bcb",
+    "closing": {
+      "branch": "main-next",
+      "tip": "5e0fe6311a7e078501e6100bb476d601d0dec2fa"
+    },
+    "at": "2026-12-27T00:39:17.399Z",
+    "deadline": "2026-12-27T01:39:10.389Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 2910466
+    },
+    "phase": "preparing",
+    "signal": "2026-12-27T00:39:17.399Z",
+    "cohort": [
+      {
+        "id": "02e4e9c80a622d68207b5c53",
+        "tag": "582b8c19",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-chat-a402b14a",
+        "head": "5e0fe6311a7e078501e6100bb476d601d0dec2fa",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "71009463-f0f3-482d-a928-e4a414c0a93d",
