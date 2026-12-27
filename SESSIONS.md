@@ -661,6 +661,7 @@ gusta-kind: sessions
 - 261227 decided T615: T615: touches 밖 파일을 고칠까 → 완료기준에 필요한 hyper/src/api/exhibits.ts(single 읽기), hyper/src/api/progress.ts(previews 제거)와 영향받은 spec 셋을 같은 태스크에서 고쳤다 (alt: 후속 태스크로 분리). 설정 행 hyper-preview-port·hyper-preview-base와 Live의 preview base·preview domain 문구는 도메인 설정의 이름과 안내로 보고 그대로 두었다 (alt: 모두 다른 말로 바꾼다). 알림 링크의 기본 이름은 Open, preview-failed 상태 이름은 Did not open으로 바꿨다
 - 261227 suggest T615: T615: hyper/src/i18n/strings.ts에 agents-efforts 설정의 이름과 설명이 없어 npm --prefix hyper run check가 settings.spec.tsx에서 실패한다(T615 변경 전에도 같다). T620 또는 작은 태스크에서 두 언어 문구를 더하기를 추천
 - 261227 decided T631: T631 기획 기록이 정한 쇼케이스를 어떻게 닫나 → 저장된 선택에 by: record 표시를 남기고, 고른 변형이 없으면 worktree와 서버만 바로 치우고 브랜치는 14일 뒤 vibe prune이 지운다. 고른 변형은 worktree와 브랜치를 그대로 둔다(방에서 선택이 기록됐을 때와 같음). abClose는 한 번도 올라간 적 없는 비교 기록을 새로 올리지 않는다(올리면 선택이 가리키는 source가 바뀌어 선택이 무효가 됨). (alt: settleChoice를 비교마다 호출 | 고른 변형의 worktree도 제거) ← prune과 서버 시작은 모든 쇼케이스를 한 번의 읽기로 처리해야 원격 조회가 한 번이다. 남은 것: 이렇게 버려진 쇼케이스의 scaffold 브랜치와 닫힌 기록은 남고, CHOICES.md에는 줄이 생기지 않는다
+- 261227 decided T637: T637: ready 기록이 쇼케이스를 끝낸 것으로 볼지 — 카탈로그(settledShowcase)가 ready@를 stage와 무관하게 결정된 것으로 읽게 했다(대안: 저장만 ready를 건너뛰기). 이유: T631 acceptance가 ready를 종료 조건으로 명시. ARCH-38 문장에는 ready가 없으니 원하면 /gusta sketch로 문장을 맞춘다.
 
 ## unlanded
 | id | tag | branch | commit | at |
