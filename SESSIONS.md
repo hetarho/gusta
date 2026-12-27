@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | t638a | srv2304254 | autopilot | 2026-12-27T23:12Z | 2026-12-27T23:44Z | T642 | gusta-session-start-t638a-2989a18a | a777e9245c17 | 1ff888c6efbd0d9f02aaf350 |
-| lrndef1 | srv2304254 | autopilot | 2026-12-27T23:12Z | 2026-12-27T23:49Z | T636 | gusta-session-start-lrndef1-2090dc68 | e88b06117d1e | 9186c6c8dcfaae55cbd615dc |
+| lrndef1 | srv2304254 | autopilot | 2026-12-27T23:12Z | 2026-12-27T23:49Z | - | gusta-session-start-lrndef1-2090dc68 | e88b06117d1e | 9186c6c8dcfaae55cbd615dc |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -683,8 +683,10 @@ gusta-kind: sessions
 | T634 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | 200ce6c4eab5 | 2026-12-27T23:39Z |
 | T638 | t638a | gusta-session-start-t638a-2989a18a | 199223d21481 | 2026-12-27T23:40Z |
 | T635 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | b9e4abbcf39c | 2026-12-27T23:45Z |
+| T636 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | e88b06117d1e | 2026-12-27T23:49Z |
 
 ## log
+- 261227 T636 done
 - 261227 T635 done
 - 261227 T638 done
 - 261227 T634 done
@@ -704,4 +706,3 @@ gusta-kind: sessions
 - 261227 gusta-create-task ARCH HYPER start
 - 261227 T631 done
 - 261227 gusta-update-ssot ARCH HYPER start
-- 261227 gusta-update-ssot ARCH start
