@@ -473,9 +473,11 @@ gusta-kind: report
 - 261227 parked HYPER-48: T554 반영 뒤 소유자 확인: 휴대폰에서 환경 값 시트를 열어 줄을 누르면 그 값만 위 상자에 또렷이 보이고 나머지 줄이 흐려지는지, 빈 값 채우기로 차례로 넘어가는지, 긴 설명이 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
-- time: 0m — gate 0m, CI 0m, host 0m
+- shared integration: merged into main-next at b2d0a9b44ae0d040475d6f0d79ebd06bf2515093; no full check here: The work is on main-next. cu31af@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
+- time: 1m — gate 0m, CI 0m, host 1m
+- usage: Usage (complete, CLI adapter only): 0 sessions / 0/0 invocations; processed input unknown, output unknown, cache read unknown, cache creation unknown; cache read / processed input unknown; USD unknown. Models: unknown. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/1c186b1f-81c3-4dd9-a6ee-522ea3e24466/report.md>)
 
 ## next
 - loop stopped: scope-blocked
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-acctpace-dfa6b58e at 9ced78502877ecdf2fbdc009f2f064e0c05d631c
+- session branch on origin: gusta-session-start-acctpace-dfa6b58e at b2d0a9b44ae0d040475d6f0d79ebd06bf2515093
