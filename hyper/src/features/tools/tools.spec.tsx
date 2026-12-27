@@ -97,8 +97,20 @@ it('dims the button with the reason while an update runs or waits for the lobby 
 
 it('says that the server updates no tool with the setting off and still shows the versions', async () => {
   await open(state([tool('claude')], { setting: 'off' }));
-  expect(section()!.querySelector('[role="note"]')!.textContent).toBe('The server updates no tool by itself: hyper-tools-update is off.');
+  expect(section()!.querySelector('[role="note"]')!.textContent)
+    .toBe('The server updates no tool by itself: hyper-tools-update is off. The button still updates now.');
   expect(row('claude')).toContain('Installed 2.1.0');
+});
+
+it('keeps the button usable with the setting off, and a press starts an update', async () => {
+  await open({ ...mixed(), setting: 'off' });
+  expect(section()!.querySelector('[role="note"]')!.textContent).toContain('The server updates no tool by itself');
+  expect([label(), button().disabled]).toEqual(['Update now', false]);
+  app.post.mockResolvedValueOnce({ ...mixed(), setting: 'off', running: true });
+  await act(async () => button().click());
+  expect(app.post).toHaveBeenCalledExactlyOnceWith('/api/tools', {});
+  expect(section()!.querySelector('[role="alert"]')).toBeNull();
+  expect(section()!.querySelector('[role="status"]')!.textContent).toContain('is running');
 });
 
 it('follows the setting saved in the same Settings, off and on again, without opening the screen again', async () => {

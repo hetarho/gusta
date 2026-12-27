@@ -264,7 +264,7 @@ Claude Code, Codex and agy keep their own automatic update, and GUSTA never turn
 
 - **Nothing is replaced during work.** While a lobby or room turn, a project run or a sign-in to an agent tool goes on, the server updates no tool and tries again at a later hourly check. Work you started in a terminal, outside the server, is not seen: end it before you update by hand.
 - **Update now.** Press the button in the agent tools part of lobby **Settings**, ask in the lobby, or run `gusta hyper tools update` on the server. This updates every tool that is behind, without the 24 hours. During work it is refused and names what works. `gusta hyper tools status` shows the versions and the last result. Only a trusted device starts an update.
-- **Turn the server's part off.** Set `hyper-tools-update` to `off` in the GUSTA settings part of lobby **Settings**. The server then updates no tool by itself and posts no notice about one. It still shows the versions, and an update you start yourself still runs. A tool's own update is not affected.
+- **Turn the server's part off.** Set `hyper-tools-update` to `off` in the GUSTA settings part of lobby **Settings**. The server then updates no tool by itself and posts no notice about one. It still shows the versions, and the button, `gusta hyper tools update` and a request in the lobby still update every tool that is behind. A tool's own update is not affected.
 - **A notice** comes in two cases, once for each version: a tool is still behind 3 days after the newer version was published (with the reason, when an update failed), or after the server's update a tool does not start or an account is no longer signed in. Sign that account in again under accounts.
 - **No earlier version is restored.** The server never returns a tool to an earlier version, also when the new one does not work.
 - **Not updated by this:** the Git host's client, the private network client and the container runtime. A tool that is not installed is not installed by this, and a GUSTA upgrade changes no agent tool.
@@ -563,7 +563,7 @@ Claude Code, Codex, agy는 스스로 하는 자동 업데이트를 그대로 유
 
 - **작업 중에는 아무것도 바꾸지 않습니다.** 로비나 방의 턴, 프로젝트 실행, 에이전트 도구 로그인이 진행 중이면 서버는 도구를 업데이트하지 않고 다음 시간별 검사에서 다시 시도합니다. 서버 밖 터미널에서 시작한 작업은 서버가 보지 못합니다. 직접 업데이트하기 전에 그 작업을 끝내세요.
 - **지금 업데이트하기.** 로비 **설정**의 에이전트 도구 부분에 있는 버튼을 누르거나, 로비에 요청하거나, 서버에서 `gusta hyper tools update`를 실행합니다. 24시간을 기다리지 않고 뒤처진 도구를 모두 업데이트합니다. 작업 중이면 거절하고 무엇이 작업 중인지 알려 줍니다. `gusta hyper tools status`는 버전과 마지막 결과를 보여 줍니다. 업데이트는 신뢰한 기기에서만 시작할 수 있습니다.
-- **서버의 업데이트 끄기.** 로비 **설정**의 GUSTA 설정 부분에서 `hyper-tools-update`를 `off`로 바꿉니다. 그러면 서버는 스스로 도구를 업데이트하지 않고 도구에 관한 알림도 올리지 않습니다. 버전은 계속 보여 주고, 직접 시작한 업데이트는 실행됩니다. 도구 자체의 자동 업데이트에는 영향이 없습니다.
+- **서버의 업데이트 끄기.** 로비 **설정**의 GUSTA 설정 부분에서 `hyper-tools-update`를 `off`로 바꿉니다. 그러면 서버는 스스로 도구를 업데이트하지 않고 도구에 관한 알림도 올리지 않습니다. 버전은 계속 보여 주고, 버튼과 `gusta hyper tools update`, 로비 요청은 off에서도 뒤처진 도구를 모두 업데이트합니다. 도구 자체의 자동 업데이트에는 영향이 없습니다.
 - **알림**은 두 경우에 버전마다 한 번 옵니다. 새 버전이 나온 지 3일이 지나도 도구가 뒤처져 있을 때(업데이트가 실패했다면 그 이유와 함께), 그리고 서버가 업데이트한 뒤 도구가 시작되지 않거나 계정의 로그인이 풀렸을 때입니다. 로그인이 풀린 계정은 계정에서 다시 로그인합니다.
 - **이전 버전으로 되돌리지 않습니다.** 새 버전이 동작하지 않아도 서버는 도구를 이전 버전으로 돌리지 않습니다.
 - **이 기능이 업데이트하지 않는 것:** Git 호스트 클라이언트, 사설망 클라이언트, 컨테이너 런타임. 설치되지 않은 도구를 설치하지 않고, GUSTA 업그레이드는 에이전트 도구를 바꾸지 않습니다.

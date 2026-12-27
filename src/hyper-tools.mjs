@@ -67,13 +67,14 @@ async function newestOf(tool, known, { request, platform }) {
 }
 
 // What is known of a tool. `behindSince` is when its newer version was published, or when the server first saw
-// that version where the vendor tells no time.
+// that version where the vendor tells no time. Only a copy that is there counts: a user who never had the tool does
+// not make it behind.
 function judge(tool, copies, found, known, now) {
   const versions = Object.fromEntries(COPIES.map(copy => [copy, copies[copy].version]))
   const present = Object.fromEntries(COPIES.map(copy => [copy, copies[copy].present]))
   if (!COPIES.some(copy => present[copy])) return { tool, installed: false, present, ...versions, newest: null, published: null, seen: null, behind: false, behindSince: null }
   const seen = found && (known?.newest === found.newest && instant(known.seen) || new Date(now).toISOString())
-  const behind = Boolean(found) && COPIES.some(copy => newer(found.newest, versions[copy]))
+  const behind = Boolean(found) && COPIES.some(copy => present[copy] && newer(found.newest, versions[copy]))
   return { tool, installed: true, present, ...versions, newest: found?.newest ?? null, published: found?.published ?? null, seen: seen || null, behind, behindSince: behind ? found.published ?? seen : null }
 }
 
@@ -106,14 +107,15 @@ export async function readTools(deps) {
 export const due = (state, mode, now) => state.behind && (mode === 'hand' || now - Date.parse(state.behindSince) > TOOLS_UPDATE.behindHours * 3600000)
 
 // Updates the copies that are older than `state.newest`, reads the versions again and checks that the tool still
-// works: every copy of a server's user answers, so a copy that user never had is not working and is not installed. Resolves to {state, last, notWorking}; notWorking names an account, `last` does not.
+// works: every copy that was there when this update began answers. A copy a user never had is not installed, not
+// checked and not reported. Resolves to {state, last, notWorking}; notWorking names an account, `last` does not.
 async function updateTool(state, known, deps) {
   const { tool, newest } = state, at = new Date(deps.now()).toISOString()
   const versions = from => Object.fromEntries(COPIES.map(copy => [copy, from[copy]]))
   const signedIn = async () => (await deps.signIns(tool)).filter(entry => entry.signedIn === true)
   const before = await signedIn(), failures = []
   for (const copy of COPIES) {
-    if (!newer(newest, state[copy])) continue
+    if (!state.present[copy] || !newer(newest, state[copy])) continue
     const result = await deps.shell[copy](UPDATE[tool].command(newest), { timeout: TIMEOUT.update }).catch(() => null)
     if (result?.code !== 0) failures.push(`${copy}: ${result ? ended(result) : NOT_RUN}`)
   }
@@ -121,7 +123,7 @@ async function updateTool(state, known, deps) {
   const after = judge(tool, copies, { newest, published: state.published }, known, deps.now())
   const still = await signedIn()
   const notWorking = [
-    ...COPIES.filter(copy => deps.shell[copy] && !after[copy]).map(copy => ({ copy })),
+    ...COPIES.filter(copy => state.present[copy] && !after[copy]).map(copy => ({ copy })),
     ...before.filter(was => !still.some(is => is.copy === was.copy && is.account === was.account)).map(({ copy, account }) => ({ copy, account })),
   ]
   const earlier = COPIES.filter(copy => newer(state[copy], after[copy])).map(copy => `${copy}: an earlier version was installed`)

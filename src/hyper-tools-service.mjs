@@ -112,26 +112,19 @@ export async function create(context) {
     const t = await words(), names = working.map(work => work.kind === 'move' ? t(work.name, '서버를 다른 버전으로 옮기는 중') : workName(work, t)), list = names.map(name => `- ${name}`).join('\n')
     throw Object.assign(new ToolsRefusal(t(`No agent tool is updated while work goes on:\n${list}`, `작업이 진행 중이라 에이전트 도구를 업데이트하지 않습니다:\n${list}`)), { data: { working: names } })
   }
-  // With the setting off the server updates no tool (HYPER-51), by hand neither.
-  async function refuseOff(value) {
-    if (value !== 'off') return
-    const t = await words()
-    throw new ToolsRefusal(t(`No agent tool is updated while ${SETTING} is off. Turn it on in the lobby's Settings or with gusta config --global.`, `${SETTING}가 off인 동안에는 에이전트 도구를 업데이트하지 않습니다. 로비의 설정이나 gusta config --global로 켜세요.`))
-  }
   const refuseSecond = () => {
     if (stopped) throw new ToolsRefusal('The server is stopping.')
     if (running || waiting) throw new ToolsRefusal('An update of the agent tools is already running.')
   }
 
-  // The update by hand: every tool that is behind. Refused with the setting off and, with what works, while work
-  // goes on. Resolves to { state, done } when the update has started: `done` ends with it and never rejects, and
+  // The update by hand: every tool that is behind, also with the setting off (HYPER-51). Refused, with what works,
+  // while work goes on. Resolves to { state, done } when the update has started: `done` ends with it and never rejects, and
   // resolves to the error of an update that threw.
   async function start() {
     refuseSecond()
     let begun
     const first = new Promise(resolve => { begun = resolve })
     const value = await setting().catch(() => SETTINGS[SETTING].default)
-    await refuseOff(value)
     refuseSecond()
     const outcome = run(HAND, begun)
     const done = outcome.then(({ results }) => { if (results) tell('update', value, { mode: HAND, results: ended(results) }) },
@@ -152,7 +145,6 @@ export async function create(context) {
     try {
       open = new Set(await lobbyTurns())
       value = await setting().catch(() => SETTINGS[SETTING].default)
-      await refuseOff(value)
     } catch (error) { waiting = false; throw error }
     const done = (async () => {
       try {

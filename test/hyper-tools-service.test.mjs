@@ -177,26 +177,44 @@ test('by hand every tool that is behind is updated at once, and work refuses it 
   await assert.rejects(busy.service.start(), { message: /:\n- A move of the server to another version$/ })
 })
 
-test('with the setting off no start by hand updates a tool, from the terminal, a device or the lobby', async t => {
-  const w = await started(t, { setting: 'off', working: [TURN] })
-  const table = routes(w.context, w.service)
-  const post = (path, body) => table.find(entry => entry.method === 'POST' && entry.path === path).handler({ body })
-  const off = { statusCode: 409, message: /^No agent tool is updated while hyper-tools-update is off\./ }
-  await assert.rejects(post('/api/tools'), off)
-  await assert.rejects(post('/local/tools', { update: true }), off)
-  await assert.rejects(post('/local/tools', { update: true, afterTurn: true }), off)
-  assert.deepEqual([w.calls, w.events, w.holds, w.sleeps, (await w.service.state()).waiting], [['read deps'], [], 0, [], false])
-  const korean = await create({ ...w.context, deps: { tools: { ...w.context.deps.tools, words: async () => (_en, ko) => ko } } })
-  t.after(() => korean.dispose())
-  await assert.rejects(korean.start(), { message: /^hyper-tools-update가 off인 동안에는/ })
-  // Turned off while a start waits for the lobby turn: refused then, and the journal says so.
-  w.setting = 'on'
-  w.onSleep = async () => { w.setting = 'off'; w.working = [] }
-  await (await w.service.startAfterTurn()).done
-  assert.deepEqual([w.calls.length, w.events.map(({ data }) => [data.event, data.held])], [1, [['refused', []]]])
-  w.setting = 'on'
-  await (await w.service.start()).done
-  assert.equal(w.calls.at(-1), 'update hand deps held:tools')
+test('with the setting off a start by hand updates, from the terminal, a device and the lobby, and the hourly check does not', async t => {
+  const table = w => routes(w.context, w.service)
+  const post = (w, path, body) => table(w).find(entry => entry.method === 'POST' && entry.path === path).handler({ body })
+  const ran = w => [w.calls, w.events.map(({ data }) => [data.event, data.mode, data.setting, data.results])]
+  const updated = [['update hand deps held:tools'], [['update', 'hand', 'off', [{ tool: 'claude', result: 'updated' }]]]]
+
+  const hourly = await started(t, { setting: 'off' })
+  await hourly.tick()
+  assert.deepEqual([hourly.calls, hourly.events], [[], []])
+
+  // The terminal command waits for the update and gets the state after it.
+  const terminal = await started(t, { setting: 'off', behind: 2 })
+  const after = await post(terminal, '/local/tools', { update: true })
+  assert.deepEqual([after.setting, after.running, after.tools[0].behind], ['off', false, false])
+  assert.deepEqual(ran(terminal).map((part, index) => index ? part : part.slice(0, 1)), updated)
+
+  const device = await started(t, { setting: 'off', behind: 2 })
+  assert.deepEqual((({ setting, running }) => [setting, running])(await post(device, '/api/tools')), ['off', true])
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(ran(device), updated)
+
+  const lobby = await started(t, { setting: 'off', behind: 2, working: [TURN] })
+  lobby.onSleep = async () => { lobby.working = [] }
+  const asked = await lobby.service.startAfterTurn()
+  assert.deepEqual([asked.state.setting, asked.state.waiting], ['off', true])
+  await asked.done
+  assert.deepEqual(ran(lobby), updated)
+
+  // The other refusals stay: running work, and a second start.
+  const busy = await started(t, { setting: 'off', working: [RUN] })
+  await assert.rejects(post(busy, '/api/tools'), { statusCode: 409, message: /^No agent tool is updated while work goes on:/ })
+  const twice = await started(t, { setting: 'off' })
+  let open
+  twice.gate = new Promise(resolve => { open = resolve })
+  const first = await twice.service.start()
+  await assert.rejects(twice.service.start(), { statusCode: 409, message: 'An update of the agent tools is already running.' })
+  open()
+  await first.done
 })
 
 test('an update by hand that throws fails the terminal command, with the hold released and the journal written', async t => {

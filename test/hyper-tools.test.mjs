@@ -149,16 +149,39 @@ test('a failing tool does not stop the next, and its reason is kept without what
   assert.doesNotMatch(JSON.stringify([thrown.record(), unchecked.record()]), /example\.test/)
 })
 
-test('a server with two users reports a copy its project user lacks as not-working and does not install it', async () => {
+test('a copy the project user never had is not installed, not checked and not reported, with two users and with one', async () => {
   const published = { claude: { version: '2.1.0', time: ago(40) } }
   const two = world({ installed: { service: { claude: '2.0.0' }, project: {} }, published })
   const claude = of(await updateTools({}, two.deps), 'claude')
-  assert.deepEqual([claude.result, claude.notWorking, claude.service, claude.project], ['not-working', [{ copy: 'project' }], '2.1.0', null])
+  assert.deepEqual([claude.result, claude.notWorking, claude.service, claude.project, claude.behind], ['updated', undefined, '2.1.0', null, false])
   assert.deepEqual(two.updates(), [`service: ${UPDATE.claude.command('2.1.0')}`])
-  // One user: there is no second copy to answer.
+  assert.equal(two.record().claude.last.notWorking, undefined)
+  // One user: there is no second copy.
   const one = world({ installed: { service: { claude: '2.0.0' }, project: {} }, published })
   one.deps.shell.project = null
-  assert.equal(of(await updateTools({}, one.deps), 'claude').result, 'updated')
+  const alone = of(await updateTools({}, one.deps), 'claude')
+  assert.deepEqual([alone.result, alone.notWorking, alone.service], ['updated', undefined, '2.1.0'])
+  assert.deepEqual(one.updates(), [`service: ${UPDATE.claude.command('2.1.0')}`])
+  // "Never had" is what this update read at its start, not the record of an earlier one.
+  const recorded = world({ installed: { service: { claude: '2.0.0' }, project: {} }, published,
+    record: { claude: { present: { service: true, project: true }, service: '2.0.0', project: '2.0.0' } } })
+  assert.equal(of(await updateTools({}, recorded.deps), 'claude').result, 'updated')
+  // A copy that was there before the update and is gone or does not start after it is still not-working.
+  const installed = both({ claude: '2.0.0' })
+  const gone = world({ installed, published, update(copy) { if (copy === 'project') delete installed.project.claude; else installed.service.claude = '2.1.0'; return { code: 0, stdout: '', stderr: '' } } })
+  const lost = of(await updateTools({}, gone.deps), 'claude')
+  assert.deepEqual([lost.result, lost.notWorking], ['not-working', [{ copy: 'project' }]])
+})
+
+test('a tool that only the service user has is behind or current by that copy alone', async () => {
+  const published = { claude: { version: '2.1.0', time: ago(40) } }
+  const behind = of(await readTools(world({ installed: { service: { claude: '2.0.0' }, project: {} }, published }).deps), 'claude')
+  assert.deepEqual([behind.behind, behind.behindSince, behind.present], [true, ago(40), { service: true, project: false }])
+  const current = of(await readTools(world({ installed: { service: { claude: '2.1.0' }, project: {} }, published }).deps), 'claude')
+  assert.deepEqual([current.behind, current.behindSince], [false, null])
+  const w = world({ installed: { service: { claude: '2.1.0' }, project: {} }, published })
+  assert.equal(of(await updateTools({ mode: 'hand' }, w.deps), 'claude').result, 'current')
+  assert.deepEqual(w.updates(), [])
 })
 
 test('the project user\'s sign-in is asked with that user\'s PATH, and a sign-in lost there is not-working', async () => {
