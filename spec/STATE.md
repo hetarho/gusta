@@ -51,7 +51,6 @@ gusta-registered: true
 | T634 | The server attaches the card of an asked candidate to the answer and serves the learned defaults of a room | ARCH HYPER | T632 | todo |
 | T635 | A room's conversation shows the card that asks whether a candidate becomes a default | ARCH HYPER | T634 | todo |
 | T636 | The room menu opens a sheet that lists the learned defaults and the candidates | ARCH HYPER | T635 | todo |
-| T638 | A turn that a stop or a restart of the server ended goes on once by itself after the next start | HYPER ARCH | - | doing@261227.t638a |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -65,7 +64,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T633 T634 T638
+- gusta-implement-task T633 T634
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
 - gusta-implement-task T609 (the server's usage figures in a project's routing: T609 first, then T610)
