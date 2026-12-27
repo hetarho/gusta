@@ -417,6 +417,19 @@ test('the stream replays and sends only what the session may read', { timeout: 1
   assert.equal((await open('GET', '/api/events?after=x', { headers })).statusCode, 400)
 })
 
+test('a question that takes several keeps its mark in the replay and live', { timeout: 10_000 }, async t => {
+  const { context: { journal }, open, session } = await start(t, { saved: { lobby: [], 'room:a': [] } })
+  const { headers } = await session()
+  const asked = { type: 'answer', text: 'Which?', choices: ['one', 'two'], several: true, error: false, approval: null }
+  const write = () => journal.append('room:a', 'frame', { ...asked, account: SECRET })
+  write()
+  const [replayed] = await events(await open('GET', '/api/events?', { headers }), 1)
+  assert.deepEqual(replayed.data, asked)
+  const live = events(await open('GET', `/api/events?after=${replayed.id}`, { headers }), 1)
+  write()
+  assert.deepEqual((await live)[0].data, asked)
+})
+
 test('a session lists, reads and commands every conversation of its rooms', async t => {
   const [first, past, foreign] = [1, 2, 3].map(uuid)
   const { call, calls, context, session } = await start(t, { saved: { lobby: [], 'room:a': [first, past], 'room:b': [foreign] } })

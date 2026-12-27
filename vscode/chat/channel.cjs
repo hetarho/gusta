@@ -54,7 +54,7 @@ function connectChat({ vscode, cli, protocol, folder, provider, model, access, l
       }
       greeted = true
       write(protocol.chatFrame({ type: 'open', cwd, provider, model, access, conversation, language: language?.value,
-        accepts: ['choices', 'passed'] }))
+        accepts: ['choices', 'several', 'passed'] }))
     } else if (event.type === 'fatal') fail(event.text)
     else if (event.type === 'ready' && greeted && !ready) {
       if (model && event.model !== model) return fail(t('Could not apply the selected model. ', '선택한 모델을 적용할 수 없습니다. ') + help())

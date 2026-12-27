@@ -1,11 +1,11 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { PublishRequest } from '../api/publish';
 import type { RightsRequest } from '../api/rights';
 import { publishEnd } from '../features/live/PublishCard';
 import { toldEnds } from '../features/rights/RightsCards';
 import { formatText, type ChipActions } from './format';
 import { transcriptText, type Outgoing } from '../app/outbox';
-import { firstUnread, questionOpen, type Conversation, type Message } from './reduce';
+import { answerLines, firstUnread, questionOpen, type Conversation, type Message } from './reduce';
 import type { Attachment } from '../features/attach/image';
 import { t, type Language } from '../i18n/strings';
 
@@ -29,7 +29,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
   const rightsEnds = rights && toldEnds(messages, rights.finished);
   const publishEnds = publishes && toldEnds(messages, publishes.finished, publishEnd);
   const afterTranscript = [...conversation.waiting ?? [], ...outgoing].map(({ text }) => ({ who: 'user', text }));
-  const list = messages.map(({ who, text, choices, passed, ended, at }, index) => {
+  const list = messages.map(({ who, text, choices, several, passed, ended, at }, index) => {
     const right = rightsEnds?.get(index);
     if (right) return <Fragment key={`rights-${right.id}`}>{rights!.card(right)}</Fragment>;
     const publish = publishEnds?.get(index);
@@ -39,7 +39,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
         aria-label={t(lang, who === 'user' ? 'you' : 'coordinator')} key={index}>
         {formatText(text, actions)}
         {at && timeOfDay(at, lang) && <time className="passed-mark answer-time" dateTime={at}>{timeOfDay(at, lang)}</time>}
-        {choices && <Choices lang={lang} options={choices} later={[...messages.slice(index + 1), ...afterTranscript]}
+        {choices && <Choices lang={lang} options={choices} several={several} later={[...messages.slice(index + 1), ...afterTranscript]}
           open={questionOpen([...messages, ...afterTranscript], index)} choose={choose} held={held} />}
         {passed && <div className="passed-mark">{t(lang, passed.read ? 'passedRead' : 'passedOn')}</div>}
         {ended && <div className="passed-mark ended-mark">{t(lang, endedTexts[ended])}</div>}
@@ -101,24 +101,35 @@ const HALF = 18;
 export const choiceLayout = (options: string[]) =>
   options.length > 1 && options.every((option) => option.length + (option.match(WIDE)?.length ?? 0) <= HALF) ? 'grid' : 'list';
 
-// The options of a question (ARCH-23). Once it is no longer `open`, they only show which one the owner answered.
-function Choices({ lang, options, later, open, choose, held }: {
-  lang: Language; options: string[]; later: Message[]; open: boolean; choose?: (option: string) => void; held?: boolean;
+// The options of a question (ARCH-23). Once it is no longer `open`, they only show which the owner answered.
+// One that takes `several` is ticked here and sent by Send: the ticks live on this page alone, so a reload shows none.
+function Choices({ lang, options, several, later, open, choose, held }: {
+  lang: Language; options: string[]; several?: boolean; later: Message[]; open: boolean; choose?: (option: string) => void; held?: boolean;
 }) {
-  const answer = later.find(({ who }) => who === 'user')?.text.trim();
-  return (
+  const [ticked, setTicked] = useState<readonly number[]>([]);
+  const answer = later.find(({ who }) => who === 'user')?.text;
+  const answered = answer === undefined ? [] : several ? answerLines(answer) : [answer.trim()];
+  const ticking = several && answer === undefined;
+  const off = held || !open;
+  const tick = (index: number) => setTicked(ticked.includes(index) ? ticked.filter((other) => other !== index) : [...ticked, index]);
+  return <>
     <div className="chat-actions choices" data-layout={choiceLayout(options)}>
       {options.map((option, index) => {
-        const chosen = option === answer;
+        const chosen = answered.includes(option), marked = chosen || (ticking && ticked.includes(index));
         const className = chosen ? 'chosen' : undefined;
-        const name = chosen ? <>
-          <span aria-hidden="true">✓</span>{option}<span className="sr-only">({t(lang, 'chosenOption')})</span>
+        const name = marked ? <>
+          <span aria-hidden="true">✓</span>{option}{chosen && <span className="sr-only">({t(lang, 'chosenOption')})</span>}
         </> : option;
         return choose
-          ? <button type="button" className={className} key={index} disabled={held || !open}
-            onClick={() => choose(option)}>{name}</button>
+          ? <button type="button" className={className} key={index} disabled={off} aria-pressed={ticking ? ticked.includes(index) : undefined}
+            onClick={() => (several ? tick(index) : choose(option))}>{name}</button>
           : <span className={className} key={index}>{name}</span>;
       })}
     </div>
-  );
+    {/* In the order of the question, whatever the order of ticking. */}
+    {choose && ticking && <div className="chat-actions choices-send">
+      <button type="button" className="primary" disabled={off || ticked.length === 0}
+        onClick={() => choose(options.filter((_, index) => ticked.includes(index)).join('\n'))}>{t(lang, 'send')}</button>
+    </div>}
+  </>;
 }

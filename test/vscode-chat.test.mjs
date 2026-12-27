@@ -101,7 +101,7 @@ test('a dedicated remote shell exchanges only framed data after the CLI handshak
   t.stream.write('shell start\r\n\x1b]633;C\x07')
   t.emit(hello)
   await tick()
-  assert.deepEqual(decode(t.sent[0]), { type: 'open', cwd: remote.uri.path, provider, accepts: ['choices', 'passed'] })
+  assert.deepEqual(decode(t.sent[0]), { type: 'open', cwd: remote.uri.path, provider, accepts: ['choices', 'several', 'passed'] })
   t.emit({ type: 'ready', provider })
   await tick()
   assert.deepEqual(t.events, [{ type: 'ready', provider }])
@@ -1113,14 +1113,26 @@ test('the host checks the options again and shows refused ones as a plain list, 
   c.emit({ type: 'start', text: 'ask', speaker: 'claude' })
   c.emit({ type: 'answer', text: '', choices: options })
   assert.deepEqual(c.current().messages.at(-1).choices, options)
+  // The mark of a question that takes several stays with checked options only.
+  const some = several => {
+    c.emit({ type: 'start', text: 'ask', speaker: 'claude' })
+    c.emit({ type: 'answer', text: 'Which ones?', choices: options, several })
+    return c.current().messages.at(-1).several
+  }
+  assert.deepEqual([some(true), some(false), some('yes')], [true, undefined, undefined])
+  c.emit({ type: 'start', text: 'ask', speaker: 'claude' })
+  c.emit({ type: 'answer', text: 'Which ones?', choices: ['a', '/clear'], several: true })
+  assert.equal('several' in c.current().messages.at(-1), false)
 
   await c.send('new')
   c.emit({ type: 'ready', provider: 'claude', history: true, conversation: first })
   c.emit({ type: 'history', conversation: first, conversations: [], messages: [
     { who: 'claude', text: 'Which one?', choices: options }, { who: 'user', text: 'Start over', choices: options },
+    { who: 'claude', text: 'Which ones?', choices: options, several: true },
     { who: 'claude', text: 'And now?', choices: ['a', '/clear'] }] })
   assert.deepEqual(c.current().messages, [
     { who: 'claude', text: 'Which one?', error: false, choices: options }, { who: 'user', text: 'Start over', error: false },
+    { who: 'claude', text: 'Which ones?', error: false, choices: options, several: true },
     { who: 'claude', text: 'And now?\n\n- a\n- /clear', error: false }])
   c.chat.dispose()
 })
@@ -1195,6 +1207,53 @@ test('answered options stay without being pressable and mark the chosen one, als
       [['Keep the draft', '', true], ['✓ Start over', 'chosen', true], ['Yes', '', true], ['No', '', true]])
     assert.equal(optionButtons(shown)[1]['aria-label'], 'Start over (chosen)')
   }
+})
+
+const sendButton = view => view.$('#thread').children.flatMap(row => row.children).find(child => child.className === 'primary')
+const shownOptions = view => optionButtons(view).map(({ textContent, className, disabled }) => [textContent, className, disabled])
+
+test('a question that takes several ticks its options and sends them with one Send, in the order of the question', () => {
+  const view = composer(), three = ['Red', 'Green', 'Blue']
+  const asked = { canWait: true, revision: 1, messages: [{ who: 'claude', text: 'Which ones?', choices: three, several: true }] }
+  view.render(asked)
+  assert.deepEqual([optionButtons(view).map(button => button.disabled), sendButton(view).disabled], [[false, false, false], true])
+  optionButtons(view)[2].click()
+  optionButtons(view)[0].click()
+  optionButtons(view)[1].click()
+  optionButtons(view)[1].click()
+  assert.deepEqual(shownOptions(view), [['✓ Red', 'chosen', false], ['Green', '', false], ['✓ Blue', 'chosen', false]])
+  assert.deepEqual(optionButtons(view).map(button => button['aria-pressed']), ['true', 'false', 'true'])
+  assert.deepEqual([view.requests(), sendButton(view).disabled], [[], false])
+  // A turn holds the options and Send. The ticks stay.
+  view.render({ ...asked, active: true })
+  assert.deepEqual([optionButtons(view).map(button => button.disabled), sendButton(view).disabled], [[true, true, true], true])
+  view.render(asked)
+  assert.equal(sendButton(view).disabled, false)
+  sendButton(view).click()
+  assert.deepEqual(view.requests(), ['Red\nBlue'])
+  assert.deepEqual([optionButtons(view).map(button => button.disabled), sendButton(view).disabled], [[true, true, true], true])
+
+  // Clearing the last tick disables Send again.
+  const other = composer()
+  other.render(asked)
+  optionButtons(other)[0].click()
+  optionButtons(other)[0].click()
+  assert.deepEqual([sendButton(other).disabled, shownOptions(other)[0]], [true, ['Red', '', false]])
+
+  // After the answer every option that equals a line of it is marked, and Send is gone. A reloaded view shows the same.
+  const answered = [...asked.messages, { who: 'user', text: 'Blue\n Red \nPurple' }, { who: 'claude', text: 'And?', choices: three, several: true }]
+  for (const shown of [view, composer()]) {
+    shown.render({ revision: 2, messages: answered.slice(0, 2) })
+    assert.deepEqual(shownOptions(shown), [['✓ Red', 'chosen', true], ['Green', '', true], ['✓ Blue', 'chosen', true]])
+    assert.equal(sendButton(shown), undefined)
+    // A new question starts with none ticked.
+    shown.render({ canWait: true, revision: 3, messages: answered })
+    assert.deepEqual([shownOptions(shown).slice(3), sendButton(shown).disabled], [[['Red', '', false], ['Green', '', false], ['Blue', '', false]], true])
+  }
+  // A question that takes one marks only a whole answer.
+  const one = composer()
+  one.render({ revision: 1, messages: [{ who: 'claude', text: 'Which?', choices: three }, { who: 'user', text: 'Red\nBlue' }] })
+  assert.deepEqual([shownOptions(one).map(([text]) => text), sendButton(one)], [three, undefined])
 })
 
 test('a passed message shows its mark without a withdraw button and counts toward the limit until it is read', () => {

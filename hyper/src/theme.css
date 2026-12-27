@@ -1005,6 +1005,8 @@
   /* The text goes on: a still mark behind its last word. */
   .written-message > p:last-child::after { content: ""; @apply ml-1 inline-block rounded-full bg-accent align-middle; width: 0.5em; height: 0.5em; }
   .message > .choices { margin-top: calc(var(--spacing) * 3); }
+  /* Send of a question that takes several stands under its options (ARCH-23). */
+  .message > .choices-send { margin-top: calc(var(--spacing) * 2); }
 
   /* A view with nothing in it: the lit wall and one line on it, the same in every view of a room. */
   .chat-scroll:has(.empty-talk) { @apply flex flex-col; }

@@ -162,7 +162,7 @@ test('a posted frame reaches the engine and its frames reach the stream unchange
   assert.equal(log.length, 1)
   const { targetRoot, project, provider, access, accepts, env } = log[0][1]
   assert.equal(project, root)
-  assert.deepEqual(accepts, ['choices', 'passed', 'model', 'runs'])
+  assert.deepEqual(accepts, ['choices', 'several', 'passed', 'model', 'runs'])
   assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', XDG_STATE_HOME: context.env.XDG_STATE_HOME, GUSTA_HYPER: '1', [PROJECT_ENV.token]: env[PROJECT_ENV.token], [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: 'http://127.0.0.1:4600', [PROJECT_ENV.conversation]: log[0][1].conversation } })
   assert.equal(rooms.projectOfToken(env[PROJECT_ENV.token]), id)
 })

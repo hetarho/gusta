@@ -24,7 +24,7 @@ async function conversation(t, options = {}, extra = {}) {
 }
 
 // ARCH-23
-const marking = /^When you ask the user a yes\/no question or one that takes one answer out of 2 to 6, .*language is `choices`.*\n/m
+const marking = /^When you ask the user a yes\/no question or one that takes one answer out of 2 to 6, .*language is `choices`.*When the question takes several of 2 to 6 options, open the block with `choices several` instead\. Write no block when free text is wanted\.\n/m
 
 // The parts without the time each answer was written: tests of the texts leave it to those of the times.
 const untimed = parts => parts.map(({ at, ...part }) => part)

@@ -939,9 +939,9 @@ export function create(context) {
     const saveSettings = options => options.global ? vibeSettings(options) : users.invoke('./settings.mjs', 'vibeSettings', options)
     session.engine = await openChat({
       targetRoot: session.folder, project: root, env: roomEnv, provider, access: values['permission-mode'],
-      // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
+      // The web client shows option buttons and ticks several of them (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
       // The room places the questions of work runs (HYPER-39).
-      language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'passed', 'model', 'runs'],
+      language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'several', 'passed', 'model', 'runs'],
       modelChoice: () => ownerModels.turn(talk.key), mayDeliver: () => mayDeliver(room, talk, session), paused, emit: frame => onFrame(room, talk, session, frame),
       ...(users && {
         launcher,

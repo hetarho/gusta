@@ -198,7 +198,7 @@ export function conversationOfPage(turns: Turn[], { standing, frames, told }: Pi
     const { asked } = shown;
     if (event.data.type === 'answer') {
       // It is the answer of the last turn once more, with its buttons and its proposal.
-      const { text, choices, error } = event.data;
+      const { text, choices, several, error } = event.data;
       const { messages } = shown;
       // The turn's record has the kept text and how it ended: the frame adds it no second time.
       take(error && last?.written ? { ...event, data: { ...event.data, written: undefined } } : event);
@@ -209,7 +209,7 @@ export function conversationOfPage(turns: Turn[], { standing, frames, told }: Pi
         shown = { ...shown, messages: [
           ...messages.slice(0, -turnMessages([last]).length),
           ...turnMessages([{ ...last, parts: [...parts.slice(0, -1), { messages: end.messages, told: end.told }] }]),
-          ...answerMessage(end.text, choices, end.at),
+          ...answerMessage(end.text, choices, end.at, several),
         ] };
       }
       // The summary of a run that ended before that turn left with it.
