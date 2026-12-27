@@ -659,7 +659,8 @@ function comparing(t) {
   const made = machine(t), { world, context } = made
   Object.assign(world, { choices: new Map(), removals: [] })
   Object.assign(context.deps.previews, {
-    choiceStates: async (root, previews) => previews.map(({ kind, name }) => {
+    choiceStates: async (root, previews, options) => previews.map(({ kind, name }) => {
+      world.settles?.push(Boolean(options?.settle))
       const state = world.choices.get(`${kind}:${name}`) ?? null
       if (state instanceof Error) throw state
       return state
@@ -714,6 +715,71 @@ test('a choice recorded while the server was down closes its previews at the sta
   assert.deepEqual(closed(world), [['aaa', 'home', 'chosen']])
   await settled(() => world.told.length)
   assert.deepEqual(world.signals, [[-71, 'SIGTERM']])
+})
+
+test('at its start the server has what a planning record settled stored, and a showcase dropped that way keeps its branches', async t => {
+  const { world, start } = comparing(t)
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const first = await start()
+  world.pids.add(71).add(72)
+  await first.service.open(preview('variant', 'cart-a', 5001, 71))
+  await first.service.open(preview('variant', 'menu-a', 5002, 72))
+  world.settles = []
+  // A check while the server runs stores nothing: the save that moved the record on did.
+  t.mock.timers.tick(PREVIEW.branchCheckMs)
+  await delay(50)
+  assert.deepEqual(world.settles, [false, false])
+  await first.dispose()
+  world.settles = []
+  world.choices.set('variant:cart-a', { slug: 'cart', chosen: [], dropped: true, at: 1000, byRecord: true })
+  world.choices.set('variant:menu-a', { slug: 'menu', chosen: ['b'], dropped: false, at: 1000, byRecord: true })
+  await start()
+  await settled(() => world.removals.length === 2)
+  assert.deepEqual(world.settles, [true, true])
+  assert.deepEqual(closed(world), [['aaa', 'cart-a', 'chosen'], ['aaa', 'menu-a', 'chosen']])
+  assert.deepEqual(world.removals.map(([, asked]) => asked).sort((a, b) => a.slug.localeCompare(b.slug)),
+    [{ kind: 'variant', slug: 'cart', chosen: [], keepBranches: true }, { kind: 'variant', slug: 'menu', chosen: ['b'] }])
+})
+
+test('a planning record that settled a comparison is stored as its choice once, and a stored choice is left as it is', async t => {
+  const { root, git } = await repository(t)
+  const workspace = await inspectWorkspace({ targetRoot: root })
+  const made = (slug, names) => {
+    const variants = {}
+    for (const name of names) {
+      const tree = path.join(worktreeHome(workspace), 'ab', `${slug}-${name}`)
+      git('worktree', 'add', '-q', '-b', `ab/${slug}/${name}`, tree, 'trunk')
+      variants[name] = { branch: `ab/${slug}/${name}`, path: tree, runs: [] }
+    }
+    mkdirSync(path.join(runtimeRoot(workspace), 'ab'), { recursive: true })
+    writeFileSync(path.join(runtimeRoot(workspace), 'ab', `${slug}.json`), JSON.stringify({ slug, variants }))
+    return variants
+  }
+  const cart = made('cart', ['a', 'b']), menu = made('menu', ['a', 'b']), side = made('side', ['a', 'b'])
+  const listed = async slug => (await choices({ targetRoot: root, localOnly: true, archived: true })).groups.find(group => group.id === `showcase:${slug}`)
+  // side: the owner chose a before the record named b.
+  await choices({ targetRoot: root, action: 'select', id: 'showcase:side', revision: (await listed('side')).revision, selected: ['a'] })
+  mkdirSync(path.join(root, 'spec/ideation'), { recursive: true })
+  const record = (slug, quote, prototype) => writeFileSync(path.join(root, 'spec/ideation', `${slug}.md`), `# IDEATION ${slug}\n> ${quote} | ${slug}\n## vision\nCompare\n## prototype\n${prototype}\n`)
+  record('cart', 'st:ready@261201 | stage:3', '- -')
+  record('menu', 'st:open@261201 | stage:2', '- [o] b: second → sketch/menu')
+  record('side', 'st:open@261201 | stage:2', '- [o] b: second → sketch/side')
+  git('add', '-A'); git('commit', '-q', '-m', 'plan')
+  const asked = [{ kind: 'variant', name: 'cart-a' }, { kind: 'variant', name: 'menu-a' }, { kind: 'variant', name: 'side-a' }]
+  // Read without settling: the record decides in the catalog only, and nothing is stored.
+  assert.deepEqual([(await choiceStates(root, asked)).map(state => state?.chosen), (await listed('cart')).settledBy], [[undefined, undefined, ['a']], 'record'])
+  const states = await choiceStates(root, asked, { settle: true })
+  assert.deepEqual(states.map(({ slug, chosen, dropped, byRecord }) => [slug, chosen, dropped, byRecord]), [['cart', [], true, true], ['menu', ['b'], false, true], ['side', ['a'], false, undefined]])
+  // The next read needs no fallback, and settling again writes nothing.
+  assert.deepEqual([(await listed('cart')).settledBy, (await listed('menu')).settledBy], [undefined, undefined])
+  assert.deepEqual(await choiceStates(root, asked, { settle: true }), states)
+  const branches = () => git('for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads/ab').trim().split('\n')
+  assert.deepEqual(await removeUnchosen(root, { kind: 'variant', slug: 'cart', chosen: [], keepBranches: true }), ['a', 'b'])
+  assert.deepEqual(await removeUnchosen(root, { kind: 'variant', slug: 'menu', chosen: ['b'] }), ['a'])
+  assert.deepEqual([cart, menu, side].map(set => Object.values(set).map(tree => existsSync(tree.path))), [[false, false], [false, true], [true, true]])
+  assert.deepEqual(branches(), ['ab/cart/a', 'ab/cart/b', 'ab/menu/b', 'ab/side/a', 'ab/side/b'])
+  // The dropped showcase still names its choice with the worktrees gone.
+  assert.deepEqual((await choiceStates(root, asked))[0].dropped, true)
 })
 
 test('an unreadable choice, an empty one and one older than the preview leave it open and remove nothing', async t => {

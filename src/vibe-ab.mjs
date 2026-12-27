@@ -1311,7 +1311,8 @@ async function commitPending(variant, message) {
 // chosen variants, the scaffold and the record stay for `vibe ab keep`: the record goes up first, naming the closed
 // variants, so another device resumes the ones left. A record that does not go up leaves the remote branches too. SETTINGS prune-branches false only stops the servers. A variant with
 // uncommitted work refuses the removal and nothing is removed. `only` narrows the removal to the variants it names.
-// Returns the names removed.
+// `keepBranches`: only the worktrees go, whatever prune-branches says, and the variants stand as branches without a
+// worktree (a showcase its planning record dropped keeps them for a while, ARCH-38). Returns the names removed.
 export async function abClose(options = {}) {
   const ctx = await context(options), slug = slugOf(options)
   const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
@@ -1319,8 +1320,15 @@ export async function abClose(options = {}) {
   const chosen = new Set(options.chosen ?? [])
   const trees = Object.entries(record.variants).filter(([name]) => !chosen.has(name) && (!options.only || options.only.includes(name)))
   // Closing again after keep or an earlier closing changes nothing.
-  if (!trees.some(([, tree]) => !tree.tip)) return []
+  if (!trees.some(([, tree]) => !tree.tip && (!options.keepBranches || tree.path))) return []
   await update(ctx, slug, stopAll)
+  if (options.keepBranches) {
+    const standing = trees.filter(([, tree]) => tree.path)
+    await removeWorktrees(ctx, standing)
+    await update(ctx, slug, (live) => { for (const [name] of standing) if (live.variants[name]) live.variants[name].path = null })
+    await tidy(ctx, slug, standing, false)
+    return standing.map(([name]) => name)
+  }
   if (!(await readSetting({ root: ctx.root }, 'prune-branches'))) return []
   const last = await publishedTips(ctx, record), tips = {}
   for (const [, tree] of trees) tips[tree.branch] = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`], [1, 128]))?.trim()
@@ -1333,6 +1341,8 @@ export async function abClose(options = {}) {
     for (const [name, tree] of trees) if (live.variants[name]) Object.assign(live.variants[name], { path: null, ...(tips[tree.branch] ? { tip: tips[tree.branch] } : {}) })
   })
   await pruneBranches(ctx, trees)
+  // A record that never went up is read from this machine, where the choice names it: publishing it now would rename it.
+  if (!live.published?.state) return trees.map(([name]) => name)
   if ((await publish(ctx, slug)).pushed) await dropRemoteBranches(ctx, live, Object.fromEntries(trees.map(([, tree]) => [tree.branch, last[tree.branch]])))
   return trees.map(([name]) => name)
 }
