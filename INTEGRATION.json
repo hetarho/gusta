@@ -1405,10 +1405,11 @@
       "branch": "gusta-session-start-sktabs-2f22eddd",
       "head": "ca378c7090ada77f439b3ee53cb78854adc1be3c",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T13:48:49.010Z",
+      "status": "paused",
+      "at": "2026-12-27T13:48:50.711Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "unfinished"
     }
   },
   "gate": null,
