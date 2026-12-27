@@ -1570,6 +1570,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
+    },
+    "1ff888c6efbd0d9f02aaf350": {
+      "id": "1ff888c6efbd0d9f02aaf350",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "t638a",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-t638a-2989a18a",
+      "head": "128d6f9512ddb1cda09b4ddcff9f58bf837c3560",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-27T23:12:29.084Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
