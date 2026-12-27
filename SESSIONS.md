@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| extkeep | srv2304254 | autopilot | 2026-12-27T06:31Z | 2026-12-27T06:31Z | - | gusta-session-start-extkeep-4dd26123 | d28ce3c96db8 | cd2a986b32749ff13ce73112 |
+| extkeep | srv2304254 | autopilot | 2026-12-27T06:31Z | 2026-12-27T06:31Z | T550 | gusta-session-start-extkeep-4dd26123 | c14a2d41bce3 | cd2a986b32749ff13ce73112 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
