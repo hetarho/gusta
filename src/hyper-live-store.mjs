@@ -9,7 +9,11 @@ import { hyperStateDir } from './hyper-contract.mjs'
 // `keep`: versions kept per project. `answerMs`: how long a publishing waits for a version's first answer.
 // `restartLimit` within `restartWindowMs`: starts after which a unit that keeps ending is left stopped.
 // `recordBytes`: cap of one build record. `outputBytes`: cap of one version's output file.
-export const LIVE = { keep: 5, answerMs: 60_000, restartLimit: 5, restartWindowMs: 600_000, recordBytes: 262_144, outputBytes: 1_048_576 }
+// `namedValues`: values a project names at most. `namedTextChars`: cap of each text about one (HYPER-48).
+export const LIVE = {
+  keep: 5, answerMs: 60_000, restartLimit: 5, restartWindowMs: 600_000, recordBytes: 262_144, outputBytes: 1_048_576,
+  namedValues: 50, namedTextChars: 200,
+}
 // What stands for a saved value in a text.
 export const MASK = '[masked]'
 
@@ -23,6 +27,41 @@ const JSON_LEVELS = 20
 
 const refuse = message => Object.assign(new Error(message), { statusCode: 400 })
 const missing = error => error.code === 'ENOENT'
+
+function checkName(name) {
+  if (typeof name !== 'string' || !NAME.test(name)) throw refuse('The name of a value has letters, digits and _ only and does not start with a digit.')
+  return name
+}
+
+/**
+ * @typedef {object} NamedValue an environment value that a project says its product reads. It never holds the value.
+ * @property {string} name
+ * @property {boolean} needed false when the product runs without it
+ * @property {string} about one line saying what it is
+ * @property {string} form the form of a value, or empty
+ * @property {string} without what happens without it, or empty
+ */
+const TEXTS = ['about', 'form', 'without']
+// The list as it is stored, or a refusal that names the entry.
+function checkNamed(list) {
+  if (!Array.isArray(list)) throw refuse('The named values are a list: {values: [{name, needed, about, form, without}]}.')
+  if (list.length > LIVE.namedValues) throw refuse(`A project names ${LIVE.namedValues} values at most, and this list has ${list.length}.`)
+  const names = new Set()
+  return list.map(entry => {
+    const name = checkName(entry?.name)
+    if (names.has(name)) throw refuse(`The value ${name} is named twice.`)
+    names.add(name)
+    if (typeof entry.needed !== 'boolean') throw refuse(`The value ${name} says with needed: true or false whether the product needs it.`)
+    const [about, form, without] = TEXTS.map(field => {
+      const text = entry[field] ?? ''
+      if (typeof text !== 'string') throw refuse(`The ${field} of ${name} must be text.`)
+      if (text.trim().length > LIVE.namedTextChars) throw refuse(`The ${field} of ${name} is longer than ${LIVE.namedTextChars} characters.`)
+      return text.trim()
+    })
+    if (!about) throw refuse(`The value ${name} needs about: one line saying what it is.`)
+    return { name, needed: entry.needed, about, form, without }
+  })
+}
 
 function checkId(what, id) {
   if (typeof id !== 'string' || !ID.test(id)) throw new Error(`The id of a ${what} has letters, digits, - and _ only, 64 at most.`)
@@ -140,6 +179,7 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
   const folder = project => path.join(dir, checkId('project', project))
   const recordFile = project => path.join(folder(project), 'record.json')
   const valuesFile = project => path.join(folder(project), 'values.json')
+  const needsFile = project => path.join(folder(project), 'needs.json')
   const copies = project => path.join(folder(project), 'env')
   const copyFile = (project, version) => path.join(copies(project), checkId('version', version) + COPY)
 
@@ -222,7 +262,7 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
     names: project => [...values(project).keys()].sort(),
 
     setValue(project, name, value) {
-      if (typeof name !== 'string' || !NAME.test(name)) throw refuse('The name of a value has letters, digits and _ only and does not start with a digit.')
+      checkName(name)
       if (typeof value !== 'string') throw refuse(`The value of ${name} must be text.`)
       if (/[\r\n\0]/.test(value)) throw refuse(`The value of ${name} has a line break, which an environment file cannot hold.`)
       saveValues(project, values(project).set(name, value))
@@ -234,6 +274,26 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
       if (!next.delete(name)) return false
       saveValues(project, next)
       return true
+    },
+
+    /**
+     * The values the project named, in its order. No saved value is read or changed by a list.
+     * @returns {NamedValue[]}
+     */
+    needs(project) {
+      const { values = [] } = parsed(needsFile(project), {})
+      if (!Array.isArray(values)) throw new Error(`${needsFile(project)} is damaged.`)
+      return values
+    },
+
+    /**
+     * Replaces the whole list, or refuses it and keeps the earlier one.
+     * @returns {NamedValue[]} the list as it is kept
+     */
+    setNeeds(project, list) {
+      const values = checkNamed(list)
+      store(needsFile(project), JSON.stringify({ values }) + '\n')
+      return values
     },
 
     // Writes the values as they are now into the environment file of one version and returns that file's path.

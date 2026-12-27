@@ -538,6 +538,7 @@ export async function create({ env, settings, services, clock, journal, deps: in
         publishedAt: version.publishedAt, published: version.id === record.published })),
       lastBuild: last && { version: last.version, commit: last.commit, ok: last.ok, reason: last.reason && masked(project, last.reason), at: last.at },
       valuesNewer: Boolean(published) && !store.copyIsCurrent(project, published.id),
+      neededEmpty: neededEmpty(project),
       keepsEnding: Boolean(unit?.ok && unit.keepsEnding),
       publishing: change?.what === PUBLISHING ? { step: change.step, commit: change.commit } : null,
       changing: change?.what === STOPPING ? 'stop' : change?.what === STARTING ? 'start' : null,
@@ -563,8 +564,32 @@ export async function create({ env, settings, services, clock, journal, deps: in
   }
 
   const valueNames = project => store.names(project)
+  // The values the project named, in its order, then the saved ones it does not name. A text about one is the project's
+  // (ARCH-18): it is answered as it was written, masked, and nothing here holds a value.
+  function values(project) {
+    const saved = new Set(valueNames(project)), named = store.needs(project), asked = new Set(named.map(({ name }) => name))
+    return [
+      ...named.map(({ name, needed, about, form, without }) =>
+        ({ name, saved: saved.has(name), asked: true, needed, about: masked(project, about), form: masked(project, form), without: masked(project, without) })),
+      ...[...saved].filter(name => !asked.has(name)).map(name => ({ name, saved: true, asked: false })),
+    ]
+  }
+  // How many values the product needs and the owner has not entered.
+  function neededEmpty(project) {
+    const saved = new Set(valueNames(project))
+    return store.needs(project).filter(({ name, needed }) => needed && !saved.has(name)).length
+  }
   // What a session of the project reads: the state with the names that are set up for it and the request made last.
-  const channelState = async project => ({ ...await state(project), hosts: store.read(project).hosts, valueNames: valueNames(project), request: requests.list(project).at(-1) ?? null })
+  const channelState = async project => ({ ...await state(project), hosts: store.read(project).hosts, valueNames: valueNames(project), values: values(project),
+    request: requests.list(project).at(-1) ?? null })
+
+  // A project session's list replaces the earlier one. It changes and removes no saved value.
+  function nameValues(project, list) {
+    if (!hosting) throw answerWith(409, NO_USERS)
+    const before = JSON.stringify(store.needs(project))
+    if (JSON.stringify(store.setNeeds(project, list)) !== before) tell(project, 'values')
+    return { values: values(project), neededEmpty: neededEmpty(project) }
+  }
 
   // Both throw a refusal of the store's and answer the names there are then.
   function changeValues(project, change) {
@@ -593,7 +618,9 @@ export async function create({ env, settings, services, clock, journal, deps: in
     }
   }
 
-  const requests = createLiveRequests({ store, services, journal, clock, unavailable: hosting ? null : NO_USERS, release: releaseNow, publishing: busyReason, publish, mask: masked })
+  const requests = createLiveRequests({ store, services, journal, clock, unavailable: hosting ? null : NO_USERS, release: releaseNow, publishing: busyReason, publish, mask: masked,
+    // A card is shown even when the list cannot be read.
+    neededEmpty: project => { try { return neededEmpty(project) } catch { return 0 } } })
   requests.restore()
   const hosts = createLiveHosts({ env, settings, services, store, unavailable: hosting ? null : NO_USERS, deps: injected?.liveHosts,
     tell: (project, data) => tell(project, 'hosts', data) })
@@ -602,7 +629,7 @@ export async function create({ env, settings, services, clock, journal, deps: in
 
   const unwatch = hosting ? deps.every(WATCH_MS, watch) : null
 
-  return { hosting, state, channelState, route, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, setValue, removeValue, requests, hosts,
+  return { hosting, state, channelState, route, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, values, nameValues, setValue, removeValue, requests, hosts,
     dispose: () => { requests.dispose(); unwatch?.(); return hosts.dispose() } }
 }
 
@@ -627,7 +654,7 @@ export function routes({ services }, service) {
     change('returnLive', (id, { version }) => service.returnTo(id, version)),
     change('stopLive', id => service.stop(id)),
     change('startLive', id => service.start(id)),
-    route('liveValues', id => ({ names: service.valueNames(id) })),
+    route('liveValues', id => ({ names: service.valueNames(id), values: service.values(id) })),
     route('setLiveValue', (id, _params, body) => ({ names: service.setValue(id, body?.name, body?.value) })),
     route('removeLiveValue', (id, { name }) => ({ names: service.removeValue(id, name) })),
     route('liveHosts', id => service.hosts.list(id)),
@@ -653,7 +680,11 @@ export function routes({ services }, service) {
       const id = query?.get('request')
       return id ? service.requests.get(project, id) : service.channelState(project)
     } },
-    { method: 'POST', path: CONTRACT.projectRoutes.live, project: true,
-      handler: ({ project, body }) => service.requests.request(project, { build: body?.build, serve: body?.serve, conversation: body?.conversation }) },
+    { method: 'POST', path: CONTRACT.projectRoutes.live, project: true, handler: async ({ project, body }) => {
+      // The list that comes with a request is kept first, so the card counts with it. A refused one makes no request.
+      if (body?.values !== undefined) service.nameValues(project, body.values)
+      return service.requests.request(project, { build: body?.build, serve: body?.serve, conversation: body?.conversation })
+    } },
+    { method: 'PUT', path: CONTRACT.projectRoutes.liveValues, project: true, handler: async ({ project, body }) => service.nameValues(project, body?.values) },
   ]
 }

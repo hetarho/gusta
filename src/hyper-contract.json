@@ -160,6 +160,7 @@
     "rights": "/project/rights",
     "preview": "/project/preview",
     "accounts": "/project/accounts",
-    "live": "/project/live"
+    "live": "/project/live",
+    "liveValues": "/project/live/values"
   }
 }

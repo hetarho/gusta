@@ -6,6 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { CONTRACT } from '../src/hyper-contract.mjs'
 import { createRuns } from '../src/hyper-domain.mjs'
+import { allowRoute } from '../src/hyper-external-allow.mjs'
 import { create, routes } from '../src/hyper-live.mjs'
 import { createLiveStore, LIVE, MASK } from '../src/hyper-live-store.mjs'
 import { UNIT_PREFIX, unitName } from '../src/hyper-live-units.mjs'
@@ -324,7 +325,7 @@ test('a server without the second user hosts nothing and says so', async t => {
 
 test('the state of a project tells what the view shows and holds no value', async t => {
   const { store, world, live, publish } = await machine(t)
-  assert.deepEqual(await live.state('app'), { hosting: true, state: 'not set up', running: false, addresses: [], commands: true, commit: null, ahead: null, versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null, changing: null })
+  assert.deepEqual(await live.state('app'), { hosting: true, state: 'not set up', running: false, addresses: [], commands: true, commit: null, ahead: null, versions: [], lastBuild: null, valuesNewer: false, neededEmpty: 0, keepsEnding: false, publishing: null, changing: null })
   world.build = async () => ({ ok: true, output: `token ${SECRET}\n` })
   const first = await publish(), unit = unitName('app', first.version)
   const version = { id: first.version, commit: A, subject: 'Subject of aaaa', committedAt: '2026-12-24T09:00:00+00:00', publishedAt: '2026-12-25T10:00:01.000Z' }
@@ -333,7 +334,7 @@ test('the state of a project tells what the view shows and holds no value', asyn
     commit: { id: A, subject: version.subject, at: version.committedAt, publishedAt: version.publishedAt, version: first.version },
     ahead: 3, versions: [{ ...version, published: true }],
     lastBuild: { version: first.version, commit: A, ok: true, reason: null, at: version.publishedAt },
-    valuesNewer: false, keepsEnding: false, publishing: null, changing: null,
+    valuesNewer: false, neededEmpty: 0, keepsEnding: false, publishing: null, changing: null,
   })
   assert.ok(world.git.includes(`rev-list --count ${A}..${A}`))
   store.setValue('app', 'API_KEY', 'another-secret-value')
@@ -453,6 +454,83 @@ test('every Git command runs as the project user from its first call, against a 
 })
 
 // Calls the routes as the server does: the value answered, or the refusal with its status.
+// The routes of a project session, as the server calls them with the project of the token.
+function channel(context, live) {
+  const table = routes(context, live).filter(route => route.project)
+  return async (method, route, body) => {
+    try { return await table.find(entry => entry.method === method && entry.path === route).handler({ project: 'app', body, query: new URLSearchParams() }) }
+    catch (error) { return { status: error.statusCode, error: error.message } }
+  }
+}
+const named = (name, more = {}) => ({ name, needed: true, about: `What ${name} is`, form: '', without: '', ...more })
+
+test('the values a project session names are answered with their state, the named ones first, and never with a value', async t => {
+  const { store, live, publish, context, events } = await machine(t)
+  const call = caller(context, live), put = body => channel(context, live)('PUT', CONTRACT.projectRoutes.liveValues, body)
+  store.setValue('app', 'ZED', 'zed-secret')
+  store.setValue('app', 'ADDED', 'added-secret')
+  const list = [named('STRIPE_KEY', { form: 'sk_live_…', without: 'No payment is taken.' }), named('ZED', { needed: false }), named('MAIL_FROM'), named('API_KEY')]
+  const asked = (entry, saved) => ({ name: entry.name, saved, asked: true, needed: entry.needed, about: entry.about, form: entry.form, without: entry.without })
+  const values = [asked(list[0], false), asked(list[1], true), asked(list[2], false), asked(list[3], true), { name: 'ADDED', saved: true, asked: false }]
+  assert.deepEqual(await put({ values: list }), { values, neededEmpty: 2 })
+  assert.deepEqual(await call('liveValues'), { names: ['ADDED', 'API_KEY', 'ZED'], values })
+  const read = await channel(context, live)('GET', CONTRACT.projectRoutes.live)
+  assert.deepEqual([read.values, read.neededEmpty, read.valueNames, (await live.state('app')).neededEmpty], [values, 2, ['ADDED', 'API_KEY', 'ZED'], 2])
+  // A changed list is told on the room's stream, and the same list again is not.
+  assert.deepEqual(events, [{ stream: 'room:app', kind: 'live', data: { change: 'values' } }])
+  await put({ values: list })
+  assert.equal(events.length, 1)
+
+  // The owner enters one: the count falls, and the list itself is as it was.
+  assert.deepEqual(await call('setLiveValue', { body: { name: 'MAIL_FROM', value: 'shop@example.com' } }), { names: ['ADDED', 'API_KEY', 'MAIL_FROM', 'ZED'] })
+  assert.deepEqual([(await call('liveValues')).values[2], (await live.state('app')).neededEmpty], [asked(list[2], true), 1])
+
+  // A newer list replaces it whole. A saved name that left stays as not asked, and one without a value is gone.
+  const next = [named('MAIL_FROM', { needed: false, about: `Sender, not ${SECRET} or zed-secret` })]
+  assert.deepEqual(await put({ values: next }), { neededEmpty: 0, values: [
+    { ...asked(next[0], true), about: `Sender, not ${MASK} or ${MASK}` },
+    ...['ADDED', 'API_KEY', 'ZED'].map(name => ({ name, saved: true, asked: false })),
+  ] })
+  assert.equal(events.length, 3)
+  // No list removed or changed a saved value: the copy of the next version holds each as the owner saved it.
+  const { version } = await publish()
+  assert.equal(readFileSync(store.copyFile('app', version), 'utf8'), `ADDED="added-secret"\nAPI_KEY="${SECRET}"\nMAIL_FROM="shop@example.com"\nZED="zed-secret"\n`)
+
+  // A refused list says why, keeps the earlier one and tells nothing.
+  const before = events.length
+  for (const [body, reason] of [[{ values: [named('A'), named('A')] }, /named twice/], [{ values: [named('a-b')] }, /letters, digits/], [{}, /are a list/], [undefined, /are a list/],
+    [{ values: [{ ...named('A'), value: 'x' }, named('B', { about: 'y'.repeat(LIVE.namedTextChars + 1) })] }, /longer than/]]) {
+    const answer = await put(body)
+    assert.ok(answer.status === 400 && reason.test(answer.error), answer.error)
+  }
+  assert.deepEqual([store.needs('app'), events.length], [next, before])
+  // A field that is no part of an entry is not kept, so a session's text of a value has no place.
+  await put({ values: [{ ...named('A'), value: 'typed-by-a-session' }] })
+  const told = JSON.stringify([await call('liveValues'), await channel(context, live)('GET', CONTRACT.projectRoutes.live), events, store.needs('app')])
+  for (const value of [SECRET, 'zed-secret', 'added-secret', 'shop@example.com', 'typed-by-a-session']) assert.equal(told.includes(value), false, value)
+
+  // An external session reaches no route of the values, as none of Live but the cards.
+  const external = { projects: ['app'], lobby: true }
+  for (const name of ['liveValues', 'setLiveValue', 'removeLiveValue', 'live']) {
+    const { method, path: route } = CONTRACT.routes[name]
+    assert.equal(allowRoute(method, route.replace(':id', 'app').replace(':name', 'API_KEY'), external), null, name)
+  }
+  assert.equal(allowRoute('PUT', CONTRACT.projectRoutes.liveValues, external), null)
+})
+
+test('a publishing with a needed value still empty is not refused, and a server that hosts nothing takes no list', async t => {
+  const { live, publish, context } = await machine(t)
+  await channel(context, live)('PUT', CONTRACT.projectRoutes.liveValues, { values: [named('STRIPE_KEY'), named('OPTIONAL', { needed: false })] })
+  assert.equal((await live.state('app')).neededEmpty, 1)
+  assert.equal((await publish()).ok, true)
+  const state = await live.state('app')
+  assert.deepEqual([state.state, state.neededEmpty], ['running', 1])
+
+  const bare = await machine(t, { projectAccess: async () => null })
+  const refused = await channel(bare.context, bare.live)('PUT', CONTRACT.projectRoutes.liveValues, { values: [named('A')] })
+  assert.deepEqual([refused.status, bare.store.needs('app'), (await bare.live.state('app')).neededEmpty], [409, [], 0])
+})
+
 function caller(context, live) {
   // The route of the project channel is tried in test/hyper-project-channel.test.mjs.
   const table = routes(context, live).filter(route => !route.project)
@@ -526,7 +604,7 @@ test('no route and no event gives a saved value, and the build record and the ou
   const call = caller(context, live), answers = []
   const ask = async (...args) => { const answer = await call(...args); answers.push(answer); return answer }
   assert.deepEqual(await ask('setLiveValue', { body: { name: 'TOKEN', value: 'tok "9\\z"' } }), { names: ['API_KEY', 'TOKEN'] })
-  assert.deepEqual(await ask('liveValues'), { names: ['API_KEY', 'TOKEN'] })
+  assert.deepEqual(await ask('liveValues'), { names: ['API_KEY', 'TOKEN'], values: ['API_KEY', 'TOKEN'].map(name => ({ name, saved: true, asked: false })) })
   for (const body of [undefined, { name: SECRET, value: 'x' }, { name: 'A', value: `${SECRET}\n` }, { name: 'A' }]) assert.equal((await ask('setLiveValue', { body })).status, 400)
   assert.deepEqual(await ask('liveOutput'), { version: null, lines: [] })
 

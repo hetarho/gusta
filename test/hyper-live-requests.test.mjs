@@ -100,7 +100,7 @@ test('a request stores the release commit of that moment and publishes nothing',
   const before = store.read('app')
   const first = await ask()
   assert.deepEqual(first, { id: first.id, project: 'app', conversation: null, commit: A, subject: 'Add the cart', ahead: null, commands: null,
-    at: first.at, state: 'waiting', reason: null })
+    at: first.at, state: 'waiting', reason: null, neededEmpty: 0 })
   // The branch was asked at that moment.
   assert.ok(world.git.includes('fetch'))
   assert.deepEqual(events, [{ id: 1, stream: PLACE, kind: 'publish', data: first, conversation: undefined }])
@@ -303,4 +303,27 @@ test('the conversation of a waiting request needs an answer until it is answered
   assert.deepEqual([...marked], [])
   built({ ok: true, output: '' })
   await next.settled()
+})
+
+test('a request carries the count of needed values that are empty as it is when it is read, and its publishing is not refused', async t => {
+  const { store, boot, events } = await machine(t)
+  const { ask, read, answer, cards, settled } = await boot()
+  const named = (name, needed = true) => ({ name, needed, about: `What ${name} is` })
+  // The list that comes with the request is kept before the request is made.
+  const first = await ask({ values: [named('STRIPE_KEY'), named('MAIL_FROM'), named('API_KEY'), named('OPTIONAL', false)] })
+  assert.deepEqual([first.state, first.neededEmpty, store.needs('app').map(({ name }) => name)], ['waiting', 2, ['STRIPE_KEY', 'MAIL_FROM', 'API_KEY', 'OPTIONAL']])
+  assert.equal(events.find(({ kind }) => kind === 'publish').data.neededEmpty, 2)
+  // The owner enters one while the card waits.
+  store.setValue('app', 'MAIL_FROM', 'shop@example.com')
+  assert.deepEqual([(await read(`request=${first.id}`)).neededEmpty, (await cards())[0].neededEmpty, (await read()).neededEmpty], [1, 1, 1])
+  // A refused list makes no request and keeps the earlier list.
+  const refused = await ask({ values: [named('A'), named('A')] })
+  assert.deepEqual([refused.status, (await cards()).length, store.needs('app').length], [400, 1, 4])
+  // A request without a list leaves the kept one.
+  const second = await ask()
+  assert.deepEqual([second.neededEmpty, store.needs('app').length], [1, 4])
+  assert.equal((await answer(second.id, 'publish')).state, 'publishing')
+  await settled()
+  assert.deepEqual((await cards()).map(({ state, neededEmpty }) => [state, neededEmpty]), [['overtaken', 1], ['published', 1]])
+  assert.doesNotMatch(JSON.stringify([await cards(), events]), /shop@example\.com/)
 })

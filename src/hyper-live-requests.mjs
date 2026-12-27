@@ -44,19 +44,21 @@ export function liveRequestMessage({ id, commit, state, reason }) {
  * @property {string} state one of CONTRACT.liveRequestStates. `overtaken`: a newer request or a publishing from Live took its
  *   place, which `reason` tells. `interrupted`: a server restart cut its publishing.
  * @property {string | null} reason why it failed, was overtaken or was interrupted
+ * @property {number} neededEmpty the needed values of the project that are empty when the request is read, not when it was made
  *
  * `POST …/live/requests/:request` takes `{answer}`, one of CONTRACT.liveRequestAnswers, and answers the request: for `publish`
  * once the build begins. A refusal is 409 and leaves the request as it was.
- * `POST /project/live` takes `{build?, serve?, conversation?}` and answers the new request. `GET /project/live?request=<id>`
+ * `POST /project/live` takes `{build?, serve?, conversation?, values?}` and answers the new request. `values` is the list of
+ * `PUT /project/live/values`, kept before the request is made. `GET /project/live?request=<id>`
  * answers one.
  */
 
 /**
  * The engine gives: `unavailable`, the reason why this server hosts nothing, or null. `release(project)`, the commit to ask
  * for with its subject and count. `publishing(project)`, the reason why no publishing can start now, or null. `publish`, its
- * own. `mask(project, text)`, which does not throw.
+ * own. `mask(project, text)` and `neededEmpty(project)`, which do not throw.
  */
-export function createLiveRequests({ store, services, journal, clock, unavailable, release, publishing, publish, mask, deps: { fs = nodeFs, random = randomBytes } = {} }) {
+export function createLiveRequests({ store, services, journal, clock, unavailable, release, publishing, publish, mask, neededEmpty = () => 0, deps: { fs = nodeFs, random = randomBytes } = {} }) {
   // In the project's folder of the store, so it goes with the project.
   const fileOf = project => path.join(store.folder(project), 'requests.json')
   let disposed = false
@@ -89,7 +91,7 @@ export function createLiveRequests({ store, services, journal, clock, unavailabl
   /** @returns {LiveRequest} */
   function shown({ told, ...request }) {
     const masked = text => text && mask(request.project, text), { commands } = request
-    return { ...request, subject: masked(request.subject), reason: masked(request.reason),
+    return { ...request, neededEmpty: neededEmpty(request.project), subject: masked(request.subject), reason: masked(request.reason),
       commands: commands && { build: masked(commands.build), serve: masked(commands.serve) } }
   }
 

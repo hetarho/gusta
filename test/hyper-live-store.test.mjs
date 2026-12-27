@@ -53,7 +53,7 @@ const record = () => ({
 const everyText = fs => [...fs.files].map(([file, { text }]) => file + text).join('\n')
 
 test('LIVE holds the numbers of the hosted product', () => {
-  assert.deepEqual(LIVE, { keep: 5, answerMs: 60000, restartLimit: 5, restartWindowMs: 600000, recordBytes: 262144, outputBytes: 1048576 })
+  assert.deepEqual(LIVE, { keep: 5, answerMs: 60000, restartLimit: 5, restartWindowMs: 600000, recordBytes: 262144, outputBytes: 1048576, namedValues: 50, namedTextChars: 200 })
 })
 
 test('a record is read back unchanged, also by a store created later', () => {
@@ -120,11 +120,12 @@ test('no exported function returns a value', () => {
     store.setValue(PROJECT, 'TOKEN', secret), store.names(PROJECT), store.read(PROJECT), store.projects(), store.folder(PROJECT),
     store.copyValues(PROJECT, 'v2'), store.copyFile(PROJECT, 'v2'), store.copyIsCurrent(PROJECT, 'v2'),
     store.mask(PROJECT, `token=${secret}`), store.keep(PROJECT, version(3)), store.write(PROJECT, store.read(PROJECT)),
+    store.setNeeds(PROJECT, [{ name: 'TOKEN', needed: true, about: 'The token' }]), store.needs(PROJECT),
     store.dropCopy(PROJECT, 'v1'), store.removeValue(PROJECT, 'TOKEN'), store.remove(PROJECT),
   ]
   assert.doesNotMatch(JSON.stringify(returned), /S3CRET/)
   assert.deepEqual(Object.keys(store).sort(), [
-    'copyFile', 'copyIsCurrent', 'copyValues', 'dropCopy', 'folder', 'keep', 'mask', 'names', 'projects', 'read', 'remove', 'removeValue', 'setValue', 'write',
+    'copyFile', 'copyIsCurrent', 'copyValues', 'dropCopy', 'folder', 'keep', 'mask', 'names', 'needs', 'projects', 'read', 'remove', 'removeValue', 'setNeeds', 'setValue', 'write',
   ])
   assert.deepEqual(Object.keys(storeModule).sort(), ['LIVE', 'MASK', 'createLiveStore'])
   assert.equal(fs.files.size, 0)
@@ -374,4 +375,56 @@ test('a version and the fields that change with it are kept in one write', () =>
   assert.deepEqual(store.read(PROJECT), record())
   store.keep(PROJECT, version(3), { changes })
   assert.deepEqual(store.read(PROJECT), { ...record(), ...changes, versions: [...record().versions, version(3)], published: 'v3' })
+})
+
+const named = (name, more = {}) => ({ name, needed: true, about: `What ${name} is`, form: '', without: '', ...more })
+
+test("a project's list of named values is kept whole, replaced whole and read by a store created later", () => {
+  const { fs, store } = setUp()
+  assert.deepEqual(store.needs(PROJECT), [])
+  store.setValue(PROJECT, 'TOKEN', 'a-secret')
+  const first = [named('TOKEN', { form: 'sk-…', without: 'No payment is taken.' }), named('API_URL', { needed: false })]
+  // Texts are trimmed, and the two that may be empty may be left out.
+  assert.deepEqual(store.setNeeds(PROJECT, [{ ...first[0], about: `  ${first[0].about}\n` }, { name: 'API_URL', needed: false, about: first[1].about }]), first)
+  assert.deepEqual(createLiveStore({ deps: { fs, dir: DIR } }).needs(PROJECT), first)
+  assert.equal(fs.files.get(path.join(DIR, PROJECT, 'needs.json')).mode, 0o600)
+  const second = [named('DB_URL')]
+  store.setNeeds(PROJECT, second)
+  assert.deepEqual(createLiveStore({ deps: { fs, dir: DIR } }).needs(PROJECT), second)
+  // A list is no saved value: the one of a name that left stays.
+  assert.deepEqual(store.names(PROJECT), ['TOKEN'])
+  store.setNeeds(PROJECT, [])
+  assert.deepEqual([store.needs(PROJECT), store.names(PROJECT)], [[], ['TOKEN']])
+  store.setNeeds(PROJECT, second)
+  store.remove(PROJECT)
+  assert.deepEqual([store.needs(PROJECT), fs.files.size], [[], 0])
+})
+
+test('a list of named values that breaks a limit is refused with the reason and the kept list stays', () => {
+  const { store } = setUp()
+  const kept = [named('TOKEN')]
+  store.setNeeds(PROJECT, kept)
+  const many = Array.from({ length: LIVE.namedValues + 1 }, (_, at) => named(`NAME_${at}`)), long = 'x'.repeat(LIVE.namedTextChars + 1)
+  for (const [list, reason] of [
+    [many, /names 50 values at most, and this list has 51/],
+    [[named('A', { about: long })], /about of A is longer than 200 characters/],
+    [[named('A', { form: long })], /form of A is longer than 200/],
+    [[named('A', { without: long })], /without of A is longer than 200/],
+    [[named('1ST')], /letters, digits and _ only/],
+    [[named('WITH-DASH')], /letters, digits and _ only/],
+    [[{ needed: true, about: 'x' }], /letters, digits and _ only/],
+    [[named('A'), named('B'), named('A')], /A is named twice/],
+    [[named('A', { about: '  ' })], /A needs about/],
+    [[named('A', { needed: 'yes' })], /needed: true or false/],
+    [[named('A', { form: 3 })], /form of A must be text/],
+    [[null], /letters, digits and _ only/],
+    [{ A: named('A') }, /are a list/],
+    [undefined, /are a list/],
+  ]) {
+    assert.throws(() => store.setNeeds(PROJECT, list), error => error.statusCode === 400 && reason.test(error.message), String(reason))
+    assert.deepEqual(store.needs(PROJECT), kept)
+  }
+  // The limits themselves are taken.
+  const most = many.slice(1).map(entry => ({ ...entry, about: long.slice(1), form: ` ${long.slice(1)} ` }))
+  assert.equal(store.setNeeds(PROJECT, most).length, LIVE.namedValues)
 })

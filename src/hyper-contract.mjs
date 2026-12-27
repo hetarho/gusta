@@ -337,6 +337,7 @@ import { fileURLToPath } from 'node:url'
  *   the kept ones, oldest first
  * @property {{version: string, commit: string, ok: boolean, reason: string | null, at: string} | null} lastBuild of the last publishing
  * @property {boolean} valuesNewer the saved values differ from the copy the published version runs with
+ * @property {number} neededEmpty the values the project names as needed that have no saved value. It refuses no publishing.
  * @property {boolean} keepsEnding the published version was left stopped after too many starts
  * @property {{step: string, commit: string | null} | null} publishing while a version is published or returned to. `step` is
  *   one of CONTRACT.liveSteps.
@@ -346,13 +347,28 @@ import { fileURLToPath } from 'node:url'
  * `POST …/live/publish`, `…/live/versions/:version` (return to a kept version), `…/live/stop` and `…/live/start` take no body
  * and answer the LiveState. Publishing answers once the build begins, and its end comes as an event. The others answer at
  * their end. A refusal is 409 when nothing was changed and 424 when the change failed.
- * `GET …/live/values` answers `{names}`. `POST …/live/values` takes `{name, value}` and `DELETE …/live/values/:name` nothing,
+ * `GET …/live/values` answers `{names, values}`: `values` is the LiveValue list, the ones the project named first in its
+ * order, then the saved ones it does not name. `POST …/live/values` takes `{name, value}` and `DELETE …/live/values/:name` nothing,
  * and both answer `{names}` as they are then. `GET …/live/builds/:version` answers `{version, commit, ok, reason, at, output}`, and
  * `GET …/live/output` `{version, lines}` of the published version, `version` null without one. Both are masked.
  * `GET …/live/hosts` answers the HostsState. `POST …/live/hosts` takes `{host}` and answers it once the connection begins, and
  * `DELETE …/live/hosts/:host` answers it when the name is gone. A refusal is 409 with the reason.
  * `GET /project/live` answers a project session with the LiveState of its token's project, `hosts`, the owner's host
- * names, and `valueNames`, the names of its saved values.
+ * names, `valueNames`, the names of its saved values, and `values`, the LiveValue list.
+ * `PUT /project/live/values` takes `{values: [{name, needed, about, form?, without?}]}`, the whole list of the values the
+ * product needs, and answers `{values, neededEmpty}`. A newer list replaces the earlier one and no list changes a saved value.
+ * 400 with the reason refuses a list and keeps the earlier one: more than LIVE.namedValues names, a text longer than
+ * LIVE.namedTextChars, a name that is no environment variable name, a name twice, or no `about`. A changed list sends the
+ * `live` event with the change `values`. No project route takes or answers a value.
+ *
+ * @typedef {object} LiveValue one environment value of a product, never with its value
+ * @property {string} name
+ * @property {boolean} saved whether the owner entered a value
+ * @property {boolean} asked whether the project names it now. A saved one that left the list stays, with false.
+ * @property {boolean} [needed] of an asked one: false when the product runs without it
+ * @property {string} [about] of an asked one: what it is, the project's own text, shown as plain text and masked
+ * @property {string} [form] of an asked one: the form of a value, or empty
+ * @property {string} [without] of an asked one: what happens without it, or empty
  *
  * A `live` event on the project's `room:` stream tells a change, and a client reads the state again. Its data is
  * `{change, step?, commit?, version?, reason?}`, `change` one of CONTRACT.liveChanges. `publishing` comes at each step. It ends
@@ -427,7 +443,7 @@ export const RIGHTS_FINISHED = new Set(['refused', 'done', 'failed', 'interrupte
 // The LiveState of a server that hosts nothing.
 export const notHosting = reason => ({
   hosting: false, reason, state: 'not set up', running: false, addresses: [], commands: false, commit: null, ahead: null,
-  versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null, changing: null,
+  versions: [], lastBuild: null, valuesNewer: false, neededEmpty: 0, keepsEnding: false, publishing: null, changing: null,
 })
 export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
 // The name of the client build in `dist`, which that client also holds (HYPER-47). Undefined when it was built without one.
