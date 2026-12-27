@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| flkfix | srv2304254 | autopilot | 2026-12-27T07:54Z | 2026-12-27T07:55Z | T558 | gusta-session-start-flkfix-825d612a | 18666535e795 | f37ba282b3c5e747e15667ee |
+| flkfix | srv2304254 | autopilot | 2026-12-27T07:54Z | 2026-12-27T07:58Z | - | gusta-session-start-flkfix-825d612a | 18666535e795 | f37ba282b3c5e747e15667ee |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -602,7 +602,13 @@ gusta-kind: sessions
 - 261227 decided T555: T555에서 정한 것 둘. (1) 배포 요청 타입이 hyper/src/api/live.ts가 아니라 api/publish.ts에 있어 touches 밖인 그 파일과 mock/data.ts·data.spec.ts를 고쳤다 (alt: 요청 타입을 live.ts로 옮긴다). (2) 새 문구를 더하지 않고 시트의 liveValueNeededEmpty를 Live 줄과 배포 카드에 그대로 쓴다 (alt: 곳마다 다른 문구). 이유: 같은 사실을 같은 말로 한다
 - 261227 decided T558: flkfix 요청은 규칙을 바꾸지 않으므로 SSOT 개정 없이 태스크 T558 하나로 기획했다(근거 결정 HYPER-18, rev 그대로). 부하 기준은 그 파일을 여러 프로세스로 동시에·반복 실행하는 것으로 정했고, 전체 검사 재현은 요구하지 않는다(대안: npm run check 반복 — 느리고 최종 관문 몫이라 제외). 원인은 미확인이며 먼저 볼 가설로 실제 시계 20ms 대기 rest를 impl notes에 적었다.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T558 | flkfix | gusta-session-start-flkfix-825d612a | 18666535e795 | 2026-12-27T07:58Z |
+
 ## log
+- 261227 T558 done
 - 261227 gusta-create-task T558 (flkfix request: rights retry test under load, no SSOT change)
 - 261227 T557 done
 - 261227 T555 done
@@ -622,4 +628,3 @@ gusta-kind: sessions
 - 261227 sketch external-session-keep: HYPER-31✎ r56 ARCH-22✎ r47 → T550
 - 261227 sketch external-session-keep start
 - 261227 ideation agent-tool-updates converted
-- 261227 T549 done
