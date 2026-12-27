@@ -76,6 +76,7 @@ const update = (ctx, slug, change) => locked(ctx, slug, async () => {
   return live
 })
 function pick(record, options) {
+  if (ended(record)) fail(`비교 ${record.slug}는 선택이 기록되어 끝났습니다. 같은 이름으로 다시 하려면 vibe ab stop ${record.slug} --remove 뒤 시작하세요.`)
   const names = options.variant ? [options.variant] : Object.keys(record.variants)
   for (const name of names) if (!record.variants[name]) fail(`변형 ${name}이 없습니다: ${Object.keys(record.variants).join(', ')}`)
   return names
@@ -1044,6 +1045,8 @@ async function takeClosed(ctx, record, theirs) {
 const made = (record) => [...Object.entries(record.variants), ...(record.scaffoldTree ? [[BASE, record.scaffoldTree]] : [])]
 // A variant a recorded choice closed (abClose) has no branch or worktree any more: only its last tip is in the record.
 const standing = (record) => made(record).filter(([, tree]) => !tree.tip)
+// Keep or stop --remove ended it: nothing it made stands, and its closed record names the choice (ARCH-38).
+const ended = (record) => made(record).length > 0 && !standing(record).length
 const dirty = async (tree) => Boolean(tree.path) && (await git(tree.path, ['status', '--porcelain']).catch(() => '')).trim() !== ''
 // A dirty variant worktree may hold unfinished work, so removal refuses. The scaffold's worktree is
 // left only when its session failed: that throwaway mock work goes with --force.
@@ -1074,11 +1077,65 @@ async function pruneBranches(ctx, trees) {
 const pruning = async (ctx, options) => options.pruneBranches || await readSetting({ root: ctx.root }, 'prune-branches')
 // After keep or stop --remove: the sibling folders the worktrees lived in go once empty (rmdir removes only
 // an empty one), and under the same pruning rule the comparison's runtime folder (logs, feedback, prompts).
-async function tidy(ctx, slug, trees, prune) {
+// `closed`: the record stays, and with it the feedback its recorded choice names the comparison by.
+async function tidy(ctx, slug, trees, prune, closed = false) {
   for (const dir of new Set(trees.filter(([, tree]) => tree.path).map(([, tree]) => path.dirname(tree.path)))) {
     if (await rmdir(dir).then(() => true, () => false)) await rmdir(path.dirname(dir)).catch(() => {})
   }
-  if (prune) await rm(dirOf(ctx, slug), { recursive: true, force: true })
+  if (!prune) return
+  for (const name of closed ? await readdir(dirOf(ctx, slug)).catch(() => []) : []) if (name !== 'feedback.json') await rm(fileOf(ctx, slug, name), { recursive: true, force: true })
+  if (!closed) await rm(dirOf(ctx, slug), { recursive: true, force: true })
+  else await rmdir(dirOf(ctx, slug)).catch(() => {})
+}
+
+// The step that ends a comparison settles it (ARCH-38): its choice is recorded (`selected`: the kept variant, none for a
+// drop), then everything it made goes, the branches under the pruning rule, here and on the remote where they stand as
+// last published (`remote` false leaves the remote branches; one that moved since stays, standing in the record that
+// goes up). The record stays as closed, here and published, so the recorded choice keeps naming the comparison and no
+// later read turns it back to waiting: the closed record names the source the choice was made on (closed.source), whatever
+// runs it holds that never went up before. A choice or a record the remote does not take stays on this machine. A comparison the catalog does not list has no choice to record: its
+// record goes as it always did. Returns { discarded, remoteCopy }.
+async function settle(ctx, slug, record, { selected, why, prune, remote = true }) {
+  const trees = made(record)
+  const choice = await (await import('./choices.mjs')).settleChoice({ targetRoot: ctx.root, kind: 'showcase', slug, selected, why }).catch(() => null)
+  const last = await publishedTips(ctx, record), tips = {}
+  for (const [, tree] of trees) tips[tree.branch] = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}^{commit}`], [1, 128]))?.trim() || tree.tip || record.base
+  const discarded = await removeWorktrees(ctx, trees)
+  if (prune) await pruneBranches(ctx, trees)
+  if (!choice) {
+    await rm(recordFile(ctx, slug), { force: true })
+    await tidy(ctx, slug, trees, prune)
+    return { discarded, remoteCopy: remote ? await dropRemote(ctx, slug, record, { branches: prune }) : null }
+  }
+  const live = await update(ctx, slug, (live) => {
+    if (live.published?.state) live.closed ??= { state: live.published.state, ...(live.published.state === record.published?.state && Object.keys(last).length ? { tips: last } : {}) }
+    if (live.closed) live.closed.source = choice.source
+    for (const [name, tree] of trees) Object.assign(name === BASE ? live.scaffoldTree : live.variants[name], { path: null, tip: tips[tree.branch] })
+  })
+  await tidy(ctx, slug, trees, prune, true)
+  // A record that never went up is read from this machine, where the choice names it: publishing it now would rename it.
+  if (!live.published?.state) return { discarded, remoteCopy: null }
+  // Without the removal of branches (prune-branches false, a reference that did not go up) only the closed record goes up.
+  if (!prune || !remote) {
+    const published = await publish(ctx, slug)
+    return { discarded, remoteCopy: published.pushed ? { removed: [] } : { removed: [], reason: published.reason, ...(published.ref ? { ref: published.ref } : {}) } }
+  }
+  // The record as it stood before this step tells which remote branches this device last published.
+  const { state, ...remoteCopy } = await dropRemote(ctx, slug, { ...record, closed: live.closed, published: live.published }, { branches: true, closed: true }) ?? {}
+  if (state) await update(ctx, slug, (live) => { live.published = { remote: ctx.remote, state, at: new Date().toISOString() } })
+  return { discarded, remoteCopy: remoteCopy.removed ? remoteCopy : null }
+}
+
+// A closed record past its retention (src/prune.mjs decides when): it goes here and on the remote. One that still
+// holds a variant or a scaffold is no ended comparison and stays. Returns whether it went.
+export async function abForget(options = {}) {
+  const ctx = await context(options), slug = slugOf(options)
+  const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
+  if (!record || !ended(record)) return false
+  await rm(recordFile(ctx, slug), { force: true })
+  await rm(dirOf(ctx, slug), { recursive: true, force: true })
+  await dropRemote(ctx, slug, record, { branches: true })
+  return true
 }
 
 export async function abStop(options = {}) {
@@ -1086,14 +1143,18 @@ export async function abStop(options = {}) {
   await closePreviews(ctx, record, options)
   const trees = made(record)
   const prune = options.remove && await pruning(ctx, options)
-  let discarded = false
-  if (options.remove) {
-    discarded = await removeWorktrees(ctx, trees)
+  let discarded = false, remoteCopy = null
+  if (options.remove && ended(record)) {
+    // Removing a comparison that already ended takes its closed record away, so the name is free again.
     if (prune) await pruneBranches(ctx, trees)
     await rm(recordFile(ctx, slug), { force: true })
     await tidy(ctx, slug, trees, prune)
+    remoteCopy = await dropRemote(ctx, slug, record, { branches: prune })
+  } else if (options.remove) {
+    // A refusal comes before the drop is recorded.
+    await checkClean(trees);
+    ({ discarded, remoteCopy } = await settle(ctx, slug, record, { selected: [], prune }))
   }
-  const remoteCopy = options.remove ? await dropRemote(ctx, slug, record, { branches: prune }) : null
   return { schemaVersion: 1, ok: true, slug, stopped: Object.keys(record.variants), removed: Boolean(options.remove), branches: prune ? [] : trees.map(([, tree]) => tree.branch),
     ...(remoteCopy ? { remoteCopy } : {}), ...(discarded ? { note: '실패한 scaffold 세션이 남긴 미커밋 mock 변경은 버렸습니다.' } : {}) }
 }
@@ -1257,6 +1318,8 @@ export async function abClose(options = {}) {
   if (!record) return []
   const chosen = new Set(options.chosen ?? [])
   const trees = Object.entries(record.variants).filter(([name]) => !chosen.has(name) && (!options.only || options.only.includes(name)))
+  // Closing again after keep or an earlier closing changes nothing.
+  if (!trees.some(([, tree]) => !tree.tip)) return []
   await update(ctx, slug, stopAll)
   if (!(await readSetting({ root: ctx.root }, 'prune-branches'))) return []
   const last = await publishedTips(ctx, record), tips = {}
@@ -1275,7 +1338,8 @@ export async function abClose(options = {}) {
 }
 
 // Keep ends a comparison without touching this checkout: the chosen variant, its pending edits committed,
-// becomes a reference branch (default sketch/<slug>) that the tasks made from it cite. With a scaffold the
+// becomes a reference branch (default sketch/<slug>) that the tasks made from it cite, and the choice is recorded
+// with the comparison's record left as closed (settle). With a scaffold the
 // reference is the variant without it on top of origin; a scaffold it cannot take out stays in and is
 // reported, and so is residue: a reference is read, never merged. The branch is pushed whenever there is a
 // remote, whatever SETTINGS push says, since it exists for other devices. A failed push or log is reported, not undone.
@@ -1307,15 +1371,11 @@ export async function abKeep(options = {}) {
     try { await git(ctx.root, ['push', '--quiet', `--force-with-lease=${ref}:`, remote, `${commit}:${ref}`]); pushed = true }
     catch (error) { pushError = String(error.stderr || error.message).trim().slice(-2000) }
   }
-  await removeWorktrees(ctx, trees)
   const prune = await pruning(ctx, options)
-  if (prune) await pruneBranches(ctx, trees)
-  await rm(recordFile(ctx, slug), { force: true })
   const tracked = await exists(path.join(ctx.root, STATE)), approach = approachLine(options.approach ?? winner.approach ?? winner.runs.at(-1)?.summary)
-  const logged = !tracked ? null : await vibeLog({ targetRoot: ctx.root, remote: options.remote, text: `ab ${slug}: keep ${name} as ${branch}${approach ? ` — ${approach}` : ''}`.replace(/\s+/g, ' ') }).catch((error) => ({ error: error.message }))
-  await tidy(ctx, slug, trees, prune)
   // The variants' remote copy goes once the reference is on the remote: until then it is the only copy there.
-  const remoteCopy = pushed ? await dropRemote(ctx, slug, record, { branches: prune }) : null
+  const { remoteCopy } = await settle(ctx, slug, record, { selected: [name], why: approach, prune, remote: pushed })
+  const logged = !tracked ? null : await vibeLog({ targetRoot: ctx.root, remote: options.remote, text: `ab ${slug}: keep ${name} as ${branch}${approach ? ` — ${approach}` : ''}`.replace(/\s+/g, ' ') }).catch((error) => ({ error: error.message }))
   const residue = kept.residue ?? []
   return { schemaVersion: 1, ok: true, slug, kept: name, ...priority(record),
     ...(winner.runs[0]?.transfers ? { transfers: winner.runs[0].transfers } : {}), branch, commit, base: record.origin ?? record.base, pushed, remote, ...(pushError ? { pushError } : {}), ...(remoteCopy ? { remoteCopy } : {}),

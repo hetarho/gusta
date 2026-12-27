@@ -257,13 +257,17 @@ async function showcases(ctx, published) {
     // while the variants left stand where that commit published them. One published again since then names a new source.
     // Compare local branches directly when the project has sharing disabled. A variant removed once the choice was
     // recorded keeps the tip its record holds, so that choice still names this source.
-    const tips = (tip && (await closedAt(root, tip, record.closed) ?? tip)) ?? await Promise.all(options.map(async o => await refTip(root, 'refs/heads/ab/' + slug + '/' + o.id) || local?.variants[o.id]?.tip))
+    // The step that ended a comparison wrote the source its choice names into the closed record (closed.source): the
+    // record that went up then may hold runs the choice never saw.
+    const state = tip ? await closedAt(root, tip, record.closed) : null
+    const named = state && /^[0-9a-f]{64}$/.test(record.closed.source ?? '') ? record.closed.source : null
+    const tips = (tip && (state ?? tip)) ?? await Promise.all(options.map(async o => await refTip(root, 'refs/heads/ab/' + slug + '/' + o.id) || local?.variants[o.id]?.tip))
     const chosen = feedback?.chosen?.variant
     // chosenAt: when the hub noted that choice, from the same feedback that names it.
     const marked = options.some(o => o.id === chosen)
     const settled = settledShowcase(docs.get(slug), record, options)
     groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published: listed, hub: hubs.get(slug),
-      chosen: marked ? [chosen] : [], ...(marked && feedback.chosen.at ? { chosenAt: feedback.chosen.at } : {}), source: digest([beforeClose(record), feedback?.chosen, tips]),
+      chosen: marked ? [chosen] : [], ...(marked && feedback.chosen.at ? { chosenAt: feedback.chosen.at } : {}), source: named ?? digest([beforeClose(record), feedback?.chosen, tips]),
       ...(settled ? { settledBy: 'record', selected: settled } : {}) })
   }
   return groups

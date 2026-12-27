@@ -81,7 +81,7 @@ export async function publishComparison(context, { slug, record, feedback, branc
 }
 
 // The remote's comparison, fetched into this clone's tracking refs: its record, feedback and branch tips.
-// null when the remote has none (never published, or ended by keep or stop --remove on some device).
+// null when the remote has none (never published, or its closed record was removed: prune, or stop --remove after the end).
 export async function fetchComparison(context, slug) {
   const { root, remote } = context, tracking = `refs/remotes/${remote}/ab/${slug}`
   await runRemote(context, ['fetch', '--quiet', '--no-tags', '--prune', remote, `+${heads(slug)}:${tracking}/*`])
@@ -100,8 +100,9 @@ export async function fetchComparison(context, slug) {
 // and the record is replaced by one of what is left: the kept variants stand, the others are closed, so another
 // device resumes that work. Each deletion holds only while the remote is at the tip read here. A record of what is
 // left that holds a secret value is refused as a publish is (secret-leak): the remote stays as it is. Returns what
-// was removed, or null when this device never published.
-export async function dropRemote(context, slug, record, { branches }) {
+// was removed, or null when this device never published. `closed` (keep, stop --remove after a recorded choice): the
+// record is never removed, it is replaced by the closed one, and `state` names the commit that went up.
+export async function dropRemote(context, slug, record, { branches, closed = false }) {
   const { root, remote } = context
   if (!remote || record.published?.remote !== remote) return null
   try {
@@ -112,13 +113,14 @@ export async function dropRemote(context, slug, record, { branches }) {
     const others = Object.keys(theirs).filter((branch) => branch !== name)
     const moved = branches ? others.filter((branch) => theirs[branch] !== known[branch]) : []
     const kept = others.filter((branch) => moved.includes(branch) || (moved.length && branch === record.scaffoldTree?.branch))
-    const removed = Object.keys(theirs).filter((branch) => branch === name ? !kept.length : branches && !kept.includes(branch))
+    const removed = Object.keys(theirs).filter((branch) => branch === name ? !kept.length && !closed : branches && !kept.includes(branch))
     const pushes = removed.map((branch) => `:refs/heads/${branch}`)
-    const left = kept.length ? await remainder(root, slug, record, theirs, known, kept) : null
-    if (kept.length && !left) return { removed: [], reason: 'secret-leak', ref: name }
+    const stays = kept.length > 0 || (closed && Boolean(theirs[name]))
+    const left = stays ? await remainder(root, slug, record, theirs, known, kept) : null
+    if (stays && !left) return { removed: [], reason: 'secret-leak', ref: name }
     if (left) pushes.push(`${left}:refs/heads/${name}`)
-    if (pushes.length) await runRemote(context, ['push', '--quiet', ...[...removed, ...(kept.length ? [name] : [])].map((branch) => `--force-with-lease=refs/heads/${branch}:${theirs[branch] ?? ''}`), remote, ...pushes])
-    return { removed, ...(kept.length ? { kept } : {}) }
+    if (pushes.length) await runRemote(context, ['push', '--quiet', ...[...removed, ...(stays ? [name] : [])].map((branch) => `--force-with-lease=refs/heads/${branch}:${theirs[branch] ?? ''}`), remote, ...pushes])
+    return { removed, ...(kept.length ? { kept } : {}), ...(left ? { state: left } : {}) }
   } catch (error) { return { removed: [], reason: 'push-failed', error: reason(error) } }
 }
 

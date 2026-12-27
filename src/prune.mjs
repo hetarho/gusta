@@ -349,7 +349,7 @@ async function pruneCreated(context, held, { activity, gate }, measure = folderB
     if (present && !(await worktreeClean({ cwd: tree.path, git: run }))) { keep(tree, '미커밋 변경이 있습니다.', true); continue }
     if (type.kind === 'variant') {
       const [, slug, name] = tree.branch.match(/^ab\/([^/]+)\/([a-f])$/) ?? []
-      // The scaffold and the record stay with the comparison until `vibe ab keep` or `stop --remove`.
+      // The scaffold stays with the comparison until `vibe ab keep` or `stop --remove`.
       if (!slug) continue
       if (!variants.has(slug)) variants.set(slug, { choice: await (await import('./choices.mjs')).recordedChoice(root, 'showcase', slug).catch(() => null), record: JSON.parse(await readFile(path.join(context.runtime, 'ab', `${slug}.json`), 'utf8').catch(() => 'null')), trees: [] })
       const entry = variants.get(slug)
@@ -403,6 +403,21 @@ async function pruneCreated(context, held, { activity, gate }, measure = folderB
     }
   }
   return result
+}
+
+// A comparison that ended (keep, stop --remove) leaves its closed record so the choice stays listed as past. The
+// record goes this long after the choice was recorded, here and on the remote. One without a choice never goes.
+export const CLOSED_COMPARISON_KEEP_MS = 14 * 24 * 60 * 60 * 1000
+async function pruneComparisons(context, now = Date.now) {
+  const pruned = []
+  for (const file of await readdir(path.join(context.runtime, 'ab')).catch(() => [])) {
+    if (!file.endsWith('.json')) continue
+    const slug = file.slice(0, -5)
+    const choice = await (await import('./choices.mjs')).recordedChoice(context.root, 'showcase', slug).catch(() => null)
+    if (!choice || !(choice.discarded || choice.selected.length) || now() - choice.at < CLOSED_COMPARISON_KEEP_MS) continue
+    if (await (await import('./vibe-ab.mjs')).abForget({ targetRoot: context.root, slug }).catch(() => false)) pruned.push(`ab/${slug}/record`)
+  }
+  return { pruned, kept: [] }
 }
 
 // What a loop session left beside its branch — the snapshots of its unfinished units and the record
@@ -528,10 +543,11 @@ export async function vibePrune(options = {}) {
   const sessions = await pruneCreated(context, held, { activity, gate }, options.measure).catch((error) => ({ pruned: [], kept: [{ path: 'GUSTA worktrees', reason: error.message }], removed: {}, freedBytes: 0 }))
   const copies = await pruneLoopCopies(context, sessions.tags ?? []).catch((error) => ({ pruned: [], kept: [{ ref: 'refs/gusta/units/*', reason: error.message }] }))
   const sketches = await pruneSketches(context).catch((error) => ({ pruned: [], kept: [{ ref: `${SKETCH_BRANCH}*`, reason: error.message }] }))
+  const comparisons = await pruneComparisons(context, options.now).catch(() => ({ pruned: [], kept: [] }))
   // After the session branches: a loop folder goes in the sweep that sees its branch gone or landed.
   const gone = await records()
   const kept = [...wip.kept, ...work.kept, ...reservations.kept, ...sessions.kept, ...copies.kept, ...sketches.kept]
-  const pruned = [...wip.pruned, ...work.pruned, ...reservations.pruned, ...sessions.pruned, ...copies.pruned, ...sketches.pruned]
+  const pruned = [...wip.pruned, ...work.pruned, ...reservations.pruned, ...sessions.pruned, ...copies.pruned, ...sketches.pruned, ...comparisons.pruned]
   const counts = { removed: sessions.removed, records: gone.removed, freedBytes: sessions.freedBytes + gone.freedBytes, keptUnlanded: kept.filter((entry) => entry.unlanded).length + gone.keptUnlanded }
   await maintain(pruned.length > 0 || gone.removed > 0)
   return { schemaVersion: 1, ok: true, summary: pruneSummary(counts), ...counts, pruned, cleaned: work.cleaned, closed: work.closed, kept: kept.slice(0, 20), keptCount: kept.length }

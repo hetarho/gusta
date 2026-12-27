@@ -29,18 +29,26 @@ async function decorate(ctx, group) {
   const ref = decisionRef(id)
   const share = shared && published
   const local = share ? ref.replace('refs/gusta/', cache + '/') : ref
-  const tip = (await git(root, ['rev-parse', '--verify', '--quiet', local], [1, 128]))?.trim() || ''
-  let stored
-  if (tip) {
-    const text = await git(root, ['show', tip + ':selection.json'], [128])
-    try { stored = JSON.parse(text) } catch { /* Ignore malformed data from a remote. */ }
+  const read = async name => {
+    const at = (await git(root, ['rev-parse', '--verify', '--quiet', name], [1, 128]))?.trim() || ''
+    if (!at) return { at }
+    try { return { at, stored: JSON.parse(await git(root, ['show', at + ':selection.json'], [128])) } } catch { return { at } /* Ignore malformed data from a remote. */ }
   }
-  const matches = stored?.schemaVersion === 1 && stored.id === id && stored.source === source && valid(options, stored.selected, kind)
+  const decides = stored => stored?.schemaVersion === 1 && stored.id === id && stored.source === source && valid(options, stored.selected, kind)
+  let { at: tip, stored } = await read(local)
+  // A choice the remote did not take (settleChoice) is held at this machine's own ref: it decides here until a published
+  // one does. The published choice it was made over (`over`) is an older one, so the held one stands before it.
+  let held = ''
+  if (share) {
+    const own = await read(ref)
+    if (decides(own.stored) && (!decides(stored) || own.stored.over === tip)) ({ at: held, stored } = own)
+  }
+  const matches = decides(stored)
   // Where no choice is stored the planning record settles it (group.settledBy): what it kept is the choice, and a
   // record that moved on keeping nothing dropped them all. Such a set is past, so it lists under archived only.
   const settled = !matches && group.settledBy === 'record'
   const selected = matches ? stored.selected : settled ? group.selected : chosen ?? []
-  const revision = digest([id, source, tip, share])
+  const revision = digest([id, source, tip, share, ...(held ? [held] : [])])
   // chosenAt: when the hub noted the selection, only while that selection is the hub's and not a stored one.
   const data = { id, kind, title, options, selected, revision, shared: share, ...(hub ? { hub } : {}), ...(!matches && chosen?.length && group.chosenAt ? { chosenAt: group.chosenAt } : {}) }
   if (settled) Object.assign(data, { settledBy: 'record', archived: true }, selected.length ? {} : { discarded: true })
@@ -53,7 +61,7 @@ async function decorate(ctx, group) {
       data.prepared = review.branch
     }
   }
-  return { data, source, ref, local, tip, decided: matches, assets: group.assets }
+  return { data, source, ref, local, tip, recorded: held || tip, decided: matches, assets: group.assets }
 }
 
 // The choice stored for a comparison as its gallery reads it now: {selected, discarded, at}, `at` being when it was
@@ -64,26 +72,34 @@ export async function recordedChoice(targetRoot, kind, slug) {
   if (!ctx) return null
   const group = (await choiceSources(ctx, [kind])).find(source => source.id === kind + ':' + slug)
   if (!group) return null
-  const { data, decided, tip } = await decorate(ctx, group)
+  const { data, decided, recorded } = await decorate(ctx, group)
   if (!decided) return null
-  const at = Number(await git(ctx.root, ['show', '-s', '--format=%ct', tip])) * 1000
+  const at = Number(await git(ctx.root, ['show', '-s', '--format=%ct', recorded])) * 1000
   return { selected: data.selected, discarded: data.discarded === true, at }
 }
 
 // Each selection replaces one small parentless record, independently of the
 // alternatives it names. Never publish paths, prompts, diffs or server details.
-async function save(ctx, entry, selected, dismissed, discarded) {
+// `hold`: a record the remote does not take stays on this machine instead of failing. Returns whether it was shared.
+async function save(ctx, entry, selected, dismissed, discarded, { hold = false } = {}) {
   const { data, source, ref, local, tip } = entry
   const { root, t } = ctx
   const content = { schemaVersion: 1, id: data.id, source, selected, dismissed, ...(discarded ? { discarded } : {}), change: randomUUID() }
-  const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], JSON.stringify(content))).trim()
-  const tree = String(await gitInput(root, ['mktree'], `100644 blob ${blob}\tselection.json\n`)).trim()
-  const next = (await git(root, ['-c', 'commit.gpgsign=false', '-c', 'user.name=GUSTA', '-c', 'user.email=choices@localhost', 'commit-tree', tree, '-m', 'Record choice'])).trim()
+  const commit = async content => {
+    const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], JSON.stringify(content))).trim()
+    const tree = String(await gitInput(root, ['mktree'], `100644 blob ${blob}\tselection.json\n`)).trim()
+    return (await git(root, ['-c', 'commit.gpgsign=false', '-c', 'user.name=GUSTA', '-c', 'user.email=choices@localhost', 'commit-tree', tree, '-m', 'Record choice'])).trim()
+  }
+  const next = await commit(content)
   const stale = t('Could not save. Refresh to check the remote and the latest selection.', '저장하지 못했습니다. 새로 고침해 원격 연결과 최신 선택을 확인하세요.')
   if (data.shared) {
-    await runRemote(ctx, ['push', '--quiet', '--no-follow-tags', `--force-with-lease=${ref}:${tip}`, ctx.remote, next + ':' + ref]).catch(() => fail(stale))
+    const sent = await runRemote(ctx, ['push', '--quiet', '--no-follow-tags', `--force-with-lease=${ref}:${tip}`, ctx.remote, next + ':' + ref]).then(() => true, () => false)
+    if (!sent && !hold) fail(stale)
+    // `over`: the published choice this one was made over, which it stands before (decorate). It stays on this machine.
+    if (!sent) { await git(root, ['update-ref', ref, await commit({ ...content, over: tip })]); return false }
   }
   await git(root, ['update-ref', local, next, tip]).catch(() => fail(stale))
+  return data.shared
 }
 
 async function readChoices(ctx, options) {
@@ -162,6 +178,29 @@ async function processChoices(ctx, options) {
     : data.shared ? t('Selection saved and shared.', '선택을 저장하고 공유했습니다.') : t('Selection saved on this machine.', '이 기기에 선택을 저장했습니다.')
   // `group` is the changed set as stored now, archived or not.
   return { groups: list(), warnings, notice, group: next.data }
+}
+
+// The step that settles a comparison records its choice (ARCH-38): `selected` as chosen, none as dropped. Either way
+// the set leaves the open list. A remote that does not answer leaves the record on this machine, where it decides.
+// A drop of a set whose choice already settled it (kept on another device) records nothing: that choice stands.
+// → { selected, shared, source }: the choice that stands and the source it names. null when the catalog has no such
+// set or it lacks an option named.
+export async function settleChoice({ targetRoot, kind, slug, selected = [], why }) {
+  const ctx = await context(targetRoot)
+  if (!ctx) return null
+  return controlTransaction(path.join(ctx.runtime, 'choices', 'sync'), async () => {
+    const { entries } = await readChoices(ctx, { action: 'settle' }).catch(() => readChoices(ctx, { action: 'list', localOnly: true }))
+    const entry = entries.find(e => e.data.id === kind + ':' + slug)
+    if (!entry || !valid(entry.data.options, selected, kind)) return null
+    const { data, source } = entry
+    if (!selected.length && entry.decided && data.archived && data.selected.length) return { selected: data.selected, shared: data.shared, source }
+    const shared = await save(ctx, entry, selected, true, !selected.length, { hold: true })
+    if (selected.length) {
+      const { galleryChoice } = await import('./taste.mjs')
+      await galleryChoice(ctx, entry.data, selected, typeof why === 'string' ? why.replace(/[|\x00-\x1f\x7f\u2028\u2029]+/gu, ' ').slice(0, 140) : undefined).catch(() => {})
+    }
+    return { selected, shared, source }
+  })
 }
 
 export async function choices({ targetRoot, action = 'list', id, revision, selected, why, language = 'en', localOnly = false, archived = false, signal } = {}) {

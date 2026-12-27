@@ -3,7 +3,8 @@ import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
-import { gateHolds, vibePrune } from '../src/prune.mjs'
+import { gateHolds, vibePrune, CLOSED_COMPARISON_KEEP_MS } from '../src/prune.mjs'
+import { abStop } from '../src/vibe-ab.mjs'
 import { choices } from '../src/choices.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
@@ -113,6 +114,22 @@ test('a cleared selection and an archive without a selection keep every variant,
   assert.deepEqual([cart, menu, side].map((set) => Object.values(set).map((tree) => existsSync(tree.path))), [[true, true], [true, true], [false, false]], JSON.stringify(result))
   for (const branch of ['ab/cart/a', 'ab/cart/b', 'ab/menu/a', 'ab/menu/b']) assert.match(reasonOf(result, branch), /고르지 않은 비교/)
   assert.deepEqual([result.removed.variant, result.keptUnlanded], [2, 4])
+})
+
+test('a closed comparison record goes 14 days after its choice was recorded, and never without a choice', async (t) => {
+  const setup = await project(t)
+  const file = (slug) => path.join(runtimeRoot(setup.workspace), 'ab', `${slug}.json`)
+  for (const slug of ['cart', 'menu', 'side']) await comparison(setup, slug, ['a', 'b'])
+  // cart and menu ended without a pick (recorded as dropped); menu's record then lost its choice. side still waits.
+  for (const slug of ['cart', 'menu']) await abStop({ targetRoot: setup.root, slug, remove: true })
+  const dropped = (await choices({ targetRoot: setup.root, localOnly: true, archived: true })).groups.find((entry) => entry.id === 'showcase:menu')
+  await choices({ targetRoot: setup.root, action: 'clear', id: dropped.id, revision: dropped.revision })
+  assert.equal(CLOSED_COMPARISON_KEEP_MS, 14 * 24 * 60 * 60 * 1000)
+  await setup.prune()
+  assert.deepEqual(['cart', 'menu', 'side'].map((slug) => existsSync(file(slug))), [true, true, true])
+  const later = await setup.prune({ now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS + 60000 })
+  assert.deepEqual(['cart', 'menu', 'side'].map((slug) => existsSync(file(slug))), [false, true, true], JSON.stringify(later))
+  assert.ok(later.pruned.includes('ab/cart/record'))
 })
 
 test('a removal run from a variant not chosen takes the other one and leaves that checkout', async (t) => {
