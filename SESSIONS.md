@@ -625,6 +625,7 @@ gusta-kind: sessions
 | T569 | acctpace | gusta-session-start-acctpace-dfa6b58e | 34ea92f12c10 | 2026-12-27T10:40Z |
 
 ## log
+- 261227 gusta-create-task T570 (request askfix: owner view holds test under load; no SSOT change)
 - 261227 T569 done
 - 261227 T564 done
 - 261227 T568 done
@@ -644,4 +645,3 @@ gusta-kind: sessions
 - 261227 gusta-update-ssot ARCH start
 - 261227 T558 done
 - 261227 gusta-create-task T558 (flkfix request: rights retry test under load, no SSOT change)
-- 261227 T557 done
