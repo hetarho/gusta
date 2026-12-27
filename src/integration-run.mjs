@@ -12,7 +12,8 @@ import { readSetting } from './settings.mjs'
 import { openIntegration, participantSummary, gateExpired, executorGone, gateQuiet, gateSilent, gateObserving, acceptanceView, integrationAttention, hostName } from './integration-gate.mjs'
 import { readVerification, verificationTiers } from './vibe-brief.mjs'
 import { runVibeCheck } from './vibe-check.mjs'
-import { bumpGate, versionBump } from './version-bump.mjs'
+import { bumpGate, releaseGate, versionBump } from './version-bump.mjs'
+import { yymmdd } from './spec-format.mjs'
 import { validateAgentAcceptance, validateAcceptanceAllocation, summarizeAgentAcceptance } from './agent-acceptance.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { lintSpec } from './spec-lint.mjs'
@@ -692,9 +693,12 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
   if (gate.via !== 'pr' && context.remote && !context.branches.push && !options.noPush) return pending('waiting-publication', gate, { verified: true, nextAction: 'The candidate is verified; code publication is disabled. Preserve it and publish only when authorized. Do not rerun full verification.' })
   // The waiting release entries of the finished tasks land with the code they describe (ARCH-37): they
   // are entered only where this call lands, and a record that cannot be written lands nothing.
-  const entered = gate.via === 'pr' && !gate.closing ? { head: gate.candidate } : await enterWaiting(context, store, gate, injected.store)
+  // Where this landing moves the release branch (no deploy branch, no pull request), the same commit
+  // records the release: named by the version the candidate set, else by the date.
+  const releaseDate = gate.via !== 'pr' && !releaseGate(context.branches, 'push') ? yymmdd(new Date(now())) : null
+  const entered = gate.via === 'pr' && !gate.closing ? { head: gate.candidate } : await enterWaiting(context, store, gate, injected.store, releaseDate)
   if (entered.error) return pending('release-entries-failed', gate, { verified: true, error: entered.error, nextAction: 'Nothing landed: the waiting release entries could not be entered in spec/RELEASES.md (error). The gate stays verified and the handed texts are kept. Fix the cause, then run vibe integration finish again: it does not repeat the checks unless the candidate changes.' })
-  const releaseEntries = entered.tasks?.length ? { releaseEntries: { ok: true, tasks: entered.tasks } } : {}
+  const releaseEntries = { ...(entered.tasks?.length ? { releaseEntries: { ok: true, tasks: entered.tasks } } : {}), ...(entered.release ? { release: entered.release } : {}) }
   if (gate.via === 'pr' && gate.closing) return { ...await openPull(context, store, gate, entered.head, injected), ...releaseEntries }
   if (gate.via === 'pr') {
     const merged = await store.settleMergedPR(gate.token)

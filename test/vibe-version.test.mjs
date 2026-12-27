@@ -218,7 +218,7 @@ test('deploy(로컬): 버전 커밋을 land 위에 먼저 만들고 deploy를 �
   assert.equal(JSON.parse(await readFile(path.join(other, 'package.json'), 'utf8')).version, '1.1.1')
 })
 
-test('deploy(원격): land를 먼저 push한 뒤 deploy를 올려 다른 기기의 배포가 거절되지 않고, land push가 거절되면 다시 계산한다', async (t) => {
+test('deploy(원격): land와 deploy를 함께 push해 다른 기기의 배포가 거절되지 않고, land push가 거절되면 다시 계산한다', async (t) => {
   const env = await project(t, ['land: next', 'push: true', 'deploy: main', 'version: auto'])
   const { a, b, remote } = env
   const race = await racing(env)
@@ -245,7 +245,7 @@ test('deploy(원격): land를 먼저 push한 뒤 deploy를 올려 다른 기기�
   await change(a, 'third')
   const third = (await vibePush({ targetRoot: a })).pushed
   await race('fail')
-  await assert.rejects(vibeDeploy({ targetRoot: a }), /next에 버전 커밋을 올리지 못해 main에 배포하지 않았습니다/)
+  await assert.rejects(vibeDeploy({ targetRoot: a }), /next·main 두 브랜치를 함께 올리지 못해 배포하지 않았습니다/)
   assert.deepEqual([await tip(remote, 'next'), await tip(remote, 'main'), await git(a, 'rev-parse', 'HEAD')], [third, second.deployed, third])
   assert.equal((await bumps(a, 'HEAD')).length, 2)
 })
@@ -429,4 +429,47 @@ test('릴리스 기록: deploy가 없으면 land의 push가 릴리스를 기록�
   const next = await vibePush({ targetRoot: a, verifiedCommit: entered }, at('2026-11-05T12:00:00Z'))
   assert.deepEqual([next.pushed, next.version, next.release, await versionAt(remote, 'main')], [entered, { skipped: 'bookkeeping-only' }, { skipped: 'bookkeeping-only' }, '1.0.1'])
   assert.deepEqual((await record(remote, 'main')).waiting, [{ task: 'T002', text: 'entered later' }])
+})
+
+test('릴리스 기록: deploy 브랜치만 거절되면 land도 움직이지 않고 대기 항목이 그대로 남는다', async (t) => {
+  const { a, remote } = await project(t, ['land: next', 'push: true', 'deploy: main', 'version: auto'])
+  await git(a, 'checkout', '-q', '-b', 'next')
+  await change(a, 'feature')
+  await waitFor(a, [{ task: 'T001', text: 'first change' }])
+  const pushed = (await vibePush({ targetRoot: a })).pushed, before = await tip(remote, 'main')
+  // The remote takes land and refuses the deploy branch alone.
+  const hook = path.join(remote, 'hooks', 'update')
+  await writeFile(hook, '#!/bin/sh\n[ "$1" = refs/heads/main ] && exit 1\nexit 0\n', { mode: 0o755 })
+  await assert.rejects(vibeDeploy({ targetRoot: a }, at('2026-11-05T10:00:00Z')), /배포하지 않았습니다/)
+  assert.deepEqual([await tip(remote, 'next'), await tip(remote, 'main'), await git(a, 'rev-parse', 'HEAD')], [pushed, before, pushed])
+  assert.deepEqual([(await record(remote, 'next')).waiting, (await record(remote, 'next')).releases], [[{ task: 'T001', text: 'first change' }], []])
+  await rm(hook)
+  const done = await vibeDeploy({ targetRoot: a }, at('2026-11-05T10:00:00Z'))
+  assert.deepEqual([done.release, await tip(remote, 'next'), await tip(remote, 'main')], [{ name: '1.0.1', date: '261105', entries: 1 }, done.deployed, done.deployed])
+})
+
+test('릴리스 기록: push false에서 deploy checkout이 dirty면 land도 움직이지 않고, 기록만 바뀐 deploy도 날짜 이름의 릴리스다', async (t) => {
+  const { a, temporary } = await project(t, ['land: next', 'push: false', 'deploy: main', 'version: auto'])
+  await git(a, 'checkout', '-q', '-b', 'next')
+  const live = path.join(temporary, 'live')
+  await git(a, 'worktree', 'add', '-q', live, 'main')
+  await change(a, 'feature')
+  const head = await waitFor(a, [{ task: 'T001', text: 'first change' }])
+  await writeFile(path.join(live, 'package.json'), 'dirty\n')
+  await assert.rejects(vibeDeploy({ targetRoot: a }, at('2026-11-05T10:00:00Z')), /main에 반영하지 못했습니다\(dirty\)/)
+  assert.deepEqual([await git(a, 'rev-parse', 'next'), (await record(a, 'next')).releases], [head, []])
+  assert.equal(await git(a, 'status', '--porcelain'), '')
+  await git(live, 'checkout', '-q', '--', 'package.json')
+  // A clean checkout can still refuse the second tree because of an untracked collision.
+  await writeFile(path.join(live, 'feature.txt'), 'local work')
+  await assert.rejects(vibeDeploy({ targetRoot: a }), /feature.txt/)
+  assert.deepEqual([await git(a, 'rev-parse', 'next'), await git(a, 'status', '--porcelain'), await readFile(path.join(live, 'feature.txt'), 'utf8')], [head, '', 'local work'])
+  await rm(path.join(live, 'feature.txt'))
+  const first = await vibeDeploy({ targetRoot: a }, at('2026-11-05T10:00:00Z'))
+  assert.deepEqual([first.release, await git(a, 'rev-parse', 'next'), await git(a, 'rev-parse', 'main')], [{ name: '1.0.1', date: '261105', entries: 1 }, first.deployed, first.deployed])
+  // Bookkeeping alone sets no version; the move is still a release, named by its date.
+  await waitFor(a, [{ task: 'T002', text: 'entered later' }])
+  const second = await vibeDeploy({ targetRoot: a }, at('2026-11-06T10:00:00Z'))
+  assert.deepEqual([second.version, second.release, await versionAt(a, 'main')], [{ skipped: 'bookkeeping-only' }, { name: '261106', date: '261106', entries: 1 }, '1.0.1'])
+  assert.deepEqual([(await record(a, 'main')).waiting, await git(a, 'rev-parse', 'next'), await git(a, 'rev-parse', 'main')], [[], second.deployed, second.deployed])
 })

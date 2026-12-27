@@ -12,6 +12,7 @@ import { TASK_ID } from './spec-format.mjs'
 import { heldSecrets, leakedCommits } from './secret-guard.mjs'
 import { runRemote } from './session-publish.mjs'
 import { parseReleases, formatReleases, addWaiting } from './release-doc.mjs'
+import { BOOKKEEPING, RELEASES_FILE, prepareRelease } from './version-bump.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // Both lists by id; where both name a check, the later one counts.
@@ -286,7 +287,6 @@ export async function takeLanding(context, landed, { advance, message = `Merge t
 // record keeps it (releaseNotes: { T###: text }), and the landing writes the file. Code that lands
 // without a task (a design-mode closing, a selected Yammy candidate) is named by its commit
 // (codeNotes: { <sha>: text or '' }) and gets one entry without a task.
-const RELEASES_FILE = 'spec/RELEASES.md'
 const oneLine = (text) => String(text ?? '').split(/\s+/).filter(Boolean).join(' ')
 // The entries of the named commits that commit holds and no base does: [{ commit, text }]. Without a
 // handed text the entry is the commit's subject.
@@ -350,13 +350,15 @@ export async function handEntry(context, store, { task, text, commit } = {}, inj
 }
 
 // The one writer of the release record: a commit on parent that replaces spec/RELEASES.md alone.
-async function recordCommit(root, git, input, parent, text, tasks, code) {
+async function recordCommit(root, git, input, parent, text, tasks, code, released = null) {
   const write = async (args, data) => (await input(root, args, data)).toString().trim()
   const entries = async (tree) => (await git(root, ['ls-tree', '-z', tree])).split('\0').filter(Boolean)
   const replaced = async (tree, name, line) => write(['mktree', '-z'], [...(await entries(tree)).filter((entry) => entry.split('\t')[1] !== name), line].map((entry) => `${entry}\0`).join(''))
   const blob = await write(['hash-object', '-w', '--stdin'], text)
   const spec = await replaced(`${parent}:spec`, 'RELEASES.md', `100644 blob ${blob}\tRELEASES.md`)
-  return commitTree(root, await replaced(`${parent}^{tree}`, 'spec', `040000 tree ${spec}\tspec`), [parent], `Enter the waiting release entries of ${[...tasks.map(({ id }) => id), ...(code.length ? ['code without a task'] : [])].join(', ')}`)
+  const subjects = [...tasks.map(({ id }) => id), ...(code.length ? ['code without a task'] : [])]
+  const message = released ? `Record release ${released}` : `Enter the waiting release entries of ${subjects.join(', ')}`
+  return commitTree(root, await replaced(`${parent}^{tree}`, 'spec', `040000 tree ${spec}\tspec`), [parent], message)
 }
 
 // What lands for a verified gate: { head, tasks }. head is the candidate with one waiting entry per
@@ -365,10 +367,13 @@ async function recordCommit(root, git, input, parent, text, tasks, code) {
 // (landings): a repeated finish lands the same commit, unless a text handed since differs from its
 // entry: the entries are then written again. A task without a handed text stands with its title, and
 // one the record names already is not entered again. A named commit of the candidate that no base
-// holds adds one entry without a task. With nothing to enter the candidate lands as it
+// holds adds one entry without a task. With nothing to enter or release the candidate lands as it
 // is. A record that cannot be read or a failed write returns { error } and no head: the caller lands
 // nothing and keeps the verified gate and the handed texts, so the finish can be repeated.
-export async function enterWaiting(context, store, gate, injected = {}) {
+// releaseDate: this landing moves the release branch, so the same commit turns the
+// waiting part, the new entries included, into a release (ARCH-37) and the result names it
+// ({ release: { name, date, entries } }). A candidate of bookkeeping alone is no release, as on vibe push.
+export async function enterWaiting(context, store, gate, injected = {}, releaseDate = null) {
   const { root } = context, git = injected.git ?? runGit, input = injected.gitInput ?? runInput, { candidate } = gate
   try {
     const record = async (commit) => parseReleases(await git(root, ['show', `${commit}:${RELEASES_FILE}`], [128]))
@@ -376,26 +381,31 @@ export async function enterWaiting(context, store, gate, injected = {}) {
     if (!seen.ok) return { error: seen.reason }
     const notes = seen.state?.releaseNotes ?? {}
     const code = await codeBeyond(root, git, seen.state?.codeNotes, candidate, [gate.base, gate.upstream])
-    for (const commit of (gate.landings ?? []).toReversed()) {
-      if (!await here(root, git, commit) || await git(root, ['merge-base', '--is-ancestor', candidate, commit], [1]) === null) continue
-      const { waiting } = await record(commit)
-      if (waiting.some(({ task, text }) => notes[task] && notes[task] !== text) || code.some(({ text }) => !waiting.some((entry) => !entry.task && entry.text === text))) break
-      return { head: commit, tasks: [] }
-    }
     const doc = await record(candidate)
     if (doc.errors.length) return { error: `${RELEASES_FILE}: ${doc.errors[0]}` }
+    if (releaseDate && gate.base) {
+      const paths = await git(root, ['diff', '--name-only', '--no-renames', '-z', gate.base, candidate])
+      if (paths.split('\0').filter(Boolean).every((file) => BOOKKEEPING.test(file))) releaseDate = null
+    }
     const known = new Set([doc.waiting, ...doc.releases.map(({ entries }) => entries)].flat().map(({ task }) => task))
     const tasks = (await tasksBeyond(root, git, candidate, [gate.base, gate.upstream])).filter(({ id }) => !known.has(id))
-    if (!tasks.length && !code.length) return { head: candidate, tasks: [] }
-    const text = formatReleases(addWaiting(doc, [...tasks.map(({ id, title }) => ({ task: id, text: notes[id] ?? title })), ...code.map((entry) => ({ text: entry.text }))]))
-    const head = await recordCommit(root, git, input, candidate, text, tasks, code)
+    if (!tasks.length && !code.length && !releaseDate) return { head: candidate, tasks: [] }
+    const entered = addWaiting(doc, [...tasks.map(({ id, title }) => ({ task: id, text: notes[id] ?? title })), ...code.map((entry) => ({ text: entry.text }))])
+    const { record: released, text } = releaseDate ? prepareRelease(entered, gate.version, releaseDate) : { text: formatReleases(entered) }
+    // Retry the same landing only while the entries, release name and date still match.
+    for (const commit of (gate.landings ?? []).toReversed()) {
+      if (!await here(root, git, commit) || await git(root, ['merge-base', '--is-ancestor', candidate, commit], [1]) === null) continue
+      if (await git(root, ['show', `${commit}:${RELEASES_FILE}`], [128]) !== text) break
+      return { head: commit, tasks: [], ...(released ? { release: released } : {}) }
+    }
+    const head = await recordCommit(root, git, input, candidate, text, tasks, code, released?.name)
     const saved = await store.transaction((state) => {
       const owned = state.gate
       if (owned?.token !== gate.token || owned.candidate !== candidate) return wait('integration-owner-changed')
       owned.landings = [...(owned.landings ?? []), head].slice(-20)
       return { head }
     })
-    return saved.ok ? { head, tasks: [...tasks.map(({ id }) => id), ...code.map(() => '-')] } : { error: saved.reason }
+    return saved.ok ? { head, tasks: [...tasks.map(({ id }) => id), ...code.map(() => '-')], ...(released ? { release: released } : {}) } : { error: saved.reason }
   } catch (error) { return { error: String(error?.stderr || error?.message || error).trim().slice(-400) } }
 }
 // The waiting entries of a branch that lands by a pull request no closing opens (ARCH-37): its head

@@ -37,9 +37,9 @@ async function merge(root, file) {
   return git(root, 'rev-parse', 'HEAD')
 }
 // Two clones of a project that lands on main, with the integration branch GUSTA created.
-async function project(t, { push = true } = {}) {
+async function project(t, { push = true, deploy = 'live' } = {}) {
   const value = await machines(t), { a, b } = value
-  await commit(a, 'spec/SETTINGS.md', `# SETTINGS\n- land: main\n- push: ${push}\n`)
+  await commit(a, 'spec/SETTINGS.md', `# SETTINGS\n- land: main\n- push: ${push}\n${deploy ? `- deploy: ${deploy}\n` : ''}`)
   await git(a, 'push', '-q', 'origin', 'main'); await git(b, 'pull', '-q', '--ff-only')
   await openIntegrationBranch(await vibeSession({ targetRoot: a }))
   return { ...value, land: await git(a, 'rev-parse', 'HEAD') }
@@ -490,7 +490,7 @@ test('a closing lands one waiting entry per finished task with the code, in a co
   assert.deepEqual([checks, specChecks, result.releaseEntries, (await one.store.read()).state.releaseNotes], [1, 1, { ok: true, tasks: ['T001', 'T002'] }, {}])
 
   // Planning alone enters nothing, and the next finished task joins the entries that wait.
-  await commit(a, 'spec/SETTINGS.md', '# SETTINGS\n- land: main\n- push: true  # as before\n')
+  await commit(a, 'spec/SETTINGS.md', '# SETTINGS\n- land: main\n- push: true  # as before\n- deploy: live\n')
   const planning = await finalizeIntegration({ targetRoot: a, tag: 'one' }, { check: async () => ({ ok: true }) })
   assert.equal(planning.ok, true, JSON.stringify(planning))
   assert.deepEqual([planning.ok, planning.landed, planning.releaseEntries, await releases(a, planning.landed)], [true, planning.gate.candidate, undefined, await releases(a, landed)])
@@ -536,6 +536,25 @@ test('a text handed while a verified candidate waits for its landing is the entr
   assert.notEqual(result.landed, titled.head)
   assert.match(await releases(a, result.landed), /## waiting\n- T001 handed later\n- T002 /)
   assert.deepEqual([await git(a, 'rev-parse', 'main'), result.releaseEntries], [result.landed, { ok: true, tasks: ['T001', 'T002'] }])
+})
+
+test('where land is the release branch the closing that vibe push delegates to records the release with the entries it enters', async (t) => {
+  const { a } = await project(t, { deploy: null }), one = await session(a, 'one')
+  await commit(a, 'spec/ssot/ARCH.md', VERIFIED)
+  await archiveTask(a, 'T001'); await commit(a, 'one.txt')
+  await handEntry(one.context, one.store, { task: 'T001', text: 'handed' })
+  const { vibePush } = await import('../src/vibe.mjs')
+  const time = clock(), today = '260110', injected = { now: time.ms, store: { now: time.now }, check: async () => ({ ok: true }) }
+  // The real delegation of vibe push: finalizeIntegration, with its check and clock injected.
+  const result = await vibePush({ targetRoot: a, tag: 'one' }, { integration: (options) => finalizeIntegration(options, injected), assertWorkspace: async () => {} })
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.deepEqual([result.release, result.releaseEntries], [{ name: today, date: today, entries: 1 }, { ok: true, tasks: ['T001'] }])
+  assert.equal(await releases(a, result.landed), `---\ngusta-kind: releases\n---\n# RELEASES\n\n## waiting\n- -\n\n## ${today} | ${today}\n- T001 handed`)
+  assert.deepEqual([await git(a, 'diff', '--name-only', result.gate.candidate, result.landed), await git(a, 'rev-parse', 'origin/main')], ['spec/RELEASES.md', result.landed])
+  // A later landing of code is the next release, without entries; a second one on the same day has another name.
+  await commit(a, 'two.txt')
+  const next = await finalizeIntegration({ targetRoot: a, tag: 'one' }, injected)
+  assert.deepEqual([next.ok, next.release, next.releaseEntries], [true, { name: `${today}.2`, date: today, entries: 0 }, undefined], JSON.stringify(next))
 })
 
 test('a design-mode closing lands one waiting entry without a task: the handed text, or the subject of its commit', async (t) => {

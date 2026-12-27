@@ -19,7 +19,7 @@ writeFileSync(process.env.GUSTA_AGENT_RESULTS, JSON.stringify({ checks: input.ch
 async function project(t, { runner = false, settings = '', count = 0 } = {}) {
   const value = await fixture(t, count), { root } = value
   await git(root, 'branch', 'delivery'); await git(root, 'switch', '-qc', 'feature-work')
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- land: delivery\n- push: false\n- coord: session-ledger\n${settings}`)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- land: delivery\n- push: false\n- deploy: live\n- coord: session-ledger\n${settings}`)
   await writeFile(path.join(root, 'spec/ssot/ARCH.md'), `# ARCH Architecture\n> r1 | Architecture\n\n## decisions\n- ARCH-1 [o] Verification.\n  - task: \`node --version\`.\n  - batch: \`node --version\`.\n  - CI: workflow.\n${runner ? '  - agent-runner: `node tools/agent-runner.mjs`.\n' : ''}\n## chg\n- r1 261101 initial\n`)
   if (runner) { await mkdir(path.join(root, 'tools')); await writeFile(path.join(root, 'tools/agent-runner.mjs'), RUNNER) }
   await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'project verification')

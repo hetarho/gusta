@@ -30,7 +30,7 @@ async function project(t, { plan, version = false, count = 0 } = {}) {
     await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'version baseline')
   }
   await git(root, 'branch', 'delivery'); await git(root, 'switch', '-qc', 'feature-work')
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- land: delivery\n- push: false\n- coord: session-ledger\n${version ? '- version: auto\n' : ''}`)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- land: delivery\n- push: false\n- coord: session-ledger\n${version ? '- version: auto\n' : '- deploy: live\n'}`)
   await writeFile(path.join(root, 'spec/ssot/ARCH.md'), '# ARCH Architecture\n> r1 | Architecture\n\n## decisions\n- ARCH-1 [o] Verification.\n' + (plan ? '  - plan: `checks.json`\n' : '  - task: `node --version`.\n  - batch: `node --version`.\n  - CI: workflow.\n') + '\n## chg\n- r1 261101 initial\n')
   if (plan) await writeFile(path.join(root, 'checks.json'), JSON.stringify(plan))
   if (version) await writeFile(path.join(root, 'package.json'), JSON.stringify({ name: 'verification-fixture', version: '1.0.0' }))
@@ -1031,7 +1031,9 @@ test('what opens or merges during the check stays out of the checked commit; bot
     return runVibeCheck(options, command)
   } })
   assert.equal(landed.ok, true, JSON.stringify(landed)); assert.equal(merged.ok, true, JSON.stringify(merged))
-  assert.deepEqual([landed.landed, landed.gate.candidate, await onRemote('delivery'), await runs()], [checked, checked, checked, 'B'])
+  // land is the release branch here: the landing adds the release record alone on the checked commit, named by its version.
+  assert.deepEqual([await git(root, 'rev-parse', `${landed.landed}^`), landed.gate.candidate, await onRemote('delivery'), await runs()], [checked, checked, landed.landed, 'B'])
+  assert.deepEqual([landed.release.name, landed.release.entries, await git(root, 'diff', '--name-only', checked, landed.landed)], [landed.version.to, 0, 'spec/RELEASES.md'])
   assert.deepEqual([await shows('delivery', 'one.txt'), await shows('delivery', 'two.txt')], ['one.txt', null])
   // The version bump exists on the candidate alone: the integration branch had to take it in beside the newer merge.
   assert.notEqual(landed.landed, landed.gate.closing.tip)

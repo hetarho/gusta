@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MANIFESTS, nextVersion, bumpGate, bumpLevel, versionOnly, planBump, versionBump, beyondVersion, confirmedDecisions } from '../src/version-bump.mjs'
+import { MANIFESTS, nextVersion, bumpGate, bumpLevel, versionOnly, planBump, versionBump, moveCommit, prepareRelease, beyondVersion, confirmedDecisions } from '../src/version-bump.mjs'
+import { parseReleases, addWaiting } from '../src/release-doc.mjs'
 import { effectiveSettings, branchPlan } from '../src/settings.mjs'
 
 const [npm] = MANIFESTS
@@ -212,4 +213,31 @@ test('검증 이후 변경: 버전 값만 바뀐 매니페스트는 코드 변�
   const commits = { v: { 'package.json': pkg('1.0.0'), 'src/a.js': '1' }, bumped: { 'package.json': pkg('1.0.1'), 'src/a.js': '1' }, edited: { 'package.json': pkg('1.0.1').replace('example', 'other'), 'src/a.js': '2' } }
   assert.deepEqual(await beyondVersion('/repo', 'v', 'bumped', ['package.json'], repo(commits)), [])
   assert.deepEqual(await beyondVersion('/repo', 'v', 'edited', ['package.json', 'src/a.js'], repo(commits)), ['package.json', 'src/a.js'])
+})
+
+test('배포할 때 기록 파일만 바뀌면 버전은 그대로 두고 대기 항목이 없어도 날짜로 기록한다', async () => {
+  const before = { 'package.json': pkg('1.0.0'), 'spec/STATE.md': 'before' }
+  const deps = repo({ base: before, head: { ...before, 'spec/STATE.md': 'after' } })
+  const options = { base: 'base', head: 'head', date: '261105' }
+  deps.commit = async (root, parent, message, files) => {
+    assert.deepEqual(Object.keys(files), ['spec/RELEASES.md'])
+    assert.deepEqual(parseReleases(files['spec/RELEASES.md']).releases, [{ name: options.date, date: options.date, entries: [] }])
+    return 'recorded'
+  }
+  const version = { skipped: 'bookkeeping-only' }
+  assert.deepEqual(await moveCommit('.', options, deps), { commit: null, version, release: version })
+  assert.deepEqual(await moveCommit('.', { ...options, deploy: true }, deps), {
+    commit: 'recorded', version, release: { name: options.date, date: options.date, entries: 0 }
+  })
+})
+
+test('마감에서 기존 대기 항목과 새 항목을 함께 기록하고 사람이 정한 버전 대신 날짜를 쓴다', () => {
+  const waiting = addWaiting(parseReleases(null), [{ task: 'T001', text: 'first' }])
+  const entered = addWaiting(waiting, [{ task: 'T002', text: 'second' }])
+  const first = prepareRelease(entered, { skipped: 'manual', to: '2.0.0' }, '261105')
+  assert.deepEqual(first.record, { name: '261105', date: '261105', entries: 2 })
+  const doc = parseReleases(first.text)
+  assert.deepEqual([doc.errors, doc.waiting, doc.releases[0].entries], [[], [], entered.waiting])
+  assert.equal(prepareRelease(doc, undefined, '261105').record.name, '261105.2')
+  assert.equal(prepareRelease(doc, { to: '2.0.1' }, '261105').record.name, '2.0.1')
 })

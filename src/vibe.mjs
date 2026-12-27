@@ -7,7 +7,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { readInOrder } from './read-in-order.mjs'
 import { headerReader } from './document-headers.mjs'
-import { inspectWorkspace, git, batchShow } from './workspace.mjs'
+import { inspectWorkspace, git, gitInput, batchShow } from './workspace.mjs'
 import { yymmdd, sections, tableRows, quoteLine, quoteFields, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
 import { activeRows, upsertActive, mergeState } from './state-doc.mjs'
 import { inboxEntries } from './coord-doc.mjs'
@@ -132,7 +132,7 @@ async function assertVerified(context, verifiedCommit, commit) {
 // so a failed landing leaves no trace.
 async function bumpFor(context, command, base, head, now = Date.now) {
   return moveCommit(context.root, { base, head, skipVersion: bumpGate(context.settings.values, context.branches, command),
-    date: releaseGate(context.branches, command) ? null : yymmdd(new Date(now())) })
+    date: releaseGate(context.branches, command) ? null : yymmdd(new Date(now())), deploy: command === 'deploy' })
 }
 const released = (bump) => bump.release ? { release: bump.release } : {}
 
@@ -411,11 +411,50 @@ async function landByPR(context, options) {
   return await exists(root, tracking) ? settleLanded(context, result, tracking) : result
 }
 
+// Prepare checked-out trees with Git's two-tree fast-forward, without moving either ref.
+// If a checkout or the compare-and-swap transaction refuses, undo prepared trees in reverse.
+async function deployLocal(context, source, from, previous, commit) {
+  const { root, branches: { deploy } } = context
+  const prepared = [], updates = []
+  try {
+    for (const [branch, old] of [[source, from], [deploy, previous]]) {
+      const ref = `refs/heads/${branch}`
+      if (old === commit) { updates.push(`verify ${ref} ${old}`); continue }
+      updates.push(old ? `update ${ref} ${commit} ${old}` : `create ${ref} ${commit}`)
+      const holder = context.workspace.git.worktrees.find((tree) => tree.branch === branch)
+      if (!holder) continue
+      const cwd = holder.path
+      const self = await realpath(cwd).catch(() => cwd) === root
+      if (branch === deploy && self) fail(`${deploy}에 반영하지 못했습니다(self). 다른 checkout에서 다시 배포하세요.`)
+      // A staged change matching the incoming tree would otherwise be lost on rollback.
+      const dirty = self ? await git(cwd, ['diff', '--cached', '--quiet', old], [1]) === null
+        : (await git(cwd, ['status', '--porcelain', '--untracked-files=no'])).trim()
+      if (dirty) {
+        if (branch === source) fail(`${source}에 버전 커밋을 올리지 못해 ${deploy}에 배포하지 않았습니다(dirty).`)
+        fail(`${deploy}에 반영하지 못했습니다(dirty). ${deploy} checkout의 변경을 커밋한 뒤 다시 배포하세요.`)
+      }
+      await git(cwd, ['read-tree', '-m', '-u', old, commit])
+      prepared.push({ cwd, old })
+    }
+    await gitInput(root, ['update-ref', '--stdin'], updates.join('\n') + '\n')
+    return previous ? 'ff' : 'created'
+  } catch (error) {
+    const failed = []
+    for (const { cwd, old } of prepared.reverse()) {
+      try { await git(cwd, ['read-tree', '-m', '-u', commit, old]) } catch { failed.push(cwd) }
+    }
+    if (failed.length) fail('배포하지 않았습니다. 복구하지 못한 checkout을 확인하세요.', [error.message, ...failed])
+    throw error
+  }
+}
+
 // vibe deploy: fast-forward the deploy branch to land — the commit the final gate verified when
 // it landed. A deploy branch with commits land lacks is refused: merge it into land and verify first.
 // The move is a release (ARCH-37): the commit the CLI adds holds the version bump (version auto)
-// and the release record. It goes on land first (pushed before deploy moves): a deploy branch
-// holding a commit land lacks would be refused by every other clone. injected.now: the clock.
+// and the release record. It goes on land and deploy together (one atomic push; one local
+// ref transaction): a deploy branch holding a commit land lacks would be
+// refused by every other clone, and land must not record a release that did not happen.
+// injected.now: the clock.
 export async function vibeDeploy(options = {}, injected = {}) {
   const context = await vibeSession(options)
   if (context.yammy) fail('Yammy 후보 브랜치에서 배포할 수 없습니다.')
@@ -442,24 +481,20 @@ export async function vibeDeploy(options = {}, injected = {}) {
     }
     const bump = await bumpFor(context, 'deploy', previous, from, injected.now)
     const commit = bump.commit ?? from
-    if (bump.commit) {
-      if (onRemote) {
-        try { await git(root, ['push', '--quiet', remote, `${commit}:refs/heads/${source}`]) } catch (error) {
-          // Someone pushed land first: decide again from the new tip. The deploy branch has not moved.
-          if (attempt < 3 && /rejected|non-fast-forward|fetch first|stale info/i.test(error.stderr ?? '')) continue
-          fail(`${source}에 버전 커밋을 올리지 못해 ${branches.deploy}에 배포하지 않았습니다.`, [(error.stderr || error.message).trim()])
-        }
-        await git(root, ['update-ref', ref(source), commit])
-      }
-      const landed = await forwardBranch(context, source, commit)
-      if (!onRemote && landed !== 'ff') fail(`${source}에 버전 커밋을 올리지 못해 ${branches.deploy}에 배포하지 않았습니다(${landed}). ${source} checkout의 변경을 커밋한 뒤 다시 배포하세요.`, [commit])
-    }
+    let local
     if (onRemote) {
-      await git(root, ['push', '--quiet', remote, `${commit}:refs/heads/${branches.deploy}`])
+      const targets = [`${commit}:refs/heads/${branches.deploy}`]
+      if (bump.commit) targets.unshift(`${commit}:refs/heads/${source}`)
+      try { await git(root, ['push', '--quiet', ...(bump.commit ? ['--atomic'] : []), remote, ...targets]) } catch (error) {
+        // Someone pushed land first: decide again from the new tip. Neither branch has moved.
+        if (bump.commit && attempt < 3 && /rejected|non-fast-forward|fetch first|stale info/i.test(error.stderr ?? '')) continue
+        fail(bump.commit ? `${source}·${branches.deploy} 두 브랜치를 함께 올리지 못해 배포하지 않았습니다. 두 브랜치와 릴리스 기록은 그대로입니다.` : `${branches.deploy}에 배포하지 못했습니다.`, [(error.stderr || error.message).trim()])
+      }
+      if (bump.commit) await git(root, ['update-ref', ref(source), commit])
       await git(root, ['update-ref', ref(branches.deploy), commit])
-    } else if (!previous) await git(root, ['branch', branches.deploy, commit])
-    const local = previous || onRemote ? await advanceBranch(context, branches.deploy, commit) : 'created'
-    if (!onRemote && ['dirty', 'diverged', 'moved', 'self'].includes(local)) fail(`${branches.deploy}에 반영하지 못했습니다(${local}).`, [commit])
+      if (bump.commit) await forwardBranch(context, source, commit)
+      local = await advanceBranch(context, branches.deploy, commit)
+    } else local = await deployLocal(context, source, from, previous, commit)
     const result = await settleLanded(context, { schemaVersion: 1, ok: true, deployed: commit, previous, from: source, to: branches.deploy, remote: onRemote ? remote : null, local, version: bump.version, ...released(bump) }, commit)
     if (onRemote && options.waitCi) {
       try { result.ci = await vibeCIWait({ ...options, diffBase: previous ?? undefined, commit, branch: branches.deploy }); result.ok = result.ci.ok }

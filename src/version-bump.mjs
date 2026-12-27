@@ -20,6 +20,14 @@ const execute = promisify(execFile)
 // Paths a landing may change without being a release — the set the final gate ignores as well.
 export const BOOKKEEPING = /^spec\/(?:STATE\.md$|RELEASES\.md$|reports\/|tasks\/|work\/)/
 export const RELEASES_FILE = 'spec/RELEASES.md'
+
+// Both a closing and a direct move release all entries, even when the CLI set no version.
+export function prepareRelease(doc, version, date) {
+  const name = freeName(doc, version?.skipped ? date : version?.to ?? date)
+  const record = { name, date, entries: doc.waiting.length }
+  return { record, text: formatReleases(release(doc, record)) }
+}
+
 const SSOT_DOC = /^spec\/ssot\/.+\.md$/
 // IDs of the decisions an SSOT text holds as confirmed (`[o]`).
 export const confirmedDecisions = (text) => [...parseSsot(text ?? '').decisions.values()].filter((block) => block.status === 'decided').map((block) => block.id)
@@ -232,23 +240,24 @@ async function commitFiles(root, parent, message, files) {
 // the signer's error). With `date` (YYMMDD) the move is a release (ARCH-37): the same commit moves
 // what waits in spec/RELEASES.md under a new release named by the version set here, else by the date
 // ({ name, date, entries: how many }, or { skipped }); without a bump the record gets a commit of
-// its own. A project without spec/STATE.md keeps no record, and a move of bookkeeping alone is no
-// release. commit is null when nothing is added.
+// its own. A project without spec/STATE.md keeps no record. A push of bookkeeping alone (a closing
+// report, the record itself) is no release; with deploy (vibe deploy: the owner moves the release
+// branch) it is one, named by the date since it sets no version. commit is null when nothing is added.
 // Nothing points at the commit until the caller moves a branch, so a refused move leaves no trace.
-export async function moveCommit(root, { base, head, skipVersion = null, date = null }, injected = {}) {
+export async function moveCommit(root, { base, head, skipVersion = null, date = null, deploy = false }, injected = {}) {
   const deps = { ...gitDeps(root), commit: commitFiles, ...injected }
   const plan = skipVersion ? { skipped: skipVersion } : await planBump({ base, head }, deps)
   const { files = {}, ...version } = plan
   let record = null
   if (date && base !== head) {
     if (await deps.read(head, 'spec/STATE.md') === null) record = { skipped: 'no-spec' }
-    else if (base && (await deps.changed(base, head)).every((file) => BOOKKEEPING.test(file))) record = { skipped: 'bookkeeping-only' }
+    else if (!deploy && base && (await deps.changed(base, head)).every((file) => BOOKKEEPING.test(file))) record = { skipped: 'bookkeeping-only' }
     else {
       const doc = parseReleases(await deps.read(head, RELEASES_FILE))
       if (doc.errors.length) throw new SkillPackageError(`${RELEASES_FILE}: ${doc.errors[0]}`)
-      const name = freeName(doc, plan.skipped ? date : plan.to)
-      files[RELEASES_FILE] = formatReleases(release(doc, { name, date }))
-      record = { name, date, entries: doc.waiting.length }
+      const prepared = prepareRelease(doc, version, date)
+      files[RELEASES_FILE] = prepared.text
+      record = prepared.record
     }
   }
   const released = record ? { release: record } : {}

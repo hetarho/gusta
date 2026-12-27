@@ -49,7 +49,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T601 | The server reads a room's release record for Live | HYPER ARCH | T597 | todo |
 | T602 | Live opens with the release line and its record | HYPER | T601 | todo |
-| T608 | Fix review findings of T600 | ARCH | - | todo |
+| T608 | Fix review findings of T600 | ARCH | - | doing@261227.relrec |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
