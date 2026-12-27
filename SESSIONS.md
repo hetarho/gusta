@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| sksettle | srv2304254 | autopilot | 2026-12-27T23:00Z | 2026-12-27T23:10Z | T637 | gusta-session-start-sksettle-d9bf7d99 | b8392baac9c5 | 56f725d74ec4dc8322e2c4e1 |
+| sksettle | srv2304254 | autopilot | 2026-12-27T23:00Z | 2026-12-27T23:10Z | - | gusta-session-start-sksettle-d9bf7d99 | b8392baac9c5 | 56f725d74ec4dc8322e2c4e1 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -666,8 +666,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T631 | sksettle | gusta-session-start-sksettle-d9bf7d99 | 4e65226def9b | 2026-12-27T23:07Z |
+| T637 | sksettle | gusta-session-start-sksettle-d9bf7d99 | b8392baac9c5 | 2026-12-27T23:10Z |
 
 ## log
+- 261227 T637 done
 - 261227 gusta-update-ssot HYPER start
 - 261227 sketch resume-after-restart start
 - 261227 sketch learned-defaults: ARCH-39 HYPER-56, T632-T636
@@ -687,4 +689,3 @@ gusta-kind: sessions
 - 261227 T615 done
 - 261227 T620 done
 - 261227 T625 done
-- 261227 T614 done
