@@ -37,10 +37,10 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 - 성능·동작 비교는 `vibe ab exec <slug> --command '<측정 명령>' --repeat 3 --json`. 실행 사이의 흔들림보다 작은 차이는 차이라고 하지 않는다.
 - 비교표 하나: 변형 | 접근 | 측정값 | 볼 곳(view) | 장단점·위험. 추천은 근거와 함께 한 줄만.
 - 특정 변형을 고쳐 보고 싶다면(말 또는 메모) `vibe ab run <slug> --variant <v> --follow-up-file <요청만>` 뒤 `vibe ab serve <slug> --variant <v> --command …`(hot reload가 없으면 `--restart`).
-- 사용자가 다 봤다고 하면 `vibe ab status <slug> --json`의 feedback(메모·chosen)을 읽는다. chosen은 의사 표시일 뿐 — 확인받고 고른다.
+- 사용자가 다 봤다고 하면 `vibe ab status <slug> --json`의 feedback(메모·chosen)을 읽는다. chosen이 사용자가 말한 선택과 다를 때만 어느 쪽인지 묻는다.
 
 ## 5. 남기기
 - 다른 기기에서도 고르려면 `vibe ab publish <slug>`로 최신 비교를 올리고 GUSTA → Choices를 안내한다. `choices list --json`의 `showcase:<slug>` 안에서 선택한 변형과 `vibe ab status <slug>`의 비교·hub 선택을 대조한다. 변경되거나 선택이 다르면 임의로 keep하지 않는다.
-- 고르면 `vibe ab keep <slug> --variant <v> --approach '<영어 한 줄 접근>' --json` — scaffold를 뺀 참고 브랜치를 만들어 원격에 올리고 비교를 정리한다. 재사용할 독립 파일이 있으면 4단계 태스크 impl notes에 경로를 남긴다. 결과의 branch를 [단계 기록](ideation.md)대로 prototype에 적는다.
+- 사용자가 고르면 같은 턴에 `vibe ab keep <slug> --variant <v> --approach '<영어 한 줄 접근>' --json` — scaffold를 뺀 참고 브랜치를 만들어 원격에 올리고 비교를 정리한다. 재사용할 독립 파일이 있으면 4단계 태스크 impl notes에 경로를 남긴다. 결과의 branch를 [단계 기록](ideation.md)대로 prototype에 적는다.
 - `pushed:false`면 이유를 보고에 남긴다 — 다른 기기는 그 브랜치를 볼 수 없다. scaffoldIncluded·scaffoldResidue가 있으면 그 내용을 4단계 태스크 impl notes에 mock이라고 적는다. 실제 데이터 연결이 남았으면 4단계에서 태스크로 만든다.
-- 고르지 않고 끝내면 `vibe ab stop <slug> --remove`(미커밋 변경으로 거절되면 버릴지 묻는다). 나중에 보겠다면 서버·hub를 두고 `vibe ab status <slug>`의 hub URL을 다시 준다.
+- 고르지 않고 끝내거나 기획을 버리면 같은 턴에 `vibe ab stop <slug> --remove`로 비교를 끝낸다(미커밋 변경으로 거절되면 버릴지 묻는다). 나중에 보겠다면 서버·hub를 두고 `vibe ab status <slug>`의 hub URL을 다시 준다.

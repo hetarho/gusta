@@ -8,4 +8,4 @@
 - **설명**: 같은 폴더의 `options.json`에 안마다 `{ "name", "title", "approach", "strengths", "weaknesses", "recommended" }`를 담은 JSON 배열을 쓴다. `name`은 `.html`을 뺀 파일 이름이고 필수다. `title`·`approach`는 한 줄, `strengths`·`weaknesses`는 줄의 배열이다. `recommended: true`는 한 안에만 둔다.
 - `vibe sketch serve <slug> --json`의 url을 알려 준다. 고친 페이지는 새로고침이면 보인다.
 - 라운드마다 시안과 `options.json` 갱신 → 짧은 요약 + 선택지형 질문(남길 안·합칠 점·버릴 이유) → 반영. 시안이 정할 수 없는 움직임·느낌·속도 질문은 Showcase 제안으로 넘긴다.
-- **마칠 때**: [단계 기록](ideation.md)대로 views를 쓰고 `stage:2`로 저장한다. 버린 안 파일은 `.tmp`에만 남는다.
+- **마칠 때**: 사용자가 남길 안을 고르면 같은 턴에 [단계 기록](ideation.md)대로 views를 쓰고 `stage:2`로 저장한다. 모든 안을 버려도 views에 `[o]` 줄 없이 `stage:2`로 저장한다.
