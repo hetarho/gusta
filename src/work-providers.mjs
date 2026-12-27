@@ -7,7 +7,7 @@ import { readSettings, AGENT_TOOLS } from './settings.mjs'
 import { PROVIDERS } from './providers.mjs'
 import { agentCatalog, capability, familyTier, modelFamily } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
-import { BY_DIFFICULTY, OWN_SETTING, modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { BY_DIFFICULTY, OWN_SETTING, effortsFromSettings, modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { claudeEffort } from './agent-adapter.mjs'
 import { agyEffort } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
@@ -98,10 +98,11 @@ export async function availableProvider(options = {}, inspect = inspectProviders
   return provider
 }
 
-// The owner's model choices for a session started from this checkout. Yammy's sessions take none.
-async function delegatedModels(entries, root) {
+// The owner's model choices and role efforts (agents-efforts) for a session started from this checkout.
+// Yammy's sessions take none.
+async function delegatedChoices(entries, root) {
   const branch = (await git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD'], [1, 128]))?.trim()
-  return yammyBranch(branch) ? {} : modelsFromSettings(entries)
+  return yammyBranch(branch) ? { models: {}, efforts: {} } : { models: modelsFromSettings(entries), efforts: effortsFromSettings(entries) }
 }
 
 // The model a pinned effort (a scout's, a comparison's) is checked against on one tool, and the efforts it takes: the pinned
@@ -134,7 +135,8 @@ const RUNS_AS = { claude: claudeEffort, agy: agyEffort }
 // The tool·model·effort of a one-off headless session (an A/B variant or scaffold, a scout): a tool the
 // person names (--provider) within the SETTINGS agents policy, else the first tool in it, past an
 // incompatible CLI, one at a usage limit or over the policy's switch percentage (limits.json under
-// runtime). The model and the effort nobody pinned come from the role or options.difficulty (routeAgent).
+// runtime). The model and the effort nobody pinned come from the role or options.difficulty (routeAgent),
+// the effort from SETTINGS agents-efforts first when the role is set there.
 // avoid: routes that ended this work with nothing to show.
 // A scout's or a comparison's options.effort runs exactly, or is refused: a tool that does not take it is
 // passed over.
@@ -144,7 +146,7 @@ const RUNS_AS = { claude: claudeEffort, agy: agyEffort }
 export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, now = Date.now, avoid = [] } = {}) {
   startOf(role, options.difficulty)
   const { settings } = await readSettings({ root })
-  const policy = policyFromSettings(settings), models = await delegatedModels(settings, root)
+  const policy = policyFromSettings(settings), { models, efforts } = await delegatedChoices(settings, root)
   const fixed = (options.provider ?? 'auto') !== 'auto' ? options.provider : null
   const inspection = await inspect(options)
   const effort = ['scout', 'variant'].includes(role) ? options.effort ?? null : null
@@ -182,7 +184,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
       (!classes.has(option.tool) || familyTier(option.tool, option.model).tier === classes.get(option.tool))) }
   }
   const blocked = [...incompatible, ...unfit.map(({ tool }) => ({ tool, reason: 'effort-unsupported' })), ...limitBlocks(held).filter((block) => !asNamed || block.family)]
-  const routed = routeAgent({ role, difficulty: options.difficulty, avoid, policy, usage, catalog: offered, models, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null }, blocked })
+  const routed = routeAgent({ role, difficulty: options.difficulty, avoid, policy, usage, catalog: offered, models, efforts, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null }, blocked })
   if (!routed.chosen && unfit.length) {
     const takes = unfit.map(({ tool, model, efforts }) => `${runLabel({ tool, model })}의 effort는 ${efforts.join('|') || '없음'}`)
     throw new SkillPackageError(`--effort ${effort}로 ${role === 'scout' ? '탐색' : '실행'}할 수 없습니다 — ${takes.join(', ')}.`, routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))

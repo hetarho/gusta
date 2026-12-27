@@ -429,6 +429,29 @@ test('work run --provider: run: 없는 태스크의 워커와 리뷰어도 난�
   assert.deepEqual(ran('reviewer').T001, ['codex', 'sol', 'model_reasoning_effort=high'])
 })
 
+// The effort of a run: --effort for both roles, --reviewer-effort over it for reviewers, else SETTINGS agents-efforts.
+test('work run: --reviewer-effort pins the reviewers over --effort, and without an option each role takes its agents-efforts', async (t) => {
+  const efforts = async (settings, options) => {
+    const setup = await fixture(t)
+    await writeFile(path.join(setup.root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents-models: claude:difficulty,codex:difficulty\n${settings}`)
+    await commit(setup.root, 'settings')
+    const { env, log } = await fakeProvider(setup, ['claude', 'codex'], { askDecision: false })
+    const group = await startWork({ ...setup, name: 'efforts', verify: ['node -e "0"'] })
+    const catalog = () => buildCatalog({ claude: LIMIT_CLAUDE, codex: LIMIT_CODEX }, ['claude', 'codex'])
+    await assert.rejects(runWork({ ...setup, work: group.id, env, reviewerEffort: 'deep' }, { catalog: () => assert.fail('refused before the run') }), /--reviewer-effort는 /)
+    const result = await runWork({ ...setup, work: group.id, provider: 'claude', reviewerProvider: 'claude', env, autopilot: true, pollMs: 20, ...options }, { catalog })
+    assert.equal(result.outcome, 'completed', JSON.stringify(result))
+    const calls = (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
+    return ['worker', 'reviewer'].map((role) => [...new Set(calls.filter((call) => call.role === role).map(({ effort }) => effort))])
+  }
+  const [named, set] = await Promise.all([
+    efforts('- agents-efforts: worker:high,reviewer:high\n', { effort: 'medium', reviewerEffort: 'low' }),
+    efforts('- agents-efforts: worker:low,reviewer:medium\n', {}),
+  ])
+  assert.deepEqual(named, [['medium'], ['low']])
+  assert.deepEqual(set, [['low'], ['medium']])
+})
+
 test('맡김 work run: agents 줄이 없으면 기본 정책으로 배정해 끝까지 돌고, 해석 없는 정책 문장은 경고만 한다', async (t) => {
   const setup = await fixture(t)
   const { env, log } = await fakeProvider(setup, ['claude', 'codex'], { askDecision: false })

@@ -18,9 +18,10 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work doctor
   work run --work <name> [--provider auto|codex|claude|agy | --providers codex,claude | --adapter <json-file>] --verify <command>
     [--task-verify <command>] [--group-verify <command>]
-    [--reviewer-provider codex|claude|agy] [--model <id>] [--reviewer-model <id>] [--effort <level>] [--dry-run]
+    [--reviewer-provider codex|claude|agy] [--model <id>] [--reviewer-model <id>] [--effort <level>] [--reviewer-effort <level>] [--dry-run]
                                     auto(기본): dispatch마다 그 태스크의 run:을 SETTINGS agents 정책이 정한 도구 안에서 배정(리뷰어는 워커 능력 이상·다른 도구 먼저).
                                     --provider/--providers/--reviewer-provider는 그 도구로 고정
+                                    --effort는 워커와 리뷰어 모두에 적용되고 리뷰어만 --reviewer-effort가 이긴다. 둘 다 없으면 SETTINGS agents-efforts의 worker·reviewer
     [--timeout-ms <ms>] [--max-dispatches <n>] [--max-task-runs <n>]
     [--handoff] [--autopilot | --wait-for-decisions] [--decision-wait-ms <ms>] [--limit-wait-ms <ms>] [--checkpoint-ms <ms>] [--permission-mode bypass|acceptEdits] [--detach]
                                     --wait-for-decisions 함께 모드에서 사용자 답변 대기(기본 2시간)
@@ -85,7 +86,7 @@ const allowed = {
   'claim-next': ['work', 'owner', 'workspace', 'path'], next: ['work', 'owner', 'workspace', 'path', 'wait', 'workers', 'reviewers', 'max-pending', 'task-verify', 'verify', 'group-verify', ...POLICY], resume: ['work', 'owner', 'attempt'],
   'review-claim': ['work', 'owner', 'attempt', 'wait'], 'review-finish': ['review', 'result-file'],
   'review-update': ['review'], 'review-release': ['review', 'reason'],
-  doctor: [], run: ['work', 'adapter', 'verify', 'task-verify', 'group-verify', 'verify-timeout-ms', 'provider', 'providers', 'reviewer-provider', 'model', 'reviewer-model', 'effort', 'timeout-ms', 'max-dispatches', 'max-task-runs', 'decision-wait-ms', 'limit-wait-ms', 'checkpoint-ms', 'permission-mode'], 'runner-recover': ['work'],
+  doctor: [], run: ['work', 'adapter', 'verify', 'task-verify', 'group-verify', 'verify-timeout-ms', 'provider', 'providers', 'reviewer-provider', 'model', 'reviewer-model', 'effort', 'reviewer-effort', 'timeout-ms', 'max-dispatches', 'max-task-runs', 'decision-wait-ms', 'limit-wait-ms', 'checkpoint-ms', 'permission-mode'], 'runner-recover': ['work'],
   scout: ['prompt-file', 'provider', 'providers', 'parallel', 'model', 'effort', 'difficulty', 'timeout-ms'],
   history: ['work', 'task'], sync: ['work'], publish: ['work'], pull: ['work'],
   monitor: ['work', 'task'], status: ['work'], board: ['work'], brief: ['attempt'], update: ['attempt', 'status', 'reason', 'decision-file', 'note'],
@@ -190,7 +191,7 @@ async function dispatch(args) {
     if (policyStamp(policyFromSettings(kept ?? settings)) !== process.env.GUSTA_YAMMY_AGENTS) {
       throw new SkillPackageError('agents 정책이 실행 중에 바뀌었습니다. 프로젝트 설정의 agents 정책을 확인하고 Yammy를 다시 시작하세요.')
     }
-    if (options.adapter || options.providers || options.model || options.reviewerModel || options.effort ||
+    if (options.adapter || options.providers || options.model || options.reviewerModel || options.effort || options.reviewerEffort ||
         [options.provider, options.reviewerProvider].some(name => name && name !== 'auto')) {
       throw new SkillPackageError('Yammy는 프로젝트 agents 정책과 태스크 run:으로 배정합니다. 도구·모델·어댑터 지정 없이 다시 실행하세요.')
     }
