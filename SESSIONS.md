@@ -664,6 +664,7 @@ gusta-kind: sessions
 - 261227 suggest T615: T615: hyper/src/i18n/strings.ts에 agents-efforts 설정의 이름과 설명이 없어 npm --prefix hyper run check가 settings.spec.tsx에서 실패한다(T615 변경 전에도 같다). T620 또는 작은 태스크에서 두 언어 문구를 더하기를 추천
 - 261227 decided T631: T631 기획 기록이 정한 쇼케이스를 어떻게 닫나 → 저장된 선택에 by: record 표시를 남기고, 고른 변형이 없으면 worktree와 서버만 바로 치우고 브랜치는 14일 뒤 vibe prune이 지운다. 고른 변형은 worktree와 브랜치를 그대로 둔다(방에서 선택이 기록됐을 때와 같음). abClose는 한 번도 올라간 적 없는 비교 기록을 새로 올리지 않는다(올리면 선택이 가리키는 source가 바뀌어 선택이 무효가 됨). (alt: settleChoice를 비교마다 호출 | 고른 변형의 worktree도 제거) ← prune과 서버 시작은 모든 쇼케이스를 한 번의 읽기로 처리해야 원격 조회가 한 번이다. 남은 것: 이렇게 버려진 쇼케이스의 scaffold 브랜치와 닫힌 기록은 남고, CHOICES.md에는 줄이 생기지 않는다
 - 261227 decided T637: T637: ready 기록이 쇼케이스를 끝낸 것으로 볼지 — 카탈로그(settledShowcase)가 ready@를 stage와 무관하게 결정된 것으로 읽게 했다(대안: 저장만 ready를 건너뛰기). 이유: T631 acceptance가 ready를 종료 조건으로 명시. ARCH-38 문장에는 ready가 없으니 원하면 /gusta sketch로 문장을 맞춘다.
+- 261227 decided T632: T632 맡김 세션 판별 방법 → GUSTA_VIBE_UNIT=1 또는 GUSTA_ROLE 환경 표지로 거절한다 (alt: 조정 브랜치의 세션 기록 조회). 이유: taste-cli에는 기존 거절이 없었고, 이 표지는 loop 단위와 worker·reviewer에 호스트가 항상 넣는다. 같은 줄을 다시 note --line 하면 새 후보가 아니라 반복으로 센다. 거절된 후보는 60일이 지나도 남긴다(지우면 다시 묻게 된다)
 
 ## unlanded
 | id | tag | branch | commit | at |
