@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r61 | One always-on server commands every project and administers itself from the owner's phone.
+> r62 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -439,7 +439,7 @@ gusta-first: [1, 2, 5]
   - The sheet it opens names at its top, in this order, the conversation's tool, the chosen model, and the room's status, which can be the latest text of its work. In the lobby the server's version stands in the last place. The control has the same words for a screen reader. ← under the title they took a second line of the header and were cut off on a phone
   - With automatic these words say automatic in the model's place, together with the model of the last turn where the tool reports it.
   - A model is named with its version →=ARCH-9, in the sheet and in the words at its top.
-  - The sheet →~HYPER-37 lists the tools first and, below them, automatic and the models of the conversation's tool. A tool that cannot run is listed with the reason and cannot be pressed. Pressing a tool or a model closes the sheet and shows the choice at once. A choice that was not saved is taken back with the reason →=HYPER-35.
+  - The sheet →~HYPER-37 lists the tools first and, below them, automatic and the models of the conversation's tool. A tool that cannot run is listed with the reason and cannot be pressed. In a room, a tool that the project has no GUSTA for is listed with that note and can be pressed →=HYPER-46. Pressing a tool or a model closes the sheet and shows the choice at once. A choice that was not saved is taken back with the reason →=HYPER-35.
   - A choice of tool or model applies from the next turn of the same conversation, the coordinator's Yammy turn included. A turn that works is not interrupted and keeps its tool and its model, also for a message passed to it →=ARCH-13. The sheet says so while a turn works.
   - A change of tool continues the conversation from its saved history →=ARCH-12, in a new session of that tool. The sheet says so before the owner chooses. ← a native session belongs to one tool
   - A chosen tool is never left for another tool. When every account of it is at a limit →=ARCH-16 or its sign-in ended, the turn is refused with the reason and the sheet in reach →=HYPER-13, and the message returns to the input box →=HYPER-35. ← an explicit choice outranks the switch rule
@@ -558,6 +558,15 @@ gusta-first: [1, 2, 5]
     - With work that has not landed it takes GUSTA's own files as the land branch has them, in one commit of their own on its branch. No other file changes, and none of the other work that landed comes in. ← its own work stays apart from what landed since
     - It takes nothing when one of those files was changed in the workspace, in a commit that has not landed or without a commit. Then it stays unchanged, and the message is refused with the file and what to commit or merge. With a run working there it stays unchanged too.
     - An external session reads only that the folder is not ready →=HYPER-32.
+  - When neither the folder of the conversation nor the land branch has GUSTA for the conversation's tool, a card above the input box of that conversation names the tool and has one button: Install for that tool. ← on a phone the owner cannot commit files on the land branch
+    - The message is refused and stays in the input box →=HYPER-35. The control of the tool →=HYPER-38 stays in reach, and the card goes when the owner chooses a tool that the project has GUSTA for.
+    - The other conversations of the room keep working and are not held.
+    - The button adds GUSTA for that tool beside what the project has, by the rules of Install: in the project's folder as the second user →=ARCH-18, without a model call →=HYPER-17, GUSTA's own files alone in one commit, the land branch reached, dimmed while a turn or a run works in the room.
+    - Nothing is installed without the press. ← a tool chosen by mistake would leave a commit in the project
+    - On success the workspace takes the files from the land branch, and what stands in the input box is sent by itself. ← the owner pressed send before
+    - On failure the card says what failed and which files stand in the way, and nothing is sent.
+    - A project whose GUSTA is newer than the server's gets no button. The card says that the server is behind →~HYPER-21.
+    - An external session gets no card and no button →=HYPER-32.
   - Both checks, of the project and of the conversation's folder, are made anew each time a turn or an approved proposal is about to begin, also in a session that passed them before. A message into a turn that works is not held up by the folder. ← a turn can switch the branch or the files of its folder
   - A message that waited for the end of a turn is checked then, before the next turn begins with it. When refused it starts nothing and stays in the conversation with the reason.
   - The button runs the install or update in the project's folder as the second user →=ARCH-18, without a model call →=HYPER-17, and the card shows that it runs and then what changed. On success the input box returns.
@@ -741,6 +750,7 @@ gusta-first: [1, 2, 5]
 - settings: owner(room menu → project settings | lobby Settings → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
 - inbox: owner(room menu → inbox) → kind → row(confirm ⇒ out of the inbox, one log line | answer or change ⇒ text into the input box)
 - kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → local land branch moves on to the remote one → success ⇒ commit on the folder's branch and the land branch(already the same there ⇒ no commit), input box | failure ⇒ reason, card stays
+- tool kit: owner chooses a tool → sends a message → no GUSTA for it in the folder and on the land branch ⇒ card above the input box → owner presses Install for the tool(work going ⇒ dimmed) → run without a model → commit reaches the land branch → workspace takes the files → the message is sent(fails ⇒ reason on the card, message stays)
 - theme: owner(lobby Settings) → one of four → kept on the server → every device at once
 - yammy: owner(button above the input box) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
 
@@ -762,6 +772,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r62 261227 HYPER-46✎ HYPER-38✎ A message to a tool the project has no GUSTA for was refused with a step for the land branch → a card with Install for that tool, and the message is sent after the install. The sheet of tools named no such tool → it notes it.
 - r61 261227 HYPER-31✎ Reconnection cited as canonical →=HYPER-52 while HYPER-52 delegated back → cited as related →~HYPER-52. HYPER-31 owns the session rules alone.
 - r60 261227 HYPER-10✎ The accounts view had no way to read usage again → a refresh button reads every account again.
 - r59 261227 HYPER-10✎ The accounts view showed the used share with its time → also the share that is left and the reset time of the figure's window.
