@@ -1280,10 +1280,11 @@
       "branch": "gusta-session-start-envkeys-7b0dbb2d",
       "head": "9d2edfd6ed4d5c62314c5ad62e0fe377e52fcb02",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T07:05:32.581Z",
+      "status": "paused",
+      "at": "2026-12-27T07:05:34.257Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": {
