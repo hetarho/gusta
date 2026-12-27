@@ -619,10 +619,8 @@ gusta-kind: sessions
 - 261227 decided T575: T575: 도구용 GUSTA 카드의 세부를 정했다. (1) 도구 목록의 kit 값을 읽으려면 hyper/src/features/model/choice.ts를 고쳐야 해서 touches 밖인 그 파일과 strings.ts를 함께 고쳤다 (대안: 후속 태스크). 이유: 그 값을 읽는 곳이 거기 하나뿐이다. (2) 카드가 서 있는 동안 입력창 아래의 서버 거절 문장은 숨긴다 (대안: 둘 다 표시). 이유: 카드가 같은 이유를 말한다. (3) 도구용 설치가 끝나면 결과 카드 없이 메시지만 보낸다 (대안: 설치 결과 카드 표시). 이유: 완료기준이 성공하면 카드가 사라진다고 정했다.
 - 261227 decided ideation/room-sketch-showcase-tabs: ideation/room-sketch-showcase-tabs의 lint 오류 6건을 어떻게 고칠까 → 뜻은 그대로 두고 표기만 FORMAT에 맞춤: 아직 그리지 않은 화면 후보 b-exhibit·a-wall은 views에서 open 질문 아래로 옮기고(views는 - -), domains 줄의 ID는 HYPER·ARCH로 쓰고 결정 번호는 요약에 둠 (alt: views에 [x]로 남기기 | lint 규칙 완화)
 - 261227 decided T577: T577: 경로 정의·외부 허용 목록·dev 서비스 정책이 touches 밖 파일(src/hyper-contract.json, src/hyper-external-allow.mjs, src/hyper-dev.mjs)에 있었다 → 그 세 파일과 영향받은 테스트를 touches에 더해 이 태스크에서 고쳤다 (alt: 후속 태스크로 분리). 이유: 완료기준이 외부 세션의 범위 안 읽기를 요구하고, 새 서비스는 dev 정책이 없으면 dev 서버가 시작하지 않는다. 외부 세션에는 이름을 적은 필드만 보낸다. 스케치 설명 형식: name만 필수, title·approach는 300자 이내 한 줄, strengths·weaknesses는 8줄 이내 목록, recommended는 하나까지, 모르는 필드는 거절 (alt: 모든 필드 필수). day는 YYYY-MM-DD: 스케치는 문서의 open@날짜, 쇼케이스는 비교 생성일, 지난 것은 선택 기록일
-- 261227 parked T577: T577: review findings remain after 2 fix rounds (P2 T584 src/choice-catalog.mjs:199, P2 T584 src/vibe-ab-hub.mjs:28–31,242–243); decide how to proceed
 - 261227 decided T579: T579 채팅 조정자 프롬프트의 스케치 우선 문장을 어느 접근 권한에 싣나 → 선택: 파일을 고칠 수 있는 두 권한(Bypass·Edit)에 싣고 읽기 전용에는 싣지 않음(직접 수정 문단 `direct` 안). 대안: Bypass에만. 이유: Edit 권한도 화면을 직접 고칠 수 있어 같은 규칙이 필요하다. 함께 test/skill-rules.test.mjs·test/tui-coordinator.test.mjs를 고쳤다(완료기준이 요구한 테스트, touches 밖).
 - 261227 decided T580: T580: 진행(Progress) 뷰를 이 태스크에서 전환 줄에서 뺄까? → 빼지 않는다: 전환 줄은 Chat, Sketch, Showcase, Progress, Live이고 Progress는 T581이 없앤다 (alt: 지금 빼고 보고서 링크로만 열기). 이유: Progress 제거와 그 기록의 Live 이동은 T581의 완료기준이고, 지금 빼면 보고서와 진행 기록에 닿을 길이 한 마감 안에서 사라진다. 완료기준 첫 줄에 이 점을 적었다. touches에 hyper/src/App.tsx(뷰 연결), hyper/src/theme.css(액자와 표시), NoticeCard.tsx(밀기 기준값 export)를 더했고, Previews를 누르던 기존 spec은 Sketch로 고쳤다
-- 261227 parked HYPER-53: T580 뒤 보안 정책 결정 필요: 제어 평면의 CSP(src/hyper-server.mjs, default-src self에 frame-src 없음)가 다른 출처의 iframe을 막으므로, 스케치·쇼케이스 뷰의 액자에 미리보기 주소가 실제 브라우저에서 뜨지 않을 것으로 보인다(코드로 확인, 브라우저로 관찰하지 않음). 새 창 열기와 고르기는 동작한다. 추천: frame-src에 미리보기 기준 호스트(와 사설망 미리보기 주소)만 허용한다. 대안: 액자 대신 새 창 링크만 둔다
 - 261227 decided T578: T578: 외부 세션도 새 방 기록을 읽어야 하는데 외부 허용 목록(src/hyper-external-allow.mjs, src/hyper-external-listener.mjs)이 touches에 없었고 그대로 두면 외부 읽기가 오류로 끝난다 → 두 파일과 그 테스트를 touches에 더해 이름을 적은 필드(previews, proposals, running)만 통과시켰다 (alt: 후속 태스크로 분리). 질문·권한 요청 행도 답에서 뺐다: HYPER-54가 그것들은 각 대화에 있다고 정했다 (alt: waiting 부분 유지). 보고서 쪽 답에는 전체 개수 count를 더했다: Live의 접힌 줄이 개수를 보여야 하는데 쪽마다 30행만 온다 (alt: 클라이언트가 받은 행만 세기)
 - 261227 decided T581 HYPER-54: T581: 진행 화면을 지우려면 touches 밖 파일(hyper/src/App.tsx, app/store.ts, theme.css, 영향받은 spec 다섯 개)도 고쳐야 했다 → 같은 태스크의 touches에 더해 고쳤다 (alt: 후속 태스크로 분리). 외부 세션에도 라이브 뷰를 보이되 기록만 보이고 제품은 읽지도 보이지도 않는다 (alt: 외부에는 라이브를 숨김 — HYPER-54가 기록 읽기를 허용해 택하지 않음). 기록 읽기가 404면 오류 없이 기록을 비운다. 경로가 없는 서버에서 최신 보고서를 보이던 대체 화면은 뷰와 함께 지웠다
 
@@ -642,6 +640,7 @@ gusta-kind: sessions
 | T588 | sktabs | gusta-session-start-sktabs-2f22eddd | 977b8e13e187 | 2026-12-27T13:48Z |
 
 ## log
+- 261227 owner 261227: fix the two findings left on T577 (T589); frame the preview channel alone (HYPER-53 r64, T590)
 - 261227 T588 done
 - 261227 T581 done
 - 261227 T587 done
@@ -661,4 +660,3 @@ gusta-kind: sessions
 - 261227 gusta-update-ssot HYPER start
 - 261227 sketch room-sketch-showcase-tabs start
 - 261227 T574 done
-- 261227 T573 done
