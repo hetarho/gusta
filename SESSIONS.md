@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| sktopic | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:05Z | T623 | gusta-session-start-sktopic-bb91650c | eb4fb02321f5 | 71032e514f7b88aac2ae724c |
+| sktopic | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:07Z | - | gusta-session-start-sktopic-bb91650c | eb4fb02321f5 | 71032e514f7b88aac2ae724c |
 | effortal | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:07Z | T620 | gusta-session-start-effortal-243aa127 | 7f47b8872599 | 683ae2998d7500f774e6165d |
 
 ## inbox
@@ -668,8 +668,10 @@ gusta-kind: sessions
 | T619 | effortal | gusta-session-start-effortal-243aa127 | 3ebefd8b4023 | 2026-12-27T20:01Z |
 | T613 | sktopic | gusta-session-start-sktopic-bb91650c | 7b4182825f5b | 2026-12-27T20:04Z |
 | T622 | effortal | gusta-session-start-effortal-243aa127 | 7f2895073aff | 2026-12-27T20:07Z |
+| T623 | sktopic | gusta-session-start-sktopic-bb91650c | eb4fb02321f5 | 2026-12-27T20:07Z |
 
 ## log
+- 261227 T623 done
 - 261227 T622 done
 - 261227 T613 done
 - 261227 T619 done
@@ -689,4 +691,3 @@ gusta-kind: sessions
 - 261227 gusta-update-ssot ARCH r55 ARCH-16✎; gusta-create-task ARCH T609 T610
 - 261227 gusta-update-ssot ARCH start
 - 261227 fix hyper accounts: reset time shows how far ahead it is, on its own emphasized line
-- 261227 T602 done
