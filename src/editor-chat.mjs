@@ -68,6 +68,7 @@ export async function checkChatFolder(requested, cwd) {
 // the conversation runs in `targetRoot` itself: a plain folder, whatever repository surrounds it.
 // `launcher` starts the coordinator as the project user of a hyper server (src/hyper-launch.mjs).
 // `accepts`: what the client can show beyond text. `choices`: buttons for the options of a question (ARCH-23).
+// `several`: ticking and one Send for a question that takes several options. It counts only beside `choices`.
 // `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
 // `model`: the model a turn ran, in its `answer` frame when it is known (HYPER-38).
 // `runs`: the client places the questions of work runs itself (HYPER-39): the `questions` frame has `runs`.
@@ -109,10 +110,10 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   let painted = 0, shown, ranModel, turnModels
   const send = event => { if (!disposed) emit(event) }
   const shows = name => Array.isArray(accepts) && accepts.includes(name)
-  const buttons = shows('choices'), passes = shows('passed'), namesModel = shows('model')
+  const buttons = shows('choices'), ticks = shows('several'), passes = shows('passed'), namesModel = shows('model')
   // The store keeps the raw answer, so the next native session reads the options.
   const viewed = snapshot => ({ ...snapshot, messages: snapshot.messages.map(message =>
-    message.who === 'user' ? message : { ...message, ...showChoices(message.text, buttons) }) })
+    message.who === 'user' ? message : { ...message, ...showChoices(message.text, buttons, ticks) }) })
   // No button belongs to text that the conversation went past: its options stay as a list, and a half-written block goes.
   const listed = text => hideChoices(showChoices(text).text)
   const viewParts = (parts, view) => parts?.map(({ messages, text, at }, index) => {
@@ -122,7 +123,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   // The parts of an answered turn as the client is shown its answer: buttons can only follow the last text.
   function answeredParts(parts) {
     const last = parts?.findLastIndex(({ text }) => text)
-    return viewParts(parts, (text, index) => showChoices(text, buttons && index === last).text)
+    return viewParts(parts, (text, index) => showChoices(text, buttons && index === last, ticks).text)
   }
   const toldMessages = (told = []) => told.map(text => ({ who: 'assistant', text }))
   // A saved turn as messages. An ended one has its mark, and the text it was still writing, on the owner's last message.
@@ -215,7 +216,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   const initial = await history()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
-  send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, setup: true, run: true, waiting: true, waitingImages: true, projectRootInstall: true, images: IMAGE_LIMIT,
+  send({ type: 'ready', provider, model, modelSelection: true, choices: true, several: true, history: true, setup: true, run: true, waiting: true, waitingImages: true, projectRootInstall: true, images: IMAGE_LIMIT,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(home) })
   send({ type: 'history', ...initial })
   // Frames: `run` { state: 'working', status } or, when it cannot be read, { state: 'working', unreadable: { reason } },
@@ -624,7 +625,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     else if (passed) run = null
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
-    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel } : {}), ...(setting ? { setting } : {}),
+    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel } : {}), ...(setting ? { setting } : {}),
       // Why the tool failed, for a client that acts on it. The message of the tool stays out.
       ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })

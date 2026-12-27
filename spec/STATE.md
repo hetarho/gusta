@@ -49,7 +49,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T590 | The control plane frames the preview channel alone, and an exhibit frame cannot leave its place | HYPER | T580 | todo |
-| T592 | A coordinator marks a question as taking several options and the server relays the mark | ARCH | - | todo |
 | T593 | The web client ticks several options and sends them with one Send | ARCH HYPER | T592 | todo |
 | T594 | The editor's Chat ticks several options and sends them with one Send | ARCH | T592 | todo |
 
@@ -65,6 +64,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T593 T594
 - gusta-implement-task T590
 - gusta-implement-task T577 (room views Sketch and Showcase: T577 T578 first, then T579 T580, T581 last)
 - gusta-sketch room-sketch-showcase-tabs (whether a showcase starts by itself: waits for the owner's answer)
