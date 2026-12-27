@@ -410,6 +410,8 @@ gusta-kind: report
 - 261226 decided T528: T528: 도구 알림의 글을 어디서 두 언어로 만들까? → 서버는 영어 요약과 구조화된 tool 데이터(이름, 버전, 실패 이유, 작동하지 않는 사본·계정 구분)를 싣고 웹 카드가 소유자 언어로 쓴다. 알림한 버전은 도구 기록(tools-update.json)의 notified에 둔다. 기기 알림(alert)은 보내지 않는다 (대안: 서버가 서버 언어로 요약만 작성). 이유: 다른 알림의 요약은 영어뿐이고 완료기준이 두 언어를 요구한다
 - 261226 decided T545: T545: 같은 도구·버전에 뒤처짐과 작동 불가가 겹치면 작동 불가 알림 한 건만 게시하고, 그 버전의 뒤처짐 알림은 이후 검사·재시작에서도 게시하지 않는다. 뒤처짐을 먼저 알린 버전이 나중에 작동 불가가 되면 새 정보이므로 작동 불가는 게시한다. 대안: 버전당 종류 무관 한 건(작동 불가를 놓칠 수 있어 택하지 않음)
 - 261227 decided T529: T529: Settings 화면의 props는 hyper/src/App.tsx가 넘기는데 touches에 없다 → App.tsx에 tools prop 한 줄만 더했다(외부 세션은 undefined). 도구 이름은 계정 화면의 Claude·Antigravity가 아니라 HYPER-51의 Claude Code·Codex·agy로 표시하고, 설정이 off여도 버튼은 누를 수 있으며 서버의 거절 문장을 그대로 보인다 (alt: touches를 고치는 기획 조각 먼저 / 계정 화면의 이름 재사용 / off면 버튼을 흐리게)
+- 261227 decided T551: 프로젝트 추가 때 만든 GUSTA 설치 커밋의 게시·첫 커밋·land 브랜치 반영을 어떻게 할지 → Install 버튼의 커밋(changeKit)과 똑같이 한다: 브랜치가 세션 대상이고 원격 끝이 폴더와 같을 때만 게시, 커밋 없는 프로젝트는 첫 커밋, 폴더가 다른 브랜치면 land 브랜치에도 같은 파일. 대안: 추가 전용 규칙을 따로 둔다. 이유: 커밋 경로가 하나여야 두 동작이 어긋나지 않는다.
+- 261227 decided T551: 추가 중 설치나 커밋이 실패하면 → 프로젝트는 추가하고 폴더를 설치 전으로 되돌린다. 추가 응답이 이유를 말하고, GUSTA가 없는 방은 held가 되어 Install 버튼으로 다시 한다. 대안: 파일을 커밋 없이 남기고 방이 미커밋 경고를 띄운다(요청의 추천안). 이유: 미커밋 설치를 남기면 두 번째 대화가 거절된 그 상태가 다시 생기고 새 경고 화면이 필요하다. 기존 held 카드는 한 번 눌러 재시도한다. 이에 따라 clone 뒤 설치 실패도 프로젝트를 버리지 않는다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -457,10 +459,12 @@ gusta-kind: report
 
 ## checks
 - review T550 (unit 1): approved by codex, 2 findings
+- shared integration: merged into main-next at 50c85a8de26f5e70e8275118cb41ba688a7fcd04; no full check here: The work is on main-next. kitcmt@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
 - time: 3m — implementation 2m/1 (model 2m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T550 2m; input 0.9M tokens, cache read 93%
 - task checks: 1 runs, 0m
+- usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 893976, output 9477, cache read 831590, cache creation 62356; cache read / processed input 93.0%; USD 1.5433340000000002 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/680de86b-e71c-4018-984b-c58c4ed8b674/report.md>)
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-extkeep-4dd26123 at 827fae17a169394fb0deb05e3fdca879693c2b05
+- session branch on origin: gusta-session-start-extkeep-4dd26123 at 50c85a8de26f5e70e8275118cb41ba688a7fcd04
