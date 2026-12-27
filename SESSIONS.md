@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| sktopic | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T19:41Z | T611 | gusta-session-start-sktopic-bb91650c | b0e674c89fd9 | 71032e514f7b88aac2ae724c |
+| sktopic | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T19:44Z | - | gusta-session-start-sktopic-bb91650c | b0e674c89fd9 | 71032e514f7b88aac2ae724c |
 | effortal | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T19:41Z | - | gusta-session-start-effortal-243aa127 | 1d988f28c2b0 | 683ae2998d7500f774e6165d |
 
 ## inbox
@@ -653,7 +653,13 @@ gusta-kind: sessions
 - 261227 decided ARCH-16: ARCH-16 r55 로그인이 둘인 계정(로비용·작업방용)은 서버의 한 번 읽기를 양쪽 수치로 쓴다. 대안: 작업방 쪽 로그인으로 한 번 더 읽기 — provider 호출이 늘어 요청 범위 밖이라 적용하지 않음. 두 로그인이 서로 다른 계정이면 작업방 세션이 보고하기 전까지 수치가 어긋날 수 있다.
 - 261227 decided T611: 기획 기록이 결정됐다고 하지만 남긴 변형이 없는 Showcase를 어떻게 읽을까 → 모두 버린 것으로 표시(discarded)해 어디서도 대기로 세지 않는다 (alt: 선택 없이 보관만 표시 | 대기로 둔다)
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T611 | sktopic | gusta-session-start-sktopic-bb91650c | b0e674c89fd9 | 2026-12-27T19:44Z |
+
 ## log
+- 261227 T611 done
 - 261227 gusta-update-ssot ARCH HYPER start
 - 261227 sketch unfinished-sketch-topics: ARCH r56 HYPER r68, T611-T616 created, plan pushed
 - 261227 ideation unfinished-sketch-topics converted
@@ -673,4 +679,3 @@ gusta-kind: sessions
 - 261227 T599 done
 - 261227 T605 done
 - 261227 T604 done
-- 261227 T598 done
