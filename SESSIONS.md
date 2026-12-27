@@ -638,6 +638,7 @@ gusta-kind: sessions
 - 261227 decided T597: T597: 릴리스 기록의 대기 항목은 태스크당 하나로 정했다. 같은 T###의 글이 다시 오면 제자리에서 바꾼다(대안: 줄을 더 쌓는다). 이유: 마감을 다시 돌려도 항목이 겹치지 않는다. FORMAT 이관은 새로 만들지 않고 기존 format-template 동기화에 맡겼다.
 - 261227 decided T598 ARCH-37: T598: 마감이 대기 항목의 글을 어떤 명령으로, 언제 받는가. 선택: vibe integration note --task T### --text <한 줄>을 finish 전에 부르고, 글은 공유 통합 기록(releaseNotes)에 두었다가 반영 때 CLI가 spec/RELEASES.md에 쓴다 (대안: 새 최상위 vibe 명령. 이 안은 마감 명령과 떨어져 있다). vibe loop의 마감은 모델 없이 호스트가 하므로 태스크 단위 프롬프트가 done 커밋 뒤 그 태스크의 글을 넘기게 했다. 명령 등록 때문에 touches 밖의 src/vibe-cli.mjs(옵션 2개와 도움말)를 고쳤다. land-via: pr에서는 항목 커밋이 pull request의 head가 되고 기록의 head도 그 커밋이다.
 - 261227 decided T599 ARCH-37: T599: 태스크 없이 반영되는 코드의 대기 항목을 어떻게 넘기는가. 선택: T598의 명령에 --commit을 더해 vibe integration note --commit <SHA> [--text '<한 줄>']로 커밋을 지정하고, 마감이 같은 작성 경로(enterWaiting)로 ref - 항목 하나를 쓴다. 글이 없으면 커밋 제목이 들어간다 (대안: vibe design end와 vibe yammy pick이 자동으로 표시. design end는 커밋 전에 돌아 커밋을 알 수 없다). 이 때문에 touches 밖의 src/integration-closing.mjs, src/integration-run.mjs, src/vibe-cli.mjs, skills/gusta-self-improve/references/workflow.md를 고쳤고 touches의 src/vibe-design.mjs, src/vibe.mjs, 두 SKILL.md는 그대로다.
+- 261227 suggest ARCH-37: T599 뒤에도 릴리스 기록의 대기 항목이 들어가지 않는 반영 경로가 남았다: gusta-self-improve-remote의 pull request(마감을 거치지 않아 head에 항목을 쓸 CLI 경로가 없다), land로 바로 push하는 work finish, 마감이 아닌 세션이 옮기는 pull request. 제안: pull request head에 항목 커밋을 얹는 CLI 단계를 /gusta sketch에서 태스크로 정한다.
 
 ## unlanded
 | id | tag | branch | commit | at |
