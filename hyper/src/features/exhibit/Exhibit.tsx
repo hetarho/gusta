@@ -1,0 +1,211 @@
+// A room's Sketch and Showcase views (HYPER-53): one component with two kinds. It exhibits the one comparison that waits
+// for a choice, one option at a time. Its picks lead to a conversation: the view chooses, starts and changes nothing.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import type {
+  ExhibitFailure, ExhibitKind, ExhibitOption, ExhibitReads, Exhibits, ExhibitTopic, ExhibitView, PastExhibit,
+} from '../../api/exhibits';
+import { OpenIcon } from '../../chat/icons';
+import { safeLink } from '../../chat/Report';
+import { fill, t, type Language } from '../../i18n/strings';
+import { SWIPE_DISTANCE, SWIPE_SPEED } from '../notices/NoticeCard';
+
+export const EXHIBIT_VIEW = { refreshMs: 60_000 } as const;
+
+/** What the picks lead to. Nothing is sent: the owner can change the words first. */
+export type ExhibitPicks = {
+  /** Words into the input box of that conversation, opened as a tab when it was closed. Without one, of the open conversation. */
+  say: (text: string, conversation?: string) => void;
+  /** A new conversation with a request in its input box. Absent where no work may start. */
+  start?: (text: string) => void;
+};
+
+type Shown = { exhibits?: Exhibits; failure?: ExhibitFailure };
+
+/** What was read of one room: on opening it, when `roomState` changes, and every `refreshMs` while a view is `open`. */
+export function useExhibits(reads: ExhibitReads, roomId: string, roomState: string | undefined, online: boolean, open: boolean) {
+  const [shown, setShown] = useState<Shown>({});
+  // Reads are numbered: an older answer never replaces a newer one.
+  const asked = useRef(0);
+  const read = useCallback(() => {
+    const request = ++asked.current;
+    void reads.exhibits(roomId).then((answer) => {
+      if (request !== asked.current) return;
+      // A failed read keeps what was shown.
+      setShown((before) => 'failure' in answer ? { ...before, failure: answer.failure } : { exhibits: answer.exhibits });
+    });
+  }, [reads, roomId]);
+  useEffect(() => {
+    if (!online) return;
+    read();
+    if (!open) return;
+    const timer = setInterval(read, EXHIBIT_VIEW.refreshMs);
+    return () => clearInterval(timer);
+  }, [online, open, read, roomState]);
+  return shown;
+}
+
+const words = {
+  sketch: {
+    kind: 'sketch', empty: 'exhibitNoSketch', hint: 'exhibitNoSketchHint', start: 'exhibitStartSketch', request: 'requestSketch',
+    past: 'exhibitPastSketches',
+  },
+  showcase: {
+    kind: 'showcase', empty: 'exhibitNoShowcase', hint: 'exhibitNoShowcaseHint', start: 'exhibitStartShowcase',
+    request: 'requestShowcase', past: 'exhibitPastShowcases',
+  },
+} as const satisfies Record<ExhibitKind, Record<string, string>>;
+
+const optionLabel = ({ name, title }: ExhibitOption) => (title ? `${name} · ${title}` : name);
+
+function Points({ label, rows }: { label: string; rows: string[] }) {
+  return rows.length > 0 && (
+    <div className="exhibit-points">
+      <span className="group-name">{label}</span>
+      <ul>{rows.map((row) => <li key={row}>{row}</li>)}</ul>
+    </div>
+  );
+}
+
+function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind; topic: ExhibitTopic; picks: ExhibitPicks }) {
+  const [at, setAt] = useState(0);
+  const { options } = topic;
+  const index = Math.min(at, options.length - 1);
+  const option = options[index];
+  if (!option) return <p className="chat-card" role="status">{t(lang, 'exhibitNoOptions')}</p>;
+  const href = safeLink(option.address);
+  const named = { kind: t(lang, words[kind].kind), title: topic.title, slug: topic.slug, option: optionLabel(option) };
+  const move = (way: -1 | 1) => setAt(Math.max(0, Math.min(options.length - 1, index + way)));
+  return (
+    <>
+      <div className="exhibit-head">
+        <h3>{topic.title}</h3>
+        <span className="type-secondary text-muted">{index + 1} / {options.length}</span>
+      </div>
+      {/* The frame is a page of its own, so the gesture is taken on the band around it (HYPER-37). */}
+      <motion.div className="exhibit-band" data-option={option.name} onPanEnd={(event, { offset, velocity }) => {
+        const to = offset.x < 0 ? -1 : 1;
+        const sideways = Math.abs(offset.x) > Math.abs(offset.y);
+        const far = offset.x * to >= SWIPE_DISTANCE || velocity.x * to >= SWIPE_SPEED;
+        // A swipe to the left brings the next one.
+        if (sideways && far && event.type !== 'pointercancel') move(to === -1 ? 1 : -1);
+      }}>
+        {href
+          ? <iframe key={href} className="exhibit-frame" src={href} title={optionLabel(option)}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerPolicy="no-referrer" />
+          : <p className="exhibit-frame exhibit-unserved">{t(lang, 'exhibitNotServed')}</p>}
+      </motion.div>
+      {options.length > 1 && (
+        <div className="exhibit-marks" role="group" aria-label={t(lang, 'exhibitOptions')}>
+          {options.map((other, place) => (
+            <button key={other.name} type="button" aria-pressed={place === index} aria-label={optionLabel(other)}
+              onClick={() => setAt(place)} />
+          ))}
+        </div>
+      )}
+      <div className="exhibit-words">
+        <p>
+          <strong>{optionLabel(option)}</strong>
+          {option.recommended && <span className="exhibit-recommended">{t(lang, 'exhibitRecommended')}</span>}
+        </p>
+        {option.approach && <p className="type-secondary">{option.approach}</p>}
+        <Points label={t(lang, 'exhibitStrengths')} rows={option.strengths} />
+        <Points label={t(lang, 'exhibitWeaknesses')} rows={option.weaknesses} />
+      </div>
+      <div className="chat-actions exhibit-picks">
+        <button type="button" className="primary" onClick={() => picks.say(fill(t(lang, 'requestExhibitChoose'), named), topic.conversation)}>
+          {t(lang, 'exhibitChoose')}
+        </button>
+        <button type="button" onClick={() => picks.say(fill(t(lang, 'requestExhibitChange'), named), topic.conversation)}>
+          {t(lang, 'exhibitChange')}
+        </button>
+        {href && (
+          <a className="open-link" href={href} target="_blank" rel="noopener noreferrer"
+            aria-label={`${t(lang, 'exhibitOpen')}: ${optionLabel(option)}`}>{t(lang, 'exhibitOpen')}<OpenIcon /></a>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Past({ lang, kind, rows, start }: { lang: Language; kind: ExhibitKind; rows: PastExhibit[]; start?: (text: string) => void }) {
+  const [open, setOpen] = useState(false);
+  if (!rows.length) return null;
+  return (
+    <section className="exhibit-past">
+      <button type="button" className="exhibit-foot" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {t(lang, words[kind].past)} {rows.length}
+      </button>
+      {open && (
+        <ul className="view-list chat-card">
+          {rows.map((row) => (
+            <li key={row.slug}>
+              <div className="view-row">
+                <div className="view-words">
+                  <strong>{row.title}</strong>
+                  <p className="type-secondary text-muted">
+                    {[row.day, row.chosen ?? (row.dropped ? t(lang, 'exhibitDropped') : null)].filter(Boolean).join(' · ')}
+                  </p>
+                </div>
+                {/* A chosen wireframe that no working variants were made of yet. */}
+                {start && kind === 'sketch' && row.chosen && row.showcase === false && (
+                  <div className="chat-actions shrink-0">
+                    <button type="button" onClick={() => start(fill(t(lang, 'requestShowcaseThis'),
+                      { title: row.title, slug: row.slug, option: row.chosen! }))}>{t(lang, 'exhibitShowcaseThis')}</button>
+                  </div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** How many topics of a view wait for a choice. */
+export const waitingCount = (view?: ExhibitView) => view?.waiting.length ?? 0;
+
+export function Exhibit({ lang, kind, view, failure, picks }: {
+  lang: Language; kind: ExhibitKind; view?: ExhibitView; failure?: ExhibitFailure; picks: ExhibitPicks;
+}) {
+  const [slug, setSlug] = useState<string>();
+  const waiting = view?.waiting ?? [];
+  // The newest one, until the owner switches. One that was chosen meanwhile gives way to the newest again.
+  const topic = waiting.find((other) => other.slug === slug) ?? waiting[0];
+  const next = () => setSlug(waiting[(waiting.indexOf(topic!) + 1) % waiting.length].slug);
+  const { start } = picks;
+  return (
+    <div className="chat-scroll exhibit" data-kind={kind}>
+      {failure && (
+        <p className="chat-card error" role="alert">
+          {failure.timeout ? t(lang, 'exhibitTimeout') : failure.detail || t(lang, 'exhibitError')}
+        </p>
+      )}
+      {!view && !failure && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
+      {waiting.length > 1 && (
+        <button type="button" className="exhibit-several" onClick={next}>
+          {fill(t(lang, 'exhibitSeveral'), { count: waiting.length })}
+        </button>
+      )}
+      {topic && (
+        <section className="exhibit-topic" aria-label={topic.title}>
+          <Topic key={topic.slug} lang={lang} kind={kind} topic={topic} picks={picks} />
+        </section>
+      )}
+      {view && !topic && (
+        <section className="empty-talk exhibit-empty">
+          <div className="exhibit-frame" aria-hidden="true" />
+          <p className="empty-line">{t(lang, words[kind].empty)}</p>
+          <p>{t(lang, words[kind].hint)}</p>
+          {start && (
+            <button type="button" className="primary" onClick={() => start(t(lang, words[kind].request))}>
+              {t(lang, words[kind].start)}
+            </button>
+          )}
+        </section>
+      )}
+      {view && <Past lang={lang} kind={kind} rows={view.past} start={start} />}
+    </div>
+  );
+}

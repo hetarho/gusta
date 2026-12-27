@@ -1130,12 +1130,12 @@
   }
   .tab-new .tool, .tab-end .tool { background-color: transparent; }
 
-  /* A row of Previews and of Progress: a title, what stands beside it, and its one button at the right. */
+  /* A row of Progress and of the past topics of Sketch and Showcase: a title, what stands beside it, and its one button at the right. */
   .chat-card .view-list { @apply list-none pl-0; }
-  .view-list > li + li, .preview-row + .preview-row { @apply border-t border-edge; }
+  .view-list > li + li { @apply border-t border-edge; }
   .view-row { @apply flex items-center gap-3 py-2.5; overflow-wrap: anywhere; }
-  .view-list > li:first-child > .view-row, .view-list > .view-row:first-child, .chat-card > .preview-row:first-child { @apply pt-0; }
-  .view-list > li:last-child > .view-row, .view-list > .view-row:last-child, .chat-card > .preview-row:last-child { @apply pb-0; }
+  .view-list > li:first-child > .view-row, .view-list > .view-row:first-child { @apply pt-0; }
+  .view-list > li:last-child > .view-row, .view-list > .view-row:last-child { @apply pb-0; }
   .session-row { @apply space-y-1 py-2.5; }
   .view-words { @apply min-w-0 flex-1; }
   .view-words strong { @apply block type-heading-3; }
@@ -1145,14 +1145,33 @@
   /* What names a group is quieter than the names in it. */
   .view-group > h3, .group-name { @apply type-secondary font-semibold text-muted; }
   .view-group + .view-group { @apply mt-4; }
-  .chat-card > .preview-row { @apply mt-0; }
-  /* The state of a preview has a mark before its words: open is filled, what ended is a ring, what failed has the warning's colour. */
-  .preview-state::before { content: ""; @apply mr-1.5 inline-block size-2 rounded-full border border-muted align-baseline; }
-  .preview-state[data-state="open"]::before { @apply border-positive bg-positive; }
-  /* What cannot be opened any more is only looked up. */
-  .preview-row:not([data-state="open"]) strong { @apply font-medium; color: var(--tone-quiet); }
-  .preview-state[data-state="failed"] { color: var(--tone-caution); }
-  .preview-state[data-state="failed"]::before { border-color: var(--tone-caution); background-color: var(--tone-caution); }
+  /* Sketch and Showcase exhibit one option (HYPER-53): the frame takes the room that is left and has the light, and what stands around it is
+     quieter. The band around the frame is where a finger swipes, as the frame is a page of its own. */
+  .chat-scroll.exhibit { @apply flex flex-col gap-2 px-3 pt-2; }
+  .exhibit-topic { @apply flex min-h-0 flex-1 flex-col gap-2; }
+  .exhibit-head { @apply flex items-baseline justify-between gap-3; overflow-wrap: anywhere; }
+  .exhibit-head h3 { @apply type-heading-3; color: var(--tone-quiet); }
+  .exhibit-band { @apply flex min-h-[45dvh] flex-1 flex-col px-3 py-2; touch-action: pan-y; }
+  .exhibit-frame { @apply min-h-0 w-full flex-1 rounded-xl border bg-panel; border-color: var(--edge-gold); box-shadow: var(--shadow-lit); }
+  .exhibit-unserved { @apply grid place-items-center p-6 text-center type-secondary; color: var(--tone-quiet); text-wrap: balance; }
+  .exhibit-marks { @apply flex justify-center; }
+  .exhibit-marks button { @apply relative grid size-(--size-control) place-items-center -outline-offset-2; }
+  .exhibit-marks button::after { content: ""; @apply size-2 rounded-full border border-muted; }
+  .exhibit-marks button[aria-pressed="true"]::after { @apply border-accent bg-accent; }
+  .exhibit-words { @apply space-y-1; overflow-wrap: anywhere; }
+  .exhibit-words strong { @apply type-heading-3; }
+  .exhibit-recommended { @apply ml-2 rounded-full border px-2 type-secondary font-semibold text-accent; border-color: var(--edge-gold); background-color: var(--glass-gold); }
+  .exhibit-points { @apply type-secondary; color: var(--tone-quiet); }
+  .exhibit-points ul { @apply list-disc pl-5; }
+  .exhibit-picks .primary { @apply flex-1 justify-center; }
+  .exhibit-several, .exhibit-foot { @apply min-h-(--size-control) w-full rounded-lg px-2 text-center type-secondary -outline-offset-2; color: var(--tone-quiet); }
+  .exhibit-several::after, .exhibit-foot::after { content: " ›"; }
+  .exhibit-foot[aria-expanded="true"]::after { content: " ⌄"; }
+  .exhibit-past .chat-card { @apply mx-0; }
+  .exhibit-empty .exhibit-frame { @apply mx-auto mb-4 block h-36 w-28 flex-none opacity-50; }
+  .exhibit-empty .primary { @apply mt-4; }
+  /* The count of what waits, beside the word of its view. */
+  .view-count { @apply ml-1 type-secondary font-semibold text-accent; }
   .chat-actions .open-link { @apply gap-1 border px-3 font-medium no-underline; border-color: var(--edge-gold); border-radius: var(--radius-control); background-color: var(--fill-button); }
   .open-link .icon { @apply size-4; }
   /* It stands on the wall itself. */

@@ -16,7 +16,7 @@ afterEach(async () => {
 
 const rights = `/api/rooms/${project.id}/rights`;
 const report = `/api/rooms/${project.id}/reports/261223-a.md`;
-const previews = `/api/previews?project=${project.id}`;
+const exhibits = `/api/rooms/${project.id}/exhibits`;
 const publishes = `/api/rooms/${project.id}/live/requests`;
 const progress = `/api/rooms/${project.id}/progress`;
 const reports = `/api/rooms/${project.id}/reports`;
@@ -38,7 +38,10 @@ async function openPage({ lobby = false, language = 'en', storage, server, clien
     [rights]: { requests: [{ id: 'r1', project: project.id, kind: 'system-package', reason: 'Needs a package.',
       at: '2026-01-05T00:00:00.000Z', state: 'waiting' }] },
     [report]: { name: '261223-a.md', text: 'All checks passed.' },
-    [previews]: [{ id: 'p1', project: project.id, kind: 'branch', name: 'topic', url: 'https://topic.example.test/' }],
+    [exhibits]: {
+      sketch: { waiting: [{ slug: 'topic', title: 'Topic', day: null, options: [{ name: 'a', address: 'https://topic.example.test/a.html' }] }], past: [] },
+      showcase: { waiting: [], past: [] },
+    },
     // The page asks which kind of server this is as it opens: of the lobby, or of a room without it.
     ...(server && Object.fromEntries([lobbyStream, roomView.stream].map((stream) =>
       [openTabsPath(stream), server.get(openTabsPath(stream))]))),
@@ -61,6 +64,8 @@ const buttons = () => [...document.querySelectorAll('button')]
   .map((element) => element.getAttribute('aria-label') || element.textContent);
 const text = () => document.body.textContent!;
 const press = (element: Element | null | undefined) => act(async () => (element as HTMLElement).click());
+/** The word of a view in the switch, which can carry a count. */
+const viewTab = (word: string) => [...document.querySelectorAll('.room-tabs button')].find((tab) => tab.textContent!.startsWith(word))!;
 const pressIn = (name: string) => press([...document.querySelectorAll('button')]
   .find((element) => element.textContent === name || element.getAttribute('aria-label') === name));
 
@@ -145,7 +150,9 @@ it('keeps a room in scope with its commands and no setting', async () => {
   expect(line.textContent).toBe('Idle');
   expect(line.querySelector('button')).toBeNull();
   for (const name of ['Start Yammy', 'Room menu', 'Approve', 'Decline', 'The first', 'Attach photos', 'Send',
-    'Chat', 'Previews', 'Progress']) expect(buttons(), name).toContain(name);
+    'Chat', 'Showcase', 'Progress']) expect(buttons(), name).toContain(name);
+  // One sketch of the room waits: the word of its view carries the count.
+  expect(viewTab('Sketch').textContent).toBe('Sketch1 waiting for your choice');
   expect(app.host.querySelector('textarea')).not.toBeNull();
   expect(app.host.querySelector('input[type="file"]')).not.toBeNull();
   expect(text()).not.toContain('Suggested setting');
@@ -162,10 +169,9 @@ it('keeps a room in scope with its commands and no setting', async () => {
   await pressIn('Start');
   expect(app.post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'send', text: '/gusta-yammy 1h level:performance' });
 
-  await app.click('Previews');
-  const link = app.host.querySelector<HTMLAnchorElement>('.preview-row a')!;
-  expect(link.href).toBe('https://topic.example.test/');
-  expect(app.host.querySelector('.preview-row button')).toBeNull();
+  await press(viewTab('Sketch'));
+  expect(app.host.querySelector<HTMLAnchorElement>('.exhibit a')!.href).toBe('https://topic.example.test/a.html');
+  expect(app.host.querySelector<HTMLIFrameElement>('.exhibit iframe')!.src).toBe('https://topic.example.test/a.html');
   await app.click('Progress');
   expect(text()).toContain('All checks passed.');
 });
@@ -173,7 +179,7 @@ it('keeps a room in scope with its commands and no setting', async () => {
 it('has no Live view, and asks about a hosted product only for its publish cards', async () => {
   const app = await openPage();
   await app.open(roomView);
-  expect([...app.host.querySelectorAll('.room-tabs button')].map((tab) => tab.textContent)).toEqual(['Chat', 'Previews', 'Progress']);
+  expect([...app.host.querySelectorAll('.room-tabs button')].map((tab) => tab.textContent!.replace(/\d.*/, ''))).toEqual(['Chat', 'Sketch', 'Showcase', 'Progress']);
   await app.emit({ stream: roomView.stream, kind: 'live' as never, data: { change: 'published' } });
   expect(app.get.mock.calls.filter(([path]) => path.includes('/live'))).toEqual([[publishes]]);
 });
@@ -300,7 +306,7 @@ it('requests nothing outside the external routes and writes nothing on the devic
   await app.open(roomView);
   await app.type('textarea', 'Check the build');
   await pressIn('Send');
-  await app.click('Previews');
+  await press(viewTab('Sketch'));
   await app.click('Progress');
   await app.click('Chat');
   await app.click('New conversation');
@@ -309,7 +315,7 @@ it('requests nothing outside the external routes and writes nothing on the devic
 
   const allowed = [
     ['get', routes.session.path], ['get', routes.rooms.path], ['get', routes.notices.path], ['get', rights], ['get', publishes],
-    ['get', routes.theme.path], ['get', report], ['get', previews], ['get', progress], ['get', reports], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
+    ['get', routes.theme.path], ['get', report], ['get', exhibits], ['get', progress], ['get', reports], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
     ['post', `/api/rooms/${project.id}/conversation`], ['post', externalRoutes.logout.path],
   ].map((entry) => entry.join(' '));
   const sent = [

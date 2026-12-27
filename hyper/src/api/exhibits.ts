@@ -1,0 +1,100 @@
+// The sketches and showcases of a room as the control plane reads them: `GET /api/rooms/:id/exhibits` (HYPER-53).
+// The read changes nothing.
+import { HttpError, routes, type Transport } from './transport';
+
+export type ExhibitKind = 'sketch' | 'showcase';
+/** Everything but `name` and `address` is what the session that made it wrote. */
+export type ExhibitOption = {
+  name: string;
+  /** Its preview address, while it is served. */
+  address?: string;
+  title?: string;
+  approach?: string;
+  strengths: string[];
+  weaknesses: string[];
+  recommended: boolean;
+};
+export type ExhibitTopic = {
+  slug: string; title: string; day: string | null;
+  /** The conversation that made it. Absent where none is recorded. */
+  conversation?: string;
+  options: ExhibitOption[];
+};
+export type PastExhibit = {
+  slug: string; title: string; day: string | null;
+  /** null when it was dropped. */
+  chosen: string | null;
+  dropped: boolean;
+  /** Of a sketch with a chosen wireframe: whether a showcase of it exists. */
+  showcase?: boolean;
+};
+export type ExhibitView = { waiting: ExhibitTopic[]; past: PastExhibit[] };
+export type Exhibits = Record<ExhibitKind, ExhibitView>;
+
+/** `timeout`: the server gave up on its read. `detail`: the server's own words, '' when it gave none. */
+export type ExhibitFailure = { timeout: boolean; detail: string };
+export type ExhibitsAnswer = { exhibits: Exhibits } | { failure: ExhibitFailure };
+export type ExhibitReads = { exhibits(roomId: string): Promise<ExhibitsAnswer> };
+
+export const exhibitsPath = (roomId: string) => routes.roomExhibits.path.replace(':id', encodeURIComponent(roomId));
+
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+const texts = (value: unknown) => (Array.isArray(value) ? value.filter(isText) : []);
+const textOr = <T>(value: unknown, other: T) => (isText(value) ? value : other);
+const rows = <T>(value: unknown, read: (row: Record<string, unknown>) => T | undefined) =>
+  (Array.isArray(value) ? value : []).flatMap((row) => (row && typeof row === 'object' ? read(row) ?? [] : []));
+
+function option(row: Record<string, unknown>): ExhibitOption | undefined {
+  if (!isText(row.name)) return undefined;
+  return {
+    name: row.name, strengths: texts(row.strengths), weaknesses: texts(row.weaknesses), recommended: row.recommended === true,
+    ...(isText(row.address) && { address: row.address }), ...(isText(row.title) && { title: row.title }),
+    ...(isText(row.approach) && { approach: row.approach }),
+  };
+}
+
+function topic(row: Record<string, unknown>): ExhibitTopic | undefined {
+  if (!isText(row.slug)) return undefined;
+  return {
+    slug: row.slug, title: textOr(row.title, row.slug), day: textOr(row.day, null), options: rows(row.options, option),
+    ...(isText(row.conversation) && { conversation: row.conversation }),
+  };
+}
+
+function past(row: Record<string, unknown>): PastExhibit | undefined {
+  if (!isText(row.slug)) return undefined;
+  return {
+    slug: row.slug, title: textOr(row.title, row.slug), day: textOr(row.day, null), chosen: textOr(row.chosen, null),
+    dropped: row.dropped === true, ...(typeof row.showcase === 'boolean' && { showcase: row.showcase }),
+  };
+}
+
+function view(value: unknown): ExhibitView | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { waiting, past: chosen } = value as Record<string, unknown>;
+  return { waiting: rows(waiting, topic), past: rows(chosen, past) };
+}
+
+/** undefined = not the server's answer. */
+export function readExhibits(data: unknown): Exhibits | undefined {
+  const { sketch, showcase } = (data ?? {}) as Record<string, unknown>;
+  const [sketches, showcases] = [view(sketch), view(showcase)];
+  return sketches && showcases ? { sketch: sketches, showcase: showcases } : undefined;
+}
+
+/** `refused`: takes a mark before a request; the returned call tells the page that the session was refused. */
+export function createExhibitReads(transport: Transport, refused: () => () => void): ExhibitReads {
+  return {
+    async exhibits(roomId) {
+      const refuse = refused();
+      try {
+        const exhibits = readExhibits(await transport.get(exhibitsPath(roomId)));
+        return exhibits ? { exhibits } : { failure: { timeout: false, detail: '' } };
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 401) refuse();
+        const data = error instanceof HttpError ? error.data as { error?: unknown; reason?: unknown } | undefined : undefined;
+        return { failure: { timeout: data?.reason === 'timeout', detail: typeof data?.error === 'string' ? data.error : '' } };
+      }
+    },
+  };
+}

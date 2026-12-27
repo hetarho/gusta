@@ -1199,15 +1199,6 @@ it('has the notices, and the mark of a room with a new one, without an earlier e
   expect(page.state().unread.one).toBe(false);
 });
 
-it('has the previews without an earlier event', async () => {
-  const preview = { id: 'p1', project: 'one', kind: 'branch', name: 'main', url: 'https://p1.example.com' };
-  const page = await openedLate({ answers: { '/api/previews?project=one': () => [preview] } },
-    (server) => server.tell('system', 'previews', { opened: preview }));
-  await page.store.loadPreviews('one');
-  expect(page.events).toEqual([]);
-  expect(page.state().previews.one).toMatchObject([{ id: 'p1', state: 'open' }]);
-});
-
 it('has the state of each tab, and the mark of a closed conversation that needs the owner, without an earlier event', async () => {
   let closed = '';
   const page = await openedLate({}, (server, id) => {

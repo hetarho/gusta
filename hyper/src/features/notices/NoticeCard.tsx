@@ -7,8 +7,8 @@ import { prefersReducedMotion, REDUCED_FADE, SURFACE_EASE, SURFACE_ENTER, SURFAC
 export type Way = -1 | 1;
 
 // Released beyond this distance in CSS px or this speed in CSS px a second, the card goes on in that direction.
-const SWIPE_DISTANCE = 80;
-const SWIPE_SPEED = 400;
+export const SWIPE_DISTANCE = 80;
+export const SWIPE_SPEED = 400;
 // The direction is settled once the finger is more than this many CSS px from where it began.
 const LOCK_DISTANCE = 10;
 const SPRING_BACK = { type: 'spring', stiffness: 200, damping: 40, restDelta: 1, restSpeed: 10 } as const;

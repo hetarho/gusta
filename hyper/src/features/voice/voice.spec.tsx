@@ -274,7 +274,7 @@ it('indicates every listening session and stops when the page is hidden', async 
 it('is off in each conversation until turned on there, and ends when it leaves the screen', async () => {
   const fake = await open();
   await app!.click('Voice mode');
-  await app!.click('Previews');
+  await app!.click('Sketch');
   expect(fake.hearing()).toBe(0);
   await app!.click('Chat');
   expect(pressed()).toBe('false');

@@ -52,7 +52,7 @@ const yammyButton = () => app!.host.querySelector<HTMLButtonElement>('.yammy-but
 
 it('keeps the menu button at the right end of a room header, a new conversation left of it, and lists the actions in order', async () => {
   await open();
-  for (const tab of ['Chat', 'Previews', 'Progress']) {
+  for (const tab of ['Chat', 'Sketch', 'Showcase', 'Progress']) {
     await press(viewTab(tab));
     expect(header().lastElementChild).toBe(menuButton());
     // An older server has no tabs: the plus that follows them stands here, in the chat too.
@@ -102,7 +102,7 @@ it('opens the inbox in a sheet of its own and returns the focus', async () => {
 
 it('opens the Yammy sheet of the room from its other views and returns the focus', async () => {
   await open();
-  await press(viewTab('Previews'));
+  await press(viewTab('Sketch'));
   menuButton()!.focus();
   await openMenu();
   await press(row('Start Yammy'));
@@ -139,7 +139,7 @@ it.each([
   expect(document.activeElement).toBe(menuButton());
 });
 
-it.each(['Chat', 'Previews', 'Progress'])('starts a new conversation from the header of the %s view and shows the chat', async (view) => {
+it.each(['Chat', 'Sketch', 'Showcase', 'Progress'])('starts a new conversation from the header of the %s view and shows the chat', async (view) => {
   await open();
   await press(viewTab(view));
   await press(newButton()!);
@@ -150,7 +150,7 @@ it.each(['Chat', 'Previews', 'Progress'])('starts a new conversation from the he
 
 it('opens the past conversations and shows the chosen one in the chat', async () => {
   await open({ answers: conversations() });
-  await press(viewTab('Previews'));
+  await press(viewTab('Sketch'));
   await openMenu();
   await press(row('Past conversations'));
   expect(title()).toBe('Past conversations');
@@ -177,7 +177,7 @@ it('dims Yammy with the reason of its own button while the room works', async ()
   for (const button of [newButton()!, row('Past conversations')]) expect(button.hasAttribute('aria-disabled')).toBe(false);
 });
 
-it.each(['Previews', 'Progress'])('starts a new conversation from the menu in the %s view and shows the chat', async (view) => {
+it.each(['Sketch', 'Progress'])('starts a new conversation from the menu in the %s view and shows the chat', async (view) => {
   await open({ answers: conversations() });
   await press(viewTab(view));
   await openMenu();
@@ -190,7 +190,7 @@ it.each(['Previews', 'Progress'])('starts a new conversation from the menu in th
 it.each([['a trusted device', {}], ['an external session', EXTERNAL.answers]])('has one new-conversation button in each view for %s: after the tabs, or in the header without them', async (_name, session) => {
   await open({ answers: { ...conversations(), ...session } });
   const inTabs = () => app!.host.querySelector('.tab-new button');
-  for (const view of ['Previews', 'Progress']) {
+  for (const view of ['Sketch', 'Progress']) {
     expect(newButton()).toBeNull();
     expect([...everyNew()]).toEqual([inTabs()]);
     await press(viewTab(view));
@@ -214,7 +214,7 @@ it.each([['a trusted device', {}], ['an external session', EXTERNAL.answers]])('
   expect([...everyNew()]).toEqual([inTabs()]);
 });
 
-it.each(['Previews', 'Progress'])('dims the header button of the %s view in a held room, with the reason', async (view) => {
+it.each(['Sketch', 'Progress'])('dims the header button of the %s view in a held room, with the reason', async (view) => {
   const kit = { state: 'older', installed: '1.2.0', server: '1.3.0' };
   await open({ answers: conversations(), rooms: [{ ...project, state: 'idle', status: '', kit }] });
   await press(viewTab(view));
@@ -239,7 +239,7 @@ it('scrolls the switch to the chosen view, in itself', async () => {
     const line = app!.host.querySelector('.room-tabs-line')!;
     expect(line.scrollLeft).toBe(0);
     await press(viewTab('Progress'));
-    expect(line.scrollLeft).toBe(75); // centred: 100 - (100 - 50) / 2. A browser stops at the end.
+    expect(line.scrollLeft).toBe(125); // centred: 150 - (100 - 50) / 2. A browser stops at the end.
     await press(viewTab('Chat'));
     expect(line.scrollLeft).toBe(0);
   } finally {

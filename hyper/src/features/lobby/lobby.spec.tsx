@@ -218,7 +218,7 @@ it('shows the Chat view of a room from its other views, also when the room was o
     .find((element) => element.textContent === name)!;
   await app!.open({ ...ROOM, report: 'a-report' });
   expect(tab('Progress').getAttribute('aria-pressed')).toBe('true');
-  for (const from of ['Progress', 'Previews', 'Progress']) {
+  for (const from of ['Progress', 'Sketch', 'Progress']) {
     await app!.press(tab(from));
     expect(app!.host.querySelector('[role="tablist"]')).toBeNull();
     // There the plus is in the header.

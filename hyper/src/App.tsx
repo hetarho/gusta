@@ -26,6 +26,7 @@ import { ModelControl } from './features/model/ModelChoice';
 import { PastConversations } from './features/conversations/PastSheet';
 import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './features/conversations/Tabs';
 import { NewConversation } from './features/lobby/NewConversation';
+import type { ExhibitPicks } from './features/exhibit/Exhibit';
 import type { ProgressPicks } from './features/progress/Progress';
 import { allTasksRequest, proposalRequest, taskRequest } from './features/progress/picks';
 import { UnsavedConfirmations } from './features/inbox/UnsavedConfirmations';
@@ -283,6 +284,22 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       },
     };
   }
+  // What the picks of a room's Sketch and Showcase lead to (HYPER-53). None sends or starts anything.
+  function exhibitPicks(view: View, chat: View, id: string): ExhibitPicks {
+    return {
+      say: (text, conversation) => {
+        if (conversation) void store.quoteInLinked(view.stream, conversation, text);
+        else quoteInRoom(view, chat, text);
+      },
+      // As the new-conversation button: not in a held room and not without a connection.
+      ...(!heldReason && !reasonNotToStart && {
+        start: (text) => {
+          showChat(view);
+          void store.prepareRoomConversation(id, text);
+        },
+      }),
+    };
+  }
   // The plus after the tabs. Where no tabs are it stands in the header: in a room's other views, and with an older server, which has one
   // conversation for each place.
   function newConversation(view: View) {
@@ -411,8 +428,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       tabbed={Boolean(state.places[view.stream])} lang={lang} roomId={view.id} roomState={room?.state}
                       requestedReport={toChat ? undefined : view.report} loadReport={store.loadReport}
                       progress={store.progress} picks={progressPicks(view, chatView, view.id)} openConversation={(id) => void store.openLinked(view.stream, id)}
-                      previews={state.previews[view.id]} previewsFailed={Boolean(state.previewErrors[view.id])}
-                      online={state.connection === 'online'} loadPreviews={store.loadPreviews}
+                      exhibitPicks={exhibitPicks(view, chatView, view.id)} online={state.connection === 'online'}
                       chat={<>
                         {tabLine(view)}
                         <ConversationPanel state={state} stream={view.stream} reading={reading}>
