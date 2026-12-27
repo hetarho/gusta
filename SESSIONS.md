@@ -643,6 +643,7 @@ gusta-kind: sessions
 - 261227 suggest ARCH-37: T600 뒤에도 릴리스가 기록되지 않는 이동이 남았다: land가 운영 브랜치(deploy 없음)일 때 통합 브랜치 마감(vibe integration finish, land가 정해진 프로젝트의 vibe push)이 land를 올리는 경로. 이 경로는 src/integration-run.mjs에 있고, 검증 뒤 대기 항목을 넣은 다음 같은 커밋에서 릴리스로 옮겨야 한다(version-bump의 moveCommit 재사용). vibe deploy와 직접 push 경로는 T600에서 기록한다. 제안: /gusta sketch에서 태스크로 정한다.
 - 261227 suggest ARCH-5: move task check `node --test test/integration-closing.test.mjs test/release-doc.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` to the final gate (ARCH batch): it averaged 68s over 2 runs
 - 261227 decided T608: T608 runs on codex instead of claude[default]: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
+- 261227 decided T608: 두 브랜치를 함께 갱신하는 방법으로 순차 갱신과 사전 검사 대신 원격은 git push --atomic, 로컬은 git update-ref --stdin을 선택했다. 두 번째 갱신이 거절되어도 land에 잘못된 릴리스가 남지 않는다.
 
 ## unlanded
 | id | tag | branch | commit | at |
