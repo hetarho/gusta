@@ -186,7 +186,7 @@ it('displays lobby notice links and opens the notice room', async () => {
     const entries = () => [...notices.querySelectorAll('li')];
     expect(entries()[0].textContent).toContain('Sample projectDone');
     expect(entries()[0].textContent).toContain('Finished a check');
-    expect([...notices.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Preview']);
+    expect([...notices.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Open']);
     expect(notices.querySelector('a')?.target).toBe('_blank');
     expect(notices.querySelector('a')?.rel).toBe('noopener noreferrer');
     expect([...notices.querySelectorAll('.notice-links button')].map((button) => button.textContent)).toEqual(['Open room', 'Report']);

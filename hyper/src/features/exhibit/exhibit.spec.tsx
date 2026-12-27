@@ -146,7 +146,7 @@ it('exhibits the newest waiting topic, one option in a frame of its address, wit
     .toEqual([['a-rows · One line rows', 'true'], ['b-cards · Cards', 'false']]);
   await press(marks[1]);
   expect(host().querySelector('iframe')).toBeNull();
-  expect(host().querySelector('.exhibit-unserved')!.textContent).toBe(t('en', 'exhibitNotServed'));
+  expect(host().querySelector('.exhibit-unserved')!.textContent).toBe('This option is not served now. Ask in its conversation to open it again.');
   expect(host().querySelector('.exhibit-words')!.textContent).not.toContain('Recommended');
   expect(buttons()).not.toContain('Open');
 });
@@ -284,9 +284,29 @@ it('reads again on a change of the room’s state and once a minute, and keeps w
   expect(tab('Sketch').querySelector('.view-count')!.textContent).toContain('1');
 });
 
+it('shows a branch\'s working screen as a showcase of one option: its frame, Say what to change and Open, without Choose this one', async () => {
+  const address = 'https://feature.example.test/';
+  await start({ showcase: { waiting: [{ slug: 'feature-list', title: 'feature-list', day: '2026-01-05',
+    options: [{ name: 'feature-list', address }], single: true }], past: [] } });
+  await press(tab('Showcase'));
+  expect(host().querySelector('iframe.exhibit-frame')!.getAttribute('src')).toBe(address);
+  expect(host().querySelector('.exhibit-head')!.textContent).toBe('feature-list');
+  expect(host().querySelector('.exhibit-marks')).toBeNull();
+  expect(buttons()).toEqual(['Say what to change', 'Open']);
+  expect(host().querySelector<HTMLAnchorElement>('.exhibit-picks a')!.href).toBe(address);
+  await press(host().querySelector('.exhibit-picks button'));
+  expect(box().value).toBe(fill(t('en', 'requestExhibitChange'), { kind: 'Showcase', title: 'feature-list', slug: 'feature-list', option: 'feature-list' }));
+});
+
+it('does not say to ask for an option to be opened again where no option of the topic has an address', async () => {
+  await start({ sketch: { waiting: [{ slug: 'bare', title: 'Bare', day: null, options: [{ name: 'a' }, { name: 'b' }] }], past: [] } });
+  await press(tab('Sketch'));
+  expect(host().querySelector('.exhibit-unserved')!.textContent).toBe('This option is not served now.');
+});
+
 it('has every text of the views in both languages', () => {
   for (const key of ['sketch', 'showcase', 'exhibitChoose', 'exhibitChange', 'exhibitStartSketch', 'exhibitStartShowcase',
-    'exhibitNotServed', 'requestExhibitChoose', 'requestSketch'] as const) {
+    'exhibitNotServed', 'exhibitNotServedAsk', 'requestExhibitChoose', 'requestSketch'] as const) {
     expect(t('ko', key)).not.toBe(t('en', key));
   }
 });

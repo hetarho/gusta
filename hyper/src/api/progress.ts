@@ -1,4 +1,4 @@
-// What Live lists of a room under its product (HYPER-54): `GET /api/rooms/:id/progress` answers its branch previews, its
+// What Live lists of a room under its product (HYPER-54): `GET /api/rooms/:id/progress` answers its
 // proposals without a choice and the sessions at work, and `GET /api/rooms/:id/reports` its reports. A field that is missing
 // or of another type is never trusted: the value is left out, or the row without what names it. They only read.
 import { HttpError, routes, type Transport } from './transport';
@@ -7,14 +7,13 @@ import { HttpError, routes, type Transport } from './transport';
 const kinds = ['loop', 'scout', 'worker', 'reviewer', 'session'] as const;
 
 export type SessionKind = typeof kinds[number];
-export type RecordPreview = { id: string; branch: string; url: string };
 /** A Yammy candidate without a choice. */
 export type RecordProposal = { id: string; title: string };
 export type RecordSession = {
   kind: SessionKind; tag: string | null; task: string | null; question: string | null; tool: string | null;
   model: string | null; startedAt: string | null; seenAt: string | null;
 };
-export type RoomRecord = { previews: RecordPreview[]; proposals: RecordProposal[]; sessions: RecordSession[] };
+export type RoomRecord = { proposals: RecordProposal[]; sessions: RecordSession[] };
 export type ReportRow = { name: string; title: string; at: string; summary: string };
 /** `count`: every report of the room, null from a server that does not say. */
 export type ReportPage = { count: number | null; reports: ReportRow[]; next: string | null };
@@ -33,8 +32,6 @@ export function readRecord(data: unknown): RoomRecord | undefined {
   const running = fields(answer?.running);
   if (!answer || !running) return undefined;
   return {
-    previews: rows(answer.previews, ({ id, branch, url }) => text(id) && text(url)
-      ? { id: text(id), branch: text(branch) || text(id), url: text(url) } : undefined),
     // A sketch and a comparison stand in their own views (HYPER-53).
     proposals: rows(answer.proposals, ({ kind, id, title }) => kind === 'yammy' && text(id)
       ? { id: text(id), title: text(title) || text(id) } : undefined),

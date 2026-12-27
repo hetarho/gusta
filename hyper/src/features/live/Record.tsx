@@ -1,4 +1,4 @@
-// What Live lists under the hosted product (HYPER-54): branch previews, proposals without a choice, the sessions at work
+// What Live lists under the hosted product (HYPER-54): proposals without a choice, the sessions at work
 // and the reports, each one folded line with its count. It only reads. A pick opens an address, a report or a new
 // conversation with a request in its input box, and answers, starts, stops and changes nothing.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -6,7 +6,7 @@ import {
   appendReports, refreshReports, type ReadFailure, type RecordProposal, type RecordReads, type RecordSession,
   type ReportPage, type RoomRecord, type SessionKind,
 } from '../../api/progress';
-import { Report, safeLink, type ReportLoader } from '../../chat/Report';
+import { Report, type ReportLoader } from '../../chat/Report';
 import { ageLabel, fill, t, type Key, type Language } from '../../i18n/strings';
 import { dayLabel, timeLabel } from '../notices/day';
 
@@ -19,7 +19,7 @@ const sessionKinds = {
 } as const satisfies Record<SessionKind, Key>;
 /** The folded lines in their order. */
 const parts = {
-  previews: 'recordPreviews', proposals: 'recordProposals', sessions: 'recordSessions', reports: 'recordReports',
+  proposals: 'recordProposals', sessions: 'recordSessions', reports: 'recordReports',
 } as const satisfies Record<string, Key>;
 type Part = keyof typeof parts;
 const partNames = Object.keys(parts) as Part[];
@@ -172,27 +172,11 @@ export function RoomRecord({ lang, roomId, roomState, online, reads, report, ope
   }
 
   const counts: Record<Part, number | string> = {
-    previews: record?.previews.length ?? 0, proposals: record?.proposals.length ?? 0, sessions: record?.sessions.length ?? 0,
+    proposals: record?.proposals.length ?? 0, sessions: record?.sessions.length ?? 0,
     reports: page ? page.count ?? `${page.reports.length}${page.next ? '+' : ''}` : 0,
   };
   const rowsOf = (part: Part): ReactNode => {
     switch (part) {
-      case 'previews':
-        return record?.previews.map((row) => {
-          const href = safeLink(row.url);
-          return (
-            <li key={row.id} className="view-row">
-              <div className="view-words"><strong>{row.branch}</strong></div>
-              {href && (
-                <div className="chat-actions shrink-0">
-                  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`${t(lang, 'liveOpen')} ${row.branch}`}>
-                    {t(lang, 'liveOpen')} ↗
-                  </a>
-                </div>
-              )}
-            </li>
-          );
-        });
       case 'proposals':
         return record?.proposals.map((row) => {
           const { proposal } = picks;

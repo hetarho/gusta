@@ -69,7 +69,7 @@ function Points({ label, rows }: { label: string; rows: string[] }) {
 
 function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind; topic: ExhibitTopic; picks: ExhibitPicks }) {
   const [at, setAt] = useState(0);
-  const { options } = topic;
+  const { options, single } = topic;
   const index = Math.min(at, options.length - 1);
   const option = options[index];
   if (!option) return <p className="chat-card" role="status">{t(lang, 'exhibitNoOptions')}</p>;
@@ -82,7 +82,7 @@ function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind
     <>
       <div className="exhibit-head">
         <h3>{topic.title}</h3>
-        <span className="type-secondary text-muted">{index + 1} / {options.length}</span>
+        {!single && <span className="type-secondary text-muted">{index + 1} / {options.length}</span>}
       </div>
       {/* The frame is a page of its own, so the gesture is taken on the band around it (HYPER-37). An address the room
           may not frame has no band: its words and Open stand alone. */}
@@ -97,9 +97,10 @@ function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind
           // Its own origin, never the room's: no top navigation, and a popup stays in the sandbox.
           ? <iframe key={href} className="exhibit-frame" src={href} title={optionLabel(option)}
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerPolicy="no-referrer" />
-          : <p className="exhibit-frame exhibit-unserved">{t(lang, 'exhibitNotServed')}</p>}
+          // Without an address on any option nothing was ever served to open again.
+          : <p className="exhibit-frame exhibit-unserved">{t(lang, options.some((other) => other.address) ? 'exhibitNotServedAsk' : 'exhibitNotServed')}</p>}
       </motion.div>}
-      {options.length > 1 && (
+      {!single && options.length > 1 && (
         <div className="exhibit-marks" role="group" aria-label={t(lang, 'exhibitOptions')}>
           {options.map((other, place) => (
             <button key={other.name} type="button" aria-pressed={place === index} aria-label={optionLabel(other)}
@@ -119,9 +120,12 @@ function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind
       <div className="chat-actions exhibit-picks">
         {!openOnly && (
           <>
-            <button type="button" className="primary" onClick={() => picks.say(fill(t(lang, 'requestExhibitChoose'), named), topic.conversation)}>
-              {t(lang, 'exhibitChoose')}
-            </button>
+            {/* A branch's working screen is one option: there is nothing to choose between. */}
+            {!single && (
+              <button type="button" className="primary" onClick={() => picks.say(fill(t(lang, 'requestExhibitChoose'), named), topic.conversation)}>
+                {t(lang, 'exhibitChoose')}
+              </button>
+            )}
             <button type="button" onClick={() => picks.say(fill(t(lang, 'requestExhibitChange'), named), topic.conversation)}>
               {t(lang, 'exhibitChange')}
             </button>

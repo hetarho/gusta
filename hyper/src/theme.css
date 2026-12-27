@@ -1168,7 +1168,8 @@
   .exhibit-foot[aria-expanded="true"]::after { content: " ⌄"; }
   .exhibit-past .chat-card { @apply mx-0; }
   .exhibit-empty .exhibit-frame { @apply mx-auto mb-4 block h-36 w-28 flex-none opacity-50; }
-  .exhibit-empty .primary { @apply mt-4; }
+  /* Above `.empty-talk > * + *`, which would give the button the quiet text colour. */
+  .exhibit-empty .primary { @apply mt-4 text-on-accent; }
   /* The count of what waits, beside the word of its view. */
   .view-count { @apply ml-1 type-secondary font-semibold text-accent; }
   .chat-actions .open-link { @apply gap-1 border px-3 font-medium no-underline; border-color: var(--edge-gold); border-radius: var(--radius-control); background-color: var(--fill-button); }

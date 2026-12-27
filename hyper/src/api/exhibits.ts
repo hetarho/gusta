@@ -21,6 +21,8 @@ export type ExhibitTopic = {
   /** The conversation that made it. Absent where none is recorded. */
   conversation?: string;
   options: ExhibitOption[];
+  /** One working screen of a branch: a showcase of one option, with nothing to choose between. */
+  single?: true;
 };
 export type PastExhibit = {
   slug: string; title: string; day: string | null;
@@ -73,7 +75,7 @@ const topic = (frames: string[]) => (row: Record<string, unknown>): ExhibitTopic
   if (!isText(row.slug)) return undefined;
   return {
     slug: row.slug, title: textOr(row.title, row.slug), day: textOr(row.day, null), options: rows(row.options, option(frames)),
-    ...(isText(row.conversation) && { conversation: row.conversation }),
+    ...(isText(row.conversation) && { conversation: row.conversation }), ...(row.single === true && { single: true as const }),
   };
 };
 

@@ -72,7 +72,7 @@ it('has no line without a record, on a server without the read and after a read 
 });
 
 it('opens the record alone under the line: the waiting entries, then each release newest first', async () => {
-  await openLive({ [RELEASES]: answer(), [RECORD]: { at: '', previews: [{ id: 'p', branch: 'b', url: 'https://b.example.test/' }], proposals: [], running: { sessions: [] } } });
+  await openLive({ [RELEASES]: answer(), [RECORD]: { at: '', proposals: [{ kind: 'yammy', id: 'y', title: 'Y' }], running: { sessions: [] } } });
   await press(line());
   expect(line()!.getAttribute('aria-expanded')).toBe('true');
   expect(view().firstElementChild!.contains(line())).toBe(true);

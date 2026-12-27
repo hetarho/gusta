@@ -30,6 +30,7 @@ const PROPOSAL = { id: 'yammy:night', title: 'Night candidate' };
 const empty = () => ({ at: new Date().toISOString(), previews: [], proposals: [], running: { count: 0, sessions: [] } });
 const full = () => ({
   ...empty(),
+  // What an older server still answers: a branch's working screen stands in Showcase (HYPER-53), never here.
   previews: [{ id: 'p1', branch: 'feature-list', url: 'https://feature.example.test/', openedAt: ago(1000) }],
   proposals: [{ kind: 'yammy', ...PROPOSAL }],
   running: { count: 1, sessions: [{ kind: 'worker', tag: 'group-a', task: 'T002', question: null, tool: 'claude',
@@ -55,11 +56,11 @@ async function openLive(answers: Record<string, unknown>, options: Parameters<ty
   await app.click(options.language === 'ko' ? '라이브' : 'Live');
 }
 
-it('lists up to four folded lines with their counts under the product, and none for a part without a row', async () => {
+it('lists up to three folded lines with their counts under the product, and none for a part without a row', async () => {
   await openLive({ [LIVE]: notSetUp, [RECORD]: full(), [REPORTS]: page([row('a.md', 'Night run')], null, 60) });
-  expect(lineTexts()).toEqual(['Branch previews 1', 'Proposals to choose 1', 'Sessions at work 1', 'Reports 60']);
+  expect(lineTexts()).toEqual(['Proposals to choose 1', 'Sessions at work 1', 'Reports 60']);
   // Folded: no row is shown before a press.
-  expect(lines().map((line) => line.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'false', 'false']);
+  expect(lines().map((line) => line.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'false']);
   expect(rows()).toEqual([]);
   const view = host().querySelector('.chat-scroll')!;
   // The product stands first, also where nothing is hosted: it says how to ask.
@@ -88,21 +89,19 @@ it('has no Progress view and no text of it', async () => {
 
 it('names the lines and the rows in Korean', async () => {
   await openLive({ [LIVE]: notSetUp, [RECORD]: full(), [REPORTS]: page([row('a.md', 'Night run')]) }, { language: 'ko' });
-  expect(lineTexts()).toEqual(['브랜치 미리보기 1', '고를 제안 1', '실행 중인 세션 1', '보고서 1']);
+  expect(lineTexts()).toEqual(['고를 제안 1', '실행 중인 세션 1', '보고서 1']);
   await unfold('실행 중인 세션');
   expect(rows()[0]!.textContent).toContain('작업자 · group-a');
   expect(rows()[0]!.textContent).toContain('마지막 신호');
 });
 
-it('opens the address of a branch preview and shows a session with its kind, task, tool, model and times', async () => {
+it('lists no branch screen and shows a session with its kind, task, tool, model and times', async () => {
   await openLive({ [LIVE]: notSetUp, [RECORD]: full(), [REPORTS]: page([]) });
-  await unfold('Branch previews');
-  const link = host().querySelector<HTMLAnchorElement>('.record a')!;
-  expect(rows()[0]!.textContent).toContain('feature-list');
-  expect([link.href, link.target, link.rel]).toEqual(['https://feature.example.test/', '_blank', 'noopener noreferrer']);
-  await unfold('Branch previews');
-  expect(rows()).toEqual([]);
+  await unfold('Proposals to choose');
   await unfold('Sessions at work');
+  expect(host().querySelector('.record')!.textContent).not.toContain('feature-list');
+  expect(host().querySelector('.record a')).toBeNull();
+  await unfold('Proposals to choose');
   const words = rows()[0]!.textContent!;
   for (const said of ['Worker · group-a', 'T002', 'claude · model-small', 'Started 3 hours ago', 'Last sign of life 2 minutes ago']) expect(words).toContain(said);
   // Stop stays in the conversation.
@@ -145,7 +144,7 @@ it('prepares the request of a proposal in a new conversation and sends nothing',
 it('offers a held room and a lost connection no pick that starts work, and still shows the record', async () => {
   await withConversations({ kit: { state: 'older', installed: '1.0.0', server: '2.0.0' } });
   await app!.click('Live');
-  expect(lineTexts()).toEqual(['Branch previews 1', 'Proposals to choose 1', 'Sessions at work 1']);
+  expect(lineTexts()).toEqual(['Proposals to choose 1', 'Sessions at work 1']);
   await unfold('Proposals to choose');
   expect(rows()[0]!.textContent).toContain('Night candidate');
   expect(rows()[0]!.querySelector('button')).toBeNull();
@@ -231,7 +230,7 @@ it('reads again on time and on a change of the room, only while the view is open
   broken = new HttpError(424, { error: 'The progress could not be read: no Git', reason: 'failed' });
   await wait();
   expect(alertText()).toBe('The progress could not be read: no Git');
-  expect(lineTexts()).toEqual(['Branch previews 1', 'Proposals to choose 1', 'Sessions at work 1', 'Reports 1']);
+  expect(lineTexts()).toEqual(['Proposals to choose 1', 'Sessions at work 1', 'Reports 1']);
   broken = new HttpError(424, { error: 'Reading the progress took too long. Try again.', reason: 'timeout' });
   await app.click('Try again');
   expect(alertText()).toBe('Reading the record took too long.');
@@ -262,7 +261,6 @@ it('trusts no field of an answer and keeps older report rows over a new first pa
     running: { sessions: [{ kind: 'unheard', tag: 7, task: '', tool: 'claude' }, null] },
     tasks: { ready: [{ id: 'T001' }] }, inbox: { decided: 3 },
   })).toEqual({
-    previews: [{ id: 'p1', branch: 'a', url: 'https://a.example.test/' }],
     proposals: [{ id: 'y', title: 'y' }],
     sessions: [{ kind: 'session', tag: null, task: null, question: null, tool: 'claude', model: null, startedAt: null, seenAt: null }],
   });

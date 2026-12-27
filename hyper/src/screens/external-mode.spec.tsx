@@ -202,14 +202,14 @@ it('shows the record of a room in scope, and a proposal leads to a new conversat
   await app.open(roomView);
   await app.click('Live');
   const lines = () => [...app.host.querySelectorAll<HTMLButtonElement>('.record-line')];
-  expect(lines().map((line) => line.textContent)).toEqual(['Branch previews1›', 'Proposals to choose1›', 'Reports1›']);
+  expect(lines().map((line) => line.textContent)).toEqual(['Proposals to choose1›', 'Reports1›']);
   // No pick opens the inbox (HYPER-32), and nothing says where it is.
   expect(text()).not.toContain('inbox');
-  await press(lines()[2]);
+  await press(lines()[1]);
   await press(app.host.querySelector('.record button.view-row'));
   expect(text()).toContain('All checks passed.');
   await app.click('Back to the list');
-  await press(lines()[1]);
+  await press(lines()[0]);
   await app.click('Choose');
   expect(viewTab('Chat').getAttribute('aria-pressed')).toBe('true');
   expect(app.host.querySelector<HTMLTextAreaElement>('textarea')!.value).toContain('Night candidate');
