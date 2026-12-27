@@ -8,6 +8,8 @@ export type ExhibitOption = {
   name: string;
   /** Its preview address, while it is served. */
   address?: string;
+  /** Whether the room may frame that address. One that it may not offers Open alone. */
+  framed: boolean;
   title?: string;
   approach?: string;
   strengths: string[];
@@ -44,22 +46,36 @@ const textOr = <T>(value: unknown, other: T) => (isText(value) ? value : other);
 const rows = <T>(value: unknown, read: (row: Record<string, unknown>) => T | undefined) =>
   (Array.isArray(value) ? value : []).flatMap((row) => (row && typeof row === 'object' ? read(row) ?? [] : []));
 
-function option(row: Record<string, unknown>): ExhibitOption | undefined {
+/**
+ * Whether `address` is under one of `frames`, the sources the server lets its pages frame: `scheme://*.host[:port]`,
+ * every label under a host of the preview channel.
+ */
+export function underFrameSource(address: string, frames: string[]): boolean {
+  let url: URL;
+  try { url = new URL(address); } catch { return false; }
+  return frames.some((source) => {
+    const [, scheme, host, port = ''] = /^(https?):\/\/\*\.([^:/*]+)(?::(\d+))?$/.exec(source) ?? [];
+    return Boolean(host) && url.protocol === `${scheme}:` && url.port === port && url.hostname.endsWith(`.${host}`);
+  });
+}
+
+const option = (frames: string[]) => (row: Record<string, unknown>): ExhibitOption | undefined => {
   if (!isText(row.name)) return undefined;
   return {
     name: row.name, strengths: texts(row.strengths), weaknesses: texts(row.weaknesses), recommended: row.recommended === true,
+    framed: isText(row.address) && underFrameSource(row.address, frames),
     ...(isText(row.address) && { address: row.address }), ...(isText(row.title) && { title: row.title }),
     ...(isText(row.approach) && { approach: row.approach }),
   };
-}
+};
 
-function topic(row: Record<string, unknown>): ExhibitTopic | undefined {
+const topic = (frames: string[]) => (row: Record<string, unknown>): ExhibitTopic | undefined => {
   if (!isText(row.slug)) return undefined;
   return {
-    slug: row.slug, title: textOr(row.title, row.slug), day: textOr(row.day, null), options: rows(row.options, option),
+    slug: row.slug, title: textOr(row.title, row.slug), day: textOr(row.day, null), options: rows(row.options, option(frames)),
     ...(isText(row.conversation) && { conversation: row.conversation }),
   };
-}
+};
 
 function past(row: Record<string, unknown>): PastExhibit | undefined {
   if (!isText(row.slug)) return undefined;
@@ -69,16 +85,17 @@ function past(row: Record<string, unknown>): PastExhibit | undefined {
   };
 }
 
-function view(value: unknown): ExhibitView | undefined {
+function view(value: unknown, frames: string[]): ExhibitView | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const { waiting, past: chosen } = value as Record<string, unknown>;
-  return { waiting: rows(waiting, topic), past: rows(chosen, past) };
+  return { waiting: rows(waiting, topic(frames)), past: rows(chosen, past) };
 }
 
-/** undefined = not the server's answer. */
+/** undefined = not the server's answer. An answer that names no frame source frames nothing. */
 export function readExhibits(data: unknown): Exhibits | undefined {
-  const { sketch, showcase } = (data ?? {}) as Record<string, unknown>;
-  const [sketches, showcases] = [view(sketch), view(showcase)];
+  const { sketch, showcase, frames } = (data ?? {}) as Record<string, unknown>;
+  const sources = texts(frames);
+  const [sketches, showcases] = [view(sketch, sources), view(showcase, sources)];
   return sketches && showcases ? { sketch: sketches, showcase: showcases } : undefined;
 }
 

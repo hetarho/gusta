@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { conversationServer } from '../../api/conversations.fake';
 import { newConversationPath, openTabsPath } from '../../api/conversations';
-import { exhibitsPath, readExhibits } from '../../api/exhibits';
+import { exhibitsPath, readExhibits, underFrameSource } from '../../api/exhibits';
 import { HttpError, lobbyStream } from '../../api/transport';
 import { shownKey } from '../../app/places';
 import { fill, t } from '../../i18n/strings';
@@ -13,6 +13,8 @@ const EXHIBITS = exhibitsPath(project.id);
 const EXTERNAL = { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, language: 'en' };
 const BOX = '.composer textarea';
 const NONE = { waiting: [], past: [] };
+/** What the server lets its pages frame: every label under the preview base. */
+const FRAMES = ['https://*.example.test'];
 
 const LIST = {
   slug: 'list-layout', title: 'List layout', day: '2026-01-05',
@@ -62,7 +64,7 @@ async function start({ sketch = NONE as unknown, showcase = NONE as unknown, ses
   };
   app = await mount({ answers });
   const other = app.get.getMockImplementation()!;
-  const exhibits = vi.fn(async () => answer);
+  const exhibits = vi.fn(async () => ({ frames: FRAMES, ...answer as object }));
   app.get.mockImplementation(async (path) => path === EXHIBITS ? exhibits() : server.get(path) ?? other(path));
   app.post.mockImplementation(async (path, body) => server.post(path, body as Record<string, unknown>) ?? {});
   await app.open(roomView);
@@ -72,9 +74,13 @@ async function start({ sketch = NONE as unknown, showcase = NONE as unknown, ses
 it('reads only what the contract names', () => {
   expect(readExhibits(null)).toBeUndefined();
   expect(readExhibits({ sketch: NONE })).toBeUndefined();
-  expect(readExhibits({ sketch: { waiting: [{ ...LIST, conversation: 7 }, { title: 'No slug' }], past: PAST }, showcase: {} })).toEqual({
+  const read = (frames?: unknown) => readExhibits({ sketch: { waiting: [{ ...LIST, conversation: 7 }, { title: 'No slug' }], past: PAST }, showcase: {}, frames });
+  const cards = { name: 'b-cards', title: 'Cards', strengths: [], weaknesses: [], recommended: false, framed: false };
+  // An answer that names no source frames nothing.
+  expect(read()!.sketch.waiting[0]!.options).toEqual([{ ...LIST.options[0], framed: false }, cards]);
+  expect(read([7, ...FRAMES])).toEqual({
     sketch: {
-      waiting: [{ ...LIST, options: [LIST.options[0], { name: 'b-cards', title: 'Cards', strengths: [], weaknesses: [], recommended: false }] }],
+      waiting: [{ ...LIST, options: [{ ...LIST.options[0], framed: true }, cards] }],
       past: PAST,
     },
     showcase: NONE,
@@ -89,6 +95,34 @@ it('has the views Chat, Sketch and Showcase in the switch, with the count of wha
   expect(tab('Sketch').querySelector('.view-count')!.textContent).toBe('2 waiting for your choice');
   expect(tab('Sketch').querySelector('.view-count .sr-only')!.textContent).toBe(' waiting for your choice');
   expect(tab('Showcase').querySelector('.view-count')).toBeNull();
+});
+
+it('counts an address as framed only under a label of an allowed source, with its scheme and port', () => {
+  const local = ['http://*.box.example.test:4601', 'http://*.localhost:4601'];
+  for (const address of ['https://a.example.test/x.html', 'https://a.b.example.test']) expect(underFrameSource(address, FRAMES), address).toBe(true);
+  for (const address of ['http://a.box.example.test:4601/', 'http://a.localhost:4601/x']) expect(underFrameSource(address, local), address).toBe(true);
+  for (const address of [
+    'https://example.test/', 'http://a.example.test/', 'https://a.example.test:8443/', 'https://a.example.test.evil.test/',
+    'https://evilexample.test/', 'javascript:alert(1)', 'not an address',
+  ]) expect(underFrameSource(address, FRAMES), address).toBe(false);
+  for (const address of ['http://a.localhost/', 'http://a.localhost:4602/', 'https://a.localhost:4601/']) expect(underFrameSource(address, local), address).toBe(false);
+  for (const source of ['*', 'https://*', "'self'", 'https://example.test', 'https://*.example.test/path']) {
+    expect(underFrameSource('https://a.example.test/', [source]), source).toBe(false);
+  }
+});
+
+it('frames an option on its own origin, and one that is not under an allowed source offers its words and Open alone', async () => {
+  const outside = { name: 'b-out', address: 'https://elsewhere.test/b.html', approach: 'Served elsewhere.' };
+  await start({ sketch: { waiting: [{ ...LIST, options: [LIST.options[0], outside] }], past: [] } });
+  await press(tab('Sketch'));
+  const allowed = host().querySelector('iframe.exhibit-frame')!.getAttribute('sandbox')!.split(' ');
+  expect(allowed.sort()).toEqual(['allow-forms', 'allow-popups', 'allow-same-origin', 'allow-scripts']);
+  await press(host().querySelectorAll('.exhibit-marks button')[1]);
+  expect(host().querySelector('iframe')).toBeNull();
+  expect(host().querySelector('.exhibit-band')).toBeNull();
+  expect(host().querySelector('.exhibit-words')!.textContent).toContain('Served elsewhere.');
+  const link = host().querySelector<HTMLAnchorElement>('.exhibit-picks a')!;
+  expect([link.href, link.target]).toEqual([outside.address, '_blank']);
 });
 
 it('exhibits the newest waiting topic, one option in a frame of its address, with what its session wrote', async () => {

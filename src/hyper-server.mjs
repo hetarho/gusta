@@ -16,6 +16,7 @@ import { createExternalListener } from './hyper-external-listener.mjs'
 import { serveHttps } from './hyper-network.mjs'
 import { isHiddenNotice } from './hyper-notices.mjs'
 import * as pairingModule from './hyper-pairing.mjs'
+import { previewHosts } from './hyper-preview-server.mjs'
 import { renewRuntime } from './hyper-users.mjs'
 import { processAlive } from './loop-control.mjs'
 import { effectiveSettings, globalSettingsFile, readGlobalSettings } from './settings.mjs'
@@ -27,10 +28,21 @@ export const SERVER = {
   maxBodyBytes: Math.ceil(IMAGE_LIMIT.bytes / 3) * 4 + 64 * 1024, // one base64 image and the frame around it
 }
 
-const HEADERS = {
-  'content-security-policy': "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
+// `frames`: the sources a page of the plane may frame. No page of any plane is framed itself.
+export const securityHeaders = (frames = []) => ({
+  'content-security-policy': `default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src ${frames.join(' ') || "'none'"}; frame-ancestors 'none'`,
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
+})
+
+/**
+ * The sources the control plane's pages may frame (HYPER-53): every label of the preview channel and nothing else.
+ * `base` is the connected preview base, `-` for none: then the preview listener's hosts on the private network.
+ */
+export function frameSources(settings, base = settings['hyper-preview-base'] ?? '-') {
+  if (base !== '-') return [`https://*.${base.toLowerCase()}`]
+  const hosts = previewHosts({ ...settings, 'hyper-hosts': settings['hyper-hosts'] ?? '-', 'hyper-preview-base': '-' })
+  return hosts.map(host => `http://*.${host}:${settings['hyper-preview-port']}`)
 }
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -204,8 +216,9 @@ export async function runHandler(call, label, log) {
 }
 
 // The request listener of a plane: the security headers, then `answer`, whose refusals become JSON.
-export const requestListener = (answer, log) => (req, res) => {
-  for (const [name, value] of Object.entries(HEADERS)) res.setHeader(name, value)
+// `frames` is asked for each response: the sources its pages may frame, none unless the plane names them.
+export const requestListener = (answer, log, frames = () => []) => (req, res) => {
+  for (const [name, value] of Object.entries(securityHeaders(frames()))) res.setHeader(name, value)
   // A client that leaves is not an error of the server.
   res.on('error', () => {})
   answer(req, res).catch(error => {
@@ -369,10 +382,18 @@ export async function createHyperServer({ env = process.env, root, settings, ins
     const own = { headers, setHeader: (name, value) => res.setHeader(name, value) }
     const result = await runHandler(() => route.own ? route.handler(request, own) : route.handler(request), `${method} ${route.pattern}`, log)
     if (result === undefined) send(res, 204)
-    else sendJSON(res, 200, result)
+    // The client frames an option only under these, so it shows no frame that the header refuses.
+    else sendJSON(res, 200, route.pattern === CONTRACT.routes.roomExhibits.path ? { ...result, frames: frames() } : result)
   }
 
-  const handle = requestListener(answer, log)
+  // The previews service holds the connected base and follows a connection without a restart. It tells the base only
+  // in a product's address, which is null without one.
+  function frames() {
+    const { previews } = context.services
+    if (!previews?.productAddress) return frameSources(settings)
+    return frameSources(settings, previews.productAddress('x')?.slice('https://x.'.length) ?? '-')
+  }
+  const handle = requestListener(answer, log, frames)
 
   async function shutdown() {
     for (const { stop } of streams) stop()

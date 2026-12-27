@@ -82,8 +82,9 @@ function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind
         <h3>{topic.title}</h3>
         <span className="type-secondary text-muted">{index + 1} / {options.length}</span>
       </div>
-      {/* The frame is a page of its own, so the gesture is taken on the band around it (HYPER-37). */}
-      <motion.div className="exhibit-band" data-option={option.name} onPanEnd={(event, { offset, velocity }) => {
+      {/* The frame is a page of its own, so the gesture is taken on the band around it (HYPER-37). An address the room
+          may not frame has no band: its words and Open stand alone. */}
+      {(option.framed || !href) && <motion.div className="exhibit-band" data-option={option.name} onPanEnd={(event, { offset, velocity }) => {
         const to = offset.x < 0 ? -1 : 1;
         const sideways = Math.abs(offset.x) > Math.abs(offset.y);
         const far = offset.x * to >= SWIPE_DISTANCE || velocity.x * to >= SWIPE_SPEED;
@@ -91,10 +92,11 @@ function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind
         if (sideways && far && event.type !== 'pointercancel') move(to === -1 ? 1 : -1);
       }}>
         {href
+          // Its own origin, never the room's: no top navigation, and a popup stays in the sandbox.
           ? <iframe key={href} className="exhibit-frame" src={href} title={optionLabel(option)}
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerPolicy="no-referrer" />
           : <p className="exhibit-frame exhibit-unserved">{t(lang, 'exhibitNotServed')}</p>}
-      </motion.div>
+      </motion.div>}
       {options.length > 1 && (
         <div className="exhibit-marks" role="group" aria-label={t(lang, 'exhibitOptions')}>
           {options.map((other, place) => (
