@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| relrec | srv2304254 | autopilot | 2026-12-27T16:38Z | 2026-12-27T16:56Z | T602 | gusta-session-start-relrec-28c0107e | fa31bb8bb0c3 | 0ba323c05291f2a5e1fd6ec9 |
+| relrec | srv2304254 | autopilot | 2026-12-27T16:38Z | 2026-12-27T16:56Z | - | gusta-session-start-relrec-28c0107e | fa31bb8bb0c3 | 0ba323c05291f2a5e1fd6ec9 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -659,8 +659,10 @@ gusta-kind: sessions
 | T600 | relrec | gusta-session-start-relrec-28c0107e | 2ab127d9bdca | 2026-12-27T16:22Z |
 | T608 | relrec | gusta-session-start-relrec-28c0107e | 47397fc5cbe2 | 2026-12-27T16:42Z |
 | T601 | relrec | gusta-session-start-relrec-28c0107e | c5710fd9f17d | 2026-12-27T16:51Z |
+| T602 | relrec | gusta-session-start-relrec-28c0107e | fa31bb8bb0c3 | 2026-12-27T16:56Z |
 
 ## log
+- 261227 T602 done
 - 261227 T601 done
 - 261227 T608 done
 - 261227 T600 done
@@ -680,4 +682,3 @@ gusta-kind: sessions
 - 261227 sketch release-ledger converted: ARCH-37 HYPER-55, T597-T602
 - 261227 gusta-create-task ARCH HYPER start
 - 261227 gusta-update-ssot ARCH HYPER start
-- 261227 T594 done
