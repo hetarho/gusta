@@ -26,14 +26,13 @@ gusta-registered: true
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
-| choice-multi-select | open@261227 |
 | release-ledger | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 52 | 52 | - | 0 |
+| ARCH | 53 | 53 | - | 0 |
 | HYPER | 64 | 64 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -56,6 +55,9 @@ gusta-registered: true
 | T579 | A conversation sketches a screen change before building it and proposes a showcase | ARCH | T577 | todo |
 | T580 | A room has the views Chat, Sketch, Showcase and Live, and exhibits one option at a time | HYPER | T577 | todo |
 | T581 | Live lists branch previews, proposals, sessions and reports, and the Progress view is removed | HYPER | T578 T580 | todo |
+| T592 | A coordinator marks a question as taking several options and the server relays the mark | ARCH | - | todo |
+| T593 | The web client ticks several options and sends them with one Send | ARCH HYPER | T592 | todo |
+| T594 | The editor's Chat ticks several options and sends them with one Send | ARCH | T592 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -69,6 +71,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T592 (answer buttons that take several options: T592 first, then T593 and T594)
 - gusta-implement-task T577 T578
 - gusta-implement-task T577 (room views Sketch and Showcase: T577 T578 first, then T579 T580, T581 last)
 - gusta-sketch room-sketch-showcase-tabs (whether a showcase starts by itself: waits for the owner's answer)
