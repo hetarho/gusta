@@ -26,7 +26,7 @@ The report's second finding: a `CLAUDE_CODE_EFFORT_LEVEL` exported by the caller
 - -
 
 ## domains
-- [o] ARCH: ARCH-15, the effort pin of a comparison, what its result shows and a named difficulty at the tool's own setting →ARCH-15
+- [o] ARCH: ARCH-15, the effort pin of a comparison, what its result shows and a named difficulty at the tool's own setting →ARCH
 
 ## open
 - -
