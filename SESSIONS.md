@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| acctpace | srv2304254 | autopilot | 2026-12-27T10:19Z | 2026-12-27T10:41Z | T565 | gusta-session-start-acctpace-dfa6b58e | a2d4b3c9dc28 | b359f167c62db5964cbf2963 |
+| acctpace | srv2304254 | autopilot | 2026-12-27T10:19Z | 2026-12-27T10:45Z | - | gusta-session-start-acctpace-dfa6b58e | a2d4b3c9dc28 | b359f167c62db5964cbf2963 |
 | askfix | srv2304254 | autopilot | 2026-12-27T10:43Z | 2026-12-27T10:44Z | T570 | gusta-session-start-askfix-c7c7b9ba | 23248585eb56 | 35857fcdc49c115e548be0b0 |
 
 ## inbox
@@ -625,8 +625,10 @@ gusta-kind: sessions
 | T568 | acctpace | gusta-session-start-acctpace-dfa6b58e | 095863ed02db | 2026-12-27T10:29Z |
 | T564 | acctpace | gusta-session-start-acctpace-dfa6b58e | b720e35a2832 | 2026-12-27T10:38Z |
 | T569 | acctpace | gusta-session-start-acctpace-dfa6b58e | 34ea92f12c10 | 2026-12-27T10:40Z |
+| T565 | acctpace | gusta-session-start-acctpace-dfa6b58e | a2d4b3c9dc28 | 2026-12-27T10:45Z |
 
 ## log
+- 261227 T565 done
 - 261227 gusta-create-task T570 (request askfix: owner view holds test under load; no SSOT change)
 - 261227 T569 done
 - 261227 T564 done
@@ -646,4 +648,3 @@ gusta-kind: sessions
 - 261227 gusta-update-ssot ARCH r48 ARCH-23✎; gusta-create-task T559 T560 (request askfix)
 - 261227 gusta-update-ssot ARCH start
 - 261227 T558 done
-- 261227 gusta-create-task T558 (flkfix request: rights retry test under load, no SSOT change)
