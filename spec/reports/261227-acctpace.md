@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - task T562: completed · claude/sonnet@high → claude[default] (1ae7ed32eb7c)
+- task T563: completed · claude/sonnet@high → claude[default] (539e2d0b0e92)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -426,6 +427,7 @@ gusta-kind: report
 - 261227 decided HYPER-10: Codex 사용량을 언제 읽을까 → 선택: 지금 Claude의 명령 읽기와 같이 계정 화면을 열 때 읽고 로비의 기록에 남겨 기존 90% 전환이 쓴다. 대안: 하루 한 번 읽기·새로 고침 버튼·배정 직전 읽기 — ideation account-reset-pace의 열린 질문이라 이번 범위에 넣지 않았다.
 - 261227 decided T561: 읽은 적 없는 Codex 계정의 문구 → 선택: 조회 실패·미지원이면 지금과 같은 `tool-reports-none` 문장을 유지하고, 전에 읽은 수치가 있던 계정만 `no-report-yet`로 보인다. 대안: Codex를 항상 `no-report-yet`로 — 실패 때 화면 문구가 지금과 달라진다. 또 T561은 테스트 밖 touches가 6개(기준 5)지만 여섯째가 docs/design-notes.md 한 문단이라 요청대로 태스크 하나로 두었다(대안: 서버·웹 두 태스크).
 - 261227 decided T560: T560 원인은 제품 코드가 아니라 테스트 정리 순서였다. 수정은 테스트에만 했다: runningPlan이 실행 호스트 프로세스의 종료를 알리는 ended()를 돌려주고 rooms setup()이 폴더를 지우기 전에 기다린다. 대안(setup의 rmSync 재시도, 대기 연장)은 쓰는 쪽을 가리므로 쓰지 않았다
+- 261227 decided T563: T563: pace를 라우팅에 어떻게 넣나 → 선택: routeAgent가 pace 입력(routingPace 꼴)을 받고, 없으면 카탈로그 계정 행의 pace(buildCatalog가 limits에서 계산)를 쓴다. touches가 두 파일뿐이라 routingUsage 호출부 7곳은 고치지 않았고, 지금은 카탈로그를 만든 시점의 pace로 정렬된다. 대안: touches 밖 호출부를 이 태스크에서 고친다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -478,6 +480,7 @@ gusta-kind: report
 - time: 1m — gate 0m, CI 0m, host 1m
 - usage: Usage (complete, CLI adapter only): 0 sessions / 0/0 invocations; processed input unknown, output unknown, cache read unknown, cache creation unknown; cache read / processed input unknown; USD unknown. Models: unknown. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/1c186b1f-81c3-4dd9-a6ee-522ea3e24466/report.md>)
 - review T562 (unit 1): approved by codex
+- review T563 (unit 2): changes_requested by codex, 1 findings → T568
 
 ## next
 - loop stopped: scope-blocked
