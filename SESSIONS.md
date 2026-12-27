@@ -648,19 +648,6 @@ gusta-kind: sessions
 - 261227 decided T602: T602에서 정한 것 넷. (1) Live가 릴리스 읽기를 받으려면 touches 밖인 hyper/src/app/store.ts(읽기 생성)와 hyper/src/screens/Room.tsx(타입)를 고쳐야 했다 → 최소로 고쳤다 (alt: 후속 태스크로 분리 — 그러면 줄이 화면에 나오지 않는다). 외부 세션 테스트(external-mode.spec.tsx)의 허용 요청 목록에 릴리스 읽기를 더했다(HYPER-55가 허용). (2) 줄을 누르면 기록이 줄 아래 화면 전체를 대신하고, 다시 누르면 제품으로 돌아온다 (alt: 접힌 줄처럼 제품 위에 펼치기 — impl notes와 design/exhibit-focus에 따라 택하지 않음). (3) 첫 읽기가 실패하면 줄도 오류도 보이지 않고 30초마다 다시 읽는다 (alt: 오류 카드 표시 — Live는 먼저 제품이라 택하지 않음). 펼친 기록에서 다음 쪽이 실패하면 이유와 다시 시도 버튼을 보인다. (4) 날짜 YYMMDD는 언어에 맞춘 긴 날짜로 보이고(예: 2026년 1월 5일), 한국어는 대기 <n>, 배포된 버전: <이름>이다.
 - 261227 parked HYPER-55: T602 반영 뒤 소유자 확인: 휴대폰에서 라이브 맨 위 릴리스 줄이 제품 카드 위에 한 줄로 보이는지, 누르면 기록만 보이고 끝까지 내리면 더 불러오는지, 긴 버전 이름과 대기 수가 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T598 | relrec | gusta-session-start-relrec-28c0107e | c5a8a1664876 | 2026-12-27T15:44Z |
-| T605 | relrec | gusta-session-start-relrec-28c0107e | 212372160b1d | 2026-12-27T15:53Z |
-| T599 | relrec | gusta-session-start-relrec-28c0107e | c67d5ca178db | 2026-12-27T16:01Z |
-| T606 | relrec | gusta-session-start-relrec-28c0107e | 899e2bce990e | 2026-12-27T16:09Z |
-| T607 | relrec | gusta-session-start-relrec-28c0107e | 71f3fc37195b | 2026-12-27T16:12Z |
-| T600 | relrec | gusta-session-start-relrec-28c0107e | 2ab127d9bdca | 2026-12-27T16:22Z |
-| T608 | relrec | gusta-session-start-relrec-28c0107e | 47397fc5cbe2 | 2026-12-27T16:42Z |
-| T601 | relrec | gusta-session-start-relrec-28c0107e | c5710fd9f17d | 2026-12-27T16:51Z |
-| T602 | relrec | gusta-session-start-relrec-28c0107e | fa31bb8bb0c3 | 2026-12-27T16:56Z |
-
 ## log
 - 261227 T602 done
 - 261227 T601 done
