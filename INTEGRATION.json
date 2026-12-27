@@ -1318,7 +1318,7 @@
       "head": "e4d60901fb88db8fe2364bedf37696d7b9bf8a0b",
       "land": "main",
       "status": "paused",
-      "at": "2026-12-27T10:29:52.139Z",
+      "at": "2026-12-27T10:43:12.083Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged",
@@ -1377,7 +1377,7 @@
       "pid": 4030987
     },
     "phase": "failed",
-    "signal": "2026-12-27T10:36:29.546Z",
+    "signal": "2026-12-27T10:43:12.083Z",
     "cohort": [
       {
         "id": "35857fcdc49c115e548be0b0",
