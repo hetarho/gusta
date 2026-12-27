@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-sktopic
-> mode:autopilot | host:srv2304254 | from:2026-12-27T19:40:51.445Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-27T19:40:51.445Z | to:2026-12-27T20:24:11.522Z | push:develop
 
 ## done
 - task T611: completed · claude/sonnet@high → claude[default] (352d823b9a35)
@@ -534,6 +534,10 @@ gusta-kind: report
 - review T625 (unit 8): approved by codex
 - review T615 (unit 9): approved by codex, 1 findings
 - review T616 (unit 10): approved by codex
+- time: 43m — implementation 36m/10 (model 33m, task checks 3m), gate 0m, CI 0m, host 7m; slowest T612 10m; input 13.1M tokens, cache read 94%
+- task checks: 17 runs, 3m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-sktopic-bb91650c at 20c0706cea98fa1bba2891acf37bd8bece5e8c07
