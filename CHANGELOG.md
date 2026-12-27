@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.26.7
+
+Released: 2026-12-27.
+
+- The buttons of a coordinator's question in a Hyper conversation stay pressable when a line of the server follows the question. They still lock once the owner answered or the coordinator answered again, and a saved conversation that is opened again follows the same rule.
+- The accounts view of a Hyper server shows each Codex account's used share, the share that is left and the reset time. The usage is read through `account/rateLimits/read` of `codex app-server` and recorded where routing's switch rule reads it.
+- A rooms test that failed now and then in CI removes its folder only after the stopped run ended.
+- Known limits: the choice buttons were not looked at on a screen. No real Codex account was read: the reply follows the schema of codex-cli 0.180.0. With a line of the server after an open question, the hint to answer shows its plain text.
+- These changes passed the full test suite together and each task was reviewed by a second session.
+
 ## 0.26.6
 
 Released: 2026-12-27.
