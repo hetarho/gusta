@@ -667,6 +667,7 @@ gusta-kind: sessions
 - 261227 suggest T633: T639 뒤로 두 사용자 서버의 방 세션은 모든 프로젝트 기본값 파일을 스스로 읽지 않는다(프로젝트 사용자 홈의 LEARNED.json은 서버 저장소가 아니다). T633이 방 세션에 모든 프로젝트 기본값을 실으려면 서버가 GUSTA_GLOBAL_SETTINGS처럼 넘겨줘야 한다(src/hyper-launch.mjs는 T633 touches 밖).
 - 261227 decided T633: T633: 터미널·에디터 대화의 대화 id를 어디서 만드나 → 선택: 조정자가 대화 시작 때 UUID를 만들어 세션 id 옆(프로세스 메모리)에 두고 턴마다 GUSTA_CONVERSATION으로 넘기며 clear 때 새로 만든다. 대안: 도구의 세션 id 사용(첫 답 전에는 없어 첫 턴에 쓸 수 없다), 저장된 대화 id 사용(touches 밖). 한계: 프로세스를 다시 띄워 이어 간 대화는 새 id를 받는다. 또 기록 안내는 셸을 쓸 수 있는 조정자(bypass)에게만 싣는다.
 - 261227 decided T638 HYPER-9: T638 touches에 src/editor-chat.mjs, src/chat.mjs, src/tui-coordinator.mjs를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 네이티브 세션 보존을 후속 태스크로 떼고 T638의 첫 완료기준을 낮춤. 이유: 도구의 네이티브 세션 ID가 엔진 메모리에만 있어 재시작 뒤에는 같은 세션으로 이어 갈 수 없고, 이어 가는 턴을 대기 메시지보다 앞선 별도 턴으로 만드는 일도 엔진(deliver)만 할 수 있다. HYPER-9의 "same session"을 지키려면 세 파일이 필요하다.
+- 261227 decided T638: T638 touches에 src/embedded-chat.mjs도 더했다(엔진의 조정자를 만드는 곳). 선택·이유는 같은 날 T638 HYPER-9 줄과 같다. 대안: 후속 태스크.
 
 ## unlanded
 | id | tag | branch | commit | at |
