@@ -1243,10 +1243,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-kitcmt-c57e1c61",
-      "head": "553385dde77ca8b69dd5806cd64528f9b9a80b3b",
+      "head": "a6d74e880c89c2f28f837690c9e602c56f18a68e",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-27T06:49:47.731Z",
+      "status": "working",
+      "at": "2026-12-27T06:50:53.190Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
