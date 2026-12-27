@@ -2460,7 +2460,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (error instanceof HttpError) {
         const tool = lackedTool(error.data);
         failMessages(stream, entry, postRefusal(view, error));
-        if (tool && view.id && !state.external) set({ kitTools: { ...state.kitTools, [stream]: { tool } } });
+        // The card says what the project lacks, so the refusal does not come back when the card leaves.
+        if (tool && view.id && !state.external) {
+          set({ kitTools: { ...state.kitTools, [stream]: { tool } }, messageErrors: { ...state.messageErrors, [stream]: false } });
+        }
         return;
       }
       changeMessage(stream, id, 'unsure');
@@ -2823,6 +2826,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const change = readKitChange(await transport.post(kitPath(view.id), { tool }));
       if (!mine()) return;
       if (change?.state !== 'done') return tell({ refusal: change?.error || true });
+      // Installed in the folder but not on the land branch: the message stays until the owner has seen why.
+      if (change.land === 'refused') {
+        return tell({ refusal: [t(state.lang, 'kitNotLanded'), change.landDetail].filter(Boolean).join('\n') });
+      }
       set({ kitTools: without(state.kitTools, key) });
       void models.load(key);
       await send(view);

@@ -293,6 +293,39 @@ it('says why the install for the tool failed, keeps the message and takes anothe
   expect(sends()).toHaveLength(2);
 });
 
+it('keeps the message and says why when the install did not reach the land branch', async () => {
+  const landDetail = 'The land branch develop has changes that are not committed: AGENTS.md.';
+  await refusedMessage('Build the page', {}, async () => ({ ...installed, land: 'refused', landDetail }));
+  await press(cardButtons()[0]);
+  expect(card()!.querySelector('[role="alert"]')!.textContent).toBe(`The land branch was not reached.\n${landDetail}`);
+  expect(draft()!.value).toBe('Build the page');
+  expect(sends()).toHaveLength(1);
+  expect(cardButtons().map((button) => button.textContent)).toEqual([INSTALL]);
+});
+
+const sendAlerts = () => [...app!.host.querySelectorAll('[role="alert"]')]
+  .filter((element) => !card()?.contains(element)).map((element) => element.textContent);
+
+it('does not bring the tool refusal back when the card leaves', async () => {
+  await refusedMessage();
+  expect(sendAlerts()).toEqual([]);
+  await app!.type('#draft', '');
+  await press(cardButtons()[0]);
+  expect(card()).toBeNull();
+  expect(sendAlerts()).toEqual([]);
+});
+
+it('shows another send error beside the card', async () => {
+  await refusedMessage();
+  app!.post.mockImplementation(async (path, body) => {
+    if ((body as { type?: string } | null)?.type === 'send') throw new HttpError(409, { error: 'Busy' });
+    return path === KIT ? installed : {};
+  });
+  await press(sendButton());
+  expect(card()).not.toBeNull();
+  expect(sendAlerts()).toEqual(['Busy']);
+});
+
 it('dims the install for the tool with the reason while the room works', async () => {
   await refusedMessage();
   await rooms(current, 'working');
