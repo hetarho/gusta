@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { emptyConversation, firstUnread, reduceConversation, type ChatFrame } from './reduce';
+import { emptyConversation, firstUnread, questionOpen, reduceConversation, type ChatFrame, type Message } from './reduce';
 
 it('preserves display-only messages when saved history arrives before the final answer', () => {
   const messages = [{ who: 'user', text: 'Request' }, { who: 'assistant', text: 'Result' }];
@@ -283,4 +283,21 @@ it('keeps each answer of a turn by itself with its time, while the turn works an
   // Read again, the saved turn has the same answers with their times.
   const reloaded = reduceConversation(emptyConversation, { type: 'history', messages: alone.messages });
   expect(reloaded.messages.map(({ text, at }) => [text, at])).toEqual([['Request', undefined], ['Started.', first], ['It is done.', second]]);
+});
+
+it('keeps a question open after lines of the server, and closes it at a message of the owner or an answer (ARCH-23)', () => {
+  const asked = reduceConversation(emptyConversation, { type: 'answer', text: 'Which one?', choices: ['Yes', 'No'] });
+  const told = reduceConversation(reduceConversation(asked, { type: 'notice', text: 'A run ended' }), { type: 'notice', text: 'Refused' });
+  // The cause of the lock: a notice becomes a message after the question. It is marked as a line of the server.
+  expect(told.messages.slice(1)).toEqual([
+    { who: 'assistant', text: 'A run ended', server: true }, { who: 'assistant', text: 'Refused', server: true },
+  ]);
+  expect([questionOpen(asked.messages, 0), questionOpen(told.messages, 0)]).toEqual([true, true]);
+  const owner: Message = { who: 'user', text: 'Yes' }, answer: Message = { who: 'assistant', text: 'Done.' };
+  for (const later of [owner, answer]) {
+    expect(questionOpen([...told.messages, later], 0)).toBe(false);
+    expect(questionOpen([asked.messages[0], later, ...told.messages.slice(1)], 0)).toBe(false);
+  }
+  const started = reduceConversation(told, { type: 'start', text: 'Yes' });
+  expect(questionOpen(started.messages, 0)).toBe(false);
 });

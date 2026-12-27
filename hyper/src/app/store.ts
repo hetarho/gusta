@@ -38,7 +38,7 @@ import {
   applyRightsChange, readRights, readRightsMark, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
 } from '../api/rights';
 import {
-  emptyConversation, reduceConversation, type ChatFrame, type Conversation, type InputFrame, type SettingSuggestion,
+  emptyConversation, questionOpen, reduceConversation, type ChatFrame, type Conversation, type InputFrame, type SettingSuggestion,
 } from '../chat/reduce';
 import {
   DEFAULT_IMAGE_LIMIT, prepareImage, type Attachment, type ImageIssue, type ImagePreparer,
@@ -2503,7 +2503,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   async function choose(view: View, text: string) {
     const conversation = state.conversations[view.stream];
-    if (!conversation?.messages.at(-1)?.choices?.includes(text) || conversation.waiting?.length
+    const asked = conversation?.messages.findLastIndex(({ choices }) => choices) ?? -1;
+    if (!conversation?.messages[asked]?.choices?.includes(text) || !questionOpen(conversation.messages, asked) || conversation.waiting?.length
       || state.outbox[view.stream]?.length || isWorking(conversation, roomOf(view.stream))) return false;
     return enqueue(view, { text, photos: [], origin: 'option' });
   }

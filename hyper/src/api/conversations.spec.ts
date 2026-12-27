@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
 import { conversationOfPage, readConversationPage, turnMessages } from './conversations';
-import { emptyConversation, reduceConversation } from '../chat/reduce';
+import { emptyConversation, questionOpen, reduceConversation } from '../chat/reduce';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const read = (turns: unknown[], standing: unknown[] = []) => {
@@ -107,6 +107,13 @@ it('shows the lines the server told where they were told, the last ones after th
   })!;
   expect(conversationOfPage(page.turns, page).messages.map(({ text }) => text))
     .toEqual(['First', 'One', 'First end', 'Second', 'Go on?', 'Second end', 'Third end']);
+  // Opened again, a question followed only by lines of the server still takes a press (ARCH-23).
+  const { messages } = conversationOfPage(page.turns, page);
+  expect(messages.filter(({ server }) => server).map(({ text }) => text)).toEqual(['First end', 'Second end', 'Third end']);
+  expect(messages[4].choices).toEqual(['Yes', 'No']);
+  expect(questionOpen(messages, 4)).toBe(true);
+  const answered = conversationOfPage([...page.turns, { id: 'c', request: 'Yes', provider: 'claude', answer: 'Fine.', told: ['Second end'] }], { standing: [], frames: [] });
+  expect(questionOpen(answered.messages, 4)).toBe(false);
 });
 
 it('shows a line told while a turn worked between its messages and the text after them, as while it worked', () => {

@@ -1203,9 +1203,60 @@ it('builds the same answered and open options from the history and the replayed 
     await app.frame({ type: 'start', text: 'Ask me' });
     await app.frame(question);
     expect(shownOptions(app.host)).toEqual([['on', 'Keep the draft'], ['on', 'Start over']]);
-    // Any later message closes the question, the coordinator's own notice too.
+    // A line of the server closes no question (ARCH-23).
     await app.frame({ type: 'notice', text: 'A run ended' });
-    expect(shownOptions(app.host)).toEqual([['off', 'Keep the draft'], ['off', 'Start over']]);
+    expect(shownOptions(app.host)).toEqual([['on', 'Keep the draft'], ['on', 'Start over']]);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('takes a press after a line of the server, once, and none after a message of the owner or a newer answer', async () => {
+  const answers: Record<string, unknown> = {};
+  const app = await mount({ answers });
+  const roomTurns = async (state: RoomState) => {
+    answers['/api/rooms'] = [{ ...project, state, status: '' }];
+    await app.emit({ stream: 'hyper', kind: 'rooms', data: null });
+  };
+  const note: ChatFrame = { type: 'notice', text: 'A run ended' };
+  const off = [['off', 'Keep the draft'], ['off', 'Start over']];
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame(question);
+    await app.frame(note);
+    expect(shownOptions(app.host)).toEqual([['on', 'Keep the draft'], ['on', 'Start over']]);
+    // While a turn works they stay locked, with the line of the server too.
+    await roomTurns('working');
+    expect(shownOptions(app.host)).toEqual(off);
+    expect(await app.store.choose(roomView, 'Start over')).toBe(false);
+    await roomTurns('idle');
+    await app.click('Start over');
+    expect(app.frames()).toEqual([{ type: 'send', text: 'Start over' }]);
+    // Still to be sent or sent: no second press.
+    expect(await app.store.choose(roomView, 'Keep the draft')).toBe(false);
+    await app.frame({ type: 'start', text: 'Start over' });
+    await app.frame(note);
+    expect(shownOptions(app.host)).toEqual([['off', 'Keep the draft'], ['off', 'Start over(chosen)']]);
+    expect(app.frames()).toEqual([{ type: 'send', text: 'Start over' }]);
+
+    // A newer answer of the coordinator closes it, with a line of the server in between or after it.
+    await app.frame({ type: 'history', messages: [] });
+    await app.frame(question);
+    await app.frame(note);
+    await app.frame({ type: 'answer', text: 'Never mind.' });
+    await app.frame(note);
+    expect(shownOptions(app.host)).toEqual(off);
+    expect(await app.store.choose(roomView, 'Start over')).toBe(false);
+
+    // A waiting message locks them as before.
+    await app.frame({ type: 'history', messages: [] });
+    await app.frame(question);
+    await app.frame(note);
+    await app.frame({ type: 'waiting', id: 'w1', text: 'Start over' });
+    expect(shownOptions(app.host)).toEqual([['off', 'Keep the draft'], ['off', 'Start over(chosen)']]);
+    expect(await app.store.choose(roomView, 'Keep the draft')).toBe(false);
+    expect(app.frames()).toEqual([{ type: 'send', text: 'Start over' }]);
   } finally {
     await app.unmount();
   }
