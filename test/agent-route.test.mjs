@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { routeAgent, routeNamed, routeRecord, routeLabel, runLabel, DEFAULT_SCORE } from '../src/agent-route.mjs'
-import { modelsFromSettings, resolvePolicy } from '../src/agent-policy.mjs'
+import { EFFORT_ROLES, effortsFromSettings, modelsFromSettings, resolvePolicy } from '../src/agent-policy.mjs'
 import { limitStore } from '../src/provider-limits.mjs'
 
 // Two signed-in tools: Claude's aliases at low..max, a Codex catalog of four families at low..xhigh.
@@ -446,4 +446,86 @@ test('혼합 설정: 자체 설정 세션이 빈손으로 끝나면 다른 도�
 test('도구를 고정한 자체 설정 실행은 카탈로그를 읽지 않는다', async () => {
   const route = (explicit) => routeNamed({ policy: policy(BOTH), models: chosen('-'), explicit }, () => assert.fail('no catalog read'))
   assert.deepEqual([label(await route({ tool: 'claude' })), label(await route({ tool: 'claude', model: 'opus' }))], ['claude', 'claude/opus'])
+})
+
+const set = (value) => effortsFromSettings([{ key: 'agents-efforts', value }])
+const pair = ({ tool, model }) => `${tool}/${model ?? '-'}`
+test('agents-efforts: 정한 역할의 경로는 모두 그 에포트로 돌고 도구·모델과 그 순서는 설정 없을 때와 같다', () => {
+  const inputs = [{}, { recommended: 'codex/sol@high' }, { recommended: 'claude/sonnet@low', recovery: true }, { difficulty: 'simple' }, { models: { claude: 'opus' } },
+    { models: chosen('claude:difficulty') }, { usage: { claude: 95 } }]
+  for (const read of [catalog(BOTH), null]) for (const role of EFFORT_ROLES) for (const input of inputs) {
+    const base = { role, policy: policy(BOTH), catalog: read, ...input }
+    const plain = routeAgent(base), routed = routeAgent({ ...base, efforts: set(`${role}:low`) }), note = `${role} ${JSON.stringify(input)} ${read ? 'catalog' : 'none'}`
+    // The default, and a setting for another role, change nothing.
+    assert.deepEqual(routeAgent({ ...base, efforts: set('-') }), plain, note)
+    assert.deepEqual(routeAgent({ ...base, efforts: set(EFFORT_ROLES.filter((other) => other !== role).map((other) => `${other}:max`).join(',')) }), plain, note)
+    assert.deepEqual([pair(routed.chosen), routed.warning], [pair(plain.chosen), plain.warning], note)
+    assert.ok(routed.candidates.every((option) => option.effort === 'low'), note)
+    // The chain is the plain one, with the routes that now run the same combination folded.
+    assert.deepEqual(routed.candidates.map(pair), plain.candidates.map(pair).filter((item, index, all) => all.indexOf(item) === index), note)
+  }
+  // In place of the effort of the run: and of the difficulty.
+  const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), ...input })
+  assert.deepEqual(['claude/opus@high', 'codex/sol@high'].map((recommended) => label(route({ recommended, efforts: set('worker:medium') }))), ['claude/opus@medium', 'codex/sol@medium'])
+  assert.deepEqual([label(route({ role: 'scout', models: chosen('claude:difficulty') })), label(route({ role: 'scout', models: chosen('claude:difficulty'), efforts: set('scout:max') }))], ['claude/sonnet@medium', 'claude/sonnet@max'])
+  assert.equal(label(route({ recommended: 'codex/sol@high', models: { codex: 'terra' }, efforts: set('worker:low') })), 'codex/terra@low')
+  // A route that follows one with nothing to show is compared at the effort both run.
+  assert.deepEqual(['high', 'low'].map((effort) => label(route({ recommended: 'claude/opus@high', efforts: set(`worker:${effort}`), avoid: [{ tool: 'claude', model: 'opus', effort }] }))), ['codex/sol@high', 'codex/sol@low'])
+  // A limit is read against the combination that runs.
+  assert.equal(route({ recommended: 'claude/opus@high', efforts: set('worker:low'), blocked: [{ tool: 'claude', model: 'opus', effort: 'low', reason: 'usage-limit' }] }).candidates.some((option) => pair(option) === 'claude/opus'), false)
+})
+
+test('agents-efforts: 명시한 에포트가 이기고 probe는 받지 않는다', () => {
+  const efforts = set(EFFORT_ROLES.map((role) => `${role}:low`).join(','))
+  for (const read of [catalog(BOTH), null]) for (const role of EFFORT_ROLES) for (const models of [{}, chosen('-'), { claude: 'opus' }]) {
+    const base = { role, policy: policy(BOTH), catalog: read, models, explicit: { tool: 'claude', effort: 'max' }, recommended: 'claude/opus@high' }
+    assert.deepEqual(routeAgent({ ...base, efforts }), routeAgent(base), role)
+    assert.equal(routeAgent({ ...base, efforts }).chosen.effort, 'max')
+  }
+  for (const read of [catalog(BOTH), null]) for (const input of [{}, { explicit: { tool: 'codex' } }, { models: chosen('-') }]) {
+    const base = { role: 'probe', policy: policy(BOTH), catalog: read, ...input }
+    assert.deepEqual(routeAgent({ ...base, efforts: { ...efforts, probe: 'low' } }), routeAgent(base))
+  }
+})
+
+test('agents-efforts: 모델이 받지 않는 에포트는 그 아래 가장 높은 것, 없으면 가장 낮은 것으로 맞추고 카탈로그가 없으면 그대로 준다', () => {
+  const tools = ['agy', 'codex'], probes = { agy: { ...AGY, models: [{ model: 'gemini-neon', efforts: ['medium', 'xhigh'], context: null }, { model: 'gemini-plain', efforts: [], context: null }] } }
+  const route = (effort, input = {}) => routeAgent({ role: 'scout', policy: policy(tools), catalog: catalog(tools, probes), models: { agy: 'gemini-neon' }, efforts: set(`scout:${effort}`), ...input })
+  assert.deepEqual(['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map((effort) => label(route(effort))), ['agy/gemini-neon@medium', 'agy/gemini-neon@medium', 'agy/gemini-neon@medium', 'agy/gemini-neon@xhigh', 'agy/gemini-neon@xhigh', 'agy/gemini-neon@xhigh'])
+  assert.equal(label(routeAgent({ role: 'reviewer', policy: policy(BOTH), catalog: catalog(BOTH), recommended: 'codex/sol@high', efforts: set('reviewer:ultra') })), 'codex/sol@xhigh')
+  // A model that takes no effort runs without one, and nothing warns.
+  const plain = route('high', { models: { agy: 'gemini-plain' } })
+  assert.deepEqual([label(plain), plain.warning], ['agy/gemini-plain', undefined])
+  // Without a catalog, and on a tool whose models cannot be read, the effort is given as set.
+  assert.equal(label(route('ultra', { catalog: null, explicit: { tool: 'agy' } })), 'agy/gemini-neon@ultra')
+  assert.equal(label(routeAgent({ recommended: 'claude/sonnet@high', efforts: set('worker:ultra') })), 'claude/sonnet@ultra')
+  const unread = catalog(BOTH, { claude: { ...CLAUDE, models: [], error: 'help-unparsed' } })
+  for (const models of [chosen('-'), chosen('claude:difficulty')]) assert.equal(label(routeAgent({ role: 'scout', policy: policy(['claude']), catalog: unread, models, efforts: set('scout:ultra') })), 'claude@ultra')
+})
+
+test('agents-efforts: 도구 자체 설정에서는 모델 없이 에포트만 주고, 받는 모델이 없으면 에포트를 빼고 설정 이름으로 경고한다', () => {
+  for (const role of EFFORT_ROLES) for (const read of [catalog(BOTH), null]) {
+    const route = (effort, input = {}) => routeAgent({ role, policy: policy(BOTH), catalog: read, models: chosen('-'), efforts: set(`${role}:${effort}`), ...input })
+    const got = route('max', { recommended: 'claude/opus@high', difficulty: role === 'scout' ? 'hard' : null })
+    assert.deepEqual([got.chosen, got.warning], [{ tool: 'claude', model: null, effort: 'max' }, undefined], role)
+    // Claude lists no model at ultra: no effort and a warning, and the next tool is read on its own.
+    const none = route('ultra')
+    if (read) assert.match(none.warning, new RegExp(`agents-efforts.*${role}:ultra.*claude`))
+    assert.deepEqual([none.chosen, Boolean(none.warning)], [{ tool: 'claude', model: null, effort: read ? null : 'ultra' }, Boolean(read)], role)
+    const codex = route('max', { explicit: { tool: 'codex' } })
+    assert.deepEqual([codex.chosen, Boolean(codex.warning)], [{ tool: 'codex', model: null, effort: read ? null : 'max' }, Boolean(read)], role)
+    // A pinned model is fitted as any model.
+    assert.equal(label(route('max', { explicit: { tool: 'codex', model: 'sol' } })), read ? 'codex/sol@xhigh' : 'codex/sol@max')
+  }
+  // A coordinator without the mode runs its tool's own setting too, and both warnings are kept.
+  assert.equal(label(routeAgent({ role: 'coordinator', policy: policy(BOTH), catalog: catalog(BOTH), efforts: set('coordinator:medium') })), 'claude@medium')
+  const both = routeAgent({ role: 'scout', policy: policy(BOTH), catalog: catalog(BOTH), models: { ...chosen('codex:retired') }, efforts: set('scout:ultra') })
+  assert.match(both.warning, /agents-models.*codex:retired.*agents-efforts.*scout:ultra/)
+  assert.equal(routeRecord(both).warning, both.warning)
+  // routeNamed hands the setting on.
+  return Promise.all([null, 'claude/opus@high'].map(async (recommended) => {
+    const named = await routeNamed({ role: 'worker', explicit: { tool: 'claude' }, recommended, models: { claude: 'difficulty' }, efforts: set('worker:low') }, async () => catalog(BOTH))
+    assert.equal(named.chosen.effort, 'low')
+    assert.equal(pair(named.chosen), 'claude/opus')
+  }))
 })

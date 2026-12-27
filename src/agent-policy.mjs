@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { AGENT_TOOLS } from './providers.mjs'
-import { parseRun } from './spec-format.mjs'
+import { EFFORTS, parseRun } from './spec-format.mjs'
 
 // SETTINGS `agents` is the owner's policy text. `agents-route` is the interpretation the session
 // that saved the text wrote, so routing never needs a model call. Pure: callers pass the values in.
@@ -78,6 +78,25 @@ export function parseModels(value) {
 }
 // Read by the callers that start delegated sessions, apart from the policy that every route takes.
 export const modelsFromSettings = (entries) => ({ ...parseModels(entries.find((entry) => entry.key === 'agents-models')?.value), [OWN_SETTING]: true })
+
+// The roles whose sessions take an effort from SETTINGS `agents-efforts`. worker = a loop unit or a work
+// worker, variant = a comparison's scaffold and its variants, coordinator = the session of a conversation.
+export const EFFORT_ROLES = Object.freeze(['worker', 'reviewer', 'scout', 'variant', 'coordinator'])
+// SETTINGS `agents-efforts`: `reviewer:high,coordinator:medium` = the effort of each named role's sessions.
+// `-` = no role set ({}). null = not a value the setting takes.
+export function parseEfforts(value) {
+  if (value === '-') return {}
+  if (typeof value !== 'string') return null
+  const efforts = {}
+  for (const item of value.split(',')) {
+    const [role, effort, extra] = item.split(':')
+    if (extra !== undefined || !EFFORT_ROLES.includes(role) || Object.hasOwn(efforts, role) || !EFFORTS.includes(effort)) return null
+    efforts[role] = effort
+  }
+  return efforts
+}
+// Read by every caller that starts a session of one of the roles. A value that is not valid sets no role.
+export const effortsFromSettings = (entries) => ({ ...parseEfforts(entries.find((entry) => entry.key === 'agents-efforts')?.value) })
 
 // entries: readSettings().settings. A route saved in another place interprets another text.
 export function policyFromSettings(entries) {

@@ -3,8 +3,8 @@ import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { SETTINGS, parseSettings, effectiveSettings, applySettings, carrySessionSettings, carrySettings, handOverSettings, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList } from '../src/settings.mjs'
-import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, OWN_SETTING, modelsFromSettings, parseModels } from '../src/agent-policy.mjs'
+import { SETTINGS, parseSettings, effectiveSettings, applySettings, carrySessionSettings, carrySettings, RUN_KEYS, handOverSettings, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList } from '../src/settings.mjs'
+import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, OWN_SETTING, EFFORT_ROLES, effortsFromSettings, modelsFromSettings, parseEfforts, parseModels } from '../src/agent-policy.mjs'
 import { MIGRATIONS, migrateSpec, formatDrift, changesSince, packageVersions } from '../src/migrate.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
@@ -12,7 +12,7 @@ import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 
 test('설정: 파일·키가 없으면 기본값, 잘못된 값은 오류로 남고 읽는 쪽은 추측하지 않는다', async (t) => {
   assert.deepEqual(effectiveSettings(null).settings.map(({ key, value, source }) => [key, value, source]),
-    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['integration', 'auto', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'performance', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['agents-models', '-', 'default'], ['orchestrator', 'off', 'default'], ['hyper-bind', '127.0.0.1', 'default'], ['hyper-port', '4600', 'default'], ['hyper-hosts', '-', 'default'], ['hyper-preview-port', '4601', 'default'], ['hyper-external-host', '-', 'default'], ['hyper-external-port', '4603', 'default'], ['hyper-dev-port', '4602', 'default'], ['hyper-preview-base', '-', 'default'], ['hyper-tools-update', 'on', 'default']])
+    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['integration', 'auto', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'performance', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['agents-models', '-', 'default'], ['agents-efforts', '-', 'default'], ['orchestrator', 'off', 'default'], ['hyper-bind', '127.0.0.1', 'default'], ['hyper-port', '4600', 'default'], ['hyper-hosts', '-', 'default'], ['hyper-preview-port', '4601', 'default'], ['hyper-external-host', '-', 'default'], ['hyper-external-port', '4603', 'default'], ['hyper-dev-port', '4602', 'default'], ['hyper-preview-base', '-', 'default'], ['hyper-tools-update', 'on', 'default']])
   // 조정 브랜치: 이름만 받고(끄는 값·미정 없음) gusta-init이 묻지 않는다.
   assert.deepEqual([SETTINGS.coord.required, SETTINGS['coord-push'].required, SETTINGS.coord.values, SETTINGS['coord-push'].values], [undefined, undefined, '<branch>', 'true|false'])
   assert.deepEqual(parseSettings('# SETTINGS\n- coord: team/sessions\n- coord-push: false\n'), { values: { coord: 'team/sessions', 'coord-push': false }, errors: [], unknown: [] })
@@ -53,6 +53,17 @@ test('agents: 기본 정책이 있어 미정이 되지 않고, 한 줄 정책이
   const result = await vibeSettings({ targetRoot: root, set: ['agents=codex,claude'] })
   assert.deepEqual([result.changed, result.unset.includes('agents')], [['agents'], false])
   assert.match(await readFile(path.join(root, 'spec/SETTINGS.md'), 'utf8'), /^- agents: codex,claude {2}# /m)
+})
+
+test('agents-efforts: 역할마다 에포트 하나만 받고 모르는 역할·에포트, 중복, 빈 항목은 거절한다', () => {
+  const read = (value) => parseSettings(`# SETTINGS\n- agents-efforts: ${value}\n`)
+  for (const value of ['-', 'reviewer:high,coordinator:medium', 'worker:ultra', 'scout:low,variant:xhigh,worker:max']) assert.deepEqual(read(value), { values: { 'agents-efforts': value }, errors: [], unknown: [] })
+  for (const value of ['?', '', 'high', 'reviewer', 'reviewer:', ':high', 'probe:high', 'yammy:high', 'reviewer:fast', 'reviewer:high,reviewer:low', 'reviewer:high,', ',reviewer:high', 'reviewer:high,,scout:low', 'reviewer:high, scout:low', 'reviewer:high:low', '-,reviewer:high']) assert.match(read(value).errors[0] ?? '', /^agents-efforts: /, value)
+  assert.deepEqual(EFFORT_ROLES, ['worker', 'reviewer', 'scout', 'variant', 'coordinator'])
+  assert.deepEqual([parseEfforts('-'), parseEfforts('reviewer:high,coordinator:medium'), parseEfforts('worker:high,worker:high'), parseEfforts(undefined)], [{}, { reviewer: 'high', coordinator: 'medium' }, null, null])
+  assert.deepEqual([effortsFromSettings(effectiveSettings(null).settings), effortsFromSettings(effectiveSettings('# SETTINGS\n- agents-efforts: scout:low\n').settings), effortsFromSettings([{ key: 'agents-efforts', value: 'bad' }])], [{}, { scout: 'low' }, {}])
+  assert.equal(effectiveSettings(null).settings.find((entry) => entry.key === 'agents-efforts').value, '-')
+  assert.ok(RUN_KEYS.includes('agents-efforts'))
 })
 
 test('agents-models: 도구마다 모델 하나나 difficulty만 받고 그 밖의 모양은 거절한다', () => {
