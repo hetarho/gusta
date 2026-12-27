@@ -665,23 +665,13 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T611 | sktopic | gusta-session-start-sktopic-bb91650c | b0e674c89fd9 | 2026-12-27T19:44Z |
-| T617 | effortal | gusta-session-start-effortal-243aa127 | 7a9061ef44eb | 2026-12-27T19:48Z |
-| T618 | effortal | gusta-session-start-effortal-243aa127 | eca6a36ee788 | 2026-12-27T19:51Z |
-| T612 | sktopic | gusta-session-start-sktopic-bb91650c | 29761d800ab0 | 2026-12-27T19:54Z |
-| T621 | sktopic | gusta-session-start-sktopic-bb91650c | 354dd9cb7d49 | 2026-12-27T20:00Z |
-| T619 | effortal | gusta-session-start-effortal-243aa127 | 3ebefd8b4023 | 2026-12-27T20:01Z |
 | T613 | sktopic | gusta-session-start-sktopic-bb91650c | 7b4182825f5b | 2026-12-27T20:04Z |
-| T622 | effortal | gusta-session-start-effortal-243aa127 | 7f2895073aff | 2026-12-27T20:07Z |
 | T623 | sktopic | gusta-session-start-sktopic-bb91650c | eb4fb02321f5 | 2026-12-27T20:07Z |
 | T624 | sktopic | gusta-session-start-sktopic-bb91650c | 0204a45b68b8 | 2026-12-27T20:10Z |
 | T614 | sktopic | gusta-session-start-sktopic-bb91650c | db14a65ff48d | 2026-12-27T20:14Z |
 | T625 | sktopic | gusta-session-start-sktopic-bb91650c | 65c3e0e44697 | 2026-12-27T20:17Z |
-| T620 | effortal | gusta-session-start-effortal-243aa127 | 054918d6a77e | 2026-12-27T20:19Z |
 | T615 | sktopic | gusta-session-start-sktopic-bb91650c | 54fde77a9afe | 2026-12-27T20:21Z |
 | T616 | sktopic | gusta-session-start-sktopic-bb91650c | 86eb65597170 | 2026-12-27T20:23Z |
-| T626 | effortal | gusta-session-start-effortal-243aa127 | d9d4c96347ff | 2026-12-27T20:25Z |
-| T627 | effortal | gusta-session-start-effortal-243aa127 | e6502d195cd8 | 2026-12-27T20:28Z |
 
 ## log
 - 261227 T627 done
