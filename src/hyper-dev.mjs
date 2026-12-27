@@ -22,7 +22,7 @@ const LIVE_ROUTES = Object.keys(CONTRACT.routes).filter(name => /^\/api\/rooms\/
 export const DEV_ROUTES = {
   session: 'own', ownerScreens: 'own', additions: 'own',
   events: 'prod', theme: 'prod', rooms: 'prod', report: 'prod', notices: 'prod', projects: 'prod',
-  previews: 'prod', accounts: 'prod', signInState: 'prod', rights: 'prod', roomProgress: 'prod', roomExhibits: 'prod', roomSettings: 'prod', settings: 'prod', roomInbox: 'prod', roomKit: 'prod',
+  previews: 'prod', accounts: 'prod', signInState: 'prod', rights: 'prod', roomProgress: 'prod', roomExhibits: 'prod', roomReleases: 'prod', roomSettings: 'prod', settings: 'prod', roomInbox: 'prod', roomKit: 'prod',
   domain: 'prod', version: 'prod', tools: 'prod', memory: 'prod', lobbyModel: 'prod', roomModel: 'prod',
   lobbyConversations: 'prod', lobbyConversation: 'prod', roomConversations: 'prod', roomConversation: 'prod',
   lobbyWaiting: 'prod', roomWaiting: 'prod',
@@ -43,6 +43,7 @@ export const DEV_SERVICES = {
   rights: 'prod owns rights requests and decisions',
   progress: 'prod reads the projects',
   exhibits: 'prod reads the projects',
+  releases: 'prod reads the projects and holds the published commit',
   settings: 'prod owns the settings files',
   inbox: 'prod settles the entries',
   kit: 'prod installs and updates the GUSTA of a project',

@@ -79,6 +79,7 @@
     "signInCancel": { "method": "DELETE", "path": "/api/sign-ins/:id" },
     "roomProgress": { "method": "GET", "path": "/api/rooms/:id/progress" },
     "roomExhibits": { "method": "GET", "path": "/api/rooms/:id/exhibits" },
+    "roomReleases": { "method": "GET", "path": "/api/rooms/:id/releases" },
     "roomSettings": { "method": "GET", "path": "/api/rooms/:id/settings" },
     "saveRoomSetting": { "method": "POST", "path": "/api/rooms/:id/settings" },
     "settings": { "method": "GET", "path": "/api/settings" },

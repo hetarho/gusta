@@ -12,7 +12,7 @@ const YES = { action: true, marks: true }, ACTS = { action: true, marks: false }
 const ALLOWED = {
   events: QUIET, rooms: QUIET, roomFrame: QUIET, newRoomConversation: YES,
   roomConversations: QUIET, roomConversation: QUIET, lobbyConversations: QUIET, lobbyConversation: QUIET,
-  roomProgress: QUIET, roomExhibits: QUIET, roomReports: QUIET,
+  roomProgress: QUIET, roomExhibits: QUIET, roomReleases: QUIET, roomReports: QUIET,
   report: ACTS, notices: QUIET, previews: QUIET, rights: QUIET, theme: QUIET, liveRequests: QUIET,
 }
 const REFUSED = [

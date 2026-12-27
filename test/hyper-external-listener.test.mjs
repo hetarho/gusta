@@ -33,9 +33,9 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
   const env = { XDG_STATE_HOME: dir }
   const time = { now: Date.now() }, calls = [], logs = [], made = []
   const note = (name, answer) => (...args) => { calls.push([name, ...args]); return answer?.(...args) }
-  const { rooms: list, roomFrame, newRoomConversation, report, notices, previews, rights, lobbyConversations, lobbyConversation, roomConversations, roomConversation, roomProgress, roomExhibits, roomReports } = CONTRACT.routes
+  const { rooms: list, roomFrame, newRoomConversation, report, notices, previews, rights, lobbyConversations, lobbyConversation, roomConversations, roomConversation, roomProgress, roomExhibits, roomReleases, roomReports } = CONTRACT.routes
   // Every route of the contract that no stub names answers a secret, so one that is mounted by mistake shows.
-  const named = new Set([list, roomFrame, newRoomConversation, report, notices, previews, rights, roomProgress, roomExhibits, roomReports,
+  const named = new Set([list, roomFrame, newRoomConversation, report, notices, previews, rights, roomProgress, roomExhibits, roomReleases, roomReports,
     ...(saved ? [lobbyConversations, lobbyConversation, roomConversations, roomConversation] : [])])
   const store = async place => saved[place] && {
     list: async () => ({ conversations: saved[place].map(id => ({ id, title: `title ${id}`, at: '2026-01-01T00:00:00.000Z', provider: SECRET })), next: null }),
@@ -61,6 +61,11 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
         { ...roomExhibits, handler: () => ({
           sketch: { waiting: [{ slug: 's', title: 'S', day: '2026-01-01', secret: SECRET, options: [{ name: 'a', address: 'https://s.example/a.html', approach: 'plain', secret: SECRET }] }], past: [] },
           showcase: { waiting: [], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false, secret: SECRET }] }, secret: SECRET,
+        }) },
+        { ...roomReleases, handler: ({ query }) => ({
+          record: true, newest: { name: '1.1.0', date: '260102', commit: SECRET }, published: { name: '1.0.0', date: '260101', branch: SECRET }, secret: SECRET,
+          waiting: [{ task: 'T002', text: 'waits', commit: SECRET }], next: query.get('before'),
+          releases: [{ name: '1.1.0', date: '260102', commit: SECRET, entries: [{ task: null, text: 'held', secret: SECRET }] }],
         }) },
         { ...roomReports, handler: ({ query }) => ({ reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result', secret: SECRET }], next: query.get('before'), secret: SECRET }) },
       ],
@@ -268,7 +273,7 @@ test('an active session reaches the allowed routes of its rooms only, with reduc
   assert.deepEqual((await get('/api/rooms/a/rights')).json(), { requests: [{ id: 'r', project: 'a', kind: 'other', reason: 'why', state: 'waiting' }] })
   assert.deepEqual((await get('/api/rooms/a/reports/x%20y.md')).json(), { name: 'x y.md', text: 'report' })
 
-  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'report', 'notices', 'previews', 'rights', 'roomConversations', 'roomConversation', 'roomProgress', 'roomExhibits', 'roomReports', 'theme', 'liveRequests'])
+  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'report', 'notices', 'previews', 'rights', 'roomConversations', 'roomConversation', 'roomProgress', 'roomExhibits', 'roomReleases', 'roomReports', 'theme', 'liveRequests'])
   for (const [name, { method, path: target }] of Object.entries(CONTRACT.routes)) {
     const inside = target.replace(/:\w+/g, 'a')
     if (!allowed.has(name)) assert.equal((await call(method, inside, { headers })).status, 404, name)
@@ -309,7 +314,12 @@ test('progress and report pages are scoped to the rooms of the session and carry
   }])
   // Without a connected preview base nothing is framed outside, not the private-network previews either.
   assert.match(exhibits.headers['content-security-policy'], /frame-src 'none'; frame-ancestors 'none'/)
-  for (const target of ['/api/rooms/b/progress', '/api/rooms/b/exhibits', '/api/rooms/b/reports']) {
+  const releases = await get('/api/rooms/a/releases?before=1.2.0')
+  assert.deepEqual([releases.status, releases.json()], [200, {
+    record: true, next: '1.2.0', newest: { name: '1.1.0', date: '260102' }, published: { name: '1.0.0', date: '260101' }, waiting: [{ task: 'T002', text: 'waits' }],
+    releases: [{ name: '1.1.0', date: '260102', entries: [{ task: null, text: 'held' }] }],
+  }])
+  for (const target of ['/api/rooms/b/progress', '/api/rooms/b/exhibits', '/api/rooms/b/releases', '/api/rooms/b/reports']) {
     const denied = await get(target)
     assert.equal(denied.status, unknown.status)
     assert.deepEqual(denied.json(), unknown.json())

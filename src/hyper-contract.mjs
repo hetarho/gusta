@@ -323,6 +323,20 @@ import { fileURLToPath } from 'node:url'
  * @property {boolean} dropped
  * @property {boolean} [showcase] of a sketch with a chosen wireframe: whether a showcase of that slug exists
  *
+ * @typedef {object} RoomReleases the answer of `GET /api/rooms/:id/releases` (HYPER-55): the release line and one page of
+ *   the record. It names no branch and no commit. A refused read answers 424 with `reason`, one of
+ *   CONTRACT.progressRefusals. An external session reads it for a room in its scope (HYPER-32).
+ * @property {boolean} record false: the project has no release record, and every other field is empty
+ * @property {ReleaseName | null} newest the newest release of the release branch. null before the first release.
+ * @property {ReleaseName | null} published the release the hosted product is at, when that is not the newest. null when
+ *   the room hosts nothing, or what it hosts is the newest.
+ * @property {ReleaseEntry[]} waiting what the land branch holds for the next release
+ * @property {Array<ReleaseName & {entries: ReleaseEntry[]}>} releases newest first: the first page, or with
+ *   `?before=<name>` the releases after that one
+ * @property {string | null} next the `before` of the next page. null on the last page.
+ * @typedef {{name: string, date: string}} ReleaseName `date`: YYMMDD
+ * @typedef {{task: string | null, text: string}} ReleaseEntry `task`: T###, or null for code that landed without a task
+ *
  * @typedef {object} SettingList the answer of `GET` and `POST` on `/api/rooms/:id/settings` and `/api/settings` (HYPER-44)
  * @property {SettingRow[]} settings every key of the registry
  * @property {string[]} errors what is wrong in the files. Such a key shows the value it falls back to.
@@ -508,6 +522,7 @@ export const SERVICES = {
   rights: './hyper-rights.mjs',
   progress: './hyper-progress.mjs',
   exhibits: './hyper-exhibits.mjs',
+  releases: './hyper-releases.mjs',
   settings: './hyper-settings.mjs',
   inbox: './hyper-inbox.mjs',
   kit: './hyper-kit.mjs',

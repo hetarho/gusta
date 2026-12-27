@@ -30,6 +30,7 @@ const ROUTES = {
   roomConversation: { ...quiet, answer: page => conversationPage(page) },
   roomProgress: { ...quiet, answer: progress => roomProgress(progress) },
   roomExhibits: { ...quiet, answer: exhibits => roomExhibits(exhibits) },
+  roomReleases: { ...quiet, answer: releases => roomReleases(releases) },
   roomReports: { ...quiet, answer: page => ({ ...pick(page, ['count']), reports: page.reports.map(row => pick(row, ['name', 'title', 'at', 'summary'])), next: page.next }) },
   lobbyConversations: { ...quiet, lobby: true, answer: list => openOnly(conversationList(list)) },
   lobbyConversation: { ...quiet, lobby: true, answer: page => page.conversation.open ? conversationPage(page) : null },
@@ -114,6 +115,16 @@ function roomExhibits(value) {
     past: past.map(topic => pick(topic, ['slug', 'title', 'day', 'chosen', 'dropped', 'showcase'])),
   })
   return { sketch: view(value.sketch), showcase: view(value.showcase) }
+}
+
+// Only the named fields of the line, of a release and of an entry (HYPER-55).
+function roomReleases(value) {
+  const name = release => release ? pick(release, ['name', 'date']) : null
+  const entries = list => list.map(entry => pick(entry, ['task', 'text']))
+  return {
+    ...pick(value, ['record', 'next']), newest: name(value.newest), published: name(value.published), waiting: entries(value.waiting),
+    releases: value.releases.map(release => ({ ...name(release), entries: entries(release.entries) })),
+  }
 }
 
 // Only the named fields. A part that an older production server, asked by a development one, leaves out is empty.
