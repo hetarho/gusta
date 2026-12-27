@@ -7,6 +7,7 @@ gusta-kind: report
 ## done
 - task T562: completed · claude/sonnet@high → claude[default] (1ae7ed32eb7c)
 - task T563: completed · claude/sonnet@high → claude[default] (539e2d0b0e92)
+- task T568: completed · claude[default] (9c4bc5076093)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -481,6 +482,7 @@ gusta-kind: report
 - usage: Usage (complete, CLI adapter only): 0 sessions / 0/0 invocations; processed input unknown, output unknown, cache read unknown, cache creation unknown; cache read / processed input unknown; USD unknown. Models: unknown. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/1c186b1f-81c3-4dd9-a6ee-522ea3e24466/report.md>)
 - review T562 (unit 1): approved by codex
 - review T563 (unit 2): changes_requested by codex, 1 findings → T568
+- review T568 (unit 3): approved by codex
 
 ## next
 - loop stopped: scope-blocked
