@@ -11,14 +11,19 @@ const ROUTE = CONTRACT.localRoutes.preview
 // A preview belongs to the project's main checkout, whichever worktree serves it.
 export const mainRoot = workspace => workspace.git.worktrees.find(tree => !tree.bare)?.path ?? workspace.git.root
 
-// The token names the project on the project route.
-const unnamed = body => Object.fromEntries(Object.entries(body).map(([step, { project, ...rest }]) => [step, rest]))
+// The local route names the project in each step. On the project route the token names it.
+const named = (body, project) => Object.fromEntries(Object.entries(body).map(([step, fields]) => [step, { project, ...fields }]))
+const FOREIGN = 'HYPER_FOREIGN_FOLDER'
 
 // A project session uses its project channel only (ARCH-18). Any other caller uses the local route.
-async function send(body, { env = process.env, request, query = '' } = {}) {
+// The session opens previews of its own project only (HYPER-6): a folder of another project sends nothing.
+async function send(root, body, { env = process.env, request } = {}) {
   const options = { env, request, signal: AbortSignal.timeout(TIMEOUT_MS) }
-  if (!env[PROJECT_ENV.token]) return callLocal(ROUTE + query, body, options)
-  try { return await callProject(CONTRACT.projectRoutes.preview, body && unnamed(body), options) }
+  const project = projectId(root)
+  if (!env[PROJECT_ENV.token]) return callLocal(ROUTE + (body ? '' : `?project=${project}`), body && named(body, project), options)
+  const own = env[PROJECT_ENV.project]
+  if (own && own !== project) throw Object.assign(new SkillPackageError('This folder is no checkout of the session\'s project.'), { code: FOREIGN })
+  try { return await callProject(CONTRACT.projectRoutes.preview, body, options) }
   catch (error) {
     if (error.code !== 'ECONNREFUSED') throw error
     const t = translator(await readUiLanguage())
@@ -26,14 +31,20 @@ async function send(body, { env = process.env, request, query = '' } = {}) {
   }
 }
 
-// Every open preview of the project. Throws when no hyper orchestrator runs.
-export const previewsOf = (root, options) => send(undefined, { ...options, query: `?project=${projectId(root)}` })
+// What a foreign folder gets instead of an answer.
+const unlessForeign = (answer, instead) => answer.catch(error => {
+  if (error.code === FOREIGN) return instead
+  throw error
+})
+
+// Every open preview of the project: none from a folder of another project. Throws when no hyper orchestrator runs.
+export const previewsOf = (root, options) => unlessForeign(send(root, undefined, options), [])
 
 // Registers a served screen and returns it with its `url`, or null when no hyper orchestrator runs.
 export async function announce({ root, kind, name, port, stop }, options) {
-  try { return await send({ open: { project: projectId(root), kind, name, port, stop } }, options) }
+  try { return await send(root, { open: { kind, name, port, stop } }, options) }
   catch (error) {
-    if (error.code === 'HYPER_NOT_RUNNING') return null
+    if (error.code === 'HYPER_NOT_RUNNING' || error.code === FOREIGN) return null
     throw error
   }
 }
@@ -52,8 +63,9 @@ export async function previewFields(preview, options) {
 
 // Closes by {id} or by {kind, name}. null = not delivered: the registry drops a preview whose server ended by itself.
 export async function withdraw({ root, ...which }, options) {
-  try { return await send({ close: { project: projectId(root), ...which } }, options) }
+  try { return await send(root, { close: which }, options) }
   catch { return null }
 }
 
-export const announceFailure = ({ root, name, reason }, options) => send({ failed: { project: projectId(root), name, reason } }, options)
+// Dropped from a folder of another project.
+export const announceFailure = ({ root, name, reason }, options) => unlessForeign(send(root, { failed: { name, reason } }, options), null)

@@ -7,7 +7,7 @@ import { Readable } from 'node:stream'
 import test from 'node:test'
 import { previewCLI } from '../src/hyper-preview-cli.mjs'
 import { removeOrphans, removeTree } from '../src/hyper-previews.mjs'
-import { announce, announceFailure, previewFields, previewsOf, withdraw } from '../src/hyper-preview-sources.mjs'
+import { announce, announceFailure, mainRoot, previewFields, previewsOf, withdraw } from '../src/hyper-preview-sources.mjs'
 import { PROJECT_ENV, projectId } from '../src/hyper-contract.mjs'
 import { processAlive } from '../src/loop-control.mjs'
 import { fakeHyper } from './helpers/fake-hyper.mjs'
@@ -201,4 +201,40 @@ test('a project session announces, lists and withdraws over its project route an
   refused = Object.assign(new Error('refused'), { code: 'ECONNREFUSED' })
   assert.deepEqual(await previewFields(preview, options), {})
   await assert.rejects(previewsOf(root, options), { code: 'HYPER_NOT_RUNNING' })
+})
+
+test('a project session sends nothing from a folder that is no checkout of its project', async t => {
+  const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-preview-own-')))
+  t.after(() => rm(temporary, { recursive: true, force: true }))
+  const own = path.join(temporary, 'own'), tree = path.join(temporary, 'own-tree'), fixture = path.join(temporary, 'fixture')
+  for (const folder of [own, tree, fixture]) await mkdir(folder)
+  const sent = []
+  const request = (options, respond) => Object.assign(new EventEmitter(), {
+    end(body) {
+      sent.push([options.method, body && JSON.parse(body)])
+      respond(Object.assign(Readable.from([Buffer.from(options.method === 'GET' ? '[{"id":"p1"}]' : '{"url":"http://one.localhost"}')]), { statusCode: 200 }))
+    },
+  })
+  const options = { env: { [PROJECT_ENV.token]: 'token', [PROJECT_ENV.project]: projectId(own), [PROJECT_ENV.control]: 'http://127.0.0.1:9' }, request }
+
+  const foreign = { root: fixture, kind: 'sketch', name: 'one', port: 5001, stop: { pid: 71 } }
+  assert.equal(await announce(foreign, options), null)
+  assert.deepEqual(await previewFields(foreign, options), {})
+  assert.equal(await announceFailure({ root: fixture, name: 'one', reason: 'why' }, options), null)
+  assert.equal(await withdraw({ root: fixture, kind: 'sketch', name: 'one' }, options), null)
+  assert.deepEqual(await previewsOf(fixture, options), [])
+  assert.deepEqual(sent, [])
+
+  // A worktree of the project serves for its main checkout, as every caller resolves it.
+  const root = mainRoot({ git: { root: tree, worktrees: [{ path: own }, { path: tree }] } })
+  assert.deepEqual(await announce({ ...foreign, root }, options), { url: 'http://one.localhost' })
+  await announceFailure({ root, name: 'one', reason: 'why' }, options)
+  assert.deepEqual(await withdraw({ root, kind: 'sketch', name: 'one' }, options), { url: 'http://one.localhost' })
+  assert.deepEqual(await previewsOf(root, options), [{ id: 'p1' }])
+  assert.deepEqual(sent, [
+    ['POST', { open: { kind: 'sketch', name: 'one', port: 5001, stop: { pid: 71 } } }],
+    ['POST', { failed: { name: 'one', reason: 'why' } }],
+    ['POST', { close: { kind: 'sketch', name: 'one' } }],
+    ['GET', undefined],
+  ])
 })
