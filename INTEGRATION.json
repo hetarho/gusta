@@ -1548,13 +1548,50 @@
       "branch": "gusta-session-start-effortal-243aa127",
       "head": "4258fbc995a4e30603af1ed5d19db2c2d01d107c",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T20:26:19.877Z",
+      "status": "paused",
+      "at": "2026-12-27T20:26:21.574Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "afde6812-f0f1-49c7-a6a1-c322cce27557",
+    "owner": "effortal",
+    "ownerId": "683ae2998d7500f774e6165d",
+    "via": "merge",
+    "land": "develop",
+    "base": "1639d07eccbeac25de15980f2a349eda752d920a",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "4258fbc995a4e30603af1ed5d19db2c2d01d107c"
+    },
+    "at": "2026-12-27T20:26:21.574Z",
+    "deadline": "2026-12-28T03:41:36.318Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 903673
+    },
+    "phase": "preparing",
+    "signal": "2026-12-27T20:26:21.574Z",
+    "cohort": [
+      {
+        "id": "683ae2998d7500f774e6165d",
+        "tag": "effortal",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-effortal-243aa127",
+        "head": "4258fbc995a4e30603af1ed5d19db2c2d01d107c",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "4dc2efe0-0638-4caa-b053-e966eb233ab2",
