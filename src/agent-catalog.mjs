@@ -4,7 +4,7 @@ import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
 import { formatRoute, parseRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
-import { accountKey, limitsRuntime, readLimits, reportedUsage, usageShare, usageStatement } from './provider-limits.mjs'
+import { accountKey, accountPace, limitsRuntime, readLimits, reportedUsage, usageShare, usageStatement } from './provider-limits.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { runProbe } from './probe-run.mjs'
 
@@ -351,7 +351,11 @@ export function buildCatalog(probes, agents = null, { limits = null, now = Date.
   const reason = (tool) => { const { usageReason } = usageStatement(limits, tool, { now }); return usageReason ? { usageReason } : {} }
   // An account's `usage` is a plain percentage for readers. Routing takes its shares from the limits record, since a
   // caller can hold this catalog past a reset.
-  const accountRows = (tool, rows) => rows.map((row) => ({ ...row, ...usageStatement(limits, tool, { account: row.label, now }) }))
+  // `pace` (absent = none) is what routing orders a tool's accounts by when its caller hands in no fresher one.
+  const accountRows = (tool, rows) => rows.map((row) => {
+    const pace = accountPace(limits, tool, row.label, now)?.pace
+    return { ...row, ...usageStatement(limits, tool, { account: row.label, now }), ...(Number.isFinite(pace) ? { pace } : {}) }
+  })
   const tools = AGENT_TOOLS.map((tool) => {
     const probe = probes[tool] ?? { installed: false }
     const models = (probe.models ?? []).map((entry) => ({ ...entry, ...familyTier(tool, entry.model) }))

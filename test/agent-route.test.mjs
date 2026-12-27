@@ -3,6 +3,7 @@ import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { routeAgent, routeNamed, routeRecord, routeLabel, runLabel, DEFAULT_SCORE } from '../src/agent-route.mjs'
 import { modelsFromSettings, resolvePolicy } from '../src/agent-policy.mjs'
+import { limitStore } from '../src/provider-limits.mjs'
 
 // Two signed-in tools: Claude's aliases at low..max, a Codex catalog of four families at low..xhigh.
 const CLAUDE = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus', 'fable'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh', 'max'], context: null })) }
@@ -262,6 +263,50 @@ test('a tool stays eligible while one of its signed-in accounts is under the rul
     policy: { ...options.policy, excludedAccounts: ['claude/backup'] },
     blocked: [{ tool: 'claude', account: 'default' }],
   }).tool, 'codex')
+})
+
+test('among a tool\'s accounts under the switch rule the highest pace runs, and the pace never orders tools', () => {
+  const labels = ['default', 'backup', 'spare'], accounts = labels.map(label => ({ label, loggedIn: true }))
+  const base = { policy: policy(BOTH), catalog: catalog(BOTH, { claude: { ...CLAUDE, accounts } }) }
+  const chosen = extra => routeAgent({ ...base, ...extra }).chosen
+  // Either order of registration: the higher pace.
+  assert.equal(chosen({ pace: { claude: 5, 'claude/backup': 20, 'claude/spare': 10 } }).account, 'backup')
+  assert.equal(chosen({ pace: { claude: 20, 'claude/backup': 5, 'claude/spare': 10 } }).account, 'default')
+  assert.equal(chosen({ pace: { 'claude/default': 1, 'claude/spare': 3 } }).account, 'spare')
+  // Without a pace: after every account with one, and among themselves in the order of registration.
+  assert.equal(chosen({ pace: { claude: null, 'claude/backup': null, 'claude/spare': 0.1 } }).account, 'spare')
+  assert.equal(chosen({ pace: { claude: null, 'claude/backup': null, 'claude/spare': 9 }, blocked: [{ tool: 'claude', account: 'spare' }] }).account, 'default')
+  assert.equal(chosen({ pace: { 'claude/backup': 4, 'claude/spare': 4 } }).account, 'backup')
+  assert.equal(chosen({ pace: {} }).account, 'default')
+  // At the switch, at a reported limit or excluded: not picked while another account is eligible, whatever its pace.
+  const pace = { claude: 1, 'claude/backup': 99, 'claude/spare': 2 }
+  assert.equal(chosen({ pace, usage: { 'claude/backup': 90 } }).account, 'spare')
+  assert.equal(chosen({ pace, blocked: [{ tool: 'claude', account: 'backup', reason: 'usage-limit' }] }).account, 'spare')
+  assert.equal(chosen({ pace, policy: { ...base.policy, excludedAccounts: ['claude/backup'] } }).account, 'spare')
+  // Every eligible account at the switch: the first one, as before.
+  const full = { 'claude/default': 95, 'claude/backup': 95, 'claude/spare': 95 }
+  assert.equal(chosen({ pace, usage: full, policy: policy(['claude']) }).account, 'default')
+  // The tools keep the order of the interpretation, and the fallbacks carry the same account.
+  const tools = routeAgent({ ...base, catalog: catalog(BOTH, { claude: { ...CLAUDE, accounts }, codex: { ...CODEX, accounts } }), pace: { 'claude/backup': 1, 'codex/spare': 500 } })
+  assert.deepEqual([tools.chosen.tool, tools.chosen.account], ['claude', 'backup'])
+  assert.deepEqual([...new Set(tools.candidates.map(({ tool, account }) => `${tool}/${account}`))].sort(), ['claude/backup', 'codex/spare'])
+  // Without a catalog, and with one account per tool, the pace changes nothing.
+  for (const input of [{ policy: policy(BOTH) }, { policy: policy(BOTH), catalog: catalog(BOTH) }, { policy: policy(BOTH), catalog: catalog(BOTH), recommended: 'codex/sol@high' }]) {
+    assert.deepEqual(routeAgent({ ...input, pace: { claude: 1, codex: 900, 'codex/default': 900 } }), routeAgent(input))
+  }
+})
+
+test('the catalog carries each account\'s pace, and the caller\'s fresher pace comes first', () => {
+  const now = Date.parse('2026-01-05T00:00:00Z'), day = 86_400_000, iso = ms => new Date(ms).toISOString()
+  const seen = (percent, days) => ({ percent, resetAt: iso(now + days * day), at: iso(now - 1000), windows: [{ spanMs: 7 * day, percent, resetAt: iso(now + days * day) }] })
+  // default: 40 unused over 4 days = 10 a day. backup: 60 over 2 days = 30 a day. spare reported no window.
+  const limits = limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage: { 'claude/default': seen(60, 4), 'claude/backup': seen(40, 2) } }))
+  const accounts = ['default', 'backup', 'spare'].map(label => ({ label, loggedIn: true }))
+  const built = buildCatalog({ claude: { ...CLAUDE, accounts }, codex: CODEX }, BOTH, { limits, now })
+  assert.deepEqual(built.tools.find(({ tool }) => tool === 'claude').accounts.map(account => account.pace), [10, 30, undefined])
+  assert.equal(routeAgent({ policy: policy(BOTH), catalog: built }).chosen.account, 'backup')
+  assert.equal(routeAgent({ policy: policy(BOTH), catalog: built, pace: { 'claude/backup': null } }).chosen.account, 'default')
+  assert.equal(routeAgent({ policy: policy(BOTH), catalog: built, pace: { 'claude/spare': 31 } }).chosen.account, 'spare')
 })
 
 test('a chosen account does not turn the recommended combination into a fallback', () => {

@@ -46,7 +46,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T563 | Routing takes the account whose unused quota expires soonest | ARCH | T562 | todo |
+| T563 | Routing takes the account whose unused quota expires soonest | ARCH | T562 | doing@261227.acctpace |
 | T564 | The CLI reads every account's usage, shows its reset and reads once a day | ARCH | T562 | todo |
 | T565 | The hyper server reads every account once a day and on a refresh request | ARCH HYPER | T564 | todo |
 | T566 | The accounts view refreshes every account | HYPER ARCH | T565 | todo |
