@@ -1529,10 +1529,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-sktopic-bb91650c",
-      "head": "f7765d9e20e80e65844943f49e67dd179cad540b",
+      "head": "187a97b3b8e2500681e6643dea8c143218fccb38",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-27T20:24:21.130Z",
+      "status": "working",
+      "at": "2026-12-27T20:24:27.898Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "unfinished"
