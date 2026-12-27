@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r50 | Development and verification rules for the GUSTA kit.
+> r51 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -123,17 +123,19 @@ gusta-first: [1, 3, 5]
     - A coordinator can name the difficulty of a scout or a comparison: simple (the smallest class with high effort), normal (the start above) or hard (one class above balanced with high effort).
     - Without that exact combination the nearest one by the catalog's capability score runs. A tie goes to the same model class, then to the cheaper one.
     - A tool whose models cannot be read runs at its own setting.
-  - A coordinator can also pin the effort of a scout, as it can pin the tool and the model. The pin holds for every session of that scout command. ← the difficulty names a class and an effort together, and a question can need only one of them changed
+  - A coordinator can also pin the effort of a scout or of a comparison, as it can pin the tool and the model. A scout's pin holds for every session of that command. A comparison's pin belongs to its combination. ← the difficulty names a class and an effort together, and a question can need only one of them changed
     - With a pinned effort, the model is the pinned one, else the one the tool would run without the pin: the owner's chosen model, the class of the difficulty, or the tool's own.
     - An effort that the tool or that model does not take is refused with the reason before any session of the command starts. It is never replaced by another effort, model or class. ← a pin that is changed silently is not a pin
     - When no tool is pinned, a tool that cannot take the effort is passed over for the next one of the interpretation. The command is refused when none can.
     - At the tool's own setting GUSTA does not know the model. The effort is refused only when no model the tool lists takes it. A tool whose models cannot be read gets the effort as named.
     - The preview and the result show the effort that the session was given.
+    - The result of a comparison run shows the tool, the model and the effort each session was given. Where none was given, it says that the tool ran at its own setting. ← a coordinator must not read process arguments to learn what ran
   - A session that ends with nothing to show is followed by one on another tool at its level or above, or on the same tool above its level. A scout is repeated once this way. An explicit pin is not left.
   - All sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
   - The owner chooses per tool the model of delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is the tool's own setting, by difficulty, or one model that the tool lists. It is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
     - The tool's own setting is the default. ← the owner sets the model once in the tool, and GUSTA never picks a stronger one by itself
-    - At the tool's own setting, a session routed to that tool is given no model and no effort, neither from its task `run:` nor from its difficulty. A difficulty named for it changes nothing and the command says so. An explicit pin on the command still wins.
+    - At the tool's own setting, a session routed to that tool is given no model and no effort, neither from its task `run:` nor from its difficulty. An explicit pin on the command still wins.
+    - At the tool's own setting, a difficulty that a coordinator names is refused before any session of the command starts, with the setting that would apply it. It is never dropped with a notice alone. ← a named difficulty that changes nothing misleads the coordinator and the owner, and a comparison must be run again
     - At the tool's own setting, a session that follows one with nothing to show runs on another tool, or once more on the same tool at the same setting.
     - By difficulty, a session takes the model and the effort of its task `run:`, and without one those of its difficulty.
     - With one model, a session routed to that tool runs it in place of the model its task `run:` names or its difficulty gives. The effort stays that of the `run:` or the difficulty. An explicit pin on the command still wins.
@@ -405,6 +407,7 @@ gusta-first: [1, 3, 5]
   - A change of cfg.lang translates nothing. The same request translates the saved lines again.
 
 ## chg
+- r51 261227 ARCH-15✎ A scout's effort could be pinned, a comparison's not → both. A difficulty named at the tool's own setting changed nothing with a notice → refused before any session starts. A comparison run did not report what each session was given → its result shows the tool, the model and the effort.
 - r50 261227 ARCH-16✎ Routing took a tool's first account under the switch rule → the account whose unused quota expires soonest. Usage came from sessions and from an opened accounts view, and no session ran to read it → every account is read once a day and on the owner's refresh, by one smallest session where the tool has no command without a model call.
 - r49 261227 ARCH-16✎ Codex reported no figure GUSTA could read → its usage windows are read through `account/rateLimits/read` of its app-server. Added how a read through a tool command is bounded and isolated, what it keeps, which window is the figure, and that a failed read changes nothing.
 - r48 261227 ARCH-23✎ The buttons took an answer only while the question was the last message → while no message of the owner and no answer of the coordinator follows it. A line of the server does not count.
