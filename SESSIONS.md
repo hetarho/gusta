@@ -643,10 +643,7 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T597 | relrec | gusta-session-start-relrec-28c0107e | 68ce1d5e84dc | 2026-12-27T15:32Z |
-| T603 | pvleak | gusta-session-start-pvleak-43ad6bbb | 2b1f9c4060ea | 2026-12-27T15:41Z |
 | T598 | relrec | gusta-session-start-relrec-28c0107e | c5a8a1664876 | 2026-12-27T15:44Z |
-| T604 | pvleak | gusta-session-start-pvleak-43ad6bbb | f19a91a40e18 | 2026-12-27T15:45Z |
 | T605 | relrec | gusta-session-start-relrec-28c0107e | 212372160b1d | 2026-12-27T15:53Z |
 | T599 | relrec | gusta-session-start-relrec-28c0107e | c67d5ca178db | 2026-12-27T16:01Z |
 | T606 | relrec | gusta-session-start-relrec-28c0107e | 899e2bce990e | 2026-12-27T16:09Z |
