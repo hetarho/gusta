@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | sktopic | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:00Z | T613 | gusta-session-start-sktopic-bb91650c | 7b4182825f5b | 71032e514f7b88aac2ae724c |
-| effortal | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:01Z | T619 | gusta-session-start-effortal-243aa127 | 3ebefd8b4023 | 683ae2998d7500f774e6165d |
+| effortal | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:01Z | - | gusta-session-start-effortal-243aa127 | 3ebefd8b4023 | 683ae2998d7500f774e6165d |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -664,8 +664,10 @@ gusta-kind: sessions
 | T618 | effortal | gusta-session-start-effortal-243aa127 | eca6a36ee788 | 2026-12-27T19:51Z |
 | T612 | sktopic | gusta-session-start-sktopic-bb91650c | 29761d800ab0 | 2026-12-27T19:54Z |
 | T621 | sktopic | gusta-session-start-sktopic-bb91650c | 354dd9cb7d49 | 2026-12-27T20:00Z |
+| T619 | effortal | gusta-session-start-effortal-243aa127 | 3ebefd8b4023 | 2026-12-27T20:01Z |
 
 ## log
+- 261227 T619 done
 - 261227 T621 done
 - 261227 T612 done
 - 261227 T618 done
@@ -685,4 +687,3 @@ gusta-kind: sessions
 - 261227 T602 done
 - 261227 T601 done
 - 261227 T608 done
-- 261227 T600 done
