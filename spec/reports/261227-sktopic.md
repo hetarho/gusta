@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-sktopic
-> mode:autopilot | host:srv2304254 | from:2026-12-27T19:40:51.445Z | to:2026-12-27T20:24:11.522Z | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-27T19:40:51.445Z | to:- | push:develop
 
 ## done
 - task T611: completed · claude/sonnet@high → claude[default] (352d823b9a35)
