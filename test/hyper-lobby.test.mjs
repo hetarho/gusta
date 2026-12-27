@@ -73,7 +73,8 @@ async function lobby(t, deps = {}) {
     // Every stop ends before the folder goes, also when one throws: a service that still writes would make it again (ARCH-34).
     const failed = (await Promise.allSettled(stops.map(stop => stop()))).find(({ status }) => status === 'rejected')
     for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
-    await rm(temporary, { recursive: true, force: true })
+    // A child of the real engine can still write as it ends, so a folder that is not empty yet is tried again.
+    await rm(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     if (failed) throw failed.reason
   })
   function start(env = process.env, others) {
