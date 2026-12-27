@@ -1315,10 +1315,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-askfix-c7c7b9ba",
-      "head": "6d06d97f9794c365f868888d67f82a5e1e9fa08b",
+      "head": "23248585eb56813f67cd1e3d2942c03eccd72459",
       "land": "main",
       "status": "working",
-      "at": "2026-12-27T10:43:17.536Z",
+      "at": "2026-12-27T10:44:22.137Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged",
@@ -1377,7 +1377,7 @@
       "pid": 4030987
     },
     "phase": "failed",
-    "signal": "2026-12-27T10:43:17.536Z",
+    "signal": "2026-12-27T10:44:22.137Z",
     "cohort": [
       {
         "id": "35857fcdc49c115e548be0b0",
