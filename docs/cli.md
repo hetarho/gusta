@@ -466,6 +466,16 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 | `gusta hyper external disconnect` | 연결 해제. 모든 외부 세션이 끝남 |
 | `gusta hyper external status` | 호스트 이름과 상태(`none`·`connecting`·`connected`·`manual`·`failed`) |
 
+### hyper 에이전트 도구
+
+hyper 서버의 에이전트 도구(Claude Code, Codex, agy) 버전을 보고 뒤처진 도구를 업데이트합니다. 실행 중인 서버에 요청합니다. 언제 서버가 스스로 업데이트하는지는 [hyper 서버 준비 안내의 에이전트 도구 업데이트](hyper-setup.md#에이전트-도구-업데이트)에 있습니다.
+
+| 명령 | 용도 |
+| --- | --- |
+| `gusta hyper tools status` | 도구별 설치 버전(두 사본), 최신 버전, 뒤처진 시점, 마지막 업데이트 결과와 `hyper-tools-update` 값 |
+| `gusta hyper tools update` | 뒤처진 도구를 지금 모두 업데이트하고 끝난 뒤의 상태를 출력. 작업 중이면 거절하고 무엇이 작업 중인지 알려 줌 |
+| `gusta hyper tools update --after-turn` | 로비 에이전트용. 바로 돌아오고, 요청할 때 열려 있던 로비 턴이 끝나면 업데이트를 시작 |
+
 ## 툴킷
 
 여러 프로젝트에서 반복하는 일을 작업 템플릿으로 묶어 두면 다음 프로젝트에서 다시 기획할 필요가 없습니다. `/gusta create-toolkit`에 어떤 작업을 묶을지 알려 주세요. 이전에 시도한 방법과 실패한 이유, 효과가 있었던 방법, 다시 확인할 검사를 추려 새 템플릿을 만듭니다.
