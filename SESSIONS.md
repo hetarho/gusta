@@ -662,6 +662,7 @@ gusta-kind: sessions
 - 261227 suggest T615: T615: hyper/src/i18n/strings.ts에 agents-efforts 설정의 이름과 설명이 없어 npm --prefix hyper run check가 settings.spec.tsx에서 실패한다(T615 변경 전에도 같다). T620 또는 작은 태스크에서 두 언어 문구를 더하기를 추천
 
 ## log
+- 261227 gusta-update-ssot ARCH HYPER start
 - 261227 gusta-update-ssot ARCH start
 - 261227 sketch learned-defaults start
 - 261227 T630 done
@@ -681,4 +682,3 @@ gusta-kind: sessions
 - 261227 T613 done
 - 261227 T619 done
 - 261227 T621 done
-- 261227 T612 done
