@@ -1531,11 +1531,11 @@
       "branch": "gusta-session-start-sktopic-bb91650c",
       "head": "54e457a170614b9fa628c89cc7ebf494594ca658",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T22:22:59.572Z",
+      "status": "paused",
+      "at": "2026-12-27T22:23:01.192Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "session-ended"
     },
     "683ae2998d7500f774e6165d": {
       "id": "683ae2998d7500f774e6165d",
