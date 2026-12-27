@@ -661,20 +661,6 @@ gusta-kind: sessions
 - 261227 decided T615: T615: touches 밖 파일을 고칠까 → 완료기준에 필요한 hyper/src/api/exhibits.ts(single 읽기), hyper/src/api/progress.ts(previews 제거)와 영향받은 spec 셋을 같은 태스크에서 고쳤다 (alt: 후속 태스크로 분리). 설정 행 hyper-preview-port·hyper-preview-base와 Live의 preview base·preview domain 문구는 도메인 설정의 이름과 안내로 보고 그대로 두었다 (alt: 모두 다른 말로 바꾼다). 알림 링크의 기본 이름은 Open, preview-failed 상태 이름은 Did not open으로 바꿨다
 - 261227 suggest T615: T615: hyper/src/i18n/strings.ts에 agents-efforts 설정의 이름과 설명이 없어 npm --prefix hyper run check가 settings.spec.tsx에서 실패한다(T615 변경 전에도 같다). T620 또는 작은 태스크에서 두 언어 문구를 더하기를 추천
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T613 | sktopic | gusta-session-start-sktopic-bb91650c | 7b4182825f5b | 2026-12-27T20:04Z |
-| T623 | sktopic | gusta-session-start-sktopic-bb91650c | eb4fb02321f5 | 2026-12-27T20:07Z |
-| T624 | sktopic | gusta-session-start-sktopic-bb91650c | 0204a45b68b8 | 2026-12-27T20:10Z |
-| T614 | sktopic | gusta-session-start-sktopic-bb91650c | db14a65ff48d | 2026-12-27T20:14Z |
-| T625 | sktopic | gusta-session-start-sktopic-bb91650c | 65c3e0e44697 | 2026-12-27T20:17Z |
-| T615 | sktopic | gusta-session-start-sktopic-bb91650c | 54fde77a9afe | 2026-12-27T20:21Z |
-| T616 | sktopic | gusta-session-start-sktopic-bb91650c | 86eb65597170 | 2026-12-27T20:23Z |
-| T628 | sktopic | gusta-session-start-sktopic-bb91650c | 468b25228b24 | 2026-12-27T21:56Z |
-| T629 | sktopic | gusta-session-start-sktopic-bb91650c | d16af5cff69b | 2026-12-27T21:58Z |
-| T630 | sktopic | gusta-session-start-sktopic-bb91650c | 2990e1511dc9 | 2026-12-27T22:12Z |
-
 ## log
 - 261227 T630 done
 - 261227 T629 done
