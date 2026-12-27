@@ -10,6 +10,7 @@ gusta-kind: report
 - task T556: completed · claude[default] (66a1eab605a3)
 - task T554: completed · claude/sonnet@high → claude[default] (610087e10a71)
 - task T555: completed · claude/sonnet@medium → claude[default] (62d4fb45bd08)
+- task T557: completed · claude[default] (b509bb19195b)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -476,6 +477,7 @@ gusta-kind: report
 - review T556 (unit 3): approved by codex
 - review T554 (unit 4): approved by codex, 1 findings
 - review T555 (unit 5): changes_requested by codex, 1 findings → T557
+- review T557 (unit 6): approved by codex
 
 ## next
 - continue remaining work
