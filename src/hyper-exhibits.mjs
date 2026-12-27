@@ -54,18 +54,18 @@ function showcaseDescriptions(options) {
 // Runs in the project, as its user on a server with the two users (ARCH-18). Every comparison of the two kinds as the
 // project's files and its coordination record have it: {kind, slug, title, day, waiting, options, chosen, dropped}.
 // `options`: {id, name, ...what was written}. `day`: when it was made, and for one with a choice when that was: the
-// recorded choice, or else what the hub of a showcase on this machine noted.
+// recorded choice, or else what the hub of a showcase noted in the feedback that names its choice, published or local.
 export async function readExhibits(root) {
   const [{ choices, recordedChoice }, { abStatus }] = await Promise.all([import('./choices.mjs'), import('./vibe-ab.mjs')])
   const { groups } = await choices({ targetRoot: root, action: 'list', localOnly: true, archived: true })
   const shown = groups.filter(({ kind }) => EXHIBITS.kinds.includes(kind))
   const waiting = new Set(openProposals(shown).map(({ id }) => id))
   const comparison = slug => abStatus({ targetRoot: root, slug }).catch(lacking(null))
-  return Promise.all(shown.map(async ({ kind, id, title, options, selected, discarded }) => {
+  return Promise.all(shown.map(async ({ kind, id, title, options, selected, discarded, chosenAt }) => {
     const slug = slugOf(id)
     if (!waiting.has(id)) {
       const choice = await recordedChoice(root, kind, slug)
-      const at = choice ? choice.at : kind === 'showcase' ? (await comparison(slug))?.feedback.chosen?.at : null
+      const at = choice ? choice.at : chosenAt
       return { kind, slug, title, day: dayOf(at), waiting: false, options: [], chosen: selected[0] ? optionName(kind, selected[0]) : null, dropped: Boolean(discarded) }
     }
     const [day, said] = kind === 'sketch'

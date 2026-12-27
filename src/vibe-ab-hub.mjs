@@ -23,8 +23,11 @@ export function approachLine(text) {
 }
 
 const EMPTY = () => ({ notes: {}, chosen: null })
+// No file is no feedback yet. A file that is there and cannot be read is thrown: a choice must not read as none.
 export async function readFeedback(file) {
-  const value = await readFile(file, 'utf8').then(JSON.parse, () => null)
+  const text = await readFile(file, 'utf8').catch(error => { if (error.code === 'ENOENT') return 'null'; throw error })
+  let value = null
+  try { value = JSON.parse(text) } catch { /* Not JSON: no feedback. */ }
   return value && typeof value === 'object' ? { notes: value.notes ?? {}, chosen: value.chosen ?? null } : EMPTY()
 }
 

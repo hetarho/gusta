@@ -199,7 +199,8 @@ async function showcases(ctx, published) {
   for (const name of await readdir(dir).catch(() => [])) {
     const slug = name.slice(0, -5)
     if (!name.endsWith('.json') || !slugPattern.test(slug) || records.has(slug)) continue
-    const local = await readJSON(path.join(dir, name)).catch(() => null)
+    // Only a record that is not JSON is skipped. One that cannot be read fails the list.
+    const local = await readJSON(path.join(dir, name)).catch(error => { if (error instanceof SyntaxError) return null; throw error })
     if (!local || (shared && local.published?.state)) continue
     records.set(slug, { local, record: portable(local), feedback: await readFeedback(path.join(dir, slug, 'feedback.json')), published: false })
   }
@@ -219,8 +220,10 @@ async function showcases(ctx, published) {
     // recorded keeps the tip its record holds, so that choice still names this source.
     const tips = (tip && (await closedAt(root, tip, record.closed) ?? tip)) ?? await Promise.all(options.map(async o => await refTip(root, 'refs/heads/ab/' + slug + '/' + o.id) || local?.variants[o.id]?.tip))
     const chosen = feedback?.chosen?.variant
+    // chosenAt: when the hub noted that choice, from the same feedback that names it.
+    const marked = options.some(o => o.id === chosen)
     groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published: listed, hub: hubs.get(slug),
-      chosen: options.some(o => o.id === chosen) ? [chosen] : [], source: digest([beforeClose(record), feedback?.chosen, tips]) })
+      chosen: marked ? [chosen] : [], ...(marked && feedback.chosen.at ? { chosenAt: feedback.chosen.at } : {}), source: digest([beforeClose(record), feedback?.chosen, tips]) })
   }
   return groups
 }

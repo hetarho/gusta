@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -197,15 +198,7 @@ test('a chosen and a dropped comparison carry the day of the choice, the hub\'s 
   }
   await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'more sketches')
   // A showcase on this machine whose hub noted a choice that the gallery never recorded.
-  const runtime = runtimeRoot(await inspectWorkspace({ targetRoot: root }))
-  await mkdir(path.join(runtime, 'ab', 'cart'), { recursive: true })
-  const variants = {}
-  for (const name of ['a', 'b']) {
-    await git(root, 'branch', `ab/cart/${name}`)
-    variants[name] = { branch: `ab/cart/${name}`, path: path.join(root, '..', `cart-${name}`), runs: [] }
-  }
-  await writeFile(path.join(runtime, 'ab', 'cart.json'), JSON.stringify({ slug: 'cart', createdAt: '2026-01-01T00:00:00.000Z', variants }))
-  await writeFile(path.join(runtime, 'ab', 'cart', 'feedback.json'), JSON.stringify({ notes: {}, chosen: { variant: 'b', at: '2026-02-03T04:05:06.000Z' } }))
+  await localShowcase(root, 'cart', { notes: {}, chosen: { variant: 'b', at: '2026-02-03T04:05:06.000Z' } })
 
   await choose(root, 'sketch:home', '2026-03-05T12:00:00Z', { action: 'select', selected: ['cards.html'] })
   await choose(root, 'sketch:menu', '2026-03-09T12:00:00Z', { action: 'select', selected: ['cards.html'] })
@@ -219,6 +212,66 @@ test('a chosen and a dropped comparison carry the day of the choice, the hub\'s 
   ])
   const { sketch, showcase } = exhibitParts(topics, [], previewName)
   assert.deepEqual([sketch.past.map(({ slug }) => slug), showcase.past.map(({ day }) => day)], [['menu', 'nav', 'home'], ['2026-02-03']])
+})
+
+// A showcase on this machine: its record with variants a and b, and what its hub noted when `feedback` is given.
+async function localShowcase(root, slug, feedback) {
+  const runtime = runtimeRoot(await inspectWorkspace({ targetRoot: root }))
+  await mkdir(path.join(runtime, 'ab', slug), { recursive: true })
+  const variants = {}
+  for (const name of ['a', 'b']) {
+    await git(root, 'branch', '-f', `ab/${slug}/${name}`)
+    variants[name] = { branch: `ab/${slug}/${name}`, path: path.join(root, '..', `${slug}-${name}`), runs: [] }
+  }
+  await writeFile(path.join(runtime, 'ab', `${slug}.json`), JSON.stringify({ slug, createdAt: '2026-01-01T00:00:00.000Z', variants }))
+  if (feedback) await writeFile(path.join(runtime, 'ab', slug, 'feedback.json'), JSON.stringify(feedback))
+  return { record: path.join(runtime, 'ab', `${slug}.json`), feedback: path.join(runtime, 'ab', slug, 'feedback.json') }
+}
+
+// A comparison as another machine published it: this clone has only the tracking ref of its record.
+function publishedShowcase(root, slug, chosen) {
+  const run = (args, input) => execFileSync('git', args, { cwd: root, input, encoding: 'utf8' }).trim()
+  const variants = Object.fromEntries(['a', 'b'].map(name => [name, { branch: `ab/${slug}/${name}`, runs: [] }]))
+  const blob = value => run(['hash-object', '-w', '--stdin'], JSON.stringify(value))
+  const tree = run(['mktree'], `100644 blob ${blob({ notes: {}, chosen })}\tfeedback.json\n100644 blob ${blob({ slug, createdAt: '2026-01-01T00:00:00.000Z', variants })}\trecord.json\n`)
+  run(['update-ref', `refs/remotes/origin/ab/${slug}/record`, run(['commit-tree', tree, '-m', 'record'])])
+}
+
+test('a published showcase chosen only in its hub carries the day of that published choice, whatever this machine noted', async t => {
+  const { root, temporary } = await project(t)
+  await git(root, 'init', '-q', '--bare', path.join(temporary, 'remote.git'))
+  await git(root, 'remote', 'add', 'origin', path.join(temporary, 'remote.git'))
+  publishedShowcase(root, 'cart', { variant: 'b', at: '2026-02-03T04:05:06.000Z' })
+  publishedShowcase(root, 'dock', { variant: 'a', at: '2026-02-09T04:05:06.000Z' })
+  const past = async () => (await readExhibits(root)).filter(({ kind }) => kind === 'showcase').map(({ slug, day, waiting, chosen }) => [slug, day, waiting, chosen])
+  const expected = [['cart', '2026-02-03', false, 'b'], ['dock', '2026-02-09', false, 'a']]
+  // No comparison on this machine.
+  assert.deepEqual(await past(), expected)
+  // A record here that noted another choice on another day decides neither the choice nor its day.
+  await localShowcase(root, 'cart', { notes: {}, chosen: { variant: 'a', at: '2026-05-05T00:00:00.000Z' } })
+  const topics = await readExhibits(root)
+  assert.deepEqual(await past(), expected)
+  assert.deepEqual(exhibitParts(topics, [], previewName).showcase.past.map(({ slug }) => slug), ['dock', 'cart'])
+})
+
+test('a comparison whose record or feedback is there and cannot be read fails the read, and never stands as waiting', async t => {
+  const { root } = await project(t)
+  const reads = () => create({ env: {}, services: { projects: { find: async () => ({ id: 'a', root }) } }, deps: { projectAccess: async () => null } }).exhibits('a')
+  const fails = () => assert.rejects(reads(), error => {
+    assert.deepEqual([error.statusCode, error.data], [424, { reason: 'failed' }])
+    assert.match(error.message, /could not be read: EISDIR/)
+    return true
+  })
+  // No feedback file is no choice yet: the showcase waits.
+  const files = await localShowcase(root, 'cart')
+  assert.deepEqual((await reads()).showcase.waiting.map(({ slug, day }) => [slug, day]), [['cart', '2026-01-01']])
+  // A folder where a file stands is no missing file.
+  await mkdir(files.feedback)
+  await fails()
+  await rm(files.feedback, { recursive: true })
+  await rm(files.record)
+  await mkdir(files.record)
+  await fails()
 })
 
 test('a file that is there and cannot be read fails the read with its reason, and a missing one does not', async t => {
