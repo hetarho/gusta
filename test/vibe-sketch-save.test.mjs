@@ -181,6 +181,27 @@ test('a sketch reopened after a wireframe was kept and saved keeping none replac
   assert.match(renderSketch('save', dropped), /^스케치 tag-filter: 버린 것으로 기록했습니다\.\n/)
 })
 
+test('a drop of the choice this device kept leaves the different choice another device made since', async (t) => {
+  const { a, b, remote } = await machines(t)
+  await mkdir(path.join(a, 'spec/ideation'), { recursive: true })
+  await writeFile(path.join(a, DOC), ideation({ stage: 1 }))
+  await draw(a, { 'cards.html': '<main>cards</main>\n', 'table.html': '<main>table</main>\n' })
+  await save(a)
+  await writeFile(path.join(a, DOC), ideation({ stage: 2, views: `- [o] cards: card grid → ${SLUG}/cards.html` }))
+  assert.deepEqual((await save(a)).settled, { selected: ['cards.html'], recorded: true, shared: true })
+  // The other device takes that record, keeps the table instead and shares it; this one still holds its own.
+  await vibePlanSync({ targetRoot: b })
+  await draw(b, { 'table.html': '<main>table</main>\n' })
+  await writeFile(path.join(b, DOC), ideation({ stage: 2, views: `- [o] table: dense table → ${SLUG}/table.html` }))
+  const other = await save(b)
+  assert.deepEqual(other.settled, { selected: ['table.html'], recorded: true, shared: true }, JSON.stringify(other))
+  await writeFile(path.join(a, DOC), ideation({ stage: 2, views: '- [x] cards: card grid ← too playful' }))
+  const dropped = await save(a)
+  assert.deepEqual(dropped.settled.selected, ['table.html'], JSON.stringify(dropped))
+  const stored = await choice(remote)
+  assert.deepEqual([stored.selected, Boolean(stored.discarded)], [['table.html'], false])
+})
+
 test('a kept wireframe the remote does not take is still recorded where the save runs', async (t) => {
   const { a, temporary } = await machines(t)
   await mkdir(path.join(a, 'spec/ideation'), { recursive: true })

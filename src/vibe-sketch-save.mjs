@@ -146,8 +146,8 @@ export async function sketchSave(input = {}) {
   // The stage ends with this save when the saved record had it open, or kept other pages.
   const before = sketchStage(await git(root, ['show', `HEAD:${doc}`], [128]) ?? '', slug)
   const ends = stage >= 2 && (before.stage < 2 || before.pages.join() !== pages.join())
-  // The record saved before kept pages: keeping none now drops that choice, not one made elsewhere.
-  const settle = (selected) => options.settle({ targetRoot: root, kind: 'sketch', slug, selected, replace: before.pages.length > 0 }).catch(() => null)
+  // Keeping none now drops the choice of the pages the record saved before kept, not one made elsewhere since.
+  const settle = (selected) => options.settle({ targetRoot: root, kind: 'sketch', slug, selected, replaces: before.pages }).catch(() => null)
   // A drop is recorded while the drafts are still the listed options: the commit below takes them away.
   let choice = ends && !pages.length ? await settle([]) : null
   const saved = await saveWireframes(root, slug, { kept: keptViews(text, slug), stage })
