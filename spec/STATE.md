@@ -26,14 +26,13 @@ gusta-registered: true
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
-| learned-defaults | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 58 | 58 | - | 0 |
-| HYPER | 69 | 69 | - | 0 |
+| ARCH | 59 | 59 | - | 0 |
+| HYPER | 70 | 70 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -49,6 +48,11 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T637 | Fix review findings of T631 | ARCH | - | todo |
+| T632 | Candidates and learned defaults are kept on the machine and written through `gusta taste` | ARCH | - | todo |
+| T633 | Sessions carry the learned defaults, and a conversation with the owner records standing instructions | ARCH | T632 | todo |
+| T634 | The server attaches the card of an asked candidate to the answer and serves the learned defaults of a room | ARCH HYPER | T632 | todo |
+| T635 | A room's conversation shows the card that asks whether a candidate becomes a default | ARCH HYPER | T634 | todo |
+| T636 | The room menu opens a sheet that lists the learned defaults and the candidates | ARCH HYPER | T635 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -86,3 +90,4 @@ gusta-registered: true
 - gusta-implement-task T592 (answer buttons that take several options: T592 first, then T593 and T594)
 - gusta-implement-task T603 (previews of a session's own project only: T603 first, then T604)
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
+- gusta-implement-task T632 (learned defaults: T632 first, then T633 and T634, then T635, T636 last)
