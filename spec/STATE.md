@@ -49,7 +49,7 @@ gusta-registered: true
 | T565 | The hyper server reads every account once a day and on a refresh request | ARCH HYPER | T564 | todo |
 | T566 | The accounts view refreshes every account | HYPER ARCH | T565 | todo |
 | T567 | Measure how Antigravity reports usage, and read what it reports | ARCH | T564 | todo |
-| T569 | Fix review findings of T564 | ARCH | - | todo |
+| T569 | Fix review findings of T564 | ARCH | - | doing@261227.acctpace |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
