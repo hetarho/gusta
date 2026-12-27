@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r48 | Development and verification rules for the GUSTA kit.
+> r50 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -151,10 +151,24 @@ gusta-first: [1, 3, 5]
     - Where such a tool is signed in for the lobby alone, a project session reports it as not signed in for project sessions and names the accounts view. It never reports it as not installed. ← the owner sees the account signed in and needs the missing step
     - Removing the account ends it for both users, and what the second user stored for it is deleted. ← a removed account must leave no sign-in within reach of a project
   - The accounts view shows each account's label and the identifier the tool reports for it.
-  - Routing picks the tool by the `agents` interpretation →!ARCH-15, then the first account of that tool that is under the switch rule. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
+  - `gusta agents` shows each account's usage with the time it resets, as the accounts view does →=HYPER-10.
+  - Routing picks the tool by the `agents` interpretation →!ARCH-15, then among that tool's accounts under the switch rule the one with the highest pace. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
+    - An account's pace is the unused share of its longest whole-tool window divided by the time left until that window resets. ← quota left unused at a reset is lost
+    - A shorter window does not count for the pace. It still counts for the account's figure and the switch rule.
+    - An account without a figure or without a reset time on its longest window stands after the accounts with a pace, in the order of registration.
+    - The pace never orders tools. ← the `agents` policy orders tools
   - Limits and usage are recorded per tool and account. A session that hits a limit continues on the next account or tool without a model call.
   - Usage is known for every tool and account whose tool reports a figure GUSTA can read without reading a credential: in the events of a session, or through a command of the tool that calls no model. Every session GUSTA runs on an account records what it reports for that account.
-  - An account without a figure has one of two stated reasons: no session has reported one since its sign-in, or its tool reports none. GUSTA runs no session only to read usage. ← no quota is spent to look
+    - Codex reports its usage windows through the `account/rateLimits/read` request of its app-server, which calls no model.
+    - A read through a command of the tool runs under that account's own profile, has a time limit and leaves no process behind when it ends, in time or not.
+    - Of the answer GUSTA keeps the used share and the reset time of the whole-tool windows only. Whatever else it carries, an account identifier or a plan included, is never stored, logged or shown.
+    - Of several whole-tool windows the fullest one is the account's figure, with the reset time of that window. A tool that reports one window, a weekly one alone included, gives that one.
+    - A read that fails, has no answer in time, meets a tool without the command or an account that is not signed in changes nothing: the account keeps the figure or the reason it had, and routing goes on as before. ← a look must never stop or redirect work
+  - GUSTA reads the usage and reset times of every signed-in account once a day, and of all of them at once when the owner asks for a refresh. ← the pace needs a current figure, also for an account that ran no session
+    - The read uses the tool's command that calls no model. Where a tool has none, it runs one session on the account with the tool's cheapest model and the shortest prompt. ← the owner accepts this quota for a known reset time
+    - No other session runs only to read usage. An account at a limit, and an account the `agents` text excludes, is never read by a session.
+    - On the hyper orchestrator's server the server starts the daily read. On a machine without it the first routing of a day starts it and does not wait for it.
+  - An account without a figure has one of two stated reasons: nothing has reported one since its sign-in, or its tool reports none.
   - The `agents` text can exclude an account by its label.
   - A conversation whose account changes continues from the saved history →=ARCH-12.
   - Reports and notices name an account by its label only.
@@ -391,6 +405,8 @@ gusta-first: [1, 3, 5]
   - A change of cfg.lang translates nothing. The same request translates the saved lines again.
 
 ## chg
+- r50 261227 ARCH-16✎ Routing took a tool's first account under the switch rule → the account whose unused quota expires soonest. Usage came from sessions and from an opened accounts view, and no session ran to read it → every account is read once a day and on the owner's refresh, by one smallest session where the tool has no command without a model call.
+- r49 261227 ARCH-16✎ Codex reported no figure GUSTA could read → its usage windows are read through `account/rateLimits/read` of its app-server. Added how a read through a tool command is bounded and isolated, what it keeps, which window is the figure, and that a failed read changes nothing.
 - r48 261227 ARCH-23✎ The buttons took an answer only while the question was the last message → while no message of the owner and no answer of the coordinator follows it. A line of the server does not count.
 - r47 261227 ARCH-22✎ The session cookie had no lifetime of its own → the session's idle time, set again at each action of the owner.
 - r46 261226 ARCH-22✎ The external device kept the session cookie alone → also a reconnect mark, a cookie with a lifetime whose hash the server keeps in memory, answered on one route without a session.

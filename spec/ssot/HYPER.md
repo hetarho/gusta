@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r58 | One always-on server commands every project and administers itself from the owner's phone.
+> r60 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -112,6 +112,10 @@ gusta-first: [1, 2, 5]
     - An account with two sign-ins →=ARCH-16 is one card with a line for the lobby and a line for rooms. Each line has its state, its identifier and its own sign-in button.
     - A line that is signed out says in words where the account cannot be used: the lobby or the rooms.
   - Usage is a percentage with the time it was reported. An account without a figure shows the reason →=ARCH-16 in words, never a bare "unknown".
+  - A refresh button in the accounts view reads every account again →=ARCH-16.
+    - The button shows that the read runs, and each account shows its new figure when it arrives.
+    - An account whose read failed says so in words and keeps its earlier figure.
+    - Beside the used share the accounts view shows the share that is left and the time the figure's window resets →=ARCH-16. A figure without a reset time shows no reset.
   - The owner's added screens are listed on home after the rooms →=HYPER-19.
   - Motion is quick and functional and follows the phone's reduced-motion setting. What is pressed is at least 44 CSS px high and wide, also under a control that is drawn smaller.
 - HYPER-11 [o] The web client's first version also has image attachment, setting cards and sheets, two languages and home-screen install.
@@ -758,6 +762,8 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r60 261227 HYPER-10✎ The accounts view had no way to read usage again → a refresh button reads every account again.
+- r59 261227 HYPER-10✎ The accounts view showed the used share with its time → also the share that is left and the reset time of the figure's window.
 - r58 261227 HYPER-48✎ The owner typed every environment value's name → the project's coordinator names the values the product needs, with what each is, and only the owner enters a value. The values sheet listed names → it lists name and state, shows one value alone with what it is, and goes through the empty ones. Live and a publish card say how many needed values are empty.
 - r57 261227 HYPER-7✎ Adding a project installed GUSTA and committed nothing → it commits the installer's files alone at once, as the Install button does. A failed install after a clone registered nothing → the project is added with its folder as before, and its room offers Install.
 - r56 261227 HYPER-31✎ A closed browser lost the session on the device while it stayed open on the server → the device opens the same session again until it ends. Idle time up to 8 hours → also 24 hours.
