@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| spu1 | srv2304254 | autopilot | 2026-12-28T00:57Z | 2026-12-28T01:01Z | T654 | gusta-session-start-spu1-1eab5165 | 22cca5534e3c | 2a27869b70d6fe39a4fa0d08 |
+| spu1 | srv2304254 | autopilot | 2026-12-28T00:57Z | 2026-12-28T01:02Z | - | gusta-session-start-spu1-1eab5165 | 74faf3c42256 | 2a27869b70d6fe39a4fa0d08 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -682,8 +682,10 @@ gusta-kind: sessions
 | T644 | kitpush | gusta-session-start-kitpush-b67cb147 | 25758a61d4af | 2026-12-28T00:16Z |
 | T645 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | c698b4e8be74 | 2026-12-28T00:41Z |
 | T646 | spu1 | gusta-session-start-spu1-1eab5165 | aa6a34b7b9b7 | 2026-12-28T01:00Z |
+| T654 | spu1 | gusta-session-start-spu1-1eab5165 | 74faf3c42256 | 2026-12-28T01:02Z |
 
 ## log
+- 261228 T654 done
 - 261228 sketch one-brand-web-and-vps start
 - 261228 T646 done
 - 261228 gusta-update-ssot ARCH r61 ARCH-41+ ARCH-5✎ ARCH-27✎; gusta-create-task T649-T653; ideation task-check-gate converted
@@ -703,4 +705,3 @@ gusta-kind: sessions
 - 261228 gusta-update-ssot HYPER start
 - 261227 sketch kit-update-always-published start
 - 261227 T642 done
-- 261227 T636 done
