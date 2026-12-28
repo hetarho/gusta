@@ -244,6 +244,51 @@ export async function servicePath({ uid, home }, { call = run, copy = COPY } = {
 // is not root, and nothing of a server is on this machine, not even an account of that name that GUSTA did not create.
 export const developmentRun = ({ dev, uid, accounts }) => Boolean(dev) && uid !== 0 && accounts.absent && !accounts.problems.length
 
+// Why an account may not run a project's code: this machine has no user for that yet, or the account is not that user.
+export const PROJECT_CODE = {
+  noUser: {
+    en: 'A preview runs the project\'s code, and this server has no user of its own for that yet. Run gusta vps first.',
+    ko: '미리보기는 프로젝트의 코드를 실행하는데, 이 서버에는 아직 그 일을 맡을 전용 사용자가 없습니다. 먼저 gusta vps를 실행하세요.',
+  },
+  notIts: {
+    en: 'A preview runs the project\'s code, so only the project\'s own session starts it. Ask for it in the project\'s room.',
+    ko: '미리보기는 프로젝트의 코드를 실행하므로 프로젝트 자신의 세션만 시작합니다. 프로젝트 방에서 요청하세요.',
+  },
+}
+
+// Why this account may not run a project's code on this machine, as {en, ko}, or null when it may (ARCH-43). On a host the
+// project user alone may. Where there is none, every account but root may, once that is established. Only Linux has a host.
+// `accounts` is the inspection when the caller made it already.
+export async function projectCodeRefusal({ call = run, uid = process.getuid?.(), platform = process.platform, accounts } = {}) {
+  if (platform !== 'linux') return null
+  const { service, project, problems, absent } = accounts ?? await inspectUsers({ call })
+  const because = (...reasons) => ({ en: reasons.map(({ en }) => en).join('\n'), ko: reasons.map(({ ko }) => ko).join('\n') })
+  if (service && uid !== 0 && uid === project?.uid) return problems.length ? because(...problems) : null
+  if (!absent || problems.length) return because(service ? PROJECT_CODE.notIts : PROJECT_CODE.noUser, ...problems)
+  const open = await unestablished(call)
+  return open.length || uid === 0 ? because(PROJECT_CODE.noUser, ...open) : null
+}
+
+// What is left open about a machine that `inspectUsers` takes for one without a server, as [{en, ko}]: empty once three
+// absences are confirmed, neither account exists and nothing records one. The inspection answers the same for all of these
+// and reports none as a problem, because a server start, a declared development run and the first run read it too.
+async function unestablished(call) {
+  const open = (en, ko) => [{ en: `Whether this machine has a server could not be established: ${en}`, ko: `이 기기에 서버가 있는지 확인하지 못했습니다: ${ko}` }]
+  for (const name of [HYPER_USERS.service, HYPER_USERS.project]) {
+    const lookup = await call('getent', ['passwd', name])
+    if (lookup.code === 0) return open(`getent answered for the account ${name}, but not with that account.`, `getent가 ${name} 계정에 대해 그 계정이 아닌 답을 냈습니다.`)
+    if (lookup.code !== 2) return open(`the lookup of the account ${name} failed (${said(lookup)}).`, `${name} 계정 조회가 실패했습니다(${said(lookup)}).`)
+  }
+  const base = ['/', '/etc']
+  if (!await statOf(base, call)) return open(`${base.join(' or ')} could not be read.`, `${base.join(' 또는 ')}를 읽지 못했습니다.`)
+  // Only English says why it failed in words that are known here.
+  const records = await call('stat', ['-c', '%u %f', RECORDS], { env: { ...process.env, LC_ALL: 'C' } })
+  if (records.code === 0) return open(
+    `${RECORDS} exists, but neither ${HYPER_USERS.service} nor ${HYPER_USERS.project} does. Find out who made it and move it away.`,
+    `${RECORDS}는 있는데 ${HYPER_USERS.service}와 ${HYPER_USERS.project} 계정은 없습니다. 누가 만들었는지 확인하고 옮기세요.`)
+  return /No such file/.test(records.stderr) ? [] : open(`${RECORDS} could not be read (${said(records)}).`, `${RECORDS}를 읽지 못했습니다(${said(records)}).`)
+}
+
 // Why this account may not run the server on Linux, or null. The server runs as the service user, and only when it can
 // start project sessions as the project user: with its own rights they would reach administrator rights (ARCH-18).
 // src/hyper-launch.mjs starts them there; its `projectLauncher` is the sign that this build can.

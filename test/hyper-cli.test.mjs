@@ -9,6 +9,7 @@ import test, { after } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { callLocal, hyperCLI } from '../src/hyper-cli.mjs'
 import { CONTRACT, HYPER_COMMANDS, hyperStateDir, loadModule, ownerDir, projectId, SERVICES, serverFile } from '../src/hyper-contract.mjs'
+import { developmentRun, inspectUsers } from '../src/hyper-users.mjs'
 import { execute } from './helpers/vibe-fixture.mjs'
 
 const pkg = fileURLToPath(new URL('../', import.meta.url))
@@ -185,6 +186,68 @@ test('a preview asks for a server before it asks which account may run it', asyn
     if (caller === 'the project user') assert.deepEqual(await typed('start', caller), reached('preview', 'start'))
     else await assert.rejects(typed('start', caller), /this server has no user of its own for that yet/, caller)
   }
+})
+
+// What `preview` answered each caller before `vibe showcase` got a rule of its own for the same question (ARCH-43), word for word.
+async function previewBefore(step, { dev, call, uid, platform }) {
+  if (platform !== 'linux') return 'runs'
+  const accounts = await inspectUsers({ call }), { service, project } = accounts
+  if (uid !== 0 && uid === project?.uid || (step === 'start' ? developmentRun({ dev, uid, accounts }) : !service)) return 'runs'
+  if (step === 'start' && !service) return "A preview runs the project's code, and this server has no user of its own for that yet. Run gusta vps first."
+  if (step === 'start') return "A preview runs the project's code, so only the project's own session starts it. Ask for it in the project's room."
+  return uid === service.uid ? 'asks the server' : 'is handed over'
+}
+
+test('a preview answers every caller on every machine as it did before the core served a branch', async t => {
+  const { env, save } = await serverState(t), project = await folder(t)
+  await mkdir(path.join(project, '.git'))
+  // Past the question for a server, which comes first.
+  await save(RUNNING)
+  const answer = (stdout, code = 0, stderr = '') => ({ code, stdout, stderr })
+  const copy = { 'cat /opt/gusta-hyper/version': answer('one') }
+  const machine = (names, answers = {}, stat = () => undefined) => async (command, args) => ({ ...copy, ...answers })[[command, ...args].join(' ')]
+    ?? (command === 'find' ? answer('') : command === 'stat' ? stat(args.at(-1)) : undefined) ?? accounts(...names)(command, args)
+  const both = ['gusta', 'gusta-work'], uninspected = () => assert.fail('an account was inspected')
+  const records = why => file => file === '/etc/gusta-hyper' ? answer('', 1, why) : undefined, bare = answers => machine([], answers, records('No such file or directory'))
+  const machines = {
+    'both accounts': { call: machine(both) },
+    'both accounts, a group lookup that failed': { call: machine(both, { 'id -Gn gusta-work': answer('', 1) }) },
+    'both accounts with one id': { call: machine(both, { 'getent passwd gusta-work': answer('gusta-work:x:990:990::/home/gusta-work:/bin/bash'), 'cat /etc/gusta-hyper/gusta-work': answer('990') }), own: 990 },
+    'the project account alone': { call: machine(['gusta-work']) },
+    'the service account alone': { call: machine(['gusta']) },
+    'neither account': { call: bare() },
+    'an inspection that fails': { call: async () => answer('', 1) },
+    'an account lookup that ended with another code': { call: bare({ 'getent passwd gusta': answer('', 3) }) },
+    'an account lookup answered with another account': { call: bare({ 'getent passwd gusta': answer('someone:x:990:990::/home/someone:/bin/sh') }) },
+    '/ and /etc cannot be read': { call: machine([], {}, () => answer('', 1)) },
+    'the records folder cannot be read': { call: machine([], {}, records('Permission denied')) },
+    'a records folder while neither account exists': { call: machine([]) },
+    'a record that does not hold the id of its account': { call: machine(both, { 'cat /etc/gusta-hyper/gusta': answer('12') }) },
+    'a record that cannot be read': { call: machine(both, { 'cat /etc/gusta-hyper/gusta-work': answer('', 1) }) },
+    macOS: { platform: 'darwin', call: uninspected },
+    Windows: { platform: 'win32', call: uninspected },
+  }
+  const now = async (step, { dev, ...caller }) => {
+    let seen
+    const load = async file => file === './hyper-preview-sources.mjs' ? { previewsOf: async () => { seen = 'asks the server'; return [] } } : build(file)
+    const inTerminal = async () => { seen = 'is handed over'; return 0 }
+    const args = ['preview', step, '--target', project]
+    return hyperCLI(args, { word: 'web', env: { ...env, ...dev && { GUSTA_HOST_DEV: '1' } }, load, stdout: { write() {} }, serviceUser: { ...caller, inTerminal } }).then(result => {
+      if (result) assert.deepEqual(result, reached(...args))
+      return result ? 'runs' : seen
+    }, error => seen ?? error.message)
+  }
+  const answers = new Set()
+  for (const [name, { platform = 'linux', call, own = 991 }] of Object.entries(machines)) {
+    for (const [caller, uid] of Object.entries({ root: 0, 'the project user': own, 'the service user': 990, 'another account': 1000 })) {
+      for (const dev of [false, true]) for (const step of ['start', 'list', 'stop']) {
+        const asked = { dev, uid, platform, call }, expected = await previewBefore(step, asked)
+        assert.equal(await now(step, asked), expected, `${name}, ${caller}${dev ? ' in a declared development run' : ''}, ${step}`)
+        answers.add(expected)
+      }
+    }
+  }
+  assert.equal(answers.size, 5)
 })
 
 test('what a unit of an installed host runs still works under the alias', async t => {

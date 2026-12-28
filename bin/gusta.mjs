@@ -243,10 +243,20 @@ async function applyIdentity(command, args) {
   process.stderr.write(`${identityNotice(filled, translator(await readUiLanguage()))}\n`)
 }
 
-async function main() {
+// Whether this account may run a project's code, for the one command that needs the answer before anything reaches a project:
+// `vibe showcase` (ARCH-43). Git runs what a project's configuration names, so the answer comes before any Git too.
+async function projectCodeCheck([command, step]) {
+  if (command !== 'vibe' || step !== 'showcase') return undefined
+  const refusal = await (await import('../src/hyper-users.mjs')).projectCodeRefusal()
+  if (!refusal) return { refused: null }
+  const { readUiLanguage, translator } = await import('../src/ui-language.mjs')
+  return { refused: translator(await readUiLanguage())(refusal.en, refusal.ko) }
+}
+
+async function main(check) {
   const rawArgs = process.argv.slice(2)
   const command = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs.shift() : undefined
-  await applyIdentity(command, rawArgs)
+  if (!check?.refused) await applyIdentity(command, rawArgs)
   if (['new', 'setup', 'projects', 'outline'].includes(command)) return (await import('../src/project-cli.mjs')).projectCLI(command, rawArgs)
   // The last word is an alias: the units and sessions of an installed host call it (HYPER-57, HYPER-59).
   if (['web', 'vps', 'hyper'].includes(command)) return (await import('../src/hyper-cli.mjs')).hyperCLI(rawArgs, { word: command })
@@ -261,7 +271,7 @@ async function main() {
   if (['config', 'settings', 'preference'].includes(command) || (command === 'help' && rawArgs[0] === 'config')) {
     return (await import('../src/config-cli.mjs')).runConfigCLI(command === 'help' ? ['--help'] : rawArgs, command !== 'preference')
   }
-  if (command === 'vibe') return (await import('../src/vibe-cli.mjs')).runVibeCLI(rawArgs)
+  if (command === 'vibe') return (await import('../src/vibe-cli.mjs')).runVibeCLI(rawArgs, { check })
   if (command === 'agents' && rawArgs[0] === 'brief') return (await import('../src/agent-briefing.mjs')).briefingCLI(rawArgs.slice(1))
   if (command === 'agents' && rawArgs[0] === 'strengths') return (await import('../src/agent-strengths-cli.mjs')).strengthsCLI(rawArgs.slice(1))
   if (command === 'agents' && rawArgs[0] === 'policy') return (await import('../src/agent-catalog.mjs')).agentsPolicyCLI(rawArgs.slice(1))
@@ -484,15 +494,17 @@ async function main() {
 }
 
 async function start() {
+  // Before the maintenance, which runs Git in the registered projects.
+  const check = await projectCodeCheck(process.argv.slice(2))
   // npm --ignore-scripts and manually replaced global installs catch up here.
-  if (!process.argv.some(arg => ['-h', '--help', '--dry-run'].includes(arg)) && import.meta.url.includes('/node_modules/@haeram/gusta/')) {
+  if (!check?.refused && !process.argv.some(arg => ['-h', '--help', '--dry-run'].includes(arg)) && import.meta.url.includes('/node_modules/@haeram/gusta/')) {
     const { isGlobalCLI } = await import('../src/cli-update.mjs')
     if (await isGlobalCLI()) {
       try { await (await import('../src/project-updates.mjs')).maintainProjects() }
       catch (error) { console.error('gusta projects update: ' + error.message) }
     }
   }
-  return main()
+  return main(check)
 }
 
 start().catch(async (error) => {

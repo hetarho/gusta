@@ -1,0 +1,324 @@
+// `vibe showcase`: one branch of a project served on this machine (ARCH-43), with no server beside it. The branch is the
+// user's: its tip is shown from a detached worktree made for it, and nothing here creates, moves or deletes a branch.
+import { execFile, spawn } from 'node:child_process'
+import { createHash, randomUUID } from 'node:crypto'
+import { access, mkdir, open, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import net from 'node:net'
+import { uptime } from 'node:os'
+import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { promisify } from 'node:util'
+import { SkillPackageError } from './errors.mjs'
+import { worktreeClean } from './landed.mjs'
+import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
+import { readSetting } from './settings.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
+import { runtimeRoot, worktreeHome } from './work-runtime.mjs'
+import { git, inspectWorkspace } from './workspace.mjs'
+
+// limitMs: the longest a served branch runs (ARCH-34). readyMs: the longest its screen may take to answer. stopMs: how long
+// what was told to end may take before it is killed. watchMs: how often the watcher looks. lockMs: how long a step waits for
+// another one on the same branch, which may be checking out a large tree.
+export const BRANCH_SERVE = { limitMs: 12 * 60 * 60 * 1000, readyMs: 120_000, stopMs: 2000, watchMs: 2000, lockMs: 60_000 }
+
+const WINDOWS = process.platform === 'win32'
+const fail = (message, details) => { throw new SkillPackageError(message, details) }
+const there = file => access(file).then(() => true, () => false)
+// Git says on standard error why it failed.
+const reasonOf = error => (error.stderr || error.message).trim().split('\n')[0]
+const language = async () => translator(await readUiLanguage())
+
+// `check` is the answer the entry got on who may run project code here: {refused: null}, or {refused: why}. Serving runs the
+// project's code, and list and stop run Git in its folder, so every step asks for it before it reads anything (ARCH-43).
+function permitted(check) {
+  if (check?.refused !== null) fail(check?.refused || 'Nobody asked who may run project code on this machine, so nothing runs.')
+}
+
+async function context({ targetRoot }) {
+  const t = await language(), workspace = await inspectWorkspace({ targetRoot })
+  if (!workspace.git?.head) fail(t('Run this in a project folder with a commit.', '커밋이 있는 프로젝트 폴더에서 실행하세요.'))
+  return {
+    t,
+    root: workspace.git.worktrees.find(tree => !tree.bare)?.path ?? workspace.git.root,
+    records: path.join(runtimeRoot(workspace), 'showcases'),
+    // Vite and others refuse files under .git, so the worktrees are not beside the records.
+    home: worktreeHome(workspace),
+  }
+}
+
+// ---- The process ----
+
+// Starts what outlives this command. It leads a process group, so that all it starts is stopped with it.
+async function detach(command, args, options) {
+  const child = spawn(command, args, { ...options, detached: true, windowsHide: true })
+  await new Promise((resolve, reject) => child.once('spawn', resolve).once('error', reject))
+  child.unref()
+  return child.pid
+}
+
+// Signals the group: 'told', 'gone' when nothing of it runs, or 'foreign' when it is another account's.
+function tell(pid, signal) {
+  try { process.kill(WINDOWS ? pid : -pid, signal); return 'told' }
+  catch (error) { return error.code === 'EPERM' ? 'foreign' : 'gone' }
+}
+
+// Ends the group and says whether it is over: false for another account's.
+async function stopGroup(pid) {
+  // Windows has no process groups: its own tool ends a command with all it started.
+  if (WINDOWS) await promisify(execFile)('taskkill', ['/pid', String(pid), '/t', '/f']).catch(() => {})
+  for (const signal of ['SIGTERM', 'SIGKILL']) {
+    const answer = tell(pid, signal)
+    if (answer !== 'told') return answer === 'gone'
+    for (const until = Date.now() + BRANCH_SERVE.stopMs; Date.now() < until;) {
+      if (tell(pid, 0) === 'gone') return true
+      await sleep(50)
+    }
+  }
+  return true
+}
+
+// When Linux started a process, in its own count. null on another platform, and for one that is gone.
+const bornAt = pid => readFile(`/proc/${pid}/stat`, 'utf8').then(text => text.slice(text.lastIndexOf(')') + 2).split(' ')[19], () => null)
+
+// Whether the process of a record still runs. After a restart, or with time, its number is another process's.
+async function running({ pid, born, startedAt }) {
+  // No run has a number below 2, and a signal to -1 reaches every process of the account.
+  if (!(pid > 1) || tell(pid, 0) === 'gone') return false
+  if (!born) return Date.parse(startedAt) > Date.now() - uptime() * 1000
+  // The shell that led the group can be gone before the rest of it. Its number stays taken until then.
+  return [born, null].includes(await bornAt(pid))
+}
+
+// A free port of 127.0.0.1. `taken` names ports that a program holds on another address, which leaves them free here.
+async function freePort(taken) {
+  for (;;) {
+    const port = await new Promise((resolve, reject) => {
+      const probe = net.createServer().once('error', reject).listen(0, '127.0.0.1', () => {
+        const { port } = probe.address()
+        probe.close(() => resolve(port))
+      })
+    })
+    if (!taken.includes(port)) return port
+  }
+}
+
+async function answered({ t }, { pid, port }, readyMs, probe) {
+  const until = Date.now() + readyMs
+  for (let answer; !answer?.ok;) {
+    if (tell(pid, 0) === 'gone') fail(t('the serve command ended before the screen answered.', '화면이 응답하기 전에 서빙 명령이 끝났습니다.'))
+    const left = until - Date.now()
+    if (left <= 0) fail(t(
+      `the screen did not answer on 127.0.0.1:$PORT within ${readyMs} ms${answer?.status ? ` (last status ${answer.status})` : ''}.`,
+      `화면이 ${readyMs}ms 안에 127.0.0.1:$PORT에서 응답하지 않았습니다${answer?.status ? `(마지막 상태 ${answer.status})` : ''}.`))
+    answer = await probe(`http://127.0.0.1:${port}/`, left)
+    if (!answer.ok) await sleep(Math.min(50, left))
+  }
+}
+
+// ---- The worktree and the record ----
+
+// The mark of a worktree made here, in that worktree's own Git folder. Other work can stand beside it under a name that
+// starts the same way, so without the mark a worktree is nobody's to check out or remove here.
+const MARK = 'gusta-showcase'
+const markOf = async tree => path.join((await git(tree, ['rev-parse', '--absolute-git-dir'])).trim(), MARK)
+const marked = tree => markOf(tree).then(there, () => false)
+
+const PREFIX = 'showcase-'
+const nameOf = branch => `${branch.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${createHash('sha256').update(branch).digest('hex').slice(0, 8)}`
+const locked = (ctx, branch, run) => controlTransaction(path.join(ctx.records, `${nameOf(branch)}.lock`), run, { wait: BRANCH_SERVE.lockMs })
+const logOf = ({ file }) => file.replace(/json$/, 'log')
+const save = ({ file, ...run }) => atomicJSON(file, run)
+
+// The recorded runs of one branch, or of all, each with its `file`. A worktree has one record, under its own name.
+async function runsOf(ctx, branch) {
+  const names = await readdir(ctx.records).catch(error => { if (error.code === 'ENOENT') return []; throw error })
+  const runs = await Promise.all(names.filter(name => name.endsWith('.json')).map(name => name.slice(0, -'.json'.length)).sort().map(async name => {
+    const file = path.join(ctx.records, `${name}.json`)
+    return { ...await readJSON(file).catch(() => null), file }
+  }))
+  return runs.filter(run => run.branch && (branch === undefined || run.branch === branch))
+}
+
+// Whether the record is still this run's: a later one takes over the worktree with its record.
+const recorded = async (ctx, run) => (await runsOf(ctx, run.branch)).some(({ id }) => id === run.id)
+
+// The branch here, or the copy of it a remote has.
+async function tipOf(root, branch) {
+  if (await git(root, ['check-ref-format', '--branch', branch]).then(() => false, () => true)) return null
+  const refs = (await git(root, ['for-each-ref', '--format=%(refname)', `refs/heads/${branch}`, `refs/remotes/*/${branch}`])).split('\n')
+  const ref = refs.find(name => name === `refs/heads/${branch}`) ?? refs.find(name => name.startsWith('refs/remotes/'))
+  return ref ? (await git(root, ['rev-parse', `${ref}^{commit}`])).trim() : null
+}
+
+const withFiles = t => t('it holds changed or untracked files', '바뀐 파일이나 추적하지 않는 파일이 있습니다')
+
+// Checks the tip out, detached so that the branch can stay checked out where it is. A worktree that an earlier run left is
+// used again when nothing in it can be lost, `last` before the others. One that holds a changed or untracked file is left as
+// it is, and the next free name beside it is taken. Returns the worktree and those that stay for their files.
+async function checkOut(ctx, branch, tip, last) {
+  await git(ctx.root, ['worktree', 'prune'])
+  const base = path.join(ctx.home, PREFIX + nameOf(branch)), found = []
+  for (const name of (await readdir(ctx.home).catch(() => [])).sort()) {
+    const tree = path.join(ctx.home, name)
+    if ((tree === base || tree.startsWith(`${base}.`)) && await marked(tree)) found.push({ tree, clean: await worktreeClean({ cwd: tree, git }) })
+  }
+  const kept = found.filter(({ clean }) => !clean).map(({ tree }) => ({ path: tree, why: withFiles(ctx.t) }))
+  const free = found.filter(({ clean }) => clean).map(({ tree }) => tree)
+  let tree = free.includes(last) ? last : free[0]
+  if (tree) await git(tree, ['checkout', '--quiet', '--detach', tip])
+  else {
+    tree = base
+    for (let next = 2; await there(tree); next++) tree = `${base}.${next}`
+    await mkdir(ctx.home, { recursive: true })
+    await git(ctx.root, ['worktree', 'add', '--quiet', '--detach', tree, tip])
+    await writeFile(await markOf(tree), '')
+  }
+  return { tree, kept }
+}
+
+// Removes the worktree of a run that is over, unless it has to stay. Returns why it does.
+async function removeTree(ctx, tree) {
+  if (!await there(tree)) return
+  if (!await marked(tree)) return ctx.t('it is not the worktree of a served branch', '띄운 브랜치의 worktree가 아닙니다')
+  if (!await readSetting({ root: ctx.root }, 'prune-branches')) return 'SETTINGS prune-branches: false'
+  if (!await worktreeClean({ cwd: tree, git })) return withFiles(ctx.t)
+  // Not forced: Git refuses when a file was written there meanwhile.
+  await git(ctx.root, ['worktree', 'remove', tree])
+}
+
+// What a run leaves once its process is over goes: the worktree, then the record with its log. A worktree that stays keeps its
+// record, which names no process any more. Returns {path, why} for it. The caller holds the branch's lock.
+async function clear(ctx, run) {
+  const why = await removeTree(ctx, run.path).catch(reasonOf)
+  if (why) {
+    await save({ ...run, pid: null })
+    return { path: run.path, why }
+  }
+  await rm(run.file, { force: true })
+  await rm(logOf(run), { force: true })
+}
+
+const refuseForeign = ({ t }, { branch, pid }) => fail(t(
+  `The server of ${branch} still runs: process ${pid} belongs to another account.`, `${branch}의 서버가 계속 돌고 있습니다: 프로세스 ${pid}는 다른 계정의 것입니다.`))
+
+// Ends a run under its branch's lock: the process first, then what it leaves. Returns whether it ran, and what stays.
+async function end(ctx, run) {
+  const ran = await running(run)
+  if (ran && !await stopGroup(run.pid)) refuseForeign(ctx, run)
+  return { ran, kept: await clear(ctx, run) }
+}
+
+// ---- The end that nobody types ----
+
+// No server watches a served branch, so a process of its own does. The serve that starts it was permitted, and both run as one account.
+const WATCHER = `const [module, watched] = process.argv.slice(1)
+await (await import(module)).watchBranch(JSON.parse(watched), { check: { refused: null } })`
+
+const startWatcher = (ctx, run) => detach(process.execPath,
+  ['--input-type=module', '-e', WATCHER, import.meta.url, JSON.stringify({ targetRoot: ctx.root, run })], { cwd: ctx.root, stdio: 'ignore' })
+
+// Ends a run at its limit, and leaves when the run is over before.
+export async function watchBranch({ targetRoot, run }, { check, now = Date.now, wait = sleep } = {}) {
+  permitted(check)
+  for (let left; (left = Date.parse(run.endsAt) - now()) > 0;) {
+    if (!await running(run)) return
+    await wait(Math.min(left, BRANCH_SERVE.watchMs))
+  }
+  if (!await running(run) || !await stopGroup(run.pid)) return
+  const ctx = await context({ targetRoot })
+  // A serve or a stop that came meanwhile holds the lock and may have taken the record.
+  await locked(ctx, run.branch, async () => { if (await recorded(ctx, run)) await clear(ctx, run) })
+}
+
+// ---- The steps ----
+
+const shown = ({ branch, port, pid, path, commit, startedAt, endsAt }) => ({ branch, url: `http://127.0.0.1:${port}`, port, pid, path, commit, startedAt, endsAt })
+
+// `limitMs` null sets no limit: another end is the caller's. `takenPorts` are ports to keep clear of.
+async function serve(options = {}, { check, limitMs = BRANCH_SERVE.limitMs, takenPorts = [], now = Date.now, probe } = {}) {
+  permitted(check)
+  const t = await language(), { branch, command } = options, readyMs = Number(options.readyTimeoutMs ?? BRANCH_SERVE.readyMs)
+  if (!branch) fail(t('--branch is required.', '--branch가 필요합니다.'))
+  if (!command?.trim()) fail(t(
+    '--command is required: what serves the screen on 127.0.0.1 at $PORT. It runs in a worktree with tracked files only, so it installs and sets what it needs itself.',
+    '--command가 필요합니다. 127.0.0.1의 $PORT에서 화면을 서빙하는 명령입니다. 추적 파일만 있는 worktree에서 돌므로 필요한 설치와 환경 값은 명령이 스스로 마련합니다.'))
+  if (!Number.isSafeInteger(readyMs) || readyMs < 1) fail(t('--ready-timeout-ms is a positive integer.', '--ready-timeout-ms는 양의 정수입니다.'))
+  const ctx = await context(options), tip = await tipOf(ctx.root, branch)
+  if (!tip) fail(t(`There is no branch ${branch}.`, `브랜치 ${branch}가 없습니다.`))
+
+  let run, kept
+  try {
+    await locked(ctx, branch, async () => {
+      let last
+      for (const before of await runsOf(ctx, branch)) {
+        if (!await running(before)) continue
+        if (!await stopGroup(before.pid)) refuseForeign(ctx, before)
+        await save({ ...before, pid: null })
+        last = before.path
+      }
+      const place = await checkOut(ctx, branch, tip, last)
+      kept = place.kept
+      run = { schemaVersion: 1, id: randomUUID(), branch, commit: tip, path: place.tree, file: path.join(ctx.records, `${path.basename(place.tree).slice(PREFIX.length)}.json`) }
+      // From here on the worktree has a record, whatever cuts this start.
+      await save(run)
+      const port = await freePort(takenPorts), log = await open(logOf(run), 'w', 0o600)
+      try {
+        const pid = await detach(command, [], { cwd: run.path, shell: true, env: { ...process.env, PORT: String(port) }, stdio: ['ignore', log.fd, log.fd] })
+        const start = now(), iso = time => new Date(time).toISOString()
+        run = { ...run, port, pid, born: await bornAt(pid), startedAt: iso(start), ...(limitMs ? { endsAt: iso(start + limitMs) } : {}) }
+      } finally { await log.close() }
+      await save(run)
+      if (limitMs) await startWatcher(ctx, run)
+    })
+    // Outside the lock, so that a stop can end a start that does not answer. The watcher needs none of what this loads.
+    await answered(ctx, run, readyMs, probe ?? (await import('./vibe-ab.mjs')).probeView)
+  } catch (error) {
+    const details = [...error.details ?? []]
+    if (run) {
+      details.push(...(await readFile(logOf(run), 'utf8').catch(() => '')).trimEnd().split('\n').filter(Boolean).slice(-8))
+      await locked(ctx, branch, async () => {
+        // A serve or a stop that came meanwhile ended this run and may have taken the record.
+        const left = await recorded(ctx, run) && (await end(ctx, run)).kept
+        if (left) details.push(staying(left, t))
+      }).catch(failure => details.push(reasonOf(failure)))
+    }
+    fail(t(`${branch} is not served: ${reasonOf(error)}`, `${branch}를 띄우지 못했습니다: ${reasonOf(error)}`), details)
+  }
+  return { schemaVersion: 1, ok: true, ...shown(run), ...(kept.length ? { kept } : {}) }
+}
+
+// What runs now. A worktree that stays without a process is not a run: the stop named it.
+async function list(options = {}, { check } = {}) {
+  permitted(check)
+  const runs = await runsOf(await context(options)), alive = await Promise.all(runs.map(running))
+  return { schemaVersion: 1, ok: true, showcases: runs.filter((_, index) => alive[index]).map(shown) }
+}
+
+async function stop({ branch, ...options } = {}, { check } = {}) {
+  permitted(check)
+  const t = await language()
+  if (!branch) fail(t('Name the branch: gusta vibe showcase stop <branch>', '브랜치를 지정하세요: gusta vibe showcase stop <branch>'))
+  const ctx = await context(options)
+  const ended = await locked(ctx, branch, async () => {
+    const answers = []
+    for (const run of await runsOf(ctx, branch)) answers.push(await end(ctx, run))
+    return answers
+  })
+  if (!ended.length) fail(t(`No showcase of ${branch} is recorded here.`, `여기에 기록된 ${branch}의 쇼케이스가 없습니다.`))
+  const kept = ended.flatMap(answer => answer.kept ?? [])
+  return { schemaVersion: 1, ok: true, branch, stopped: ended.some(({ ran }) => ran), ...(kept.length ? { kept } : {}) }
+}
+
+export const SHOWCASE_STEPS = { serve, list, stop }
+
+const staying = ({ path, why }, t) => t(`The worktree ${path} stays: ${why}.`, `worktree ${path}를 남겼습니다: ${why}.`)
+
+// What a person reads without --json: `out` is the answer, `note` stands beside it on standard error.
+export async function renderShowcase(step, result) {
+  const t = await language(), lines = rows => rows.map(row => `${row}\n`).join('')
+  const kept = (result.kept ?? []).map(entry => staying(entry, t))
+  const until = ({ endsAt }) => endsAt ? t(`until ${new Date(endsAt).toLocaleString('en')}`, `${new Date(endsAt).toLocaleString('ko')}까지`) : ''
+  if (step === 'serve') return { out: lines([result.url]), note: lines([t(`It runs ${until(result)}. To end it before: gusta vibe showcase stop <branch>.`, `${until(result)} 돕니다. 먼저 끝내려면 gusta vibe showcase stop <branch>.`), ...kept]) }
+  if (step === 'stop') return { out: lines([result.stopped ? t(`Stopped: ${result.branch}`, `정지: ${result.branch}`) : t(`Not running: ${result.branch}`, `실행 중이 아님: ${result.branch}`), ...kept]), note: '' }
+  return { out: lines(result.showcases.map(entry => `${entry.branch}  ${entry.url}  ${until(entry)}`)) || lines([t('No showcase runs.', '실행 중인 쇼케이스가 없습니다.')]), note: '' }
+}
