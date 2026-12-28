@@ -783,8 +783,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T661 | work | gusta-session-start-brandweb-8fe4f1ff | 4ebbfb31b105 | 2026-12-28T08:20Z |
 | T655 | work | gusta-session-start-brandweb-8fe4f1ff | 06188b99c3ec | 2026-12-28T08:33Z |
+| T674 | work | gusta-session-start-brandweb-8fe4f1ff | d89d782ae279 | 2026-12-28T13:12Z |
 
 ## log
+- 261228 T674 integrated
 - 261228 fix strengths: a renewal over the live Arena rows ends (index_score)
 - 261228 T712 integrated
 - 261228 strength in progress: T712 (branch gusta-session-start-strength-07913df8)
@@ -804,4 +806,3 @@ gusta-kind: sessions
 - 261228 T720 done
 - 261228 T716 done
 - 261228 T715 done
-- 261228 T692 done
