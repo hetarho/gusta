@@ -476,6 +476,8 @@
     @apply relative max-h-[90dvh] w-full max-w-(--shell-max) space-y-3 overflow-y-auto border border-edge bg-panel p-4 shadow-surface;
     padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    /* A drag that is not a push neither scrolls the page behind nor refreshes it. */
+    overscroll-behavior-y: contain;
   }
   .sheet h2 { @apply type-display; }
   /* Project settings is a tall sheet, also while its rows are read. */
@@ -1180,7 +1182,7 @@
   .chat-actions.setting-choices button { min-height: var(--size-small); }
   .chat-actions.setting-choices button:not([aria-pressed="true"]) { color: var(--tone-quiet); }
 
-  /* A sheet. Its mark can be pushed down. It is the lightest of the panes, so what stands beside its text is a step lighter too. */
+  /* A sheet. It can be pushed down, by its mark with a mouse too. It is the lightest of the panes, so what stands beside its text is a step lighter too. */
   .sheet {
     --color-muted: var(--tone-quiet);
     border-color: var(--edge-dense);

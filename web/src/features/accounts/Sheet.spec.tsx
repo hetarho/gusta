@@ -271,3 +271,181 @@ it.each([['far', 200, true], ['a little', 30, false]])('follows a push down on i
   expect(close).toHaveBeenCalledTimes(closes ? 1 : 0);
   if (!closes) expect(dialog()!.style.transform).toBe('');
 });
+
+type Finger = [y: number, x?: number, identifier?: number];
+
+// jsdom has no TouchEvent constructor to rely on. `fingers` are those the event names: the ones on the screen, or the lifted one.
+async function touch(target: Element, type: string, fingers: Finger[], timeStamp: number, cancelable = true) {
+  const event = new Event(type, { bubbles: true, cancelable });
+  const list = fingers.map(([clientY, clientX = 50, identifier = 0]) => ({ clientY, clientX, identifier }));
+  const lifted = type === 'touchend' || type === 'touchcancel';
+  Object.defineProperties(event, {
+    touches: { value: lifted ? [] : list }, changedTouches: { value: list }, timeStamp: { value: timeStamp },
+  });
+  await act(async () => { target.dispatchEvent(event); });
+  return event;
+}
+
+const inSheet = (selector: string) => dialog()!.querySelector<HTMLElement>(selector)!;
+const moved = () => dialog()!.style.transform;
+
+it.each([
+  ['title', 'h2', 'far', 97, 5000, true],
+  ['content', 'p', 'far', 97, 5000, true],
+  ['content', 'p', 'fast', 30, 40, true],
+  ['content', 'button', 'far', 97, 5000, true],
+  ['content', 'input[type="checkbox"]', 'far', 97, 5000, true],
+  ['title', 'h2', 'a little', 96, 5000, false],
+  ['content', 'p', 'a little', 30, 5000, false],
+  ['content', 'p', 'fast but hardly', 24, 10, false],
+])('follows a finger down on its %s (%s) and closes when it goes %s', async (_part, selector, _name, way, ms, closes) => {
+  stubAnimate();
+  const close = vi.fn();
+  await render(<Sheet title="A sheet" close={close} dismissable><p>Words</p><button>Row</button><input type="checkbox" /></Sheet>);
+  played = [];
+  const part = inSheet(selector);
+  await touch(part, 'touchstart', [[100]], 10);
+  expect((await touch(part, 'touchmove', [[110]], 12)).defaultPrevented).toBe(true);
+  expect(moved()).toBe('translateY(10px)');
+  // Once it is a push it stays one, also sideways.
+  expect((await touch(part, 'touchmove', [[100 + way, 300]], 15)).defaultPrevented).toBe(true);
+  expect(moved()).toBe(`translateY(${way}px)`);
+  await touch(part, 'touchend', [[100 + way, 300]], 10 + ms);
+  expect(close).toHaveBeenCalledTimes(closes ? 1 : 0);
+  if (closes) return;
+  expect(moved()).toBe('');
+  expect(played.map(({ frames }) => frames)).toEqual([[{ transform: `translateY(${way}px)` }, { transform: 'none' }]]);
+});
+
+const select = (selector: string) => getSelection()!.selectAllChildren(inSheet(selector));
+
+type Left = { on?: string; to?: Finger; before?: () => void; during?: () => void; cancelable?: boolean };
+it.each<[string, Left]>([
+  ['the sheet is scrolled', { before: () => { dialog()!.scrollTop = 5; } }],
+  ['a list under the finger is scrolled', { on: 'li', before: () => { inSheet('ul').scrollTop = 5; } }],
+  ['a list reaches its top on the way', { on: 'li', before: () => { inSheet('ul').scrollTop = 5; }, during: () => { inSheet('ul').scrollTop = 0; } }],
+  ['it goes up', { to: [90] }],
+  ['it goes more sideways than down', { to: [110, 61] }],
+  ['it goes as far sideways as down', { to: [110, 40] }],
+  ['the browser scrolls already', { cancelable: false }],
+  ['it starts on a text field', { on: 'input:not([type])' }],
+  ['it starts on a password field', { on: 'input[type="password"]' }],
+  ['it starts on a slider', { on: 'input[type="range"]' }],
+  ['it starts on a text area', { on: 'textarea' }],
+  ['it starts on a selection box', { on: 'select' }],
+  ['it starts in editable text', { on: '[contenteditable] b' }],
+  ['it selects text', { during: () => select('p') }],
+])('leaves a drag on its content to the browser when %s', async (_name, { on = 'p', to = [110], before, during, cancelable }) => {
+  const close = vi.fn();
+  await render(
+    <Sheet title="A sheet" close={close} dismissable>
+      <p>Words</p><ul><li>Row</li></ul><input /><input type="password" /><input type="range" /><textarea /><select />
+      <div contentEditable suppressContentEditableWarning><b>Text</b></div>
+    </Sheet>,
+  );
+  before?.();
+  const part = inSheet(on);
+  await touch(part, 'touchstart', [[100]], 10);
+  during?.();
+  expect((await touch(part, 'touchmove', [to], 20, cancelable)).defaultPrevented).toBe(false);
+  expect(moved()).toBe('');
+  // It stays the browser's to its end.
+  expect((await touch(part, 'touchmove', [[400]], 30)).defaultPrevented).toBe(false);
+  expect(moved()).toBe('');
+  await touch(part, 'touchend', [[400]], 40);
+  expect(close).not.toHaveBeenCalled();
+  getSelection()!.removeAllRanges();
+});
+
+it('is pushed while text that was selected before stays selected, and while Safari bounces', async () => {
+  await render(<Sheet title="A sheet" close={() => {}} dismissable><p>Words</p></Sheet>);
+  select('p');
+  Object.defineProperty(dialog()!, 'scrollTop', { value: -3 });
+  await touch(inSheet('p'), 'touchstart', [[100]], 10);
+  await touch(inSheet('p'), 'touchmove', [[120]], 20);
+  expect(moved()).toBe('translateY(20px)');
+  getSelection()!.removeAllRanges();
+});
+
+it('is not pushed when a press outside does not close it', async () => {
+  const close = vi.fn();
+  await render(<Sheet title="A sheet" close={close}><p>Words</p></Sheet>);
+  await touch(inSheet('p'), 'touchstart', [[100]], 10);
+  expect((await touch(inSheet('p'), 'touchmove', [[300]], 20)).defaultPrevented).toBe(false);
+  expect(moved()).toBe('');
+  await touch(inSheet('p'), 'touchend', [[300]], 30);
+  expect(close).not.toHaveBeenCalled();
+});
+
+it.each([['a second finger'], ['a touchcancel']])('springs back without closing on %s', async (name) => {
+  const close = vi.fn();
+  await render(<><button>Beside</button><Sheet title="A sheet" close={close} dismissable><p>Words</p></Sheet></>);
+  const part = inSheet('p');
+  await touch(part, 'touchstart', [[100]], 10);
+  await touch(part, 'touchmove', [[300]], 20);
+  expect(moved()).toBe('translateY(200px)');
+  if (name === 'a touchcancel') await touch(part, 'touchcancel', [[300]], 30);
+  else await touch(named('Beside'), 'touchstart', [[300], [10, 10, 1]], 30);
+  expect(moved()).toBe('');
+  await touch(part, 'touchmove', [[350]], 40);
+  expect(moved()).toBe('');
+  await touch(part, 'touchend', [[350]], 50);
+  expect(close).not.toHaveBeenCalled();
+
+  // The next touch pushes again.
+  await touch(part, 'touchstart', [[100]], 60);
+  await touch(part, 'touchmove', [[300]], 70);
+  await touch(part, 'touchend', [[300]], 80);
+  expect(close).toHaveBeenCalledOnce();
+});
+
+it('gives a touch up when a second finger comes before the first one moves', async () => {
+  await render(<Sheet title="A sheet" close={() => {}} dismissable><p>Words</p></Sheet>);
+  await touch(inSheet('p'), 'touchstart', [[100]], 10);
+  await touch(inSheet('h2'), 'touchstart', [[100], [10, 10, 1]], 20);
+  expect((await touch(inSheet('p'), 'touchmove', [[300]], 30)).defaultPrevented).toBe(false);
+  expect(moved()).toBe('');
+});
+
+it('is pushed on when what the finger touched is removed, and closes with the latest close', async () => {
+  const [first, latest] = [vi.fn(), vi.fn()];
+  await render(<Sheet title="A sheet" close={first} dismissable><p>Words</p></Sheet>);
+  const part = inSheet('p');
+  await touch(part, 'touchstart', [[100]], 10);
+  await touch(part, 'touchmove', [[150]], 20);
+  await render(<Sheet title="A sheet" close={latest} dismissable>Other</Sheet>);
+  expect(part.isConnected).toBe(false);
+  await touch(part, 'touchmove', [[300]], 30);
+  expect(moved()).toBe('translateY(200px)');
+  await touch(part, 'touchend', [[300]], 40);
+  expect(first).not.toHaveBeenCalled();
+  expect(latest).toHaveBeenCalledOnce();
+});
+
+it('leaves a drag on its mark to the mark, and one on a sheet inside it to that sheet', async () => {
+  await render(<Sheet title="Outer" close={() => {}} dismissable><Sheet title="Inner" close={() => {}} dismissable><p>Words</p></Sheet></Sheet>);
+  const [outer, inner] = document.querySelectorAll<HTMLElement>('.sheet');
+  const drag = async (part: Element) => {
+    await touch(part, 'touchstart', [[100]], 10);
+    await touch(part, 'touchmove', [[120]], 20);
+    const at = [outer.style.transform, inner.style.transform];
+    await touch(part, 'touchend', [[120]], 5000);
+    return at;
+  };
+  expect(await drag(outer.querySelector('.sheet-grip')!)).toEqual(['', '']);
+  expect(await drag(inner.querySelector('p')!)).toEqual(['', 'translateY(20px)']);
+  expect(await drag(outer.querySelector('.sheet-backdrop')!)).toEqual(['', '']);
+});
+
+it('follows the finger with reduced motion and returns without a slide', async () => {
+  reduceMotion();
+  stubAnimate();
+  await render(<Sheet title="A sheet" close={() => {}} dismissable><p>Words</p></Sheet>);
+  played = [];
+  await touch(inSheet('p'), 'touchstart', [[100]], 10);
+  await touch(inSheet('p'), 'touchmove', [[130]], 20);
+  expect(moved()).toBe('translateY(30px)');
+  await touch(inSheet('p'), 'touchend', [[130]], 5000);
+  expect(moved()).toBe('');
+  expect(played).toEqual([]);
+});
