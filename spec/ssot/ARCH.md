@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r61 | Development and verification rules for the GUSTA kit.
+> r62 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -508,8 +508,8 @@ gusta-first: [1, 3, 5]
   - A task check is a run of `vibe check --tier task`: the declared task command and the affected tests the session chose. Each run is recorded with its command, its commit, its result and the tests that failed.
   - When a unit ends a task, the host reads the last run of each command. Earlier runs do not count. ← a test that fails and is then repaired is the work itself
   - Every last run passed: the task is merged as before and nothing runs again. ← passing work pays nothing
-  - A command whose last run failed is run once more by the host, on the commit before the task, in a workspace of its own. No model runs for it. A result for the same command and commit is used again.
-  - The two runs are compared by the tests that failed. A test that fails after the task and not before it is a failure the task added. So is one in a test file the earlier commit does not hold. Where the output names no test, a command that failed before the task too counts as the same failure.
+  - A command whose last run failed is run once more by the host, on the commit before the task, in a workspace of its own. No model runs for it. A result for the same command, commit and diff base is used again. ← a script can choose its tests from the diff base without its command line saying so
+  - The two runs are compared by the tests that failed. A test that fails after the task and not before it is a failure the task added. So is one in a test file the earlier commit does not hold. Where neither output names a test, a command that failed before the task too counts as the same failure. Where only the earlier output names tests, the later failure is one the task added. ← a run that breaks before its tests start fails in another way
   - A failure the task added keeps the task open and out of the integration branch, and nothing of the session is merged until it is repaired. The unit gets one turn to repair it, with the failed tests named. When the failure remains, the task is parked with them and the loop goes on with tasks that do not need it. ← the session that knows the change repairs it cheapest, and a wrong judgement otherwise shows only at the closing →~ARCH-30
   - A failure that the commit before the task shows too does not hold the task. The host creates one repair task for it, with the command, the failed tests and the commit, and the report names it. ← a failing test is repaired, by the code or by the test, but not inside a task that did not cause it
   - While an open repair task names a failed test, no second task is made for that test. The report of a later task names the open one.
@@ -518,6 +518,7 @@ gusta-first: [1, 3, 5]
   - It covers the units of `vibe loop` and the workers of a work group. The full check of the closing, the reviewer and CI are not changed.
 
 ## chg
+- r62 261228 ARCH-41✎ A later run that names no test counted as the same failure whenever the earlier one failed, and an earlier result was used again for the same command and commit → only where neither run names a test, and only for the same diff base too.
 - r61 261228 ARCH-41+ ARCH-5✎ ARCH-27✎ The host ran the declared task command alone, and a task whose last affected-test run failed was merged on the session's own judgement → the host compares a failed last run with the commit before the task, keeps a task out for a failure it added, and makes one repair task for an older failure.
 - r60 261228 ARCH-40+ A served sketch without a saved record, a save without a wireframe and a document format error passed without a word, and `.webp` answered 404 → `sketch serve` and `sketch save` say so at once, and `sketch serve` answers gif, webp and avif and names the files it does not answer.
 - r59 261227 ARCH-39+ Only a choice between options was learned, and a working instruction lasted one conversation → an instruction repeated in three conversations becomes a default after the owner confirms it.
