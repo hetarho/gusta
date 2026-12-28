@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | brandweb | srv2304254 | autopilot | 2026-12-28T01:57Z | 2026-12-28T01:57Z | - | gusta-session-start-brandweb-8fe4f1ff | e4b2ef52eaa5 | ac55cb7c221b2cc542ea6f05 |
-| tcgate | srv2304254 | autopilot | 2026-12-28T02:22Z | 2026-12-28T02:22Z | T694 | gusta-session-start-tcgate-1363fea2 | 5bdf9f6cf162 | 4ba002a6cd58f94ef017db1f |
+| tcgate | srv2304254 | autopilot | 2026-12-28T02:22Z | 2026-12-28T02:26Z | - | gusta-session-start-tcgate-1363fea2 | cf63421bcdbe | 4ba002a6cd58f94ef017db1f |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -724,8 +724,10 @@ gusta-kind: sessions
 | T684 | tcgate | gusta-session-start-tcgate-1363fea2 | 708dc99b4608 | 2026-12-28T01:53Z |
 | T653 | tcgate | gusta-session-start-tcgate-1363fea2 | 079640c0361b | 2026-12-28T02:08Z |
 | T688 | tcgate | gusta-session-start-tcgate-1363fea2 | 7bfeed2e6b5d | 2026-12-28T02:12Z |
+| T694 | tcgate | gusta-session-start-tcgate-1363fea2 | cf63421bcdbe | 2026-12-28T02:26Z |
 
 ## log
+- 261228 T694 done
 - 261228 gusta-update-ssot ARCH r65 ARCH-41✎; gusta-create-task T694
 - 261228 gusta-update-ssot ARCH start
 - 261228 gusta-update-ssot HYPER r76 ARCH r64 SITE r7; gusta-create-task T655-T676 revised, T685 T686 T687 added, T677-T680 removed; ideation one-brand-web-and-vps converted
@@ -745,4 +747,3 @@ gusta-kind: sessions
 - 261228 T649 done
 - 261228 T648 done
 - 261228 T647 done
-- 261228 T654 done
