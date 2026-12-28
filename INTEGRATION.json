@@ -1845,11 +1845,11 @@
       "branch": "gusta-session-start-brandd-63aafe74",
       "head": "8d14a85541d3162bde71ade6d604f7e056fee464",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T17:49:38.970Z",
+      "status": "paused",
+      "at": "2026-12-28T17:49:40.963Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "2825bdac2306079407f60ac8bbda214961b0ac94"
     }
   },
