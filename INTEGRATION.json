@@ -1618,8 +1618,8 @@
       "branch": "gusta-session-start-kitpush-b67cb147",
       "head": "10b25bb9d1b5df1a467633d14f12ee6ed8095447",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T00:37:24.519Z",
+      "status": "paused",
+      "at": "2026-12-28T00:37:29.048Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
