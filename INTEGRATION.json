@@ -1947,10 +1947,11 @@
       "branch": "gusta-session-start-pasttab-84f8cd9b",
       "head": "3f6ab21ea6c71b64b02834f2b38909b5d567247c",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T22:13:35.070Z",
+      "status": "paused",
+      "at": "2026-12-28T22:13:37.400Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": {
