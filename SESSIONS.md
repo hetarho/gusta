@@ -747,6 +747,7 @@ gusta-kind: sessions
 | T696 | cifix | gusta-session-start-cifix-d5838f65 | 83d96da3330d | 2026-12-28T05:13Z |
 
 ## log
+- 261228 sketch agent-strengths start
 - 261228 T696 done
 - 261228 gusta-create-task T696 (CI failure of the invoke test)
 - 261228 brandweb planning unit: its own parked line 82c3a12b re-added under ARCH-18, because a parked line that names T676 T687 would hold both tasks out of the loop (src/vibe-loop.mjs:1270) and only the policy question is parked
@@ -766,4 +767,3 @@ gusta-kind: sessions
 - 261228 T652 done
 - 261228 T683 done
 - 261228 gusta-update-ssot HYPER r75: HYPER-59 keeps only the two files an older version looks for; tasks T665 T666 T675 follow
-- 261228 warning: ARCH r63 and HYPER r74 moved past the base of T651 T652 T653 (ARCH@62): check freshness before implementing
