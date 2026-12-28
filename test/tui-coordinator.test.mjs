@@ -9,15 +9,19 @@ import { setImmediate as tick } from 'node:timers/promises'
 import test from 'node:test'
 import { addAccount } from '../src/accounts.mjs'
 import { createChat } from '../src/chat.mjs'
+import { ENV, envNames, underBothNames } from '../src/env-names.mjs'
 import { assignment, cliCoordinator } from '../src/tui-coordinator.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { git, withoutAuthor } from './helpers/vibe-fixture.mjs'
+
+// The session that runs the tests can be one that a server started.
+const withoutMark = env => { for (const name of envNames(ENV.mark)) delete env[name] }
 
 async function conversation(t, options = {}, extra = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const { env, calls } = await fakeCoordinator(root, 'claude')
-  delete env.GUSTA_HYPER
+  withoutMark(env)
   const coordinator = cliCoordinator({ root, provider: 'claude', access: 'bypass', language: 'en', progress() {}, env: { ...env, ...extra }, ...options })
   for (const text of ['one', 'two']) await coordinator.ask(text, undefined, new AbortController().signal)
   return calls()
@@ -31,7 +35,7 @@ const untimed = parts => parts.map(({ at, ...part }) => part)
 
 test('a coordinator under the hyper orchestrator learns the preview command once, on its first turn', async t => {
   const line = /^This conversation runs under the hyper orchestrator\..*To show a branch's working screen as a showcase, run `gusta hyper preview start --branch <branch> --command '<serve command using \$PORT>'`.*address it prints\.\n/m
-  const [first, second] = await conversation(t, {}, { GUSTA_HYPER: '1' })
+  const [first, second] = await conversation(t, {}, { GUSTA_WEB: '1' })
   assert.match(first.prompt, line)
   const [told] = first.prompt.match(line)
   assert.match(told, /new worktree with tracked files only, so it supplies the environment values and API the screen needs\./)
@@ -78,7 +82,7 @@ test('a coordinator that may start agents assigns by the briefing and names a pr
   assert.ok(assignment.length < 600, String(assignment.length))
   const project = await mkdtemp(path.join(os.tmpdir(), 'gusta-project-'))
   t.after(() => rm(project, { recursive: true, force: true }))
-  const places = { terminal: [{}], editor: [{ skill: '/kit/gusta/SKILL.md' }], room: [{ project }, { GUSTA_HYPER: '1' }] }
+  const places = { terminal: [{}], editor: [{ skill: '/kit/gusta/SKILL.md' }], room: [{ project }, { GUSTA_WEB: '1' }] }
   for (const [place, [options, env]] of Object.entries(places)) {
     const [first, second] = await conversation(t, options, env)
     assert.equal(first.prompt.split(assignment).length, 2, place)
@@ -132,7 +136,7 @@ test('under a launcher every CLI path is the copy the project user reads, not th
     const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
     t.after(() => rm(root, { recursive: true, force: true }))
     const { env, calls } = await fakeCoordinator(root, 'claude')
-    delete env.GUSTA_HYPER
+    withoutMark(env)
     await cliCoordinator({ root, provider: 'claude', language: 'en', progress() {}, env, launcher: launcher(env), ...options }).ask('one', undefined, new AbortController().signal)
     return (await calls())[0]
   }
@@ -157,7 +161,7 @@ async function launched(t, preferences, options = {}) {
   await mkdir(path.join(root, '.claude/skills/gusta-yammy'), { recursive: true })
   await writeFile(path.join(root, '.claude/skills/gusta-yammy/SKILL.md'), '---\nname: gusta-yammy\ndescription: test\n---\n')
   const { env, calls } = await fakeCoordinator(root, 'claude')
-  delete env.GUSTA_HYPER
+  withoutMark(env)
   const asked = []
   const launcher = { cli: '/copy/gusta.mjs',
     prepare: async ({ tool, args }) => ({ command: tool, args, env, release() {} }),
@@ -1307,18 +1311,24 @@ test('a conversation outside hyper gets one conversation id for all its turns, a
   const launch = (command, args, options) => { environments.push(options.env); return spawn(command, args, options) }
   const turns = async (extra = {}) => {
     environments.length = 0
-    await conversation(t, { spawn: launch }, { GUSTA_HYPER_CONVERSATION: undefined, GUSTA_CONVERSATION: undefined, ...extra })
+    await conversation(t, { spawn: launch }, { ...underBothNames({ [ENV.conversation]: undefined }), GUSTA_CONVERSATION: undefined, ...extra })
     return environments.map(env => env.GUSTA_CONVERSATION)
   }
   const [one, two] = await turns()
   assert.match(one, /^[\w.:-]{1,80}$/)
   assert.equal(two, one)
   assert.notEqual((await turns())[0], one)
-  assert.deepEqual(await turns({ GUSTA_HYPER_CONVERSATION: '11111111-2222-3333-4444-555555555555' }), [undefined, undefined])
+  const own = '11111111-2222-3333-4444-555555555555'
+  for (const name of envNames(ENV.conversation)) {
+    assert.deepEqual(await turns({ [name]: own }), [undefined, undefined], name)
+    // Its session has that id under both names, also where an older version gave this one the former name alone.
+    assert.deepEqual(environments.map(env => [env.GUSTA_WEB_CONVERSATION, env.GUSTA_HYPER_CONVERSATION]), [[own, own], [own, own]], name)
+  }
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const { env } = await fakeCoordinator(root, 'claude')
-  for (const key of ['GUSTA_HYPER', 'GUSTA_HYPER_CONVERSATION']) delete env[key]
+  withoutMark(env)
+  for (const name of envNames(ENV.conversation)) delete env[name]
   environments.length = 0
   const coordinator = cliCoordinator({ root, provider: 'claude', access: 'bypass', language: 'en', progress() {}, env, spawn: launch })
   await coordinator.ask('one', undefined, new AbortController().signal)
@@ -1336,5 +1346,5 @@ test('a conversation outside hyper gets one conversation id for all its turns, a
     await again.ask('two', undefined, new AbortController().signal).catch(() => {})
   }
   assert.deepEqual(environments.map(env => env.GUSTA_CONVERSATION), Array(6).fill(saved.id))
-  assert.deepEqual(await turns({ GUSTA_HYPER_CONVERSATION: '11111111-2222-3333-4444-555555555555' }), [undefined, undefined])
+  assert.deepEqual(await turns({ [ENV.conversation]: own }), [undefined, undefined])
 })

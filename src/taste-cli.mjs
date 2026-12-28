@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { printJSON } from './cli-json.mjs'
+import { readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { taste } from './taste.mjs'
 import { inspectWorkspace } from './workspace.mjs'
@@ -34,7 +35,7 @@ export async function learnedCLI(args, { env = process.env, print = console.log 
   const workspace = await inspectWorkspace({ targetRoot: values.target })
   if (!workspace.git) throw new SkillPackageError('Open a Git project first.')
   const learned = await import('./learned-defaults.mjs')
-  const room = Boolean(env[PROJECT_ENV.project])
+  const room = Boolean(readEnv(env, PROJECT_ENV.project))
   const deps = {
     runtime: runtimeRoot(workspace), conversation: conversationOfEnv(env) ?? (learned.CONVERSATION_ID.test(env[learned.CONVERSATION_ENV] ?? '') ? env[learned.CONVERSATION_ENV] : undefined),
     guard: async text => (await agentGuard(workspace.git.root, env))(text),

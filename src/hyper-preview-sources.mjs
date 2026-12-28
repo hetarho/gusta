@@ -1,4 +1,5 @@
 // How the commands that serve a screen reach the preview registry of a running hyper orchestrator.
+import { readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './hyper-cli.mjs'
 import { CONTRACT, conversationOfEnv, PROJECT_ENV, projectId } from './hyper-contract.mjs'
@@ -20,8 +21,8 @@ const FOREIGN = 'HYPER_FOREIGN_FOLDER'
 async function send(root, body, { env = process.env, request } = {}) {
   const options = { env, request, signal: AbortSignal.timeout(TIMEOUT_MS) }
   const project = projectId(root)
-  if (!env[PROJECT_ENV.token]) return callLocal(ROUTE + (body ? '' : `?project=${project}`), body && named(body, project), options)
-  const own = env[PROJECT_ENV.project]
+  if (!readEnv(env, PROJECT_ENV.token)) return callLocal(ROUTE + (body ? '' : `?project=${project}`), body && named(body, project), options)
+  const own = readEnv(env, PROJECT_ENV.project)
   if (own && own !== project) throw Object.assign(new SkillPackageError('This folder is no checkout of the session\'s project.'), { code: FOREIGN })
   try { return await callProject(CONTRACT.projectRoutes.preview, body, options) }
   catch (error) {

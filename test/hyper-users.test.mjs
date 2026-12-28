@@ -263,7 +263,7 @@ test('only the service user of a complete server reaches projects as the project
     const { call } = machine({ users, ...options })
     return projectAccess({ env, uid, platform: 'linux', call: (command, args, options) => { seen.push({ argv: [command, ...args], env: options?.env }); return call(command, args) } })
   }
-  const dev = { GUSTA_HYPER_DEV: '1' }
+  const dev = { GUSTA_HOST_DEV: '1' }
   for (const [uid, options, env] of [[0], [1000], [1000, {}, dev], [990, { users: ['gusta'] }], [990, { groups: 'gusta-work docker' }], [1000, { users: [] }], [0, { users: [] }, dev]]) {
     await assert.rejects(access(uid, options, env), /No project session starts/)
   }
@@ -353,7 +353,7 @@ test('a start renews the copy of an upgraded version once and leaves the first v
   assert.deepEqual(copies(), [])
   // A development run and another platform have no project user and no copy.
   const none = machine()
-  for (const options of [{ env: { GUSTA_HYPER_DEV: '1' }, uid: 1000 }, { platform: 'darwin' }]) assert.equal(await renew('three', { call: none.call, ...options }), false)
+  for (const options of [{ env: { GUSTA_HOST_DEV: '1' }, uid: 1000 }, { platform: 'darwin' }]) assert.equal(await renew('three', { call: none.call, ...options }), false)
   assert.equal(none.state.running, null)
 })
 

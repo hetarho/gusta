@@ -6,6 +6,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { DEFAULT_ACCOUNT, SHARED_SIGN_INS, sharedSignIn } from './accounts.mjs'
+import { ENV, readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { loadModule } from './hyper-contract.mjs'
 import { getPackageInfo } from './package-info.mjs'
@@ -295,7 +296,7 @@ process.stdout.write(JSON.stringify(answer))`
 export async function projectAccess({ env = process.env, call = run, uid = process.getuid?.(), platform = process.platform, from = PACKAGE } = {}) {
   if (platform !== 'linux') return null
   const accounts = await inspectUsers({ call }), { service, project, problems } = accounts
-  if (developmentRun({ dev: env.GUSTA_HYPER_DEV === '1', uid, accounts })) return null
+  if (developmentRun({ dev: readEnv(env, ENV.dev) === '1', uid, accounts })) return null
   if (!service || !project || service.uid !== uid || problems.length) {
     throw new SkillPackageError([`No project session starts: it needs the server's own users ${HYPER_USERS.service} and ${HYPER_USERS.project}. Run gusta hyper.`, ...problems.map(problem => problem.en)].join('\n'))
   }

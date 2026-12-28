@@ -167,13 +167,13 @@ test('a project session of a server with the two users writes no default for eve
   await mkdir(path.dirname(servers), { recursive: true })
   await writeFile(servers, JSON.stringify({ schemaVersion: 1, defaults: [{ id: 'g1', line: 'Every project line', at: '2026-01-01T00:00:00.000Z', conversations: 3 }], candidates: [] }))
   assert.deepEqual(handedDefaults({ [GLOBAL_DEFAULTS]: '["x"]' }), [])
-  const session = { ...await handOverSettings(home), ...await handOverDefaults(), HOME: home, GUSTA_HYPER_PROJECT: 'p' }
+  const session = { ...await handOverSettings(home), ...await handOverDefaults(), HOME: home, GUSTA_WEB_PROJECT: 'p' }
   assert.equal(session[GLOBAL_DEFAULTS], '["Every project line"]')
   delete process.env.XDG_CONFIG_HOME
   Object.assign(process.env, session)
   const run = async (conversation, ...args) => {
     const out = []
-    await learnedCLI([...args, '--target', root], { env: { ...session, GUSTA_HYPER_CONVERSATION: `00000000-0000-4000-8000-00000000000${conversation}` }, print: line => out.push(line) })
+    await learnedCLI([...args, '--target', root], { env: { ...session, GUSTA_WEB_CONVERSATION: `00000000-0000-4000-8000-00000000000${conversation}` }, print: line => out.push(line) })
     return out.join('\n')
   }
   const id = /candidate · (\S+)/.exec(await run(1, 'note', '--line', 'Line'))[1]
@@ -230,10 +230,10 @@ test('the CLI keeps the project file in the common Git directory and refuses a d
   assert.deepEqual((await readdir(root)).sort(), ['.git'])
   await assert.rejects(run(root, {}, 'note', '--line', 'Other'), /no conversation id/)
 
-  const room = { GUSTA_HYPER_PROJECT: 'p', GUSTA_HYPER_CONVERSATION: '00000000-0000-4000-8000-00000000000' }
+  const room = { GUSTA_WEB_PROJECT: 'p', GUSTA_WEB_CONVERSATION: '00000000-0000-4000-8000-00000000000' }
   const other = /candidate · (\S+)/.exec(await run(root, { GUSTA_CONVERSATION: 'a' }, 'note', '--line', 'Room line'))[1]
   await run(root, { GUSTA_CONVERSATION: 'b' }, 'note', '--repeat', other)
-  assert.match(await run(root, { ...room, GUSTA_HYPER_CONVERSATION: room.GUSTA_HYPER_CONVERSATION + '1' }, 'note', '--repeat', other), /room shows a card/)
+  assert.match(await run(root, { ...room, GUSTA_WEB_CONVERSATION: room.GUSTA_WEB_CONVERSATION + '1' }, 'note', '--repeat', other), /room shows a card/)
 
   for (const args of [['note', '--line', 'x'], ['note', '--repeat', id], ['default', 'confirm', id], ['default', 'refuse', id], ['default', 'add', '--line', 'x'], ['default', 'remove', id], ['default', 'list']]) {
     await assert.rejects(run(root, { GUSTA_VIBE_UNIT: '1', GUSTA_CONVERSATION: 'a' }, ...args), /delegated run neither records nor asks/)

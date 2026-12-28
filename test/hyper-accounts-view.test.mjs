@@ -334,7 +334,7 @@ test('linked worktrees report switches against the primary project and ignore to
   const context = { journal: { append: (...event) => events.push(event) },
     services: { projects: { find: async key => key === id ? { id, name: 'primary' } : undefined } } }
   const route = routes(context, create(context)).find(route => route.local)
-  const opts = { root: linked, env: { GUSTA_HYPER: '1' }, call: (_path, body) => route.handler({ body }) }
+  const opts = { root: linked, env: { GUSTA_WEB: '1' }, call: (_path, body) => route.handler({ body }) }
   await announceAccountSwitch({ tool: 'claude', account: 'team' }, { tool: 'codex' }, opts)
   assert.deepEqual(events, [])
   await announceAccountSwitch({ tool: 'claude', account: 'team' }, { tool: 'claude', account: 'backup' }, opts)
@@ -466,7 +466,7 @@ test('a project session announces over its project route, and the server takes t
   const route = routes(context, create(context)).find(route => route.project)
   assert.deepEqual([route.method, route.path], ['POST', CONTRACT.projectRoutes.accounts])
   const options = {
-    env: { GUSTA_HYPER: '1', [PROJECT_ENV.token]: 'token' },
+    env: { GUSTA_WEB: '1', [PROJECT_ENV.token]: 'token' },
     call: (endpoint, body) => {
       sent.push([endpoint, body])
       return route.handler({ project: id, body: JSON.parse(JSON.stringify(body)) })
@@ -507,7 +507,7 @@ test('a session of a conversation names it, and the server keeps it for its own 
   }
   const route = routes(context, create(context)).find(route => route.project)
   const options = conversation => ({
-    env: { GUSTA_HYPER: '1', [PROJECT_ENV.token]: 'token', ...(conversation && { [PROJECT_ENV.conversation]: conversation }) },
+    env: { GUSTA_WEB: '1', [PROJECT_ENV.token]: 'token', ...(conversation && { [PROJECT_ENV.conversation]: conversation }) },
     call: (_endpoint, body) => {
       sent.push(body)
       return route.handler({ project: id, body: JSON.parse(JSON.stringify(body)) })

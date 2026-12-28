@@ -8,6 +8,7 @@ import { isIP } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { IMAGE_LIMIT } from './editor-chat.mjs'
+import { ENV, readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { CLIENT_DIST, clientBuild, CONTRACT, hyperStateDir, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
 import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devLiveRoutes, devRefusal, forwardDevRead, PROTOCOL, validateHyperPorts } from './hyper-dev.mjs'
@@ -289,7 +290,7 @@ function record(file, server, fs, t) {
  * renewRuntime, which prod awaits before it creates a service, dailyUsageRead, which starts the accounts' daily read, and
  * keepStrengths, which starts the renewal and the sharing of the table of model strengths.
  */
-export async function createHyperServer({ env = process.env, root, settings, instance = env[INSTANCE_ENV] ?? 'prod', deps = {} }) {
+export async function createHyperServer({ env = process.env, root, settings, instance = readEnv(env, INSTANCE_ENV) ?? 'prod', deps = {} }) {
   const {
     fs = nodeFs, clock = Date.now, randomBytes: random = randomBytes, lookup = dnsLookup, createServer = http.createServer,
     loadModule: load = loadModule, clientDist = CLIENT_DIST, uptime = os.uptime, alive = processAlive,
@@ -499,12 +500,12 @@ export async function serveCLI(command, args, deps = {}) {
   if (errors.length) throw new SkillPackageError(t(`${globalSettingsFile()} has invalid values.`, `${globalSettingsFile()} 값이 잘못됐습니다.`), errors)
   const env = deps.env ?? process.env
   // A declared development run, such as one that a test starts, renews no table and asks no ranking. It has no second user.
-  const serverDeps = { dailyUsageRead: true, keepStrengths: env.GUSTA_HYPER_DEV !== '1', ...deps, renewRuntime: deps.renewRuntime ?? (() => renewRuntime({ env })), beforeDevRecord: async ({ port }) => {
+  const serverDeps = { dailyUsageRead: true, keepStrengths: readEnv(env, ENV.dev) !== '1', ...deps, renewRuntime: deps.renewRuntime ?? (() => renewRuntime({ env })), beforeDevRecord: async ({ port }) => {
     const result = await (deps.serveHttps ?? serveHttps)({ port, httpsPort: port })
     if (result.state !== 'serving') throw new SkillPackageError(`Private HTTPS could not start: ${result.message ?? result.state}`)
   } }
   const server = await createHyperServer({
-    env, instance: args[1] ?? env[INSTANCE_ENV] ?? 'prod',
+    env, instance: args[1] ?? readEnv(env, INSTANCE_ENV) ?? 'prod',
     root: nodeFs.realpathSync(process.cwd()), settings: Object.fromEntries(settings.map(({ key, value }) => [key, value])), deps: serverDeps,
   })
   const stopped = deps.waitForStop ? deps.waitForStop() : new Promise(resolve => { for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, resolve) })

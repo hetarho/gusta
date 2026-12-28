@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 import * as fs from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs, promisify } from 'node:util'
+import { readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './hyper-cli.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
@@ -138,7 +139,7 @@ export async function memoryCLI(_command, [step, ...args], { stdout = process.st
     let text
     try { text = await fs.readFile(values.file, 'utf8') }
     catch (error) { throw new SkillPackageError(printable(error.message)) }
-    const saved = await call({ action: 'add', kind: values.kind, title: values.title, text, conversation: env[CONVERSATION_ENV] })
+    const saved = await call({ action: 'add', kind: values.kind, title: values.title, text, conversation: readEnv(env, CONVERSATION_ENV) })
     stdout.write(`saved ${values.kind} ${saved.id}\n`)
     return
   }

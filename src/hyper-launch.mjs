@@ -5,6 +5,7 @@ import { lstatSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { accountArguments, accountEnvironment, accounts, DEFAULT_ACCOUNT, handOverAccounts, ownPlace, projectSignInPlace, sharedSignIn, SIGN_IN_ARGUMENTS } from './accounts.mjs'
+import { ENV, readEnv, underBothNames } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { IDENTITY_VARIABLES } from './git-identity.mjs'
 import { hyperStateDir, PROJECT_ENV } from './hyper-contract.mjs'
@@ -63,8 +64,11 @@ export function projectLauncher({ users, env, shared, command = asProjectUser })
   if (!users) return null
   const { service, project } = HYPER_USERS
   const folder = path.join(hyperStateDir(env), 'launch')
-  const kept = Object.entries(env).filter(([name]) =>
-    [...Object.values(PROJECT_ENV), 'GUSTA_HYPER', 'LANG', 'LANGUAGE'].includes(name) || name.startsWith('LC_'))
+  // All that a session gets of `env` (ARCH-18): the server's mark and the values of its project channel, each under both
+  // names (ARCH-42), and the language.
+  const own = [ENV.mark, ...Object.values(PROJECT_ENV)].map(name => [name, readEnv(env, name)]).filter(([, value]) => value !== undefined)
+  const language = Object.entries(env).filter(([name]) => ['LANG', 'LANGUAGE'].includes(name) || name.startsWith('LC_'))
+  const kept = { ...underBothNames(Object.fromEntries(own)), ...Object.fromEntries(language) }
   const admin = async argv => {
     const { code, stderr } = await users.admin(argv)
     if (code !== 0) throw new Error(`${argv[0]} failed: ${stderr?.trim() || code}`)
@@ -126,7 +130,7 @@ export function projectLauncher({ users, env, shared, command = asProjectUser })
       // The answer is project data: nothing but the author variables is taken from it.
       const author = IDENTITY_VARIABLES.filter(name => typeof identity?.[name] === 'string').map(name => [name, identity[name]])
       const environment = {
-        ...Object.fromEntries(kept), HOME: users.project.home, PATH: await users.path(),
+        ...kept, HOME: users.project.home, PATH: await users.path(),
         ...variables, ...handOverAccounts(), ...Object.fromEntries(author), ...await handOverSettings(users.project.home), ...await handOverDefaults(), ...values,
       }
       const id = randomBytes(8).toString('hex'), unit = `gusta-room-${id}.service`, file = path.join(folder, id)

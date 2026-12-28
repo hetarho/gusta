@@ -9,6 +9,7 @@ import { openConversation } from '../src/conversations.mjs'
 import { create as accountsView } from '../src/hyper-accounts-view.mjs'
 import { editorChat, waitingFrame } from '../src/editor-chat.mjs'
 import { callLocal } from '../src/hyper-cli.mjs'
+import { ENV, underBothNames } from '../src/env-names.mjs'
 import { CONTRACT, PROJECT_ENV, projectId, serverFile, SERVICES } from '../src/hyper-contract.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
@@ -163,7 +164,7 @@ test('a posted frame reaches the engine and its frames reach the stream unchange
   const { targetRoot, project, provider, access, accepts, env } = log[0][1]
   assert.equal(project, root)
   assert.deepEqual(accepts, ['choices', 'several', 'passed', 'model', 'runs'])
-  assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', XDG_STATE_HOME: context.env.XDG_STATE_HOME, GUSTA_HYPER: '1', [PROJECT_ENV.token]: env[PROJECT_ENV.token], [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: 'http://127.0.0.1:4600', [PROJECT_ENV.conversation]: log[0][1].conversation } })
+  assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', XDG_STATE_HOME: context.env.XDG_STATE_HOME, ...underBothNames({ [ENV.mark]: '1', [PROJECT_ENV.token]: env[PROJECT_ENV.token], [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: 'http://127.0.0.1:4600', [PROJECT_ENV.conversation]: log[0][1].conversation }) } })
   assert.equal(rooms.projectOfToken(env[PROJECT_ENV.token]), id)
 })
 
@@ -1082,7 +1083,7 @@ test('without the two users a room starts under the caller elsewhere and in a de
     await rooms.receive(id, { type: 'models' }).catch(error => assert.match(error.message, /No project session starts.*Run gusta hyper/))
     return log.filter(([what, options]) => what === 'open' && !options.launcher).length
   }
-  const dev = { GUSTA_HYPER_DEV: '1' }
+  const dev = { GUSTA_HOST_DEV: '1' }
   assert.deepEqual([await started('darwin'), await started('linux', dev), await started('linux')], [1, 1, 0])
 })
 

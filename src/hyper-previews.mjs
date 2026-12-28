@@ -16,6 +16,7 @@ import net from 'node:net'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import { envNames } from './env-names.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV } from './hyper-contract.mjs'
 import { landedState, worktreeClean } from './landed.mjs'
 import { createPreviewServer, previewAddress, productAddress, PRODUCT_LABEL } from './hyper-preview-server.mjs'
@@ -242,10 +243,12 @@ export async function create({ env, root, settings: initial, journal, services, 
   }
   // Another program can take the port of a server that ended, and must not become public.
   const usable = entry => !entry.label.startsWith(PRODUCT_LABEL) && !isOwnPort(entry.port) && !isProductPort(entry.port) && (!entry.stop?.pid || processOf(entry.stop.pid, entry.channel) !== null)
-  // A session of the project started it: its environment names the project.
+  // A session of the project started it: its environment names the project, under the former name alone when that session
+  // is of an older version.
   async function startedBy(pid, project) {
     const text = await deps.environ(pid).catch(async () => (await (await access())?.as(['cat', `/proc/${pid}/environ`]))?.stdout ?? '')
-    return text.split('\0').includes(`${PROJECT_ENV.project}=${project}`)
+    const variables = text.split('\0')
+    return envNames(PROJECT_ENV.project).some(name => variables.includes(`${name}=${project}`))
   }
 
   // The project's conversation of this id, or null. A session can name any (ARCH-18): the name only places a line.

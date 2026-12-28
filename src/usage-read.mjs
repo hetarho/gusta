@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { access } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { accountUsageReport, agentCatalog, asksUsage } from './agent-catalog.mjs'
+import { ENV, readEnv } from './env-names.mjs'
 import { accountKey, activeLimits, limitsRuntime, markReadDay, readLimits, recordUsage, recordUsages, usageStatement } from './provider-limits.mjs'
 
 // The read of every account's usage and reset time (ARCH-16): once a day, when the owner asks for a refresh, and of
@@ -86,7 +87,7 @@ export function localDay(now = Date.now()) {
 // Whether the hyper orchestrator's server reads for this session: a session it started, or a machine where its
 // server has run. The server starts the daily read there.
 export async function hyperServes({ env }) {
-  if (env.GUSTA_HYPER) return true
+  if (readEnv(env, ENV.mark)) return true
   const { serverFile } = await import('./hyper-contract.mjs')
   return access(serverFile(env)).then(() => true, () => false)
 }

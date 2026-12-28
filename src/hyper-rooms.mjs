@@ -10,6 +10,7 @@ import { accountSignIn, agentCatalog } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
+import { ENV, underBothNames } from './env-names.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
 import { askedCard } from './hyper-defaults.mjs'
 import { waitsForTools } from './hyper-owner-view.mjs'
@@ -165,7 +166,7 @@ export function create(context) {
   const signIn = (tool, label) => (deps.accountSignIn ?? accountSignIn)(tool, label, { env, cwd: outside })
   const toolbox = toolCatalog({ clock, signIn, read: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: outside, env }, { limits: () => null }) })
   const policyOf = async root => policyFromSettings((await readSettings({ root })).settings)
-  const launcherOf = (users, variables = env) => projectLauncher({ users, env: { ...variables, GUSTA_HYPER: '1' }, shared: deps.sharedSignIns })
+  const launcherOf = (users, variables = env) => projectLauncher({ users, env: { ...variables, ...underBothNames({ [ENV.mark]: '1' }) }, shared: deps.sharedSignIns })
   async function toolStates({ root }) {
     // Without its two users the room says what is wrong when it opens.
     const [users, policy] = await Promise.all([access().catch(() => null), policyOf(root)])
@@ -949,7 +950,7 @@ export function create(context) {
     if (!owns(talk, session)) throw new Error('The room was closed.')
     const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl,
       [PROJECT_ENV.conversation]: talk.id }
-    const roomEnv = { ...rest, GUSTA_HYPER: '1', ...channel }
+    const roomEnv = { ...rest, ...underBothNames({ [ENV.mark]: '1', ...channel }) }
     const launcher = launcherOf(users, roomEnv)
     await launcher?.ensure(provider)
     // The records and processes of a run are the project user's. Its environment holds the token and stays here.

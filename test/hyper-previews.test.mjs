@@ -7,6 +7,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { choices } from '../src/choices.mjs'
+import { ENV, envNames } from '../src/env-names.mjs'
 import { PROJECT_ENV } from '../src/hyper-contract.mjs'
 import { previewCLI } from '../src/hyper-preview-cli.mjs'
 import { choiceStates, create, dropTree, markTree, PREVIEW, PREVIEW_IDLE_MS, removeOrphans, removeTree, removeUnchosen, routes } from '../src/hyper-previews.mjs'
@@ -16,6 +17,9 @@ import { fakeHyper } from './helpers/fake-hyper.mjs'
 
 const PROJECTS = [{ id: 'aaa', name: 'Shop', root: '/srv/shop' }, { id: 'bbb', name: 'notes', root: '/srv/notes' }]
 
+// The environment of a process that a session of `project` started. One of an older version has the former name alone.
+const environ = (project, older = false) => ['PATH=/bin', ...envNames(ENV.project).slice(older ? 1 : 0).map(name => `${name}=${project}`), ''].join('\0')
+
 // A machine where `ports` answer and `pids` lead process groups. A signal ends its pid.
 function machine(t, settings = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-previews-'))
@@ -24,8 +28,9 @@ function machine(t, settings = {}) {
     for (const service of running) await service.dispose()
     rmSync(dir, { recursive: true, force: true })
   })
-  // `theirs` are pids of another user's processes, `startedIn` the project a pid's environment names.
-  const world = { ports: new Set([5001, 5002, 5003, 5004]), pids: new Set(), theirs: new Set(), startedIn: new Map(), signals: [], commands: [], events: [], trees: [], told: [], toldIn: [], time: 0 }
+  // `theirs` are pids of another user's processes, `startedIn` the project a pid's environment names,
+  // `older` those of a session of an older version.
+  const world = { ports: new Set([5001, 5002, 5003, 5004]), pids: new Set(), theirs: new Set(), startedIn: new Map(), older: new Set(), signals: [], commands: [], events: [], trees: [], told: [], toldIn: [], time: 0 }
   const context = {
     env: { XDG_STATE_HOME: dir },
     root: '/srv',
@@ -46,7 +51,7 @@ function machine(t, settings = {}) {
       connects: async port => world.ports.has(port),
       environ: async pid => {
         if (world.theirs.has(pid)) throw Object.assign(new Error('not permitted'), { code: 'EACCES' })
-        return world.startedIn.has(pid) ? `PATH=/bin\0GUSTA_HYPER_PROJECT=${world.startedIn.get(pid)}\0` : 'PATH=/bin\0'
+        return world.startedIn.has(pid) ? environ(world.startedIn.get(pid), world.older.has(pid)) : 'PATH=/bin\0'
       },
       kill(pid, signal) {
         if (world.theirs.has(Math.abs(pid))) throw Object.assign(new Error('not permitted'), { code: 'EPERM' })
@@ -396,7 +401,7 @@ test('a start that failed leaves no worktree, record or log', async t => {
   git('checkout', '-q', '-b', 'broken'); commit('broken'); git('checkout', '-q', 'trunk')
   const { env, bodies } = await fakeHyper(t)
   // Run inside a project session, the command would call that session's orchestrator over its project channel.
-  for (const name of Object.values(PROJECT_ENV)) delete env[name]
+  for (const name of Object.values(PROJECT_ENV).flatMap(envNames)) delete env[name]
   const removed = []
   const run = removeTree => previewCLI('preview', ['start', '--branch', 'broken', '--command', 'echo boom >&2; exit 3', '--target', root], { env, stdout: { write() {} }, removeTree })
   let failure
@@ -569,6 +574,25 @@ test('a pid named over a project route is signalled only when a session of that 
   assert.deepEqual(world.commands, [])
 })
 
+test('a preview that a session of an older version started is still found after a restart and stopped', async t => {
+  const { world, context, start } = machine(t)
+  const warnings = t.mock.method(process, 'emitWarning', () => {})
+  world.pids.add(71).add(73)
+  world.startedIn.set(71, 'aaa').set(73, 'bbb')
+  world.older.add(71).add(73)
+  const first = await start()
+  const { post } = projectChannel(context, first.service, 'aaa')
+  for (const [name, port, pid] of [['own', 5001, 71], ['neighbour', 5003, 73]]) await post({ open: branch(name, port, { stop: { pid } }) })
+  await first.dispose()
+  const { service } = await start()
+  const found = await service.list('aaa')
+  assert.deepEqual(found.map(({ name }) => name), ['own', 'neighbour'])
+  for (const { id } of found) await service.close(id)
+  // The other project's process is left alone under that name too.
+  assert.deepEqual(world.signals, [[-71, 'SIGTERM']])
+  assert.equal(warnings.mock.callCount(), 1)
+})
+
 test('a preview of a process another user runs stays open and is not signalled', async t => {
   const { world, context, start } = machine(t)
   t.mock.method(process, 'emitWarning', () => {})
@@ -605,7 +629,7 @@ test('with the two users the service reads and signals a project process and run
   context.deps.projectAccess = async () => ({
     as: async argv => {
       commands.push(argv)
-      if (argv[0] === 'cat') return { code: 0, stdout: `PATH=/bin\0GUSTA_HYPER_PROJECT=${argv[1] === '/proc/71/environ' ? 'aaa' : 'bbb'}\0` }
+      if (argv[0] === 'cat') return { code: 0, stdout: environ(argv[1] === '/proc/71/environ' ? 'aaa' : 'bbb') }
       world.theirs.delete(71) // The signal ended it.
       return { code: 0 }
     },

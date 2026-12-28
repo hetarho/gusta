@@ -4,6 +4,7 @@ import { isIP } from 'node:net'
 import { uptime } from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
+import { ENV, readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { COMMAND_GROUPS, HYPER_COMMANDS, LOCAL_TOKEN_HEADER, loadModule, serverFile } from './hyper-contract.mjs'
 import { HYPER_USERS, developmentRun, handToServiceUser, inspectUsers, serveRefusal } from './hyper-users.mjs'
@@ -182,7 +183,7 @@ export async function hyperCLI(args, { word = 'vps', ...deps } = {}) {
     const known = Object.keys(HYPER_COMMANDS).join(', ')
     throw new SkillPackageError(t(`Unknown command: gusta ${word} ${command}. Use one of: ${known}`, `알 수 없는 명령입니다: gusta ${word} ${command}. 사용할 수 있는 명령: ${known}`))
   }
-  const env = deps.env ?? process.env, dev = env.GUSTA_HYPER_DEV === '1'
+  const env = deps.env ?? process.env, dev = readEnv(env, ENV.dev) === '1'
   // Before anything asks which account may run the command.
   if (!HYPER_COMMANDS[command].anywhere && !await hasServer({ env, dev, ...deps.serviceUser })) throw serverMissing(command, { t, ...deps.serviceUser })
   const preview = command === 'preview' ? await previewRoute(rest[0], { t, dev, ...deps.serviceUser }) : {}

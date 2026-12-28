@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T13:12:30.819Z",
-  "sourceCommit": "e1146ae41b902fcaede0f042178f6263ee355c44",
+  "snapshotAt": "2026-12-28T13:17:47.827Z",
+  "sourceCommit": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,12 +113,12 @@
   },
   "summary": {
     "total": 19,
-    "completed": 3,
-    "remaining": 16,
+    "completed": 4,
+    "remaining": 15,
     "running": 1,
     "review": 0,
     "blocked": 0,
-    "unassigned": 15
+    "unassigned": 14
   },
   "tasks": [
     {
@@ -169,15 +169,6 @@
         "T659"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T663",
-      "title": "The seven environment variables take their new names, and each is set, stripped and looked for under both",
-      "dep": [
-        "T655",
-        "T662"
-      ],
-      "status": "doing"
     },
     {
       "id": "T664",
@@ -232,7 +223,7 @@
       "dep": [
         "T674"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T676",
@@ -393,6 +384,8 @@
       "submittedBase": "e1146ae41b902fcaede0f042178f6263ee355c44",
       "submissionId": "165d90fb-3908-473a-a4e4-ada7153e20b4",
       "submittedAt": "2026-12-28T13:10:42.405Z",
+      "integratedCommit": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
+      "integratedAt": "2026-12-28T13:12:31.804Z",
       "risk": null,
       "dispatch": {
         "id": "04523f69-c318-4136-851e-52e0c91c2c04",
@@ -629,6 +622,13 @@
           "startedAt": "2026-12-28T13:10:42.017Z",
           "finishedAt": "2026-12-28T13:10:42.260Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:12:31.296Z",
+          "finishedAt": "2026-12-28T13:12:31.527Z"
+        }
       ]
     },
     {
@@ -723,19 +723,87 @@
         "ef693d88-30f9-4932-bce4-1b1f24936695/worker-1",
         "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
       ],
-      "status": "doing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-28T12:41:09.663Z",
       "startCommit": "3435191babedb470a7b7dba6ede42523c9a2edaf",
+      "verifiedCommit": "6fbd7a9f845df9ffccafe8b35b702ae3715d3524",
+      "submittedBase": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
+      "submissionId": "7abba774-4c3c-4caf-9e62-c917674f9127",
+      "submittedAt": "2026-12-28T13:16:46.053Z",
+      "risk": null,
       "dispatch": {
-        "id": "1da2ddd6-7cf6-4993-838d-c0f12aba6436",
+        "id": "39e7571b-c0e9-4e54-ab51-b7ff34ecf1c3",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-28T13:16:46.804Z",
+        "finishedAt": "2026-12-28T13:17:46.830Z",
+        "error": null,
+        "summary": "T663 at 6fbd7a9f meets its acceptance and ARCH-42/HYPER-59. src/env-names.mjs holds the seven pairs and imports nothing. Every reader, setter, filter and the /proc check in src/ uses its helpers, and `git grep GUSTA_HYPER -- src` prints only the seven pairs. The launcher passes both names of the same five variables and neither name of the dev or instance variable, so the project-session boundary (ARCH-18) is not widened. The lobby strips both names of the mark. announceAccounts and hyperServes read the mark before their late import. The unit writers are unchanged, and a test compares their text. Evidence: I read the whole src and test diff and ran only test/env-names.test.mjs (5 pass). The other test counts are the worker's own report; the submission record itself holds only the lint run. Not run: test/hyper-e2e.test.mjs (CI only), the full suite and packaging (final gate). Known interim limit: until T665 lands, a loop of an older version that outlives an upgrade loses its accounts notice, because PROJECT_ENV now holds the new names. T665's plan covers this, so T663 should not be released without T665."
+      },
+      "review": {
+        "id": "70854b43-5848-4f4f-8b79-18a87bbd9a44",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T663 at 6fbd7a9f meets its acceptance and ARCH-42/HYPER-59. src/env-names.mjs holds the seven pairs and imports nothing. Every reader, setter, filter and the /proc check in src/ uses its helpers, and `git grep GUSTA_HYPER -- src` prints only the seven pairs. The launcher passes both names of the same five variables and neither name of the dev or instance variable, so the project-session boundary (ARCH-18) is not widened. The lobby strips both names of the mark. announceAccounts and hyperServes read the mark before their late import. The unit writers are unchanged, and a test compares their text. Evidence: I read the whole src and test diff and ran only test/env-names.test.mjs (5 pass). The other test counts are the worker's own report; the submission record itself holds only the lint run. Not run: test/hyper-e2e.test.mjs (CI only), the full suite and packaging (final gate). Known interim limit: until T665 lands, a loop of an older version that outlives an upgrade loses its accounts notice, because PROJECT_ENV now holds the new names. T665's plan covers this, so T663 should not be released without T665.",
+        "findings": [],
+        "commit": "6fbd7a9f845df9ffccafe8b35b702ae3715d3524",
+        "baseCommit": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
+        "submissionId": "7abba774-4c3c-4caf-9e62-c917674f9127",
+        "createdAt": "2026-12-28T13:16:46.279Z",
+        "finishedAt": "2026-12-28T13:17:46.816Z"
+      },
+      "steps": [
+        {
+          "taskId": "T663",
+          "commit": "6fbd7a9f845df9ffccafe8b35b702ae3715d3524",
+          "at": "2026-12-28T13:16:46.045Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T13:16:45.670Z",
+              "finishedAt": "2026-12-28T13:16:45.903Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:16:45.670Z",
+          "finishedAt": "2026-12-28T13:16:45.903Z"
+        }
+      ]
+    },
+    {
+      "id": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "group": "onebrand",
+      "taskId": "T675",
+      "tasks": [
+        "T675"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T13:12:33.769Z",
+      "startCommit": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
+      "dispatch": {
+        "id": "bbb7f452-e494-4c6f-8be6-3fb252976e01",
         "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
         "role": "worker",
-        "slot": 2,
+        "slot": 1,
         "provider": "claude",
         "model": "opus",
         "status": "running",
-        "startedAt": "2026-12-28T13:10:42.666Z"
+        "startedAt": "2026-12-28T13:12:34.510Z"
       }
     }
   ],
@@ -5322,6 +5390,356 @@
       "group": "onebrand",
       "attemptId": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
       "taskId": "T674",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 167,
+      "at": "2026-12-28T13:12:31.649Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+      "taskId": "T674",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:12:31.296Z",
+            "finishedAt": "2026-12-28T13:12:31.527Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 168,
+      "at": "2026-12-28T13:12:31.804Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+      "taskId": "T674",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
+        "integratedAt": "2026-12-28T13:12:31.804Z"
+      }
+    },
+    {
+      "sequence": 169,
+      "at": "2026-12-28T13:12:33.769Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+        "group": "onebrand",
+        "taskId": "T675",
+        "tasks": [
+          "T675"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T13:12:33.769Z",
+        "startCommit": "d89d782ae279e3e957bbdae9c065712a0c42ff68"
+      }
+    },
+    {
+      "sequence": 170,
+      "at": "2026-12-28T13:12:34.327Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 171,
+      "at": "2026-12-28T13:12:34.510Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bbb7f452-e494-4c6f-8be6-3fb252976e01",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:12:34.510Z"
+        }
+      }
+    },
+    {
+      "sequence": 172,
+      "at": "2026-12-28T13:12:34.525Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bbb7f452-e494-4c6f-8be6-3fb252976e01",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:12:34.510Z"
+        }
+      }
+    },
+    {
+      "sequence": 173,
+      "at": "2026-12-28T13:16:45.306Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 174,
+      "at": "2026-12-28T13:16:45.507Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 175,
+      "at": "2026-12-28T13:16:45.535Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 176,
+      "at": "2026-12-28T13:16:46.053Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "6fbd7a9f845df9ffccafe8b35b702ae3715d3524",
+        "submittedBase": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
+        "submissionId": "7abba774-4c3c-4caf-9e62-c917674f9127",
+        "submittedAt": "2026-12-28T13:16:46.053Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T663",
+            "commit": "6fbd7a9f845df9ffccafe8b35b702ae3715d3524",
+            "at": "2026-12-28T13:16:46.045Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T13:16:45.670Z",
+                "finishedAt": "2026-12-28T13:16:45.903Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:16:45.670Z",
+            "finishedAt": "2026-12-28T13:16:45.903Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 177,
+      "at": "2026-12-28T13:16:46.061Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "1da2ddd6-7cf6-4993-838d-c0f12aba6436",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:10:42.666Z",
+          "finishedAt": "2026-12-28T13:16:46.061Z",
+          "error": null,
+          "summary": "조정자 메모대로 고쳤고, 병합된 트리에서 영향 테스트가 모두 통과했습니다. 메모에는 커밋·제출도 있었지만, 배정 지시가 호스트 실행기의 몫으로 정해 두어 하지 않았습니다. 수정은 작업 트리에 있습니다.\n\n**이번에 바꾼 것**\n- `src/hyper-server.mjs`의 `serveCLI`가 개발 실행 표시를 도우미로 읽습니다. 고치기 전에는 새 이름 `GUSTA_HOST_DEV`를 알아보지 못해, 개발 실행에서도 모델 강점 표 갱신이 시작됐습니다. 이제 두 이름 모두 갱신을 막습니다.\n- `test/tui-coordinator.test.mjs`에 land로 들어온 한 줄을 새 이름으로 바꿨습니다.\n- 태스크의 result를 병합 뒤 결과로 다시 썼습니다.\n\n병합 전후의 변경 줄을 비교해 보니 제 변경과 land의 변경 모두 빠진 것이 없습니다. 마지막 acceptance의 검색에는 이름 짝 일곱 개만 나옵니다.\n\n**검증** (`vibe check --tier task`)\n- touches의 테스트 17개 파일: 358건 통과.\n- 바뀐 모듈을 import하는 다른 테스트 54개 파일: 1002건 통과.\n- `test/hyper-lobby.test.mjs`: 73건 모두 통과. 지난번에 보고한 실패 6건은 land를 합친 뒤 사라졌습니다.\n- 설계 노트를 읽는 테스트 2개 파일: 29건 통과. `lint`도 통과했습니다.\n- 유닛 파일 네 종류의 내용은 합쳐진 그룹 브랜치(`e1146ae4`)와 바이트까지 같습니다.\n\n**한계**\n- `test/hyper-e2e.test.mjs`는 고쳤지만 CI 전용이라 돌리지 않았습니다.\n- land로 들어온 `test/agent-briefing.test.mjs`와 `test/hyper-strengths.test.mjs`는 옛 이름만 씁니다. touches 밖이라 두었고, 둘 다 통과합니다.\n- land를 다시 합치면 `src/`에 옛 이름이 또 들어올 수 있습니다. T666의 검사가 생기기 전에는 마지막 acceptance의 검색으로만 찾을 수 있습니다.\n- 실제 두 사용자 환경이나 실제 이전 버전과 함께 돌려 보지는 않았습니다.\n- T665가 끝나기 전에는, 재시작 뒤에도 살아남은 이전 버전 loop의 계정 알림이 메시지 없이 사라질 수 있습니다.\n- 전체 테스트와 패키징 검사는 마지막 공용 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 178,
+      "at": "2026-12-28T13:16:46.279Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "70854b43-5848-4f4f-8b79-18a87bbd9a44",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "6fbd7a9f845df9ffccafe8b35b702ae3715d3524",
+          "baseCommit": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
+          "submissionId": "7abba774-4c3c-4caf-9e62-c917674f9127",
+          "createdAt": "2026-12-28T13:16:46.279Z"
+        }
+      }
+    },
+    {
+      "sequence": 179,
+      "at": "2026-12-28T13:16:46.804Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "39e7571b-c0e9-4e54-ab51-b7ff34ecf1c3",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:16:46.804Z"
+        }
+      }
+    },
+    {
+      "sequence": 180,
+      "at": "2026-12-28T13:16:46.817Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "39e7571b-c0e9-4e54-ab51-b7ff34ecf1c3",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:16:46.804Z"
+        }
+      }
+    },
+    {
+      "sequence": 181,
+      "at": "2026-12-28T13:17:46.816Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "70854b43-5848-4f4f-8b79-18a87bbd9a44",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T663 at 6fbd7a9f meets its acceptance and ARCH-42/HYPER-59. src/env-names.mjs holds the seven pairs and imports nothing. Every reader, setter, filter and the /proc check in src/ uses its helpers, and `git grep GUSTA_HYPER -- src` prints only the seven pairs. The launcher passes both names of the same five variables and neither name of the dev or instance variable, so the project-session boundary (ARCH-18) is not widened. The lobby strips both names of the mark. announceAccounts and hyperServes read the mark before their late import. The unit writers are unchanged, and a test compares their text. Evidence: I read the whole src and test diff and ran only test/env-names.test.mjs (5 pass). The other test counts are the worker's own report; the submission record itself holds only the lint run. Not run: test/hyper-e2e.test.mjs (CI only), the full suite and packaging (final gate). Known interim limit: until T665 lands, a loop of an older version that outlives an upgrade loses its accounts notice, because PROJECT_ENV now holds the new names. T665's plan covers this, so T663 should not be released without T665.",
+          "findings": [],
+          "commit": "6fbd7a9f845df9ffccafe8b35b702ae3715d3524",
+          "baseCommit": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
+          "submissionId": "7abba774-4c3c-4caf-9e62-c917674f9127",
+          "createdAt": "2026-12-28T13:16:46.279Z",
+          "finishedAt": "2026-12-28T13:17:46.816Z"
+        }
+      }
+    },
+    {
+      "sequence": 182,
+      "at": "2026-12-28T13:17:46.830Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "39e7571b-c0e9-4e54-ab51-b7ff34ecf1c3",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:16:46.804Z",
+          "finishedAt": "2026-12-28T13:17:46.830Z",
+          "error": null,
+          "summary": "T663 at 6fbd7a9f meets its acceptance and ARCH-42/HYPER-59. src/env-names.mjs holds the seven pairs and imports nothing. Every reader, setter, filter and the /proc check in src/ uses its helpers, and `git grep GUSTA_HYPER -- src` prints only the seven pairs. The launcher passes both names of the same five variables and neither name of the dev or instance variable, so the project-session boundary (ARCH-18) is not widened. The lobby strips both names of the mark. announceAccounts and hyperServes read the mark before their late import. The unit writers are unchanged, and a test compares their text. Evidence: I read the whole src and test diff and ran only test/env-names.test.mjs (5 pass). The other test counts are the worker's own report; the submission record itself holds only the lint run. Not run: test/hyper-e2e.test.mjs (CI only), the full suite and packaging (final gate). Known interim limit: until T665 lands, a loop of an older version that outlives an upgrade loses its accounts notice, because PROJECT_ENV now holds the new names. T665's plan covers this, so T663 should not be released without T665."
+        }
+      }
+    },
+    {
+      "sequence": 183,
+      "at": "2026-12-28T13:17:46.925Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

@@ -28,7 +28,7 @@ async function start(t) {
   })
   t.after(() => server.close())
   const dir = ownerDir(env)
-  const session = { ...env, GUSTA_HYPER_CONVERSATION: 'own' }
+  const session = { ...env, GUSTA_WEB_CONVERSATION: 'own' }
   const run = async (...args) => {
     let out = ''
     await memoryModule.memoryCLI('memory', args, { env: session, stdout: { write: text => { out += text } } })
@@ -74,10 +74,10 @@ test('an entry names the message of the conversation that saved it, and a sessio
     return /\nfrom: (\d+)\n/.exec(await run('show', id))[1]
   }
   assert.equal(await from('one'), '7')
-  session.GUSTA_HYPER_CONVERSATION = 'other'
+  session.GUSTA_WEB_CONVERSATION = 'other'
   assert.equal(await from('two'), '9')
   for (const conversation of ['unknown', undefined]) {
-    session.GUSTA_HYPER_CONVERSATION = conversation
+    session.GUSTA_WEB_CONVERSATION = conversation
     await assert.rejects(add('memory', 'three', 'text'), /outside a turn/)
   }
   assert.equal((await names('memory')).length, 2)

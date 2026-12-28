@@ -135,7 +135,7 @@ test('gusta web alone shows the server there is and starts none', async t => {
   const status = ['./hyper-first-run.mjs', 'firstRunCLI', 'web', []]
   assert.deepEqual(await web({ platform: 'linux', call: accounts('gusta', 'gusta-work') }), status)
   // Everywhere else a declared development run is answered alike, and systemd is never asked.
-  const machines = ['linux', 'darwin', 'win32'].flatMap(platform => [[platform, {}], [platform, { GUSTA_HYPER_DEV: '1' }]])
+  const machines = ['linux', 'darwin', 'win32'].flatMap(platform => [[platform, {}], [platform, { GUSTA_HOST_DEV: '1' }]])
   for (const [platform, more] of machines) {
     assert.equal(await web({ platform }, more), undefined)
     assert.match(text, /this computer is not ready/)
@@ -170,8 +170,8 @@ test("a machine with neither a host nor a server of the caller's own refuses eve
     else assert.deepEqual(await typed(command, { platform }), reached(command))
   }
   // A declared development run counts as a host. Root never has one.
-  for (const platform of Object.keys(names)) for (const command of COMMANDS) assert.deepEqual(await typed(command, { platform, more: { GUSTA_HYPER_DEV: '1' } }), reached(command))
-  await assert.rejects(typed('pair', { uid: 0, more: { GUSTA_HYPER_DEV: '1' } }), /gusta vps/)
+  for (const platform of Object.keys(names)) for (const command of COMMANDS) assert.deepEqual(await typed(command, { platform, more: { GUSTA_HOST_DEV: '1' } }), reached(command))
+  await assert.rejects(typed('pair', { uid: 0, more: { GUSTA_HOST_DEV: '1' } }), /gusta vps/)
 })
 
 test('a preview asks for a server before it asks which account may run it', async t => {
@@ -231,13 +231,13 @@ test('local commands re-run as the service user from any other account', async t
     // Serving and previews never run project code with the service user's rights.
     for (const uid of [0, 990, 1000]) await assert.rejects(typed('serve', { uid }), /administrator rights/)
     for (const uid of [0, 990, 1000]) await assert.rejects(typed('preview', { uid }, { rest: ['start'] }), /project's room|프로젝트 방/)
-    const token = { rest: ['start'], env: { GUSTA_HYPER_PROJECT_TOKEN: 'x' } }
+    const token = { rest: ['start'], env: { GUSTA_WEB_PROJECT_TOKEN: 'x' } }
     // Anyone can set a token: it is the account that counts.
     for (const uid of [0, 990, 1000]) await assert.rejects(typed('preview', { uid }, token), /project's room|프로젝트 방/)
     assert.deepEqual(await typed('preview', { uid: 991 }, token), direct)
     for (const step of ['list', 'stop']) for (const uid of [0, 1000]) assert.deepEqual((await typed('preview', { uid }, { ...token, rest: [step] })).handed[0][1].slice(-3), ['hyper', 'preview', step])
     // Without the two users a preview would run with the caller's rights, so only a declared development run starts one.
-    const dev = { rest: ['start'], env: { ...own.env, GUSTA_HYPER_DEV: '1' } }
+    const dev = { rest: ['start'], env: { ...own.env, GUSTA_HOST_DEV: '1' } }
     await assert.rejects(typed('preview', noUser, { ...dev, env: own.env }), /gusta hyper/)
     assert.deepEqual(await typed('preview', noUser, dev), direct)
     await assert.rejects(typed('preview', { ...noUser, uid: 0 }, dev), /gusta hyper/)

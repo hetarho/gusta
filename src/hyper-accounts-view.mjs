@@ -4,6 +4,7 @@ import { startSignIn } from './account-sign-in.mjs'
 import { addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount, signInPlace, signInSide } from './accounts.mjs'
 import { accountIdentity, accountSignIn, accountUsageReport, agentCatalog } from './agent-catalog.mjs'
 import { strengthsFile } from './agent-strengths.mjs'
+import { ENV, underBothNames } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { CONTRACT, SIGN_IN_SIDES } from './hyper-contract.mjs'
@@ -79,7 +80,7 @@ export function create(context) {
   // The side an event of a session names.
   const sideOf = (tool, room) => { const side = signInSide(tool, Boolean(room), place()); return side ? { side } : {} }
   // What runs a tool as the project user, as the rooms service builds it. null without the two users.
-  const launcherOf = deps.projectLauncher ?? (async () => projectLauncher({ users: await projectAccess({ env }), env: { ...env, GUSTA_HYPER: '1' } }))
+  const launcherOf = deps.projectLauncher ?? (async () => projectLauncher({ users: await projectAccess({ env }), env: { ...env, ...underBothNames({ [ENV.mark]: '1' }) } }))
   // The prepared sign-in of the project user for the relay.
   async function roomsSignIn(tool, label = DEFAULT_ACCOUNT) {
     if (!AGENT_TOOLS.includes(tool)) throw refusal(400, 'Unknown agent tool.')

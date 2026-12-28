@@ -287,7 +287,7 @@ test('gusta hyper serve serves the built client and the session', { timeout: 200
   })))
   mkdirSync(path.join(process.env.XDG_CONFIG_HOME, 'gusta'), { recursive: true })
   writeFileSync(path.join(process.env.XDG_CONFIG_HOME, 'gusta/SETTINGS.md'), `# SETTINGS\n\n- hyper-port: ${free[0]}\n- hyper-preview-port: ${free[1]}\n`)
-  const child = spawn(process.execPath, [CLI, 'hyper', 'serve'], { cwd: root, env: { ...process.env, GUSTA_HYPER_DEV: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, [CLI, 'hyper', 'serve'], { cwd: root, env: { ...process.env, GUSTA_HOST_DEV: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
   const ended = new Promise(resolve => child.once('exit', resolve))
   t.after(async () => { child.kill('SIGKILL'); await ended })
   let output = ''
@@ -372,7 +372,7 @@ test('previews and an account switch cross the local routes to the client, and t
   const { data: failure } = await until(notice('preview-failed', 'cart-b: The sketch or showcase did not open: The server exited.'))
   assert.deepEqual([failure.project, failure.links], [{ id, name: 'app' }, { room: `/rooms/${id}` }])
 
-  await announceAccountSwitch({ tool: 'claude' }, { tool: 'claude', account: 'backup' }, { root: app, env: { ...process.env, GUSTA_HYPER: '1' } })
+  await announceAccountSwitch({ tool: 'claude' }, { tool: 'claude', account: 'backup' }, { root: app, env: { ...process.env, GUSTA_WEB: '1' } })
   const { data: switched } = await until(notice('account-switch', 'claude: default → backup'))
   assert.deepEqual(switched.project, { id, name: 'app' })
   const accounts = (await call('GET', '/api/accounts')).body
@@ -392,7 +392,7 @@ test('previews and an account switch cross the local routes to the client, and t
 // adapters report it. `signedIn` is what the tool's status command would say.
 test('a rejected sign-in is one notice for its account, wherever it is met, until the account signs in again', { timeout: 60000, skip: process.platform === 'win32' }, async t => {
   machine(t)
-  const env = { ...process.env, GUSTA_HYPER: '1' }
+  const env = { ...process.env, GUSTA_WEB: '1' }
   const loop = await loopFixture(t), work = await workFixture(t)
   const root = path.dirname(loop.temporary)
   assert.equal(path.dirname(work.temporary), root)
@@ -465,7 +465,7 @@ test('a rejected sign-in is one notice for its account, wherever it is met, unti
 test('a session that works after a rejection ends its notice, so the next rejection is told', { timeout: 60000, skip: process.platform === 'win32' }, async t => {
   machine(t)
   const loop = await loopFixture(t), work = await workFixture(t)
-  const env = { ...await providerStubs(work, "fs.writeFileSync(args[args.indexOf('--output-last-message')+1],JSON.stringify({outcome:'blocked',summary:'stop here'}));"), GUSTA_HYPER: '1' }
+  const env = { ...await providerStubs(work, "fs.writeFileSync(args[args.indexOf('--output-last-message')+1],JSON.stringify({outcome:'blocked',summary:'stop here'}));"), GUSTA_WEB: '1' }
   mkdirSync(path.join(loop.root, '.agents/skills/gusta'), { recursive: true })
   writeFileSync(path.join(loop.root, '.agents/skills/gusta/SKILL.md'), '')
   lockKit(loop.root)
