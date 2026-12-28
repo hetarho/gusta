@@ -800,6 +800,7 @@ gusta-kind: sessions
 - 261228 decided T735: touches 밖 test/vibe-loop-remote.test.mjs의 단언 2개를 고칠지 → 고쳤다: 반영을 push한 뒤에는 새로 보내지 않는다는 태스크 결정대로, 원격 세션 브랜치는 제출한 사본이고 반영 커밋 밖의 것이 없는지만 본다 (대안: close 때 브랜치를 다시 push한다 — 결정과 어긋난다)
 - 261228 suggest ARCH-33: src/prune.mjs: 반영 뒤 세션 작업 폴더는 지워지지만, 원격 세션 브랜치 끝이 로컬 끝(릴리스 커밋이 얹힌 반영 커밋)과 달라 남는다. 원격 끝이 로컬 끝의 조상이면 함께 지우는 태스크를 만든다
 - 261228 decided T743: T743 vibe workfolder의 계정 검사 범위 → showcase와 같은 검사를 그대로 쓴다. 그래서 상시 서버가 없는 Linux에서도 root는 거절된다. 대안: 서버가 없으면 root도 허용. 이유: 리뷰가 같은 검사를 요구했고, 프로젝트의 준비 명령이 root 권한으로 돌지 않게 한다
+- 261228 decided T736 WEB-41: 이전 작업 공간에서 시작한 세션을 어느 도구가 그 폴더에서만 이어 가나 → agy만 (alt: 세 도구 모두 | claude와 agy). 이유: claude와 codex는 프로젝트 폴더에서 이어지는 것을 실측했고, agy는 이 기기에 로그인이 없어 재지 못했다
 
 ## unlanded
 | id | tag | branch | commit | at |
