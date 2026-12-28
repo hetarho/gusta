@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| tcgate | srv2304254 | autopilot | 2026-12-28T01:04Z | 2026-12-28T02:09Z | T688 | gusta-session-start-tcgate-1363fea2 | 6208bfcfab8a | 4ba002a6cd58f94ef017db1f |
+| tcgate | srv2304254 | autopilot | 2026-12-28T01:04Z | 2026-12-28T02:12Z | - | gusta-session-start-tcgate-1363fea2 | 7bfeed2e6b5d | 4ba002a6cd58f94ef017db1f |
 | brandweb | srv2304254 | autopilot | 2026-12-28T01:57Z | 2026-12-28T01:57Z | - | gusta-session-start-brandweb-8fe4f1ff | e4b2ef52eaa5 | ac55cb7c221b2cc542ea6f05 |
 
 ## inbox
@@ -703,8 +703,10 @@ gusta-kind: sessions
 | T652 | tcgate | gusta-session-start-tcgate-1363fea2 | f068590d0be6 | 2026-12-28T01:42Z |
 | T684 | tcgate | gusta-session-start-tcgate-1363fea2 | 708dc99b4608 | 2026-12-28T01:53Z |
 | T653 | tcgate | gusta-session-start-tcgate-1363fea2 | 079640c0361b | 2026-12-28T02:08Z |
+| T688 | tcgate | gusta-session-start-tcgate-1363fea2 | 7bfeed2e6b5d | 2026-12-28T02:12Z |
 
 ## log
+- 261228 T688 done
 - 261228 T653 done
 - 261228 gusta-update-ssot HYPER ARCH SITE start (plan brandweb revised after three reviews)
 - 261228 T684 done
@@ -724,4 +726,3 @@ gusta-kind: sessions
 - 261228 sketch one-brand-web-and-vps start
 - 261228 T646 done
 - 261228 gusta-update-ssot ARCH r61 ARCH-41+ ARCH-5✎ ARCH-27✎; gusta-create-task T649-T653; ideation task-check-gate converted
-- 261228 gusta-update-ssot ARCH start
