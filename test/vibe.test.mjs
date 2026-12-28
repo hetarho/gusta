@@ -383,6 +383,26 @@ test('route: 완료 ideation 파일은 새 기획 후보나 기본 읽기 입력
   assert.deepEqual(status.sketch.ideation, [])
 })
 
+test('status: every open plan carries the stage its document has reached, in the full, compact and summary outputs', async (t) => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-plans-')))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  // `missing` has no document, and a folder stands where the one of `unreadable` should be.
+  const plans = [['fresh', 'open@261013', 0], ['drawn', 'open@261014', 2], ['tried', 'ready@261015', 3], ['legacy', 'open@261016', 1], ['missing', 'open@261017', null], ['unreadable', 'ready@261018', null]]
+  await mkdir(path.join(root, 'spec/ideation/unreadable.md'), { recursive: true })
+  for (const [id, st, stage] of plans.slice(0, 4)) await writeFile(path.join(root, `spec/ideation/${id}.md`), `# IDEATION ${id}\n> st:${st}${id === 'legacy' ? '' : ` | stage:${stage}`} | a want\n\n## vision\n- -\n`)
+  await writeFile(path.join(root, 'spec/STATE.md'), STATE.replace('## ssot\n', `## ideation\n| id | st |\n|---|---|\n${plans.map(([id, st]) => `| ${id} | ${st} |\n`).join('')}| moved | converted@261019 |\n\n## ssot\n`))
+  const open = plans.map(([id, st, stage]) => ({ id, st, stage }))
+  const full = await vibeStatus({ targetRoot: root })
+  assert.deepEqual(full.sketch, { pending: [], reviews: [], ideation: open })
+  const compact = await execute(process.execPath, [cli, 'vibe', 'status', '--compact', '--target', root], { encoding: 'utf8' })
+  assert.deepEqual(JSON.parse(compact.stdout).sketch, full.sketch)
+  // The summary gains this one field: beside its own it holds what the inbox section does, which names no plan.
+  const { route, design, counts, ideation, ...shared } = await vibeStatus({ targetRoot: root, section: 'summary' })
+  assert.deepEqual({ route, design, counts, ideation }, { route: 'implementation', design: null, counts: { inbox: 0, remaining: 2, issues: 0 }, ideation: open })
+  const { inbox, ...rest } = await vibeStatus({ targetRoot: root, section: 'inbox' })
+  assert.deepEqual([inbox, rest], [[], shared])
+})
+
 test('explore timeboxes: one listing, row order, a row matches only its own `<id>.` file', async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-explore-'))
   t.after(() => rm(root, { recursive: true, force: true }))
