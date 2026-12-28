@@ -1971,8 +1971,8 @@
       "host": "srv2304254",
       "pid": 1943785
     },
-    "phase": "checking",
-    "signal": "2026-12-28T22:30:18.279Z",
+    "phase": "verified",
+    "signal": "2026-12-28T22:39:36.363Z",
     "cohort": [
       {
         "id": "b0ec4c78d06932174652aa9b",
@@ -1991,13 +1991,13 @@
       {
         "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
         "schemaVersion": 1,
-        "ok": false,
-        "exitCode": 1,
+        "ok": true,
+        "exitCode": 0,
         "cached": false,
         "timedOut": false,
-        "cancelled": true,
+        "cancelled": false,
         "stale": false,
-        "ms": 596806,
+        "ms": 555387,
         "scope": {
           "TIER": "batch",
           "DIFF_BASE": "09de7390ea4e6457c03ac580e635995482004d6f",
@@ -2005,26 +2005,24 @@
           "TASKS": ""
         },
         "stage": "alpha",
-        "commit": "babf2e5c7043e99f9964cab6db3c85eafd43c9fb",
+        "commit": "e3889af106fef672f6db2e26f94fe970ee3b010e",
         "tree": "8671808df361c2be6f9992f71e300c6bce57f28e",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-a6b08496-fc13-4b19-b07e-90981e62ba93.log",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-4d01337e-e7e9-4070-a54a-0407ee6ad732.log",
         "tail": [
-          "ℹ todo 0",
-          "ℹ duration_ms 572946.368579",
+          "> node ./bin/gusta.mjs validate --allow-empty",
           "",
-          "✖ failing tests:",
+          "Validated 24 skills",
           "",
-          "test at test/work-autopilot.test.mjs:1:1",
-          "✖ test/work-autopilot.test.mjs (123755.159631ms)",
-          "  'Promise resolution is still pending but the event loop has already resolved'"
+          "> @haeram/gusta@0.31.0 pack:check",
+          "> node ./scripts/assert-pack.mjs",
+          "",
+          "npm 패키지 검증 완료: 430개 파일, 9,752,380 bytes"
         ],
-        "failedTests": [
-          "✖ test/work-autopilot.test.mjs (123755.159631ms)"
-        ],
+        "failedTests": [],
         "cleanup": {
           "scope": "process-group",
-          "signalled": true,
-          "escalated": true
+          "signalled": false,
+          "escalated": false
         }
       }
     ],
@@ -2120,6 +2118,49 @@
           }
         ],
         "at": "2026-12-28T22:18:17.252Z"
+      },
+      {
+        "candidate": "e3889af106fef672f6db2e26f94fe970ee3b010e",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": true,
+            "exitCode": 0,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 555387,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "09de7390ea4e6457c03ac580e635995482004d6f",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "e3889af106fef672f6db2e26f94fe970ee3b010e",
+            "tree": "8671808df361c2be6f9992f71e300c6bce57f28e",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-4d01337e-e7e9-4070-a54a-0407ee6ad732.log",
+            "tail": [
+              "> node ./bin/gusta.mjs validate --allow-empty",
+              "",
+              "Validated 24 skills",
+              "",
+              "> @haeram/gusta@0.31.0 pack:check",
+              "> node ./scripts/assert-pack.mjs",
+              "",
+              "npm 패키지 검증 완료: 430개 파일, 9,752,380 bytes"
+            ],
+            "failedTests": [],
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-28T22:39:36.363Z"
       }
     ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-f6a981e4-b5ba-406b-92c6-5404b4df0926",
