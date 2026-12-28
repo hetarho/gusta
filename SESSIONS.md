@@ -792,6 +792,7 @@ gusta-kind: sessions
 | T655 | work | gusta-session-start-brandweb-8fe4f1ff | 06188b99c3ec | 2026-12-28T08:33Z |
 
 ## log
+- 261228 sketch settings-tabs start
 - 261228 T655 integrated
 - 261228 strength: the owner is away. Open judgements go to the inbox and the work lands on develop; if a defect is too serious for develop, it stays on develop-next with a note
 - 261228 gusta-update-ssot ARCH start (review/token-cost-261224: gap reading before implementation)
@@ -811,4 +812,3 @@ gusta-kind: sessions
 - 261228 sketch agent-strengths done: ARCH r71, T697-T710
 - 261228 gusta-create-task ARCH r71: T697-T710 (usage, preference, briefing, strengths table, weekly renewal)
 - 261228 gusta-create-task ARCH start
-- 261228 gusta-update-ssot ARCH r71: ARCH-15 ARCH-16 ARCH-45
