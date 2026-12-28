@@ -77,7 +77,6 @@ gusta-registered: true
 | T687 | The host's preview command serves a branch through the core module, and `list` and `stop` keep their own path | ARCH HYPER | T656 T676 T695 | todo |
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T695 | The removal stops a served branch past its limit and removes only what its own mark and record name | ARCH | T658 T676 | todo |
-| T701 | `vibe loop` and `work run` take `--prefer` for their workers | ARCH | T699 | todo |
 | T712 | The CLI guide and the design notes describe the preference, the briefing and the strengths table | ARCH | T700 T701 T702 T704 T708 T711 | todo |
 | T721 | Repair a check that failed before T699 | ARCH | - | todo |
 
@@ -91,7 +90,7 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| strength | 8 | 20 | 18 | 2 | 0 | 0 | 1 | 2026-12-28T11:33:06.812Z | [history](work/strength.json) |
+| strength | 8 | 20 | 19 | 1 | 0 | 0 | 0 | 2026-12-28T11:42:38.199Z | [history](work/strength.json) |
 
 ## next
 - gusta-implement-task T674
