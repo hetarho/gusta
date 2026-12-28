@@ -1673,11 +1673,11 @@
       "branch": "gusta-session-start-brandweb-8fe4f1ff",
       "head": "b8be4734702d37d8dfbd85111a1aa6743f8caf54",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T03:18:50.308Z",
+      "status": "paused",
+      "at": "2026-12-28T03:18:52.124Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "1f4b9187d2596989e3305cef4029ef5f86380af6"
     }
   },
