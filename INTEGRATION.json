@@ -1829,7 +1829,7 @@
       "head": "6ef183465a761b32e66fc425dfc7e19a7b33d2e0",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-28T17:07:53.770Z",
+      "at": "2026-12-28T17:12:17.048Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
@@ -1853,7 +1853,7 @@
       "pid": 2304661
     },
     "phase": "failed",
-    "signal": "2026-12-28T17:07:53.770Z",
+    "signal": "2026-12-28T17:12:17.048Z",
     "cohort": [
       {
         "id": "79c3cf1e3615489dbe6fd869",
