@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { SETTINGS, parseSettings, effectiveSettings, applySettings, carrySessionSettings, carrySettings, RUN_KEYS, handOverSettings, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList } from '../src/settings.mjs'
+import { SETTINGS, parseSettings, effectiveSettings, applySettings, carrySessionSettings, carrySettings, RUN_KEYS, handOverSettings, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList, configEntries, projectSettingsEdit, writeSettings } from '../src/settings.mjs'
 import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, OWN_SETTING, EFFORT_ROLES, effortsFromSettings, modelsFromSettings, parseEfforts, parseModels } from '../src/agent-policy.mjs'
 import { MIGRATIONS, migrateSpec, formatDrift, changesSince, packageVersions } from '../src/migrate.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
@@ -78,7 +79,42 @@ test('agents-models: 도구마다 모델 하나나 difficulty만 받고 그 밖�
 test('레지스트리의 모든 키는 FORMAT의 Settings 절에 정의돼 있다 (CLAUDE.md 원칙 4)', async () => {
   const format = await readFile(new URL('../skills/gusta-create-architecture/assets/FORMAT.md', import.meta.url), 'utf8')
   const settings = format.slice(format.indexOf('\n## Settings\n'), format.indexOf('\n## Sessions\n'))
-  for (const key of Object.keys(SETTINGS)) assert.ok(settings.includes(`\n  - \`${key}\` (`), `FORMAT Settings에 ${key}가 없습니다.`)
+  for (const key of Object.getOwnPropertyNames(SETTINGS)) assert.ok(settings.includes(`\n  - \`${key}\` (`), `FORMAT Settings에 ${key}가 없습니다.`)
+})
+
+test('strengths-renew: 주간 갱신은 기기 전체에서 기본으로 켜지며 프로젝트가 바꿀 수 없다', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'gusta-renew-')), before = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = path.join(root, 'config')
+  t.after(() => {
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = before
+    return rm(root, { recursive: true, force: true })
+  })
+  const key = 'strengths-renew', local = path.join(root, 'spec/SETTINGS.md')
+  const entry = result => result.settings.find(row => row.key === key)
+  const global = change => vibeSettings({ global: true, ...change })
+  const initial = entry(await global())
+  assert.deepEqual([SETTINGS[key].group, initial.value, initial.source, initial.values], ['agents', true, 'default', 'true|false'])
+  await assert.rejects(global({ set: [`${key}=off`] }), /true\|false/)
+  const saved = await global({ set: [`${key}=false`] })
+  assert.deepEqual([saved.ok, saved.changed, entry(saved).source], [true, [key], 'global'])
+  assert.equal(await readSetting({ root }, key), false)
+  assert.ok(!configEntries(saved, true).some(row => row.key === key))
+  assert.ok(!Object.keys(SETTINGS).includes(key))
+
+  const change = { set: ['observe=true', `${key}=true`] }
+  await assert.rejects(vibeSettings({ root, ...change }), /strengths-renew.*--global/)
+  await assert.rejects(vibeSettings({ root, unset: [key] }), /--global/)
+  assert.throws(() => projectSettingsEdit(null, change), /--global/)
+  await assert.rejects(writeSettings(root, { [key]: true }), /--global/)
+  await assert.rejects(readFile(local), { code: 'ENOENT' })
+  await mkdir(path.dirname(local))
+  await writeFile(local, `# SETTINGS\n- ${key}: true\n`)
+  const invalid = await vibeSettings({ root })
+  assert.match(invalid.errors[0], /strengths-renew.*--global/)
+  assert.deepEqual([invalid.ok, entry(invalid).value, entry(invalid).source], [false, false, 'global'])
+  assert.equal(entry(await global({ set: [`${key}=true`] })).value, true)
+  assert.equal(entry(await global({ unset: [key] })).source, 'default')
 })
 
 test('hyper 설정: 전역 파일의 올바른 값은 읽고, 범위 밖 숫자와 scheme·path·wildcard가 붙은 host는 거절한다', () => {

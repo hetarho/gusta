@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
-import { agentPrompt, NO_E2E, executeAgentAdapter, claudeResult, claudeEnvelope, providerArguments, providerEnvironment, skillBody } from '../src/agent-adapter.mjs'
+import { agentPrompt, NO_E2E, executeAgentAdapter, claudeResult, claudeEnvelope, providerArguments, providerEnvironment, skillBody, strengthsFlags } from '../src/agent-adapter.mjs'
 import { addAccount } from '../src/accounts.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { readLimits } from '../src/provider-limits.mjs'
@@ -681,4 +681,63 @@ test('a worker routed to a different profile replaces its coordinator’s inheri
   const worker = await readEnv('worker-env')
   assert.equal(worker.CLAUDE_CONFIG_DIR, second.dir)
   assert.equal(worker.CODEX_HOME, undefined)
+})
+
+test('the strengths session gets no tool where its CLI allows that, reads only elsewhere and keeps the setting of the tool', () => {
+  const files = { schema: 'schema', result: 'result' }
+  const claude = providerArguments('claude', 'strengths', files, null, { headlessMcp: 'inherit' })
+  assert.deepEqual([flag(claude, '--tools'), flag(claude, '--permission-mode'), flag(claude, '--permission-prompts')], ['', 'plan', 'none'])
+  assert.ok(claude.includes('--strict-mcp-config') && !claude.includes('--allowedTools'))
+  const codex = providerArguments('codex', 'strengths', files, null, { flags: ['-c', 'mcp_servers={}'] })
+  assert.deepEqual([codex.slice(0, 2), flag(codex, '--sandbox')], [['-a', 'never'], 'read-only'])
+  for (const part of ['--skip-git-repo-check', 'features.shell_tool=false', 'features.apps=false', 'web_search="disabled"', 'mcp_servers={}']) assert.ok(codex.includes(part), part)
+  const agy = providerArguments('agy', 'strengths', files, null)
+  assert.deepEqual([flag(agy, '--mode'), JSON.parse(flag(agy, '--settings'))], ['plan', { permissions: { allow: [] } }])
+  for (const args of [claude, codex, agy]) {
+    assert.ok(!args.some(value => ['--model', '--effort', 'danger-full-access', 'workspace-write'].includes(value)))
+  }
+  for (const provider of ['claude', 'codex', 'agy']) assert.throws(() => providerArguments(provider, 'strengths', files, null, { permissionMode: 'bypass' }), /permission mode/)
+})
+
+test('the strengths session gets its message alone, has one try and records its usage where its caller routes', async (t) => {
+  const answer = { entries: [{ family: 'opus', version: null, good: 'a', weak: 'b', fits: 'c', figures: ['id'] }] }
+  const stream = (output) => `const fs=require('node:fs'),path=require('node:path');let text='';process.stdin.on('data',chunk=>text+=chunk);process.stdin.on('end',()=>{fs.appendFileSync(path.join(__dirname,'prompts'),text+'\\0');console.log(JSON.stringify({type:'rate_limit_event',rate_limit_info:{status:'allowed',unifiedWindows:{five_hour:{utilization:0.4,resetsAt:4102444800}}}}));console.log(JSON.stringify({type:'result',is_error:false,structured_output:${JSON.stringify(output)}}))})`
+  const run = async (output) => {
+    const fixture = await stub(t, 'claude', stream(output))
+    const limitsDirectory = path.join(fixture.root, 'limits')
+    const job = { schemaVersion: 1, role: 'strengths', workspace: fixture.root, prompt: 'The rows.', limitsDirectory }
+    const result = await executeAgentAdapter({ provider: 'claude', job, env: fixture.env, log: () => {} }).catch((error) => error)
+    return { result, limits: await readLimits(limitsDirectory), prompts: (await readFile(path.join(fixture.root, 'prompts'), 'utf8')).split('\0').filter(Boolean) }
+  }
+  const good = await run(answer)
+  assert.deepEqual(good.result.entries, answer.entries)
+  assert.equal(good.limits.usage['claude/default'].percent, 40)
+  assert.match(good.prompts[0], /^Everything you need is in this message\. Use no tool, .*\n\nThe rows\.$/)
+  const bad = await run({ entries: [{ ...answer.entries[0], note: 'x' }] })
+  assert.match(bad.result.message, /form of the strengths table/)
+  assert.equal(bad.prompts.length, 1)
+})
+
+test('a strengths session runs only where its CLI has the options and leaves the MCP servers of the owner out', async (t) => {
+  const flags = async (name, body) => {
+    const { root, env } = await stub(t, name, `const args=process.argv.slice(2),said=args.join(' ');${body}`)
+    return strengthsFlags(name, { env, cwd: root })
+  }
+  const say = (text) => `console.log(${JSON.stringify(text)});`
+  assert.deepEqual(await flags('claude', say('--tools --strict-mcp-config')), [])
+  assert.equal(await flags('claude', say('--tools')), null)
+
+  // Like Codex, it lists its servers with what -c says of them, and refuses a setting that it does not know.
+  const codex = ({ servers = [], heeds = true, known = true, help = '--skip-git-repo-check' } = {}) => `if(args.includes('--help')){${say(help)}}
+    else if(!said.endsWith('mcp list --json')||(!${known}&&said.includes('features.')))process.exit(1);
+    else{const off=args.find((arg)=>arg.startsWith('mcp_servers='))??'';console.log(JSON.stringify(${JSON.stringify(servers)}.map((name)=>({name,enabled:!(${heeds}&&off.includes(JSON.stringify(name)+'={enabled=false}'))}))))}`
+  assert.deepEqual(await flags('codex', codex()), [])
+  assert.deepEqual(await flags('codex', codex({ servers: ['mail', 'with.dot'] })), ['-c', 'mcp_servers={"mail"={enabled=false},"with.dot"={enabled=false}}'])
+  for (const other of [{ servers: ['mail'], heeds: false }, { known: false }, { help: '--json' }]) assert.equal(await flags('codex', codex(other)), null)
+
+  const agy = (mcp, plugin = 'No plugins installed.') => `if(said==='mcp list')${say(mcp)}else if(said==='plugin list')${say(plugin)}`
+  const none = 'No MCP servers configured.', table = (status) => `NAME   TYPE   STATUS   COMMAND/URL\nmail   stdio  ${status}  /bin/mail`
+  assert.deepEqual([await flags('agy', agy(none)), await flags('agy', agy(table('disabled')))], [[], []])
+  for (const [mcp, plugin] of [[table('enabled')], [none, 'NAME\nhelper'], ['']]) assert.equal(await flags('agy', agy(mcp, plugin)), null)
+  assert.equal(await strengthsFlags('codex', { env: { PATH: path.join(os.tmpdir(), 'none') } }), null)
 })

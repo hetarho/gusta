@@ -9,7 +9,7 @@ import { setImmediate as tick } from 'node:timers/promises'
 import test from 'node:test'
 import { addAccount } from '../src/accounts.mjs'
 import { createChat } from '../src/chat.mjs'
-import { cliCoordinator } from '../src/tui-coordinator.mjs'
+import { assignment, cliCoordinator } from '../src/tui-coordinator.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { git, withoutAuthor } from './helpers/vibe-fixture.mjs'
 
@@ -67,6 +67,31 @@ test('a coordinator that may start sessions delegates through the CLI and names 
   for (const { prompt } of [bypass, edits]) assert.match(prompt, marking)
   assert.match((await conversation(t, { access: 'plan' }))[0].prompt, marking)
   for (const { prompt } of [bypass, edits]) assert.match(prompt, /only when the user asks in this chat: .*`agents-models` \(`-` = the own setting of the tool, .*`<tool>:difficulty` = .*`<tool>:<model>` = one model.*Report the old and new values\./)
+})
+
+// ARCH-45, ARCH-15
+test('a coordinator that may start agents assigns by the briefing and names a preference, in the same words on every platform', async t => {
+  for (const part of ['Run `gusta agents brief` before the first delegated work of this conversation and again after a session met a limit.',
+    '`--prefer <tool>[/<model>][@<effort>]`, several in order separated by commas.',
+    'Use `--provider`, `--model` and `--effort` only for what the user named, in this chat or as a learned default.',
+    'The CLI chooses the reviewer.', 'When something else ran than you preferred, tell the user what and why.']) assert.ok(assignment.includes(part), part)
+  assert.ok(assignment.length < 600, String(assignment.length))
+  const project = await mkdtemp(path.join(os.tmpdir(), 'gusta-project-'))
+  t.after(() => rm(project, { recursive: true, force: true }))
+  const places = { terminal: [{}], editor: [{ skill: '/kit/gusta/SKILL.md' }], room: [{ project }, { GUSTA_HYPER: '1' }] }
+  for (const [place, [options, env]] of Object.entries(places)) {
+    const [first, second] = await conversation(t, options, env)
+    assert.equal(first.prompt.split(assignment).length, 2, place)
+    assert.ok(!second.prompt.includes(assignment), place)
+    // Neither the constant nor the rules around it bind a kind of work to a tool or name a model.
+    const rules = first.prompt.split('\n').find(line => line.includes(assignment)).replace(/\(node "[^"]*"\)/, '')
+    assert.doesNotMatch(rules, /claude|codex|agy|antigravity|opus|sonnet|haiku|fable|gpt|gemini/i, place)
+    // Edit access starts no agents either: it names Bypass access for them.
+    for (const access of ['plan', 'acceptEdits']) {
+      const [{ prompt }] = await conversation(t, { ...options, access }, env)
+      assert.doesNotMatch(prompt, /agents brief|--prefer/, `${place} ${access}`)
+    }
+  }
 })
 
 // ARCH-36: a coordinator that can change files sketches a screen change first. A read-only one changes no screen.
@@ -1260,7 +1285,6 @@ test('a conversation with the owner learns how to record a standing instruction,
   assert.doesNotMatch(learnedNote, /\d|three|third/i)
   const [first, second] = await conversation(t)
   assert.ok(first.prompt.includes(learnedNote))
-  assert.match(first.prompt, /Leave provider, model, effort and reviewer selection to project SETTINGS agents and task run: routing, except where a learned default names one: pass it as the option of the command that starts the session\./)
   assert.ok(!second.prompt.includes(learnedNote))
   // The terminal's Chat passes no access and runs at plan: every access gets the rule, and without Bypass which access records.
   const denied = /^.*Do what the command prints\. (Run gusta as node ".*gusta\.mjs"\. )?If this access denies the command, record nothing, tell the owner once that Bypass access records a standing instruction, and go on with the request\.$/m

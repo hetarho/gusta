@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import { TIERS } from '../src/agent-catalog.mjs'
 import { routeAgent } from '../src/agent-route.mjs'
 import { classifyFailure, parseResetText, parseFailure, failureLine, noteLimit, activeLimits, limitBlocks, earliestReset, readLimits, recordLimit, limitHint, fallbackNote,
   GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, PACE_UNIT_MS, accountPace, routingPace, routingLimits, reportedUsage, recordUsage, recordUsages, routingUsage, usageShare, usageStatement, limitStore } from '../src/provider-limits.mjs'
@@ -199,17 +200,52 @@ test('old limits become default-account records and new limits stay scoped to th
   assert.deepEqual(limitBlocks(updated.entries).map(({ account }) => account), ['default', 'backup'])
 })
 
-test('Antigravity reports no whole-tool window: a group of models that is nearly used up gives the account no figure', () => {
-  const now = at(10, 13, 10), week = iso(now + 5 * 86400000), hours = iso(now + 3 * 3600000)
-  const bucket = (window, remaining_fraction, reset_time) => ({ id: `id-${window}`, name: 'Limit Remaining', window, remaining_fraction, ...(reset_time ? { reset_time } : {}) })
-  // `agy usage --output-format json` (agy 1.6.4): each group of models has its own weekly and 5-hour window.
-  const answer = { status: 'SUCCESS', num_turns: 0, command: { name: 'usage', data: { groups: [
-    { name: 'group', buckets: [bucket('weekly', 0.05, week), bucket('5h', 0, hours)] }, { name: 'other group', buckets: [bucket('weekly', 1), bucket('5h', 1)] }] } } }
-  for (const event of [answer, { event: 'result', result: { status: 'SUCCESS', usage: { input_tokens: 1, total_tokens: 2 } } }]) assert.equal(reportedUsage('agy', event, now), null)
-  // so nothing of it reaches the switch rule or the pace, and the account says its tool reports none.
-  const store = limitStore(JSON.stringify({ schemaVersion: 1, entries: [] }))
-  assert.deepEqual([routingUsage(store, ['agy'], now), routingPace(store, ['agy'], now)], [{ agy: null }, { agy: null }])
-  assert.deepEqual(usageStatement(store, 'agy', { now }), { usage: null, usageReason: 'tool-reports-none' })
+// `agy usage --output-format json` (agy 1.6.4): each group of models has its own weekly and 5-hour window.
+const agyBucket = (id, window, remaining_fraction, reset_time) => ({ id, name: 'Limit Remaining', window, ...(remaining_fraction === undefined ? {} : { remaining_fraction }), ...(reset_time ? { reset_time } : {}) })
+const agyAnswer = (...groups) => ({ status: 'SUCCESS', num_turns: 0, command: { name: 'usage', data: { groups: groups.map((buckets) => ({ name: 'group', buckets })) } } })
+
+test('Antigravity: the windows of its own models are the account\'s figure and pace, and the group of the other makers stands beside them', () => {
+  const now = at(10, 13, 10), day = 86400000, hour = 3600000, week = iso(now + 5 * day), hours = iso(now + 3 * hour), late = iso(now + 2 * day)
+  const own = [agyBucket('gemini-weekly', 'weekly', 0.5, week), agyBucket('gemini-5h', '5h', 0, hours)]
+  const windows = [{ spanMs: 7 * day, percent: 50, resetAt: week }, { spanMs: 5 * hour, percent: 100, resetAt: hours }]
+  const families = ['haiku', 'sonnet', 'opus', 'fable']
+  assert.ok(families.every((family) => Object.hasOwn(TIERS.agy, family)))
+  const seen = reportedUsage('agy', agyAnswer(own, [agyBucket('3p-weekly', 'weekly', 0.033, late), agyBucket('3p-5h', '5h', 1)]), now)
+  assert.deepEqual(seen, { percent: 100, resetAt: hours, windows, groups: [{ id: '3p', families, percent: 96.7, resetAt: late,
+    windows: [{ spanMs: 7 * day, percent: 96.7, resetAt: late }, { spanMs: 5 * hour, percent: 0, resetAt: null }] }] })
+  // Whatever the other group used, the figure, the switch share and the pace of the account are the same.
+  const routed = (answer) => {
+    const store = limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage: { 'agy/team': { ...reportedUsage('agy', answer, now), at: iso(now) } } }))
+    return [usageStatement(store, 'agy', { account: 'team', now }), routingUsage(store, ['agy'], now)['agy/team'], routingPace(store, ['agy'], now)['agy/team']]
+  }
+  const expected = [{ usage: 100, usageAt: iso(now), usageResetAt: hours }, 100, 10]
+  for (const other of [[], [agyBucket('3p-weekly', 'weekly', 1)], [agyBucket('3p-weekly', 'weekly', 0, iso(now + hour))]]) assert.deepEqual(routed(agyAnswer(own, other)), expected)
+  // An unused bucket without a reset is kept with none, and a window named by another word has no known span.
+  assert.deepEqual(reportedUsage('agy', agyAnswer([agyBucket('gemini-weekly', 'weekly', 1), agyBucket('gemini-day', 'daily', 0.9, late)]), now),
+    { percent: 10, resetAt: late, windows: [{ spanMs: 7 * day, percent: 0, resetAt: null }, { spanMs: null, percent: 10, resetAt: late }] })
+})
+
+test('Antigravity: a group GUSTA does not know, a bucket without a fraction and any other answer give no figure', () => {
+  const now = at(10, 13, 10), week = iso(now + 5 * 86400000), full = agyBucket('new-weekly', 'weekly', 0, week)
+  for (const event of [agyAnswer([full]), agyAnswer([agyBucket('gemini-weekly', 'weekly', undefined, week)]), agyAnswer([agyBucket('3p-weekly', 'weekly', 0, week)]), agyAnswer([null, {}]), agyAnswer(), {}, null, 'text',
+    { command: { name: 'usage' } }, { command: { name: 'usage', data: { groups: [null, { buckets: 'none' }] } } }, { ...agyAnswer([agyBucket('gemini-weekly', 'weekly', 0, week)]), command: { name: 'models' } },
+    { event: 'result', result: { status: 'SUCCESS', usage: { input_tokens: 1, total_tokens: 2 } } }]) assert.equal(reportedUsage('agy', event, now), null)
+  // Beside the own group each of them is left out.
+  const own = agyBucket('gemini-weekly', 'weekly', 0.8, week)
+  assert.deepEqual(reportedUsage('agy', agyAnswer([own, agyBucket('gemini-5h', '5h')], [full], [agyBucket('3p-5h', '5h')]), now), { percent: 20, resetAt: week, windows: [{ spanMs: 7 * 86400000, percent: 20, resetAt: week }] })
+  assert.deepEqual(usageStatement(null, 'agy', { now }), { usage: null, usageReason: 'tool-reports-none' })
+})
+
+test('the groups of a figure are kept with it, and an unknown group, an invalid share and other fields are dropped', async () => {
+  const now = at(10, 13, 10), week = iso(now + 5 * 86400000), files = new Map()
+  const fs = { readFile: async (file) => { if (!files.has(file)) throw new Error('ENOENT'); return files.get(file) }, writeFile: async (file, text) => { files.set(file, text) },
+    rename: async (from, to) => { files.set(to, files.get(from)); files.delete(from) }, mkdir: async () => {}, rm: async (file) => { files.delete(file) } }
+  const window = { spanMs: 7 * 86400000, percent: 40, resetAt: week }, group = { id: '3p', families: ['haiku', 'sonnet', 'opus', 'fable'], percent: 40, resetAt: week, windows: [window] }
+  const figure = (groups, account = 'team', tool = 'agy') => ({ tool, account, percent: 10, resetAt: week, at: iso(now), windows: [{ ...window, percent: 10 }], groups })
+  const written = await recordUsages('runtime', [figure([{ ...group, plan: 'max', windows: [{ ...window, owner: 'acct-1' }, { percent: 140 }] }, { ...group, id: 'new' }]),
+    figure([{ ...group, percent: 140 }], 'over'), figure('none', 'text'), figure([group], 'team', 'claude')], { fs })
+  assert.deepEqual(written.map(({ tool, account, groups }) => [tool, account, groups]), [['agy', 'team', [group]], ['agy', 'over', undefined], ['agy', 'text', undefined], ['claude', 'team', undefined]])
+  assert.deepEqual((await readLimits('runtime', { fs })).usage['agy/team'], (({ tool, account, ...seen }) => seen)(figure([group])))
 })
 
 test('a Codex figure is the fullest window of an app-server rate-limit reply, and a session event gives none', () => {

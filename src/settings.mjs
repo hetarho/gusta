@@ -90,6 +90,8 @@ export const SETTINGS = {
     note: 'effort of the sessions gusta starts, per role: worker = a loop unit or a work worker, variant = a comparison scaffold and its variants, coordinator = the session of every conversation; - or a role not named = as without the setting; a set role replaces the effort of a task run: or of the difficulty and changes neither the tool nor the model; an effort the model does not take runs as its highest one below; an explicit --effort wins' },
   orchestrator: { group: 'agents', default: 'off', ...oneOf('off', ...COORDINATORS), renamed: { google: 'agy', openrouter: 'off' },
     note: 'terminal coordinator. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents' },
+  'strengths-renew': { group: 'agents', globalOnly: true, default: true, ...oneOf(true, false),
+    note: 'true = renew the table of model strengths automatically each week on this machine (gusta config --global)' },
   // The hyper orchestrator serves every project on a machine, so its server reads these from the global file.
   'hyper-bind': { group: 'server', default: '127.0.0.1', values: '<IP literal or host name>', accepts: isHost,
     note: 'address the hyper control listener binds (gusta config --global); an all-interfaces address is refused' },
@@ -107,6 +109,13 @@ export const SETTINGS = {
   'hyper-tools-update': { group: 'server', default: 'on', ...oneOf('on', 'off'),
     note: 'on = the hyper server updates an agent tool (Claude Code, Codex, agy) that stayed behind its newest version; off = it updates none and posts no notice about one, and still shows the versions. The own automatic update of a tool is not affected (gusta config --global)' },
 }
+// The settings screens enumerate this registry. Machine-only CLI keys are available by name.
+const ALL_KEYS = Object.keys(SETTINGS)
+const GLOBAL_ONLY = ALL_KEYS.filter(key => SETTINGS[key].globalOnly)
+for (const key of GLOBAL_ONLY) Object.defineProperty(SETTINGS, key, { enumerable: false })
+const SCREEN_KEYS = Object.keys(SETTINGS)
+const globalOnlyMessage = key => `${key} 설정은 이 기기 전체에 적용됩니다. gusta config --global로 변경하세요.`
+
 export const SETTINGS_FILE = 'spec/SETTINGS.md'
 const TITLE = '# SETTINGS'
 const PREAMBLE = '> Show or change settings with /gusta config (`vibe settings`). Decide unset (?) keys with /gusta init. Missing keys inherit global settings, then package defaults.'
@@ -115,7 +124,7 @@ const keysIn = text => new Set((text ?? '').split(/\r?\n/).map(line => line.matc
 const coerce = (raw) => raw === 'true' ? true : raw === 'false' ? false : raw
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 
-export function parseSettings(text, ignored = new Set()) {
+export function parseSettings(text, ignored = new Set(), scope = 'project') {
   const values = {}, errors = [], unknown = [], seen = new Set(), duplicates = new Set(), renamed = []
   const lines = text.split(/\r?\n/)
   for (const line of lines) {
@@ -130,6 +139,7 @@ export function parseSettings(text, ignored = new Set()) {
       continue
     }
     seen.add(key)
+    if (scope === 'project' && SETTINGS[key].globalOnly) { errors.push(globalOnlyMessage(key)); continue }
     const raw = key === 'agents' ? policyValue(line.slice(line.indexOf(':') + 1)) : match[2]
     const value = coerce(raw)
     // A value an earlier version wrote reads as its current name until migrate rewrites the line.
@@ -183,11 +193,12 @@ export function projectFilesEdit({ text, state = null }, change) {
   return { text: projectSettingsEdit(moved.settings, change).text, state: moved.state }
 }
 
-// Every key with its effective value and source. Branch keys fall back to the legacy STATE cfg:
+// Effective values and sources. Branch keys fall back to the legacy STATE cfg:
 // cfg push <branch> meant "land on <branch> and push it"; cfg plan named the planning branch.
 // An invalid value fails closed: callers that act on a setting must not guess what the owner meant.
-export function effectiveSettings(text, stateText = null, globalText = null) {
-  const parsed = text === null ? { values: {}, errors: [], unknown: [] } : parseSettings(text)
+// The shared view serves screens that use the same rows for either file. CLI reads identify the file's scope.
+export function effectiveSettings(text, stateText = null, globalText = null, scope = 'shared') {
+  const parsed = text === null ? { values: {}, errors: [], unknown: [] } : parseSettings(text, undefined, scope)
   const legacy = legacyCfg(stateText)
   const legacyPush = isBranch(legacy.push) && !['-', '?'].includes(legacy.push) ? legacy.push : null
   const fallback = { land: legacyPush, push: legacyPush ? true : undefined, plan: legacy.plan && legacy.plan !== '?' && SETTINGS.plan.accepts(legacy.plan) ? legacy.plan : null }
@@ -196,15 +207,19 @@ export function effectiveSettings(text, stateText = null, globalText = null) {
   let inherited = {}
   if (globalText) {
     const shadowed = keysIn(text)
+    for (const key of GLOBAL_ONLY) shadowed.delete(key)
     for (const [key, value] of Object.entries(fallback)) if (value != null) shadowed.add(key)
-    const global = parseSettings(globalText, shadowed)
+    const global = parseSettings(globalText, shadowed, 'global')
     inherited = global.values
     parsed.errors.push(...global.errors.map(error => `global: ${error}`))
   }
-  const settings = Object.entries(SETTINGS).map(([key, spec]) => {
+  const keys = scope === 'shared' ? SCREEN_KEYS : ALL_KEYS
+  const fileSource = scope === 'global' ? 'global' : 'file'
+  const settings = keys.map(key => {
+    const spec = SETTINGS[key]
     const fromFile = Object.hasOwn(parsed.values, key) && !(parsed.values[key] === '?' && fallback[key] != null)
     const fromLegacy = !fromFile && fallback[key] != null
-    const source = fromFile ? 'file' : fromLegacy ? 'legacy-cfg' : Object.hasOwn(inherited, key) ? 'global' : 'default'
+    const source = fromFile ? fileSource : fromLegacy ? 'legacy-cfg' : Object.hasOwn(inherited, key) ? 'global' : 'default'
     const value = fromFile ? parsed.values[key] : fromLegacy ? fallback[key] : inherited[key] ?? spec.default
     return { key, value, default: spec.default, source, values: spec.values, note: spec.note }
   })
@@ -396,10 +411,10 @@ async function forgetCarried(root, keys) {
 
 async function resolveSettings(root, stateText) {
   const [{ text: local, state }, global] = await Promise.all([ownFiles(root, stateText), readGlobalSettings()])
-  const result = effectiveSettings(local, state, global)
+  const result = effectiveSettings(local, state, global, 'project')
   const project = await agentSettingsFolder(root)
   if (!project) return result
-  const theirs = effectiveSettings(await readOptional(path.join(project, SETTINGS_FILE)), null, global)
+  const theirs = effectiveSettings(await readOptional(path.join(project, SETTINGS_FILE)), null, global, 'project')
   return { ...result, errors: [...new Set([...result.errors, ...theirs.errors])],
     settings: result.settings.map((entry, index) => AGENT_KEYS.includes(entry.key) ? theirs.settings[index] : entry) }
 }
@@ -413,7 +428,7 @@ export async function settingsRoot(options) {
 // Both interactive clients offer the same choices. Branch names, durations and
 // the agents policy use free input and still go through the registry's validators.
 export function configEntries(result, global, t = english => english) {
-  return result.settings.map(entry => ({
+  return result.settings.filter(entry => !GLOBAL_ONLY.includes(entry.key)).map(entry => ({
     ...entry,
     ...(entry.key === 'ab-mode' && {
       note: t('Choose a priority for new prototype comparisons.', '새 프로토타입 비교의 우선순위를 선택하세요.'),
@@ -486,11 +501,17 @@ export function applySettings(text, changes, unset = []) {
   return lines.join(eol) + eol
 }
 
-function parseChanges(pairs = []) {
+function checkProjectKey(key) {
+  if (GLOBAL_ONLY.includes(key)) fail(globalOnlyMessage(key))
+}
+
+function parseChanges({ set = [], unset = [], global = false }) {
+  if (!global) unset.forEach(checkProjectKey)
   const changes = {}
-  for (const pair of pairs) {
+  for (const pair of set) {
     const [key, ...rest] = pair.split('=')
-    if (!Object.hasOwn(SETTINGS, key ?? '')) fail(`알 수 없는 설정: ${key}`, Object.keys(SETTINGS))
+    if (!Object.hasOwn(SETTINGS, key ?? '')) fail(`알 수 없는 설정: ${key}`, global ? ALL_KEYS : SCREEN_KEYS)
+    if (!global) checkProjectKey(key)
     const value = coerce(rest.join('=').trim())
     if (!SETTINGS[key].accepts(value)) fail(`${key} 값은 ${SETTINGS[key].values} 중 하나입니다.`)
     changes[key] = value
@@ -499,7 +520,7 @@ function parseChanges(pairs = []) {
 }
 
 export function projectSettingsEdit(before, { set, unset = [] }) {
-  return planSettingsEdit(before, parseChanges(set), unset)
+  return planSettingsEdit(before, parseChanges({ set, unset }), unset)
 }
 
 function planSettingsEdit(before, changes, unset) {
@@ -507,7 +528,7 @@ function planSettingsEdit(before, changes, unset) {
     if (!Object.hasOwn(SETTINGS, key)) fail(`알 수 없는 설정: ${key}`)
     if (Object.hasOwn(changes, key)) fail(`같은 설정을 지정하고 해제할 수 없습니다: ${key}`)
   }
-  const parsed = parseSettings(before ?? '')
+  const parsed = parseSettings(before ?? '', undefined, 'shared')
   if (parsed.duplicates) return { text: before, changed: [] }
   const changed = Object.keys(changes).filter(key => parsed.values[key] !== changes[key])
   const present = keysIn(before)
@@ -533,6 +554,7 @@ async function editSettings(file, changes, unset = [], global = false) {
 }
 
 export async function writeSettings(root, changes) {
+  Object.keys(changes).forEach(checkProjectKey)
   return editSettings(path.join(root, SETTINGS_FILE), changes)
 }
 
@@ -550,14 +572,13 @@ async function releaseLegacy(root, unset) {
 }
 
 export async function vibeSettings(options = {}) {
-  const changes = parseChanges(options.set)
+  const changes = parseChanges(options)
   if (options.global) {
     if (options.targetRoot !== undefined) fail('--global과 --target은 함께 사용할 수 없습니다.')
     if (handedSettings() && (options.set?.length || options.unset?.length)) fail('이 서버의 프로젝트 세션은 모든 프로젝트의 설정을 바꿀 수 없습니다. 아무것도 바꾸지 않았습니다. 로비의 대화나 로비 설정에서 바꾸라고 사용자에게 알리세요.')
     const file = globalSettingsFile()
     const changed = await editSettings(file, changes, options.unset, true)
-    const result = effectiveSettings(await readGlobalSettings())
-    for (const entry of result.settings) if (entry.source === 'file') entry.source = 'global'
+    const result = effectiveSettings(await readGlobalSettings(), null, null, 'global')
     return { schemaVersion: 1, ok: !result.errors.length, file, ...result, changed }
   }
   const root = await settingsRoot(options)
