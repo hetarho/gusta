@@ -48,8 +48,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T635 | A room's conversation shows the card that asks whether a candidate becomes a default | ARCH HYPER | T634 | todo |
-| T636 | The room menu opens a sheet that lists the learned defaults and the candidates | ARCH HYPER | T635 | todo |
 | T643 | The commits of a GUSTA install or update are pushed whenever the project has a remote | HYPER ARCH | - | todo |
 | T644 | The card of a GUSTA install or update says for each commit whether it was published | HYPER | T643 | todo |
 
@@ -65,7 +63,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T635
 - gusta-implement-task T643 (the commits of a GUSTA update always reach the remote: T643 first, then T644)
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)

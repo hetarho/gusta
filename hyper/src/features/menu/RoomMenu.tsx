@@ -5,10 +5,12 @@ import { AnimatePresence, motion } from 'motion/react';
 import { NewConversationIcon, SparkIcon } from '../../chat/icons';
 import { fill, t, type Language } from '../../i18n/strings';
 import { Sheet } from '../accounts/Sheet';
+import { DefaultsSheet } from '../defaults/DefaultsSheet';
 import { usePastSheet } from '../conversations/PastSheet';
 import { Inbox } from '../inbox/Inbox';
 import { ProjectSettings } from '../settings/ProjectSettings';
 import type { SettingActions } from '../../api/settings';
+import type { DefaultActions, LearnedList } from '../../api/defaults';
 import type { InboxActions, InboxKind, UnsavedEntries } from '../../api/inbox';
 import type { Connection } from '../../api/transport';
 
@@ -47,7 +49,7 @@ function Row({ icon, name, reason, mark, press }: {
   );
 }
 
-export function RoomMenu({ lang, external, newReason, startNew, settings, inbox, yammyReason, openYammy, past }: {
+export function RoomMenu({ lang, external, newReason, startNew, settings, learned, inbox, yammyReason, openYammy, past }: {
   lang: Language;
   /** An external session changes no setting and reads no inbox (HYPER-32). */
   external: boolean;
@@ -55,6 +57,8 @@ export function RoomMenu({ lang, external, newReason, startNew, settings, inbox,
   newReason?: string; startNew: () => void;
   /** The room's project settings. An external session never opens them. */
   settings: { project: string; online: boolean; actions: SettingActions; openSetting: (key: string) => void };
+  /** The learned defaults and the candidates of the room's project (HYPER-56). An external session never lists them. */
+  learned: { list?: LearnedList; actions: DefaultActions };
   /** The inbox of the room's project (HYPER-45). An external session never reads it. */
   inbox: {
     project: string; connection: Connection; actions: InboxActions; roomState?: string;
@@ -67,7 +71,7 @@ export function RoomMenu({ lang, external, newReason, startNew, settings, inbox,
   yammyReason?: string; openYammy: () => void;
   past: Parameters<typeof usePastSheet>[0];
 }) {
-  const [open, setOpen] = useState<'menu' | 'projectSettings' | 'inbox' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'projectSettings' | 'learnedDefaults' | 'inbox' | null>(null);
   const [inboxKind, setInboxKind] = useState<InboxKind>();
   const pastSheet = usePastSheet(past);
   const { project, connection, actions, roomState } = inbox;
@@ -116,6 +120,11 @@ export function RoomMenu({ lang, external, newReason, startNew, settings, inbox,
             openSetting={(key) => leaveFor(() => settings.openSetting(key))()} />
           {closeButton}
         </Sheet>
+      ) : open === 'learnedDefaults' && !external ? (
+        <Sheet key={open} title={t(lang, open)} close={close} dismissable>
+          <DefaultsSheet lang={lang} project={project} online={connection === 'online'} {...learned} />
+          {closeButton}
+        </Sheet>
       ) : open === 'inbox' && !external ? (
         <Sheet key={open} title={t(lang, open)} close={close} dismissable>
           <Inbox lang={lang} project={project} connection={connection} actions={actions} unsaved={inbox.unsaved}
@@ -131,6 +140,8 @@ export function RoomMenu({ lang, external, newReason, startNew, settings, inbox,
               <>
                 <Row name={t(lang, 'projectSettings')} press={() => setOpen('projectSettings')}
                   icon={<Icon><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></Icon>} />
+                <Row name={t(lang, 'learnedDefaults')} press={() => setOpen('learnedDefaults')}
+                  icon={<Icon><path d="M5 4h14v17l-7-4-7 4z" /><path d="M9 10l2 2 4-4" /></Icon>} />
                 <Row name={t(lang, 'inbox')} press={() => openInbox()}
                   mark={waiting ? fill(t(lang, 'inboxWaitingCount'), { n: waiting }) : undefined}
                   icon={<Icon><path d="M4 13l3-8h10l3 8v6H4z" /><path d="M4 13h5a3 3 0 0 0 6 0h5" /></Icon>} />
