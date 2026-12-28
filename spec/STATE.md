@@ -26,13 +26,14 @@ gusta-registered: true
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
+| project-kit-auto-update | open@261228 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 59 | 59 | - | 0 |
-| HYPER | 71 | 71 | - | 0 |
+| HYPER | 72 | 72 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -48,6 +49,8 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T638 | A turn that a stop or a restart of the server ended goes on once by itself after the next start | HYPER ARCH | - | todo |
+| T643 | The commits of a GUSTA install or update are pushed whenever the project has a remote | HYPER ARCH | - | todo |
+| T644 | The card of a GUSTA install or update says for each commit whether it was published | HYPER | T643 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -61,7 +64,9 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T638
+- gusta-implement-task T643 (the commits of a GUSTA update always reach the remote: T643 first, then T644)
+- gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
+- gusta-implement-task T638 (a turn cut by a restart of the server goes on by itself)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
 - gusta-implement-task T609 (the server's usage figures in a project's routing: T609 first, then T610)
