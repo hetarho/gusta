@@ -688,6 +688,7 @@ gusta-kind: sessions
 - 261228 decided SITE-3 T660 T659: 사이트의 장소 id와 한국어 라벨 → 패널 `agent`·`vps`(나중에 `browser`), 라디오 `place-agent`·`place-vps`, VS Code 줄 id `vscode`, 그림 파일 `gusta-vps.png`. 한국어 라벨은 "에이전트에서 쓰는 GUSTA"·"브라우저에서 쓰는 GUSTA"·"VPS에서 쓰는 GUSTA"·"VS Code용 GUSTA". 떠 있는 숫자는 탭마다 하나 (alt: 옛 id `cli-skills` 유지 | 한국어 페이지도 영어 라벨)
 - 261228 decided ARCH-44 T669 T670: 이름이 바뀐 도메인을 문서에 적는 방식 → 인용줄의 선택 필드 `was:<OLD>@<rev>`(frontmatter 새 필드 없음, FORMAT에 먼저 정의 — T669). 이름을 바꾸기 전에 쓴 chg 줄은 옛 ID를 그대로 둔다. 기록의 id인 ideation slug `hyper-own-cloud-later`·`hyper-look-menu-and-kit-gate`와 저장된 작업 묶음 `hyper`는 이름을 유지하고 본문만 고친다. T670은 spec만 담은 커밋을 먼저 plan-push한다 (alt: frontmatter 필드 | chg 줄의 표기도 새 ID로 | slug도 개명)
 - 261228 decided ARCH-43 T676 T674 T672 T673: 스킬만 쓰는 사람의 빈틈을 메우는 명령 → 브랜치 하나 띄우기는 `vibe showcase serve --branch <name> --command '<serve command>'`·`list`·`stop`(공개 주소는 `gusta web preview`에 남는다), 기획 마감의 제거는 gusta-sketch 8절이 `vibe prune`을 부른다, `vibe status`의 열린 기획에는 `stage` 필드 하나를 더하고 진입 스킬은 이름과 다음 단계만 알리고 기획 스킬을 스스로 시작하지 않는다 (alt: `vibe ab serve --branch` | `gusta choices serve --branch` | `vibe sketch save`가 제거 실행 | 진입 스킬이 바로 기획 이어가기)
+- 261228 decided T667 T670: 폴더·명령 이름을 적은 기존 결정 문장을 언제 고치나 → 지금 고친 것은 정책이 바뀐 결정뿐(SITE-1·3·4·7·8, HYPER-1·8, ARCH-33과 새 결정). ARCH-2·ARCH-5·ARCH-17의 `hyper/`와 `npm --prefix hyper` 명령은 폴더를 옮기는 T667이 같은 커밋에서, 나머지 표기(ARCH-18·22·32 등)는 T670이 rev 없이 표기만 따라 고친다 — ARCH-5의 명령을 지금 바꾸면 폴더가 옮겨질 때까지 실행되지 않는다 (alt: 모든 표기를 지금 고침 | ARCH-5만 따로 개정)
 
 ## unlanded
 | id | tag | branch | commit | at |
