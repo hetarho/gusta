@@ -137,6 +137,37 @@ test('an unused first conversation gives the project folder back, and a removed 
   assert.deepEqual((await again.list(ROOM)).conversations.map(entry => entry.id), [id])
 })
 
+test('a new conversation replaces an empty tab it passes over, with its project folder, and announces each once', async t => {
+  const { start: serve } = await server(t)
+  const { service, frame, announced } = serve()
+  const first = await service.create(ROOM)
+  assert.equal((await service.create(ROOM, { passOver: () => false })).id, first.id)
+  const passOver = id => id === first.id
+  const [second, same] = await Promise.all([service.create(ROOM, { passOver }), service.create(ROOM, { passOver })])
+  const tabs = async () => (await service.list(ROOM, { open: true })).conversations.map(({ id }) => id)
+  assert.equal(second.id, same.id)
+  assert.deepEqual([await tabs(), service.last(ROOM), service.folder(ROOM)], [[second.id], second.id, second.id])
+
+  // One with a message is not touched, whatever is passed over.
+  service.used(ROOM, second.id)
+  frame(ROOM, start('one'), second.id)
+  frame(ROOM, answer(), second.id)
+  const third = await service.create(ROOM, { passOver: () => true })
+  assert.deepEqual([await tabs(), service.folder(ROOM)], [[second.id, third.id], second.id])
+
+  // Cleared, it is empty again. The open empty one that is not passed over is answered, and gets the folder too.
+  frame(ROOM, { type: 'history', messages: [] }, second.id)
+  service.used(ROOM, second.id)
+  frame(ROOM, answer(), second.id)
+  frame(ROOM, { type: 'history', messages: [] }, second.id)
+  assert.equal(service.last(ROOM), second.id)
+  assert.equal((await service.create(ROOM, { passOver: id => id === second.id })).id, third.id)
+  assert.deepEqual([await tabs(), service.last(ROOM), service.folder(ROOM)], [[third.id], third.id, third.id])
+  const told = (await announced()).map(({ data }) => [data.id, data.open])
+  const count = (id, open) => told.filter(entry => entry[0] === id && entry[1] === open).length
+  assert.deepEqual([count(first.id, false), count(second.id, false), count(third.id, true)], [1, 1, 1])
+})
+
 test('the first start takes the conversation of each place from the earlier files and leaves them unchanged', async t => {
   const { start: serve, write, dir, root } = await server(t)
   const { id: lobby } = await stored(root, 'hello')
