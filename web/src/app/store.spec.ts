@@ -1764,6 +1764,180 @@ it('goes to the open empty conversation without a request', async () => {
   expect(page.posts).toEqual([]);
 });
 
+// A room with the external mark and two tabs: one that was used, and an empty one, which is shown. `replace` closes the
+// empty one on the server and opens another in its place, as the server does for the press.
+async function markedRoom(options: Parameters<typeof conversing>[0] = {}) {
+  let used = '', empty = '', fresh = '';
+  const page = await conversing({
+    answers: { '/api/rooms/one/rights': () => ({ requests: [], always: [], external: true }) }, ...options,
+  }, (server) => {
+    used = server.add('room:one', [['Q', 'A']]);
+    empty = server.add('room:one');
+  });
+  await page.open('room:one');
+  return {
+    ...page, used, empty, view: { stream: 'room:one', id: 'one' }, key: (id: string) => `room:one/${id}`,
+    creations: () => page.posts.filter(({ path }) => path === '/api/rooms/one/conversation').length,
+    replace() {
+      fresh = page.server.add('room:one');
+      page.server.post(`/api/rooms/one/conversations/${empty}`, { open: false });
+      return fresh;
+    },
+  };
+}
+
+it('asks the server for a new conversation in a marked room though an empty one is open, and stays with the same answer', async () => {
+  const page = await markedRoom();
+  page.store.showConversation('room:one', page.used);
+  page.hold(isCreation);
+  const started = page.store.newRoomConversation('one');
+  expect(page.shown('room:one')).toBe(page.empty);
+  expect(page.tabs('room:one')).toEqual([page.used, page.empty]);
+  // A second press joins the request.
+  const again = page.store.newRoomConversation('one');
+  await settled();
+  expect(page.creations()).toBe(1);
+  page.held[0]!.settle();
+  expect([await started, await again]).toEqual([true, true]);
+  await settled();
+  expect(page.shown('room:one')).toBe(page.empty);
+  expect(page.tabs('room:one')).toEqual([page.used, page.empty]);
+  expect(page.posts).toHaveLength(1);
+});
+
+it.each(['before', 'after'])('puts the answered conversation in the place of the empty one, with what was typed, when its tab closes %s the answer', async (order) => {
+  let prepared!: (result: { image: typeof photo }) => void;
+  const page = await markedRoom({ prepare: () => new Promise((resolve) => { prepared = resolve; }) });
+  const { store, state, key, empty, used } = page;
+  store.editDraft(key(empty), 'Typed');
+  const first = store.addImages(key(empty), [new Blob(['one'])]);
+  await settled();
+  prepared({ image: photo });
+  await first;
+  // This photo is still being prepared when the answer comes.
+  const second = store.addImages(key(empty), [new Blob(['two'])]);
+  await settled();
+  page.hold(order === 'before' ? isCreation : (method, path) => isCreation(method, path) || isTabs(method, path));
+  const started = store.newRoomConversation('one');
+  const fresh = page.replace();
+  await settled();
+  expect(state().drafts[key(empty)]).toBe('Typed');
+  expect(page.shown('room:one')).toBe(empty);
+  page.release();
+  page.held.find(({ path }) => path.endsWith('/conversation'))!.settle();
+  expect(await started).toBe(true);
+  expect(page.shown('room:one')).toBe(fresh);
+  expect(page.tabs('room:one')).toEqual([used, fresh]);
+  for (const { path, settle } of page.held) if (!path.endsWith('/conversation')) settle();
+  prepared({ image: photo });
+  await second;
+  await settled();
+  expect(page.tabs('room:one')).toEqual([used, fresh]);
+  expect(state().drafts).toEqual({ [key(fresh)]: 'Typed' });
+  expect(state().attachments[key(fresh)]).toEqual([photo, photo]);
+  expect(state().preparing[key(fresh)]).toBe(0);
+  expect(page.creations()).toBe(1);
+});
+
+it('holds a message and a sheet of the empty conversation until the answer names their conversation', async () => {
+  const page = await markedRoom();
+  const { store, key } = page;
+  page.hold(isCreation);
+  const started = store.newRoomConversation('one');
+  const sent = page.type('First', 'room:one');
+  void store.openYammy({ ...page.view, stream: key(page.empty) });
+  await settled();
+  expect(page.posts.map(({ path }) => path)).toEqual(['/api/rooms/one/conversation']);
+  const fresh = page.replace();
+  await settled();
+  page.held[0]!.settle();
+  expect([await started, await sent]).toEqual([true, true]);
+  await settled();
+  expect(page.sends()).toEqual([[fresh, 'First']]);
+  expect(page.posts.filter(({ body }) => body.type === 'setup').map(({ body }) => body.conversation)).toEqual([fresh]);
+  expect(page.shown('room:one')).toBe(fresh);
+  expect(page.tabs('room:one')).toEqual([page.used, fresh]);
+});
+
+it('goes back with the reason when the server refuses to replace the empty conversation, which keeps its draft', async () => {
+  const page = await markedRoom();
+  const { store, state, key, used, empty } = page;
+  store.editDraft(key(empty), 'Typed');
+  store.showConversation('room:one', used);
+  page.hold(isCreation);
+  const refused = store.newRoomConversation('one');
+  page.held[0]!.settle(new HttpError(409, { error: 'The server is stopping.' }));
+  expect(await refused).toBe(false);
+  expect(page.shown('room:one')).toBe(used);
+  expect(page.tabs('room:one')).toEqual([used, empty]);
+  expect(state()).toMatchObject({ conversationErrors: { 'room:one': 'The server is stopping.' }, drafts: { [key(empty)]: 'Typed' } });
+
+  // A message that waits there keeps it shown, and goes into it.
+  const again = store.newRoomConversation('one');
+  const sent = page.type('Typed and sent', 'room:one');
+  await settled();
+  expect(page.sends()).toEqual([]);
+  page.held[1]!.settle(new HttpError(409, { error: 'The server is stopping.' }));
+  expect([await again, await sent]).toEqual([false, true]);
+  expect(page.shown('room:one')).toBe(empty);
+  expect(page.sends()).toEqual([[empty, 'Typed and sent']]);
+  expect(state().conversationErrors).toEqual({ 'room:one': 'The server is stopping.' });
+});
+
+it('shows a replaced conversation under its own id when it is opened again', async () => {
+  const page = await markedRoom();
+  const { server, store, state, key, empty } = page;
+  page.hold(isCreation);
+  const started = store.newRoomConversation('one');
+  const fresh = page.replace();
+  await settled();
+  page.held[0]!.settle();
+  await started;
+  await page.type('Mine', 'room:one');
+  // An external session writes into the replaced one, which makes it a tab again.
+  server.post('/api/rooms/one/frame', { type: 'send', conversation: empty, text: 'Theirs' });
+  server.say('room:one', empty, { type: 'start', text: 'Theirs', speaker: 'claude' });
+  server.say('room:one', empty, { type: 'answer', text: 'Their answer' });
+  await settled();
+  expect(page.tabs('room:one')).toEqual([page.used, fresh, empty]);
+  store.showConversation('room:one', empty);
+  await settled();
+  expect(page.texts('room:one')).toEqual(['Theirs', 'Their answer']);
+  expect(state().conversations[key(fresh)]!.messages.map(({ text }) => text)).not.toContain('Theirs');
+  await page.type('Into theirs', 'room:one');
+  expect(page.sends()).toEqual([[fresh, 'Mine'], [empty, 'Into theirs']]);
+});
+
+it('replaces the shown empty conversation of a marked room when several are open, and leaves the draft of another', async () => {
+  const page = await markedRoom();
+  const { server, store, state, key, empty } = page;
+  const other = server.add('room:one');
+  server.tell('room:one', 'conversations', server.record('room:one', other));
+  await settled();
+  store.editDraft(key(other), 'Other');
+  store.showConversation('room:one', other);
+  page.hold(isCreation);
+  const started = store.newRoomConversation('one');
+  expect(page.shown('room:one')).toBe(other);
+  page.held[0]!.settle();
+  await started;
+  // The server answered its first empty one.
+  expect(page.shown('room:one')).toBe(empty);
+  expect(state().drafts).toEqual({ [key(empty)]: 'Other' });
+});
+
+it.each([
+  ['a room without the mark', false, { answers: { '/api/rooms/one/rights': () => ({ requests: [], always: [], external: false }) } }],
+  ['the device of an external session', true, { external: true }],
+] as const)('goes to the open empty conversation without a request in %s', async (_where, external, options) => {
+  const page = await markedRoom(options);
+  expect(Boolean(page.state().external)).toBe(external);
+  page.store.showConversation('room:one', page.used);
+  expect(await page.store.newRoomConversation('one')).toBe(true);
+  expect(page.shown('room:one')).toBe(page.empty);
+  expect(page.posts).toEqual([]);
+});
+
 it('takes what is typed before the tabs are known into the shown conversation, and makes the first one of a new place', async () => {
   let id = '';
   const page = await conversing({ streams: ['lobby', 'room:one'] }, (server) => { id = server.add('room:one', [['Q', 'A']]); });
