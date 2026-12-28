@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -16,6 +16,7 @@ async function repository(t) {
   const cwd = await mkdtemp(path.join(tmpdir(), 'gusta-landed-'))
   t.after(() => rm(cwd, { recursive: true, force: true }))
   const commit = async (file, text, message = file) => {
+    await mkdir(path.dirname(path.join(cwd, file)), { recursive: true })
     await writeFile(path.join(cwd, file), text)
     await git(cwd, ['add', '-A']); await git(cwd, ['commit', '-q', '-m', message])
   }
@@ -109,6 +110,63 @@ test('landedState: a failing Git command is unknown, never landed', async (t) =>
   }
   const silent = async () => ''
   assert.equal((await landedState({ cwd, branch: 'work', land: 'main', git: silent })).state, 'unknown')
+})
+
+// `work` squash-landed in `main`, checked out on `work` for the commits that follow.
+async function landedRepository(t) {
+  const { cwd, commit } = await repository(t)
+  await git(cwd, ['merge', '-q', '--squash', 'work']); await git(cwd, ['commit', '-q', '-m', 'squash work'])
+  await git(cwd, ['checkout', '-q', 'work'])
+  return { cwd, commit }
+}
+
+test('landedState: a difference in reports and STATE alone is told, and the reading stays ahead', async (t) => {
+  const { cwd, commit } = await landedRepository(t)
+  await commit('spec/reports/run.md', 'closing\n')
+  assert.deepEqual(await state(cwd), { state: 'ahead', empty: false, commits: 3, recordsOnly: true })
+  await commit('spec/STATE.md', 'state\n')
+  assert.deepEqual(await state(cwd), { state: 'ahead', empty: false, commits: 4, recordsOnly: true })
+})
+
+test('landedState: a conflict in STATE alone is told too', async (t) => {
+  const { cwd, commit } = await landedRepository(t)
+  await commit('spec/STATE.md', 'of the branch\n')
+  await git(cwd, ['checkout', '-q', 'main']); await commit('spec/STATE.md', 'of land\n')
+  assert.deepEqual(await state(cwd), { state: 'ahead', empty: false, commits: 3, recordsOnly: true })
+})
+
+test('landedState: any other file beside the records is not told', async (t) => {
+  const plain = commits => ({ state: 'ahead', empty: false, commits })
+  for (const file of ['c.txt', 'spec/tasks/T001.md', 'spec/reports.md', 'docs/spec/STATE.md']) {
+    const { cwd, commit } = await landedRepository(t)
+    await commit('spec/reports/run.md', 'closing\n')
+    await commit(file, 'more\n')
+    assert.deepEqual(await state(cwd), plain(4), file)
+  }
+  // Moved into the reports: the file that is gone from its place counts.
+  const moved = await landedRepository(t)
+  await mkdir(path.join(moved.cwd, 'spec/reports'), { recursive: true })
+  await git(moved.cwd, ['mv', 'base.txt', 'spec/reports/base.md']); await git(moved.cwd, ['commit', '-q', '-m', 'move'])
+  assert.deepEqual(await state(moved.cwd), plain(3))
+})
+
+test('landedState: a conflicted product file the merged tree keeps as land has it is not told', async (t) => {
+  // A binary conflict and a file the branch changed and land deleted or the other way round leave no name in the diff.
+  for (const [file, ofBranch, ofLand] of [['image.bin', 'branch\0', 'land\0'], ['base.txt', null, 'land\n']]) {
+    const { cwd, commit } = await landedRepository(t)
+    await commit('spec/reports/run.md', 'closing\n')
+    if (ofBranch === null) { await git(cwd, ['rm', '-q', file]); await git(cwd, ['commit', '-q', '-m', 'delete']) }
+    else await commit(file, ofBranch)
+    await git(cwd, ['checkout', '-q', 'main']); await commit(file, ofLand, 'land goes its own way')
+    assert.deepEqual(await state(cwd), { state: 'ahead', empty: false, commits: 4 }, file)
+  }
+})
+
+test('landedState: without the list of differing names, the branch is plain ahead', async (t) => {
+  const { cwd, commit } = await landedRepository(t)
+  await commit('spec/reports/run.md', 'closing\n')
+  const broken = (dir, args) => args[0] === 'diff' ? Promise.reject(new Error('git failed')) : git(dir, args)
+  assert.deepEqual(await landedState({ cwd, branch: 'work', land: 'main', git: broken }), { state: 'ahead', empty: false, commits: 3 })
 })
 
 test('worktreeClean: changed and untracked files are not clean, ignored files are', async (t) => {

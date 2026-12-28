@@ -480,6 +480,56 @@ test('a branch landed by a squash closes, also when its preview opened after the
   assert.deepEqual(closed(world), [['aaa', 'before', 'closed'], ['aaa', 'squashed', 'closed']])
 })
 
+// What a run commits to its branch by itself: its report when it starts and when it closes.
+const report = ({ root, git }, name, text) => {
+  git('checkout', '-q', name)
+  mkdirSync(path.join(root, 'spec/reports'), { recursive: true })
+  writeFileSync(path.join(root, 'spec/reports', `${name}.md`), text)
+  git('add', '-A')
+  git('commit', '-q', '-m', `report ${name}`)
+  git('checkout', '-q', 'trunk')
+}
+
+test('a preview closes as landed when only a closing report followed the landing, and the branch stays', async t => {
+  const project = await repository(t), { root, git, commit, serve } = project
+  const { world, context, start } = machine(t)
+  context.services.projects.find = shop(root)
+  git('checkout', '-q', '-b', 'session', 'trunk'); commit('session'); git('checkout', '-q', 'trunk')
+  const session = await serve('session', 5001)
+  const { service } = await start()
+  await service.open(branch('session', 5001))
+  git('merge', '-q', '--squash', 'session'); git('commit', '-q', '-m', 'land session')
+  report(project, 'session', 'closing\n')
+  const tip = git('rev-parse', 'session')
+  assert.deepEqual(await names(service), [])
+  await settled(() => world.told.length && !left(session).length)
+  assert.deepEqual(world.told, [['aaa', 'Closed: showcase session — its branch landed.']])
+  assert.equal(git('rev-parse', 'session'), tip)
+})
+
+test('a preview of a branch with only its opening report does not close as landed: it idles, or waits for later work', async t => {
+  const project = await repository(t), { root, git, commit, serve } = project
+  const { world, context, start } = machine(t)
+  context.services.projects.find = shop(root)
+  for (const name of ['quiet', 'working']) { git('branch', name); report(project, name, 'opening\n') }
+  const quiet = await serve('quiet', 5001)
+  const { service } = await start()
+  await service.open(branch('quiet', 5001))
+  await service.open(branch('working', 5002))
+  world.time = PREVIEW_IDLE_MS - 1
+  assert.deepEqual(await names(service), ['quiet', 'working'])
+  git('checkout', '-q', 'working'); commit('working'); git('checkout', '-q', 'trunk')
+  assert.deepEqual(await names(service), ['quiet', 'working'])
+  world.time = PREVIEW_IDLE_MS
+  assert.deepEqual(await names(service), ['working'])
+  await settled(() => world.told.length === 1 && !left(quiet).length)
+  git('merge', '-q', '--squash', 'working'); git('commit', '-q', '-m', 'land working')
+  report(project, 'working', 'closing\n')
+  assert.deepEqual(await names(service), [])
+  await settled(() => world.told.length === 2)
+  assert.deepEqual(world.told.map(([, text]) => text), ['Closed: showcase quiet — not opened for 24 hours.', 'Closed: showcase working — its branch landed.'])
+})
+
 test('a preview of the land branch or of an empty branch stays while it is opened and closes after PREVIEW_IDLE_MS', async t => {
   const { root, git, commit, serve } = await repository(t)
   const { world, context, start } = machine(t)

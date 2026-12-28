@@ -325,7 +325,8 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why,
 
 // A showcase the catalog reads as settled by its planning record, with no choice stored, gets that choice stored
 // (ARCH-38): the variant the record kept as chosen, none kept as dropped, marked `by: 'record'`. A stored choice is
-// never touched, and neither is a comparison the catalog leaves waiting. `slug` narrows it to one comparison.
+// never touched, and neither is a comparison the catalog leaves waiting, or one whose records keep more variants than a
+// choice can hold. `slug` narrows it to one comparison.
 // → [{ slug, selected, dropped }] of the choices stored now: what the caller removes the rest of.
 // `judge` (vibe prune --comparisons) is asked about each showcase instead, those the catalog lost included (unlisted), and
 // nothing is stored for one it answers with nothing. It hears the `choice` that decides, as recordedChoice answers it, or
@@ -355,7 +356,8 @@ export async function settleByRecord({ targetRoot, slug, judge } = {}) {
         if (remove) await remove((beside = []) => take(ctx, entry, due, beside))
         continue
       }
-      if (!due) continue
+      // Records that keep two variants decide nothing a choice can say: stored, it would be refused when read.
+      if (!due || !valid(data.options, data.selected, data.kind)) continue
       await save(ctx, entry, data.selected, true, !data.selected.length, { hold: true, by: 'record' })
       settled.push({ slug: name, selected: data.selected, dropped: !data.selected.length })
     }

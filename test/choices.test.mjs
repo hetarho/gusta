@@ -6,7 +6,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { fixture, execute, git, configure } from './helpers/vibe-fixture.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { yymmdd } from '../src/spec-format.mjs'
-import { choices, recordedChoice, sketchAsset, unreadableChoice } from '../src/choices.mjs'
+import { choices, recordedChoice, settleByRecord, sketchAsset, unreadableChoice } from '../src/choices.mjs'
 import { gitInput } from '../src/workspace.mjs'
 import { taste } from '../src/taste.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
@@ -430,4 +430,74 @@ test('a shared choice that cannot be read stands in the way of a drop, whatever 
   await rm(file); await git(root, 'update-ref', '-d', copy)
   assert.deepEqual([await read(), (await drop()).removed], [[], true])
   assert.deepEqual([(await recordedChoice(root, 'showcase', 'compare')).discarded, (await git(root, 'for-each-ref', '--format=%(refname)', own))], [true, own])
+})
+
+test('a record of another name settles a comparison it names by branch, and waits where the lines do not say enough', async t => {
+  const { root } = await setup(t, false)
+  await abStart({ targetRoot: root, slug: 'compare', variants: 2 })
+  const ideation = path.join(root, 'spec/ideation')
+  const commit = async (env = {}) => {
+    await git(root, 'add', '-A', 'spec/ideation')
+    await execute('git', ['-C', root, 'commit', '-qm', 'plan', '--allow-empty'], { env: { ...process.env, ...env } })
+  }
+  const write = async (name, lines, st = 'st:open@' + yymmdd()) => {
+    await mkdir(path.dirname(path.join(ideation, name)), { recursive: true })
+    await writeFile(path.join(ideation, name + '.md'), `# IDEATION ${path.basename(name)}\n> ${st} | stage:2 | Plan\n## vision\nv\n## prototype\n${lines.join('\n')}\n## domains\n## open\n`)
+  }
+  // Records go in a commit of their own, so that Git takes none of the next case for a renamed one.
+  const clear = async () => {
+    for (const name of ['other', 'second', 'compare', 'done']) await rm(path.join(ideation, name === 'done' ? name : name + '.md'), { recursive: true, force: true })
+    await commit()
+  }
+  const read = async () => {
+    const group = (await choices({ targetRoot: root, archived: true })).groups.find(g => g.id === 'showcase:compare')
+    return group.settledBy === 'record' ? { selected: group.selected, discarded: group.discarded === true } : 'waits'
+  }
+  const x = v => `- [x] ${v}: layout ${v} (ab/compare/${v}) ← too slow`
+  const o = v => `- [o] ${v}: layout ${v} (ab/compare/${v}) → sketch/compare`
+  const dropped = { selected: [], discarded: true }, chose = id => ({ selected: [id], discarded: false })
+  const past = { GIT_COMMITTER_DATE: '2000-01-01T00:00:00Z' }
+  const cases = [
+    ['every variant rejected', { other: [x('a'), x('b')] }, dropped],
+    ['every variant rejected in an archived record', { 'done/other': [x('a'), x('b')] }, dropped],
+    ['one variant kept', { other: [o('b')] }, chose('b')],
+    ['one kept after the word branch', { other: ['- [o] B: second on branch ab/compare/b → sketch/compare'] }, chose('b')],
+    ['a kept line over the rejected ones of another record', { other: [x('a'), x('b')], second: [o('b')] }, chose('b')],
+    ['the record of the same name, rejecting both at stage 2', { compare: [x('a'), x('b')] }, dropped],
+    ['the record of the same name before another one', { compare: [o('a')], other: [o('b')] }, chose('a')],
+    ['only some variants rejected', { other: [x('a'), '- [x] b: layout b ← too slow'] }, 'waits'],
+    ['a branch only in the reason', { other: [x('a'), '- [x] b: layout b ← worse than ab/compare/b'] }, 'waits'],
+    ['a longer name', { other: ['- [o] a: (ab/compare-two/a) → x', '- [o] b: (xab/compare/b) → x', '- [o] c: (ab/compare/b-2) → x', '- [o] d: (origin/ab/compare/a) → x'] }, 'waits'],
+    ['two records that each reject a part', { other: [x('a')], second: [x('b')] }, 'waits'],
+    ['lines that are neither kept nor rejected', { other: ['- [?] a: (ab/compare/a)', '- [?] b: (ab/compare/b)'] }, 'waits'],
+    ['lines written before the comparison', { other: [x('a'), x('b')], second: [o('a')] }, 'waits', past],
+  ]
+  for (const [title, records, expected, env] of cases) {
+    await clear()
+    for (const [name, lines] of Object.entries(records)) await write(name, lines)
+    await commit(env)
+    assert.deepEqual(await read(), expected, title)
+  }
+  // Moved to the archive now, with a new status line, the old lines keep their age. Written again, they count.
+  await mkdir(path.join(ideation, 'done'), { recursive: true })
+  await rm(path.join(ideation, 'other.md')); await rm(path.join(ideation, 'second.md'))
+  await write('done/other', [x('a'), x('b')], 'st:converted@' + yymmdd())
+  await commit()
+  assert.equal(await read(), 'waits', 'an old line in a record archived now')
+  await write('done/other', [x('a') + ' still', x('b') + ' still'], 'st:converted@' + yymmdd())
+  await commit()
+  assert.deepEqual(await read(), dropped)
+})
+
+test('records that keep different variants of one comparison store no choice', async t => {
+  const { root } = await setup(t, false)
+  await abStart({ targetRoot: root, slug: 'compare', variants: 2 })
+  await mkdir(path.join(root, 'spec/ideation'), { recursive: true })
+  for (const [name, variant] of [['other', 'a'], ['second', 'b']]) {
+    await writeFile(path.join(root, 'spec/ideation', name + '.md'), `# IDEATION ${name}\n> st:open@${yymmdd()} | stage:2 | Plan\n## prototype\n- [o] ${variant}: layout (ab/compare/${variant}) → sketch/compare\n`)
+  }
+  await git(root, 'add', '-A', 'spec/ideation'); await git(root, 'commit', '-qm', 'plan')
+  const refs = () => git(root, 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/gusta/choices/')
+  const before = await refs()
+  assert.deepEqual([await settleByRecord({ targetRoot: root }), await refs()], [[], before])
 })
