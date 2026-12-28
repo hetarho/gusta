@@ -743,6 +743,7 @@ gusta-kind: sessions
 - 261228 decided T665 T670: 조정 기록·원격을 못 읽었다고 볼 조건 → `vibe status --json --tag <세션 태그>`의 `coordination.error`, `coordination.sync.reason`이 `error` 또는 `backoff`, `git.fetchError` 중 하나면 blocked. `disabled`·`no-remote`·`remote-branch-missing`은 이 clone의 기록이 전부라 막지 않음 (alt: `error`만 막기 | 동기화하지 못한 모든 이유에서 막기)
 - 261228 decided T674: 읽지 못하는 선택이 앞선 `vibe ab stop <slug> --remove`를 멈추는 자리 → CLI가 거절(`abStop`이 화면을 멈추기 전에 거절하고 선택을 지목). 그래서 touches에 `src/choices.mjs`와 함께 `src/vibe-ab.mjs`와 두 테스트 추가. 플래그의 저장 단계는 공유 선택을 못 읽으면 이 기기 목록으로 대체하지 않고 그 비교를 통째로 남김 (alt: 스킬 8절이 `gusta choices`를 읽어 판단 | `settleChoice`만 거절하고 `abStop`은 그대로)
 - 261228 decided T674: 브랜치의 보존 기간이 적용되는 비교 → 기획 기록이 버린 showcase의 브랜치 전부와 고른 변형의 브랜치만 남고, 고르지 않은 변형의 브랜치는 기간과 무관하게 변형과 함께 지움(`src/prune.mjs:395`의 `keepBranches`와 같음) (alt: 닫힌 비교의 모든 브랜치를 기간 동안 보존)
+- 261228 decided T655 T676 T687: `previewRoute`가 공용 함수의 답을 쓰는 범위 → 서버 계정 둘이 모두 관리될 때만 쓰고, 그 밖은 부모 커밋의 조건(`src/hyper-cli.mjs:82-84`)을 그대로 둠. 순서는 T655의 라우팅 먼저, 계정 검사 다음. 호출자×기기 표 하나로 세 단계의 답이 부모 커밋과 같음을 테스트로 고정. `list`·`stop`은 core를 부르지 않으므로 T687 제목도 그에 맞게 고침 (alt: 함수에 `preview start`용 규칙을 따로 둠 | `previewRoute`가 함수를 쓰지 않음)
 
 ## log
 - 261228 sketch agent-strengths start
