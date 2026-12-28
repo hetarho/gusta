@@ -1673,15 +1673,51 @@
       "branch": "gusta-session-start-brandweb-8fe4f1ff",
       "head": "bb75e169008132a4cc0ba49e3446495fd8b5a717",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T03:52:38.710Z",
+      "status": "paused",
+      "at": "2026-12-28T03:52:40.450Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "session-ended",
+      "reason": "merged",
       "landed": "1f4b9187d2596989e3305cef4029ef5f86380af6"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "e1691b6c-75b5-418c-8430-e12c0b08a09c",
+    "owner": "brandweb",
+    "ownerId": "ac55cb7c221b2cc542ea6f05",
+    "via": "merge",
+    "land": "develop",
+    "base": "522b4eb8b1677793a0bd386ab8f189f20759d6ea",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "bb75e169008132a4cc0ba49e3446495fd8b5a717"
+    },
+    "at": "2026-12-28T03:52:40.450Z",
+    "deadline": "2026-12-28T11:37:58.196Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 2720894
+    },
+    "phase": "preparing",
+    "signal": "2026-12-28T03:52:40.450Z",
+    "cohort": [
+      {
+        "id": "ac55cb7c221b2cc542ea6f05",
+        "tag": "brandweb",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-brandweb-8fe4f1ff",
+        "head": "bb75e169008132a4cc0ba49e3446495fd8b5a717",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "e6b36090-80f7-4bae-bf5e-7697191460a2",
