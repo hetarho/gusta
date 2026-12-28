@@ -78,7 +78,6 @@ gusta-registered: true
 | T685 | The web client's own identifiers and package name lose the word hyper, and its browser keys stay | ARCH HYPER | T661 T662 T665 | todo |
 | T686 | A test lists the core modules that import a module of the screen, the host or the publishing, and none joins | ARCH | T665 | todo |
 | T687 | The host's preview command starts, lists and stops through the core module | ARCH HYPER | T656 T676 | todo |
-| T694 | The loop holds a task whose failed check could not be compared | ARCH | - | doing@261228.tcgate |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
