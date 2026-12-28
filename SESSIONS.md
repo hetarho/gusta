@@ -676,6 +676,7 @@ gusta-kind: sessions
 - 261228 decided T647: T647: 외부 세션에도 저장 안 된 스케치 목록을 보내려면 touches 밖의 src/hyper-external-allow.mjs를 고쳐야 하나 → touches에 그 파일과 src/hyper-contract.mjs(응답 모양 설명)를 더해 이 태스크에서 고친다 (alt: 별도 태스크). 이유: 외부 응답은 정해진 필드만 통과시켜, 고치지 않으면 완료기준을 채울 수 없다
 - 261228 decided T650: 실패 비교 때 이전 커밋 실행에 줄 GUSTA_DIFF_BASE: 실패한 실행의 base가 이전 커밋 자체이면 태스크의 HEAD를 준다(그 밖에는 같은 base). 대안: 항상 같은 base. 이유: 같은 base면 diff가 비어 테스트를 하나도 고르지 않고 통과해 태스크 탓으로 잘못 판정한다
 - 261228 decided T681: 작업 뒤 실행만 테스트 이름 없이 실패할 때 이전 실패와 같다고 볼지: 아니다, 작업이 더한 실패로 본다(양쪽 모두 이름이 없을 때만 명령 단위로 비교). ARCH-41의 문장이 넓게 읽혀 r62로 좁혔다. 대안은 문서를 두고 코드만 고치기인데 문서와 코드가 어긋나 택하지 않았다.
+- 261228 suggest T651: vibe integration merge가 task-check로 보류될 때 안내 문장(nextAction)이 없다: src/integration-run.mjs MERGE_NEXT.held에 한 줄 추가(T651 touches 밖)
 
 ## unlanded
 | id | tag | branch | commit | at |
