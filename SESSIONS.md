@@ -802,6 +802,7 @@ gusta-kind: sessions
 | T727 | chatplus | gusta-session-start-chatplus-842fb4f8 | 9ce99154ef5c | 2026-12-28T22:10Z |
 
 ## log
+- 261228 gusta-create-task ARCH r73 WEB r83: T728 T729 T730 T731
 - 261228 T732 stands on WEB r84 (r83 went to T727)
 - 261228 T727 done
 - 261228 WEB r83 → T732: a press on a past conversation opens its tab
@@ -821,4 +822,3 @@ gusta-kind: sessions
 - 261228 web client: confirmed decided T723
 - 261228 web client: confirmed decided T670 ARCH-44
 - 261228 gusta-update-ssot WEB start
-- 261228 T670 done
