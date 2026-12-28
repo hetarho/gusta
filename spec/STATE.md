@@ -79,7 +79,6 @@ gusta-registered: true
 | T685 | The web client's own identifiers and package name lose the word hyper, and its browser keys stay | ARCH HYPER | T661 T662 T665 | todo |
 | T686 | A test lists the core modules that import a module of the screen, the host or the publishing, and none joins | ARCH | T665 T666 | todo |
 | T687 | The host's preview command serves a branch through the core module, and `list` and `stop` keep their own path | ARCH HYPER | T656 T676 T695 | todo |
-| T689 | A reviewer starts at the class of its worker or of its task, with high effort | ARCH | - | todo |
 | T690 | A review fix task carries the `run:` of the task it fixes | ARCH | - | todo |
 | T691 | The CLI records how long a Claude loop unit waits between requests | ARCH | - | todo |
 | T692 | A Claude loop unit opens at the 5-minute cache lifetime after three quiet units | ARCH | T691 | todo |
@@ -103,7 +102,7 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| strength | 8 | 17 | 10 | 7 | 0 | 1 | 0 | 2026-12-28T06:57:00.351Z | [history](work/strength.json) |
+| strength | 8 | 17 | 11 | 6 | 0 | 0 | 0 | 2026-12-28T06:59:49.260Z | [history](work/strength.json) |
 
 ## next
 - inspect work board for remaining tasks
