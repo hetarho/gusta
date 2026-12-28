@@ -32,14 +32,13 @@ gusta-registered: true
 | chat-surfaces-freeze | open@261228 |
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
-| plan-amount-steps | open@261228 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 75 | 75 | - | 0 |
-| WEB | 87 | 87 | - | 0 |
+| ARCH | 76 | 76 | - | 0 |
+| WEB | 88 | 88 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -55,6 +54,9 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T746 | The plan sheet and the pill of the web client show the share of the work that is done | WEB | T745 | todo |
+| T745 | The coordinator gives a turn's plan by a command and the CLI finishes its steps | ARCH | T747 | todo |
+| T747 | Delegated commands tell a turn which tasks are integrated | ARCH | - | todo |
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T730 | A comparison whose variants all landed is settled | ARCH WEB | T728 T729 | todo |
 | T731 | The end of a planning conversation and the status summary name the open comparisons | ARCH | T730 | todo |
@@ -82,6 +84,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
+- gusta-implement-task T747 (a turn's plan by a command that shows the share done: T747 first, then T745, T746 last)
 - gusta-implement-task T730
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)

@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r75 | Development and verification rules for the GUSTA kit.
+> r76 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -44,10 +44,15 @@ gusta-first: [1, 3, 5]
 - ARCH-7 [o] Install Chat skills for the selected coordinator in the same project root used by the conversation.
   - Use the same target and layout for preview and confirmed installation. Keep plain CLI installs scoped to existing installations. A missing Yammy entry names a working installation command.
 - ARCH-8 [o] Show the current turn's plan in Chat from files on the project machine.
-  - Derive percentages from completed steps and a known total. Keep task integration and verification separate. Report elapsed time and the age of the last update when a tool is quiet.
+  - Keep task integration and verification separate. Report elapsed time and the age of the last update when a tool is quiet.
+  - The coordinator gives the plan to the CLI by a command: the steps in order and, for each step, the tasks it covers. It writes no plan file itself.
+    - A step stands for a real share of the work. Short work such as preparing or reporting belongs to a larger step and is never a step of its own. ← the owner asks how much of the whole is done, and steps of a minute beside a step of an hour answer nothing
+    - The CLI finishes a step when every task it covers is integrated. A task integrated before the plan was given counts as finished. ← a model in a long turn forgot to raise the count, and the plan stood at its first step while later work was reported
+    - The coordinator finishes only a step without tasks, by the same command. A step is never finished before the one ahead of it.
+    - The amount of a step is the number of tasks it covers, and one for a step without tasks. The share done is the amount of the finished steps and of the integrated tasks of the current step, out of the amount of all steps.
   - Delegated work that a turn waits for (`vibe loop`, `work run`) reports itself to the turn's plan: the command that runs it writes each running task, its phase and the number of finished tasks out of all, at every change of phase. ← the coordinator's session is idle while it waits and hears of a task only after its review
     - The phases are implementation, review, integration and verification.
-    - No model is called for it, and the coordinator's own plan steps stay as written.
+    - No model is called for it. The titles and the order of the coordinator's steps stay as written.
     - A verification that a delegated session runs names its task in the plan.
     - Failing to write it never fails the delegated work.
   - Scope progress to a single turn. Keep it out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
@@ -698,6 +703,7 @@ gusta-first: [1, 3, 5]
   - Limit: a reading lists 5 to 15 items for a task, also for a task whose every implementation passed. Nobody judged how many of those matter.
 
 ## chg
+- r76 261228 ARCH-8✎ The coordinator wrote the plan's steps and their finished count to a file, and every step counted alike → the coordinator gives the steps with their tasks by a command, the CLI finishes a step from the state of its tasks, short work is no step, and the share done counts tasks.
 - r75 261228 ARCH-33✎ A session's branch with a report commit made after its landing counted as not landed and stayed → a difference in the reports and STATE alone counts as landed for a session, and its worktree and branch go.
 - r74 261228 ARCH-33✎ A session committed the reason it stopped to its report after its work had landed → after the landing it commits only new work and writes what it records about the run to its run record. The workspaces of conversations → their work folders.
 - r73 261228 ARCH-33✎ ARCH-38✎ A showcase settled by the planning record of its own slug only → also by a record that names its variants by branch, and by the landing of every variant. Open comparisons at the end of a planning conversation counted → named there and in the summary of `vibe status`.
