@@ -8,6 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | brandweb | srv2304254 | autopilot | 2026-12-28T07:04Z | 2026-12-28T07:32Z | - | gusta-session-start-brandweb-8fe4f1ff | 602a6b5f6ffb | ac55cb7c221b2cc542ea6f05 |
+| strength | hq-dev1-pve2-vm2 | autopilot | 2026-12-28T05:58Z | 2026-12-28T07:32Z | T699 | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | eaca9eb304bdc799e7a2a321 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -804,4 +805,4 @@ gusta-kind: sessions
 - 261228 gusta-update-ssot ARCH r71: ARCH-15 ARCH-16 ARCH-45
 - 261228 ideation agent-strengths converted
 - 261228 gusta-update-ssot ARCH start
-- 261228 sketch agent-strengths start
+- 261228 strength next: T700 T701 T702 T712, after the lane T698 T699. They change src/agent-route.mjs src/agent-policy.mjs src/work-providers.mjs src/work-cli.mjs src/vibe-cli.mjs src/work-scout.mjs src/vibe-loop.mjs src/work-runner.mjs src/vibe-ab.mjs docs/cli.md
