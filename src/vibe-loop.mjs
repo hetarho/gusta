@@ -972,14 +972,15 @@ export async function vibeLoop(options = {}, injected = {}) {
   // its ID was allocated last. The fresh session needs no output from this conversation.
   // gate: a gate or CI repair (the closing window runs only it); otherwise just the next task.
   // next: false = an open task like any other, that this run neither orders, scopes nor starts.
-  const queueRepair = async (slug, title, goal, notes, { gate = true, next = true, acceptance = 'The cause is addressed with regression evidence where appropriate. The host receives any remaining verification.' } = {}) => {
+  // run: the planned run: of the one task it fixes; a gate, CI or older failure has no such task.
+  const queueRepair = async (slug, title, goal, notes, { gate = true, next = true, run = null, acceptance = 'The cause is addressed with regression evidence where appropriate. The host receives any remaining verification.' } = {}) => {
     // Reserved, so no other session gets this number. Without the remote it is unique in this clone.
     const reserve = (extra) => deps.reserve({ targetRoot: root, tag: options.tag, count: 1, ...extra })
     const [id] = (await reserve().catch(async (caught) => {
       await event('task-number-local', { error: caught.message })
       return reserve({ offline: true })
     })).ids
-    await writeRepairTask(root, id, { slug, title, goal, notes, acceptance, first: next })
+    await writeRepairTask(root, id, { slug, title, goal, notes, acceptance, first: next, run })
     goals.set(id, goal.trim())
     if (!next) { deferred.add(id); return id }
     priorityTask = id
@@ -1102,7 +1103,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         const notes = [`Review of ${taskId} (${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}, ${route}): ${String(receipt.result.summary).replace(/\s+/g, ' ').slice(0, 300)}`,
           ...blocking.map((finding) => `${finding.priority} ${finding.where}: ${String(finding.message).replace(/\s+/g, ' ')}`)]
         entry.fix = await queueRepair(reviewRepair(origin), `Fix review findings of ${taskId}`, `Fix the P1/P2 review findings of ${taskId}'s commits ${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}; keep its accepted behavior.`, notes,
-          { gate: false, acceptance: 'Each P1/P2 finding in impl notes is fixed with a regression test where appropriate, or answered with evidence in result.' })
+          { gate: false, run: runOf(status, taskId), acceptance: 'Each P1/P2 finding in impl notes is fixed with a regression test where appropriate, or answered with evidence in result.' })
         reviewOrigin.set(entry.fix, origin)
       }
     }

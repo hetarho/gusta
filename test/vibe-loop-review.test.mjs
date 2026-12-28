@@ -6,6 +6,8 @@ import { vibeLoop } from './helpers/unit-policy.mjs'
 import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { loopReviewRisk } from '../src/vibe-loop.mjs'
 import { reserveTaskIds } from '../src/vibe-plan.mjs'
+import { buildCatalog } from '../src/agent-catalog.mjs'
+import { lintSpec } from '../src/spec-lint.mjs'
 
 const passed = async () => ({ ok: true, checks: [] })
 const opts = (root, extra = {}) => ({ targetRoot: root, tag: 'rev01', provider: 'claude', maxUnits: 6, ...extra })
@@ -212,4 +214,43 @@ test('files a reviewer only changed are set aside and its verdict counts', async
   const [ref] = (await git(root, 'for-each-ref', '--format=%(refname)', 'refs/gusta/units/rev01')).split('\n')
   assert.match(ref, /-review$/)
   assert.equal(await git(root, 'show', `${ref}:app.js`), 'changed')
+})
+
+// Runs T001, planned with `run`, through two rounds of requested changes, on a tool routed by difficulty.
+// Answers the route of each unit, and the quote-line run: and lint errors of each fix task as its unit starts.
+async function fixRounds(t, run, options = {}) {
+  const { root } = await fixture(t, 1), folder = path.join(root, 'spec/tasks'), units = []
+  const file = path.join(folder, 'T001.example.md')
+  if (run) await writeFile(file, (await readFile(file, 'utf8')).replace('touches:src/', `touches:src/ | run:${run}`))
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude\n- agents-models: claude:difficulty\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'plan')
+  const claude = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus'].map((model) => ({ model, efforts: ['low', 'medium', 'high'], context: null })) }
+  const result = await vibeLoop({ targetRoot: root, tag: 'rev01', maxUnits: 6, review: 'all', ...options }, { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
+    catalog: () => buildCatalog({ claude }, ['claude']),
+    execute: async (_options, job) => {
+      if (job.role === 'reviewer') return review('changes_requested', [{ priority: 'P2', where: 'app.js:1', message: 'Still wrong.' }])
+      const id = job.brief.taskId, { tool, model, effort, source } = job.route
+      const text = await readFile(path.join(folder, (await readdir(folder)).find((name) => name.startsWith(`${id}.`))), 'utf8')
+      units.push({ id, planned: text.match(/^> st:.*\brun:(\S+)$/m)?.[1] ?? null, route: [tool, model, effort, source], errors: id === 'T001' ? [] : (await lintSpec({ targetRoot: root })).errors.filter((error) => error.includes(id)) })
+      return completeTask(root, id)
+    } })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual(units.map(({ id }) => id), ['T001', 'T002', 'T003'])
+  assert.deepEqual(units.flatMap(({ errors }) => errors), [])
+  return units
+}
+
+test('each fix task of a review carries the run: of the task it fixes, and its unit takes that route', async (t) => {
+  const planned = 'claude/sonnet@medium'
+  for (const { planned: run, route } of await fixRounds(t, planned)) assert.deepEqual([run, route], [planned, ['claude', 'sonnet', 'medium', 'task']])
+})
+
+test('a fix task has no run: when the reviewed task has none', async (t) => {
+  const [, ...fixes] = await fixRounds(t, null)
+  assert.deepEqual(fixes.map(({ planned, route }) => [planned, route.at(-1)]), [['-', 'default'], ['-', 'default']])
+})
+
+test('a pinned run writes the planned run: into the fix task, not the pin, and its unit runs on the pin', async (t) => {
+  const planned = 'claude/sonnet@medium'
+  for (const { planned: run, route } of await fixRounds(t, planned, { provider: 'claude', model: 'haiku', effort: 'low' })) assert.deepEqual([run, route], [planned, ['claude', 'haiku', 'low', 'explicit']])
 })

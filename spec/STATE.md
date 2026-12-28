@@ -77,7 +77,7 @@ gusta-registered: true
 | T686 | A test lists the core modules that import a module of the screen, the host or the publishing, and none joins | ARCH | T665 T666 | todo |
 | T687 | The host's preview command serves a branch through the core module, and `list` and `stop` keep their own path | ARCH HYPER | T656 T676 T695 | todo |
 | T689 | A reviewer starts at the class of its worker or of its task, with high effort | ARCH | - | todo |
-| T690 | A review fix task carries the `run:` of the task it fixes | ARCH | - | todo |
+| T690 | A review fix task carries the `run:` of the task it fixes | ARCH | - | doing@261228.tokcost |
 | T691 | The CLI records how long a Claude loop unit waits between requests | ARCH | - | todo |
 | T692 | A Claude loop unit opens at the 5-minute cache lifetime after three quiet units | ARCH | T691 | todo |
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
