@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatws | srv2304254 | autopilot | 2026-12-28T23:00Z | 2026-12-28T23:19Z | T739 | gusta-session-start-chatws-09b8522f | d3d7afa1951b | 8d467ab82acb571ac993d697 |
+| chatws | srv2304254 | autopilot | 2026-12-28T23:00Z | 2026-12-28T23:25Z | - | gusta-session-start-chatws-09b8522f | e8df55ed0d81 | 8d467ab82acb571ac993d697 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -806,8 +806,10 @@ gusta-kind: sessions
 | T734 | shclose | gusta-session-start-shclose-0b841446 | 1279bbfb4c24 | 2026-12-28T22:49Z |
 | T731 | shclose | gusta-session-start-shclose-0b841446 | 6634bc37a09d | 2026-12-28T23:11Z |
 | T735 | chatws | gusta-session-start-chatws-09b8522f | fe84ad1408ab | 2026-12-28T23:18Z |
+| T739 | chatws | gusta-session-start-chatws-09b8522f | e8df55ed0d81 | 2026-12-28T23:25Z |
 
 ## log
+- 261228 T739 done
 - 261228 T735 done
 - 261228 T731 done
 - 261228 ideation chat-without-workspace converted
@@ -827,4 +829,3 @@ gusta-kind: sessions
 - 261228 WEB r83 → T732: a press on a past conversation opens its tab
 - 261228 gusta-update-ssot WEB start
 - 261228 T724 done
-- 261228 gusta-create-task WEB done: T727 (WEB r83)
