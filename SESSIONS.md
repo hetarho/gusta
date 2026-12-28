@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| tcgate | srv2304254 | autopilot | 2026-12-28T01:04Z | 2026-12-28T01:37Z | T652 | gusta-session-start-tcgate-1363fea2 | aa693400c8ac | 4ba002a6cd58f94ef017db1f |
+| tcgate | srv2304254 | autopilot | 2026-12-28T01:04Z | 2026-12-28T01:42Z | - | gusta-session-start-tcgate-1363fea2 | f068590d0be6 | 4ba002a6cd58f94ef017db1f |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -699,8 +699,10 @@ gusta-kind: sessions
 | T651 | tcgate | gusta-session-start-tcgate-1363fea2 | 06e1835da056 | 2026-12-28T01:24Z |
 | T682 | tcgate | gusta-session-start-tcgate-1363fea2 | f0a778fd6cbb | 2026-12-28T01:32Z |
 | T683 | tcgate | gusta-session-start-tcgate-1363fea2 | 7b65571ff1d2 | 2026-12-28T01:37Z |
+| T652 | tcgate | gusta-session-start-tcgate-1363fea2 | f068590d0be6 | 2026-12-28T01:42Z |
 
 ## log
+- 261228 T652 done
 - 261228 T683 done
 - 261228 gusta-update-ssot HYPER r75: HYPER-59 keeps only the two files an older version looks for; tasks T665 T666 T675 follow
 - 261228 warning: ARCH r63 and HYPER r74 moved past the base of T651 T652 T653 (ARCH@62): check freshness before implementing
@@ -720,4 +722,3 @@ gusta-kind: sessions
 - 261228 sketch sketch-preview-unsaved done: HYPER r73 (HYPER-53), ARCH r60 (ARCH-40), T646 T647 T648
 - 261228 ideation sketch-preview-unsaved converted
 - 261228 gusta-create-task HYPER ARCH start
-- 261228 gusta-update-ssot HYPER ARCH start
