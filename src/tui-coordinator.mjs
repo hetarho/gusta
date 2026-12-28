@@ -72,12 +72,15 @@ export const learnedNote = "When the owner's own message gives a standing instru
 // Without Bypass the session may be unable to run the command: the owner hears which access records it.
 // `cli`: null where the prompt names the CLI already.
 const learnedAccess = cli => `${cli ? `Run gusta as node ${JSON.stringify(cli)}. ` : ''}If this access denies the command, record nothing, tell the owner once that Bypass access records a standing instruction, and go on with the request.`
-const hyperPreview = "This conversation runs under the hyper orchestrator. A preview's serve command runs in a new worktree with tracked files only, so it supplies the environment values and API the screen needs. The address is public HTTPS: the screen calls an API on its own origin or over HTTPS, never localhost. `/api/` and `/local/` paths are not answered. The server binds to 127.0.0.1 on `$PORT` only. To show a branch's working screen as a showcase, run `gusta hyper preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
+const hyperPreview = "This conversation runs under the hyper orchestrator. A preview's serve command runs in a new worktree with tracked files only, so it supplies the environment values and API the screen needs. The address is public HTTPS: the screen calls an API on its own origin or over HTTPS, never localhost. `/api/` and `/local/` paths are not answered. The server binds to 127.0.0.1 on `$PORT` only. To show a branch's working screen as a showcase, run `gusta web preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
 // The project's sessions hold no administrator rights there (ARCH-18).
-const hyperRights = 'This server gives the project no administrator rights. When a step needs them, run `gusta hyper request --kind <containers|system-package|network-port|other> --reason "<why>"` and follow its output. On exit 75 end the turn.'
+const hyperRights = 'This server gives the project no administrator rights. When a step needs them, run `gusta web request --kind <containers|system-package|network-port|other> --reason "<why>"` and follow its output. On exit 75 end the turn.'
 // What the project hosts there (HYPER-48). A session asks, and only the owner publishes.
-const hyperLive = "`gusta hyper live status` prints the state of the product this server hosts for the project and the last publish request.\nTo ask for a publishing of the release branch run `gusta hyper live publish`, with `--build '<command>' --serve '<command that binds to 127.0.0.1 on $PORT>'` the first time or to change them, and follow its output: it publishes nothing, the owner's press on the card in the room publishes. On exit 75 end the turn.\nName the environment values the product needs with `gusta hyper live values --set '<JSON list>'`, or with `--values '<JSON list>'` on `publish`: each entry has `name`, `needed` (default true), `about`, `form` and `without`, and the list replaces the earlier one. The owner enters every value in Live: never ask the owner for a value in the conversation, and never enter, suggest or read one."
-// A coordinator with its own role text hands work over with `gusta hyper` and runs nothing else.
+const hyperLive = "`gusta web live status` prints the state of the product this server hosts for the project and the last publish request.\nTo ask for a publishing of the release branch run `gusta web live publish`, with `--build '<command>' --serve '<command that binds to 127.0.0.1 on $PORT>'` the first time or to change them, and follow its output: it publishes nothing, the owner's press on the card in the room publishes. On exit 75 end the turn.\nName the environment values the product needs with `gusta web live values --set '<JSON list>'`, or with `--values '<JSON list>'` on `publish`: each entry has `name`, `needed` (default true), `about`, `form` and `without`, and the list replaces the earlier one. The owner enters every value in Live: never ask the owner for a value in the conversation, and never enter, suggest or read one."
+// The conversation can go on under an older version (HYPER-57, HYPER-59). Its CLI knows the alias word alone, and takes the
+// word after one it does not know for an option.
+const olderCli = 'When the CLI answers that the command `web` itself is unknown (an older one calls the word after `web` an unknown option), run the same arguments once under `gusta hyper`.'
+// A coordinator with its own role text hands work over with the server's commands and runs nothing else.
 const roleCommands = cli => `Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, say that this conversation needs the GUSTA setting permission-mode=bypass.`
 
 async function yammyPlan(root, project, provider, t) {
@@ -281,7 +284,10 @@ export function cliCoordinator({ root, project = root, provider, model, account,
   const writes = access === 'bypass' || access === 'acceptEdits'
   const bypass = access === 'bypass'
   const tools = writes ? 'Bash,Read,Edit,Write,Glob,Grep' : 'Read,Glob,Grep'
-  const allowed = bypass ? tools : 'Read,Glob,Grep' + (instructions && writes ? `,Bash(gusta hyper:*),Bash(node ${JSON.stringify(cli)} hyper:*)` : '')
+  // All three words reach the server's one command table (HYPER-57), and nothing else is allowed.
+  const node = `node ${JSON.stringify(cli)}`
+  const serverCommands = `,Bash(gusta web:*),Bash(gusta vps:*),Bash(gusta hyper:*),Bash(${node} web:*),Bash(${node} vps:*),Bash(${node} hyper:*)`
+  const allowed = bypass ? tools : 'Read,Glob,Grep' + (instructions && writes ? serverCommands : '')
   // One conversation is one native session (ARCH-12). `briefed`: it has the ordinary rules and guide.
   let session, briefed = false
   // The session was given by `resume` and its tool has not gone on in it yet.
@@ -336,7 +342,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     if (instructions) return instructions.trimEnd() + '\n\n' + roleCommands(cli) + '\n' + choiceInstruction + '\n'
     const context = await preferences({ interactive: true })
     const rules = bypass ? direct + '\n' + routing(cli) : writes ? direct + ' ' + editOnly + ' ' + editSettings(cli) : agy ? plan + ' ' + readOnlyNote : plan
-    return context + rules + ownPlace + (writes ? settingsPlace : '') + '\n' + guide + '\n' + learnedNote + (bypass ? '' : ' ' + learnedAccess(writes ? null : cli)) + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (readEnv(env, ENV.mark) ? hyperPreview + '\n' + hyperRights + '\n' + hyperLive + '\n' : '')
+    return context + rules + ownPlace + (writes ? settingsPlace : '') + '\n' + guide + '\n' + learnedNote + (bypass ? '' : ' ' + learnedAccess(writes ? null : cli)) + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (readEnv(env, ENV.mark) ? hyperPreview + '\n' + hyperRights + '\n' + hyperLive + '\n' + olderCli + '\n' : '')
   }
   async function ask(request, shared, signal, history = [], images = []) {
     // Set before anything is awaited: a message can come before the process runs.

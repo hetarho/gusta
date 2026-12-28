@@ -156,7 +156,7 @@ async function start({ values, root, workspace, env, t, removeTree }) {
 }
 
 async function stop({ positionals: [wanted], root, env, t }) {
-  if (!wanted) fail(t('Name a preview: gusta hyper preview stop <id|branch>', '미리보기를 지정하세요: gusta hyper preview stop <id|branch>'))
+  if (!wanted) fail(t('Name a preview: gusta web preview stop <id|branch>', '미리보기를 지정하세요: gusta web preview stop <id|branch>'))
   const previews = await previewsOf(root, { env })
   const found = previews.find(({ id }) => id === wanted) ?? previews.find(({ kind, name }) => kind === 'branch' && name === wanted)
   if (!found) fail(t(`This project has no open preview ${wanted}.`, `이 프로젝트에 열린 미리보기 ${wanted}가 없습니다.`))
@@ -176,7 +176,7 @@ const COMMANDS = {
 // `removeTree` stands in for the removal of a failed start's worktree.
 export async function previewCLI(_command, [step, ...args], { env = process.env, stdout = process.stdout, removeTree } = {}) {
   const t = translator(await readUiLanguage())
-  if (!Object.hasOwn(COMMANDS, step ?? '')) fail(t('Use: gusta hyper preview <start|stop|list>', '사용법: gusta hyper preview <start|stop|list>'))
+  if (!Object.hasOwn(COMMANDS, step ?? '')) fail(t('Use: gusta web preview <start|stop|list>', '사용법: gusta web preview <start|stop|list>'))
   let parsed
   try { parsed = parseArgs({ args, options: OPTIONS, allowPositionals: step === 'stop' }) }
   catch (error) { fail(error.message) }

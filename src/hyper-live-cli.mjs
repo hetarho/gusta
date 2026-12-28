@@ -15,7 +15,7 @@ export const LIVE_CLI = { timeoutMs: 30_000 }
 // `gusta hyper request` ends with the same code when the owner has not answered: the session ends its turn.
 const LATER = 75
 const FIELDS = 'name, needed, about, form, without'
-const USAGE = `gusta hyper live status [--json] | publish [--build <command> --serve <command>] [--values '<JSON list>'] | values --set '<JSON list>'
+const USAGE = `gusta web live status [--json] | publish [--build <command> --serve <command>] [--values '<JSON list>'] | values --set '<JSON list>'
   <JSON list>: the environment values the product needs, each an object with ${FIELDS}. Without needed a value is needed. It replaces the earlier list, and [] empties it.`
 
 const listed = values => values.join(', ') || '-'
@@ -105,8 +105,8 @@ export async function liveCLI(command, args, deps = {}) {
     const answer = await ask(route, body, { env, signal: AbortSignal.timeout(limitMs), ...(method && { method }) })
     if (answer) return answer
     throw new SkillPackageError(t(
-      'gusta hyper live works only in a project session of the hyper orchestrator: the coordinator of a room, or a session it starts.',
-      'gusta hyper live는 hyper orchestrator의 프로젝트 세션(방의 조정자와 조정자가 시작한 세션)에서만 실행됩니다.',
+      'gusta web live works only in a project session of the hyper orchestrator: the coordinator of a room, or a session it starts.',
+      'gusta web live는 hyper orchestrator의 프로젝트 세션(방의 조정자와 조정자가 시작한 세션)에서만 실행됩니다.',
     ))
   }
   if (step === 'publish') return publish({ ...commands, ...(named && { values: named }) }, { env, call, clock, sleep, write, exit, t })

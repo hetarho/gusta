@@ -6,7 +6,7 @@ import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './hyper-cli.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 
-const USAGE = 'gusta hyper rooms [--json]\ngusta hyper handover --project <id|name> --request-file <file>'
+const USAGE = 'gusta web rooms [--json]\ngusta web handover --project <id|name> --request-file <file>'
 const line = value => String(value ?? '').replace(/\s+/gu, ' ').trim()
 const refuse = (statusCode, message, data) => { throw Object.assign(new Error(message), { statusCode, data }) }
 

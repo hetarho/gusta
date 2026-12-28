@@ -7,6 +7,7 @@ import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import { setImmediate as tick } from 'node:timers/promises'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { addAccount } from '../src/accounts.mjs'
 import { createChat } from '../src/chat.mjs'
 import { ENV, envNames, underBothNames } from '../src/env-names.mjs'
@@ -34,7 +35,7 @@ const marking = /^When you ask the user a yes\/no question or one that takes one
 const untimed = parts => parts.map(({ at, ...part }) => part)
 
 test('a coordinator under the hyper orchestrator learns the preview command once, on its first turn', async t => {
-  const line = /^This conversation runs under the hyper orchestrator\..*To show a branch's working screen as a showcase, run `gusta hyper preview start --branch <branch> --command '<serve command using \$PORT>'`.*address it prints\.\n/m
+  const line = /^This conversation runs under the hyper orchestrator\..*To show a branch's working screen as a showcase, run `gusta web preview start --branch <branch> --command '<serve command using \$PORT>'`.*address it prints\.\n/m
   const [first, second] = await conversation(t, {}, { GUSTA_WEB: '1' })
   assert.match(first.prompt, line)
   const [told] = first.prompt.match(line)
@@ -46,16 +47,20 @@ test('a coordinator under the hyper orchestrator learns the preview command once
   assert.equal(second.prompt, 'User: two')
   assert.match(first.prompt, marking)
   const [plain] = await conversation(t)
-  const rights = /^This server gives the project no administrator rights\..*`gusta hyper request --kind <containers\|system-package\|network-port\|other> --reason "<why>"`.*exit 75 end the turn\.\n/m
+  const rights = /^This server gives the project no administrator rights\..*`gusta web request --kind <containers\|system-package\|network-port\|other> --reason "<why>"`.*exit 75 end the turn\.\n/m
   assert.match(first.prompt, rights)
   // HYPER-48: one line reads the hosted product, one asks for a publishing and says who publishes.
-  const status = /^`gusta hyper live status` prints .*\n/m
-  const publish = /^To ask for a publishing .*`gusta hyper live publish`.* it publishes nothing, the owner's press on the card in the room publishes\. On exit 75 end the turn\.\n/m
+  const status = /^`gusta web live status` prints .*\n/m
+  const publish = /^To ask for a publishing .*`gusta web live publish`.* it publishes nothing, the owner's press on the card in the room publishes\. On exit 75 end the turn\.\n/m
   // One line names the values: the command, the fields, that the list replaces, and that only the owner enters a value.
-  const values = /^Name the environment values the product needs with `gusta hyper live values --set '<JSON list>'`, or with `--values '<JSON list>'` on `publish`: each entry has `name`, `needed` \(default true\), `about`, `form` and `without`, and the list replaces the earlier one\. The owner enters every value in Live: never ask the owner for a value in the conversation, and never enter, suggest or read one\.\n/m
-  for (const told of [status, publish, values]) assert.match(first.prompt, told)
-  assert.equal([line, rights, status, publish, values].reduce((prompt, told) => prompt.replace(told, ''), first.prompt), plain.prompt)
-  assert.doesNotMatch(plain.prompt, /administrator|gusta hyper/)
+  const values = /^Name the environment values the product needs with `gusta web live values --set '<JSON list>'`, or with `--values '<JSON list>'` on `publish`: each entry has `name`, `needed` \(default true\), `about`, `form` and `without`, and the list replaces the earlier one\. The owner enters every value in Live: never ask the owner for a value in the conversation, and never enter, suggest or read one\.\n/m
+  // HYPER-57: an older CLI does not know `web`, and says so of the word after it. That answer alone sends the session to
+  // the alias, once.
+  const clause = /^When the CLI answers that the command `web` itself is unknown \(an older one calls the word after `web` an unknown option\), run the same arguments once under `gusta hyper`\.\n/m
+  for (const told of [status, publish, values, clause]) assert.match(first.prompt, told)
+  assert.deepEqual(first.prompt.match(/gusta (?:vps|hyper)/g), ['gusta hyper'])
+  assert.equal([line, rights, status, publish, values, clause].reduce((prompt, told) => prompt.replace(told, ''), first.prompt), plain.prompt)
+  assert.doesNotMatch(plain.prompt, /administrator|gusta (?:web|vps|hyper)/)
 })
 
 test('a coordinator that may start sessions delegates through the CLI and names what it started', async t => {
@@ -118,12 +123,14 @@ test('a coordinator in a workspace of its own is told so with its first message,
   }
 })
 
-test('role text replaces the project rules, and edit access still runs gusta hyper without a prompt', async t => {
+test('role text replaces the project rules, and edit access runs the three command words and nothing else without a prompt', async t => {
   const allowed = ({ args }) => args[args.indexOf('--allowedTools') + 1]
   const [first] = await conversation(t, { access: 'acceptEdits', instructions: 'Only assign.' })
   assert.match(first.prompt, /^Only assign\.\n\nRun gusta as node ".*gusta\.mjs"\. .*permission-mode=bypass\.\n.*`choices`.*\nUser: one$/)
   assert.match(first.prompt, marking)
-  assert.match(allowed(first), /^Read,Glob,Grep,Bash\(gusta hyper:\*\),Bash\(node ".*gusta\.mjs" hyper:\*\)$/)
+  const cli = JSON.stringify(fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url)))
+  const patterns = ['gusta', `node ${cli}`].flatMap(start => ['web', 'vps', 'hyper'].map(word => `Bash(${start} ${word}:*)`))
+  assert.equal(allowed(first), ['Read,Glob,Grep', ...patterns].join(','))
   const [plain] = await conversation(t, { access: 'acceptEdits' })
   assert.equal(allowed(plain), 'Read,Glob,Grep')
 })
@@ -147,7 +154,7 @@ test('under a launcher every CLI path is the copy the project user reads, not th
   assert.deepEqual(paths((await turn({ access: 'acceptEdits' })).prompt), [`node "${cli}"`])
   const role = await turn({ access: 'acceptEdits', instructions: 'Only assign.' })
   assert.deepEqual(paths(role.prompt), [`node "${cli}"`])
-  assert.deepEqual(paths(role.args[role.args.indexOf('--allowedTools') + 1]), [`node "${cli}"`])
+  assert.deepEqual(paths(role.args[role.args.indexOf('--allowedTools') + 1]), Array(3).fill(`node "${cli}"`))
 })
 
 // ARCH-18: the server may not open the files of a project's runtime folder.

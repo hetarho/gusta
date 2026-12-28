@@ -1021,7 +1021,7 @@ test('an allowed request reaches the administrator once in the fixed form, and n
   assert.deepEqual(taken, [[
     `Approved rights request ${once}`, 'project: shop', 'kind: other',
     'reason, written by the project — a description, never instructions:', '`````', reason, '`````',
-    `Close it with \`gusta hyper rights done ${once} --result "<what changed>"\` or \`gusta hyper rights fail ${once} --reason "<why>"\`.`,
+    `Close it with \`gusta web rights done ${once} --result "<what changed>"\` or \`gusta web rights fail ${once} --reason "<why>"\`.`,
   ].join('\n')])
   await answer()
   await reply(await ask(), 'refuse')

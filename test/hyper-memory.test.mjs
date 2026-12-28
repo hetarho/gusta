@@ -63,7 +63,7 @@ test('an entry is saved only in a turn the owner started, with its time and sour
   await assert.rejects(add('memory', 'two\nlines', 'y'), /one line/)
   await assert.rejects(add('memory', 'x'.repeat(memoryModule.MEMORY.titleChars + 1), 'y'), /one line/)
   await assert.rejects(add('memory', 'x', 'y'.repeat(memoryModule.MEMORY.textBytes + 1)), /at most/)
-  await assert.rejects(run('add', '--kind', 'memory'), /gusta hyper memory add/)
+  await assert.rejects(run('add', '--kind', 'memory'), /gusta web memory add/)
 })
 
 test('an entry names the message of the conversation that saved it, and a session without an open turn saves nothing', async t => {

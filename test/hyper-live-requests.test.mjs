@@ -124,11 +124,11 @@ test('a project without commands is told to give both, and a server that hosts n
   const { ask, cards } = await boot()
   const none = await ask()
   assert.equal(none.status, 409)
-  assert.match(none.error, /no build and serve command yet\. Give both commands: .*--build .*--serve/)
+  assert.match(none.error, /no build and serve command yet\. Give both commands: gusta web live publish --build '<command>' --serve '<command>'\.$/)
   for (const body of [{ build: 'make' }, { serve: 'make serve' }, { build: ' ', serve: 'x' }, { build: ['x'], serve: 'x' }]) {
     const refused = await ask(body)
     assert.equal(refused.status, 400)
-    assert.match(refused.error, /^Give both commands/)
+    assert.match(refused.error, /^Give both commands: gusta web live publish /)
   }
   assert.equal((await ask({ build: 'x'.repeat(LIVE_REQUESTS.commandChars + 1), serve: 'x' })).status, 400)
   assert.deepEqual([await cards(), events], [[], []])

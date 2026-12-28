@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T13:26:46.673Z",
-  "sourceCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
+  "snapshotAt": "2026-12-28T13:29:31.222Z",
+  "sourceCommit": "e5e88025b3730bf11289c6c6c24a832ec51dcb1f",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,23 +113,14 @@
   },
   "summary": {
     "total": 19,
-    "completed": 5,
-    "remaining": 14,
-    "running": 2,
+    "completed": 6,
+    "remaining": 13,
+    "running": 1,
     "review": 0,
     "blocked": 0,
     "unassigned": 12
   },
   "tasks": [
-    {
-      "id": "T656",
-      "title": "Session instructions and answers to a session spell `gusta web`, and a test pins the word of each reader",
-      "dep": [
-        "T655",
-        "T663"
-      ],
-      "status": "doing"
-    },
     {
       "id": "T657",
       "title": "The CLI's answers to a person spell `gusta vps`, and no visible string says hyper",
@@ -818,19 +809,68 @@
       "contributors": [
         "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
       ],
-      "status": "doing",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-28T13:17:50.686Z",
       "startCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
+      "verifiedCommit": "bc9ba1062c1c324629205ef5d202e3d11c8a8bfd",
+      "submittedBase": "e5e88025b3730bf11289c6c6c24a832ec51dcb1f",
+      "submissionId": "bb835bf1-b770-480f-8595-2ef8cc752e47",
+      "submittedAt": "2026-12-28T13:27:47.548Z",
+      "risk": null,
       "dispatch": {
-        "id": "2e3075e9-c268-4223-a03e-2182a598d907",
+        "id": "d3e65e3c-0a8d-4fd8-952b-4c6df7262160",
         "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
-        "role": "worker",
-        "slot": 2,
+        "role": "reviewer",
+        "slot": 1,
         "provider": "claude",
         "model": "opus",
-        "status": "running",
-        "startedAt": "2026-12-28T13:17:51.487Z"
-      }
+        "status": "finished",
+        "startedAt": "2026-12-28T13:27:48.328Z",
+        "finishedAt": "2026-12-28T13:29:30.441Z",
+        "error": null,
+        "summary": "T656 at bc9ba106 meets its six acceptance items. Session instructions, the answers and usage lines in the touched modules, the rights closing commands and the publishing line all spell `gusta web`. The allowed patterns add only `web` and `vps` in both forms, and the alias clause appears once, from one constant. I confirmed on the installed 0.29.0 CLI that `gusta web request`, `live` and `preview` answer \"알 수 없는 옵션입니다: <subcommand>\", and only a bare `gusta web` answers \"알 수 없는 명령입니다: web\", so the clause's parenthetical describes the same failure and is needed. Lint reports the spec consistent, with 1 warning. In a clean environment, 11 test files gave 202 pass, 43 fail and 1 cancelled of 246. One failure is in test/tui-coordinator.test.mjs (labeled agy account); the others are in test/hyper-lobby.test.mjs. The seven failures I traced stop at the account ownership refusal or at \"No signed-in account is available\", because this review runs as the project user gusta-work. The commit does not touch those modules. I did not trace the other lobby failures one by one or run them on the base commit. The other nine files had no failures. The full suite and packaging are left to the final gate. The P3 items are hand-offs and do not block."
+      },
+      "review": {
+        "id": "af198019-f6cc-43bb-b830-2c780e2fdc4e",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T656 at bc9ba106 meets its six acceptance items. Session instructions, the answers and usage lines in the touched modules, the rights closing commands and the publishing line all spell `gusta web`. The allowed patterns add only `web` and `vps` in both forms, and the alias clause appears once, from one constant. I confirmed on the installed 0.29.0 CLI that `gusta web request`, `live` and `preview` answer \"알 수 없는 옵션입니다: <subcommand>\", and only a bare `gusta web` answers \"알 수 없는 명령입니다: web\", so the clause's parenthetical describes the same failure and is needed. Lint reports the spec consistent, with 1 warning. In a clean environment, 11 test files gave 202 pass, 43 fail and 1 cancelled of 246. One failure is in test/tui-coordinator.test.mjs (labeled agy account); the others are in test/hyper-lobby.test.mjs. The seven failures I traced stop at the account ownership refusal or at \"No signed-in account is available\", because this review runs as the project user gusta-work. The commit does not touch those modules. I did not trace the other lobby failures one by one or run them on the base commit. The other nine files had no failures. The full suite and packaging are left to the final gate. The P3 items are hand-offs and do not block.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/tui-coordinator.mjs:82 (T656) → spec/ssot/HYPER.md HYPER-57, spec/tasks/T668",
+            "message": "Planning hand-off. HYPER-57 and T668 describe the older CLI's answer only as `web` being an unknown command. With a subcommand, version 0.29.0 instead calls the word after `web` an unknown option (reproduced with `gusta web request --kind other --reason x`). The clause here covers that, but the spec and T668's planned sentence do not. Add the same wording to HYPER-57 and T668 before T668 starts, or the lobby skill will name an answer its session never sees."
+          }
+        ],
+        "commit": "bc9ba1062c1c324629205ef5d202e3d11c8a8bfd",
+        "baseCommit": "e5e88025b3730bf11289c6c6c24a832ec51dcb1f",
+        "submissionId": "bb835bf1-b770-480f-8595-2ef8cc752e47",
+        "createdAt": "2026-12-28T13:27:47.818Z",
+        "finishedAt": "2026-12-28T13:29:30.431Z"
+      },
+      "steps": [
+        {
+          "taskId": "T656",
+          "commit": "bc9ba1062c1c324629205ef5d202e3d11c8a8bfd",
+          "at": "2026-12-28T13:27:47.540Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T13:27:47.141Z",
+              "finishedAt": "2026-12-28T13:27:47.386Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:27:47.141Z",
+          "finishedAt": "2026-12-28T13:27:47.386Z"
+        }
+      ]
     },
     {
       "id": "ca73580f-afec-40ee-8858-64fe4006d0cd",
@@ -852,6 +892,8 @@
       "submittedBase": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
       "submissionId": "ba0264e8-bd77-4b67-8962-860cad26b4e2",
       "submittedAt": "2026-12-28T13:25:58.846Z",
+      "integratedCommit": "e5e88025b3730bf11289c6c6c24a832ec51dcb1f",
+      "integratedAt": "2026-12-28T13:26:47.751Z",
       "risk": null,
       "dispatch": {
         "id": "9543aced-ea11-47d9-9737-7872a9e78ce4",
@@ -904,6 +946,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T13:25:58.463Z",
           "finishedAt": "2026-12-28T13:25:58.691Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:26:47.246Z",
+          "finishedAt": "2026-12-28T13:26:47.485Z"
         }
       ]
     }
@@ -6281,6 +6330,280 @@
       "group": "onebrand",
       "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
       "taskId": "T664",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 205,
+      "at": "2026-12-28T13:26:47.604Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:26:47.246Z",
+            "finishedAt": "2026-12-28T13:26:47.485Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 206,
+      "at": "2026-12-28T13:26:47.751Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "e5e88025b3730bf11289c6c6c24a832ec51dcb1f",
+        "integratedAt": "2026-12-28T13:26:47.751Z"
+      }
+    },
+    {
+      "sequence": 207,
+      "at": "2026-12-28T13:27:46.774Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 208,
+      "at": "2026-12-28T13:27:46.976Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 209,
+      "at": "2026-12-28T13:27:47.008Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 210,
+      "at": "2026-12-28T13:27:47.549Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "bc9ba1062c1c324629205ef5d202e3d11c8a8bfd",
+        "submittedBase": "e5e88025b3730bf11289c6c6c24a832ec51dcb1f",
+        "submissionId": "bb835bf1-b770-480f-8595-2ef8cc752e47",
+        "submittedAt": "2026-12-28T13:27:47.548Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T656",
+            "commit": "bc9ba1062c1c324629205ef5d202e3d11c8a8bfd",
+            "at": "2026-12-28T13:27:47.540Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T13:27:47.141Z",
+                "finishedAt": "2026-12-28T13:27:47.386Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:27:47.141Z",
+            "finishedAt": "2026-12-28T13:27:47.386Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 211,
+      "at": "2026-12-28T13:27:47.559Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "2e3075e9-c268-4223-a03e-2182a598d907",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:17:51.487Z",
+          "finishedAt": "2026-12-28T13:27:47.559Z",
+          "error": null,
+          "summary": "세션이 읽는 지시문과 답이 모두 `gusta web`으로 바뀌었고, 완료기준 6개를 모두 충족했습니다.\n\n**바뀐 것**\n- 방 세션의 지시문은 `preview start`·`request`·`live status`·`live publish`·`live values`를 `gusta web`으로 씁니다.\n- 하위 명령 7개(`rooms`·`handover`·`memory`·`request`·`rights`·`live`·`preview`)의 답과 사용법, 서버가 권한 요청·공개에 대해 세션에 하는 말도 같습니다. 한국어 문장도 함께 바꿨습니다.\n- bypass가 아닌 로비는 `web`·`vps`·`hyper` 세 단어를 `gusta`와 `node <cli>` 두 형태로만 실행할 수 있습니다. 그 밖에 넓힌 권한은 없습니다.\n- 새 테스트 `test/command-spelling.test.mjs`가 독자별 파일 목록과 세지 않는 줄의 규칙 두 가지를 한곳에 둡니다.\n\n**기획에 올릴 것: 태스크 메모와 HYPER-57의 전제가 실제와 다릅니다**\n- 둘 다 옛 CLI가 \"알 수 없는 명령입니다: web\"으로 답한다고 봅니다. 그 답은 인자 없는 `gusta web`에만 나옵니다.\n- 이 기기의 0.25.5와 0.29.0은 `gusta web request …`에 \"알 수 없는 옵션입니다: request\"로 답했습니다. 세션이 쓰는 명령에는 모두 하위 명령이 붙으므로, 완료기준 문구만으로는 대체 문장이 작동하지 않습니다.\n- 그래서 그 문장에 \"옛 CLI는 `web` 다음 낱말을 모르는 옵션이라고 답한다\"는 설명을 괄호로 덧붙였습니다. 이 버전에는 그런 답이 없어 가리키는 실패는 여전히 하나입니다.\n- HYPER-57과 T668의 로비 스킬 문장에도 같은 표현이 필요합니다. observe 메모로 남겼습니다.\n\n**검사** (`vibe check --tier task`)\n- 영향받는 테스트 파일 20개에서 577개가 통과했습니다. 대체 문장을 고친 뒤에는 관련 파일 2개만 다시 돌려 58개가 통과했습니다.\n- spec lint에 오류는 없습니다. 경고 1건은 T693의 것입니다.\n\n**남은 한계**\n- 소유자용 파일 목록은 아직 비어 있습니다. T658과 T657이 채웁니다.\n- `test/hyper-handover.test.mjs`는 touches 밖이라 `rooms`·`handover`의 철자는 텍스트 검사로만 고정했습니다.\n- `test/hyper-lobby.test.mjs:548`은 touches 밖이고 아직 옛 철자 `hyper preview start`를 찾습니다. 같은 줄의 다른 표현이 검사를 유지합니다.\n- `gusta hyper`를 적은 주석은 T666, \"hyper orchestrator\"라는 말은 T657의 몫으로 남겼습니다.\n- 모델이 대체 문장을 실제로 따르는지는 시험하지 않았습니다. 전체 테스트와 패키징은 최종 관문에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 212,
+      "at": "2026-12-28T13:27:47.819Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "af198019-f6cc-43bb-b830-2c780e2fdc4e",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "bc9ba1062c1c324629205ef5d202e3d11c8a8bfd",
+          "baseCommit": "e5e88025b3730bf11289c6c6c24a832ec51dcb1f",
+          "submissionId": "bb835bf1-b770-480f-8595-2ef8cc752e47",
+          "createdAt": "2026-12-28T13:27:47.818Z"
+        }
+      }
+    },
+    {
+      "sequence": 213,
+      "at": "2026-12-28T13:27:48.328Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d3e65e3c-0a8d-4fd8-952b-4c6df7262160",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:27:48.328Z"
+        }
+      }
+    },
+    {
+      "sequence": 214,
+      "at": "2026-12-28T13:27:48.346Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d3e65e3c-0a8d-4fd8-952b-4c6df7262160",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:27:48.328Z"
+        }
+      }
+    },
+    {
+      "sequence": 215,
+      "at": "2026-12-28T13:29:30.431Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "af198019-f6cc-43bb-b830-2c780e2fdc4e",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T656 at bc9ba106 meets its six acceptance items. Session instructions, the answers and usage lines in the touched modules, the rights closing commands and the publishing line all spell `gusta web`. The allowed patterns add only `web` and `vps` in both forms, and the alias clause appears once, from one constant. I confirmed on the installed 0.29.0 CLI that `gusta web request`, `live` and `preview` answer \"알 수 없는 옵션입니다: <subcommand>\", and only a bare `gusta web` answers \"알 수 없는 명령입니다: web\", so the clause's parenthetical describes the same failure and is needed. Lint reports the spec consistent, with 1 warning. In a clean environment, 11 test files gave 202 pass, 43 fail and 1 cancelled of 246. One failure is in test/tui-coordinator.test.mjs (labeled agy account); the others are in test/hyper-lobby.test.mjs. The seven failures I traced stop at the account ownership refusal or at \"No signed-in account is available\", because this review runs as the project user gusta-work. The commit does not touch those modules. I did not trace the other lobby failures one by one or run them on the base commit. The other nine files had no failures. The full suite and packaging are left to the final gate. The P3 items are hand-offs and do not block.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/tui-coordinator.mjs:82 (T656) → spec/ssot/HYPER.md HYPER-57, spec/tasks/T668",
+              "message": "Planning hand-off. HYPER-57 and T668 describe the older CLI's answer only as `web` being an unknown command. With a subcommand, version 0.29.0 instead calls the word after `web` an unknown option (reproduced with `gusta web request --kind other --reason x`). The clause here covers that, but the spec and T668's planned sentence do not. Add the same wording to HYPER-57 and T668 before T668 starts, or the lobby skill will name an answer its session never sees."
+            }
+          ],
+          "commit": "bc9ba1062c1c324629205ef5d202e3d11c8a8bfd",
+          "baseCommit": "e5e88025b3730bf11289c6c6c24a832ec51dcb1f",
+          "submissionId": "bb835bf1-b770-480f-8595-2ef8cc752e47",
+          "createdAt": "2026-12-28T13:27:47.818Z",
+          "finishedAt": "2026-12-28T13:29:30.431Z"
+        }
+      }
+    },
+    {
+      "sequence": 216,
+      "at": "2026-12-28T13:29:30.441Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "d3e65e3c-0a8d-4fd8-952b-4c6df7262160",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:27:48.328Z",
+          "finishedAt": "2026-12-28T13:29:30.441Z",
+          "error": null,
+          "summary": "T656 at bc9ba106 meets its six acceptance items. Session instructions, the answers and usage lines in the touched modules, the rights closing commands and the publishing line all spell `gusta web`. The allowed patterns add only `web` and `vps` in both forms, and the alias clause appears once, from one constant. I confirmed on the installed 0.29.0 CLI that `gusta web request`, `live` and `preview` answer \"알 수 없는 옵션입니다: <subcommand>\", and only a bare `gusta web` answers \"알 수 없는 명령입니다: web\", so the clause's parenthetical describes the same failure and is needed. Lint reports the spec consistent, with 1 warning. In a clean environment, 11 test files gave 202 pass, 43 fail and 1 cancelled of 246. One failure is in test/tui-coordinator.test.mjs (labeled agy account); the others are in test/hyper-lobby.test.mjs. The seven failures I traced stop at the account ownership refusal or at \"No signed-in account is available\", because this review runs as the project user gusta-work. The commit does not touch those modules. I did not trace the other lobby failures one by one or run them on the base commit. The other nine files had no failures. The full suite and packaging are left to the final gate. The P3 items are hand-offs and do not block."
+        }
+      }
+    },
+    {
+      "sequence": 217,
+      "at": "2026-12-28T13:29:30.543Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

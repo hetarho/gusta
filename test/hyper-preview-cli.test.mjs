@@ -152,7 +152,8 @@ test('start refuses without a command, a known branch or a running orchestrator'
   assert.deepEqual(bodies, [])
   await assert.rejects(run('start', '--branch', 'nope', '--command', SERVER), /nope/)
   assert.deepEqual(bodies.map(body => Object.keys(body)), [['failed']])
-  await assert.rejects(run('restart'), /start\|stop\|list/)
+  await assert.rejects(run('restart'), /gusta web preview <start\|stop\|list>/)
+  await assert.rejects(run('stop'), /gusta web preview stop <id\|branch>/)
   await assert.rejects(previewCLI('preview', ['start', '--branch', 'feat/cart', '--command', SERVER, '--target', root], { env: { ...env, XDG_STATE_HOME: path.join(root, 'none') } }), { code: 'HYPER_NOT_RUNNING' })
 })
 

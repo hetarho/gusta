@@ -4,7 +4,7 @@ import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './hyper-cli.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 
-const USAGE = 'gusta hyper rights list [--json] | done <id> --result <text> | fail <id> --reason <text>'
+const USAGE = 'gusta web rights list [--json] | done <id> --result <text> | fail <id> --reason <text>'
 // The option that carries the text of each closing command.
 const CLOSING = { done: 'result', fail: 'reason' }
 
