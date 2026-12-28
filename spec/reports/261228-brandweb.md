@@ -592,12 +592,14 @@ gusta-kind: report
 
 ## checks
 - CI 1f4b9187d2596989e3305cef4029ef5f86380af6: unchecked (actions-not-run) https://github.com/hetarho/gusta/commit/1f4b9187d2596989e3305cef4029ef5f86380af6
-- shared integration: landed (1f4b9187d2596989e3305cef4029ef5f86380af6); full verification is not repeated automatically.
-- usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 6977529, output 125296, cache read 6699240, cache creation 278223; cache read / processed input 96.0%; USD 10.803783999999998 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/55c25245-1075-404b-80ca-4fdb46342301/report.md>)
-- time: 15m — planning 14m/1 (model 14m, task checks 0m), gate 0m, CI 0m, host 0m; slowest T655 T656 T657 T658 T659 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 14m; input 7.1M tokens, cache read 97%
+- CI bb75e169008132a4cc0ba49e3446495fd8b5a717: unchecked (actions-not-run) https://github.com/hetarho/gusta/commit/bb75e169008132a4cc0ba49e3446495fd8b5a717
+- shared integration: landed (bb75e169008132a4cc0ba49e3446495fd8b5a717); full verification is not repeated automatically.
+- time: 25m — planning 14m/1 (model 14m, task checks 0m), gate 0m, CI 3m, host 8m; slowest T655 T656 T657 T658 T659 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 14m; input 7.1M tokens, cache read 97%
 - task checks: 1 runs, 0m
+- usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 7066280, output 86062, cache read 6850434, cache creation 215748; cache read / processed input 96.9%; USD 8.265318800000001 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/84a54675-b246-4535-a175-0d8ce8f551b6/report.md>)
 
 ## next
 - loop stopped: max-units
-- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at 51ee2478f2e478c4b96bb5e683236dddf03e6e89
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: true
+- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at bb75e169008132a4cc0ba49e3446495fd8b5a717
+- check CI later: bb75e169008132a4cc0ba49e3446495fd8b5a717 https://github.com/hetarho/gusta/commit/bb75e169008132a4cc0ba49e3446495fd8b5a717 — GitHub answered an authenticated read and has no workflow run for this commit: Actions did not start (a trigger or branch filter, Actions disabled, or a queue delay longer than the wait).
