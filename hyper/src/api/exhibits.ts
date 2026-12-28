@@ -33,7 +33,14 @@ export type PastExhibit = {
   showcase?: boolean;
 };
 export type ExhibitView = { waiting: ExhibitTopic[]; past: PastExhibit[] };
-export type Exhibits = Record<ExhibitKind, ExhibitView>;
+/** A sketch that is a preview only: no topic, not counted. */
+export type UnsavedSketch = {
+  slug: string; address: string; day: string | null;
+  /** The conversation that serves it. Absent where none is recorded. */
+  conversation?: string;
+};
+/** `unsaved` is absent in the answer of a server that does not list them. */
+export type Exhibits = { sketch: ExhibitView & { unsaved?: UnsavedSketch[] }; showcase: ExhibitView };
 
 /** `timeout`: the server gave up on its read. `detail`: the server's own words, '' when it gave none. */
 export type ExhibitFailure = { timeout: boolean; detail: string };
@@ -87,6 +94,11 @@ function past(row: Record<string, unknown>): PastExhibit | undefined {
   };
 }
 
+function unsavedSketch(row: Record<string, unknown>): UnsavedSketch | undefined {
+  if (!isText(row.slug) || !isText(row.address)) return undefined;
+  return { slug: row.slug, address: row.address, day: textOr(row.day, null), ...(isText(row.conversation) && { conversation: row.conversation }) };
+}
+
 function view(value: unknown, frames: string[]): ExhibitView | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const { waiting, past: chosen } = value as Record<string, unknown>;
@@ -98,7 +110,9 @@ export function readExhibits(data: unknown): Exhibits | undefined {
   const { sketch, showcase, frames } = (data ?? {}) as Record<string, unknown>;
   const sources = texts(frames);
   const [sketches, showcases] = [view(sketch, sources), view(showcase, sources)];
-  return sketches && showcases ? { sketch: sketches, showcase: showcases } : undefined;
+  if (!sketches || !showcases) return undefined;
+  const { unsaved } = sketch as Record<string, unknown>;
+  return { sketch: { ...sketches, ...(Array.isArray(unsaved) && { unsaved: rows(unsaved, unsavedSketch) }) }, showcase: showcases };
 }
 
 /** `refused`: takes a mark before a request; the returned call tells the page that the session was refused. */

@@ -47,7 +47,7 @@ test('the route answers the waiting and the past topics of both views, each opti
     sketch: {
       waiting: [{ slug: 'home', title: 'title home', day: '2026-01-02', conversation: 'c1', options: [
         { name: 'cards', ...said, address: 'https://home.example/cards.html' }, { name: 'list', address: 'https://home.example/list.html' }] }],
-      past: [],
+      past: [], unsaved: [],
     },
     showcase: {
       waiting: [
@@ -64,7 +64,9 @@ test('an option that is not served has no address, and planning without a wirefr
   const topics = [waitingTopic('sketch', 'home', null, [{ id: 'cards.html', name: 'cards' }, { id: 'idea-2', name: 'idea-2' }]),
     waitingTopic('sketch', 'ideas', null, [{ id: 'idea-1', name: 'idea-1' }])]
   const { sketch, showcase } = exhibitParts(topics, [preview('sketch', 'ideas')], previewName)
-  assert.deepEqual(sketch, { waiting: [{ slug: 'home', title: 'title home', day: null, options: [{ name: 'cards' }] }], past: [] })
+  assert.deepEqual(sketch, { waiting: [{ slug: 'home', title: 'title home', day: null, options: [{ name: 'cards' }] }], past: [],
+    // Its preview is open and nothing of it is saved.
+    unsaved: [{ slug: 'ideas', address: 'https://ideas.example', day: '2026-01-05' }] })
   assert.deepEqual(showcase, { waiting: [], past: [] })
   // The day its preview opened stands in for a day nobody recorded.
   assert.equal(exhibitParts(topics, [preview('sketch', 'home')], previewName).sketch.waiting[0].day, '2026-01-05')
@@ -84,6 +86,20 @@ test('an open branch preview is a waiting showcase of one option, counted with t
   // Its preview closed: it leaves the waiting list and is not listed as past.
   const closed = exhibitParts(topics, open.filter(({ name }) => name !== 'feat/cart'), previewName).showcase
   assert.deepEqual([closed.waiting.map(({ slug }) => slug), closed.past.map(({ slug }) => slug)], [['cart', 'plain'], ['old']])
+})
+
+test('an open sketch preview without a waiting or past sketch is listed as unsaved, newest first, and is no topic', () => {
+  const topics = [waitingTopic('sketch', 'home', '2026-01-02', [{ id: 'a.html', name: 'a' }]), pastTopic('sketch', 'settled', '2026-01-01', 'a'),
+    pastTopic('sketch', 'gone', '2026-01-01', null, true), waitingTopic('showcase', 'draft', '2026-01-03', [{ id: 'a', name: 'a' }])]
+  const open = [preview('sketch', 'early', { openedAt: '2026-01-03T10:00:00.000Z' }), preview('sketch', 'draft', { conversation: 'c1' }),
+    ...['home', 'settled', 'gone'].map(name => preview('sketch', name)), preview('variant', 'draft-a'), preview('branch', 'feat/cart')]
+  const { sketch, showcase } = exhibitParts(topics, open, previewName)
+  // A showcase of the same name is no record of the sketch.
+  assert.deepEqual(sketch.unsaved, [
+    { slug: 'draft', address: 'https://draft.example', day: '2026-01-05', conversation: 'c1' },
+    { slug: 'early', address: 'https://early.example', day: '2026-01-03' },
+  ])
+  assert.deepEqual([sketch.waiting.map(({ slug }) => slug), 'unsaved' in showcase], [['home'], false])
 })
 
 test('waiting topics are newest first, and one with a choice or dropped stands in past with its day, the chosen option and no address', () => {
@@ -110,7 +126,7 @@ test('waiting topics are newest first, and one with a choice or dropped stands i
 test('the project is read as the second user when there is one', async () => {
   const invoked = []
   const { get, calls } = setup({ projectAccess: async () => ({ invoke: async (...args) => { invoked.push(args); return [] } }) })
-  assert.deepEqual(await get('a'), { sketch: { waiting: [], past: [] }, showcase: { waiting: [], past: [] } })
+  assert.deepEqual(await get('a'), { sketch: { waiting: [], past: [], unsaved: [] }, showcase: { waiting: [], past: [] } })
   assert.deepEqual([invoked, calls], [[['./hyper-exhibits.mjs', 'readExhibits', '/srv/a']], [['previews', 'a']]])
 })
 

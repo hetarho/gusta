@@ -87,6 +87,16 @@ it('reads only what the contract names', () => {
   });
 });
 
+it('reads the unsaved sketches where the server lists them, and an answer without the list', () => {
+  const read = (unsaved?: unknown) => readExhibits({ sketch: { ...NONE, unsaved }, showcase: { ...NONE, unsaved } });
+  const known = { slug: 'draft', address: 'https://draft.example.test', day: '2026-01-05', conversation: 'c1' };
+  expect(read([{ ...known, extra: 1 }, { slug: 'late', address: 'https://late.example.test', conversation: 7 }, { slug: 'no-address' }, null])).toEqual({
+    sketch: { ...NONE, unsaved: [known, { slug: 'late', address: 'https://late.example.test', day: null }] },
+    showcase: NONE,
+  });
+  for (const older of [undefined, 'x']) expect(read(older)).toEqual({ sketch: NONE, showcase: NONE });
+});
+
 it('has the views Chat, Sketch and Showcase in the switch, with the count of what waits and none at zero', async () => {
   await start({ made: true });
   expect(tabs().map((button) => button.textContent!.replace(/\d.*/, '')).slice(0, 3)).toEqual(['Chat', 'Sketch', 'Showcase']);

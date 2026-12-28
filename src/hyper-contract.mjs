@@ -304,7 +304,7 @@ import { fileURLToPath } from 'node:url'
  *
  * A refused read answers 424 with `reason`, one of CONTRACT.progressRefusals.
  *
- * @typedef {{sketch: ExhibitView, showcase: ExhibitView}} RoomExhibits the answer of `GET /api/rooms/:id/exhibits` (HYPER-53).
+ * @typedef {{sketch: ExhibitView & {unsaved: UnsavedSketch[]}, showcase: ExhibitView}} RoomExhibits the answer of `GET /api/rooms/:id/exhibits` (HYPER-53).
  *   A refused read answers 424 with `reason`, one of CONTRACT.progressRefusals, and no list. An external session reads it
  *   for a room in its scope (HYPER-32).
  * @typedef {{waiting: ExhibitTopic[], past: PastExhibit[]}} ExhibitView both newest first. `waiting`: those without a choice.
@@ -316,6 +316,11 @@ import { fileURLToPath } from 'node:url'
  * @property {ExhibitOption[]} options
  * @property {true} [single] a showcase of one option, a branch's working screen (HYPER-53): `title` is the branch, and it
  *   leaves `waiting` when its preview closes without standing in `past`
+ * @typedef {object} UnsavedSketch an open sketch preview without a saved record. It is no topic and is not counted. Newest first.
+ * @property {string} slug
+ * @property {string} address its preview address
+ * @property {string | null} day YYYY-MM-DD: when its preview opened
+ * @property {string} [conversation] the conversation that serves it. Absent where none is recorded.
  * @typedef {object} ExhibitOption Everything but `name` and `address` is what the session that made it wrote, and absent
  *   where it wrote nothing.
  * @property {string} name a wireframe's file name without `.html`, or a variant's letter
