@@ -1671,10 +1671,11 @@
       "branch": "gusta-session-start-brandweb-8fe4f1ff",
       "head": "66309a89008627ac52024bc0ed32c41dab92b3fc",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T01:38:13.974Z",
+      "status": "paused",
+      "at": "2026-12-28T01:38:15.713Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": null,
