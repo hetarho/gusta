@@ -2211,10 +2211,6 @@ code {
 }
 
 @media (min-width: 46rem) {
-  .places-tabs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
   .places-tabs label + label {
     border-left: 1px solid var(--rule);
   }
@@ -2227,6 +2223,7 @@ code {
   justify-items: center;
   padding: 0.35rem 0.75rem 1.05rem;
   line-height: 1.5;
+  text-wrap: balance;
   cursor: pointer;
 }
 
@@ -2265,36 +2262,42 @@ code {
   color: #f4e8cd;
 }
 
-#place-skills:checked ~ .places-tabs [for="place-skills"] b,
-#place-vscode:checked ~ .places-tabs [for="place-vscode"] b,
-#place-terminal:checked ~ .places-tabs [for="place-terminal"] b,
-#place-hyper:checked ~ .places-tabs [for="place-hyper"] b {
+#place-agent:checked ~ .places-tabs [for="place-agent"] b,
+#place-vps:checked ~ .places-tabs [for="place-vps"] b {
   color: #fff3d6;
 }
 
-#place-skills:checked ~ .places-tabs [for="place-skills"] .no,
-#place-vscode:checked ~ .places-tabs [for="place-vscode"] .no,
-#place-terminal:checked ~ .places-tabs [for="place-terminal"] .no,
-#place-hyper:checked ~ .places-tabs [for="place-hyper"] .no {
+#place-agent:checked ~ .places-tabs [for="place-agent"] .no,
+#place-vps:checked ~ .places-tabs [for="place-vps"] .no {
   color: var(--gold);
 }
 
-#place-skills:checked ~ .places-tabs [for="place-skills"]::after,
-#place-vscode:checked ~ .places-tabs [for="place-vscode"]::after,
-#place-terminal:checked ~ .places-tabs [for="place-terminal"]::after,
-#place-hyper:checked ~ .places-tabs [for="place-hyper"]::after {
+#place-agent:checked ~ .places-tabs [for="place-agent"]::after,
+#place-vps:checked ~ .places-tabs [for="place-vps"]::after {
   transform: none;
 }
 
-#place-skills:focus-visible ~ .places-tabs [for="place-skills"],
-#place-vscode:focus-visible ~ .places-tabs [for="place-vscode"],
-#place-terminal:focus-visible ~ .places-tabs [for="place-terminal"],
-#place-hyper:focus-visible ~ .places-tabs [for="place-hyper"] {
+#place-agent:focus-visible ~ .places-tabs [for="place-agent"],
+#place-vps:focus-visible ~ .places-tabs [for="place-vps"] {
   outline: 1px solid var(--gold);
   outline-offset: 3px;
 }
 
-/* The same four, small: only their numbers, under the bar, once the tabs above have scrolled away. The rail is as long as the place, so they leave with it. */
+/* VS Code and the terminal chat are no places: one quiet line each, under the tabs and after the places. */
+.also {
+  position: relative;
+  z-index: 1; /* like the tabs, above the dark top of the photograph */
+  margin: 1.8rem 0 0;
+  color: var(--muted);
+  font-size: 0.93rem;
+  text-wrap: balance;
+}
+
+.places + .also {
+  margin-top: clamp(3rem, 6vw, 4.5rem);
+}
+
+/* The same tabs, small: only their numbers, under the bar, once the tabs above have scrolled away. The rail is as long as the place, so they leave with it. */
 .places-rail {
   position: absolute;
   inset: 0;
@@ -2377,15 +2380,13 @@ code {
   display: none;
 }
 
-#place-skills:checked ~ .places-panels #cli-skills,
-#place-vscode:checked ~ .places-panels #vscode,
-#place-terminal:checked ~ .places-panels #terminal,
-#place-hyper:checked ~ .places-panels #hyper {
+#place-agent:checked ~ .places-panels #agent,
+#place-vps:checked ~ .places-panels #vps {
   display: block;
 }
 
 /* One wall, one frame, one light, in the photograph. The capture hangs in the empty frame, whose place was measured there.
-   Every tab shows the same photograph, so changing the place changes the picture while the light stays as it is. */
+   Every place with a picture shows the same photograph, so changing the place changes the picture while the light stays as it is. */
 .place-work {
   --w: min(100vw, 92rem);
   position: relative;
@@ -2411,6 +2412,7 @@ code {
   left: 18.7%;
   width: 62.52%;
   aspect-ratio: 16 / 9;
+  scroll-margin-top: 5rem; /* as for the title */
   cursor: zoom-in;
 }
 
@@ -2445,11 +2447,16 @@ code {
   }
 }
 
+/* The text stands on the floor of the photograph. A place that hangs no picture has no wall: its text begins under the tabs. */
 .place-plaque {
   position: relative;
   display: grid;
   justify-items: center;
   gap: 0.5rem;
+  margin-top: clamp(3rem, 6vw, 4.5rem);
+}
+
+.place-work + .place-plaque {
   margin-top: clamp(-7rem, -7vw, -2.5rem);
 }
 
@@ -2524,14 +2531,14 @@ code {
   font-size: 0.9rem;
 }
 
-.places + .prose {
+.places ~ .prose {
   margin-top: clamp(6rem, 12vw, 9rem);
   color: #f2e8d5;
   font: 400 clamp(1.7rem, 3vw, 2.4rem)/1.35 var(--serif);
   text-wrap: balance;
 }
 
-:lang(ko) .places + .prose {
+:lang(ko) .places ~ .prose {
   font: 300 clamp(1.35rem, 2.4vw, 1.9rem)/1.6 var(--serif-ko);
   letter-spacing: -0.03em;
 }

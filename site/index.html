@@ -257,33 +257,28 @@
         <h2 data-reveal>Where would you like to start?</h2>
         <p class="prose" data-reveal>Wherever you start, it works the same way: AI makes and shows the options, and you choose.</p>
         <div class="places" role="group" aria-label="Places to start" data-reveal>
-          <input type="radio" name="place" id="place-skills" checked>
-          <input type="radio" name="place" id="place-vscode">
-          <input type="radio" name="place" id="place-terminal">
-          <input type="radio" name="place" id="place-hyper">
+          <input type="radio" name="place" id="place-agent" checked>
+          <input type="radio" name="place" id="place-vps">
           <div class="places-tabs">
-            <label for="place-skills"><span class="no">1</span> <b>Skills</b> <span class="where">in your own CLI</span></label>
-            <label for="place-vscode"><span class="no">2</span> <b>VS Code</b> <span class="where">as an extension</span></label>
-            <label for="place-terminal"><span class="no">3</span> <b>Terminal</b> <span class="where">with the gusta command</span></label>
-            <label for="place-hyper"><span class="no">4</span> <b>Hyper</b> <span class="where">on your server</span></label>
+            <label for="place-agent"><span class="no">1</span> <b>GUSTA in your agent</b> <span class="where">as skills in Claude Code, Codex and more</span></label>
+            <label for="place-vps"><span class="no">2</span> <b>GUSTA on your VPS</b> <span class="where">always on, used from your phone</span></label>
           </div>
+          <p class="also" id="vscode">In your editor, use <a href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta">GUSTA for VS Code</a>.</p>
           <div class="places-rail">
             <div class="places-quick" role="group" aria-label="Switch the place to start" hidden>
-              <button type="button" data-place="#cli-skills" title="Skills" aria-label="1. Skills">1</button>
-              <button type="button" data-place="#vscode" title="VS Code" aria-label="2. VS Code">2</button>
-              <button type="button" data-place="#terminal" title="Terminal" aria-label="3. Terminal">3</button>
-              <button type="button" data-place="#hyper" title="Hyper" aria-label="4. Hyper">4</button>
+              <button type="button" data-place="#agent" title="GUSTA in your agent" aria-label="1. GUSTA in your agent">1</button>
+              <button type="button" data-place="#vps" title="GUSTA on your VPS" aria-label="2. GUSTA on your VPS">2</button>
             </div>
           </div>
           <div class="places-panels">
-            <section class="place" id="cli-skills">
+            <section class="place" id="agent">
               <div class="place-work">
                 <a class="frame" href="assets/img/gusta-skills.png?v=2" aria-label="Enlarge · Installing and calling GUSTA skills in other CLIs">
                   <span class="canvas"><img src="assets/img/gusta-skills.png?v=2" alt="Installing and calling GUSTA skills in other CLIs" width="1920" height="1080" loading="lazy"></span>
                 </a>
               </div>
               <div class="place-plaque">
-                <h3>Skills in other CLIs</h3>
+                <h3>GUSTA in your agent</h3>
                 <p class="adds">Keep the tools you already use.</p>
                 <ol class="steps">
                   <li>Install the CLI with <code>npm install -g @haeram/gusta@latest</code>.</li>
@@ -294,62 +289,22 @@
                 <p class="needs">Git and Node.js 20+</p>
               </div>
             </section>
-            <section class="place" id="vscode">
-              <div class="place-work">
-                <a class="frame" href="assets/img/gusta-vscode.png?v=2" aria-label="Enlarge · VS Code with tasks on the left and GUSTA design choices on the right">
-                  <span class="canvas"><img src="assets/img/gusta-vscode.png?v=2" alt="VS Code with tasks on the left and GUSTA design choices on the right" width="1920" height="1080" loading="lazy"></span>
-                </a>
-              </div>
+            <section class="place" id="vps">
               <div class="place-plaque">
-                <h3>VS Code extension</h3>
-                <p class="adds">See the options on screen and choose.</p>
+                <h3>GUSTA on your VPS</h3>
+                <p class="adds">One server for all your projects, always on and used from your phone.</p>
                 <ol class="steps">
-                  <li>Install the GUSTA extension.</li>
-                  <li>Run <b>GUSTA: Install or Update Global CLI</b>.</li>
-                  <li>Choose <b>Actions → New Project</b>.</li>
-                </ol>
-                <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta"><span class="pass">Install in VS Code <span aria-hidden="true">↗</span></span></a>
-                <p class="needs">VS Code 1.106+ · <a href="https://github.com/hetarho/gusta/blob/main/vscode/README.md#remote-ssh-wsl-and-dev-containers">Remote setup</a></p>
-              </div>
-            </section>
-            <section class="place" id="terminal">
-              <div class="place-work">
-                <a class="frame" href="assets/img/gusta-terminal.png?v=2" aria-label="Enlarge · GUSTA terminal with shortcuts and task status">
-                  <span class="canvas"><img src="assets/img/gusta-terminal.png?v=2" alt="GUSTA terminal with shortcuts and task status" width="1920" height="1080" loading="lazy"></span>
-                </a>
-              </div>
-              <div class="place-plaque">
-                <h3>Terminal UI</h3>
-                <p class="adds">Hand work to several tools from one terminal.</p>
-                <ol class="steps">
-                  <li>Install the CLI with <code>npm install -g @haeram/gusta@latest</code>.</li>
-                  <li>Run <code>gusta</code> in any folder.</li>
-                  <li>Set up your tools and open a project.</li>
-                </ol>
-                <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/README.md#coordinate-multiple-tools-from-the-terminal"><span class="pass">Terminal UI guide <span aria-hidden="true">↗</span></span></a>
-                <p class="needs">Git and Node.js 20+</p>
-              </div>
-            </section>
-            <section class="place" id="hyper">
-              <div class="place-work">
-                <a class="frame" href="assets/img/gusta-hyper.png?v=1" aria-label="Enlarge · The hyper web client on a phone: the list of rooms, the lobby conversation and a project room">
-                  <span class="canvas"><img src="assets/img/gusta-hyper.png?v=1" alt="The hyper web client on a phone: the list of rooms, the lobby conversation and a project room" width="1920" height="1080" loading="lazy"></span>
-                </a>
-              </div>
-              <div class="place-plaque">
-                <h3>Hyper server</h3>
-                <p class="adds">Assign work from your phone. Choose a theme in lobby Settings; room menus hold project settings, the inbox and conversations.</p>
-                <ol class="steps">
-                  <li>Follow the server setup guide to install Node.js, npm and GUSTA on a fresh VPS.</li>
-                  <li>Follow the prompts when <code>gusta hyper</code> starts.</li>
+                  <li>Take a Linux machine with systemd: a VPS or a home machine.</li>
+                  <li>Install GUSTA there with the setup guide and follow the prompts of <code>gusta vps</code>.</li>
                   <li>Pair your phone with the code it shows.</li>
                 </ol>
-                <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/docs/hyper-setup.md"><span class="pass">Server setup guide <span aria-hidden="true">↗</span></span></a>
+                <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/docs/vps-setup.md"><span class="pass">VPS setup guide <span aria-hidden="true">↗</span></span></a>
                 <p class="needs">A Linux server with systemd and Node.js 20+</p>
               </div>
             </section>
           </div>
         </div>
+        <p class="also" data-reveal>You can also chat with GUSTA in a terminal. See the <a href="https://github.com/hetarho/gusta/blob/main/README.md#coordinate-multiple-tools-from-the-terminal">terminal chat guide</a>.</p>
         <p class="prose" data-reveal>Wherever you start, you ask for one of two things.</p>
         <div class="skills">
           <article data-reveal>
