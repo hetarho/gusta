@@ -1655,11 +1655,11 @@
       "branch": "gusta-session-start-tcgate-1363fea2",
       "head": "7fc8bf2bc332cb26fe9731c6297ca35d41dfd7be",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T02:37:40.995Z",
+      "status": "paused",
+      "at": "2026-12-28T02:37:42.784Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "9f650a5b999909317254b3ad4e5e18ed3269d7f3"
     },
     "ac55cb7c221b2cc542ea6f05": {
