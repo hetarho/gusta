@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r85 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r86 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -503,21 +503,24 @@ gusta-first: [1, 2, 5]
   - The input box is there. A message continues that conversation →=ARCH-12: in its native session while the server still holds it, else from the saved history. One without a tab becomes a tab with the message.
   - Conversations saved before this version are in the list →=WEB-25.
   - No deleting and no search here.
-- WEB-41 [o] No two conversations of a room work in the same folder.
-  - The room's first conversation works in the project's folder. The conversation a room already had stays there. ← a single conversation works as before
-  - Every other conversation has a workspace of its own: a Git worktree beside the project's folder, on a branch of its own that starts at the latest commit of the project's land branch. It is made with the conversation's first message, as the second user →=ARCH-18.
-  - A conversation keeps its workspace while it holds work that has not landed, also after its tab was closed and after a restart.
-  - Its coordinator is told that it works in a workspace of its own, that other conversations work at the same time, and to change no other folder. Finished work reaches the project through the land branch, as from any GUSTA session.
+- WEB-41 [o] A conversation of a room has no folder of its own. A work folder is made when it starts to change files and is removed once that work has landed.
+  - Every conversation of a room, the first one too, runs in the project's folder and changes no tracked file there. Its coordinator is told so, and that other conversations run there at the same time. ← a conversation is an AI session, and one that only asks or delegates needs no folder
+  - A work folder is a Git worktree beside the project's folder, on a branch of its own that starts at the latest commit of the project's land branch. It is made as the second user →=ARCH-18 when the conversation's coordinator is about to change a file, never by a message alone.
+  - A conversation that had a workspace before this rule goes on in that folder while it exists, where its tool resumes a session only in the folder it started in. A new session of it starts in the project's folder.
+  - The work folder is made by a command of the core CLI →=ARCH-43, which the coordinator runs.
+  - A conversation holds one work folder at a time, and no two conversations share one. Its coordinator changes files in that folder alone. Finished work reaches the project through the land branch, as from any GUSTA session.
+  - A session that a conversation delegates to works in a worktree of its own →~ARCH-33. It needs no work folder of the conversation.
+  - A commit in a work folder is pushed to its branch on the remote as it is made, when SETTINGS `session-push` is on. ← work not landed must outlive the server
   - The setting sheet →~WEB-11 reads and changes the settings of the project's folder in every conversation. ← settings belong to the project
-  - A report is looked up in the workspace of its conversation first, then in the project's folder.
-  - The server removes a workspace, and its branch here and on the remote, once all of these hold →=ARCH-33: ← measured 261226: 132 workspaces took 21 G of one server in two days
+  - A report is looked up in the work folder of its conversation first, then in the project's folder.
+  - The server removes a work folder, and its branch here and on the remote, once all of these hold →=ARCH-33:
     - its work has landed and it holds no changed and no untracked file
-    - no turn or run works in it and it waits for no answer
-    - its conversation had no message for one hour ← a conversation between two turns keeps its folder
-  - The conversation itself stays →=WEB-25. Its next message makes a new workspace from the land branch.
-  - The server never removes a workspace that holds work not landed. ← only the owner knows whether that work is still wanted
-  - The room lists the workspaces that hold work not landed, each with its conversation, its size, its age and what has not landed: commits, changed files or both. The owner removes one there. Before it goes the room names what is lost and waits for the owner's yes.
-  - A project without a commit cannot have a second workspace. There a message into a further conversation is refused with that reason and returns to the input box →=WEB-35.
+    - no turn or run works in it
+  - It is checked at the end of every turn of its conversation, besides the times of ARCH-33, and goes without a time of waiting. ← the land branch holds everything the folder held
+  - The conversation itself stays →=WEB-25. Its next change of files makes a new work folder from the land branch.
+  - The server never removes a work folder that holds work not landed, whether or not its branch is on the remote. ← only the owner knows whether that work is still wanted, and work that goes on would be fetched again at once
+  - The room lists the work folders that hold work not landed, each with its conversation, its size, its age and what has not landed: commits, changed files or both. The owner removes one there. Before it goes the room names what is lost and waits for the owner's yes.
+  - A project without a commit has no work folder. Its one conversation changes files in the project's folder, and a message into a further conversation is refused with that reason and returns to the input box →=WEB-35.
 - WEB-42 [x] A room's Progress view: a dashboard of what waits for the owner's choice, what can start, what runs and what is finished.
 - WEB-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
   - The sheet lists a new conversation →=WEB-27, project settings →=WEB-44, the learned defaults →=WEB-56, the inbox →=WEB-45, a Yammy run →=WEB-28 and past conversations →=WEB-40, in this order.
@@ -909,7 +912,7 @@ gusta-first: [1, 2, 5]
 - live host name: owner(Live → host names → name inside the saved token's zone) → server(DNS record → certificate → route) → the product answers under it
 - restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(cut turns go on once in their sessions | cut again ⇒ shown as cut | rooms, notices and previews restored)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
-- new conversation: owner(plus after the tabs | header button of a room's Chat view without tabs) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session | in a room its workspace)
+- new conversation: owner(plus after the tabs | header button of a room's Chat view without tabs) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session) → first change of files in a room(its work folder →=WEB-41)
 - tabs: owner(changes the tab ⇒ others go on | closes it ⇒ among the past ones, work goes on) → server keeps the open tabs → every paired device
 - past conversations: owner(button at the end of the tab line) → sheet(newest first) → conversation(its tab opens with the press, read, no session) → message ⇒ continued from its native session or the saved history
 - external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
@@ -950,6 +953,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r86 261228 WEB-41✎ A workspace for every conversation but the first, made with its first message and removed one hour after its last → no folder for a conversation. A work folder is made when it starts to change files and removed at the end of the turn in which its work has landed. The first conversation changed files in the project's folder → it uses a work folder as the others.
 - r85 261228 WEB-6✎ A preview of a branch with a report commit after its landing stayed open → a difference in the reports and STATE alone counts as none for a preview.
 - r84 261228 WEB-40✎ A pressed past conversation is read without a tab and becomes one with a message → the press opens its tab at once. An external session's press opens none, as before.
 - r83 261228 WEB-27✎ WEB-43✎ A new conversation of a room with one press from each view, by a header button in the views without tabs → from the Chat view only.
