@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+// Its final check is that of a host, also when a unit session runs this file.
+import './helpers/hermetic-env.mjs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chmod, readFile, writeFile, stat, symlink } from 'node:fs/promises'
