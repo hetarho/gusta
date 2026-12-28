@@ -740,6 +740,7 @@ gusta-kind: sessions
 - 261228 decided T670 T665: T670·T665 선행 조건: 확인 결과 끝난 세션의 미반영 태스크는 살아 있는 세션 목록에 없다(others는 active 행뿐, src/vibe-coord.mjs:359-365). 두 태스크가 vibe status --json의 unlanded 각 행(src/vibe.mjs:751)의 commit을 그 행의 branch에서 가져와 검사하고, 읽지 못하면 blocked로 돌아가게 했다 (대안: 조정 문서 SESSIONS.md를 직접 읽는다). 이유: unlanded는 status가 이미 주는 필드이고 SESSIONS.md는 CLI만 다룬다.
 - 261228 parked ARCH-18: 호스트 미리보기 gusta web preview list·stop에 serve와 같은 계정 검사를 주는 부분은 주차했다. 확인: 관리되는 서비스 계정이 없으면 previewRoute가 모든 호출자를 통과시키고(src/hyper-cli.mjs:82의 !service) 이어서 프로젝트 폴더에서 Git이 돈다(src/hyper-preview-cli.mjs:184). root, 그리고 계정이 하나만 있거나 남의 계정·손상된 기록인 반쯤 만든 호스트도 통과한다. 같은 검사를 주면 오늘 허용되는 이 호출자들이 거절되어 허용 범위가 좁아진다(보안 정책). T676·T687은 부모 커밋의 답을 그대로 두고 테스트로 고정한다. 정할 것: list·stop을 호스트 없음 조건(root 아님, 두 계정 없음, 문제 없음)으로 좁힐지. 같은 이유로 developmentRun·serveRefusal·첫 실행이 조회 실패 세 경우(getent 실패, 기준 경로 stat 실패, 계정 없는 기록 폴더)에 거절할지도 열려 있다.
 - 261228 decided T696: CI에서 실패한 테스트를 어디서 고칠까: 테스트의 대역이 프로젝트 사용자의 HOME을 직접 정하게 한다(T696, 제품 코드 변경 없음). 대안: src/의 invoke가 HOME을 넘기게 바꾸기. 이유: 원인은 세션의 전달 변수가 아니라 테스트를 돌리는 계정의 홈 폴더였고, 실제 서버는 sudo -H가 홈을 정하므로 제품은 맞게 동작한다.
+- 261228 decided T696: 반영 커밋의 CI 통과 기준을 이 단위에서 어떻게 닫을까 → 호스트의 반영 뒤 확인(post-land, not-run)으로 넘긴다고 고쳐 쓰고 태스크를 닫는다 (alt: CI가 돌 때까지 열어 둔다). 이유: CI는 반영 뒤에만 돌아 이 세션에서 관찰할 수 없다. 통과로 적지 않았다
 
 ## log
 - 261228 gusta-create-task T696 (CI failure of the invoke test)
