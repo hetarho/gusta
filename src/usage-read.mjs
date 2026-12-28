@@ -4,19 +4,31 @@ import { fileURLToPath } from 'node:url'
 import { accountUsageReport, agentCatalog, asksUsage } from './agent-catalog.mjs'
 import { accountKey, activeLimits, limitsRuntime, markReadDay, readLimits, recordUsage, recordUsages, usageStatement } from './provider-limits.mjs'
 
-// The read of every account's usage and reset time (ARCH-16): once a day and when the owner asks for a refresh.
+// The read of every account's usage and reset time (ARCH-16): once a day, when the owner asks for a refresh, and of
+// the accounts with an older figure for a coordinator's briefing.
 
 // How a tool without a command that calls no model is read: one session on the account with the tool's cheapest
 // model and the shortest prompt, as `async (tool, label) => reportedUsage answer or null`, keyed by tool.
 export const SESSION_READS = {}
 
-// One row per account of every installed tool: { tool, label, state, usage, usageAt?, usageResetAt, usageReason? }.
+// What a record says of one account: usageStatement, and as `groups` ({ id, families, usage, usageAt, usageResetAt? })
+// the windows of single groups of models that still count.
+function accountStatement(state, tool, account, now) {
+  const key = accountKey(tool, account), seen = state?.usage?.[key]
+  const groups = (seen?.groups ?? []).map(({ id, families, ...figure }) => ({ id, families,
+    ...usageStatement({ usage: { [key]: { ...figure, at: seen.at } } }, tool, { account, now }) })).filter((group) => group.usage !== null)
+  return { ...usageStatement(state, tool, { account, now }), ...(groups.length ? { groups } : {}) }
+}
+
+// One row per account of every installed tool: { tool, label, state, usage, usageAt?, usageResetAt, usageReason?, groups? }.
 // state: `read` (the tool answered), `failed` (it did not, the earlier figure is kept), `none` (the tool reports no
-// figure), `signed-out` (not asked), `at-limit` or `excluded` (the one session that could read it must not run).
+// figure), `signed-out` (not asked), `fresh` (its figure is no older than maxAgeMs, not asked), `at-limit` or
+// `excluded` (the one session that could read it must not run).
 // catalog: what agentCatalog answers. limits: the limits record it was built from. policy: the `agents` interpretation.
+// maxAgeMs: absent = every account is asked, whatever the age of its figure.
 // deps: report(tool, label) asks the tool's own command, record(seen) keeps one figure, now() is the clock,
 // asks(tool) tells whether the tool has such a command and sessions replaces SESSION_READS.
-export async function readAllUsage({ catalog, limits = null, policy = null, deps = {} }) {
+export async function readAllUsage({ catalog, limits = null, policy = null, maxAgeMs = null, deps = {} }) {
   const { report, record = async () => null, now = Date.now, asks = asksUsage, sessions = SESSION_READS } = deps
   const at = now(), stamp = new Date(at).toISOString()
   const held = new Set(activeLimits(limits ?? { entries: [] }, at).filter((entry) => !entry.family).map((entry) => accountKey(entry.tool, entry.account)))
@@ -24,6 +36,8 @@ export async function readAllUsage({ catalog, limits = null, policy = null, deps
   const accounts = (catalog?.tools ?? []).filter((tool) => tool.installed).flatMap(({ tool, accounts: rows = [] }) => rows.map((row) => ({ tool, label: row.label, loggedIn: row.loggedIn })))
   const asked = await Promise.all(accounts.map(async ({ tool, label, loggedIn }) => {
     if (loggedIn === false) return { state: 'signed-out' }
+    const { usageAt } = usageStatement(limits, tool, { account: label, now: at })
+    if (maxAgeMs !== null && usageAt && at - Date.parse(usageAt) <= maxAgeMs) return { state: 'fresh' }
     const key = accountKey(tool, label), session = Object.hasOwn(sessions, tool) ? sessions[tool] : null
     let read
     if (asks(tool)) read = () => report(tool, label)
@@ -38,17 +52,17 @@ export async function readAllUsage({ catalog, limits = null, policy = null, deps
   for (const [index, { seen }] of asked.entries()) if (seen) await Promise.resolve(record({ tool: accounts[index].tool, account: accounts[index].label, ...seen })).catch(() => null)
   return accounts.map(({ tool, label }, index) => {
     const { state, seen } = asked[index]
-    return { tool, label, state, usageResetAt: null, ...usageStatement(seen ? { usage: { [accountKey(tool, label)]: seen } } : limits, tool, { account: label, now: at }) }
+    return { tool, label, state, usageResetAt: null, ...accountStatement(seen ? { usage: { [accountKey(tool, label)]: seen } } : limits, tool, label, at) }
   })
 }
 
 // `gusta accounts refresh`: the read of this checkout's clone, recorded in its limits record. Outside Git the
-// figures are shown and not kept.
-export async function refreshUsage({ cwd = process.cwd(), env = process.env } = {}, deps = {}) {
+// figures are shown and not kept. maxAgeMs: only accounts without a figure of that age or younger are asked.
+export async function refreshUsage({ cwd = process.cwd(), env = process.env, maxAgeMs = null } = {}, deps = {}) {
   const runtime = await (deps.runtime ?? limitsRuntime)(cwd)
   const limits = runtime ? await readLimits(runtime) : null
   const catalog = await (deps.catalog ?? (() => agentCatalog({ targetRoot: cwd, env }, { limits: () => limits })))()
-  return readAllUsage({ catalog, limits, policy: catalog.policy, deps: {
+  return readAllUsage({ catalog, limits, policy: catalog.policy, maxAgeMs, deps: {
     report: (tool, label) => accountUsageReport(tool, label, { env, cwd }),
     record: (seen) => runtime ? recordUsage(runtime, seen) : null, ...deps.read } })
 }
@@ -71,7 +85,7 @@ export function localDay(now = Date.now()) {
 
 // Whether the hyper orchestrator's server reads for this session: a session it started, or a machine where its
 // server has run. The server starts the daily read there.
-async function hyperServes({ env }) {
+export async function hyperServes({ env }) {
   if (env.GUSTA_HYPER) return true
   const { serverFile } = await import('./hyper-contract.mjs')
   return access(serverFile(env)).then(() => true, () => false)

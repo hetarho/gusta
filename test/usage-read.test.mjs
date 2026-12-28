@@ -57,6 +57,25 @@ test('a refresh asks each Antigravity account under its own profile and stores p
   assert.doesNotMatch(text, /example\.test|plan|acct-1/)
 })
 
+test('with an age limit only an account without a current figure of that age is asked, and each row carries its groups of models', async () => {
+  const maxAgeMs = 600_000, seen = (age, extra = {}) => ({ percent: 12, resetAt: RESET, at: new Date(NOW - age).toISOString(), ...extra })
+  const catalog = { tools: [tool('claude', [account('default'), account('edge'), account('old'), account('past'), account('new')]), tool('agy', [account('default')])] }
+  const group = { id: '3p', families: ['opus'], percent: 70, resetAt: RESET, windows: [] }
+  const limits = { schemaVersion: 1, entries: [], usage: { 'claude/default': seen(60_000), 'claude/edge': seen(maxAgeMs), 'claude/old': seen(maxAgeMs + 1),
+    'claude/past': seen(60_000, { resetAt: new Date(NOW - 1000).toISOString() }), 'agy/default': seen(60_000, { groups: [group, { ...group, resetAt: AT }] }) } }
+  const read = async (extra) => {
+    const asked = [], rows = await readAllUsage({ catalog, limits, ...extra, deps: { now: () => NOW, asks: () => true, report: async (name, label) => { asked.push(`${name}/${label}`); return null } } })
+    return { asked: asked.sort(), rows }
+  }
+  const { asked, rows } = await read({ maxAgeMs })
+  assert.deepEqual(asked, ['claude/new', 'claude/old', 'claude/past'])
+  assert.deepEqual(rows.map(row => [row.label, row.state, row.usage]), [['default', 'fresh', 12], ['edge', 'fresh', 12], ['old', 'failed', 12], ['past', 'failed', null], ['new', 'failed', null], ['default', 'fresh', 12]])
+  // A group past its reset no longer counts. An account without groups has no such field.
+  assert.deepEqual(rows.at(-1).groups, [{ id: '3p', families: ['opus'], usage: 70, usageAt: seen(60_000).at, usageResetAt: RESET }])
+  assert.equal('groups' in rows[0], false)
+  assert.equal((await read({})).asked.length, 6)
+})
+
 test('the session read is empty, and where a tool has one it never runs for an account at a limit or excluded by agents', async () => {
   assert.deepEqual(SESSION_READS, {})
   const catalog = { tools: [tool('agy', [account('default'), account('spent'), account('kept'), account('out', false)])] }
