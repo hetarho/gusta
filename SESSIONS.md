@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| extmark | srv2304254 | autopilot | 2026-12-28T21:52Z | 2026-12-28T22:08Z | T725 | gusta-session-start-extmark-84fd0eef | 98bb1200d71e | dbd474e556d2a0f8a2620f36 |
+| extmark | srv2304254 | autopilot | 2026-12-28T21:52Z | 2026-12-28T22:12Z | - | gusta-session-start-extmark-84fd0eef | b37a015e77eb | dbd474e556d2a0f8a2620f36 |
 | shclose | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:06Z | - | gusta-session-start-shclose-0b841446 | 77b5fe3ba91a | 7e1bba74403acb01d4089ccb |
 | pasttab | srv2304254 | autopilot | 2026-12-28T22:07Z | 2026-12-28T22:10Z | T732 | gusta-session-start-pasttab-84f8cd9b | a2d7ad9a881c | 834fdede29e2213d5250006b |
 
@@ -800,8 +800,10 @@ gusta-kind: sessions
 | T726 | shswipe | gusta-session-start-shswipe-93890ee4 | 458b9b909892 | 2026-12-28T22:07Z |
 | T724 | extmark | gusta-session-start-extmark-84fd0eef | eb0dfc03d0b4 | 2026-12-28T22:07Z |
 | T727 | chatplus | gusta-session-start-chatplus-842fb4f8 | 9ce99154ef5c | 2026-12-28T22:10Z |
+| T725 | extmark | gusta-session-start-extmark-84fd0eef | b37a015e77eb | 2026-12-28T22:12Z |
 
 ## log
+- 261228 T725 done
 - 261228 gusta-create-task ARCH r73 WEB r83: T728 T729 T730 T731
 - 261228 T732 stands on WEB r84 (r83 went to T727)
 - 261228 T727 done
@@ -821,4 +823,3 @@ gusta-kind: sessions
 - 261228 web client: confirmed suggest HYPER-57 T668
 - 261228 web client: confirmed decided T723
 - 261228 web client: confirmed decided T670 ARCH-44
-- 261228 gusta-update-ssot WEB start
