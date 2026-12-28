@@ -55,6 +55,9 @@ gusta-kind: releases
 - T686 A test lists the core modules that import a module of the screen, the host or the publishing, and none joins
 - T687 The host's preview command serves a branch through the core module, and `list` and `stop` keep their own path
 - T695 The removal stops a served branch past its limit and removes only what its own mark and record name
+- T667 사용하는 방법과 화면은 그대로입니다. 웹 화면의 소스 폴더 이름이 `web/`으로 바뀌어, 소스에서 직접 빌드할 때는 이제 `npm run build:web`을 실행합니다.
+- T668 로비가 서버 명령을 `gusta web`으로 실행합니다. 내부 스킬 `gusta-hyper`의 이름이 `gusta-lobby`로 바뀌어, 프로젝트의 GUSTA를 업데이트하면 스킬 폴더도 새 이름으로 바뀝니다.
+- T723 브랜치 미리보기나 쇼케이스를 띄우거나 제품을 게시할 때, 시작하는 사이 다른 프로그램이 같은 포트를 가져가 실패하는 일이 거의 없어집니다.
 
 ## 0.30.1 | 261228
 - T696 사용자에게 보이는 동작은 그대로이고, 프로젝트 사용자 설정 전달 테스트가 실행 계정의 홈 폴더와 상관없이 같은 결과를 냅니다.
