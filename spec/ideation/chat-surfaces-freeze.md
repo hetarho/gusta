@@ -11,7 +11,7 @@ GUSTA is used in an agent, on a VPS and in two chats of its own: the editor exte
 - [?] Freezing the VS Code chat and the terminal chat: no new feature, fixes only
 
 ## shape
-- It was put off when the places were decided: the pages changed their order, and nothing was decided about the two chats themselves
+- The guide pages changed the order of the places. Nothing is decided about the two chats themselves
 
 ## views
 - -

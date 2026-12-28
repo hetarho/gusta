@@ -413,7 +413,7 @@ gusta-first: [1, 3, 5]
     - The asking step ends as a rights request's does →~HYPER-18: the session ends its turn, and the end of the publishing is told in its conversation.
   - dev starts, stops and routes no product. ← two servers must not hold one product →~ARCH-19
 - ARCH-33 [o] What GUSTA creates for a piece of work is removed once that work has landed, and nothing else is.
-  - It covers the worktrees GUSTA made and the branches it made for them: sessions, conversations →=HYPER-41, previews →=HYPER-6, integration candidates, comparison variants and Yammy candidates. A removed worktree takes its branch with it, here and on the remote.
+  - It covers the worktrees GUSTA made and the branches it made for them: sessions, conversations →=HYPER-41, previews →=HYPER-6, integration candidates, comparison variants and Yammy candidates. A removed worktree takes its branch with it, here and on the remote. It also covers the worktree of a branch served as a showcase →=ARCH-43, whose branch is the user's and stays.
   - Work has landed when the land branch holds every commit of its branch, or holds the same changes after a landing that rewrote them (squash, rebase). A branch that holds nothing beyond the land branch has landed.
   - An integration candidate has also landed when the integration branch holds its commits →~ARCH-30. ← a failed closing leaves its repairs there, and the candidate adds nothing
   - Never removed:
@@ -581,7 +581,7 @@ gusta-first: [1, 3, 5]
     - The warning is shown by `gusta config`, by `vibe settings` and by the doctor of the host. It never stops a reading.
     - One command keeps the old key in what it prints: the one the doctor gives for the server's first copy. ← that copy can be of an older version, and every version takes the old key
     - The settings handed to a project session →=ARCH-18 leave out the host's keys under both names. ← a rename must not widen what a project session reads
-  - A renamed environment variable is kept under both names for as long:
+  - A renamed environment variable is kept under both names while a return to a version that reads the old name is supported →=HYPER-59:
     - A read takes the new name first and then the old one.
     - Whatever sets a variable sets both names with the same value. Nothing else gets one: no unit file, no project session and no unit that stays gets a variable it did not get under the old name.
     - What strips a variable strips both names. What looks for a variable in the environment of a running process accepts either name.
@@ -610,7 +610,7 @@ gusta-first: [1, 3, 5]
     - The removal →=ARCH-33 finds a served branch by its own mark and record, never by a branch name. It stops one that is past its time limit, whatever `prune-branches` says, and removes the worktree and the record of one that no longer runs.
     - Stopping a process and removing files are separate steps. A worktree with a changed or untracked file stays, and with `prune-branches: false` every worktree stays.
     - The served branch is the user's. It is never deleted or moved, here or on the remote.
-  - It is checked in two places:
+  - This decision is checked in two places:
     - A test lists the core modules that import a module of the screen, the host or the publishing. No module joins the list.
     - A task that gives a screen a feature names the command or the skill step that gives it without the screen, or the row of the table above that it falls under.
 - ARCH-44 [o] A renamed SSOT domain keeps its decision numbers, and history is not rewritten.
