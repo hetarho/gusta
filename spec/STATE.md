@@ -63,6 +63,7 @@ gusta-registered: true
 | T737 | A work folder is removed at the end of the turn in which its work has landed | WEB ARCH | T736 T739 | todo |
 | T738 | The guide and the room say work folder, made when a conversation changes files | WEB | T736 T737 | todo |
 | T739 | A core command makes and names the work folder of a named piece of work | WEB ARCH | - | todo |
+| T740 | Repair a check that failed before T734 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
