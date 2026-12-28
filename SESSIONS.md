@@ -690,6 +690,7 @@ gusta-kind: sessions
 - 261228 decided ARCH-43 T676 T674 T672 T673: 스킬만 쓰는 사람의 빈틈을 메우는 명령 → 브랜치 하나 띄우기는 `vibe showcase serve --branch <name> --command '<serve command>'`·`list`·`stop`(공개 주소는 `gusta web preview`에 남는다), 기획 마감의 제거는 gusta-sketch 8절이 `vibe prune`을 부른다, `vibe status`의 열린 기획에는 `stage` 필드 하나를 더하고 진입 스킬은 이름과 다음 단계만 알리고 기획 스킬을 스스로 시작하지 않는다 (alt: `vibe ab serve --branch` | `gusta choices serve --branch` | `vibe sketch save`가 제거 실행 | 진입 스킬이 바로 기획 이어가기)
 - 261228 decided T667 T670: 폴더·명령 이름을 적은 기존 결정 문장을 언제 고치나 → 지금 고친 것은 정책이 바뀐 결정뿐(SITE-1·3·4·7·8, HYPER-1·8, ARCH-33과 새 결정). ARCH-2·ARCH-5·ARCH-17의 `hyper/`와 `npm --prefix hyper` 명령은 폴더를 옮기는 T667이 같은 커밋에서, 나머지 표기(ARCH-18·22·32 등)는 T670이 rev 없이 표기만 따라 고친다 — ARCH-5의 명령을 지금 바꾸면 폴더가 옮겨질 때까지 실행되지 않는다 (alt: 모든 표기를 지금 고침 | ARCH-5만 따로 개정)
 - 261228 decided T665 T670 T677: touches 상한 5를 넘는 태스크 → T665(파일 이름 한 번에, 요청이 정한 방식)·T670(살아 있는 문서 전체)·T677(이동 트랜잭션 하나)은 쪼개지 않고 기계적 규칙·예외 목록·결정적 검사를 태스크에 적었다. 식별자·폴더·스킬·문서는 T666·T667·T668·T658로 나눴다 (alt: 접두어별 세 태스크 — 중간 커밋에서 서로의 import가 깨진다)
+- 261228 parked T677 T678 T679: Release 2(설치된 호스트의 unit·폴더·sudoers 이동, 복귀, 옛 이름 제거)는 Release 1(T655–T670)이 배포되어 호스트들이 그 버전을 유지하기로 한 뒤에 시작한다. 같은 실행에서 시작하지 않는다. 필요한 것: owner의 배포(`gusta vibe deploy`)와 호스트 업그레이드 확인, 그리고 실제 호스트에서 이동을 한 번 관찰할 사람
 
 ## unlanded
 | id | tag | branch | commit | at |
