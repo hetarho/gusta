@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "tag": "brandweb",
+  "branch": "gusta-session-start-brandweb-8fe4f1ff",
+  "host": "srv2304254",
+  "report": "spec/reports/261228-brandweb.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T662",
+    "T669"
+  ],
+  "requiredVerificationTiers": true
+}
