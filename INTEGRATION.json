@@ -1826,10 +1826,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-brandc-bed26a9a",
-      "head": "18545ae48b9a5fa82ad330fc8c805d8585914d13",
+      "head": "6ef183465a761b32e66fc425dfc7e19a7b33d2e0",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-28T17:07:48.619Z",
+      "at": "2026-12-28T17:07:53.770Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
@@ -1853,7 +1853,7 @@
       "pid": 2304661
     },
     "phase": "failed",
-    "signal": "2026-12-28T17:07:48.619Z",
+    "signal": "2026-12-28T17:07:53.770Z",
     "cohort": [
       {
         "id": "79c3cf1e3615489dbe6fd869",
