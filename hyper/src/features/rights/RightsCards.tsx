@@ -13,7 +13,7 @@ const outcomes = { allowed: 'rightsAllowed', refused: 'rightsRefused', done: 'ri
 /** A request that still needs the owner or the administrator. */
 const unfinished = ({ state }: RightsRequest) => state === 'waiting' || state === 'allowed';
 
-// The room hears an end as `Rights request <id> (<kind>): <state>` (src/hyper-request-cli.mjs). Only the id is read.
+// The room hears an end as `Rights request <id> (<kind>): <state>` (src/host-request-cli.mjs). Only the id is read.
 const END = /^Rights request (\S+) \(/;
 
 const rightsEnd = ({ who, text }: Message) => who === 'user' ? END.exec(text)?.[1] : undefined;

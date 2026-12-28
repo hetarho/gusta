@@ -247,7 +247,7 @@ async function applyIdentity(command, args) {
 // `vibe showcase` (ARCH-43). Git runs what a project's configuration names, so the answer comes before any Git too.
 async function projectCodeCheck([command, step]) {
   if (command !== 'vibe' || step !== 'showcase') return undefined
-  const refusal = await (await import('../src/hyper-users.mjs')).projectCodeRefusal()
+  const refusal = await (await import('../src/host-users.mjs')).projectCodeRefusal()
   if (!refusal) return { refused: null }
   const { readUiLanguage, translator } = await import('../src/ui-language.mjs')
   return { refused: translator(await readUiLanguage())(refusal.en, refusal.ko) }
@@ -259,7 +259,7 @@ async function main(check) {
   if (!check?.refused) await applyIdentity(command, rawArgs)
   if (['new', 'setup', 'projects', 'outline'].includes(command)) return (await import('../src/project-cli.mjs')).projectCLI(command, rawArgs)
   // The last word is an alias: the units and sessions of an installed host call it (HYPER-57, HYPER-59).
-  if (['web', 'vps', 'hyper'].includes(command)) return (await import('../src/hyper-cli.mjs')).hyperCLI(rawArgs, { word: command })
+  if (['web', 'vps', 'hyper'].includes(command)) return (await import('../src/web-cli.mjs')).hyperCLI(rawArgs, { word: command })
   if (command === 'language') return (await import('../src/choice-cli.mjs')).languageCLI(rawArgs)
   if (command === 'taste') return (await import('../src/taste-cli.mjs')).tasteCLI(rawArgs)
   if (command === 'choices') return (await import('../src/choice-cli.mjs')).choiceCLI(rawArgs)
@@ -278,7 +278,7 @@ async function main(check) {
   // `gusta accounts` is the short form of `gusta agents accounts`.
   if (command === 'accounts' || (command === 'agents' && rawArgs[0] === 'accounts')) {
     const args = command === 'accounts' ? rawArgs : rawArgs.slice(1)
-    return (await import('../src/hyper-cli.mjs')).runModule(command === 'accounts' ? 'gusta accounts' : 'gusta agents accounts', { module: './accounts-cli.mjs', run: 'accountsCLI' }, [args])
+    return (await import('../src/web-cli.mjs')).runModule(command === 'accounts' ? 'gusta accounts' : 'gusta agents accounts', { module: './accounts-cli.mjs', run: 'accountsCLI' }, [args])
   }
   if (command === 'toolkit') return (await import('../src/toolkit-cli.mjs')).runToolkitCLI(rawArgs)
   const { readUiLanguage, translator } = await import('../src/ui-language.mjs')

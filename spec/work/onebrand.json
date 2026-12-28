@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T15:28:50.004Z",
-  "sourceCommit": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb",
+  "snapshotAt": "2026-12-28T15:52:33.940Z",
+  "sourceCommit": "34556ab044abb80e045729b4844828c27d77bffb",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,34 +113,14 @@
   },
   "summary": {
     "total": 19,
-    "completed": 15,
-    "remaining": 4,
+    "completed": 16,
+    "remaining": 3,
     "running": 0,
     "review": 0,
     "blocked": 0,
-    "unassigned": 4
+    "unassigned": 3
   },
   "tasks": [
-    {
-      "id": "T665",
-      "title": "The `src/hyper-*` files and their tests take the prefixes `web-`, `host-` and `publish-`, with the five files and three reads that another version still needs",
-      "dep": [
-        "T653",
-        "T655",
-        "T656",
-        "T657",
-        "T661",
-        "T662",
-        "T663",
-        "T664",
-        "T671",
-        "T673",
-        "T675",
-        "T676",
-        "T687"
-      ],
-      "status": "todo"
-    },
     {
       "id": "T666",
       "title": "Identifiers and comments in the renamed modules lose the word hyper, and a test keeps it out",
@@ -1559,6 +1539,8 @@
       "submittedBase": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb",
       "submissionId": "f53ddcea-48e8-4384-82be-62e6b7ec80f1",
       "submittedAt": "2026-12-28T15:27:57.283Z",
+      "integratedCommit": "34556ab044abb80e045729b4844828c27d77bffb",
+      "integratedAt": "2026-12-28T15:28:51.158Z",
       "risk": null,
       "dispatch": {
         "id": "34369645-aa4a-44ec-a9ee-d95a533854b6",
@@ -1611,6 +1593,82 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T15:27:56.815Z",
           "finishedAt": "2026-12-28T15:27:57.065Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T15:28:50.543Z",
+          "finishedAt": "2026-12-28T15:28:50.801Z"
+        }
+      ]
+    },
+    {
+      "id": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "group": "onebrand",
+      "taskId": "T665",
+      "tasks": [
+        "T665"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-28T15:28:53.068Z",
+      "startCommit": "34556ab044abb80e045729b4844828c27d77bffb",
+      "verifiedCommit": "bf17b6a1722503a5159596b80913c37e87446a0b",
+      "submittedBase": "34556ab044abb80e045729b4844828c27d77bffb",
+      "submissionId": "a2e78f53-0e5a-490a-a166-a7575b4989a6",
+      "submittedAt": "2026-12-28T15:51:01.525Z",
+      "risk": null,
+      "dispatch": {
+        "id": "8f98e0a3-5315-4b2e-bf88-93039c441dab",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-28T15:51:02.612Z",
+        "finishedAt": "2026-12-28T15:52:32.965Z",
+        "error": null,
+        "summary": "T665 at bf17b6a1 meets its acceptance and HYPER-59/ARCH-42; no finding.\n\n- Rename: with the rename map applied to the base files, the only code left that differs is `deliversWaiting`, `announceAccounts` and `hyperServes`. The other differences are workflow and CLAUDE.md text, the lock hashes and four test adjustments.\n- Leftovers: `git ls-files` prints exactly the five kept files. The old-name search prints only the three reads and the bridge test. Every production specifier, `invoke` name and SERVICES/COMMAND_GROUPS entry resolves, and every moved `src` module loads.\n- Bridges: the kept files export everything the moved modules do. `hyper-contract` gives the old variable names, and `hyper-waiting` declares `heldFrames` at a line start. The remaining late imports I traced (strengths renewal, preview CLI, tools CLI, accounts) run in short commands, so they need no bridge.\n- Out of touches: the `release.yml` edit is needed, because that workflow runs the renamed release-script test.\n\nI ran 11 affected test files with isolated state (201 tests, all pass), plus lint and `gusta check`. I did not rerun the client check (`npm --prefix hyper run check`), the worker's full 94-file run, or the live two-version trial against 0.30.1; those rest on the worker's record. `test/web-e2e.test.mjs`, the full suite, packaging and a real two-user upgrade or return were not run. The first three belong to CI and the final gate; the real upgrade or return is still unobserved."
+      },
+      "review": {
+        "id": "9c3ef97b-589c-40df-8dd6-7d15a55b672d",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T665 at bf17b6a1 meets its acceptance and HYPER-59/ARCH-42; no finding.\n\n- Rename: with the rename map applied to the base files, the only code left that differs is `deliversWaiting`, `announceAccounts` and `hyperServes`. The other differences are workflow and CLAUDE.md text, the lock hashes and four test adjustments.\n- Leftovers: `git ls-files` prints exactly the five kept files. The old-name search prints only the three reads and the bridge test. Every production specifier, `invoke` name and SERVICES/COMMAND_GROUPS entry resolves, and every moved `src` module loads.\n- Bridges: the kept files export everything the moved modules do. `hyper-contract` gives the old variable names, and `hyper-waiting` declares `heldFrames` at a line start. The remaining late imports I traced (strengths renewal, preview CLI, tools CLI, accounts) run in short commands, so they need no bridge.\n- Out of touches: the `release.yml` edit is needed, because that workflow runs the renamed release-script test.\n\nI ran 11 affected test files with isolated state (201 tests, all pass), plus lint and `gusta check`. I did not rerun the client check (`npm --prefix hyper run check`), the worker's full 94-file run, or the live two-version trial against 0.30.1; those rest on the worker's record. `test/web-e2e.test.mjs`, the full suite, packaging and a real two-user upgrade or return were not run. The first three belong to CI and the final gate; the real upgrade or return is still unobserved.",
+        "findings": [],
+        "commit": "bf17b6a1722503a5159596b80913c37e87446a0b",
+        "baseCommit": "34556ab044abb80e045729b4844828c27d77bffb",
+        "submissionId": "a2e78f53-0e5a-490a-a166-a7575b4989a6",
+        "createdAt": "2026-12-28T15:51:02.009Z",
+        "finishedAt": "2026-12-28T15:52:32.950Z"
+      },
+      "steps": [
+        {
+          "taskId": "T665",
+          "commit": "bf17b6a1722503a5159596b80913c37e87446a0b",
+          "at": "2026-12-28T15:51:01.512Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T15:51:01.082Z",
+              "finishedAt": "2026-12-28T15:51:01.334Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T15:51:01.082Z",
+          "finishedAt": "2026-12-28T15:51:01.334Z"
         }
       ]
     }
@@ -10691,6 +10749,357 @@
       "group": "onebrand",
       "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
       "taskId": "T687",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 389,
+      "at": "2026-12-28T15:28:50.952Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T15:28:50.543Z",
+            "finishedAt": "2026-12-28T15:28:50.801Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 390,
+      "at": "2026-12-28T15:28:51.158Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "34556ab044abb80e045729b4844828c27d77bffb",
+        "integratedAt": "2026-12-28T15:28:51.158Z"
+      }
+    },
+    {
+      "sequence": 391,
+      "at": "2026-12-28T15:28:53.068Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+        "group": "onebrand",
+        "taskId": "T665",
+        "tasks": [
+          "T665"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T15:28:53.068Z",
+        "startCommit": "34556ab044abb80e045729b4844828c27d77bffb"
+      }
+    },
+    {
+      "sequence": 392,
+      "at": "2026-12-28T15:28:53.606Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 393,
+      "at": "2026-12-28T15:28:53.922Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1f7e4744-1c14-43c9-ab46-9350af1c7120",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T15:28:53.922Z"
+        }
+      }
+    },
+    {
+      "sequence": 394,
+      "at": "2026-12-28T15:28:53.951Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1f7e4744-1c14-43c9-ab46-9350af1c7120",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T15:28:53.922Z"
+        }
+      }
+    },
+    {
+      "sequence": 395,
+      "at": "2026-12-28T15:51:00.515Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 396,
+      "at": "2026-12-28T15:51:00.876Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 397,
+      "at": "2026-12-28T15:51:00.924Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 398,
+      "at": "2026-12-28T15:51:01.525Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "bf17b6a1722503a5159596b80913c37e87446a0b",
+        "submittedBase": "34556ab044abb80e045729b4844828c27d77bffb",
+        "submissionId": "a2e78f53-0e5a-490a-a166-a7575b4989a6",
+        "submittedAt": "2026-12-28T15:51:01.525Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T665",
+            "commit": "bf17b6a1722503a5159596b80913c37e87446a0b",
+            "at": "2026-12-28T15:51:01.512Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T15:51:01.082Z",
+                "finishedAt": "2026-12-28T15:51:01.334Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T15:51:01.082Z",
+            "finishedAt": "2026-12-28T15:51:01.334Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 399,
+      "at": "2026-12-28T15:51:01.544Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "1f7e4744-1c14-43c9-ab46-9350af1c7120",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T15:28:53.922Z",
+          "finishedAt": "2026-12-28T15:51:01.544Z",
+          "error": null,
+          "summary": "T665 is done; the edits are uncommitted in the worktree for the host runner.\n\n**What changed**\n- The 69 `src/hyper-*` files, their 67 tests, the test helper and the release-script test moved with `git mv` to the `web-`, `host-` and `publish-` names of the table. Every specifier and every mention of a moved file follows.\n- Replaying the name map on the start commit gives the same tree, except for ten hand-edited files, the task file and the six new files.\n- Five files stay under their old names for an older version: `src/hyper-upgrade.mjs`, `src/hyper-waiting.mjs`, `src/hyper-contract.mjs`, `src/hyper-project-channel.mjs` and `src/hyper-cli.mjs`.\n- `deliversWaiting`, the three late imports of `announceAccounts` and the import of `hyperServes` try the new name, then the old one.\n- The new `test/host-bridges.test.mjs` covers both directions.\n\n**Reaches across versions**\n- The five files and three reads answer every reach the search found, so the task is not parked. The result lists each with file and line.\n- `src/tui.mjs:196` is recorded as a limit, not a reach: a terminal UI that updated its own package and was not restarted already fails there at the start commit.\n\n**Checks that ran**\n- `vibe check --tier task`, in two parallel parts on one tree: 1,662 tests in 94 files pass. The ARCH task lint passes.\n- `npm --prefix hyper run check` passes: types, 1,184 tests and the build.\n- `node ./bin/gusta.mjs install` and `check` ran, and the skill copies are in sync.\n- Released package 0.30.1 and this tree were each swapped under a running loop host and work run of the other. The accounts notice arrived and the server was found both ways, and neither worked without the bridges.\n\n**Not run**\n- `test/web-e2e.test.mjs` was only renamed (CI only).\n- The full suite and packaging are left to the final gate.\n- No real upgrade or return with two users was tried.\n\n**For the reviewer**\n- `.github/workflows/release.yml:160` is outside the declared touches. It names the renamed release-script test, so the release would fail without the edit.\n- `test/hyper-strengths.test.mjs` was in no list of the plan and became `test/web-strengths.test.mjs`.\n- The next push to the release branch will run `preview-proxy.yml` once, because its path filter sees the renamed pin file. The pin is unchanged, so nothing should be uploaded."
+        }
+      }
+    },
+    {
+      "sequence": 400,
+      "at": "2026-12-28T15:51:02.009Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "9c3ef97b-589c-40df-8dd6-7d15a55b672d",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "bf17b6a1722503a5159596b80913c37e87446a0b",
+          "baseCommit": "34556ab044abb80e045729b4844828c27d77bffb",
+          "submissionId": "a2e78f53-0e5a-490a-a166-a7575b4989a6",
+          "createdAt": "2026-12-28T15:51:02.009Z"
+        }
+      }
+    },
+    {
+      "sequence": 401,
+      "at": "2026-12-28T15:51:02.612Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "8f98e0a3-5315-4b2e-bf88-93039c441dab",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T15:51:02.612Z"
+        }
+      }
+    },
+    {
+      "sequence": 402,
+      "at": "2026-12-28T15:51:02.633Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "8f98e0a3-5315-4b2e-bf88-93039c441dab",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T15:51:02.612Z"
+        }
+      }
+    },
+    {
+      "sequence": 403,
+      "at": "2026-12-28T15:52:32.950Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "9c3ef97b-589c-40df-8dd6-7d15a55b672d",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T665 at bf17b6a1 meets its acceptance and HYPER-59/ARCH-42; no finding.\n\n- Rename: with the rename map applied to the base files, the only code left that differs is `deliversWaiting`, `announceAccounts` and `hyperServes`. The other differences are workflow and CLAUDE.md text, the lock hashes and four test adjustments.\n- Leftovers: `git ls-files` prints exactly the five kept files. The old-name search prints only the three reads and the bridge test. Every production specifier, `invoke` name and SERVICES/COMMAND_GROUPS entry resolves, and every moved `src` module loads.\n- Bridges: the kept files export everything the moved modules do. `hyper-contract` gives the old variable names, and `hyper-waiting` declares `heldFrames` at a line start. The remaining late imports I traced (strengths renewal, preview CLI, tools CLI, accounts) run in short commands, so they need no bridge.\n- Out of touches: the `release.yml` edit is needed, because that workflow runs the renamed release-script test.\n\nI ran 11 affected test files with isolated state (201 tests, all pass), plus lint and `gusta check`. I did not rerun the client check (`npm --prefix hyper run check`), the worker's full 94-file run, or the live two-version trial against 0.30.1; those rest on the worker's record. `test/web-e2e.test.mjs`, the full suite, packaging and a real two-user upgrade or return were not run. The first three belong to CI and the final gate; the real upgrade or return is still unobserved.",
+          "findings": [],
+          "commit": "bf17b6a1722503a5159596b80913c37e87446a0b",
+          "baseCommit": "34556ab044abb80e045729b4844828c27d77bffb",
+          "submissionId": "a2e78f53-0e5a-490a-a166-a7575b4989a6",
+          "createdAt": "2026-12-28T15:51:02.009Z",
+          "finishedAt": "2026-12-28T15:52:32.950Z"
+        }
+      }
+    },
+    {
+      "sequence": 404,
+      "at": "2026-12-28T15:52:32.965Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "8f98e0a3-5315-4b2e-bf88-93039c441dab",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T15:51:02.612Z",
+          "finishedAt": "2026-12-28T15:52:32.965Z",
+          "error": null,
+          "summary": "T665 at bf17b6a1 meets its acceptance and HYPER-59/ARCH-42; no finding.\n\n- Rename: with the rename map applied to the base files, the only code left that differs is `deliversWaiting`, `announceAccounts` and `hyperServes`. The other differences are workflow and CLAUDE.md text, the lock hashes and four test adjustments.\n- Leftovers: `git ls-files` prints exactly the five kept files. The old-name search prints only the three reads and the bridge test. Every production specifier, `invoke` name and SERVICES/COMMAND_GROUPS entry resolves, and every moved `src` module loads.\n- Bridges: the kept files export everything the moved modules do. `hyper-contract` gives the old variable names, and `hyper-waiting` declares `heldFrames` at a line start. The remaining late imports I traced (strengths renewal, preview CLI, tools CLI, accounts) run in short commands, so they need no bridge.\n- Out of touches: the `release.yml` edit is needed, because that workflow runs the renamed release-script test.\n\nI ran 11 affected test files with isolated state (201 tests, all pass), plus lint and `gusta check`. I did not rerun the client check (`npm --prefix hyper run check`), the worker's full 94-file run, or the live two-version trial against 0.30.1; those rest on the worker's record. `test/web-e2e.test.mjs`, the full suite, packaging and a real two-user upgrade or return were not run. The first three belong to CI and the final gate; the real upgrade or return is still unobserved."
+        }
+      }
+    },
+    {
+      "sequence": 405,
+      "at": "2026-12-28T15:52:33.066Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

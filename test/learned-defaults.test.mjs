@@ -149,7 +149,7 @@ test('a machine file that cannot be written says who writes it', { skip: process
   assert.equal((await defaultList(s.deps)).candidates.length, 1)
 })
 
-// The environment is the one src/hyper-launch.mjs gives a room's tool: the project user's home and the handed settings.
+// The environment is the one src/host-launch.mjs gives a room's tool: the project user's home and the handed settings.
 test('a project session of a server with the two users writes no default for every project', async t => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-learned-room-'))
   const names = ['HOME', 'XDG_CONFIG_HOME', 'GUSTA_GLOBAL_SETTINGS', GLOBAL_DEFAULTS], before = names.map(name => process.env[name])

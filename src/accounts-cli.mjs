@@ -38,7 +38,7 @@ async function askTerminal(question) {
 // The identifier is read from the tool's status text and never stored. Unknown where no session can run as that user.
 async function projectSignIn(tool, label, { identity }) {
   try {
-    const [{ projectLauncher }, { projectAccess }] = await Promise.all([import('./hyper-launch.mjs'), import('./hyper-users.mjs')])
+    const [{ projectLauncher }, { projectAccess }] = await Promise.all([import('./host-launch.mjs'), import('./host-users.mjs')])
     const status = await projectLauncher({ users: await projectAccess(), env: { ...process.env, ...underBothNames({ [ENV.mark]: '1' }) } }).status(tool, label)
     return { signedIn: status.code === 0, identifier: status.code === 0 ? await identity(tool, label, { call: async () => status }) : null }
   } catch { return { signedIn: null, identifier: null } }

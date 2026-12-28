@@ -15,7 +15,7 @@ const profileRoot = () => machineFile('account-profiles')
 
 // On a hyper server the service user and the project user share the sign-in of an account and nothing else (ARCH-18).
 // `profiles` belongs to the service user. `work` shows the same files as the project user's own, through a mapped mount.
-// Each holds one folder per account, <tool>-<label>, with sign-in files only. src/hyper-users.mjs sets them up.
+// Each holds one folder per account, <tool>-<label>, with sign-in files only. src/host-users.mjs sets them up.
 export const SHARED_SIGN_INS = '/var/lib/gusta-accounts'
 // The sign-in file of each tool that can keep it apart from its profile. codex reaches it through a link in its profile.
 const SIGN_IN_FILES = { claude: '.credentials.json', codex: 'auth.json' }
@@ -113,7 +113,7 @@ async function update(run, place) {
 }
 
 async function shareSignIns() {
-  const { ensureProfiles } = await import('./hyper-users.mjs')
+  const { ensureProfiles } = await import('./host-users.mjs')
   const { failed } = await ensureProfiles()
   // The account works in the lobby either way, and the check names what is missing.
   if (failed) process.emitWarning(`Project sessions cannot use the new account yet: ${failed}`)

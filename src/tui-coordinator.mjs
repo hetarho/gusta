@@ -19,8 +19,8 @@ import { withNote } from './chat-frames.mjs'
 import { planInstruction, settingInstruction, watchTurn } from './chat-progress.mjs'
 import { identityEnvironment } from './git-identity.mjs'
 import { CONVERSATION_ENV, CONVERSATION_ID } from './learned-defaults.mjs'
-import { PROJECT_ENV } from './hyper-contract.mjs'
-import { HYPER_USERS } from './hyper-users.mjs'
+import { PROJECT_ENV } from './web-contract.mjs'
+import { HYPER_USERS } from './host-users.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { ownModel } from './own-model.mjs'
 import { reportedModels } from './agent-catalog.mjs'
@@ -261,7 +261,7 @@ function writtenText(now = () => new Date().toISOString()) {
 
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
-// `launcher` (src/hyper-launch.mjs) starts every turn as the project user of a hyper server.
+// `launcher` (src/host-launch.mjs) starts every turn as the project user of a hyper server.
 // `project`: the folder whose settings say how agents run, when the coordinator works in a worktree of it.
 // `progress` gets the text of the turn so far, the activity, and of that text what was written after the last read message
 // or the last answer. Its fourth argument is true when an answer has just ended and the turn goes on: `parts` has it.

@@ -1,7 +1,7 @@
 name: Preview Proxy
 
-# Builds the proxy that `gusta hyper domain` downloads and publishes it as one release of this repository.
-# Every version, the release tag and the asset names come from src/hyper-proxy-artifact.json.
+# Builds the proxy that `gusta vps domain` downloads and publishes it as one release of this repository.
+# Every version, the release tag and the asset names come from src/publish-proxy-artifact.json.
 #
 # The pin's Go version is the newest patch of the Go line that go.mod of github.com/caddyserver/caddy names at
 # the pinned tag, checked against the tag list of github.com/golang/go (read 2026-12-23). Read both again when
@@ -12,7 +12,7 @@ on:
     branches:
       - main
     paths:
-      - src/hyper-proxy-artifact.json
+      - src/publish-proxy-artifact.json
   workflow_dispatch:
 
 permissions:
@@ -39,7 +39,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { appendFileSync, readFileSync } from 'node:fs'
-          const pin = JSON.parse(readFileSync('src/hyper-proxy-artifact.json', 'utf8'))
+          const pin = JSON.parse(readFileSync('src/publish-proxy-artifact.json', 'utf8'))
           const values = {
             caddy: pin.caddy, module: pin.module, module_version: pin.moduleVersion, go: pin.go,
             release: pin.release, x64: pin.assets.x64.name, arm64: pin.assets.arm64.name,
@@ -159,5 +159,5 @@ jobs:
           fi
           gh release create "$RELEASE" "$X64" "$ARM64" SHA256SUMS LICENSES.txt --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "Preview proxy ($RELEASE)" \
-            --notes "Caddy with the DNS provider's module, for gusta hyper. LICENSES.txt holds the licence notices." \
+            --notes "Caddy with the DNS provider's module, for gusta vps. LICENSES.txt holds the licence notices." \
             --latest=false

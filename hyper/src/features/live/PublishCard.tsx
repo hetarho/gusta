@@ -15,7 +15,7 @@ const outcomes = {
 const unfinished = ({ state }: PublishRequest) => state === 'waiting' || state === 'publishing';
 export const finishedPublishes = (requests: PublishRequest[]) => requests.filter((request) => !unfinished(request));
 
-// The server tells an end in one line of its own: LIVE_REQUEST_PREFIX and liveRequestMessage of src/hyper-live-requests.mjs.
+// The server tells an end in one line of its own: LIVE_REQUEST_PREFIX and liveRequestMessage of src/publish-live-requests.mjs.
 const PREFIX = 'Publish request ';
 const END = new RegExp(`^${PREFIX}(\\S+) \\([^)]*\\): .*$`);
 

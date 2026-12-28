@@ -88,7 +88,8 @@ export function localDay(now = Date.now()) {
 // server has run. The server starts the daily read there.
 export async function hyperServes({ env }) {
   if (readEnv(env, ENV.mark)) return true
-  const { serverFile } = await import('./hyper-contract.mjs')
+  // The former name: this copy can have been replaced by an older version's under a run (HYPER-59).
+  const { serverFile } = await import('./web-contract.mjs').catch(() => import('./hyper-contract.mjs'))
   return access(serverFile(env)).then(() => true, () => false)
 }
 

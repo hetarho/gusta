@@ -162,8 +162,8 @@ test('호스트 설정: 전역 파일의 올바른 값은 읽고, 범위 밖 숫
 // A shell search with `\b` misses a key that a Korean particle follows, so both languages are read here.
 test('renamed settings: no text of the CLI, the server, the client or a skill has a former key, in either language', async () => {
   const root = fileURLToPath(new URL('..', import.meta.url)), found = []
-  const former = new RegExp(`(?<![\\w-])(?:${Object.values(STORED).join('|')})(?![\\w-]|\\.mjs)`)
-  assert.ok(former.test('hyper-hosts를 설정하세요.') && !former.test("import './hyper-external-host.mjs'"))
+  const former = new RegExp(`(?<![\\w-])(?:${Object.values(STORED).join('|')})(?![\\w-])`)
+  assert.ok(former.test('hyper-hosts를 설정하세요.'))
   for (const folder of ['bin', 'src', 'hyper/src', 'skills']) {
     for (const entry of await readdir(path.join(root, folder), { recursive: true, withFileTypes: true })) {
       if (!entry.isFile() || !/\.(?:mjs|tsx?|md|yaml)$/.test(entry.name)) continue

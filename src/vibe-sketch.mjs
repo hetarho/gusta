@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { atomicJSON, processAlive, readJSON, controlTransaction } from './loop-control.mjs'
-import { mainRoot, previewFields, withdraw } from './hyper-preview-sources.mjs'
+import { mainRoot, previewFields, withdraw } from './publish-preview-sources.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { sketchSave, restoreWireframes, unsavedNotice } from './vibe-sketch-save.mjs'
 
