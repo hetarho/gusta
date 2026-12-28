@@ -776,6 +776,7 @@ gusta-kind: sessions
 - 261228 parked HYPER-61: T719 반영 뒤 소유자 확인: 휴대폰에서 설정의 탭 세 개가 한 줄에 잘 보이는지, 스크롤해도 탭 줄이 제자리에 있는지, 연결 탭에서 외부 접속이 바로 보이는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261228 decided T716: gaps의 --effort 고정을 어디서 정확히 적용하나? → sessionRoute의 역할 목록에 gaps를 더하고 T716 touches에 src/work-providers.mjs를 넣었다. 그전에는 받지 않는 에포트가 그대로 넘어가거나 더 큰 모델로 바뀌어 work scout와 달랐다 (alt: 새 모듈에서 따로 검사 | 한계로만 남김). 중단된 실행은 ok:false와 종료 코드 1, 실패한 읽기만 있으면 ok:true로 정했다
 - 261228 suggest ARCH-5: move task check `node --test --import ./test/helpers/hermetic-env.mjs test/vibe-loop-review.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-task-checks.test.mjs` to the final gate (ARCH batch): it averaged 68s over 2 runs
+- 261228 suggest T689 ARCH-15: T689 리뷰의 제안: 리뷰어는 자기 도구의 `자체 설정`으로 돌 때 태스크 `run:`의 모델을 받지 않는다. T689의 기획대로 그렇게 두었지만 ARCH-15에는 이 예외가 적혀 있지 않다. 다음 ARCH 개정에서 한 문장으로 적기를 권한다. 대안: 리뷰어에게도 `run:`의 모델을 넘긴다.
 
 ## unlanded
 | id | tag | branch | commit | at |
