@@ -8,7 +8,6 @@ gusta-kind: ideation
 The website hangs no picture in the vps place: the capture it had shows the old product name, which SITE-13 keeps off the site. The place needs a new capture of the web client at a phone's size with stand-in data.
 
 ## explored
-- [o] The site publishes no picture with the old name, and the vps place hangs none until a new capture exists ← decided in SITE-13
 - [?] Who captures it: SITE-7 names the session that implements, and no session in this repository starts a browser
 - [?] A job in CI that renders the client with stand-in data and keeps the capture, or a capture the owner makes
 

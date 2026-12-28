@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r76 | One always-on server commands every project and administers itself from the owner's phone.
+> r77 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -774,7 +774,12 @@ gusta-first: [1, 2, 5]
   - No card and no sheet in the lobby. No screen that edits a line's words: the owner removes it and says it anew.
 - HYPER-57 [o] Two command words, `gusta web` and `gusta vps`, answer one subcommand table.
   - `gusta vps` with no subcommand is the whole first run →=HYPER-8 and ends with the screen running always-on. No second command is on that path.
-  - `gusta web` with no subcommand is the screen on this computer. Until that mode exists it starts no server: where a host or a server of the caller's own runs it prints the status that `gusta vps` prints, and elsewhere it says the mode is not ready and names `gusta vps`.
+  - `gusta web` with no subcommand is the screen on this computer. Until that mode exists it starts no server:
+    | machine | answer |
+    |---|---|
+    | a host | the status that `gusta vps` prints on a prepared server →=HYPER-8 |
+    | no host, and a server of the caller's own runs | that server's control address and the number of its paired devices, read from the server's own record and its local route. Nothing asks systemd. ← the service's status asks systemd, which macOS, Windows and a server started with `serve` do not have |
+    | neither | says the mode is not ready and names a command that works on that machine: `gusta vps` on Linux, `gusta web serve` on macOS and Windows |
   - The first run refuses on macOS and Windows under every spelling. The refusal says that `gusta vps` runs on a Linux machine with systemd, and names `gusta web serve` as the way to try the server there.
   - `gusta hyper` is an alias of the whole table. With no subcommand it means `gusta vps`. ← the units and sessions of an installed host keep calling it →=HYPER-59
   - A machine has a host once the first run has created the server's users →=ARCH-18. A development run that its caller declares →=ARCH-18 counts as a host for this table.
@@ -796,7 +801,9 @@ gusta-first: [1, 2, 5]
     |---|---|
     | the owner: host documents, the first run's screens and the CLI's answers to a person | `gusta vps` |
     | an agent session: session instructions, the lobby skill and the CLI's answers to a session | `gusta web` |
-  - The answers of the subcommands that an agent session calls are answers to a session: `rooms`, `handover`, `memory`, `request`, `rights`, `live`, `preview`.
+  - The answers of these subcommands are answers to a session: `rooms`, `handover`, `memory`, `request`, `rights`, `live`, `preview`. So is what the server tells a session about a rights request or a publishing.
+  - The lobby session also calls subcommands that a person types, such as `add`, `owner`, `screens` and `upgrade`. Their answers are spelled for the person. ← every word reaches the same table, so a session that repeats the word it read still runs
+  - A session's instructions say in one clause: when the CLI answers that the word `web` itself is an unknown command, the same arguments are run once under `gusta hyper`. The clause names no other failure. ← a conversation opened under this version can go on under an older one →=HYPER-59
   - The lobby's allowed command patterns accept `gusta web`, `gusta vps` and `gusta hyper`.
 - HYPER-58 [o] What GUSTA installs on a host is named `gusta-host`, and the device cookie, which is the browser's, takes a web name. ← what lives there is the host's, on a rented machine or a home machine
   | what | old | new |
@@ -804,7 +811,7 @@ gusta-first: [1, 2, 5]
   | user unit of prod | `gusta-hyper.service` | `gusta-host.service` |
   | user unit of dev | `gusta-hyper-dev.service` | `gusta-host-dev.service` |
   | user unit of the promotion watcher | `gusta-hyper-promote.service` | `gusta-host-promote.service` |
-  | description in a unit file | `GUSTA hyper orchestrator`, `GUSTA hyper dev control plane`, `GUSTA hyper promotion recovery` | `GUSTA host`, `GUSTA host dev`, `GUSTA host promotion recovery` |
+  | description in a unit file | `GUSTA hyper orchestrator`, `GUSTA hyper dev control plane`, `GUSTA hyper promotion recovery`, and in `gusta-accounts.service` `Shared agent sign-ins of the GUSTA hyper server` | `GUSTA host`, `GUSTA host dev`, `GUSTA host promotion recovery`, `Shared agent sign-ins of the GUSTA host` |
   | records folder | `/etc/gusta-hyper` | `/etc/gusta-host` |
   | the server's copy | `/opt/gusta-hyper` | `/opt/gusta-host` |
   | copy of the running version | `/opt/gusta-hyper-running` | `/opt/gusta-host-running` |
@@ -812,10 +819,11 @@ gusta-first: [1, 2, 5]
   | state folder, under the state home | `gusta/hyper` | `gusta/web` |
   | owner's folder, under the data home | `gusta/hyper/owner` | `gusta/web/owner` |
   | DNS token files | `hyper-dns-token`, `hyper-external-dns-token` | `publish-dns-token`, `publish-external-dns-token` |
+  | mark of the server's own DNS records, written as a record's comment | `gusta hyper preview` | `gusta publish` |
   | device cookie | `gusta-hyper-device` | `gusta-web-device` |
   | external session cookie | `__Host-gusta-hyper-external` | `__Host-gusta-external` |
   | reconnect mark cookie | `__Host-gusta-hyper-reconnect` | `__Host-gusta-reconnect` |
-  - Names without the word stay: the users `gusta` and `gusta-work`, `/srv/gusta`, `gusta-accounts.service`, and the room, live and preview cookies.
+  - Names without the word stay: the users `gusta` and `gusta-work`, `/srv/gusta`, the unit name `gusta-accounts.service`, and the room, live and preview cookies.
   - A rename changes a name alone. The sudoers line, the owner and mode of every folder and file, and a cookie's attributes and lifetime stay as they are. ← no rename may move what is permitted
 - HYPER-59 [o] An installed host moves to the new names in two releases, and the first moves nothing on the host. ← the running old version conducts the upgrade and reads the new package by its old names
   - While a return to an older version is supported →=HYPER-21, everything an older version reads is still written under its old name too, and everything it wrote under an old name is still read. ← after a return the host, its devices and its settings must be as the older version expects them
@@ -823,21 +831,23 @@ gusta-first: [1, 2, 5]
     | named | rule |
     |---|---|
     | command word | The alias `gusta hyper` →=HYPER-57. The hand-over to the service user and the arguments in a unit file keep spelling it. ← the server's first copy and a unit file can be of an older version |
-    | settings key, environment variable | →=ARCH-42 |
+    | settings key | The settings file holds the old key alone. The new name is taken as input and shown →=ARCH-42. |
+    | environment variable | →=ARCH-42 |
     | device cookie | Pairing and renewal set both names with the same token and the same attributes. A request is accepted when either name holds a valid token. No request that an older version accepts is refused. |
     | external session cookie, reconnect mark cookie | The new name alone is set and read. ← a session and its right to reconnect live in the server's memory and end with every restart →~HYPER-31 →~HYPER-52, so a cookie of another version opens nothing |
     | what the web client keeps in a browser | The keys stay as they are. ← two builds read one browser in turn, and a second key would go stale while the other build writes |
-    | unit, folder and file of →=HYPER-58 | None is moved, and each is written under its old name. The text of a unit file does not change, its description included. |
+    | mark of the server's own DNS records →=HYPER-58 | The old text is written and looked for, unchanged. ← a version knows the records it owns by that comment, so a changed mark makes each version treat the other's records as foreign |
+    | unit, folder and file of →=HYPER-58 | None is moved, and each is written under its old name. The text of a unit file does not change, its description included: the three user units and `gusta-accounts.service`. |
   - The kept browser keys are `hyper:theme`, `hyper:language`, `hyper:conversations-read`, `hyper:notices-read`, `hyper:upgrade-closed`, `hyper:reloaded-for`, `hyper:handover`, the keys that start with `hyper:shown:` and `hyper:seen:`, and the history field `hyperView`. The unsent draft that a build hands to the next one across a reload is among them.
   - A module file that a process of another version reaches by name is answered in both directions:
     | reach | upgrade: an older process reads the new files | return: a process of this version reads older files |
     |---|---|---|
     | the import that moves the owner's additions | `src/hyper-upgrade.mjs` stays, with `migrateAdditions` | no reach: a return restores the link, the unit file and the commit |
     | the watcher's reading of what the version it starts delivers | `src/hyper-waiting.mjs` stays, with a line that starts `export function heldFrames` | the watcher reads the new file name and, where it is absent, `src/hyper-waiting.mjs` |
-    | the late import of a run that outlived the restart →~HYPER-9, from the project user's copy that prod replaced | `src/hyper-contract.mjs`, `src/hyper-project-channel.mjs` and `src/hyper-cli.mjs` stay | the run imports the new file name and, where it is absent, the old one |
-  - These five files stay under old names, and no other does. A kept file answers what its older caller asks: the same exports, and the environment variables under their old names. ← a server loads every other module from a package or a copy of its own version: only prod renews the project user's copy, at its own start, and dev runs no service that reads a project
-  - Not kept across a return: the word `gusta web` in the instructions of a session that a run of this version starts afterwards. An older CLI refuses it.
-  - The move of the units, folders, files and browser keys of →=HYPER-58 is a later release. It has no task until its plan is written, and that plan meets every line below:
+    | a late import of a run that outlived the restart →~HYPER-9, from a copy that was replaced under it: the accounts notice, and the check for a server on this machine | `src/hyper-contract.mjs`, `src/hyper-project-channel.mjs` and `src/hyper-cli.mjs` stay | the run imports the new file name and, where it is absent, the old one |
+  - These five files stay under old names, and no other does. A kept file answers what its older caller asks: every export the module had under that name, and the environment variables under their old names. ← a server loads every other module from a package or a copy of its own version: only prod renews the project user's copy, at its own start, and dev runs no service that reads a project
+  - Not kept whole across a return: a conversation of a room or of the lobby that was opened under this version and goes on after the return was told to spell `gusta web`, a word the older CLI does not know. Its requests for rights, a publishing or a preview and the lobby's hand-over then run through the one clause of →=HYPER-57. A session that does not follow the clause is cured by a new conversation. No data is lost and no right widens. ← a native session that goes on gets no first turn again, and the instructions of a loop unit never spell the word
+  - The move of the units, folders, files, DNS mark and browser keys of →=HYPER-58, and of the settings file to its new keys →=ARCH-42, is a later release. It has no task until its plan is written, and that plan meets every line below:
     - It starts after Release 1 runs and is kept →=HYPER-21 on the hosts it moves.
     - A unit of its own conducts the move and the return, and neither prod unit does. ← a server that stops its own unit ends itself
     - State is moved while both prod units are down and before the new one starts. ← a server that starts on an empty folder makes a new owner's folder and an empty list of devices
@@ -846,6 +856,7 @@ gusta-first: [1, 2, 5]
     - The server's copy, the copy of the running version and the old sudoers file are kept, and nothing is removed while a running unit refers to it.
     - A return restores the units, the folders and the sudoers file as well as the version and commit →=ARCH-19.
     - It keeps everything Release 1 accepts, so a host can come from any older version.
+    - A name that two versions must both recognise, the DNS mark and a settings key in the file, is written under its new name only by a release after one that reads both names and is kept. ← a return must find nothing it calls foreign or unknown
     - A person observes one move and one return on a host before another host gets it.
 - HYPER-60 [o] The web client's visible product name is GUSTA: in its title, in its texts and as the name a device installs it under. No tab, view or text of the client names Hyper →=ARCH-42.
 
@@ -910,6 +921,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r77 261228 HYPER-57✎ HYPER-58✎ HYPER-59✎ `gusta web` alone named `gusta vps` everywhere and printed the service's status → names `gusta web serve` on macOS and Windows and prints a server of the caller's own without systemd. Answers to a session → also what the server tells one, with one clause that sends a session to the alias when `web` is unknown. The fourth unit description and the DNS mark → in the table, unchanged in Release 1. A settings key under both names → the file holds the old key alone. `gusta web` lost for sessions started after a return → for a conversation that goes on after it.
 - r76 261228 HYPER-57✎ HYPER-58✎ HYPER-59✎ 22 subcommands refused on a machine with no host → 21 refused only with neither a host nor a server of the caller's own. An old device cookie answered with the new name → both names set and either accepted. Two kept module files → five, with two reads for a return. Browser keys unnamed → kept. Release 2 as tasks → requirements for a later plan.
 - r75 261228 HYPER-59✎ Every module an older version loads by name from the project user's copy kept under its old file name → the two files an older version looks for are kept, and no other.
 - r74 261228 HYPER-1✎ HYPER-8✎ HYPER-57+ HYPER-58+ HYPER-59+ HYPER-60+ The CLI mode `gusta hyper` → `gusta vps` (the first run) and `gusta web` (the screen on this computer) over one subcommand table, with `gusta hyper` as an alias. Installed names with hyper → `gusta-host` names, moved in two releases of which the first accepts both and moves nothing. The client's name GUSTA Hyper → GUSTA.

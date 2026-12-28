@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 3]
 ---
 # SITE Website
-> r7 | The website is a museum at night. It tells one philosophy first and names the places to use GUSTA only where the visitor starts.
+> r8 | The website is a museum at night. It tells one philosophy first and names the places to use GUSTA only where the visitor starts.
 
 ## decisions
 - SITE-1 [o] The website presents one product with one philosophy, "the user is a curator", and several places to use it. It never presents the places as separate products or services. ← a visitor would have to choose a service before understanding the product
@@ -23,7 +23,7 @@ gusta-first: [1, 2, 3]
   - The browser place is listed only once that mode exists. Until then the tabs are agent and vps.
   - One secondary line under the tabs names "GUSTA for VS Code" with its link to the install guide. It is no tab and has no picture.
   - The terminal chat is no place. The start room keeps one link to its guide.
-  - A place shows its picture, the steps to start there, its link to the install guide and its requirements.
+  - A place shows its picture, the steps to start there, its link to the install guide and its requirements. A place whose picture is held back →=SITE-13 shows the rest without one.
   - The first tab is open when the room appears. On a phone the tabs sit two by two.
   - Once the tabs have scrolled away, one number for each tab floats small under the navigation until the places end. Choosing one opens that place without scrolling back up. ← the picture fills a screen and its text is a screen below the tabs
   - The room says once that every place works the same way: AI makes and shows, the user chooses.
@@ -65,6 +65,7 @@ gusta-first: [1, 2, 3]
 - A capture shows no real project, account, host or address.
 
 ## chg
+- r8 261228 SITE-3✎ Every place shows its picture → a place whose picture SITE-13 holds back shows the rest without one.
 - r7 261228 SITE-13✎ The vps place kept its picture, which shows the old product name → no picture with the old name is published, and the vps place hangs none until a capture without it exists.
 - r6 261228 SITE-1✎ SITE-3✎ SITE-4✎ SITE-7✎ SITE-8✎ SITE-13+ Four tabs skills → VS Code → terminal → hyper with the numbers 1 to 4 → the main places agent → browser (once it exists) → vps under the labels "GUSTA in your agent", "GUSTA in your browser" and "GUSTA on your VPS", one secondary line "GUSTA for VS Code" and the terminal chat as a link only, one number for each tab. Hyper as a place with its picture → the vps place, a Linux machine with systemd. Places named freely → one brand and no product name of a place.
 - r5 261224 SITE-6✎ SITE-11✎ Room 2: two exhibits of one work made three times → five pencil drawings of one landscape, and the chosen one is painted into the finished work. The chosen music sets the lights of room 2 too.

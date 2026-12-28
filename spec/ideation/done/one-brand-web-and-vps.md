@@ -15,7 +15,7 @@ The name hyper first meant an orchestrator of orchestrators. It now names an alw
 - [o] Agent session instructions and the lobby skill spell `gusta web`; owner-facing host docs spell `gusta vps`; the lobby's allowed command patterns accept web, vps and hyper ← the same skill then works in the local mode
 - [o] Names on an installed host are `gusta-host*` (units, `/etc`, `/opt`, sudoers); the device cookie is the browser's and takes a web name ← what lives there is the host's, and the supported host is a Linux machine with systemd, rented or not
 - [o] The spec document becomes WEB with decisions `WEB-n`, numbers unchanged. Live documents alone are rewritten (SSOT, STATE, active tasks and ideation, code and test comments, design notes). Done tasks, archived ideation, reports and release entries keep HYPER-n; the new document's head notes the mapping ← history records what was true when written
-- [o] Installed hosts move in two releases. The first accepts both names (command alias, settings keys, cookie, environment variables) and keeps the two old module file names an older running version looks for in a new package; it moves no unit or folder. The second moves units and folders after the new version is kept, and keeps the old sudoers and copy until no rollback needs them ← the running old version conducts the upgrade and reads the new package by old names
+- [o] The first of two releases moves nothing on an installed host. It keeps what an older version reads: the command alias, the old settings keys in the settings file with the new names as input, both names of the device cookie and of the environment variables, and the five old module file names an older running version looks for in a new package ← the running old version conducts the upgrade and reads the new package by old names
 - [x] `gusta server` and "GUSTA server" ← it reads as a thing for servers, while this is the surface with the most screen and the friendliest one
 - [x] A new proper noun for the screen or the whole ("My GUSTA", "GUSTA House", "GUSTA Gallery") ← the owner's own changes reach theme values and added screens only today, so "my own GUSTA" would promise more than the product does
 - [x] Keeping "hyper UI" or hyper as an internal name with only user-visible strings changed ← leaves the confusing name for contributors
@@ -30,7 +30,7 @@ The name hyper first meant an orchestrator of orchestrators. It now names an alw
 - [x] Deferred to ideation/vps-place-picture ← a new capture needs a browser, which no session starts
 
 ## shape
-- flow: spec decision on names and compatibility → `gusta web`·`gusta vps` with the alias and user-visible strings → dual read of settings, cookie and environment → module prefixes with the two bridge files → client folder → skill name → live spec ids → installed-host migration in the next release
+- flow: spec decision on names and compatibility → `gusta web`·`gusta vps` with the alias and user-visible strings → settings under their old keys with the new names as input, cookie and environment under both names → module prefixes with the five kept files → client folder → skill name → live spec ids → installed-host migration in the next release
 - v1: every step but the installed-host migration / not: moving units and folders on installed hosts, rewriting history, the local browser mode
 - Until the local mode exists, `gusta web` on a machine with no host says it is not ready and names `gusta vps`
 - The module rename lands in one piece after the tasks in progress on hyper modules are integrated
