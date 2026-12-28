@@ -771,6 +771,7 @@ gusta-kind: sessions
 | T711 | work | gusta-session-start-strength-07913df8 | 17fa73c0d889 | 2026-12-28T06:08Z |
 | T697 | work | gusta-session-start-strength-07913df8 | e13c4e7318fe | 2026-12-28T06:10Z |
 | T706 | work | gusta-session-start-strength-07913df8 | fb95fcca02e9 | 2026-12-28T06:15Z |
+| T704 | work | gusta-session-start-strength-07913df8 | 01b70c8b02a9 | 2026-12-28T06:25Z |
 
 ## log
 - 261228 gusta-update-ssot HYPER r79 HYPER-59✎, gusta-create-task T655-T676 T685-T687 T695 updated (fifth-round corrections; base ARCH@71 HYPER@79); plan commit bf852bcc, plan branch 113e425d
