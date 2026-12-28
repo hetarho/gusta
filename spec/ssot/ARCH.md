@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r66 | Development and verification rules for the GUSTA kit.
+> r67 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -115,13 +115,19 @@ gusta-first: [1, 3, 5]
   - When the text no longer matches its saved interpretation, the CLI routes by the default policy and warns until a session interprets it again.
   - The 90% switch applies to accounts whose usage is known →=ARCH-16. Other accounts switch when they hit a limit.
   - Task `run:` lines and explicit pins apply within the interpretation. A reviewer still prefers a tool other than the author's.
+    - A fix task that the loop writes after a review carries the `run:` written in the task it fixes, and none when that task has none. ← on its task's route a fix passed the same checks as on a stronger one (measured 261224)
   - By difficulty, a delegated session without a task `run:` gets its model and effort from the CLI by the difficulty of its work. No model call judges the difficulty. ← for an owner whose tool's own setting is its most expensive one, also for a simple search
-    - The interpretation chooses the tool as before. The difficulty chooses the model and the effort among those the tool lists.
+    - The interpretation chooses the tool as before. A reviewer's tool also follows the rule on its class below. The difficulty chooses the model and the effort among those the tool lists.
     - A scout starts at a balanced model with medium effort.
     - A comparison variant and its scaffold start at a balanced model with high effort.
-    - A loop unit, and a reviewer without a worker's level to match, start one model class above balanced with high effort. ← what a planning unit misses, every later unit inherits
+    - A loop unit starts one model class above balanced with high effort. ← what a planning unit misses, every later unit inherits
+    - A reviewer starts with high effort, whatever the effort of its worker or of its task `run:`. ← at max effort a balanced reviewer read over ten times the tokens it read at high and asked for changes on work without a serious defect (measured 261224)
+    - A reviewer's model class is its worker's, else that of its task `run:`, else one class above balanced. It is the balanced class when the worker's or the `run:`'s is smaller. ← a reviewer of the smallest class approved all three results that failed their task's probe, and a balanced one of the same tool asked for changes in three of six reviews of such results (measured 261224)
+    - A reviewer runs on a model of that class or a larger one. When the other tool lists none, a tool that lists one reviews. When no tool lists one, the nearest model reviews.
+    - A reviewer model named on the command starts with high effort too.
+    - A model that takes no high effort reviews at its highest effort below high, else at its lowest. It still counts as a model of its class.
     - A coordinator can name the difficulty of a scout or a comparison: simple (the smallest class with high effort), normal (the start above) or hard (one class above balanced with high effort).
-    - Without that exact combination the nearest one by the catalog's capability score runs. A tie goes to the same model class, then to the cheaper one.
+    - Without that exact combination the nearest one by the catalog's capability score runs, for a reviewer among the models its class allows. A tie goes to the same model class, then to the cheaper one.
     - A tool whose models cannot be read runs at its own setting.
   - A coordinator can also pin the effort of a scout or of a comparison, as it can pin the tool and the model. A scout's pin holds for every session of that command. A comparison's pin belongs to its combination. ← the difficulty names a class and an effort together, and a question can need only one of them changed
     - With a pinned effort, the model is the pinned one, else the one the tool would run without the pin: the owner's chosen model, the class of the difficulty, or the tool's own.
@@ -137,8 +143,8 @@ gusta-first: [1, 3, 5]
     - At the tool's own setting, a session routed to that tool is given no model and no effort, neither from its task `run:` nor from its difficulty. An explicit pin on the command still wins.
     - At the tool's own setting, a difficulty that a coordinator names is refused before any session of the command starts, with the setting that would apply it. It is never dropped with a notice alone. ← a named difficulty that changes nothing misleads the coordinator and the owner, and a comparison must be run again
     - At the tool's own setting, a session that follows one with nothing to show runs on another tool, or once more on the same tool at the same setting.
-    - By difficulty, a session takes the model and the effort of its task `run:`, and without one those of its difficulty.
-    - With one model, a session routed to that tool runs it in place of the model its task `run:` names or its difficulty gives. The effort stays that of the `run:` or the difficulty. An explicit pin on the command still wins.
+    - By difficulty, a session takes the model and the effort of its task `run:`, and without one those of its difficulty. A reviewer takes the class and the effort of its start instead.
+    - With one model, a session routed to that tool runs it in place of the model its task `run:` names or its difficulty gives, and a reviewer in place of the model of its class. The effort stays that of the `run:` or the difficulty, and is high for a reviewer. An explicit pin on the command still wins.
     - A chosen model that the tool no longer lists is ignored with a warning. ← a run must not stop for a stale choice
     - The choice does not change the coordinator's own model, probes or Yammy.
   - The owner sets per role the effort of the sessions GUSTA starts, in the `agents-efforts` setting. The roles are worker (a loop unit or a work worker), reviewer, scout, variant (a comparison's scaffold and its variants) and coordinator. It is changed with `vibe settings` or by asking in the conversation →=ARCH-14. ← wherever GUSTA starts a model session the owner can set its effort, by an option of the command or by this setting
@@ -345,6 +351,14 @@ gusta-first: [1, 3, 5]
   - It covers every merge between land, planning, the integration branch, session branches and candidates, and the merges of a work group.
   - The integration branch shows a task as done from the merge of its code, land only from the landing of it. Publishing planning leaves a task open on land that is done on the publishing branch alone. ← land must not call a feature done that it does not hold
   - A task that the common ancestor already holds archived and one side opened again stays open. ← that side took the work back out
+- ARCH-29 [o] The CLI sets a Claude session's prompt-cache lifetime once, when the session opens: a loop unit's by the waits of the units before it, a reviewer's fixed.
+  - A Claude reviewer opens at the 5-minute lifetime.
+  - The CLI records, for each Claude loop unit that its built-in adapter runs and that made two or more model requests, how many waits between two requests of the unit's main conversation passed five minutes, and the longest wait. A wait runs from one request being sent to the next one being sent. ← the lifetime can only follow waits that are counted
+  - The record is request timing, kept apart from `observe` notes and `usage-measurement` records. It is written whatever those two settings say, stays in the clone's local Git runtime, and holds no prompt, path or message text.
+  - A Claude loop unit opens at the 5-minute lifetime when the clone holds at least three recorded units and none of the last three had a wait over five minutes. Otherwise the CLI sets no lifetime and the tool's own applies. ← a 1-hour write costs 1.6 times a 5-minute one, and one expired cache costs more than a quiet unit saves (about $0.45 against $0.34, measured 261224)
+  - Three quiet units do not rule out a long wait in the next one, and that unit pays for each expiry. ← limit: the one wait over five minutes in 94 units followed three quiet units (measured 261224)
+  - A lifetime the owner set in the environment the CLI runs in is never replaced.
+  - Every other session keeps its tool's own lifetime: work workers, scouts, variants and their scaffolds, probes, coordinators and sessions on other tools.
 - ARCH-30 [o] The session that ends last closes the integration branch: one full check, every repair, then land.
   - Last means that at its final merge no other live session on any device works on the integration branch. A session without a signal for 30 minutes is quiet and does not count. A session alone in the project is always the last one.
   - The shared integration record decides it in one step, so of two sessions that end together exactly one is last.
@@ -598,6 +612,7 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
+- r67 261228 ARCH-15✎ ARCH-29+ A reviewer at the capability of its worker or of its task `run:`, effort included → at their class, at least balanced, with high effort. A review fix task without `run:` → with the `run:` of the task it fixes. A Claude loop unit at the tool's own cache lifetime → at the 5-minute one after three recorded units without a wait over five minutes.
 - r66 261228 ARCH-42✎ Two lines of one setting that differ read by the old line without a word → read by the old line and reported as a warning.
 - r65 261228 ARCH-41✎ A failed check that could not be compared was not ruled: a unit of the loop was merged with a line in the report and a worker of a work group was blocked → it holds the task in both, without a repair turn.
 - r64 261228 ARCH-33✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ The whole removal at the end of a planning conversation → its settled comparisons closed and closed ones past their keep time removed. A renamed key read new first → both lines from the first write, the old line read when they differ, both kept from a project session. A variable under both names for every session → for what got it before. Exceptions named loosely → closed tables and two checks. History without CHANGELOG → with it.

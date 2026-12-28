@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 66 | 66 | - | 0 |
+| ARCH | 67 | 67 | - | 0 |
 | HYPER | 76 | 76 | - | 0 |
 | SITE | 7 | 7 | - | 0 |
 
@@ -49,6 +49,7 @@ gusta-registered: true
 | task-readiness | converted@261222 |
 | history-keyboard | converted@261222 |
 | confirm-clear-choice | converted@261222 |
+| token-cost-261224 | converted@261228 |
 
 ## tasks
 | id | title | ssot | dep | st |
@@ -78,6 +79,11 @@ gusta-registered: true
 | T685 | The web client's own identifiers and package name lose the word hyper, and its browser keys stay | ARCH HYPER | T661 T662 T665 | todo |
 | T686 | A test lists the core modules that import a module of the screen, the host or the publishing, and none joins | ARCH | T665 | todo |
 | T687 | The host's preview command starts, lists and stops through the core module | ARCH HYPER | T656 T676 | todo |
+| T689 | A reviewer starts at the class of its worker or of its task, with high effort | ARCH | - | todo |
+| T690 | A review fix task carries the `run:` of the task it fixes | ARCH | - | todo |
+| T691 | The CLI records how long a Claude loop unit waits between requests | ARCH | - | todo |
+| T692 | A Claude loop unit opens at the 5-minute cache lifetime after three quiet units | ARCH | T691 | todo |
+| T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -91,6 +97,8 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
+- gusta-sketch review/token-cost-261224 (F4 and F5 wait for the owner's choice; F4 holds only with T689 landed)
 - gusta-implement-task T694 (a failed check that could not be compared holds the task in the loop too)
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
