@@ -19,7 +19,7 @@ import { chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { CONVERSATION_ENV, endCutTurns, goingOn, openFrames } from './hyper-turns.mjs'
 import { asProjectUser, projectAccess } from './hyper-users.mjs'
 import { heldDecision, heldFrames, keptMessages, proposalGone } from './hyper-waiting.mjs'
-import { accountKey, activeLimits, earliestReset, limitBlocks, limitHolds, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
+import { accountKey, activeLimits, earliestReset, limitBlocks, limitHolds, limitKey, limitsRuntime, limitTimes, modelShare, readLimits, routingUsage } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { shareUsage } from './usage-read.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -324,7 +324,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     }
     const choices = await readTools()
     const tools = choices.tools.map(entry => {
-      const percent = usageShare(limits, entry.tool, now)
+      const percent = modelShare(limits, entry.tool, models?.[entry.tool], now)
       return { ...entry, usage: percent === null ? null : { percent } }
     })
     const allowed = choices.policy.source ? policy : choices.policy

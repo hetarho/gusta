@@ -337,6 +337,11 @@ export function routingPace(store, tools, now) {
   }
   return pace
 }
+// The percent a session counts by: that of the group of its model, else the account's figure. null without one.
+export function modelShare(store, tool, model, now = Date.now(), account = DEFAULT_ACCOUNT) {
+  const group = modelGroup(tool, model)
+  return group ? routingGroups(store, now)[accountKey(tool, account)]?.[group] ?? null : usageShare(store, tool, now, account)
+}
 // The percent of every group of models that still counts, as { <tool>/<account>: { <group id>: percent } }.
 export function routingGroups(store, now) {
   const shares = {}

@@ -3,7 +3,7 @@ import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { routeAgent, routeNamed, routeRecord, routeLabel, runLabel, DEFAULT_SCORE } from '../src/agent-route.mjs'
 import { EFFORT_ROLES, effortsFromSettings, modelsFromSettings, parsePreferences, preferencesOf, resolvePolicy } from '../src/agent-policy.mjs'
-import { limitBlocks, limitStore, routingLimits, routingUsage } from '../src/provider-limits.mjs'
+import { activeLimits, limitBlocks, limitStore, routingLimits, routingUsage } from '../src/provider-limits.mjs'
 
 // Two signed-in tools: Claude's aliases at low..max, a Codex catalog of four families at low..xhigh.
 const CLAUDE = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus', 'fable'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh', 'max'], context: null })) }
@@ -943,8 +943,30 @@ test('after a session with nothing to show its preference is passed over while a
     assert.deepEqual([label(pinned), pinned.source, passed(pinned)], ['codex/sol@high', 'preference', [['claude/opus@high', 'avoided']]], role)
   }
   assert.equal(label(route({ avoid: opus, explicit: { effort: 'xhigh' }, preferred: prefer('claude/opus,codex/sol') })), 'claude/opus@xhigh')
+  // Also the order behind the preference leaves it then. Without a preference the pinned effort repeats it as before.
+  for (const role of DELEGATED) {
+    const alone = { role, avoid: opus, explicit: { effort: 'high' } }
+    const left = route({ ...alone, preferred: prefer('claude/opus@high') })
+    assert.deepEqual([label(left), left.source, passed(left)], ['codex/sol@high', 'escalated', [['claude/opus@high', 'avoided']]], role)
+    assert.equal(route({ ...alone, recommended: 'claude/opus@high' }).source, 'explicit', role)
+  }
   // Nothing else can run: the same combination again, which is no preference passed over.
   const one = { ...CODEX, models: [{ model: 'terra', efforts: ['medium'], context: null, priority: 0 }] }
   const again = route({ avoid, policy: policy(['codex']), catalog: catalog(['codex'], { codex: one }), preferred: prefer('codex/terra@medium') })
   assert.deepEqual([label(again), passed(again)], ['codex/terra@medium', []])
+})
+
+test('with nothing left but preferences the one that ended with nothing to show is passed over for the next', () => {
+  // Both tools at their own setting, and a limit holds each of them there.
+  const blocked = [...limitBlocks(activeLimits({ entries: [], usage: { 'agy/default': figure(100, 0) } }, NOW)), { tool: 'claude', family: 'sonnet', reason: 'usage-limit' }]
+  const route = (input) => routeAgent({ policy: policy(['agy', 'claude']), catalog: catalog(['agy', 'claude'], { agy: GROUPED }), models: chosen('-'), blocked, ...input })
+  const first = 'agy/claude-opus-5-5@high', avoid = prefer(first)
+  assert.equal(route({ avoid }).chosen, null)
+  for (const [asked, next, usage] of [['claude/opus@high', 'claude/opus@high'], ['claude/opus@high', 'claude/opus@high', { claude: 95 }], ['claude/haiku@low', 'claude/haiku@low']]) {
+    const got = route({ avoid, usage, preferred: prefer(`${first},${asked}`) })
+    assert.deepEqual([label(got), got.source, passed(got)], [next, 'preference', [[first, 'avoided']]])
+  }
+  // Nothing else at all: the same again.
+  const again = route({ avoid, preferred: avoid })
+  assert.deepEqual([label(again), passed(again)], [first, []])
 })

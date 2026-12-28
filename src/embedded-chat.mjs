@@ -59,16 +59,31 @@ export function embeddedChat({ root, project = root, whole, orchestrator: provid
     const { settings } = await readSettings({ root: project })
     const policy = policyFromSettings(settings)
     const exclusions = policy.excludedAccounts?.filter(id => id.startsWith(provider + '/'))
-    if (!entries.length && !exclusions?.length && !checkSignIn) return { tool: provider, account }
-    // The launcher refuses a sign-in of the project user's own that ended, before the tool can report it.
-    if (launcher && !sharedSignIn(provider)) chooseAccount.outdate()
+    const several = Boolean(entries.length || exclusions?.length || checkSignIn)
     const dir = await runtime(), now = Date.now()
     const limits = dir ? await readLimits(dir) : { entries: [] }
-    const scopedPolicy = { tools: [provider], switchAt: policy.switchAt, excludedAccounts: exclusions }
     const selected = modelChoice ? models?.[provider] ?? undefined : model
+    // What stops the tool or a group of its models, not one model family alone.
+    const wide = limit => !limit.family || limit.families
+    const holding = active => active.filter(limit => limitHolds(limit, { tool: provider, model: selected }))
+    const none = held => {
+      const until = limitTimes(held, now)
+      return new SkillPackageError(`No account is available for ${provider}.` +
+        (until && translator(language)(` Usage limit until ${until}.`, ` ${until}까지 사용량 한도입니다.`)))
+    }
+    if (!several) {
+      // Nothing else can run, so a limit whose reset was only guessed is left to the tool.
+      const known = activeLimits({ ...limits, entries: limits.entries.filter(entry => entry.source === 'reported') }, now)
+      const held = holding(known).filter(limit => wide(limit) && (limit.account ?? DEFAULT_ACCOUNT) === (account ?? DEFAULT_ACCOUNT))
+      if (held.length) throw none(held)
+      return { tool: provider, account }
+    }
+    // The launcher refuses a sign-in of the project user's own that ended, before the tool can report it.
+    if (launcher && !sharedSignIn(provider)) chooseAccount.outdate()
+    const scopedPolicy = { tools: [provider], switchAt: policy.switchAt, excludedAccounts: exclusions }
     const active = activeLimits(limits, now).filter(limit => limit.tool === provider)
     const usage = routingUsage(limits, scopedPolicy.tools, now), held = limitBlocks(active)
-    const toolLimits = held.filter(limit => !limit.family || limit.families)
+    const toolLimits = held.filter(wide)
     const picked = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
       const route = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, explicit: { model: selected },
         blocked: [...blocks, ...signedOut] }).chosen
@@ -77,11 +92,7 @@ export function embeddedChat({ root, project = root, whole, orchestrator: provid
       // of models that is full has its reset here, so it is refused with it.
       return route(held) ?? (toolLimits.length < held.length ? route(toolLimits) : null)
     })
-    if (!picked) {
-      const until = limitTimes(active.filter(limit => limitHolds(limit, { tool: provider, model: selected })), now)
-      throw new SkillPackageError(`No account is available for ${provider}.` +
-        (until && translator(language)(` Usage limit until ${until}.`, ` ${until}까지 사용량 한도입니다.`)))
-    }
+    if (!picked) throw none(holding(active))
     return picked
   }
   const pick = selectRoute ?? (provider && !lobby ? fixedTool : null)

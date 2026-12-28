@@ -108,7 +108,8 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // explicit: { tool, model, effort } the user pinned; blocked: [{ tool, family?, families?, own?, model?, effort?, reason? }]
 // options this run must not take (a usage limit, a sign-in failure); worker: the reviewed worker's route.
 // avoid: routes whose units on this task ended it unfinished with nothing to show; unless pinned, an
-// option on another tool at their level or above, or on their tool above it, runs first (source escalated).
+// option on another tool at their level or above, or on their tool above it, runs first (source escalated). A pinned
+// effort alone does not keep a preference on them.
 // preferred: [{ tool, model?, effort? }] (parsePreferences), what the coordinator would like, in order. A probe and a
 // coordinator ignore it. The first one that can run now is chosen (source preference), before the run: and the start.
 // preference, in the answer when there was one: { asked, passed: [{ option, reason }] }, passed being each one up to the
@@ -200,8 +201,9 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const demote = (entries) => [...entries].sort(behind)
   const excluded = (tool) => Boolean(policy) && !policy.tools.includes(tool)
   const refused = pin.tool && excluded(pin.tool) ? [{ option: { tool: pin.tool }, reason: 'not-in-policy' }] : []
-  const escalate = (candidates, source) => {
-    if (pinned || !avoid.length || !candidates.length) return [candidates, source]
+  const escalate = (candidates, source) => pinned ? [candidates, source] : raise(candidates, source)
+  const raise = (candidates, source) => {
+    if (!avoid.length || !candidates.length) return [candidates, source]
     const higher = above(avoid)
     // A tool at its own setting is not raised by the model of its run:.
     const up = (option) => higher(option) && !(own(option.tool) && avoid.some(({ tool }) => tool === option.tool))
@@ -213,10 +215,13 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     ? { ...option, account } : option
   // A preference has its account already.
   const withAccount = option => option.account ? option : onAccount(option, pick(option)?.label)
-  // chain: the order that holds without a preference, its first one chosen.
-  const result = (chosen, source, chain, skipped) => {
-    const { wishes, preference } = prefer(chain)
-    if (!wishes.length) return answer(chosen, source, chain, skipped, preference)
+  // base: the order that holds without a preference, its first one chosen.
+  const result = (base, why, skipped) => {
+    const { wishes, preference, chain, source } = prefer(base, why)
+    if (!wishes.length) {
+      const { score, ...chosen } = chain[0] ?? {}
+      return answer(chain.length ? chosen : null, source, chain, skipped, preference)
+    }
     const order = [...wishes.map((route) => ({ ...route, score: scoreOf(route) })), ...chain]
     return answer(wishes[0], 'preference', order.filter((option, index) => order.findIndex((other) => same(other, option)) === index), skipped, preference)
   }
@@ -259,20 +264,25 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
       : roleEffort ? 'agents-efforts' : pin.effort ? 'pinned' : 'effort-unsupported'
     return { route, account, changed }
   }
-  // The routes of the preferences that can run, in order, as { wishes, preference }. chain: the order without one. One past
-  // the switch is passed over while another option is not. One that does not follow the avoided routes is passed over too.
-  const prefer = (chain) => {
-    if (!preferred.length || ['probe', 'coordinator'].includes(role)) return { wishes: [] }
-    const read = preferred.map((option) => ({ option, ...wishRoute(option, chain) }))
+  // The routes of the preferences that can run, in order, as { wishes, preference, chain, source }. base, why: the order
+  // without one and its source. One past the switch is passed over while another option is not. One that does not follow the
+  // avoided routes is passed over too, and then the order behind it follows them as well, whatever effort is pinned.
+  const prefer = (base, why) => {
+    if (!preferred.length || ['probe', 'coordinator'].includes(role)) return { wishes: [], chain: base, source: why }
+    const read = preferred.map((option) => ({ option, ...wishRoute(option, base) }))
+    const able = read.filter(({ reason }) => !reason)
+    // With no order behind them the next preference is the only other option: one that differs, else the same again.
+    const rules = !avoid.length ? [] : base.length ? [above(avoid)] : [above(avoid), (route) => !avoid.some((tried) => same(tried, route))]
+    const follows = rules.find((rule) => base.length || able.some(({ route }) => rule(route))) ?? (() => true)
     // Read on the account that would run it: an account under the switch comes first, so one past it says that none is left.
     const past = ({ route, account }) => atSwitch(route, account)
-    const under = [...chain.map((route) => ({ route, account: accountFor(route) })), ...read].some((next) => next.account && !past(next))
-    const follows = !avoid.length || !chain.length ? () => true : above(avoid)
+    const under = [...base.map((route) => ({ route, account: accountFor(route) })), ...able.filter(({ route }) => base.length || follows(route))].some((next) => next.account && !past(next))
     const judged = read.map((wish) => ({ ...wish, reason: wish.reason ?? (under && past(wish) ? 'over-switch' : follows(wish.route) ? null : 'avoided') }))
+    const [chain, source] = judged.some(({ reason }) => reason === 'avoided') ? raise(base, why) : [base, why]
     const at = judged.findIndex(({ reason }) => !reason)
     // What the order without a preference runs again is not passed over.
     const passed = judged.slice(0, at < 0 ? judged.length : at + 1).filter(({ reason, route, changed }) => reason ? at >= 0 || reason !== 'avoided' || !same(route, chain[0]) : changed)
-    return { wishes: judged.filter(({ reason }) => !reason).map(({ route, account }) => onAccount(route, account.label)),
+    return { chain, source, wishes: judged.filter(({ reason }) => !reason).map(({ route, account }) => onAccount(route, account.label)),
       preference: { asked: preferred, passed: passed.map(({ option, reason, changed }) => ({ option, reason: reason ?? changed })) } }
   }
   if (!catalog) {
@@ -286,14 +296,13 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     const all = demote([...head, ...(pin.tool ? [] : listedTools.filter((tool) => tool !== first).map(withPin).map(settle))])
     const outside = planned && excluded(planned.tool)
     const left = outside && !pin.tool ? [{ option: planned, reason: 'not-in-policy' }] : refused
-    if (!all.length) return result(null, 'none', [], left.length ? left : [{ option: {}, reason: 'no-tool' }])
+    if (!all.length) return result([], 'none', left.length ? left : [{ option: {}, reason: 'no-tool' }])
     const skipped = [...left, ...all.filter(isBlocked).map((option) => ({ option, reason: blockOf(settle(option))?.reason ?? 'blocked' }))]
     const open = all.filter((option) => !isBlocked(option)).map((option) => ({ ...option, score: scoreOf(option) }))
-    if (!open.length) return result(null, 'none', [], skipped)
+    if (!open.length) return result([], 'none', skipped)
     const [candidates, source] = escalate(open, pinned ? 'explicit' : !rec ? 'default' : outside ? 'not-in-policy' : same(open[0], head[0]) ? 'task' : 'nearest')
-    const { score, ...chosen } = candidates[0]
-    if (head.length && planned && over(head[0]) && !isBlocked(head[0]) && chosen.tool !== planned.tool) skipped.unshift({ option: planned, reason: 'over-switch' })
-    return result(chosen, source, candidates, skipped)
+    if (head.length && planned && over(head[0]) && !isBlocked(head[0]) && candidates[0].tool !== planned.tool) skipped.unshift({ option: planned, reason: 'over-switch' })
+    return result(candidates, source, skipped)
   }
   const order = (tool) => listedTools.includes(tool) ? listedTools.indexOf(tool) : AGENT_TOOLS.length
   let scope = pin.tool ? (excluded(pin.tool) ? [] : [pin.tool]) : listedTools
@@ -425,12 +434,11 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   // without the class of a reviewer.
   const least = lacks.size ? Math.min(...lacks.values()) : 0
   if (defaulted && wanted) scope.filter((tool) => stateOf(tool) === 'unknown').forEach((tool) => add(first(tool), undefined, least))
-  if (!candidates.length) return result(null, 'none', [], skipped)
+  if (!candidates.length) return result([], 'none', skipped)
   if (defaulted) candidates.sort((a, b) => lacks.get(a) - lacks.get(b) || behind(a, b))
   const [chain, source] = escalate(candidates, pinned ? 'explicit' : !rec ? 'default' : why === 'not-in-policy' ? why : available && same(candidates[0], settle(available)) ? 'task' : 'nearest')
-  const { score, ...chosen } = chain[0]
-  if (available && over(available) && (chosen.tool !== rec.tool || !over(chosen))) skipped.unshift({ option: rec, reason: 'over-switch' })
-  return result(chosen, source, chain, skipped)
+  if (available && over(available) && (chain[0].tool !== rec.tool || !over(chain[0]))) skipped.unshift({ option: rec, reason: 'over-switch' })
+  return result(chain, source, skipped)
 }
 
 // The route of a run that names its tool (--provider) under the default policy. That tool runs whatever the
