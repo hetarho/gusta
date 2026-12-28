@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261228-brandweb
-> mode:autopilot | host:srv2304254 | from:2026-12-28T01:06:18.916Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-28T01:06:18.916Z | to:2026-12-28T03:08:33.295Z | push:develop
 
 ## done
 - planning T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T677 T678 T679 T680: completed · claude[claude2]/fable@max (65b96c40e714)
@@ -580,11 +580,11 @@ gusta-kind: report
 
 ## checks
 - shared integration: merged into develop-next at bd4bf89c6caf5a5c9884aec3d909cbf17be31b99; no full check here: The work is on develop-next. tcgate@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
-- time: 29m — planning 29m/1 (model 29m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 29m; input 13.0M tokens, cache read 97%
-- task checks: 3 runs, 0m
 - usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 13025903, output 173900, cache read 12685822, cache creation 339977; cache read / processed input 97.4%; USD 14.933628400000005 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/0a0c71af-503a-4398-bad7-f610be81321e/report.md>)
+- time: 21m — planning 21m/1 (model 21m, task checks 0m), gate 0m, CI 0m, host 0m; slowest T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 21m; input 7.0M tokens, cache read 96%
+- task checks: 1 runs, 0m
 
 ## next
 - loop stopped: max-units
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at bd4bf89c6caf5a5c9884aec3d909cbf17be31b99
+- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at a88f3a685e66fcbfe2c029b2136fe0af7d15371e
