@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T10:46:27.192Z",
-  "sourceCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+  "snapshotAt": "2026-12-28T10:46:48.106Z",
+  "sourceCommit": "12e731c62aac48a36acfe5a6505187b501cc5c65",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -102,10 +102,10 @@
   },
   "summary": {
     "total": 20,
-    "completed": 16,
-    "remaining": 4,
+    "completed": 17,
+    "remaining": 3,
     "running": 0,
-    "review": 2,
+    "review": 1,
     "blocked": 0,
     "unassigned": 2
   },
@@ -130,14 +130,6 @@
         "T711"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T713",
-      "title": "Repair a check that failed before T697",
-      "dep": [
-        "T699"
-      ],
-      "status": "reviewing"
     },
     {
       "id": "T714",
@@ -1874,6 +1866,8 @@
       "submittedBase": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
       "submissionId": "7c605e92-5c98-4cfd-9c8c-59b2815a55bf",
       "submittedAt": "2026-12-28T10:44:39.051Z",
+      "integratedCommit": "12e731c62aac48a36acfe5a6505187b501cc5c65",
+      "integratedAt": "2026-12-28T10:46:29.500Z",
       "risk": null,
       "dispatch": {
         "id": "b766165c-f412-4e33-8665-13290d0f5cd9",
@@ -1931,6 +1925,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T10:44:38.419Z",
           "finishedAt": "2026-12-28T10:44:38.803Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+          "startedAt": "2026-12-28T10:46:27.750Z",
+          "finishedAt": "2026-12-28T10:46:28.953Z"
         }
       ]
     },
@@ -2097,7 +2098,7 @@
       "contributors": [
         "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-4"
       ],
-      "status": "reviewing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-28T10:38:51.666Z",
       "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
@@ -2113,17 +2114,24 @@
         "slot": 1,
         "provider": "codex",
         "model": null,
-        "status": "running",
-        "startedAt": "2026-12-28T10:45:52.051Z"
+        "status": "finished",
+        "startedAt": "2026-12-28T10:45:52.051Z",
+        "finishedAt": "2026-12-28T10:46:46.314Z",
+        "error": null,
+        "summary": "T713 커밋 52aa0827을 승인합니다. 기존 기대값을 유지하면서 모델 설정 조회와 외부 도구 실행을 격리하고, 임시 폴더 삭제 전에 실행 종료를 기다리도록 수정했습니다. 제출 근거에서 세 환경 모두 73개 테스트 통과와 실제 도구 호출 0건을 확인했습니다. 지정 검사는 분할 실행됐으며 최종 통합 검증은 조정자에게 맡깁니다."
       },
       "review": {
         "id": "5286955e-0c29-41f7-ad5e-fba1939f7a34",
         "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-1",
-        "status": "reviewing",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T713 커밋 52aa0827을 승인합니다. 기존 기대값을 유지하면서 모델 설정 조회와 외부 도구 실행을 격리하고, 임시 폴더 삭제 전에 실행 종료를 기다리도록 수정했습니다. 제출 근거에서 세 환경 모두 73개 테스트 통과와 실제 도구 호출 0건을 확인했습니다. 지정 검사는 분할 실행됐으며 최종 통합 검증은 조정자에게 맡깁니다.",
+        "findings": [],
         "commit": "52aa0827e2ad7dba7c771f63a8640e461544caf5",
         "baseCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
         "submissionId": "b99f64bf-aad7-4a3d-92d0-f30db4c9a83d",
-        "createdAt": "2026-12-28T10:45:51.117Z"
+        "createdAt": "2026-12-28T10:45:51.117Z",
+        "finishedAt": "2026-12-28T10:46:46.170Z"
       },
       "steps": [
         {
@@ -18698,6 +18706,104 @@
       "group": "strength",
       "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
       "taskId": "T700",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1919,
+      "at": "2026-12-28T10:46:29.141Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+            "startedAt": "2026-12-28T10:46:27.750Z",
+            "finishedAt": "2026-12-28T10:46:28.953Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1920,
+      "at": "2026-12-28T10:46:29.500Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "12e731c62aac48a36acfe5a6505187b501cc5c65",
+        "integratedAt": "2026-12-28T10:46:29.500Z"
+      }
+    },
+    {
+      "sequence": 1921,
+      "at": "2026-12-28T10:46:46.170Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "5286955e-0c29-41f7-ad5e-fba1939f7a34",
+          "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T713 커밋 52aa0827을 승인합니다. 기존 기대값을 유지하면서 모델 설정 조회와 외부 도구 실행을 격리하고, 임시 폴더 삭제 전에 실행 종료를 기다리도록 수정했습니다. 제출 근거에서 세 환경 모두 73개 테스트 통과와 실제 도구 호출 0건을 확인했습니다. 지정 검사는 분할 실행됐으며 최종 통합 검증은 조정자에게 맡깁니다.",
+          "findings": [],
+          "commit": "52aa0827e2ad7dba7c771f63a8640e461544caf5",
+          "baseCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+          "submissionId": "b99f64bf-aad7-4a3d-92d0-f30db4c9a83d",
+          "createdAt": "2026-12-28T10:45:51.117Z",
+          "finishedAt": "2026-12-28T10:46:46.170Z"
+        }
+      }
+    },
+    {
+      "sequence": 1922,
+      "at": "2026-12-28T10:46:46.315Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "bc7d33f7-ea1e-410a-9d4f-27715595df0c",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T10:45:52.051Z",
+          "finishedAt": "2026-12-28T10:46:46.314Z",
+          "error": null,
+          "summary": "T713 커밋 52aa0827을 승인합니다. 기존 기대값을 유지하면서 모델 설정 조회와 외부 도구 실행을 격리하고, 임시 폴더 삭제 전에 실행 종료를 기다리도록 수정했습니다. 제출 근거에서 세 환경 모두 73개 테스트 통과와 실제 도구 호출 0건을 확인했습니다. 지정 검사는 분할 실행됐으며 최종 통합 검증은 조정자에게 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1923,
+      "at": "2026-12-28T10:46:46.652Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
