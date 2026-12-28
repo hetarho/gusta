@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | strength | hq-dev1-pve2-vm2 | autopilot | 2026-12-28T05:58Z | 2026-12-28T07:32Z | T699 | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | eaca9eb304bdc799e7a2a321 |
 | brandweb | srv2304254 | autopilot | 2026-12-28T08:15Z | 2026-12-28T08:15Z | - | gusta-session-start-brandweb-8fe4f1ff | b3a8994e80d3 | ac55cb7c221b2cc542ea6f05 |
-| tokcost | srv2304254 | autopilot | 2026-12-28T08:44Z | 2026-12-28T08:53Z | T691 | gusta-session-start-tokcost-71c663e7 | ad89b1bcddc2 | 3d06923682e17b8a330a329d |
+| tokcost | srv2304254 | autopilot | 2026-12-28T08:44Z | 2026-12-28T08:55Z | - | gusta-session-start-tokcost-71c663e7 | 848b16c2c714 | 3d06923682e17b8a330a329d |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -794,8 +794,10 @@ gusta-kind: sessions
 | T655 | work | gusta-session-start-brandweb-8fe4f1ff | 06188b99c3ec | 2026-12-28T08:33Z |
 | T690 | tokcost | gusta-session-start-tokcost-71c663e7 | d7ac40eba841 | 2026-12-28T08:52Z |
 | T719 | st719 | gusta-session-start-st719-7850bd40 | b26a868ed655 | 2026-12-28T08:52Z |
+| T691 | tokcost | gusta-session-start-tokcost-71c663e7 | 848b16c2c714 | 2026-12-28T08:55Z |
 
 ## log
+- 261228 T691 done
 - 261228 T719 done
 - 261228 T690 done
 - 261228 sketch settings-tabs done: HYPER-61@80, T719
@@ -815,4 +817,3 @@ gusta-kind: sessions
 - 261228 owner: preview list·stop keep today's answers, no account check added
 - 261228 T689 integrated
 - 261228 T710 integrated
-- 261228 gusta-improve review/token-cost-261224: re-measured on 0.29.0 (27 loops), record and F7 on the plan branch at 958bb7f4, three suggest lines in the inbox
