@@ -19,16 +19,15 @@ The owner also sees plans of five steps that take one minute, one minute, one mi
 - v1: the command for the plan, steps bound to tasks, the grouping rule in the coordinator's instruction, the plan sheet and the pill / not: an estimate of time left
 
 ## views
-- [?] a-amount: the bar has one part for each step as wide as the tasks it covers, the number is the share done
-- [?] b-steps: large steps counted alike (1/3), the current step shows its own tasks on a small bar
+- -
 
 ## prototype
 - -
 
 ## domains
-- [o] ARCH-8: steps come by a command and follow task state; "the coordinator's own plan steps stay as written" changes
-- [o] WEB-28: what the plan sheet and the pill count
+- [o] ARCH: ARCH-8, steps come by a command and follow task state; "the coordinator's own plan steps stay as written" changes
+- [o] WEB: WEB-28, what the plan sheet and the pill count
 
 ## open
-- Which view stays: a-amount or b-steps
+- Which draft stays: a-amount (the bar has one part for each step as wide as the tasks it covers, the number is the share done) or b-steps (large steps counted alike as 1/3, the current step shows its own tasks on a small bar)
 - Is "the CLI updates the steps" the reading above (the CLI finishes a step from task state), or only that the coordinator reports each step by a command
