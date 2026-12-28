@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r82 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r83 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -293,10 +293,13 @@ gusta-first: [1, 2, 5]
   - The tones are those of the theme →=WEB-15.
   - On a signed-out account the sign-in action is the emphasized control of its row.
   - The accounts view →~WEB-10 and every other place that shows an account's sign-in state use the same mark.
-- WEB-27 [o] The owner starts a new conversation in a room with one press from each of its views, at any time.
+- WEB-27 [o] The owner starts a new conversation in a room with one press from its Chat view, at any time.
   - The button, its sizes and what a press does are those of the lobby →=WEB-24.
   - One press differs: a trusted device does not go to an open empty conversation that is marked external, but gets one without a mark in its place →=WEB-33.
-  - In Chat it stands after the tabs. The other views →~WEB-10 have no tab line: there it stands in the header left of the menu button →~WEB-43, or after the switch in a header of two lines →=WEB-10, and a press shows the Chat view. ← it stands with the tabs it adds to, and no view may need a second press
+  - The button stands in the Chat view only: after the tabs. ← it stands with the tabs it adds to
+  - A Chat view without a tab line has it in the header left of the menu button →~WEB-43, or after the switch in a header of two lines →=WEB-10.
+  - The other views →~WEB-10 have no such button: from there the owner goes to Chat first. ← a second press is accepted there
+  - A new conversation started from another view →~WEB-43 →~WEB-53 →~WEB-54 shows the Chat view.
   - It is there also while a turn or a run of the room works →=ARCH-13. A run belongs to its conversation: its band and its Stop stay with it.
   - Open questions, approvals and waiting messages stay in their own conversation.
   - Starting one calls no model →~WEB-4 and deletes nothing. The project's files, branches, tasks, reports and previews do not change.
@@ -515,7 +518,7 @@ gusta-first: [1, 2, 5]
 - WEB-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
   - The sheet lists a new conversation →=WEB-27, project settings →=WEB-44, the learned defaults →=WEB-56, the inbox →=WEB-45, a Yammy run →=WEB-28 and past conversations →=WEB-40, in this order.
   - The menu button shows a mark while the inbox holds an entry that waits for the owner's answer, and the inbox row shows how many.
-  - In the views without a tab line the header has one more button, for a new conversation →=WEB-27. It keeps no other button for what the sheet lists. The button at the end of the tab line →~WEB-40 and the Yammy button above the input box →~WEB-28 stay.
+  - In a Chat view without a tab line the header has one more button, for a new conversation →=WEB-27. It keeps no other button for what the sheet lists. The button at the end of the tab line →~WEB-40 and the Yammy button above the input box →~WEB-28 stay.
   - An action that cannot run now is shown dimmed with its reason, as on its own button.
   - An external session's sheet lists only what its allow-list names →=WEB-32.
   - The lobby has no menu button. Its Settings holds what belongs to every project →=WEB-44.
@@ -902,7 +905,7 @@ gusta-first: [1, 2, 5]
 - live host name: owner(Live → host names → name inside the saved token's zone) → server(DNS record → certificate → route) → the product answers under it
 - restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(cut turns go on once in their sessions | cut again ⇒ shown as cut | rooms, notices and previews restored)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
-- new conversation: owner(plus after the tabs | header button of a room's other views) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session | in a room its workspace)
+- new conversation: owner(plus after the tabs | header button of a room's Chat view without tabs) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session | in a room its workspace)
 - tabs: owner(changes the tab ⇒ others go on | closes it ⇒ among the past ones, work goes on) → server keeps the open tabs → every paired device
 - past conversations: owner(button at the end of the tab line) → sheet(newest first) → conversation(read, no session) → message ⇒ tab, continued from its native session or the saved history
 - external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
@@ -943,6 +946,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r83 261228 WEB-27✎ WEB-43✎ A new conversation of a room with one press from each view, by a header button in the views without tabs → from the Chat view only.
 - r82 261228 WEB-27✎ WEB-33✎ A new conversation of a trusted device goes to the open empty conversation, also a marked one → an empty marked one is closed and an unmarked one takes its place, so the room's mark can end.
 - r81 261228 WEB-37✎ A sheet that a press outside closes is pushed down by its mark → by its mark, its title or its content, where the content is at its scroll top. A mouse still pushes by the mark only.
 - r80 261228 HYPER-61+ The lobby's Settings is divided into three tabs (Screen, GUSTA, Connection), and each part is on one tab only.
