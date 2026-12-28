@@ -28,14 +28,13 @@ gusta-registered: true
 | room-sketch-showcase-tabs | ready@261227 |
 | project-kit-auto-update | open@261228 |
 | task-check-gate | open@261228 |
-| sketch-preview-unsaved | open@261228 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 59 | 59 | - | 0 |
-| HYPER | 72 | 72 | - | 0 |
+| ARCH | 60 | 60 | - | 0 |
+| HYPER | 73 | 73 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -54,6 +53,9 @@ gusta-registered: true
 | T643 | The commits of a GUSTA install or update are pushed whenever the project has a remote | HYPER ARCH | - | todo |
 | T644 | The card of a GUSTA install or update says for each commit whether it was published | HYPER | T643 | todo |
 | T645 | A room keeps the status of its working run when a turn starts in it | HYPER ARCH | - | todo |
+| T646 | The sketch commands say at once when the room does not show the sketch | ARCH | - | todo |
+| T647 | The exhibits of a room name the sketch previews that have no saved record | HYPER ARCH | - | todo |
+| T648 | The Sketch view shows a notice for a sketch preview that is not saved | HYPER | T647 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -93,3 +95,4 @@ gusta-registered: true
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
 - gusta-implement-task T632 (learned defaults: T632 first, then T633 and T634, then T635, T636 last)
 - gusta-implement-task T645 (a room keeps the status of its working run when a turn starts in it)
+- gusta-implement-task T646 (an unsaved sketch preview is told and shown: T646 and T647 are independent, T648 after T647)

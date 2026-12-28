@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r72 | One always-on server commands every project and administers itself from the owner's phone.
+> r73 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -724,6 +724,12 @@ gusta-first: [1, 2, 5]
     - In Sketch, on a topic whose wireframe is chosen and that has no showcase: Showcase this, a request to compare working variants of that wireframe.
     - Nothing is sent until the owner sends it. The owner may change the prepared text first.
   - A view without a waiting topic says so in words and has one button, Start a sketch or Start a showcase. It opens a new conversation →=HYPER-27 with a request in the input box that the owner completes.
+  - A sketch whose preview is open →=HYPER-6 and that has no saved record →=ARCH-40 is not hidden. The Sketch view shows a notice for it, above the topic or above the words of a view without one.
+    - The notice carries the sketch's name, the words that it is a preview only and not saved yet, its preview address and two buttons.
+    - Open: the preview address in a new window.
+    - To the conversation: the conversation that serves the preview, with a request to save the sketch in the input box. Nothing is sent until the owner sends it. Where that conversation is not known, a new conversation →=HYPER-27 with the same request.
+    - It is no topic: it is not framed, not counted and offers no Choose this one. ← an unsaved sketch that hangs like a saved one hides the failed save
+    - The notice leaves when the record is saved or the preview closes.
   - One line at the foot opens the past topics of that view, newest first, each with its day and the option that was chosen. A past topic shows no option that is no longer kept →~HYPER-6.
   - A held room →=HYPER-46 shows both views and offers no pick that starts work.
   - While a view is open it is read again when the room's state changes and at least once a minute. A failed read keeps what was shown and says why →=HYPER-13.
@@ -826,6 +832,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r73 261228 HYPER-53✎ A sketch preview without a saved record absent from the Sketch view without a reason → a notice with its name, its address, Open and a button to its conversation with a request to save, never a topic.
 - r72 261228 HYPER-46✎ The commits of an install or update published only as the project's push setting says → pushed whenever the project has a remote, and the card says for each commit whether it was published.
 - r71 261227 HYPER-9✎ HYPER-20✎ A turn that a stop or a restart ended shown as cut until the owner's next message → goes on once by itself in the same session after the next start.
 - r70 261227 HYPER-56+ HYPER-43✎ No screen for what the owner repeats → a card asks at the third conversation, and the menu lists the learned defaults and the candidates.

@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION sketch-preview-unsaved
-> st:open@261228 | stage:3 | An open sketch preview is found in the room's Sketch view, or the owner and the session are told at once why it is not there
+> st:converted@261228 | stage:3 | An open sketch preview is found in the room's Sketch view, or the owner and the session are told at once why it is not there
 
 ## vision
 Reported on 261228 against 0.29.0: wireframes were written under `.tmp/sketch/<slug>/` and served with `vibe sketch serve <slug>`. The preview address opened, but the room's Sketch view did not show the sketch and gave no reason.
@@ -32,8 +32,8 @@ Core value: while a preview is open, the owner finds it in the Sketch view or re
 - -
 
 ## domains
-- [o] HYPER-53: an open sketch preview without a saved record in the Sketch view
-- [o] ARCH: what `sketch serve` and `sketch save` tell the session, and the file types `sketch serve` answers
+- [o] HYPER: an open sketch preview without a saved record in the Sketch view (HYPER-53) →HYPER
+- [o] ARCH: what `sketch serve` and `sketch save` tell the session, and the file types `sketch serve` answers (ARCH-40) →ARCH
 
 ## open
 - -
