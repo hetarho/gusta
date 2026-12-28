@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261228-brandweb
-> mode:autopilot | host:srv2304254 | from:2026-12-28T01:06:18.916Z | to:2026-12-28T02:26:30.246Z | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-28T01:06:18.916Z | to:- | push:develop
 
 ## done
 - planning T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T677 T678 T679 T680: completed · claude[claude2]/fable@max (65b96c40e714)
