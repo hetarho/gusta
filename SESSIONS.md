@@ -780,9 +780,9 @@ gusta-kind: sessions
 - 261228 suggest T699 ARCH-15: 선호에 에포트를 적지 않으면(`--prefer agy/<모델>`) 같은 모델을 쓰는 태스크 `run:`의 에포트가 사라진다. 도구만 적은 선호(`--prefer agy`)는 에포트를 지킨다. 지금 동작은 그대로 두었다. 같은 모델이면 `run:`의 에포트를 지키도록 ARCH-15에 정하기를 권한다.
 - 261228 suggest T699: 작업 묶음에서 제출이 형식 때문에 거절되면 워커가 고친 문서가 미커밋으로 남아 다음 실행이 `미커밋·미추적 변경이 있습니다`로 멈춘다. 이번에는 내용을 바꾸지 않고 커밋해서 이어 갔다. 거절된 제출의 문서 수정은 실행기가 커밋하거나 되돌리게 하기를 권한다.
 - 261228 suggest T718 ARCH-5: 태스크 단계 검사는 바뀐 테스트 파일만 돌려, T705가 바꾼 안내문을 옛 문장으로 검사하던 test/editor-chat.test.mjs의 실패를 놓쳤다. 통합 전에 바뀐 모듈을 쓰는 테스트까지 돌려 찾았고 T718로 고친다. 묶음의 단위 검사에 `바뀐 src 모듈을 쓰는 테스트`를 넣기를 권한다(161개 파일, 세 갈래로 가장 긴 갈래 6.0분).
-- 261228 decided T701 ARCH-15: `--prefer`는 끊긴 실행이 남긴 단위·태스크를 이어받을 때만 유지된다. `--max-dispatches`로 끊긴 묶음에 열린 단위가 없으면 다음 실행은 새 실행으로 보고 태스크 `run:`대로 배정한다. 리뷰는 이것도 유지하라고 했으나 정상 배정이고 아무것도 멈추지 않아 T701에 경계로 적고 넘어갔다. `vibe session publish`로 다시 올린 기록에도 선호가 빠진다. 대안: 태그·묶음마다 선호를 저장해 바꿀 때까지 유지한다.
 
 ## log
+- 261228 web client: confirmed decided T701 ARCH-15
 - 261228 web client: confirmed suggest T714 T718
 - 261228 web client: confirmed suggest HYPER-57 T668
 - 261228 web client: confirmed decided T723
@@ -802,4 +802,3 @@ gusta-kind: sessions
 - 261228 T660 integrated
 - 261228 T657 integrated
 - 261228 T659 integrated
-- 261228 T673 integrated
