@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T10:37:29.548Z",
-  "sourceCommit": "19168b4dd4c26b18b7f4d5e7ec99b072acd97fee",
+  "snapshotAt": "2026-12-28T10:45:07.528Z",
+  "sourceCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -102,12 +102,12 @@
   },
   "summary": {
     "total": 20,
-    "completed": 14,
-    "remaining": 6,
-    "running": 0,
-    "review": 0,
+    "completed": 15,
+    "remaining": 5,
+    "running": 2,
+    "review": 1,
     "blocked": 0,
-    "unassigned": 6
+    "unassigned": 2
   },
   "tasks": [
     {
@@ -116,7 +116,7 @@
       "dep": [
         "T699"
       ],
-      "status": "todo"
+      "status": "reviewing"
     },
     {
       "id": "T701",
@@ -124,15 +124,7 @@
       "dep": [
         "T699"
       ],
-      "status": "todo"
-    },
-    {
-      "id": "T702",
-      "title": "`vibe ab` takes `--prefer` where its first session fixes the combination",
-      "dep": [
-        "T699"
-      ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T712",
@@ -153,7 +145,7 @@
       "dep": [
         "T699"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T714",
@@ -1345,6 +1337,8 @@
       "submittedBase": "19168b4dd4c26b18b7f4d5e7ec99b072acd97fee",
       "submissionId": "027059b1-be5a-4e12-b5f7-7598b07ee1f4",
       "submittedAt": "2026-12-28T10:33:28.360Z",
+      "integratedCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+      "integratedAt": "2026-12-28T10:38:43.051Z",
       "risk": null,
       "dispatch": {
         "id": "cdfb904e-6165-47c3-923a-e97996fb11ca",
@@ -1781,6 +1775,13 @@
           "startedAt": "2026-12-28T10:33:27.827Z",
           "finishedAt": "2026-12-28T10:33:28.156Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+          "startedAt": "2026-12-28T10:37:30.229Z",
+          "finishedAt": "2026-12-28T10:38:42.457Z"
+        }
       ]
     },
     {
@@ -1860,6 +1861,200 @@
           "finishedAt": "2026-12-28T09:45:34.104Z"
         }
       ]
+    },
+    {
+      "id": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "group": "strength",
+      "taskId": "T700",
+      "tasks": [
+        "T700"
+      ],
+      "lane": null,
+      "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-1",
+      "contributors": [
+        "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-1"
+      ],
+      "status": "reviewing",
+      "reason": null,
+      "createdAt": "2026-12-28T10:38:46.220Z",
+      "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+      "verifiedCommit": "92225495cb5d643902df51601bda57f655b20429",
+      "submittedBase": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+      "submissionId": "7c605e92-5c98-4cfd-9c8c-59b2815a55bf",
+      "submittedAt": "2026-12-28T10:44:39.051Z",
+      "risk": null,
+      "dispatch": {
+        "id": "b766165c-f412-4e33-8665-13290d0f5cd9",
+        "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+        "role": "reviewer",
+        "slot": 2,
+        "provider": "claude",
+        "model": null,
+        "status": "running",
+        "startedAt": "2026-12-28T10:44:42.865Z"
+      },
+      "review": {
+        "id": "33dc1a52-fe74-4c24-99a3-a0c95512ed8e",
+        "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-2",
+        "status": "reviewing",
+        "commit": "92225495cb5d643902df51601bda57f655b20429",
+        "baseCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+        "submissionId": "7c605e92-5c98-4cfd-9c8c-59b2815a55bf",
+        "createdAt": "2026-12-28T10:44:41.898Z"
+      },
+      "steps": [
+        {
+          "taskId": "T700",
+          "commit": "92225495cb5d643902df51601bda57f655b20429",
+          "at": "2026-12-28T10:44:38.958Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T10:44:38.419Z",
+              "finishedAt": "2026-12-28T10:44:38.803Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T10:44:38.419Z",
+          "finishedAt": "2026-12-28T10:44:38.803Z"
+        }
+      ]
+    },
+    {
+      "id": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "group": "strength",
+      "taskId": "T701",
+      "tasks": [
+        "T701"
+      ],
+      "lane": null,
+      "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-2",
+      "contributors": [
+        "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-2"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T10:38:48.051Z",
+      "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+      "dispatch": {
+        "id": "5c991b4e-7041-4cc1-9793-2a4241934f71",
+        "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": null,
+        "status": "running",
+        "startedAt": "2026-12-28T10:38:49.363Z"
+      }
+    },
+    {
+      "id": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "group": "strength",
+      "taskId": "T702",
+      "tasks": [
+        "T702"
+      ],
+      "lane": null,
+      "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-3",
+      "contributors": [
+        "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-3"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-28T10:38:49.869Z",
+      "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+      "verifiedCommit": "fef4401ced270722d3eef8a40eed561a49d47286",
+      "submittedBase": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+      "submissionId": "2642d814-ca3c-4d69-b37d-c81a6a0a88eb",
+      "submittedAt": "2026-12-28T10:43:17.875Z",
+      "risk": null,
+      "dispatch": {
+        "id": "b576b047-d2f9-4125-b65a-e3c9d351cacb",
+        "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": null,
+        "status": "finished",
+        "startedAt": "2026-12-28T10:43:21.375Z",
+        "finishedAt": "2026-12-28T10:45:05.902Z",
+        "error": null,
+        "summary": "T702 (fef4401c) meets its four acceptance items on code reading, with no P1/P2 findings.\n- **First session:** `firstSessionOptions` passes the preference to `sessionRoute` only while no combination is saved. Later sessions run the saved combination.\n- **Waiting preference:** a start without a session keeps `--prefer` in the record and in its remote copy. The first run's own `--prefer` overrides it.\n- **Refusal:** once the combination is fixed, also after a race between two first runs, `--prefer` gets the `--difficulty` message naming that combination.\n- **Results:** scaffold, run, `--all` and first-session bench results carry `preference { asked, passed }` next to what ran.\n\nI checked the routes the new tests expect with in-memory stubs, and they match. A waiting preference beside `--provider` or `--model` gives way to the pin with the reason `pinned`. Lint reports no errors.\n\n**Not yet run:** the worker's name filter (14/14 passed) ran only one case of `test/vibe-ab-route.test.mjs`, the in-memory one. The three changed cases that use real Git worktrees (first run, waiting start, scaffold start) were run neither by the worker nor by me. The task result says that file was deferred. The group verify command includes it, so integration depends on that run passing.\n\nThe guide text for `--prefer` belongs to T712."
+      },
+      "review": {
+        "id": "1c21d072-4ee0-469f-988d-063c9b74004e",
+        "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T702 (fef4401c) meets its four acceptance items on code reading, with no P1/P2 findings.\n- **First session:** `firstSessionOptions` passes the preference to `sessionRoute` only while no combination is saved. Later sessions run the saved combination.\n- **Waiting preference:** a start without a session keeps `--prefer` in the record and in its remote copy. The first run's own `--prefer` overrides it.\n- **Refusal:** once the combination is fixed, also after a race between two first runs, `--prefer` gets the `--difficulty` message naming that combination.\n- **Results:** scaffold, run, `--all` and first-session bench results carry `preference { asked, passed }` next to what ran.\n\nI checked the routes the new tests expect with in-memory stubs, and they match. A waiting preference beside `--provider` or `--model` gives way to the pin with the reason `pinned`. Lint reports no errors.\n\n**Not yet run:** the worker's name filter (14/14 passed) ran only one case of `test/vibe-ab-route.test.mjs`, the in-memory one. The three changed cases that use real Git worktrees (first run, waiting start, scaffold start) were run neither by the worker nor by me. The task result says that file was deferred. The group verify command includes it, so integration depends on that run passing.\n\nThe guide text for `--prefer` belongs to T712.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T702 src/vibe-ab.mjs:1014-1017",
+            "message": "The resume merge of `prep.prefer` appears to have no effect. Only `abStart` writes `prefer`, before the first publish, and `portable` already carries `prep` whole. Resume also refuses records whose `createdAt` or `base` differ, so both sides already hold the same value. Optional: remove the four lines."
+          },
+          {
+            "priority": "P3",
+            "where": "T702 src/vibe-ab.mjs:532-535",
+            "message": "The waiting preference is stored in `record.prep`, which the comment at line 526 describes as what resume needs to set the variants up again. `difficulty` waits at the top level of the record, and the impl notes say the preference takes the same places. It works, because `portable` copies `prep`, and it avoids editing src/vibe-ab-remote.mjs, which is outside touches. Optional, in a later change that may touch that file: store it as `record.prefer` beside `difficulty` and add the key to `portable`."
+          }
+        ],
+        "commit": "fef4401ced270722d3eef8a40eed561a49d47286",
+        "baseCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+        "submissionId": "2642d814-ca3c-4d69-b37d-c81a6a0a88eb",
+        "createdAt": "2026-12-28T10:43:20.465Z",
+        "finishedAt": "2026-12-28T10:45:05.754Z"
+      },
+      "steps": [
+        {
+          "taskId": "T702",
+          "commit": "fef4401ced270722d3eef8a40eed561a49d47286",
+          "at": "2026-12-28T10:43:17.778Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T10:43:17.202Z",
+              "finishedAt": "2026-12-28T10:43:17.597Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T10:43:17.202Z",
+          "finishedAt": "2026-12-28T10:43:17.597Z"
+        }
+      ]
+    },
+    {
+      "id": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "group": "strength",
+      "taskId": "T713",
+      "tasks": [
+        "T713"
+      ],
+      "lane": null,
+      "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-4",
+      "contributors": [
+        "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-4"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T10:38:51.666Z",
+      "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+      "dispatch": {
+        "id": "c783fd9a-3ef0-4eb1-a572-e313c18a1b26",
+        "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+        "role": "worker",
+        "slot": 4,
+        "provider": "claude",
+        "model": null,
+        "status": "running",
+        "startedAt": "2026-12-28T10:38:52.748Z"
+      }
     }
   ],
   "history": [
@@ -17174,6 +17369,795 @@
         "T698",
         "T699"
       ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1861,
+      "at": "2026-12-28T10:38:42.678Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+            "startedAt": "2026-12-28T10:37:30.229Z",
+            "finishedAt": "2026-12-28T10:38:42.457Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1862,
+      "at": "2026-12-28T10:38:43.051Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+        "integratedAt": "2026-12-28T10:38:43.051Z"
+      }
+    },
+    {
+      "sequence": 1863,
+      "at": "2026-12-28T10:38:46.220Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+        "group": "strength",
+        "taskId": "T700",
+        "tasks": [
+          "T700"
+        ],
+        "lane": null,
+        "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-1",
+        "contributors": [
+          "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T10:38:46.220Z",
+        "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf"
+      }
+    },
+    {
+      "sequence": 1864,
+      "at": "2026-12-28T10:38:46.922Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1865,
+      "at": "2026-12-28T10:38:47.521Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "6d09c62c-629d-4b04-a758-6925514f1a3e",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T10:38:47.521Z"
+        }
+      }
+    },
+    {
+      "sequence": 1866,
+      "at": "2026-12-28T10:38:47.661Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "6d09c62c-629d-4b04-a758-6925514f1a3e",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T10:38:47.521Z"
+        }
+      }
+    },
+    {
+      "sequence": 1867,
+      "at": "2026-12-28T10:38:48.051Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+        "group": "strength",
+        "taskId": "T701",
+        "tasks": [
+          "T701"
+        ],
+        "lane": null,
+        "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-2",
+        "contributors": [
+          "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T10:38:48.051Z",
+        "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf"
+      }
+    },
+    {
+      "sequence": 1868,
+      "at": "2026-12-28T10:38:48.762Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1869,
+      "at": "2026-12-28T10:38:49.363Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5c991b4e-7041-4cc1-9793-2a4241934f71",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T10:38:49.363Z"
+        }
+      }
+    },
+    {
+      "sequence": 1870,
+      "at": "2026-12-28T10:38:49.495Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5c991b4e-7041-4cc1-9793-2a4241934f71",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T10:38:49.363Z"
+        }
+      }
+    },
+    {
+      "sequence": 1871,
+      "at": "2026-12-28T10:38:49.869Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "568aa4f6-878c-441c-ba97-882ded6375f2",
+        "group": "strength",
+        "taskId": "T702",
+        "tasks": [
+          "T702"
+        ],
+        "lane": null,
+        "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-3",
+        "contributors": [
+          "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-3"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T10:38:49.869Z",
+        "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf"
+      }
+    },
+    {
+      "sequence": 1872,
+      "at": "2026-12-28T10:38:50.584Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1873,
+      "at": "2026-12-28T10:38:51.114Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7212df7c-d530-4818-9d26-6eb1b4ad580f",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T10:38:51.114Z"
+        }
+      }
+    },
+    {
+      "sequence": 1874,
+      "at": "2026-12-28T10:38:51.252Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7212df7c-d530-4818-9d26-6eb1b4ad580f",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T10:38:51.114Z"
+        }
+      }
+    },
+    {
+      "sequence": 1875,
+      "at": "2026-12-28T10:38:51.666Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+        "group": "strength",
+        "taskId": "T713",
+        "tasks": [
+          "T713"
+        ],
+        "lane": null,
+        "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-4",
+        "contributors": [
+          "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-4"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T10:38:51.666Z",
+        "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf"
+      }
+    },
+    {
+      "sequence": 1876,
+      "at": "2026-12-28T10:38:52.357Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1877,
+      "at": "2026-12-28T10:38:52.748Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c783fd9a-3ef0-4eb1-a572-e313c18a1b26",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 4,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T10:38:52.748Z"
+        }
+      }
+    },
+    {
+      "sequence": 1878,
+      "at": "2026-12-28T10:38:52.881Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c783fd9a-3ef0-4eb1-a572-e313c18a1b26",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 4,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T10:38:52.748Z"
+        }
+      }
+    },
+    {
+      "sequence": 1879,
+      "at": "2026-12-28T10:43:16.422Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1880,
+      "at": "2026-12-28T10:43:16.789Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1881,
+      "at": "2026-12-28T10:43:17.003Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1882,
+      "at": "2026-12-28T10:43:17.875Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "fef4401ced270722d3eef8a40eed561a49d47286",
+        "submittedBase": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+        "submissionId": "2642d814-ca3c-4d69-b37d-c81a6a0a88eb",
+        "submittedAt": "2026-12-28T10:43:17.875Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T702",
+            "commit": "fef4401ced270722d3eef8a40eed561a49d47286",
+            "at": "2026-12-28T10:43:17.778Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T10:43:17.202Z",
+                "finishedAt": "2026-12-28T10:43:17.597Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T10:43:17.202Z",
+            "finishedAt": "2026-12-28T10:43:17.597Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1883,
+      "at": "2026-12-28T10:43:18.105Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "7212df7c-d530-4818-9d26-6eb1b4ad580f",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T10:38:51.114Z",
+          "finishedAt": "2026-12-28T10:43:18.105Z",
+          "error": null,
+          "summary": "T702 구현을 완료했습니다. 첫 세션이 실행 가능한 선호 조합을 고정하고, 세션 없이 시작하면 선호를 저장해 다음 실행에 적용합니다. 이후 --prefer는 고정된 조합을 명시해 거절하며, 결과에는 실제 실행 조합과 선호를 건너뛴 이유가 표시됩니다. lint와 단위 테스트 14개가 통과했습니다. 다른 태스크의 경고 4건과 검토 후보 24건을 기록했고, Git 작업 트리를 사용하는 통합 검사와 전체 검증은 공동 최종 관문에 인계했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1884,
+      "at": "2026-12-28T10:43:20.465Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "1c21d072-4ee0-469f-988d-063c9b74004e",
+          "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-1",
+          "status": "reviewing",
+          "commit": "fef4401ced270722d3eef8a40eed561a49d47286",
+          "baseCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+          "submissionId": "2642d814-ca3c-4d69-b37d-c81a6a0a88eb",
+          "createdAt": "2026-12-28T10:43:20.465Z"
+        }
+      }
+    },
+    {
+      "sequence": 1885,
+      "at": "2026-12-28T10:43:21.375Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b576b047-d2f9-4125-b65a-e3c9d351cacb",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T10:43:21.375Z"
+        }
+      }
+    },
+    {
+      "sequence": 1886,
+      "at": "2026-12-28T10:43:21.538Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b576b047-d2f9-4125-b65a-e3c9d351cacb",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T10:43:21.375Z"
+        }
+      }
+    },
+    {
+      "sequence": 1887,
+      "at": "2026-12-28T10:44:37.559Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1888,
+      "at": "2026-12-28T10:44:37.965Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1889,
+      "at": "2026-12-28T10:44:38.204Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1890,
+      "at": "2026-12-28T10:44:39.051Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "92225495cb5d643902df51601bda57f655b20429",
+        "submittedBase": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+        "submissionId": "7c605e92-5c98-4cfd-9c8c-59b2815a55bf",
+        "submittedAt": "2026-12-28T10:44:39.051Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T700",
+            "commit": "92225495cb5d643902df51601bda57f655b20429",
+            "at": "2026-12-28T10:44:38.958Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T10:44:38.419Z",
+                "finishedAt": "2026-12-28T10:44:38.803Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T10:44:38.419Z",
+            "finishedAt": "2026-12-28T10:44:38.803Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1891,
+      "at": "2026-12-28T10:44:39.176Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "6d09c62c-629d-4b04-a758-6925514f1a3e",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T10:38:47.521Z",
+          "finishedAt": "2026-12-28T10:44:39.176Z",
+          "error": null,
+          "summary": "T700 구현을 완료했습니다. work scout가 선호 순서대로 배정하고, 연속 한도 발생 시 다음 선호와 기본 경로로 전환합니다. 기존 JSON 출력에 배정 이유를 읽을 수 있는 preferenceText를 추가했습니다. 태스크 검증에서 테스트 39개가 통과했습니다. 기존 린트 경고 4건과 검토 후보 24건은 결과에 기록했습니다. 통합·빌드·전체 검사는 공동 최종 관문에 인계합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1892,
+      "at": "2026-12-28T10:44:41.898Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "33dc1a52-fe74-4c24-99a3-a0c95512ed8e",
+          "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-2",
+          "status": "reviewing",
+          "commit": "92225495cb5d643902df51601bda57f655b20429",
+          "baseCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+          "submissionId": "7c605e92-5c98-4cfd-9c8c-59b2815a55bf",
+          "createdAt": "2026-12-28T10:44:41.898Z"
+        }
+      }
+    },
+    {
+      "sequence": 1893,
+      "at": "2026-12-28T10:44:42.869Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b766165c-f412-4e33-8665-13290d0f5cd9",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T10:44:42.865Z"
+        }
+      }
+    },
+    {
+      "sequence": 1894,
+      "at": "2026-12-28T10:44:43.001Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b766165c-f412-4e33-8665-13290d0f5cd9",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T10:44:42.865Z"
+        }
+      }
+    },
+    {
+      "sequence": 1895,
+      "at": "2026-12-28T10:45:05.754Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "1c21d072-4ee0-469f-988d-063c9b74004e",
+          "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T702 (fef4401c) meets its four acceptance items on code reading, with no P1/P2 findings.\n- **First session:** `firstSessionOptions` passes the preference to `sessionRoute` only while no combination is saved. Later sessions run the saved combination.\n- **Waiting preference:** a start without a session keeps `--prefer` in the record and in its remote copy. The first run's own `--prefer` overrides it.\n- **Refusal:** once the combination is fixed, also after a race between two first runs, `--prefer` gets the `--difficulty` message naming that combination.\n- **Results:** scaffold, run, `--all` and first-session bench results carry `preference { asked, passed }` next to what ran.\n\nI checked the routes the new tests expect with in-memory stubs, and they match. A waiting preference beside `--provider` or `--model` gives way to the pin with the reason `pinned`. Lint reports no errors.\n\n**Not yet run:** the worker's name filter (14/14 passed) ran only one case of `test/vibe-ab-route.test.mjs`, the in-memory one. The three changed cases that use real Git worktrees (first run, waiting start, scaffold start) were run neither by the worker nor by me. The task result says that file was deferred. The group verify command includes it, so integration depends on that run passing.\n\nThe guide text for `--prefer` belongs to T712.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T702 src/vibe-ab.mjs:1014-1017",
+              "message": "The resume merge of `prep.prefer` appears to have no effect. Only `abStart` writes `prefer`, before the first publish, and `portable` already carries `prep` whole. Resume also refuses records whose `createdAt` or `base` differ, so both sides already hold the same value. Optional: remove the four lines."
+            },
+            {
+              "priority": "P3",
+              "where": "T702 src/vibe-ab.mjs:532-535",
+              "message": "The waiting preference is stored in `record.prep`, which the comment at line 526 describes as what resume needs to set the variants up again. `difficulty` waits at the top level of the record, and the impl notes say the preference takes the same places. It works, because `portable` copies `prep`, and it avoids editing src/vibe-ab-remote.mjs, which is outside touches. Optional, in a later change that may touch that file: store it as `record.prefer` beside `difficulty` and add the key to `portable`."
+            }
+          ],
+          "commit": "fef4401ced270722d3eef8a40eed561a49d47286",
+          "baseCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+          "submissionId": "2642d814-ca3c-4d69-b37d-c81a6a0a88eb",
+          "createdAt": "2026-12-28T10:43:20.465Z",
+          "finishedAt": "2026-12-28T10:45:05.754Z"
+        }
+      }
+    },
+    {
+      "sequence": 1896,
+      "at": "2026-12-28T10:45:05.902Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "b576b047-d2f9-4125-b65a-e3c9d351cacb",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T10:43:21.375Z",
+          "finishedAt": "2026-12-28T10:45:05.902Z",
+          "error": null,
+          "summary": "T702 (fef4401c) meets its four acceptance items on code reading, with no P1/P2 findings.\n- **First session:** `firstSessionOptions` passes the preference to `sessionRoute` only while no combination is saved. Later sessions run the saved combination.\n- **Waiting preference:** a start without a session keeps `--prefer` in the record and in its remote copy. The first run's own `--prefer` overrides it.\n- **Refusal:** once the combination is fixed, also after a race between two first runs, `--prefer` gets the `--difficulty` message naming that combination.\n- **Results:** scaffold, run, `--all` and first-session bench results carry `preference { asked, passed }` next to what ran.\n\nI checked the routes the new tests expect with in-memory stubs, and they match. A waiting preference beside `--provider` or `--model` gives way to the pin with the reason `pinned`. Lint reports no errors.\n\n**Not yet run:** the worker's name filter (14/14 passed) ran only one case of `test/vibe-ab-route.test.mjs`, the in-memory one. The three changed cases that use real Git worktrees (first run, waiting start, scaffold start) were run neither by the worker nor by me. The task result says that file was deferred. The group verify command includes it, so integration depends on that run passing.\n\nThe guide text for `--prefer` belongs to T712."
+        }
+      }
+    },
+    {
+      "sequence": 1897,
+      "at": "2026-12-28T10:45:06.281Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
