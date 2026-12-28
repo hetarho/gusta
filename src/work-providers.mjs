@@ -105,7 +105,7 @@ async function delegatedChoices(entries, root) {
   return yammyBranch(branch) ? { models: {}, efforts: {} } : { models: modelsFromSettings(entries), efforts: effortsFromSettings(entries) }
 }
 
-// The model a pinned effort (a scout's, a comparison's) is checked against on one tool, and the efforts it takes: the pinned
+// The model a pinned effort (a scout's, a comparison's, a gap reading's) is checked against on one tool, and the efforts it takes: the pinned
 // model (or its family), else the agents-models model the tool still lists, else its own setting (any listed
 // model), else the class of the start. A tool without that class takes the one nearest the start. tier: the
 // class. null: the list cannot tell, so the effort goes as named.
@@ -132,13 +132,13 @@ function scoutModel(tool, catalog, { model, models, start }) {
 // Claude and agy run ultra as max: a route shows what its session was given.
 const RUNS_AS = { claude: claudeEffort, agy: agyEffort }
 
-// The tool·model·effort of a one-off headless session (an A/B variant or scaffold, a scout): a tool the
+// The tool·model·effort of a one-off headless session (an A/B variant or scaffold, a scout, a gap reading): a tool the
 // person names (--provider) within the SETTINGS agents policy, else the first tool in it, past an
 // incompatible CLI, one at a usage limit or over the policy's switch percentage (limits.json under
 // runtime). The model and the effort nobody pinned come from the role or options.difficulty (routeAgent),
 // the effort from SETTINGS agents-efforts first when the role is set there.
 // avoid: routes that ended this work with nothing to show.
-// A scout's or a comparison's options.effort runs exactly, or is refused: a tool that does not take it is
+// A scout's, a comparison's or a gap reading's options.effort runs exactly, or is refused: a tool that does not take it is
 // passed over.
 // A named difficulty (options.difficulty) is refused when the tool runs at its own setting and would drop
 // it: neither a model nor an effort would come from it. A tool whose models cannot be read is left alone.
@@ -149,7 +149,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   const policy = policyFromSettings(settings), { models, efforts } = await delegatedChoices(settings, root)
   const fixed = (options.provider ?? 'auto') !== 'auto' ? options.provider : null
   const inspection = await inspect(options)
-  const effort = ['scout', 'variant'].includes(role) ? options.effort ?? null : null
+  const effort = ['scout', 'variant', 'gaps'].includes(role) ? options.effort ?? null : null
   const given = (route) => effort ? { ...route, effort: RUNS_AS[route.tool]?.(route.effort) ?? route.effort } : route
   // A named tool runs whatever its limit or sign-in record says: routing only fills in its model and effort.
   const asNamed = fixed && !accounts().length && !policy.excludedAccounts?.length && (options.model || !models[fixed] || models[fixed] === BY_DIFFICULTY)

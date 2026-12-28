@@ -136,6 +136,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 조정 브랜치에서 먼저 선점하고 거절되면 쓰지 않는다. todo·dep 완료만
   vibe task reserve --tag <tag> [--count 1]     다음 태스크 번호를 한 번만 내준다: 기획 브랜치(원격)·이 clone의 모든 worktree·다른 기기의 예약보다 큰 번호.
                                                 예약은 생성 전용 ref(refs/gusta/task-ids/T###)로 원격에도 원자적으로 — 손 채번 대신 쓴다
+  vibe task gaps <T###> ... [--provider auto|claude|codex|agy] [--model <id>] [--effort <level>] [--parallel 3] [--timeout-ms 600000] [--dry-run]
+                                                빈틈 읽기: 열린 태스크마다 읽기 전용 세션 하나가 구현자에게 남은 결정(open)과 인용한 결정과의 충돌(conflicts)을
+                                                돌려준다. 실패한 태스크는 ok:false와 error로 남고 다시 돌리지 않는다. 아무것도 쓰지 않는다
   vibe task done T### --tag <tag> [--at <sha|ref>] [--force-other]
                                                 done@날짜·tasks/done/ 이동·STATE 행 삭제·next (커밋은 호출자). 조정 브랜치에는
                                                 unlanded 행(land에 들어갈 때까지 다른 세션이 다시 집지 않게)과 log 한 줄.
@@ -246,13 +249,13 @@ const allowed = {
   loop: ['tag', 'provider', 'model', 'effort', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
-  claim: ['tag', 'task', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote'], inbox: ['tag', 'kind', 'ref', 'text', 'file', 'line', 'id', 'log', 'until', 'remote'], log: ['tag', 'text', 'file', 'remote'],
+  claim: ['tag', 'task', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms'], inbox: ['tag', 'kind', 'ref', 'text', 'file', 'line', 'id', 'log', 'until', 'remote'], log: ['tag', 'text', 'file', 'remote'],
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
   awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms', 'remote'],
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
   sketch: ['port', 'ttl-ms', 'remote'],
 }
-const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {
   yammy: async options => {
@@ -286,7 +289,15 @@ const actions = {
   deploy: async (options) => (await import('./vibe.mjs')).vibeDeploy(options),
   claim: async (options) => (await import('./vibe.mjs')).vibeClaim(options),
   beat: async (options) => (await import('./vibe.mjs')).vibeBeat(options),
-  task: async (options) => (await import('./vibe-task.mjs')).vibeTask(options),
+  task: async (options) => {
+    if (options.step === 'gaps') {
+      // The readings run in this process: a stop or hang-up ends them and starts no further one.
+      const stop = new AbortController()
+      for (const name of ['SIGTERM', 'SIGHUP', 'SIGINT']) process.once(name, () => stop.abort())
+      options = { ...options, signal: stop.signal }
+    }
+    return (await import('./vibe-task.mjs')).vibeTask(options)
+  },
   inbox: async (options) => (await import('./vibe-inbox.mjs')).vibeInbox(options),
   log: async (options) => (await import('./vibe-inbox.mjs')).vibeLog(options),
   checkpoint: async (options) => (await import('./vibe.mjs')).vibeCheckpoint(options),
@@ -355,7 +366,11 @@ export async function runVibeCLI(args) {
   const options = {}
   if (action === 'brief') while (args[0] && !args[0].startsWith('--')) (options.roots ??= []).push(args.shift())
   if (['yammy', 'session', 'integration', 'design', 'usage', 'inbox', 'observe'].includes(action) && args[0] && !args[0].startsWith('--')) options.step = args.shift()
-  if (action === 'task') { options.step = args.shift(); if (args[0] && !args[0].startsWith('--')) options.task = args.shift() }
+  if (action === 'task') {
+    options.step = args.shift()
+    if (options.step === 'gaps') while (args[0] && !args[0].startsWith('--')) (options.tasks ??= []).push(args.shift())
+    else if (args[0] && !args[0].startsWith('--')) options.task = args.shift()
+  }
   if (action === 'ab' || action === 'sketch') { options.step = args.shift(); if (args[0] && !args[0].startsWith('--')) options.slug = args.shift() }
   let command = null
   while (args.length) {

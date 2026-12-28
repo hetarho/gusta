@@ -308,6 +308,7 @@ npx @haeram/gusta vibe beat --tag k3f9 --mode autopilot  # 조정 브랜치에 �
 npx @haeram/gusta vibe task reserve --tag k3f9 --count 2  # 다음 태스크 번호 예약: 기획 브랜치·이 clone의 worktree·다른 기기 예약보다 큰 번호를 한 번만
 npx @haeram/gusta vibe task start T012 --tag k3f9  # 단독 선점: 조정 브랜치에서 먼저 잡고 태스크·STATE 행을 doing으로 (todo·dep 완료만, 남이 잡았으면 거절, /gusta start의 시작 대화가 부르면 거절하고 vibe loop를 안내)
 npx @haeram/gusta vibe task done T012 --tag k3f9   # done@날짜·tasks/done 이동·STATE 행·next, 조정 브랜치에 log·unlanded (미체크·빈 result면 거절, 커밋은 호출자)
+npx @haeram/gusta vibe task gaps T012 T013       # 빈틈 읽기: 태스크마다 읽기 전용 세션 하나가 남은 결정(open)과 충돌(conflicts)을 돌려줌 ([옵션](#빈틈-읽기), --dry-run은 배정만)
 npx @haeram/gusta vibe claim --tag a1b2 --task T001 # 조정 브랜치에서 선점만 (push 대상·깨끗한 트리 불필요). 거절이면 exit 1과 claim.owner·reason(claimed|unlanded)
 npx @haeram/gusta vibe inbox add --kind decided --ref T012 --text '<question> → <choice> (alt: <a>)'  # 결정함 한 줄 (날짜는 CLI, 따옴표·|가 섞이면 --file <path>)
 npx @haeram/gusta vibe inbox list --kind parked     # 결정함 보기 (--ref로 좁힘) — 줄마다 id
@@ -405,6 +406,17 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 - `--difficulty`는 첫 세션에만 받습니다. `start`에 scaffold 세션이 없으면 첫 `run`에 적용합니다. 조합이 정해진 비교에서는 거절합니다.
 - 조합 없이 만든 이전 버전의 비교는 다음 세션의 조합을 저장합니다.
 
+#### 빈틈 읽기
+
+`vibe task gaps <T###> ...`는 구현에 넘기기 전의 태스크를 구현자처럼 한 번 읽습니다. 태스크마다 읽기 전용 세션 하나를 띄우고, 태스크가 구현자에게 남긴 결정(`open`)과 태스크가 인용한 결정과 다르게 말하는 곳(`conflicts`)을 인자 순서대로 출력합니다. 저장소에는 아무것도 쓰지 않습니다.
+
+- `--provider`·`--model`·`--effort`는 `work scout`처럼 세션을 고정합니다. `--difficulty`는 받지 않습니다.
+- `--parallel`(기본 3, 최대 8)은 동시에 도는 세션 수, `--timeout-ms`(기본 600000)는 세션 하나의 제한 시간입니다. `--dry-run`은 태스크마다 도구·모델·에포트만 보이고 모델을 부르지 않습니다.
+- 실패하거나 시간이 끝나거나 답이 올바르지 않은 태스크는 `ok: false`와 `error`로 남습니다. 다시 돌리지 않으며 다른 태스크의 결과와 종료 코드 0은 그대로입니다.
+- `spec/tasks/`에 없는 ID(완료된 태스크 포함)가 하나라도 있거나 쓸 수 있는 도구가 없으면 세션을 띄우기 전에 거절합니다.
+- 읽는 동안 HEAD나 파일이 바뀌면 그 태스크에 `checkoutChanged`가 붙습니다. 되돌리지 않습니다.
+- Ctrl+C나 SIGTERM은 도는 세션을 멈추고 새 세션을 띄우지 않습니다. 이때는 `ok: false`와 종료 코드 1입니다.
+
 #### 맡김 세션의 난이도
 
 `agents-models`에 `<도구>:difficulty`를 저장한 도구에서 `run:`이 없는 맡김 세션의 모델과 에포트는 하는 일의 난이도로 정합니다.
@@ -412,6 +424,7 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 | 하는 일 | 모델 계열 | 에포트 |
 |---|---|---|
 | 탐색(`work scout`) | 균형(계열 순위 2) | medium |
+| 빈틈 읽기(`vibe task gaps`) | 가장 작은 계열(순위 1) | high |
 | 비교 변형·scaffold(`vibe ab run`) | 균형 | high |
 | loop 단위, 맞출 워커 능력이 없는 리뷰어 | 균형보다 한 계열 위(순위 3) | high |
 
