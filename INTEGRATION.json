@@ -4615,9 +4615,9 @@
   ],
   "lastPlanning": {
     "land": "develop",
-    "base": "8e438733e307bbd8fb8da2136d161a27b9649d31",
-    "candidate": "e0a0a66526aa4b6160787852dc829ddca0b1c18e",
-    "at": "2026-12-28T05:26:47.084Z"
+    "base": "76e010617a22e7e924892cbc4d5031aa0f90bb15",
+    "candidate": "77cb9340f828edd4ca81de72d7a77927e8b4aa94",
+    "at": "2026-12-28T05:37:39.015Z"
   },
   "branches": {
     "main-next": {
