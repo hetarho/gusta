@@ -802,6 +802,7 @@ gusta-kind: sessions
 | T724 | extmark | gusta-session-start-extmark-84fd0eef | eb0dfc03d0b4 | 2026-12-28T22:07Z |
 
 ## log
+- 261228 WEB r83 → T732: a press on a past conversation opens its tab
 - 261228 gusta-update-ssot WEB start
 - 261228 T724 done
 - 261228 gusta-create-task WEB done: T727 (WEB r83)
@@ -821,4 +822,3 @@ gusta-kind: sessions
 - 261228 T670 done
 - 261228 T723 done
 - 261228 T668 done
-- 261228 T667 done
