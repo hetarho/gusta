@@ -790,6 +790,7 @@ gusta-kind: sessions
 | T726 | shswipe | gusta-session-start-shswipe-93890ee4 | 458b9b909892 | 2026-12-28T22:07Z |
 
 ## log
+- 261228 gusta-update-ssot ARCH WEB start
 - 261228 T726 done
 - 261228 gusta-create-task WEB r81: T724 T725
 - 261228 gusta-create-task WEB r80..r81 → T726
@@ -809,4 +810,3 @@ gusta-kind: sessions
 - 261228 T686 integrated
 - 261228 T666 integrated
 - 261228 T685 integrated
-- 261228 T665 integrated
