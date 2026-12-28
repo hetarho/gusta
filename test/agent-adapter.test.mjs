@@ -116,7 +116,7 @@ test('리뷰어는 읽기 정책으로 실행하며 모델 이름은 해석 없�
 
 test('Codex 읽기 세션은 새 세션과 resume 모두 샌드박스 없이 승인 요청 없이 뜬다', () => {
   const files = { schema: 'schema', result: 'result' }
-  for (const role of ['reviewer', 'scout']) for (const resume of [null, 'thread-1']) {
+  for (const role of ['reviewer', 'scout', 'gaps']) for (const resume of [null, 'thread-1']) {
     const args = providerArguments('codex', role, files, null, { resume })
     assert.deepEqual(args.slice(0, 2), ['-a', 'never'])
     assert.equal(flag(args, '--sandbox'), 'danger-full-access')
@@ -242,7 +242,7 @@ const sentArgs = async (root) => JSON.parse(await readFile(path.join(root, 'rece
 test('헤드리스 Claude 세션은 MCP 서버를 하나도 싣지 않는다 — 사용자·계정 서버도 checkout의 .mcp.json도 (headless-mcp)', async (t) => {
   const files = { schema: 'schema', result: 'result' }
   // Isolated by default for every role: the strict flag and never an --mcp-config.
-  for (const role of ['unit', 'worker', 'reviewer', 'scout', 'variant', 'scaffold']) {
+  for (const role of ['unit', 'worker', 'reviewer', 'scout', 'gaps', 'variant', 'scaffold']) {
     const args = providerArguments('claude', role, files, null, { flags: [SHARED_PROMPT, STRICT_MCP] })
     assert.deepEqual(args.slice(-2), [SHARED_PROMPT, STRICT_MCP], role); assert.ok(!args.includes('--mcp-config'), role)
   }
@@ -403,6 +403,51 @@ test('탐색 세션은 읽기 전용으로 실행되고 제안 JSON만 돌려준
   assert.match(text, /read-only scout/); assert.match(text, /Assigned area: src\//)
   assert.throws(() => claudeResult(JSON.stringify({ structured_output: { summary: 'x', proposals: [{ title: 'only' }] } }), 'scout'), /탐색 제안/)
   await assert.rejects(executeAgentAdapter({ provider: 'claude', job: { schemaVersion: 1, role: 'scout', workspace: fixture.root, prompt: ' ' }, env: fixture.env }), /prompt/)
+})
+
+test('a gap reading asks the fixed question about one task and starts outside plan mode without a shell', async (t) => {
+  const answer = { open: [{ what: 'field name', options: ['a', 'b'], pick: 'a', observer: 'T002' }], conflicts: [{ what: 'limit', task: '3', decision: '5' }] }
+  const fixture = await stub(t, 'claude', `const fs=require('node:fs');let text='';process.stdin.on('data',chunk=>text+=chunk);process.stdin.on('end',()=>{fs.writeFileSync('received.json',JSON.stringify({args:process.argv.slice(2),text}));console.log(JSON.stringify({type:'result',is_error:false,usage:{output_tokens:7},structured_output:${JSON.stringify(answer)}}));});`)
+  const input = { schemaVersion: 1, role: 'gaps', workspace: fixture.root, task: 'spec/tasks/T001.sample.md' }
+  const result = await executeAgentAdapter({ provider: 'claude', job: input, env: fixture.env, log: () => {} })
+  assert.deepEqual([result.open, result.conflicts, result.usage.output_tokens], [answer.open, answer.conflicts, 7])
+  const { args, text } = JSON.parse(await readFile(path.join(fixture.root, 'received.json'), 'utf8'))
+  assert.deepEqual(['--permission-mode', '--tools', '--allowedTools'].map((key) => flag(args, key)), ['default', 'Read,Glob,Grep', 'Read,Glob,Grep'])
+  assert.match(text, /implement the task in spec\/tasks\/T001\.sample\.md in this repository\. Do not write or change anything\./)
+  assert.match(text, /decisions it cites under spec\/ssot\//)
+  assert.match(text, /leaves to its implementer and that would change what something outside the task observes/)
+  assert.match(text, /the task document and a decision it cites say different things/)
+  for (const broken of [{ workspace: undefined }, { task: undefined }, { task: ' ' }, { resume: 'session' }]) await assert.rejects(agentPrompt({ ...input, ...broken }), /빈틈 읽기는/)
+  // Not a writing role: no bypass, and the other tools start it as a scout.
+  const files = { schema: 'schema', result: 'result' }
+  assert.throws(() => providerArguments('claude', 'gaps', files, null, { permissionMode: 'bypass' }), /permission mode/)
+  for (const provider of ['codex', 'agy']) assert.deepEqual(providerArguments(provider, 'gaps', files, 'm', { effort: 'high' }), providerArguments(provider, 'scout', files, 'm', { effort: 'high' }))
+})
+
+test('a gap reading carries the learned defaults as a scout does, and nothing else of the taste', async (t) => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-provider-test-')))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  execFileSync('git', ['init', '-q', root])
+  const { defaultAdd } = await import('../src/learned-defaults.mjs')
+  const { inspectWorkspace } = await import('../src/workspace.mjs')
+  const { runtimeRoot } = await import('../src/work-runtime.mjs')
+  await defaultAdd({ runtime: runtimeRoot(await inspectWorkspace({ targetRoot: root })), machine: path.join(root, 'LEARNED.json'), conversation: 'c1' }, { line: 'Project line' })
+  const [gaps, scout] = await Promise.all([{ role: 'gaps', task: 'spec/tasks/T001.sample.md' }, { role: 'scout', prompt: 'look' }].map((input) => agentPrompt({ ...input, workspace: root })))
+  assert.match(gaps, /Project line/)
+  assert.equal(gaps.slice(0, gaps.indexOf('You are about to')), scout.slice(0, scout.indexOf('You are a read-only')))
+})
+
+test('a gap reading answers with two lists, and every item says what it is about', async () => {
+  const { validateAgentResult } = await import('../src/agent-adapter.mjs')
+  assert.deepEqual(validateAgentResult('gaps', { open: [], conflicts: [] }), { open: [], conflicts: [] })
+  const open = { what: 'w', options: [], pick: '', observer: '' }, conflict = { what: 'w', task: '', decision: '' }
+  assert.deepEqual(validateAgentResult('gaps', { open: [{ ...open, extra: 1 }], conflicts: [{ ...conflict, extra: 1 }] }), { open: [open], conflicts: [conflict] })
+  for (const broken of [null, { open: [] }, { conflicts: [] }]) assert.throws(() => validateAgentResult('gaps', broken), /open\/conflicts/)
+  for (const what of [undefined, ' ']) {
+    assert.throws(() => validateAgentResult('gaps', { open: [{ ...open, what }], conflicts: [] }), /항목 형식/)
+    assert.throws(() => validateAgentResult('gaps', { open: [], conflicts: [{ ...conflict, what }] }), /항목 형식/)
+  }
+  assert.throws(() => validateAgentResult('gaps', { open: [{ ...open, options: 'a' }], conflicts: [] }), /options/)
 })
 
 test('탐색 세션은 timeout에 끝나고 work scout는 실행기 확인·프롬프트 파일만 다룬다', async (t) => {
