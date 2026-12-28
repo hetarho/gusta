@@ -306,8 +306,12 @@ test('serve says when the Sketch view does not show the sketch: no saved record,
   const doc = (quote, views = '- -') => put(root, { 'spec/ideation/home.md': `# IDEATION home\n> ${quote} | want\n\n## views\n${views}\n` })
   // On the command line: served with exit 0, the line in the text and the field with --json.
   const run = (...args) => execute(process.execPath, [cli, 'vibe', 'sketch', 'serve', 'home', ...args, '--target', root], { encoding: 'utf8' })
-  assert.match(JSON.parse((await run('--json')).stdout).unsaved, /저장된 기록이 없어 .*vibe sketch save home/)
+  const real = JSON.parse((await run('--json')).stdout)
+  assert.match(real.unsaved, /저장된 기록이 없어 .*vibe sketch save home/)
   assert.match((await run()).stdout, /\n  저장된 기록이 없어 Sketch 뷰에 아직 보이지 않습니다.*vibe sketch save home를 실행하세요\.\n/)
+  // The stand-in below writes over the record, so the real server stops first: the cleanup hook could no longer find it.
+  assert.deepEqual((await sketchStop({ targetRoot: root, slug: 'home' })).stopped, ['home'])
+  assert.ok(await gone(real.pid))
 
   await put(root, { '.tmp/sketch/home/cards.html': 'cards', '.tmp/sketch/home/photo.png': 'png', '.tmp/sketch/home/options.json': '[]' })
   await doc('st:open@261216 | stage:1')
