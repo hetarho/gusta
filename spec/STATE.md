@@ -56,6 +56,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T670 | This repository's live documents cite `WEB-n`: `spec/ssot/HYPER.md` becomes `WEB.md` | ARCH | T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 | todo |
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
+| T723 | Fix final gate failure | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -71,6 +72,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
+- gusta-implement-task T723
 - gusta-implement-task T670
 - gusta-implement-task T693
 - inspect work board for remaining tasks
