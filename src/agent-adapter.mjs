@@ -617,7 +617,8 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
     const run = await launch(prompt, job.resume ?? null, job.timeoutMs)
     try { returned = await read(run) } catch (error) {
       const resume = provider === 'claude' ? session : sessionId
-      if (!error.format || !resume) throw error
+      // A gap reading is never repeated (ARCH-46): its first answer counts.
+      if (!error.format || !resume || job.role === 'gaps') throw error
       const goOn = error.work || error.denied
       log(`\n[gusta] result rejected: ${error.message} — ${goOn ? 'sending the same session back to the task once' : 'asking the same session once for corrected JSON'}\n`)
       returned = await read(await launch(error.denied ? deniedPrompt(job.role) : error.work ? resumePrompt() : repairPrompt(error), resume, goOn ? job.timeoutMs : Math.min(job.timeoutMs ?? REPAIR_MS, REPAIR_MS)), true)

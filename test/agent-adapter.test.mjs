@@ -609,6 +609,17 @@ test('a second rejected result outside agentChecks is final: the unit fails with
   assert.equal(await readFile(path.join(fixture.root, 'calls.txt'), 'utf8'), 'xx')
 })
 
+test('a gap reading whose answer breaks its form fails at once: its session is not asked again', async (t) => {
+  const gaps = (root) => ({ schemaVersion: 1, role: 'gaps', workspace: root, task: 'spec/tasks/T001.sample.md' })
+  const calls = (root) => readFile(path.join(root, 'calls.txt'), 'utf8')
+  const claude = await stub(t, 'claude', `process.stdin.resume();process.stdin.on('end',()=>{require('node:fs').appendFileSync('calls.txt','x');console.log(JSON.stringify({type:'result',is_error:false,structured_output:{open:[]}}));});`)
+  await assert.rejects(executeAgentAdapter({ provider: 'claude', job: gaps(claude.root), env: claude.env, log: () => {} }), /open\/conflicts/)
+  assert.equal(await calls(claude.root), 'x')
+  const codex = await stub(t, 'codex', `const fs=require('node:fs');process.stdin.resume();process.stdin.on('end',()=>{fs.appendFileSync('calls.txt','x');console.log(JSON.stringify({type:'thread.started',thread_id:'thread-1'}));fs.writeFileSync(process.argv[process.argv.indexOf('--output-last-message')+1],'not json');});`)
+  await assert.rejects(executeAgentAdapter({ provider: 'codex', job: gaps(codex.root), env: codex.env, log: () => {} }), /codex 결과 JSON/)
+  assert.equal(await calls(codex.root), 'x')
+})
+
 test('a request planning unit carries the request and points at request.md under its own tool root, without a task skill', async () => {
   const prompt = await agentPrompt({ role: 'unit', workspace: '/tmp/work', tag: 'rq01', recovery: { reason: 'request', request: 'Add an export button.' } }, 'codex')
   assert.match(prompt, /Request planning unit/); assert.match(prompt, /Add an export button\./)

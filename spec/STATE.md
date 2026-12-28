@@ -95,7 +95,6 @@ gusta-registered: true
 | T711 | A machine-wide setting turns the weekly renewal of the strengths off | ARCH | - | todo |
 | T712 | The CLI guide and the design notes describe the preference, the briefing and the strengths table | ARCH | T700 T701 T702 T704 T708 T711 | todo |
 | T717 | gusta-create-task runs the gap reading and settles what it lists | ARCH | T716 | todo |
-| T720 | Fix review findings of T716 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -109,7 +108,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T720
 - gusta-implement-task T674
 - gusta-implement-task T655 T661
 - gusta-implement-task T697 (assignment by usage and strengths, T697–T712 with T689: at once T689 T697 T703 T705 T706 T711; then the lanes routing T698 T699 and renewal T707 T708, and T704; then T700 T701 T702 T709 T710; T712 last)
