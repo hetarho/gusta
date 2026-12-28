@@ -600,7 +600,8 @@ gusta-kind: report
 
 ## checks
 - 고정 후보 2c8ee077에서 npm run check 통과: 테스트 3,661건 중 통과 3,654, 실패 0, 건너뜀 7. 스킬 24개 구조와 패키징 검사 포함, 7분 41초
-- 실행하지 않음: CI(main push와 PR에서만 돈다), 실제 순위로 하는 강점 표 갱신, 화면 확인
+- 실제 순위와 실제 Claude 세션으로 한 강점 표 갱신: 첫 시도는 `Arena agent_task_outcome: invalid row`로 실패했다. 두 순위표가 점수를 `index_score`에 담는 것을 몰랐다. 고친 뒤 54초에 끝났고 되돌리기도 됐다(이 기기의 표가 아닌 격리 폴더에서). Codex와 Antigravity 세션으로는 돌려 보지 않았다
+- 실행하지 않음: CI(main push와 PR에서만 돈다), 화면 확인
 - time: 4m — failed 3m/1 (model 3m, task checks 1m), gate 0m, CI 0m, host 1m
 - task checks: 2 runs, 1m
 
