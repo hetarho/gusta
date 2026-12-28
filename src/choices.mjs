@@ -1,15 +1,19 @@
 import { randomUUID } from 'node:crypto'
+import { readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
-import { git, gitInput, inspectWorkspace } from './workspace.mjs'
+import { git, gitInput, inspectWorkspace, withGitEnv } from './workspace.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { vibeYammy } from './vibe-yammy.mjs'
 import { runRemote } from './session-publish.mjs'
 import { readJSON, atomicJSON, controlTransaction } from './loop-control.mjs'
 import { translator } from './ui-language.mjs'
 import { choiceSources, decisionRef, digest, liveHubs, refreshSources } from './choice-catalog.mjs'
+import { portable } from './vibe-ab-remote.mjs'
+import { readFeedback } from './vibe-ab-hub.mjs'
 
 const fail = text => { throw new SkillPackageError(text) }
+const CACHES = 'refs/gusta/choice-cache/'
 const actionTypes = ['list', 'select', 'clear', 'dismiss', 'discard', 'prepare', 'finish']
 const reviewFile = (ctx, group) => path.join(ctx.runtime, 'choices', group.revision + '.json')
 const valid = (options, ids, kind) => Array.isArray(ids) && ids.length <= (kind === 'showcase' ? 1 : 64) &&
@@ -20,28 +24,58 @@ async function context(targetRoot, language) {
   if (!inspection.git?.head) return null
   const ctx = await vibeSession({ inspection })
   const shared = Boolean(ctx.remote && ctx.branches.sessionPush)
-  return { ...ctx, t: translator(language), shared, cache: 'refs/gusta/choice-cache/' + digest(ctx.remote).slice(0, 16) }
+  return { ...ctx, t: translator(language), shared, cache: CACHES + digest(ctx.remote).slice(0, 16) }
 }
 
+const absent = error => ['ENOENT', 'ENOTDIR'].includes(error.code)
+// What one ref of this clone says about the choice of `id`: {at, stored}, `at` being its commit or ''. `unreadable`: a
+// choice is there and this version cannot read it: a ref or a selection.json that does not open or parse, or one of
+// another schema. The catalog and recordedChoice take that for none stored. unreadableRefs tells the two apart.
+async function readStored({ root, workspace }, ref, id) {
+  const at = (await git(root, ['rev-parse', '--verify', '--quiet', ref], [1, 128]))?.trim() || ''
+  // Git answers for a ref it cannot open as for one that is not there. The file of the ref shows which it is.
+  if (!at) return { at, unreadable: await stat(path.join(workspace.git.commonDir, ref)).then(found => found.isFile(), error => !absent(error)) }
+  let stored
+  try { stored = JSON.parse(await git(root, ['show', at + ':selection.json'], [128])) } catch { /* Ignore malformed data from a remote. */ }
+  return { at, stored, unreadable: stored?.schemaVersion !== 1 || stored.id !== id || typeof stored.source !== 'string' || !Array.isArray(stored.selected) }
+}
+
+// Where a clone keeps its copy of the choice that is shared at `ref`. Each remote it synced from has a cache of its own.
+const sharedCopy = (cache, ref) => ref.replace('refs/gusta/', cache + '/')
+
+// The refs of this clone with a choice of `id` that exists and cannot be read: a copy of the shared one, and this
+// machine's own. A copy stays here when the project stops sharing or its remote goes, so no setting hides one.
+async function unreadableRefs(ctx, id) {
+  const { root, workspace } = ctx, own = decisionRef(id), found = []
+  const refs = await git(root, ['for-each-ref', '--format=%(refname)', sharedCopy(CACHES + '*', own)])
+  // Git leaves a ref it cannot open out of that list, so the folders of the caches name the copies too.
+  const folders = await readdir(path.join(workspace.git.commonDir, CACHES)).catch(error => { if (absent(error)) return []; throw error })
+  const copies = new Set([...folders.map(name => sharedCopy(CACHES + name, own)), ...refs.split('\n').filter(Boolean)])
+  for (const ref of [...copies, own]) if ((await readStored(ctx, ref, id)).unreadable) found.push(ref)
+  return found
+}
+export async function unreadableChoice({ targetRoot, kind, slug }) {
+  const ctx = await context(targetRoot)
+  return ctx ? unreadableRefs(ctx, kind + ':' + slug) : []
+}
+
+// A removal writes the choice it goes by again, on top of itself (writtenAgain): `over` can be an earlier commit of `tip`.
+const writtenOver = async (root, over, tip) => over === tip || Boolean(over && tip && await git(root, ['merge-base', '--is-ancestor', over, tip], [1, 128]) !== null)
+
 async function decorate(ctx, group) {
-  const { root, shared, cache } = ctx
+  const { shared } = ctx
   const { source, published, options, chosen, id, kind, title, hub } = group
   const ref = decisionRef(id)
   const share = shared && published
-  const local = share ? ref.replace('refs/gusta/', cache + '/') : ref
-  const read = async name => {
-    const at = (await git(root, ['rev-parse', '--verify', '--quiet', name], [1, 128]))?.trim() || ''
-    if (!at) return { at }
-    try { return { at, stored: JSON.parse(await git(root, ['show', at + ':selection.json'], [128])) } } catch { return { at } /* Ignore malformed data from a remote. */ }
-  }
+  const local = share ? sharedCopy(ctx.cache, ref) : ref
   const decides = stored => stored?.schemaVersion === 1 && stored.id === id && stored.source === source && valid(options, stored.selected, kind)
-  let { at: tip, stored } = await read(local)
+  let { at: tip, stored } = await readStored(ctx, local, id)
   // A choice the remote did not take (settleChoice) is held at this machine's own ref: it decides here until a published
   // one does. The published choice it was made over (`over`) is an older one, so the held one stands before it.
   let held = ''
   if (share) {
-    const own = await read(ref)
-    if (decides(own.stored) && (!decides(stored) || own.stored.over === tip)) ({ at: held, stored } = own)
+    const own = await readStored(ctx, ref, id)
+    if (decides(own.stored) && (!decides(stored) || await writtenOver(ctx.root, own.stored.over, tip))) ({ at: held, stored } = own)
   }
   const matches = decides(stored)
   // Where no choice is stored the planning record settles it (group.settledBy): what it kept is the choice, and a
@@ -72,36 +106,116 @@ export async function recordedChoice(targetRoot, kind, slug) {
   const ctx = await context(targetRoot)
   if (!ctx) return null
   const group = (await choiceSources(ctx, [kind])).find(source => source.id === kind + ':' + slug)
-  if (!group) return null
-  const { data, decided, recorded, by } = await decorate(ctx, group)
-  if (!decided) return null
-  const at = Number(await git(ctx.root, ['show', '-s', '--format=%ct', recorded])) * 1000
-  return { selected: data.selected, discarded: data.discarded === true, at, ...(by ? { by } : {}) }
+  return group ? choiceOf(ctx, await decorate(ctx, group)) : null
 }
+async function choiceOf(ctx, { data, decided, recorded, by }) {
+  if (!decided) return null
+  return { selected: data.selected, discarded: data.discarded === true, at: await recordedAt(ctx, recorded), ...(by ? { by } : {}) }
+}
+const recordedAt = async ({ root }, commit) => Number(await git(root, ['show', '-s', '--format=%ct', commit])) * 1000
+
+// What a step that removes by the choice of a showcase asks beside that choice (settleByRecord's judge). `unreadable`:
+// the refs that hold a choice of it which cannot be read. `published`: the record published under its name as last synced,
+// with its commit (`state`, none when the remote has no record of it) and the `tips` of its branches. It is null for a
+// comparison that never went up, which the catalog reads from this machine. Another device may have started a comparison
+// of its own under the name. That one differs in `base` or `createdAt` (vibe ab resume), and its choice says nothing here.
+async function doubts(ctx, { data }) {
+  return { unreadable: await unreadableRefs(ctx, data.id), published: data.shared ? await publishedRecord(ctx, data.id.slice('showcase:'.length)) : null }
+}
+async function publishedRecord({ root, cache }, slug) {
+  const state = (await git(root, ['rev-parse', '--verify', '--quiet', `${cache}/ab/${slug}/record`], [1, 128]))?.trim()
+  if (!state) return { tips: {} }
+  const [record, tips] = await Promise.all(['record', 'tips'].map(name => git(root, ['show', `${state}:${name}.json`], [128]).then(JSON.parse).catch(() => null)))
+  return { ...record, tips: tips ?? {}, state }
+}
+// The comparisons of this machine that went up and that the catalog does not list: the remote has no record of them any
+// more, or none that reads. The record here still names the choice made on it, and that choice stays when a record goes.
+async function unlisted(ctx, entries) {
+  const dir = path.join(ctx.runtime, 'ab'), groups = []
+  for (const file of await readdir(dir).catch(error => { if (absent(error)) return []; throw error })) {
+    const slug = file.slice(0, -5), id = 'showcase:' + slug
+    if (!file.endsWith('.json') || entries.some(({ data }) => data.id === id)) continue
+    const record = await readJSON(path.join(dir, file)).catch(() => null)
+    if (record?.slug !== slug || !record.variants || !record.published?.state) continue
+    groups.push({ kind: 'showcase', id, title: slug, options: Object.keys(record.variants).map(id => ({ id })), published: true,
+      source: await sourceOf(record, path.join(dir, slug, 'feedback.json')).catch(() => null) })
+  }
+  return Promise.all(groups.map(group => decorate(ctx, group)))
+}
+// The source a choice names (showcases of choice-catalog.mjs), from this machine's own record: as the step that closed it
+// wrote it down, or as the record went up before that.
+async function sourceOf(record, feedbackFile) {
+  if (record.closed?.source) return record.closed.source
+  const { closed, ...open } = portable(record)
+  open.variants = Object.fromEntries(Object.entries(open.variants).map(([id, { tip, ...variant }]) => [id, variant]))
+  return digest([open, (await readFeedback(feedbackFile))?.chosen, (closed ?? record.published).state])
+}
+// The owner's choice of a set where no stored choice decides: {selected, at} of the last one stored, null when that one
+// chose nothing or is the planning record's. It was made before the set changed, or on an earlier set of the same name.
+async function formerChoice(ctx, { data: { id, shared } }) {
+  const own = decisionRef(id)
+  let last = null
+  for (const ref of shared ? [sharedCopy(ctx.cache, own), own] : [own]) {
+    const { at: commit, stored, unreadable } = await readStored(ctx, ref, id)
+    if (!commit || unreadable) continue
+    const at = await recordedAt(ctx, commit)
+    if (!last || at > last.at) last = { at, stored }
+  }
+  return last && !last.stored.by && last.stored.selected.length ? { selected: last.stored.selected, at: last.at } : null
+}
+
+// The remote takes `next` as the choice of an entry only over the one last seen there.
+// `beside` ([{ ref, from, to }], '' for a ref that is not there) moves with it: all of it, each from where it was seen, or none.
+const pushChoice = (ctx, { ref, tip }, next, beside = []) => {
+  const moves = [{ ref, from: tip, to: next }, ...beside]
+  return runRemote(ctx, ['push', '--quiet', '--no-follow-tags', ...(beside.length ? ['--atomic'] : []), ...moves.map(({ ref, from }) => `--force-with-lease=${ref}:${from}`),
+    ctx.remote, ...moves.map(({ ref, to }) => to + ':' + ref)])
+}
+const stale = ({ t }) => t('Could not save. Refresh to check the remote and the latest selection.', '저장하지 못했습니다. 새로 고침해 원격 연결과 최신 선택을 확인하세요.')
 
 // Each selection replaces one small parentless record, independently of the
 // alternatives it names. Never publish paths, prompts, diffs or server details.
 // `hold`: a record the remote does not take stays on this machine instead of failing. Returns whether it was shared.
 // `by`: what made the choice when no step of the coordinator did ('record': the planning record).
 async function save(ctx, entry, selected, dismissed, discarded, { hold = false, by } = {}) {
-  const { data, source, ref, local, tip } = entry
-  const { root, t } = ctx
-  const content = { schemaVersion: 1, id: data.id, source, selected, dismissed, ...(discarded ? { discarded } : {}), ...(by ? { by } : {}), change: randomUUID() }
-  const commit = async content => {
-    const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], JSON.stringify(content))).trim()
-    const tree = String(await gitInput(root, ['mktree'], `100644 blob ${blob}\tselection.json\n`)).trim()
-    return (await git(root, ['-c', 'commit.gpgsign=false', '-c', 'user.name=GUSTA', '-c', 'user.email=choices@localhost', 'commit-tree', tree, '-m', 'Record choice'])).trim()
+  const { data, ref, local, tip } = entry
+  const { root } = ctx
+  const content = choiceContent(entry, selected, dismissed, discarded, by)
+  const next = await commitChoice(root, content)
+  if (data.shared && !await pushChoice(ctx, entry, next).then(() => true, () => false)) {
+    if (!hold) fail(stale(ctx))
+    // `over`: the published choice this one was made over, which it stands before (decorate). Only this machine reads it.
+    await git(root, ['update-ref', ref, await commitChoice(root, { ...content, over: tip })])
+    return false
   }
-  const next = await commit(content)
-  const stale = t('Could not save. Refresh to check the remote and the latest selection.', '저장하지 못했습니다. 새로 고침해 원격 연결과 최신 선택을 확인하세요.')
-  if (data.shared) {
-    const sent = await runRemote(ctx, ['push', '--quiet', '--no-follow-tags', `--force-with-lease=${ref}:${tip}`, ctx.remote, next + ':' + ref]).then(() => true, () => false)
-    if (!sent && !hold) fail(stale)
-    // `over`: the published choice this one was made over, which it stands before (decorate). It stays on this machine.
-    if (!sent) { await git(root, ['update-ref', ref, await commit({ ...content, over: tip })]); return false }
-  }
-  await git(root, ['update-ref', local, next, tip]).catch(() => fail(stale))
+  await git(root, ['update-ref', local, next, tip]).catch(() => fail(stale(ctx)))
   return data.shared
+}
+const choiceContent = ({ data, source }, selected, dismissed, discarded, by) =>
+  ({ schemaVersion: 1, id: data.id, source, selected, dismissed, ...(discarded ? { discarded } : {}), ...(by ? { by } : {}), change: randomUUID() })
+async function commitChoice(root, content) {
+  const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], JSON.stringify(content))).trim()
+  return commitTree(root, String(await gitInput(root, ['mktree'], `100644 blob ${blob}\tselection.json\n`)).trim())
+}
+const commitTree = async (root, tree, parents = []) =>
+  (await git(root, ['-c', 'commit.gpgsign=false', '-c', 'user.name=GUSTA', '-c', 'user.email=choices@localhost', 'commit-tree', tree, ...parents, '-m', 'Record choice'])).trim()
+
+// The same choice with the time it was made, in a commit of its own on top. A push says nothing to the remote of a ref it
+// leaves where it is, so a choice that changed a moment ago would go unnoticed. Moved like this, the remote takes either the
+// removal or another choice, never both, and whoever chooses from an older list is asked to look again.
+async function writtenAgain(root, commit) {
+  const made = `@${(await git(root, ['show', '-s', '--format=%ct', commit])).trim()} +0000`
+  return withGitEnv({ GIT_AUTHOR_DATE: made, GIT_COMMITTER_DATE: made }, () => commitTree(root, commit + '^{tree}', ['-p', commit]))
+}
+// The choice a removal goes by, taken where it decides: the one that is due is stored, one held here goes up with the time
+// it was made, and any other is written again. What `beside` names moves on the remote with it. When the remote refuses,
+// nothing changed there or here and Git's error is thrown.
+async function take(ctx, entry, due, beside) {
+  const { data, local, tip, recorded } = entry
+  const next = due ? await commitChoice(ctx.root, choiceContent(entry, data.selected, true, !data.selected.length, 'record'))
+    : recorded === tip ? await writtenAgain(ctx.root, tip) : recorded
+  if (data.shared) await pushChoice(ctx, entry, next, beside)
+  await git(ctx.root, ['update-ref', local, next, tip])
 }
 
 async function readChoices(ctx, options) {
@@ -213,17 +327,37 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why,
 // (ARCH-38): the variant the record kept as chosen, none kept as dropped, marked `by: 'record'`. A stored choice is
 // never touched, and neither is a comparison the catalog leaves waiting. `slug` narrows it to one comparison.
 // → [{ slug, selected, dropped }] of the choices stored now: what the caller removes the rest of.
-export async function settleByRecord({ targetRoot, slug } = {}) {
+// `judge` (vibe prune --comparisons) is asked about each showcase instead, those the catalog lost included (unlisted), and
+// nothing is stored for one it answers with nothing. It hears the `choice` that decides, as recordedChoice answers it, or
+// the one that would be stored (`due`) with the `former` one of the owner that no longer decides, the `source` it names,
+// whether it is `unsynced` (shared, while the remote did not answer), and the doubts above. Its answer is the removal: a
+// function that runs while no other command of this machine changes a choice, and that is given `take(beside)` to take the
+// choice it goes by (take, above).
+// Without a judge this machine's list stands in for the shared one, and a choice the remote does not take is held here.
+export async function settleByRecord({ targetRoot, slug, judge } = {}) {
   const ctx = await context(targetRoot)
   if (!ctx) return []
   return controlTransaction(path.join(ctx.runtime, 'choices', 'sync'), async () => {
-    const { entries } = await readChoices(ctx, { action: 'settle' }).catch(() => readChoices(ctx, { action: 'list', localOnly: true }))
+    let synced = true
+    const { entries } = await readChoices(ctx, { action: 'settle' }).catch(() => {
+      synced = false
+      return readChoices(ctx, { action: 'list', localOnly: true })
+    })
     const settled = []
-    for (const entry of entries) {
-      const { data } = entry
-      if (data.kind !== 'showcase' || data.settledBy !== 'record' || entry.decided || (slug && data.id !== 'showcase:' + slug)) continue
+    for (const entry of judge ? [...entries, ...await unlisted(ctx, entries)] : entries) {
+      const { data } = entry, name = data.id.slice('showcase:'.length)
+      if (data.kind !== 'showcase' || (slug && name !== slug)) continue
+      const due = data.settledBy === 'record' && !entry.decided
+      if (judge) {
+        const choice = due ? { selected: data.selected, discarded: !data.selected.length, at: Date.now(), by: 'record' } : await choiceOf(ctx, entry)
+        const former = due ? await formerChoice(ctx, entry) : null
+        const remove = await judge(name, { due, choice, former, source: entry.source, unsynced: data.shared && !synced, ...await doubts(ctx, entry) })
+        if (remove) await remove((beside = []) => take(ctx, entry, due, beside))
+        continue
+      }
+      if (!due) continue
       await save(ctx, entry, data.selected, true, !data.selected.length, { hold: true, by: 'record' })
-      settled.push({ slug: data.id.slice('showcase:'.length), selected: data.selected, dropped: !data.selected.length })
+      settled.push({ slug: name, selected: data.selected, dropped: !data.selected.length })
     }
     return settled
   })

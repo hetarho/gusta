@@ -6,7 +6,7 @@ import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { inspectWorkspace, git } from './workspace.mjs'
+import { inspectWorkspace, git, gitInput } from './workspace.mjs'
 import { runtimeRoot, canonicalDestination } from './work-runtime.mjs'
 import { atomicJSON, processAlive, controlTransaction } from './loop-control.mjs'
 import { executeAgentAdapter, compactUsage, agentPrompt } from './agent-adapter.mjs'
@@ -26,7 +26,8 @@ import { urlOf, readFeedback, approachLine } from './vibe-ab-hub.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { announceFailure, previewFields, withdraw } from './hyper-preview-sources.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
-import { publishComparison, fetchComparison, dropRemote, dropRemoteBranches, publishedTips, remoteRecord, mergeRecord, mergeFeedback } from './vibe-ab-remote.mjs'
+import { publishComparison, fetchComparison, dropRemote, dropRemoteBranches, publishedTips, remoteRecord, recordBranch, portable, mergeRecord, mergeFeedback } from './vibe-ab-remote.mjs'
+import { refuseSecrets } from './secret-guard.mjs'
 
 // A/B comparison: one problem, 2..6 variants, each on its own branch, sibling worktree and
 // port. Sessions build the variants; this host owns the mechanical parts a model should not
@@ -80,6 +81,13 @@ function pick(record, options) {
   const names = options.variant ? [options.variant] : Object.keys(record.variants)
   for (const name of names) if (!record.variants[name]) fail(`변형 ${name}이 없습니다: ${Object.keys(record.variants).join(', ')}`)
   return names
+}
+// The variants a command runs in: the one named, or all that have a worktree. A removal takes the worktree of a variant and
+// leaves its name in the record. Without a folder of its own a command would run in the one it was called from.
+function runnable(record, options) {
+  const names = pick(record, options), here = names.filter((name) => record.variants[name].path)
+  if (!here.length) fail(`실행할 작업 공간이 없습니다: 변형 ${names.join(', ')}. 브랜치가 남은 변형은 vibe ab resume ${record.slug}로 작업 공간을 되살린 뒤 다시 실행하세요.`)
+  return here
 }
 
 // A dev server bound to `localhost` may hold only ::1 (Node 17+ on macOS, Vite by default), so a
@@ -555,13 +563,17 @@ export async function abStart(options = {}, injected = {}) {
     record.scaffoldTree = { branch: tree.branch }
   }
   if (scaffold) Object.assign(record, { base: scaffold, origin, scaffold })
-  for (const name of NAMES.slice(0, count)) {
-    record.variants[name] = await addVariant(ctx, record, name, record.base, copies, port)
-    await store()
-  }
-  // Dependencies go into every worktree at once; a failure keeps the worktrees for a retry.
-  const blockers = await reuseBlockers(ctx.root, reuse, record.base)
-  const installed = depsReport(Object.fromEntries(await Promise.all(Object.entries(record.variants).map(async ([name, variant]) => [name, await prepare(ctx, slug, prep, { name, ...variant }, blockers)]))))
+  let installed
+  try {
+    for (const name of NAMES.slice(0, count)) {
+      // At work in it from the record's first word of it (working).
+      record.variants[name] = { ...await addVariant(ctx, record, name, record.base, copies, port), working: [process.pid] }
+      await store()
+    }
+    // Dependencies go into every worktree at once; a failure keeps the worktrees for a retry.
+    const blockers = await reuseBlockers(ctx.root, reuse, record.base)
+    installed = depsReport(Object.fromEntries(await Promise.all(Object.entries(record.variants).map(async ([name, variant]) => [name, await prepare(ctx, slug, prep, { name, ...variant }, blockers)]))))
+  } finally { await leave(ctx, slug, Object.keys(record.variants)) }
   const run = record.scaffoldRun
   const files = await scaffoldFiles(ctx.root, record), warnings = scaffoldWarnings(files.modified)
   return sent(ctx, slug, { schemaVersion: 1, ok: installed.ok, slug, ...priority(record), base: record.base, ...(scaffold ? { origin, scaffold, scaffoldFiles: { added: files.added, modified: files.modified } } : {}),
@@ -602,7 +614,7 @@ async function runVariant(ctx, record, name, session, deps, { approach, followUp
   const hubNote = followUp === undefined ? null : (await readFeedback(fileOf(ctx, slug, 'feedback.json'))).notes[name]
   const note = hubNote && Date.parse(hubNote.at) > Date.parse(variant.runs.at(-1).at) ? hubNote.note : null
   const files = await scaffoldFiles(ctx.root, record)
-  const run = await busy(ctx, slug, [name], async () => {
+  const run = await busy(ctx, record, [name], async () => {
     const transfers = incoming.length ? await receiveFiles(ctx.root, record, name, incoming) : []
     const instructions = fileInstructions(outgoing, transfers)
     // Follow-ups rely on the current worktree, never on stale excerpts or a second copy.
@@ -627,7 +639,7 @@ export async function abRun(options = {}, injected = {}) {
   if (options.share) fail('--share는 --all과 함께 사용합니다.')
   if (options.promptDir) fail('--prompt-dir는 --all과 함께 씁니다.')
   if (!options.variant) fail('--variant가 필요합니다(모든 변형을 한 번에: --all --prompt-dir <dir>).')
-  const [name] = pick(record, options), variant = record.variants[name]
+  const [name] = runnable(record, options), variant = record.variants[name]
   if (Boolean(options.promptFile) === Boolean(options.followUpFile)) fail('--prompt-file(이 변형의 접근) 또는 --follow-up-file(이어 고칠 요청) 중 하나가 필요합니다.')
   if (options.followUpFile && !variant.runs.length) fail(`변형 ${name}은 아직 실행되지 않았습니다. 먼저 --prompt-file로 실행하세요.`)
   const approach = options.promptFile ? await readFile(path.resolve(options.promptFile), 'utf8') : undefined
@@ -643,9 +655,9 @@ export async function abRun(options = {}, injected = {}) {
 async function runAll(ctx, record, options, deps) {
   if (options.variant || options.promptFile || options.followUpFile) fail('--all은 --prompt-dir의 <v>.md로만 실행합니다(--variant·--prompt-file·--follow-up-file 없이).')
   if (!options.promptDir) fail('--all에는 --prompt-dir <dir>가 필요합니다(변형마다 <v>.md).')
-  const names = Object.keys(record.variants)
+  const names = runnable(record, options)
   const found = await Promise.all(names.map(async (name) => [name, await readFile(path.resolve(options.promptDir, `${name}.md`), 'utf8').catch(() => null)]))
-  const approaches = found.filter(([, text]) => text !== null), skipped = found.filter(([, text]) => text === null).map(([name]) => name)
+  const approaches = found.filter(([, text]) => text !== null), skipped = Object.keys(record.variants).filter((name) => !approaches.some(([id]) => id === name))
   if (!approaches.length) fail(`${options.promptDir}에 변형 프롬프트가 없습니다: ${names.map((name) => `${name}.md`).join(', ')}`)
   const prompts = new Map(approaches)
   const shares = await planShares(ctx.root, record, prompts, options.share)
@@ -737,7 +749,12 @@ export async function abServe(options = {}, injected = {}) {
   const deps = { probe: probeView, spawnServer: spawn, ...injected }
   const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
   if (!options.command) fail('--command가 필요합니다(개발 서버 명령, 포트는 $PORT).')
-  const names = pick(record, options), readyMs = Number(options.readyTimeoutMs ?? 120000)
+  const names = runnable(record, options)
+  // What ends a comparison stops the servers its record names. One that is starting is not among them yet.
+  return working(ctx, record, names, () => serveVariants(ctx, record, names, options, deps))
+}
+async function serveVariants(ctx, record, names, options, deps) {
+  const { slug } = record, readyMs = Number(options.readyTimeoutMs ?? 120000)
   const changed = {}
   try {
     for (const name of names) {
@@ -750,11 +767,12 @@ export async function abServe(options = {}, injected = {}) {
       const log = fileOf(ctx, slug, `${name}-server.log`)
       await mkdir(path.dirname(log), { recursive: true })
       const file = await open(log, 'a', 0o600)
-      const child = await deps.spawnServer(options.command, { cwd: variant.path, shell: true, detached: process.platform !== 'win32',
-        env: { ...process.env, PORT: String(variant.port), GUSTA_AB_VARIANT: name }, stdio: ['ignore', file.fd, file.fd] })
-      child.unref()
-      await file.close()
-      changed[name] = variant.server = { pid: child.pid, command: options.command, log, startedAt: new Date().toISOString() }
+      try {
+        const child = await deps.spawnServer(options.command, { cwd: variant.path, shell: true, detached: process.platform !== 'win32',
+          env: { ...process.env, PORT: String(variant.port), GUSTA_AB_VARIANT: name }, stdio: ['ignore', file.fd, file.fd] })
+        child.unref()
+        changed[name] = variant.server = { pid: child.pid, command: options.command, log, startedAt: new Date().toISOString() }
+      } finally { await file.close() }
     }
   } finally {
     // Merge into the live record: a variant run may have finished while servers started.
@@ -789,15 +807,17 @@ export async function abServe(options = {}, injected = {}) {
 export async function abExec(options = {}) {
   const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
   if (!options.command) fail('--command가 필요합니다(측정·검사 명령).')
-  const names = pick(record, options), repeat = Number(options.repeat ?? 1), timeoutMs = Number(options.timeoutMs ?? 1800000)
+  const names = runnable(record, options), repeat = Number(options.repeat ?? 1), timeoutMs = Number(options.timeoutMs ?? 1800000)
   if (!Number.isInteger(repeat) || repeat < 1 || repeat > 20) fail('repeat는 1~20입니다.')
   const runs = Object.fromEntries(names.map((name) => [name, []]))
-  for (let round = 0; round < repeat; round++) {
-    for (const name of names) {
-      const variant = record.variants[name]
-      runs[name].push(await shell(options.command, variant.path, { PORT: String(variant.port), GUSTA_AB_VARIANT: name }, path.join(ctx.runtime, 'ab', slug, `${name}-exec-${round + 1}.log`), timeoutMs))
+  await working(ctx, record, names, async () => {
+    for (let round = 0; round < repeat; round++) {
+      for (const name of names) {
+        const variant = record.variants[name]
+        runs[name].push(await shell(options.command, variant.path, { PORT: String(variant.port), GUSTA_AB_VARIANT: name }, path.join(ctx.runtime, 'ab', slug, `${name}-exec-${round + 1}.log`), timeoutMs))
+      }
     }
-  }
+  })
   const variants = names.map((name) => {
     const times = runs[name].map((entry) => entry.ms).sort((a, b) => a - b)
     const last = runs[name].at(-1)
@@ -857,7 +877,7 @@ export async function abBench(options = {}, injected = {}) {
   if (!options.promptFile) fail('--prompt-file이 필요합니다(모든 변형이 같은 작업을 받습니다).')
   const task = await readFile(path.resolve(options.promptFile), 'utf8')
   if (!task.trim()) fail('--prompt-file이 비었습니다.')
-  const names = pick(record, options), repeat = Number(options.repeat ?? 3), timeoutMs = Number(options.timeoutMs ?? 1800000)
+  const names = runnable(record, options), repeat = Number(options.repeat ?? 3), timeoutMs = Number(options.timeoutMs ?? 1800000)
   if (!Number.isInteger(repeat) || repeat < 1 || repeat > 20) fail('repeat는 1~20입니다.')
   // The host resets each worktree between runs: uncommitted work there would be lost.
   for (const name of names) if ((await git(record.variants[name].path, ['status', '--porcelain'])).trim()) fail(`변형 ${name}에 커밋되지 않은 변경이 있습니다. 커밋하거나 치운 뒤 다시 실행하세요: ${record.variants[name].path}`)
@@ -867,7 +887,7 @@ export async function abBench(options = {}, injected = {}) {
   // With no account left a run is a failed sample without a figure; those measured before it stay.
   const sample = (name, round) => onAccount(ctx, slug, session, (current, earlier) => benchRun(ctx, record, name, current, deps, { task, command: options.command, round, timeoutMs, earlier }))
     .catch((error) => { if (!error.stopped) throw error; return { round: round + 1, outcome: 'failed', error: error.message, passed: null, ms: null } })
-  await busy(ctx, slug, names, async () => {
+  await busy(ctx, record, names, async () => {
     for (let round = 0; round < repeat; round++) {
       const shift = round % names.length
       for (const name of [...names.slice(shift), ...names.slice(0, shift)]) samples[name].push(await sample(name, round))
@@ -907,12 +927,14 @@ export async function abStatus(options = {}) {
 
 // The remote copy after a step: one publish at a time per comparison (a hub note may land while a run
 // ends). A push that fails is reported with the step's result and never undoes the step.
+// While a removal holds the comparison (abHold) none goes: it would put back on the remote what the removal just closed there.
 async function publish(ctx, slug) {
   for (let attempt = 0; ; attempt++) {
     try {
       return await controlTransaction(`${recordFile(ctx, slug)}.publish`, async () => {
         const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
         if (!record) return { pushed: false, reason: 'no-record' }
+        if (processAlive(record.closing)) return { pushed: false, reason: 'being-closed', next: `vibe ab publish ${slug}` }
         const { state, tree, ...result } = await publishComparison(ctx, { slug, record, feedback: await readFeedback(fileOf(ctx, slug, 'feedback.json')), branches: standing(record).map(([, entry]) => entry.branch) })
         if (result.pushed) await update(ctx, slug, (live) => { live.published = { remote: result.remote, state, tree, at: new Date().toISOString() } })
         return result
@@ -929,9 +951,24 @@ async function unsent(ctx, slug, error) {
   if (Array.isArray(error.details)) error.details.push(`remote copy: ${published.pushed ? `pushed to ${published.remote}` : `not pushed (${published.reason})`}`)
   return error
 }
+// A command is about to work in the variants `names` of `record` as it read them. Under the record's lock it is kept out
+// by a removal that holds the comparison (abHold), and by one that took or moved a worktree since the reading.
+function enter(live, record, names) {
+  if (processAlive(live.closing)) fail(beingClosed(live.slug))
+  const moved = names.filter((name) => live.variants[name]?.path !== record.variants[name].path)
+  if (moved.length) fail(`변형 ${moved.join(', ')}의 작업 공간이 그사이 바뀌었습니다. vibe ab status ${live.slug}로 확인한 뒤 다시 실행하세요.`)
+}
+const beingClosed = (slug) => `비교 ${slug}를 정리하는 중입니다. 끝난 뒤 vibe ab status ${slug}로 남은 변형을 확인하고 다시 실행하세요.`
+// Why a comparison is in use by a command of this machine ('' for no reason), with the first tree one works in.
+export function atWork(record) {
+  const [name] = made(record).find(([, { active, working = [] }]) => [active, ...working].some((pid) => processAlive(pid))) ?? []
+  return name ? `${name === BASE ? 'scaffold' : `변형 ${name}`}의 실행이 진행 중입니다.` : ''
+}
 // While a host session edits a variant's worktree, publish leaves its uncommitted files alone.
-async function busy(ctx, slug, names, run) {
+async function busy(ctx, record, names, run) {
+  const { slug } = record
   await update(ctx, slug, (live) => {
+    enter(live, record, names)
     for (const name of names) {
       const variant = live.variants[name]
       if (variant.active && processAlive(variant.active)) fail(`변형 ${name}은 이미 실행 중입니다.`)
@@ -942,12 +979,51 @@ async function busy(ctx, slug, names, run) {
     await update(ctx, slug, (live) => { for (const name of names) if (live.variants[name]?.active === process.pid) delete live.variants[name].active }).catch(() => {})
   }
 }
+// A command works in the worktrees of variants: a measurement, the start of their screens, or start and resume, which make
+// and set them up. The record names its process meanwhile (`working`), so that vibe prune --comparisons leaves the
+// comparison whole. Unlike `busy` it keeps nothing out: a session or another measurement may work beside it.
+async function working(ctx, record, names, run) {
+  const { slug } = record
+  await update(ctx, slug, (live) => {
+    enter(live, record, names)
+    for (const name of names) live.variants[name].working = [...(live.variants[name].working ?? []).filter((pid) => processAlive(pid)), process.pid]
+  })
+  try { return await run() } finally { await leave(ctx, slug, names) }
+}
+// One mark of this process goes from each: the same process may run a second measurement.
+async function leave(ctx, slug, names) {
+  if (!(await exists(recordFile(ctx, slug)))) return
+  await update(ctx, slug, (live) => {
+    for (const variant of names.map((name) => live.variants[name]).filter(Boolean)) {
+      const pids = (variant.working ?? []).filter((pid) => processAlive(pid)), own = pids.indexOf(process.pid)
+      variant.working = pids.filter((_, index) => index !== own)
+      if (!variant.working.length) delete variant.working
+    }
+  }).catch(() => {})
+}
+// vibe prune --comparisons takes a comparison whole or not at all. It holds one from its last judgement until all of it
+// went: taken under the record's lock and only while no command works in the comparison, the hold keeps each one out that
+// would start in a variant (enter). → what `run` returns.
+export async function abHold(options, run) {
+  const ctx = await context(options), slug = slugOf(options)
+  await update(ctx, slug, (live) => {
+    const reason = processAlive(live.closing) ? beingClosed(slug) : atWork(live)
+    if (reason) fail(reason)
+    live.closing = process.pid
+  })
+  try { return await run() } finally {
+    // The comparison may be forgotten by now.
+    if (await exists(recordFile(ctx, slug))) await update(ctx, slug, (live) => { delete live.closing }).catch(() => {})
+  }
+}
 
 // publish by hand: after sessions this host did not run (native sub-sessions) or a push that failed.
 // Edits left in a variant's worktree are committed first, except where a host session is at work.
 // pending false (the hub, after a note or a choice): nothing is committed.
 export async function abPublish(options = {}) {
   const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
+  // What is committed now in a worktree about to go would go with it.
+  if (options.pending !== false && processAlive(record.closing)) fail(beingClosed(slug))
   const committed = []
   for (const [name, variant] of options.pending === false ? [] : Object.entries(record.variants)) {
     if (variant.active && processAlive(variant.active)) continue
@@ -967,6 +1043,12 @@ export async function abResume(options = {}, injected = {}) {
   const ctx = await context(options), slug = slugOf(options)
   if (!ctx.remote) fail('원격이 없습니다. 비교는 원격 사본에서 받아 이어 갑니다.')
   const mine = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
+  // It writes the record back as it read it, so it is at work in all of the comparison from that reading on.
+  if (mine) return working(ctx, mine, Object.keys(mine.variants ?? {}), async () => resumeOver(ctx, await load(ctx, slug), options, deps))
+  try { return await resumeOver(ctx, null, options, deps) } finally { await leave(ctx, slug, [...NAMES]) }
+}
+async function resumeOver(ctx, mine, options, deps) {
+  const slug = slugOf(options)
   const theirs = await fetchComparison(ctx, slug).catch((error) => fail(`원격 ${ctx.remote}에서 비교 ${slug}를 가져오지 못했습니다.`, [String(error.stderr || error.message).trim().slice(-400)]))
   if (!theirs) {
     fail(!mine ? `원격 ${ctx.remote}에 비교 ${slug}가 없습니다.`
@@ -1017,7 +1099,12 @@ export async function abResume(options = {}, injected = {}) {
   }
   const feedback = mine ? mergeFeedback(await readFeedback(fileOf(ctx, slug, 'feedback.json')), theirs.feedback) : theirs.feedback
   record.published = { remote: ctx.remote, state: theirs.state, tree: theirs.tree, at: new Date().toISOString() }
-  await locked(ctx, slug, () => save(ctx, record))
+  await locked(ctx, slug, async () => {
+    // What works in a variant by now is what the live record says: a command may have begun or ended beside this one.
+    const { variants } = mine ? await load(ctx, slug).catch(() => mine) : {}
+    for (const [name, variant] of Object.entries(record.variants)) Object.assign(variant, variants ? { active: variants[name]?.active, working: variants[name]?.working } : { working: [process.pid] })
+    await save(ctx, record)
+  })
   await atomicJSON(fileOf(ctx, slug, 'feedback.json'), feedback)
   const prep = { setup: options.setup ?? record.prep?.setup, timeoutMs: options.timeoutMs, copy: deps.copy }
   const blockers = await reuseBlockers(ctx.root, reuse, record.base)
@@ -1060,7 +1147,10 @@ async function takeClosed(ctx, record, theirs) {
 
 // Every worktree and branch the comparison made: the variants and the branch its scaffold session
 // made (a reused --scaffold ref belongs to the caller and stays). A removed worktree has no path.
-const made = (record) => [...Object.entries(record.variants), ...(record.scaffoldTree ? [[BASE, record.scaffoldTree]] : [])]
+export const made = (record) => [...Object.entries(record.variants), ...(record.scaffoldTree ? [[BASE, record.scaffoldTree]] : [])]
+const treeOf = (record, name) => name === BASE ? record.scaffoldTree : record.variants[name]
+// The commit a published record (with the `tips` that went up beside it) has a branch at: it stands there, or was closed at it.
+export const publishedAt = ({ tips, variants, closed }, name, branch) => tips[branch] ?? variants?.[name]?.tip ?? closed?.tips?.[branch]
 // A variant a recorded choice closed (abClose) has no branch or worktree any more: only its last tip is in the record.
 const standing = (record) => made(record).filter(([, tree]) => !tree.tip)
 // Keep or stop --remove ended it: nothing it made stands, and its closed record names the choice (ARCH-38).
@@ -1128,7 +1218,7 @@ async function settle(ctx, slug, record, { selected, why, prune, remote = true }
   const live = await update(ctx, slug, (live) => {
     if (live.published?.state) live.closed ??= { state: live.published.state, ...(live.published.state === record.published?.state && Object.keys(last).length ? { tips: last } : {}) }
     if (live.closed) live.closed.source = choice.source
-    for (const [name, tree] of trees) Object.assign(name === BASE ? live.scaffoldTree : live.variants[name], { path: null, tip: tips[tree.branch] })
+    for (const [name, tree] of trees) Object.assign(treeOf(live, name), { path: null, tip: tips[tree.branch] })
   })
   await tidy(ctx, slug, trees, prune, true)
   // A record that never went up is read from this machine, where the choice names it: publishing it now would rename it.
@@ -1146,18 +1236,29 @@ async function settle(ctx, slug, record, { selected, why, prune, remote = true }
 
 // A closed record past its retention (src/prune.mjs decides when): it goes here and on the remote. One that still
 // holds a variant or a scaffold is no ended comparison and stays. Returns whether it went.
+// `remote` false: it went there already (abRelease).
 export async function abForget(options = {}) {
   const ctx = await context(options), slug = slugOf(options)
   const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
   if (!record || !ended(record)) return false
   await rm(recordFile(ctx, slug), { force: true })
   await rm(dirOf(ctx, slug), { recursive: true, force: true })
-  await dropRemote(ctx, slug, record, { branches: true })
+  if (options.remote !== false) await dropRemote(ctx, slug, record, { branches: true })
   return true
 }
 
+// A choice that is there and cannot be read may name a variant to keep. A drop would be recorded over it, and the
+// variants would go. So --remove asks before it stops a screen.
+async function refuseUnreadable(ctx, slug) {
+  await load(ctx, slug)
+  const refs = await (await import('./choices.mjs')).unreadableChoice({ targetRoot: ctx.root, kind: 'showcase', slug })
+  if (refs.length) fail(`비교 ${slug}의 선택이 있지만 읽지 못했습니다: ${refs.join(', ')}. 화면과 비교는 그대로 두었습니다. 더 새로운 GUSTA가 쓴 선택일 수 있으니 업데이트한 뒤 다시 실행하세요. 손상된 선택이면 사용자 확인 뒤 그 ref를 지우고 다시 실행하세요.`)
+}
+
 export async function abStop(options = {}) {
-  const ctx = await context(options), slug = slugOf(options), record = await update(ctx, slug, stopAll)
+  const ctx = await context(options), slug = slugOf(options)
+  if (options.remove) await refuseUnreadable(ctx, slug)
+  const record = await update(ctx, slug, stopAll)
   await closePreviews(ctx, record, options)
   const trees = made(record)
   const prune = options.remove && await pruning(ctx, options)
@@ -1328,41 +1429,78 @@ async function commitPending(variant, message) {
 // their worktrees and branches, here and on the remote where their tip has not moved since it was last published. The
 // chosen variants, the scaffold and the record stay for `vibe ab keep`: the record goes up first, naming the closed
 // variants, so another device resumes the ones left. A record that does not go up leaves the remote branches too. SETTINGS prune-branches false only stops the servers. A variant with
-// uncommitted work refuses the removal and nothing is removed. `only` narrows the removal to the variants it names.
+// uncommitted work refuses the removal and nothing is removed. `only` narrows the removal to the names it lists, and takes
+// the scaffold the comparison made when `base` is one of them.
 // `keepBranches`: only the worktrees go, whatever prune-branches says, and the variants stand as branches without a
-// worktree (a showcase its planning record dropped keeps them for a while, ARCH-38). Returns the names removed.
+// worktree (a showcase its planning record dropped keeps them for a while, ARCH-38). `left` ({ <branch>: <commit> }): the
+// remote let go of them already (abRelease), each at the commit it is closed at. Returns the names removed.
 export async function abClose(options = {}) {
   const ctx = await context(options), slug = slugOf(options)
   const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
   if (!record) return []
   const chosen = new Set(options.chosen ?? [])
-  const trees = Object.entries(record.variants).filter(([name]) => !chosen.has(name) && (!options.only || options.only.includes(name)))
+  const trees = made(record).filter(([name]) => !chosen.has(name) && (options.only ? options.only.includes(name) : name !== BASE))
   // Closing again after keep or an earlier closing changes nothing.
   if (!trees.some(([, tree]) => !tree.tip && (!options.keepBranches || tree.path))) return []
   await update(ctx, slug, stopAll)
   if (options.keepBranches) {
     const standing = trees.filter(([, tree]) => tree.path)
     await removeWorktrees(ctx, standing)
-    await update(ctx, slug, (live) => { for (const [name] of standing) if (live.variants[name]) live.variants[name].path = null })
+    await update(ctx, slug, (live) => { for (const [name] of standing) if (treeOf(live, name)) treeOf(live, name).path = null })
     await tidy(ctx, slug, standing, false)
     return standing.map(([name]) => name)
   }
   if (!(await readSetting({ root: ctx.root }, 'prune-branches'))) return []
   const last = await publishedTips(ctx, record), tips = {}
-  for (const [, tree] of trees) tips[tree.branch] = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`], [1, 128]))?.trim()
+  for (const [, tree] of trees) tips[tree.branch] = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`], [1, 128]))?.trim() || options.left?.[tree.branch]
   await removeWorktrees(ctx, trees)
   // A removed worktree has no path. The tip stays in the record: the recorded choice names the comparison by it, and
   // by the record commit it was made on once the record with the closed variants replaces that on the remote. That
   // commit names the choice only while the variants left stand at the tips it published (closed.tips).
   const live = await update(ctx, slug, (live) => {
     if (live.published?.state) live.closed ??= { state: live.published.state, ...(live.published.state === record.published?.state && Object.keys(last).length ? { tips: last } : {}) }
-    for (const [name, tree] of trees) if (live.variants[name]) Object.assign(live.variants[name], { path: null, ...(tips[tree.branch] ? { tip: tips[tree.branch] } : {}) })
+    for (const [name, tree] of trees) if (treeOf(live, name)) Object.assign(treeOf(live, name), { path: null, ...(tips[tree.branch] ? { tip: tips[tree.branch] } : {}) })
   })
   await pruneBranches(ctx, trees)
   // A record that never went up is read from this machine, where the choice names it: publishing it now would rename it.
-  if (!live.published?.state) return trees.map(([name]) => name)
+  if (options.left || !live.published?.state) return trees.map(([name]) => name)
   if ((await publish(ctx, slug)).pushed) await dropRemoteBranches(ctx, live, Object.fromEntries(trees.map(([, tree]) => [tree.branch, last[tree.branch]])))
   return trees.map(([name]) => name)
+}
+
+// The remote part of a removal by vibe prune --comparisons, before anything goes here. `take` (settleByRecord) moves what
+// changes there together with the choice the removal goes by. The remote takes all of it or nothing, and what it refuses
+// stands here too: that is what the next removal finds. What the caller judged by, from one reading of the remote:
+// - `published`: the record there with its commit, `source`: the one the deciding choice names
+// - `only`, `left`: the variants that are about to go here, and the commit each branch of them is closed at
+// - `drops`, `restores`: [branch, commit] of the branches that go there, and of one that stays but is missing there
+// - `again`: the record goes up as this closing leaves it. `forget`: the record goes instead.
+export async function abRelease({ published, source, only, left, drops, restores, again, forget, ...options }, take) {
+  const ctx = await context(options), slug = slugOf(options), name = recordBranch(slug)
+  const next = again ? await closedRecord(ctx, slug, { published, source, only, left }) : null
+  const moves = [...drops.map(([branch, from]) => [branch, from, '']), ...restores.map(([branch, to]) => [branch, '', to]),
+    ...(next ? [[name, published.state, next.state]] : forget && published.state ? [[name, published.state, '']] : [])]
+  await take(moves.map(([branch, from, to]) => ({ ref: `refs/heads/${branch}`, from, to })))
+  if (next) await update(ctx, slug, (live) => Object.assign(live, { closed: next.closed, published: { remote: ctx.remote, state: next.state, tree: next.tree, at: new Date().toISOString() } }))
+  // Another device closed them there. Its closed record names the choice, also once that record is gone (choices.mjs).
+  else if (only.length && published.closed) await update(ctx, slug, (live) => { live.closed = published.closed })
+}
+// The record commit of a comparison (vibe-ab-remote.mjs) with the variants `only` closed. It names the source of the
+// choice (closed.source): it may hold runs the choice never saw, and a choice that no longer decides leaves the comparison
+// to its planning record.
+async function closedRecord(ctx, slug, { published, source, only, left }) {
+  const { root } = ctx, record = await load(ctx, slug), tips = {}, entries = []
+  record.closed = { state: published.state, tips: { ...published.closed?.tips, ...published.tips }, source }
+  for (const [name, tree] of made(record)) {
+    if (only.includes(name)) Object.assign(tree, { path: null, tip: left[tree.branch] })
+    else if (!tree.tip) tips[tree.branch] = publishedAt(published, name, tree.branch)
+  }
+  const files = Object.entries({ 'record.json': portable(record), 'feedback.json': await readFeedback(fileOf(ctx, slug, 'feedback.json')), 'tips.json': tips })
+    .map(([file, value]) => [file, `${JSON.stringify(value, null, 2)}\n`])
+  await refuseSecrets(root, files.map(([, text]) => text).join('\n'), 'record')
+  for (const [file, text] of files) entries.push(`100644 blob ${String(await gitInput(root, ['hash-object', '-w', '--stdin'], text)).trim()}\t${file}`)
+  const tree = String(await gitInput(root, ['mktree'], `${entries.join('\n')}\n`)).trim()
+  return { closed: record.closed, tree, state: (await git(root, ['commit-tree', tree, '-m', `ab ${slug}: comparison record`])).trim() }
 }
 
 // Keep ends a comparison without touching this checkout: the chosen variant, its pending edits committed,

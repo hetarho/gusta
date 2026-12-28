@@ -67,7 +67,6 @@ gusta-registered: true
 | T668 | The assigning skill `gusta-hyper` becomes `gusta-lobby` and spells `gusta web` | ARCH HYPER | T655 T666 T667 T673 | todo |
 | T670 | This repository's live documents cite `WEB-n`: `spec/ssot/HYPER.md` becomes `WEB.md` | ARCH | T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 | todo |
 | T673 | The entry skill called with no request names the open plans when no task remains | ARCH | T672 T675 | todo |
-| T674 | The end of a planning conversation closes its settled comparisons and removes the closed ones past their keep time | ARCH | T669 T672 | todo |
 | T675 | The reading of waiting comparisons moves to a core module that `gusta choices` and the web backend share | ARCH HYPER | T674 | todo |
 | T676 | Serving one branch as a showcase is a core command with a user check before any Git and an end of its own | ARCH HYPER | T657 T674 | todo |
 | T685 | The web client's own identifiers and package name lose the word hyper, and its browser keys stay | ARCH HYPER | T661 T662 T665 | todo |
@@ -86,12 +85,11 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| onebrand | 4 | 19 | 2 | 17 | 0 | 0 | 2 | 2026-12-28T13:03:57.702Z | [history](work/onebrand.json) |
+| onebrand | 4 | 19 | 3 | 16 | 1 | 0 | 0 | 2026-12-28T13:12:30.819Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
 - inspect work board for remaining tasks
-- gusta-implement-task T674
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
 - gusta-implement-task T694 (a failed check that could not be compared holds the task in the loop too)
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
