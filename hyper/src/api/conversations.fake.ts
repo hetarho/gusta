@@ -1,6 +1,6 @@
 // A server that keeps several conversations per place, for specs: its lists, pages, tabs and journal (HYPER-39).
 import type { ConversationRecord, FrameEvent, Turn } from './conversations';
-import { HttpError, type Connection, type HyperEvent } from './transport';
+import { HttpError, type Connection, type ServerEvent } from './transport';
 import type { ChatFrame } from '../chat/reduce';
 
 export const conversationId = (count: number) => `00000000-0000-4000-8000-${String(count).padStart(12, '0')}`;
@@ -10,11 +10,11 @@ type Place = { all: Map<string, Saved>; tabs: string[]; last: string | null };
 /** `older`: a server that does not say where its events can be followed from, and does not know `closed=1`. */
 export function conversationServer(streams: string[], { pageSize = 2, older = false } = {}) {
   const places = new Map<string, Place>(streams.map((stream) => [stream, { all: new Map(), tabs: [], last: null }]));
-  const journal: HyperEvent[] = [];
+  const journal: ServerEvent[] = [];
   /** By `<conversation>/<waiting id>`, the messages that wait in an engine. */
   const waits = new Map<string, { text: string; photos: { mediaType: string; data: string }[] }>();
   let count = 0;
-  let deliver: ((event: HyperEvent) => void) | undefined;
+  let deliver: ((event: ServerEvent) => void) | undefined;
   let connection: ((state: Connection) => void) | undefined;
   let online = false;
   let sent = 0;
@@ -24,7 +24,7 @@ export function conversationServer(streams: string[], { pageSize = 2, older = fa
   }
   function append(stream: string, kind: string, data: unknown, conversation?: string) {
     const id = journal.length + 1;
-    journal.push({ id, stream, kind, data, ...(conversation ? { conversation } : {}) } as HyperEvent);
+    journal.push({ id, stream, kind, data, ...(conversation ? { conversation } : {}) } as ServerEvent);
     return id;
   }
   const recordOf = (place: Place, id: string) => ({ ...place.all.get(id)!.record, open: place.tabs.includes(id) });
@@ -144,7 +144,7 @@ export function conversationServer(streams: string[], { pageSize = 2, older = fa
       return id;
     },
     /** The page's event stream, from the event after `after` on. It replays what came while it was cut. */
-    listen(onEvent: (event: HyperEvent) => void, onState: (state: Connection) => void, after = 0) {
+    listen(onEvent: (event: ServerEvent) => void, onState: (state: Connection) => void, after = 0) {
       sent = after;
       deliver = onEvent;
       connection = onState;

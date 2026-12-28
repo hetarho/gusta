@@ -4,7 +4,7 @@ import {
   readLive, readValueNames,
 } from '../api/live';
 import { answerPublishPath, publishesPath, readPublishes } from '../api/publish';
-import { roomStream, type HyperEvent } from '../api/transport';
+import { roomStream, type ServerEvent } from '../api/transport';
 import { publishEnd } from '../features/live/PublishCard';
 import { initialState } from './data';
 import { createEngine } from './engine';
@@ -50,7 +50,7 @@ describe('mock Live', () => {
 
   it('publishes through publishing to running and tells each change', async () => {
     const { transport, live, requests } = mock();
-    const events: HyperEvent[] = [];
+    const events: ServerEvent[] = [];
     const stop = transport.events([roomStream('shop')], 0, (event) => events.push(event), () => {});
     const answer = readLive(await transport.post(liveChangePath('shop', 'publish'), {}))!;
     expect(answer).toMatchObject({ state: 'publishing', step: 'prepare' });

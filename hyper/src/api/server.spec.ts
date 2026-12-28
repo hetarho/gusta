@@ -3,10 +3,10 @@
 import { expect, it } from 'vitest';
 import { createStore } from '../app/store';
 import server from './__fixtures__/server.json';
-import { HttpError, routes, systemStream, type HyperEvent, type Transport } from './transport';
+import { HttpError, routes, systemStream, type ServerEvent, type Transport } from './transport';
 
 async function started() {
-  let deliver!: (event: HyperEvent) => void;
+  let deliver!: (event: ServerEvent) => void;
   let id = 0;
   const answers: Record<string, unknown> = {
     [routes.session.path]: { paired: true, language: 'en' },

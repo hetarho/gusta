@@ -4,7 +4,7 @@ import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { applyDomainEvent } from '../../api/domain';
-import { HttpError, type Connection, type HyperEvent, type Transport } from '../../api/transport';
+import { HttpError, type Connection, type ServerEvent, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
 import { openSettings } from '../../test/harness';
 
@@ -16,7 +16,7 @@ async function open() {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
   let connection!: (state: Connection) => void;
-  let deliver!: (event: HyperEvent) => void;
+  let deliver!: (event: ServerEvent) => void;
   const get = vi.fn(async (path: string): Promise<unknown> => {
     if (path === '/api/session') return { paired: true, language: 'en' };
     if (path === '/api/rooms') return [];

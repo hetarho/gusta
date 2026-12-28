@@ -6,7 +6,7 @@ import { conversationRoom, openTabs } from './places';
 import { conversationId, conversationServer } from '../api/conversations.fake';
 import type { ChatFrame, Conversation } from '../chat/reduce';
 import { LIVE_VIEW } from '../api/live';
-import { HttpError, READ, type HyperEvent, type Room, type Transport } from '../api/transport';
+import { HttpError, READ, type Room, type ServerEvent, type Transport } from '../api/transport';
 import { OUTBOX } from './outbox';
 
 const settled = () => new Promise((resolve) => setTimeout(resolve));
@@ -63,7 +63,7 @@ async function chattedRooms(rooms: Room[]) {
     answerWith: (next: () => Promise<Room[]>) => { answer = next; },
     order: () => orderRooms(store.getState().rooms, {}).map((room) => [room.id, room.lastChat]),
     event: (kind: 'conversations' | 'rooms', room: string, data: unknown) =>
-      emit({ id: ++id, stream: `room:${room}`, kind, data } as HyperEvent),
+      emit({ id: ++id, stream: `room:${room}`, kind, data } as ServerEvent),
     chat: (room: string, title: string, at: string) => emit({
       id: ++id, stream: `room:${room}`, kind: 'conversations',
       data: { id: conversationId(1), title, state: 'idle', status: '', open: true, at },
@@ -848,7 +848,7 @@ async function conversing({ external, storage, streams = ['lobby', 'room:one'], 
   const posts: { path: string; body: Record<string, unknown> }[] = [];
   const gets: string[] = [];
   // Every event the page was sent, and the places it opened the stream from.
-  const events: HyperEvent[] = [];
+  const events: ServerEvent[] = [];
   const opened: number[] = [];
   const held: { path: string; settle: (error?: Error) => void }[] = [];
   let hold = (_method: string, _path: string) => false;

@@ -5,7 +5,7 @@ import { App } from '../App';
 import { spokenParts } from '../features/voice/speech';
 import { LobbyRecord } from '../screens/Lobby';
 import { createStore } from '../app/store';
-import { HttpError, type HyperEvent, type RoomState, type Transport } from '../api/transport';
+import { HttpError, type RoomState, type ServerEvent, type Transport } from '../api/transport';
 import { emptyConversation, reduceConversation, type ChatFrame } from './reduce';
 import { mount, roomView } from '../test/harness';
 import { timeOfDay } from './Messages';
@@ -14,12 +14,12 @@ const project = { id: 'sample', name: 'Sample project' };
 
 async function renderApp(test: (app: {
   host: HTMLDivElement; store: ReturnType<typeof createStore>;
-  emit: (event: HyperEvent) => void; frame: (frame: ChatFrame) => Promise<void>;
+  emit: (event: ServerEvent) => void; frame: (frame: ChatFrame) => Promise<void>;
   post: ReturnType<typeof vi.fn>;
   requestReport: ReturnType<typeof vi.fn>;
 }) => Promise<void>, roomState: RoomState = 'idle', reports?: unknown) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  let deliver!: (event: HyperEvent) => void;
+  let deliver!: (event: ServerEvent) => void;
   let id = 0;
   const post = vi.fn(async () => ({}));
   const requestReport = vi.fn(async () => ({
@@ -1154,7 +1154,7 @@ it('disables the options during a turn, offline and during a send, and leaves th
   const app = await mount({ answers });
   const roomTurns = async (state: RoomState) => {
     answers['/api/rooms'] = [{ ...project, state, status: '' }];
-    await app.emit({ stream: 'hyper', kind: 'rooms', data: null });
+    await app.emit({ stream: 'system', kind: 'rooms', data: null });
   };
   const pressable = () => optionButtons(app.host).map((button) => !button.disabled);
   const usable = () => !app.host.querySelector('textarea')!.disabled;
@@ -1217,7 +1217,7 @@ it('takes a press after a line of the server, once, and none after a message of 
   const app = await mount({ answers });
   const roomTurns = async (state: RoomState) => {
     answers['/api/rooms'] = [{ ...project, state, status: '' }];
-    await app.emit({ stream: 'hyper', kind: 'rooms', data: null });
+    await app.emit({ stream: 'system', kind: 'rooms', data: null });
   };
   const note: ChatFrame = { type: 'notice', text: 'A run ended' };
   const off = [['off', 'Keep the draft'], ['off', 'Start over']];

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
 import { vi } from 'vitest';
 import { App } from '../App';
-import { HttpError, type Connection, type HyperEvent, type Transport } from '../api/transport';
+import { HttpError, type Connection, type ServerEvent, type Transport } from '../api/transport';
 import type { ClientBuild } from '../app/client-build';
 import { createStore } from '../app/store';
 import type { ChatFrame } from '../chat/reduce';
@@ -40,7 +40,7 @@ export async function mount({ answers = {}, language = 'en', storage, prepare, s
 } = {}) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
-  let deliver!: (event: HyperEvent) => void;
+  let deliver!: (event: ServerEvent) => void;
   let connection!: (state: Connection) => void;
   let id = 0;
   const get = vi.fn(async (path: string): Promise<unknown> => {
@@ -64,8 +64,8 @@ export async function mount({ answers = {}, language = 'en', storage, prepare, s
   const root = createRoot(host);
   await act(async () => root.render(<App store={store} speech={speech} />));
 
-  const emit = (event: { stream: string; kind: HyperEvent['kind']; data: unknown }) =>
-    act(async () => deliver({ ...event, id: ++id } as HyperEvent));
+  const emit = (event: { stream: string; kind: ServerEvent['kind']; data: unknown }) =>
+    act(async () => deliver({ ...event, id: ++id } as ServerEvent));
   const button = (name: string) => [...host.querySelectorAll('button')]
     .find((element) => element.getAttribute('aria-label') === name || element.textContent === name);
   /** Presses a row of the room's menu. */
