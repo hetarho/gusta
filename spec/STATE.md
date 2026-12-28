@@ -86,7 +86,6 @@ gusta-registered: true
 | T695 | The removal stops a served branch past its limit and removes only what its own mark and record name | ARCH | T658 T676 | todo |
 | T701 | `vibe loop` and `work run` take `--prefer` for their workers | ARCH | T699 | todo |
 | T712 | The CLI guide and the design notes describe the preference, the briefing and the strengths table | ARCH | T700 T701 T702 T704 T708 T711 | todo |
-| T714 | The test suite reads no settings of the machine's owner | ARCH | T713 | todo |
 | T721 | Repair a check that failed before T699 | ARCH | - | todo |
 
 ## work
@@ -99,7 +98,7 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| strength | 8 | 20 | 17 | 3 | 0 | 1 | 0 | 2026-12-28T10:46:48.106Z | [history](work/strength.json) |
+| strength | 8 | 20 | 18 | 2 | 1 | 0 | 0 | 2026-12-28T10:51:19.147Z | [history](work/strength.json) |
 
 ## next
 - inspect work board for remaining tasks

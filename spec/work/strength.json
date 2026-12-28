@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T10:46:48.106Z",
-  "sourceCommit": "12e731c62aac48a36acfe5a6505187b501cc5c65",
+  "snapshotAt": "2026-12-28T10:51:19.147Z",
+  "sourceCommit": "6797b695f0baba32b02b293f1fc83f9e76620829",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -102,12 +102,12 @@
   },
   "summary": {
     "total": 20,
-    "completed": 17,
-    "remaining": 3,
-    "running": 0,
-    "review": 1,
+    "completed": 18,
+    "remaining": 2,
+    "running": 1,
+    "review": 0,
     "blocked": 0,
-    "unassigned": 2
+    "unassigned": 1
   },
   "tasks": [
     {
@@ -116,7 +116,7 @@
       "dep": [
         "T699"
       ],
-      "status": "reviewing"
+      "status": "doing"
     },
     {
       "id": "T712",
@@ -128,14 +128,6 @@
         "T704",
         "T708",
         "T711"
-      ],
-      "status": "todo"
-    },
-    {
-      "id": "T714",
-      "title": "The test suite reads no settings of the machine's owner",
-      "dep": [
-        "T713"
       ],
       "status": "todo"
     }
@@ -1947,34 +1939,57 @@
       "contributors": [
         "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-2"
       ],
-      "status": "reviewing",
-      "reason": null,
+      "status": "doing",
+      "reason": "T701의 b8b0c819에서 워커 우선 배정, 한도 전환, 리뷰어 분리와 분리 실행 전달을 확인했습니다. 워커의 lint와 영향 테스트 네 묶음은 통과했지만, 기획 단위 미리보기와 중단된 작업 재개에서 선호가 누락됩니다. 전체 검수는 조정자 호스트에 맡겼습니다.",
       "createdAt": "2026-12-28T10:38:48.051Z",
       "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
-      "verifiedCommit": "b8b0c819f2fa0cc65047d676c88cef39f53ce56e",
       "submittedBase": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
       "submissionId": "b541b3c4-7f84-4207-8977-5d879101ffbf",
       "submittedAt": "2026-12-28T10:46:14.108Z",
       "risk": null,
       "dispatch": {
-        "id": "efeafa02-6ec6-4ee5-9ba5-bd4591591a1a",
+        "id": "49d2f61e-8d31-40ea-b383-419cd49b6096",
         "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
-        "role": "reviewer",
-        "slot": 3,
-        "provider": "codex",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
         "model": null,
         "status": "running",
-        "startedAt": "2026-12-28T10:46:18.374Z"
+        "startedAt": "2026-12-28T10:48:46.354Z"
       },
-      "review": {
-        "id": "17d7b5cb-6b16-45d8-ba89-52b3ab83d7e5",
-        "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-3",
-        "status": "reviewing",
-        "commit": "b8b0c819f2fa0cc65047d676c88cef39f53ce56e",
-        "baseCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
-        "submissionId": "b541b3c4-7f84-4207-8977-5d879101ffbf",
-        "createdAt": "2026-12-28T10:46:17.485Z"
-      },
+      "reviewHistory": [
+        {
+          "id": "17d7b5cb-6b16-45d8-ba89-52b3ab83d7e5",
+          "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-3",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T701의 b8b0c819에서 워커 우선 배정, 한도 전환, 리뷰어 분리와 분리 실행 전달을 확인했습니다. 워커의 lint와 영향 테스트 네 묶음은 통과했지만, 기획 단위 미리보기와 중단된 작업 재개에서 선호가 누락됩니다. 전체 검수는 조정자 호스트에 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T701 · src/vibe-loop.mjs:498,549-562",
+              "message": "새 요청을 `--request-file --prefer codex --dry-run`으로 예고하면 selectedIds가 빈 배열이어서 routing도 비어 있습니다. 실제 첫 기획 단위는 선호를 적용하지만, 시작 대화에서는 실행할 조합과 선호를 건너뛴 이유를 확인할 수 없습니다. 아직 기획되지 않은 요청도 첫 단위의 예상 배정을 routing에 표시하고 한도에 따른 대체 배정까지 확인해 주세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T701 · src/work-runner.mjs:193,238,823-830,969",
+              "message": "`--prefer codex`로 시작한 작업이 한도 대기 시간을 넘겨 종료된 뒤 `work run --work <name>`으로 같은 doing 시도를 이어받으면 선호가 사라집니다. lastRun에 저장한 prefer를 재개 경로에서 읽지 않아 태스크 run:이나 기본 정책으로 돌아갑니다. 중단된 시도를 재개할 때 기존 선호를 복원하거나 선호를 포함한 재개 명령을 제공하고, 새 실행에 이전 선호가 잘못 적용되지 않는지도 확인해 주세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T701 · src/work-runner.mjs:253-254",
+              "message": "서로 다른 도구를 지정한 혼합 워커 어댑터에서 미리보기는 모든 태스크에 첫 번째 슬롯만 적용합니다. 실제로는 다른 슬롯에서 실행될 수 있으므로 슬롯별 배정 가능성을 표시하거나 첫 슬롯 기준의 예측임을 결과에 명시하면 좋겠습니다."
+            }
+          ],
+          "commit": "b8b0c819f2fa0cc65047d676c88cef39f53ce56e",
+          "baseCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+          "submissionId": "b541b3c4-7f84-4207-8977-5d879101ffbf",
+          "createdAt": "2026-12-28T10:46:17.485Z",
+          "finishedAt": "2026-12-28T10:48:45.547Z",
+          "invalidatedAt": "2026-12-28T10:48:45.939Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
       "steps": [
         {
           "taskId": "T701",
@@ -2106,6 +2121,8 @@
       "submittedBase": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
       "submissionId": "b99f64bf-aad7-4a3d-92d0-f30db4c9a83d",
       "submittedAt": "2026-12-28T10:45:47.684Z",
+      "integratedCommit": "6797b695f0baba32b02b293f1fc83f9e76620829",
+      "integratedAt": "2026-12-28T10:46:59.260Z",
       "risk": null,
       "dispatch": {
         "id": "bc7d33f7-ea1e-410a-9d4f-27715595df0c",
@@ -2152,6 +2169,93 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T10:45:47.093Z",
           "finishedAt": "2026-12-28T10:45:47.448Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+          "startedAt": "2026-12-28T10:46:48.593Z",
+          "finishedAt": "2026-12-28T10:46:58.767Z"
+        }
+      ]
+    },
+    {
+      "id": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "group": "strength",
+      "taskId": "T714",
+      "tasks": [
+        "T714"
+      ],
+      "lane": null,
+      "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-1",
+      "contributors": [
+        "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-28T10:47:01.887Z",
+      "startCommit": "6797b695f0baba32b02b293f1fc83f9e76620829",
+      "verifiedCommit": "4e58786a16b927083dc30e1f36ab5f8616341d7e",
+      "submittedBase": "6797b695f0baba32b02b293f1fc83f9e76620829",
+      "submissionId": "e2a9ae78-bacc-4f88-8742-99e11d4e3183",
+      "submittedAt": "2026-12-28T10:50:04.275Z",
+      "risk": null,
+      "dispatch": {
+        "id": "b6ec44b1-88c0-4464-aa78-1dd2b436ea07",
+        "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
+        "model": null,
+        "status": "finished",
+        "startedAt": "2026-12-28T10:50:08.070Z",
+        "finishedAt": "2026-12-28T10:51:17.680Z",
+        "error": null,
+        "summary": "T714 커밋 4e58786a는 두 수락 기준을 충족합니다. 작업자의 영향 테스트 106건 통과와 lint 성공을 확인했습니다. ARCH-5의 알파 기준상 통합을 막는 결함은 없습니다. 전체 검증은 조정자에게 맡깁니다."
+      },
+      "review": {
+        "id": "dc64ebf9-823e-4ca8-9a6a-ab2610bf13f5",
+        "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T714 커밋 4e58786a는 두 수락 기준을 충족합니다. 작업자의 영향 테스트 106건 통과와 lint 성공을 확인했습니다. ARCH-5의 알파 기준상 통합을 막는 결함은 없습니다. 전체 검증은 조정자에게 맡깁니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T714 · test/helpers/hermetic-env.mjs:20",
+            "message": "TMPDIR=.처럼 임시 경로가 상대 경로이면 생성한 XDG 경로도 상대 경로가 됩니다. 설정과 상태를 읽는 코드는 절대 경로만 인정하므로 사용자 홈을 다시 참조할 수 있습니다. 임시 폴더를 만들기 전에 path.resolve로 절대 경로를 확보하면 이 예외도 격리됩니다."
+          },
+          {
+            "priority": "P3",
+            "where": "T714 · test/hermetic-env.test.mjs:60",
+            "message": "Windows에서 재귀 readdir 결과는 역슬래시를 사용하므로 슬래시로 고정한 기대값과 일치하지 않습니다. 기대 경로를 path.join으로 구성하면 플랫폼에 따른 오탐을 피할 수 있습니다."
+          }
+        ],
+        "commit": "4e58786a16b927083dc30e1f36ab5f8616341d7e",
+        "baseCommit": "6797b695f0baba32b02b293f1fc83f9e76620829",
+        "submissionId": "e2a9ae78-bacc-4f88-8742-99e11d4e3183",
+        "createdAt": "2026-12-28T10:50:07.191Z",
+        "finishedAt": "2026-12-28T10:51:17.542Z"
+      },
+      "steps": [
+        {
+          "taskId": "T714",
+          "commit": "4e58786a16b927083dc30e1f36ab5f8616341d7e",
+          "at": "2026-12-28T10:50:04.195Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T10:50:03.727Z",
+              "finishedAt": "2026-12-28T10:50:04.079Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T10:50:03.727Z",
+          "finishedAt": "2026-12-28T10:50:04.079Z"
         }
       ]
     }
@@ -18804,6 +18908,528 @@
       "group": "strength",
       "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
       "taskId": "T713",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1924,
+      "at": "2026-12-28T10:46:58.927Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+            "startedAt": "2026-12-28T10:46:48.593Z",
+            "finishedAt": "2026-12-28T10:46:58.767Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1925,
+      "at": "2026-12-28T10:46:59.260Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "6797b695f0baba32b02b293f1fc83f9e76620829",
+        "integratedAt": "2026-12-28T10:46:59.260Z"
+      }
+    },
+    {
+      "sequence": 1926,
+      "at": "2026-12-28T10:47:01.887Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+        "group": "strength",
+        "taskId": "T714",
+        "tasks": [
+          "T714"
+        ],
+        "lane": null,
+        "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-1",
+        "contributors": [
+          "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T10:47:01.887Z",
+        "startCommit": "6797b695f0baba32b02b293f1fc83f9e76620829"
+      }
+    },
+    {
+      "sequence": 1927,
+      "at": "2026-12-28T10:47:02.526Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1928,
+      "at": "2026-12-28T10:47:03.061Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "74eb9519-b83e-4581-829e-158d2f1fffc1",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T10:47:03.061Z"
+        }
+      }
+    },
+    {
+      "sequence": 1929,
+      "at": "2026-12-28T10:47:03.190Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "74eb9519-b83e-4581-829e-158d2f1fffc1",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T10:47:03.061Z"
+        }
+      }
+    },
+    {
+      "sequence": 1930,
+      "at": "2026-12-28T10:48:45.547Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T701의 b8b0c819에서 워커 우선 배정, 한도 전환, 리뷰어 분리와 분리 실행 전달을 확인했습니다. 워커의 lint와 영향 테스트 네 묶음은 통과했지만, 기획 단위 미리보기와 중단된 작업 재개에서 선호가 누락됩니다. 전체 검수는 조정자 호스트에 맡겼습니다.",
+        "review": {
+          "id": "17d7b5cb-6b16-45d8-ba89-52b3ab83d7e5",
+          "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-3",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T701의 b8b0c819에서 워커 우선 배정, 한도 전환, 리뷰어 분리와 분리 실행 전달을 확인했습니다. 워커의 lint와 영향 테스트 네 묶음은 통과했지만, 기획 단위 미리보기와 중단된 작업 재개에서 선호가 누락됩니다. 전체 검수는 조정자 호스트에 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T701 · src/vibe-loop.mjs:498,549-562",
+              "message": "새 요청을 `--request-file --prefer codex --dry-run`으로 예고하면 selectedIds가 빈 배열이어서 routing도 비어 있습니다. 실제 첫 기획 단위는 선호를 적용하지만, 시작 대화에서는 실행할 조합과 선호를 건너뛴 이유를 확인할 수 없습니다. 아직 기획되지 않은 요청도 첫 단위의 예상 배정을 routing에 표시하고 한도에 따른 대체 배정까지 확인해 주세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T701 · src/work-runner.mjs:193,238,823-830,969",
+              "message": "`--prefer codex`로 시작한 작업이 한도 대기 시간을 넘겨 종료된 뒤 `work run --work <name>`으로 같은 doing 시도를 이어받으면 선호가 사라집니다. lastRun에 저장한 prefer를 재개 경로에서 읽지 않아 태스크 run:이나 기본 정책으로 돌아갑니다. 중단된 시도를 재개할 때 기존 선호를 복원하거나 선호를 포함한 재개 명령을 제공하고, 새 실행에 이전 선호가 잘못 적용되지 않는지도 확인해 주세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T701 · src/work-runner.mjs:253-254",
+              "message": "서로 다른 도구를 지정한 혼합 워커 어댑터에서 미리보기는 모든 태스크에 첫 번째 슬롯만 적용합니다. 실제로는 다른 슬롯에서 실행될 수 있으므로 슬롯별 배정 가능성을 표시하거나 첫 슬롯 기준의 예측임을 결과에 명시하면 좋겠습니다."
+            }
+          ],
+          "commit": "b8b0c819f2fa0cc65047d676c88cef39f53ce56e",
+          "baseCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+          "submissionId": "b541b3c4-7f84-4207-8977-5d879101ffbf",
+          "createdAt": "2026-12-28T10:46:17.485Z",
+          "finishedAt": "2026-12-28T10:48:45.547Z"
+        }
+      }
+    },
+    {
+      "sequence": 1931,
+      "at": "2026-12-28T10:48:45.675Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "efeafa02-6ec6-4ee5-9ba5-bd4591591a1a",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T10:46:18.374Z",
+          "finishedAt": "2026-12-28T10:48:45.675Z",
+          "error": null,
+          "summary": "T701의 b8b0c819에서 워커 우선 배정, 한도 전환, 리뷰어 분리와 분리 실행 전달을 확인했습니다. 워커의 lint와 영향 테스트 네 묶음은 통과했지만, 기획 단위 미리보기와 중단된 작업 재개에서 선호가 누락됩니다. 전체 검수는 조정자 호스트에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1932,
+      "at": "2026-12-28T10:48:45.939Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "17d7b5cb-6b16-45d8-ba89-52b3ab83d7e5",
+            "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-3",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T701의 b8b0c819에서 워커 우선 배정, 한도 전환, 리뷰어 분리와 분리 실행 전달을 확인했습니다. 워커의 lint와 영향 테스트 네 묶음은 통과했지만, 기획 단위 미리보기와 중단된 작업 재개에서 선호가 누락됩니다. 전체 검수는 조정자 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T701 · src/vibe-loop.mjs:498,549-562",
+                "message": "새 요청을 `--request-file --prefer codex --dry-run`으로 예고하면 selectedIds가 빈 배열이어서 routing도 비어 있습니다. 실제 첫 기획 단위는 선호를 적용하지만, 시작 대화에서는 실행할 조합과 선호를 건너뛴 이유를 확인할 수 없습니다. 아직 기획되지 않은 요청도 첫 단위의 예상 배정을 routing에 표시하고 한도에 따른 대체 배정까지 확인해 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T701 · src/work-runner.mjs:193,238,823-830,969",
+                "message": "`--prefer codex`로 시작한 작업이 한도 대기 시간을 넘겨 종료된 뒤 `work run --work <name>`으로 같은 doing 시도를 이어받으면 선호가 사라집니다. lastRun에 저장한 prefer를 재개 경로에서 읽지 않아 태스크 run:이나 기본 정책으로 돌아갑니다. 중단된 시도를 재개할 때 기존 선호를 복원하거나 선호를 포함한 재개 명령을 제공하고, 새 실행에 이전 선호가 잘못 적용되지 않는지도 확인해 주세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T701 · src/work-runner.mjs:253-254",
+                "message": "서로 다른 도구를 지정한 혼합 워커 어댑터에서 미리보기는 모든 태스크에 첫 번째 슬롯만 적용합니다. 실제로는 다른 슬롯에서 실행될 수 있으므로 슬롯별 배정 가능성을 표시하거나 첫 슬롯 기준의 예측임을 결과에 명시하면 좋겠습니다."
+              }
+            ],
+            "commit": "b8b0c819f2fa0cc65047d676c88cef39f53ce56e",
+            "baseCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+            "submissionId": "b541b3c4-7f84-4207-8977-5d879101ffbf",
+            "createdAt": "2026-12-28T10:46:17.485Z",
+            "finishedAt": "2026-12-28T10:48:45.547Z",
+            "invalidatedAt": "2026-12-28T10:48:45.939Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1933,
+      "at": "2026-12-28T10:48:46.354Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "49d2f61e-8d31-40ea-b383-419cd49b6096",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T10:48:46.354Z"
+        }
+      }
+    },
+    {
+      "sequence": 1934,
+      "at": "2026-12-28T10:48:46.493Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "49d2f61e-8d31-40ea-b383-419cd49b6096",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T10:48:46.354Z"
+        }
+      }
+    },
+    {
+      "sequence": 1935,
+      "at": "2026-12-28T10:50:03.046Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1936,
+      "at": "2026-12-28T10:50:03.360Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1937,
+      "at": "2026-12-28T10:50:03.569Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1938,
+      "at": "2026-12-28T10:50:04.275Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "4e58786a16b927083dc30e1f36ab5f8616341d7e",
+        "submittedBase": "6797b695f0baba32b02b293f1fc83f9e76620829",
+        "submissionId": "e2a9ae78-bacc-4f88-8742-99e11d4e3183",
+        "submittedAt": "2026-12-28T10:50:04.275Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T714",
+            "commit": "4e58786a16b927083dc30e1f36ab5f8616341d7e",
+            "at": "2026-12-28T10:50:04.195Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T10:50:03.727Z",
+                "finishedAt": "2026-12-28T10:50:04.079Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T10:50:03.727Z",
+            "finishedAt": "2026-12-28T10:50:04.079Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1939,
+      "at": "2026-12-28T10:50:04.390Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "74eb9519-b83e-4581-829e-158d2f1fffc1",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T10:47:03.061Z",
+          "finishedAt": "2026-12-28T10:50:04.390Z",
+          "error": null,
+          "summary": "패키지의 test 스크립트로 도는 테스트 파일은 이제 XDG 변수를 주지 않아도 기기 소유자의 전역 설정·언어·취향·대화 기록을 읽거나 쓰지 않습니다.\n\n**변경**\n- `test/helpers/hermetic-env.mjs`: XDG_CONFIG_HOME·XDG_STATE_HOME이 비어 있으면 테스트 파일마다 OS 임시 폴더에 빈 폴더를 만들어 지정하고, 프로세스가 끝날 때 지웁니다. 호출자가 정한 폴더는 그대로 둡니다.\n- `test/hermetic-env.test.mjs`: 테스트 두 개를 더했습니다. 대역 홈에 `lang: ko` 설정을 두고 test 스크립트로 확인합니다. 소유자 파일을 읽거나 쓰지 않는지, 폴더가 남지 않는지, 테스트나 호출자가 정한 폴더가 유지되는지 봅니다.\n\n**원인 확인**\n- 변경 전, 전역 언어가 한국어이고 취향 파일이 있는 이 기기에서 지정된 두 테스트가 실패했습니다. 하나는 영어 대신 한국어 문장이 나왔고, 하나는 프롬프트에 소유자의 취향이 들어갔습니다.\n\n**검증**\n- XDG 변수 없이 `vibe check --tier task`를 한 번 돌렸습니다. 지정된 여섯 파일과 `test/hermetic-env.test.mjs`에서 106개가 모두 통과했고 lint도 정상입니다.\n- 태스크 문서에 결과를 쓴 뒤 lint를 다시 돌려 정상임을 확인했습니다. 남은 경고 4건은 T690–T693의 base 신선도로, 이 변경과 무관합니다.\n\n**한계**\n- Ctrl-C 같은 신호나 Node.js 22의 테스트 시간 초과로 끝난 테스트 파일은 임시 폴더를 남깁니다.\n- XDG_DATA_HOME과 홈 폴더 자체는 최종 검사와 마찬가지로 바꾸지 않습니다.\n- 전체 스위트(`npm run check`)는 실행하지 않았고 최종 관문에 넘깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1940,
+      "at": "2026-12-28T10:50:07.191Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "dc64ebf9-823e-4ca8-9a6a-ab2610bf13f5",
+          "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-1",
+          "status": "reviewing",
+          "commit": "4e58786a16b927083dc30e1f36ab5f8616341d7e",
+          "baseCommit": "6797b695f0baba32b02b293f1fc83f9e76620829",
+          "submissionId": "e2a9ae78-bacc-4f88-8742-99e11d4e3183",
+          "createdAt": "2026-12-28T10:50:07.191Z"
+        }
+      }
+    },
+    {
+      "sequence": 1941,
+      "at": "2026-12-28T10:50:08.070Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b6ec44b1-88c0-4464-aa78-1dd2b436ea07",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T10:50:08.070Z"
+        }
+      }
+    },
+    {
+      "sequence": 1942,
+      "at": "2026-12-28T10:50:08.193Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b6ec44b1-88c0-4464-aa78-1dd2b436ea07",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T10:50:08.070Z"
+        }
+      }
+    },
+    {
+      "sequence": 1943,
+      "at": "2026-12-28T10:51:17.542Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "dc64ebf9-823e-4ca8-9a6a-ab2610bf13f5",
+          "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T714 커밋 4e58786a는 두 수락 기준을 충족합니다. 작업자의 영향 테스트 106건 통과와 lint 성공을 확인했습니다. ARCH-5의 알파 기준상 통합을 막는 결함은 없습니다. 전체 검증은 조정자에게 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T714 · test/helpers/hermetic-env.mjs:20",
+              "message": "TMPDIR=.처럼 임시 경로가 상대 경로이면 생성한 XDG 경로도 상대 경로가 됩니다. 설정과 상태를 읽는 코드는 절대 경로만 인정하므로 사용자 홈을 다시 참조할 수 있습니다. 임시 폴더를 만들기 전에 path.resolve로 절대 경로를 확보하면 이 예외도 격리됩니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T714 · test/hermetic-env.test.mjs:60",
+              "message": "Windows에서 재귀 readdir 결과는 역슬래시를 사용하므로 슬래시로 고정한 기대값과 일치하지 않습니다. 기대 경로를 path.join으로 구성하면 플랫폼에 따른 오탐을 피할 수 있습니다."
+            }
+          ],
+          "commit": "4e58786a16b927083dc30e1f36ab5f8616341d7e",
+          "baseCommit": "6797b695f0baba32b02b293f1fc83f9e76620829",
+          "submissionId": "e2a9ae78-bacc-4f88-8742-99e11d4e3183",
+          "createdAt": "2026-12-28T10:50:07.191Z",
+          "finishedAt": "2026-12-28T10:51:17.542Z"
+        }
+      }
+    },
+    {
+      "sequence": 1944,
+      "at": "2026-12-28T10:51:17.680Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "b6ec44b1-88c0-4464-aa78-1dd2b436ea07",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T10:50:08.070Z",
+          "finishedAt": "2026-12-28T10:51:17.680Z",
+          "error": null,
+          "summary": "T714 커밋 4e58786a는 두 수락 기준을 충족합니다. 작업자의 영향 테스트 106건 통과와 lint 성공을 확인했습니다. ARCH-5의 알파 기준상 통합을 막는 결함은 없습니다. 전체 검증은 조정자에게 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1945,
+      "at": "2026-12-28T10:51:17.999Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "48755bcc-5fa3-432a-b4c8-e6ccf862c1fc",
+      "taskId": "T714",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
