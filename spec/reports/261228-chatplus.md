@@ -627,10 +627,12 @@ gusta-kind: report
 
 ## checks
 - review T727 (unit 2): approved by codex, 1 findings
+- shared integration: merged into develop-next at 4f1e04e96518326ed1defd1fdf652050ee107934; no full check here: The work is on develop-next. extmark@srv2304254, shclose@srv2304254, pasttab@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
 - time: 5m — planning 2m/1, implementation 2m/1 (model 2m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T727 2m; input 1.1M tokens, cache read 90%
 - task checks: 2 runs, 0m
+- usage: Usage (complete, CLI adapter only): 2 sessions / 2/2 invocations; processed input 1121225, output 13714, cache read 1004571, cache creation 116610; cache read / processed input 89.6%; USD 0.6229976 (2/2 reported). Models: claude/claude-sonnet-5-6 2. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/244d2e07-658d-4a6c-905e-9f15e69cc21b/report.md>)
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-chatplus-842fb4f8 at a5156c004d3caf15e10d4fca546ab59df903eca9
+- session branch on origin: gusta-session-start-chatplus-842fb4f8 at 4f1e04e96518326ed1defd1fdf652050ee107934
