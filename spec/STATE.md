@@ -49,7 +49,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T647 | The exhibits of a room name the sketch previews that have no saved record | HYPER ARCH | - | todo |
+| T647 | The exhibits of a room name the sketch previews that have no saved record | HYPER ARCH | - | doing@261228.spu1 |
 | T648 | The Sketch view shows a notice for a sketch preview that is not saved | HYPER | T647 | todo |
 | T649 | The record of a task check carries the commit and the failed tests, and the host keeps the last run of each command | ARCH | - | todo |
 | T650 | A failed task check is compared with a run on the commit before the task | ARCH | T649 | todo |

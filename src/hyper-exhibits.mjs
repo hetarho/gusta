@@ -83,6 +83,10 @@ const newestFirst = (a, b) => (b.day ?? '').localeCompare(a.day ?? '') || a.slug
 const branchTopic = ({ name, url, openedAt, conversation }) =>
   ({ slug: name, title: name, day: dayOf(openedAt), options: [{ name, address: url }], single: true, ...(conversation && { conversation }) })
 
+// The open sketch previews whose sketch is no topic, waiting or past: nothing of them is saved yet (HYPER-53).
+const unsavedSketches = (previews, saved) => previews.filter(({ kind, name }) => kind === 'sketch' && !saved.has(name))
+  .map(({ name, url, openedAt, conversation }) => ({ slug: name, address: url, day: dayOf(openedAt), ...(conversation && { conversation }) }))
+
 // Pure: the answer from what the project has and the room's open previews. A sketch has one preview that serves every
 // wireframe, a showcase one for each variant. Planning without a wireframe is no topic (ARCH-38).
 export function exhibitParts(topics, previews, previewName) {
@@ -106,7 +110,9 @@ export function exhibitParts(topics, previews, previewName) {
     const past = own.filter(topic => !topic.waiting).map(({ slug, title, day, chosen, dropped }) =>
       ({ slug, title, day, chosen, dropped, ...(kind === 'sketch' && chosen && { showcase: showcases.has(slug) }) }))
     if (kind === 'showcase') waiting.push(...previews.filter(preview => preview.kind === 'branch').map(branchTopic))
-    return { waiting: waiting.sort(newestFirst), past: past.sort(newestFirst) }
+    const parts = { waiting: waiting.sort(newestFirst), past: past.sort(newestFirst) }
+    if (kind === 'showcase') return parts
+    return { ...parts, unsaved: unsavedSketches(previews, new Set([...waiting, ...past].map(({ slug }) => slug))).sort(newestFirst) }
   }
   return { sketch: view('sketch'), showcase: view('showcase') }
 }
