@@ -86,6 +86,7 @@ gusta-registered: true
 | T695 | The removal stops a served branch past its limit and removes only what its own mark and record name | ARCH | T658 T676 | todo |
 | T712 | The CLI guide and the design notes describe the preference, the briefing and the strengths table | ARCH | T700 T701 T702 T704 T708 T711 | todo |
 | T721 | Repair a check that failed before T699 | ARCH | - | todo |
+| T722 | Repair a check that failed before T712 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
