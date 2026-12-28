@@ -716,6 +716,7 @@ gusta-kind: sessions
 - 261228 suggest review/token-cost-261224: 측정 중 본 범위 밖 두 가지(6196b8b 기준, 다시 확인하지 않음): size-target 하한이 27px인데 HYPER-10은 터치 대상 36px 이상을 요구했다. 사용자 둘인 서버에서 어느 전역 설정 파일이 기준인지 정한 결정이 없다.
 
 ## log
+- 261228 gusta-sketch review/token-cost-261224: converted, ARCH r67 (ARCH-15 changed, ARCH-29 new), tasks T689 to T693, plan-push develop b1a38b69; reference branches backup/token-cost-261224/*
 - 261228 T694: loop도 비교하지 못한 실패를 보류한다
 - 261228 T694 done
 - 261228 gusta-update-ssot ARCH r65 ARCH-41✎; gusta-create-task T694
@@ -735,4 +736,3 @@ gusta-kind: sessions
 - 261228 T681 done
 - 261228 T650 done
 - 261228 T649 done
-- 261228 T648 done
