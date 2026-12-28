@@ -1896,10 +1896,11 @@
       "branch": "gusta-session-start-shswipe-93890ee4",
       "head": "766852abb2ccd7472916e72f8fc3c2e7e9a2c2c0",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T22:08:22.962Z",
+      "status": "paused",
+      "at": "2026-12-28T22:08:24.721Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "7e1bba74403acb01d4089ccb": {
       "id": "7e1bba74403acb01d4089ccb",
