@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r64 | Development and verification rules for the GUSTA kit.
+> r65 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -512,6 +512,7 @@ gusta-first: [1, 3, 5]
   - A command whose last run failed is run once more by the host, on the commit before the task, in a workspace of its own. No model runs for it. A result for the same command, commit and diff base is used again. ← a script can choose its tests from the diff base without its command line saying so
   - The two runs are compared by the tests that failed. A test that fails after the task and not before it is a failure the task added. So is one in a test file the earlier commit does not hold. Where neither output names a test, a command that failed before the task too counts as the same failure. Where only the earlier output names tests, the later failure is one the task added. ← a run that breaks before its tests start fails in another way
   - A failure the task added keeps the task open and out of the integration branch, and nothing of the session is merged until it is repaired. The unit gets one turn to repair it, with the failed tests named. When the failure remains, the task is parked with them and the loop goes on with tasks that do not need it. ← the session that knows the change repairs it cheapest, and a wrong judgement otherwise shows only at the closing →~ARCH-30
+  - A failed last run that could not be compared, because the workspace could not be made or prepared or the run did not end, holds the task like a failure it added. No repair turn is used: the task is parked, or the attempt of a worker blocked, with the command and the cause. ← a failure nobody compared may be one the task added, and a session cannot repair the workspace of the host
   - A failure that the commit before the task shows too does not hold the task. The host creates one repair task for it, with the command, the failed tests and the commit, and the report names it. ← a failing test is repaired, by the code or by the test, but not inside a task that did not cause it
   - While an open repair task names a failed test, no second task is made for that test. The report of a later task names the open one.
   - Such a repair task is an open task like any other: it holds no merge and no closing, and it runs when the owner asks for the remaining work.
@@ -597,6 +598,7 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
+- r65 261228 ARCH-41✎ A failed check that could not be compared was not ruled: a unit of the loop was merged with a line in the report and a worker of a work group was blocked → it holds the task in both, without a repair turn.
 - r64 261228 ARCH-33✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ The whole removal at the end of a planning conversation → its settled comparisons closed and closed ones past their keep time removed. A renamed key read new first → both lines from the first write, the old line read when they differ, both kept from a project session. A variable under both names for every session → for what got it before. Exceptions named loosely → closed tables and two checks. History without CHANGELOG → with it.
 - r63 261228 ARCH-42+ ARCH-43+ ARCH-44+ ARCH-33✎ Names with the word hyper → one brand, the prefixes `web-`, `host-`, `publish-`, `web/`, `gusta-lobby`, and keys and variables read under both names. No rule on where logic lives → state, choices and lifecycle in the core, a surface reads and requests. No rule for a renamed domain → numbers kept, HYPER → WEB. The removal at the end of a session, a loop or a comparison → also of a planning conversation.
 - r62 261228 ARCH-41✎ A later run that names no test counted as the same failure whenever the earlier one failed, and an earlier result was used again for the same command and commit → only where neither run names a test, and only for the same diff base too.

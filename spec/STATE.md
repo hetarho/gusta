@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 64 | 64 | - | 0 |
+| ARCH | 65 | 65 | - | 0 |
 | HYPER | 76 | 76 | - | 0 |
 | SITE | 7 | 7 | - | 0 |
 
@@ -81,6 +81,7 @@ gusta-registered: true
 | T685 | The web client's own identifiers and package name lose the word hyper, and its browser keys stay | ARCH HYPER | T661 T662 T665 | todo |
 | T686 | A test lists the core modules that import a module of the screen, the host or the publishing, and none joins | ARCH | T665 | todo |
 | T687 | The host's preview command starts, lists and stops through the core module | ARCH HYPER | T656 T676 | todo |
+| T694 | The loop holds a task whose failed check could not be compared | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -94,6 +95,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T694 (a failed check that could not be compared holds the task in the loop too)
 - gusta-implement-task T651
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
