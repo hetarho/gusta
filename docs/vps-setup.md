@@ -104,7 +104,7 @@ The lobby and each room hold several conversations at once, and the open ones ar
 
 - **Run several.** The lobby’s new-conversation button or the room menu’s **New conversation** opens an empty conversation in front; while an empty one is open, it goes to that one. Each conversation runs by itself, so you can send into one while another answers or works. A tab shows whether its conversation works, needs an answer, has stopped or has a result you have not read. Every paired device shows the same tabs, and they survive a restart.
 - **Close a tab.** Closing asks nothing and stops nothing: a turn or a run goes on, and only **Stop** stops it. The conversation is then among the past ones. Closing the last tab leaves an empty conversation open.
-- **Find a past one.** The button at the end of the tab line lists every conversation, open or closed, the one used last first. Reading one opens no tab and calls no model. A message into it continues it and makes it a tab again.
+- **Find a past one.** The button at the end of the tab line lists every conversation, open or closed, the one used last first. Pressing one opens its tab at once, at the end of the line, and calls no model. A message continues it. Without a connection you can still read a closed one, but it gets no tab until you press it again or send a message.
 - **Nothing is removed.** Every conversation is kept whole; only `/clear` empties one. Conversations saved by an earlier GUSTA version are taken over, except what that version had already cut. After a return to that version, what you said since does not show there until you upgrade again.
 
 A room's first conversation, and the one a room had before this version, works in the project's folder. Every further one gets a workspace of its own with its first message: a Git worktree under `.gusta-worktrees` beside the project's folder, on a branch `gusta-chat-…` that starts at the project's land branch. The project's `prepare` commands run there. Finished work reaches the project through the land branch. The settings stay those of the project's folder. The server deletes no workspace, because it can hold work that was not landed. A project without a commit has no second workspace: make the first commit in the first conversation.
@@ -413,7 +413,7 @@ gusta vps projects
 
 - **여러 대화 쓰기.** 로비의 새 대화 버튼이나 방 메뉴의 **새 대화**는 빈 대화를 열어 앞으로 가져옵니다. 빈 대화가 이미 열려 있으면 그 대화로 갑니다. 대화는 각자 진행되므로 한 대화가 답하거나 작업하는 동안 다른 대화에 보낼 수 있습니다. 탭은 그 대화가 작업 중인지, 답이 필요한지, 멈췄는지, 읽지 않은 결과가 있는지 보여 줍니다. 연결한 모든 기기에 같은 탭이 보이고 재시작해도 남습니다.
 - **탭 닫기.** 닫을 때 묻지 않고 아무것도 멈추지 않습니다. 턴과 실행은 계속되며 **중지**만 멈춥니다. 닫은 대화는 지난 대화에 들어갑니다. 마지막 탭을 닫으면 빈 대화가 열립니다.
-- **지난 대화 찾기.** 탭 줄 끝의 버튼은 열렸든 닫혔든 모든 대화를 최근에 쓴 순서로 보여 줍니다. 읽기만 하면 탭이 생기지 않고 모델도 부르지 않습니다. 메시지를 보내면 그 대화가 이어지고 다시 탭이 됩니다.
+- **지난 대화 찾기.** 탭 줄 끝의 버튼은 열렸든 닫혔든 모든 대화를 최근에 쓴 순서로 보여 줍니다. 대화를 누르면 바로 탭 줄 맨 끝에 탭으로 열리고 모델은 부르지 않습니다. 메시지를 보내면 그 대화가 이어집니다. 연결이 끊겼을 때는 닫힌 대화를 탭 없이 읽을 수 있고, 다시 누르거나 메시지를 보내면 탭이 됩니다.
 - **지워지지 않습니다.** 모든 대화는 전부 보관되며 `/clear`만 대화를 비웁니다. 이전 GUSTA 버전이 저장한 대화는 그대로 가져오되, 그 버전이 이미 잘라 낸 것은 되살릴 수 없습니다. 그 버전으로 되돌리면 그 뒤의 대화는 다시 업그레이드할 때까지 보이지 않습니다.
 
 방의 첫 대화와 이전 버전에서 쓰던 방의 대화는 프로젝트 폴더에서 작업합니다. 그다음 대화는 첫 메시지와 함께 자기 작업 공간을 얻습니다. 프로젝트 폴더 옆 `.gusta-worktrees` 아래의 Git worktree이며, 프로젝트의 land 브랜치에서 시작한 `gusta-chat-…` 브랜치를 씁니다. 프로젝트의 `prepare` 명령이 거기서 실행됩니다. 끝난 작업은 land 브랜치를 거쳐 프로젝트에 들어갑니다. 설정은 프로젝트 폴더의 것을 씁니다. 반영하지 않은 작업이 있을 수 있으므로 서버는 작업 공간을 지우지 않습니다. 커밋이 하나도 없는 프로젝트에는 두 번째 작업 공간을 만들 수 없으니 첫 대화에서 첫 커밋을 만드세요.

@@ -271,7 +271,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       workspaces: store.workspaceActions,
       show: (id: string) => {
         before?.();
-        store.showConversation(stream, id);
+        // An external session opens no tab (WEB-32), and without a connection none can be opened: the conversation is only read.
+        if (external || reasonNotToStart) store.showConversation(stream, id);
+        else void store.openConversation(stream, id);
       },
     };
   }

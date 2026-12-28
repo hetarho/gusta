@@ -57,7 +57,7 @@ gusta-registered: true
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T725 | The new-conversation press asks the server in a marked room also when an empty tab is shown | WEB ARCH | T724 | todo |
 | T727 | A room's new-conversation button stands in the Chat view only | WEB ARCH | - | todo |
-| T732 | A press on a past conversation opens its tab at once | WEB ARCH | - | todo |
+| T732 | A press on a past conversation opens its tab at once | WEB ARCH | - | doing@261228.pasttab |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
