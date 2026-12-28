@@ -682,6 +682,7 @@ gusta-kind: sessions
 | T644 | kitpush | gusta-session-start-kitpush-b67cb147 | 25758a61d4af | 2026-12-28T00:16Z |
 
 ## log
+- 261228 gusta-create-task T645 planned (failed check of the integration branch)
 - 261228 sketch task-check-gate start
 - 261228 T644 done
 - 261228 T643 done
@@ -701,4 +702,3 @@ gusta-kind: sessions
 - 261227 T632 done
 - 261227 sketch resume-after-restart: HYPER-9 HYPER-20 r71, T638 created, plan pushed
 - 261227 ideation resume-after-restart converted
-- 261227 gusta-create-task HYPER start
