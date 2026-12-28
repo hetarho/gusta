@@ -753,6 +753,7 @@ gusta-kind: sessions
 - 261228 decided T676: `prune-branches: false`에서 남긴 worktree → 규칙 유지(ARCH-33, `src/hyper-previews.mjs:91`과 같음). 같은 브랜치의 다음 `serve`는 표식 있고 변경 없는 worktree를 브랜치 끝으로 다시 쓰고 기록을 새 실행 것으로 바꿈. 변경 파일이 있으면 그대로 두고 옆의 다음 이름에서 자기 기록으로 실행. `list`는 프로세스가 살아 있는 실행만 (alt: 항상 새 worktree | 기록이 지목한 worktree에 강제 checkout)
 
 ## log
+- 261228 gusta-update-ssot ARCH r70 (ARCH-44✎ converted review documents keep the old ID) and gusta-create-task: fourth-round corrections to T655-T676 T685-T687 T695, plan commit e4ad8248 published as e0a0a665
 - 261228 sketch agent-strengths start
 - 261228 T696 done
 - 261228 gusta-create-task T696 (CI failure of the invoke test)
@@ -772,4 +773,3 @@ gusta-kind: sessions
 - 261228 T684 done
 - 261228 T652 done
 - 261228 T683 done
-- 261228 gusta-update-ssot HYPER r75: HYPER-59 keeps only the two files an older version looks for; tasks T665 T666 T675 follow
