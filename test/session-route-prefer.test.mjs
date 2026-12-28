@@ -134,6 +134,14 @@ test('by the default policy a preference past the switch runs beside a difficult
     const other = await route({ prefer: 'claude/opus@high' }, role, { runtime })
     assert.deepEqual([label(other), other.preference.passed.map(({ reason }) => reason)], ['codex', ['over-switch']])
   }
+  // A third tool takes the difficulty: it runs, not codex before it in the order.
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: agy:difficulty\n')
+  const agy = tool(['gemini-neon', 'claude-opus-5-5'], ['low', 'medium', 'high'])
+  const all = { runtime, inspect: async () => ({ providers: ['claude', 'codex', 'agy'].map((provider) => ({ provider, compatible: true })) }), catalog: async () => buildCatalog({ claude: CLAUDE, codex: CODEX, agy }, ['claude', 'codex', 'agy']) }
+  for (const role of ['scout', 'variant']) {
+    const got = await route({ prefer: 'claude/opus@high', difficulty: 'hard' }, role, all)
+    assert.deepEqual([got.tool, Boolean(got.model), got.preference.passed.map(({ reason }) => reason)], ['agy', true, ['over-switch']])
+  }
 })
 
 test('another form is refused before the tools are looked at, and a tool that the caller names stands over the preference', async (t) => {

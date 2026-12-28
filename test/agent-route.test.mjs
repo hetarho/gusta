@@ -967,12 +967,28 @@ test('beside a named difficulty a tool that would run without a model is no opti
   }
 })
 
-test('a named tool at its own setting leaves the model of a run: that is at a limit or not listed', async () => {
+test('behind a preference that is passed over stand only the options that take the difficulty, while there is one', () => {
+  const route = (setting, asked, input) => routeAgent({ role: 'scout', difficulty: 'hard', policy: policy(ALL), catalog: catalog(ALL, { agy: GROUPED }), models: chosen(setting), usage: { claude: 95, codex: 10, agy: 10 }, preferred: prefer(asked), ...input })
+  for (const [asked, reason] of [['claude/opus@high', 'over-switch'], ['codex/retired', 'model-unavailable'], ['codex', 'difficulty-unapplied']]) {
+    const got = route('agy:difficulty', asked)
+    assert.deepEqual([got.chosen.tool, Boolean(got.chosen.model), passed(got), got.candidates.some(({ tool, model }) => tool !== 'agy' && !model)], ['agy', true, [[asked, reason]], false])
+  }
+  // None takes it: the order as it is, which the caller refuses.
+  assert.equal(label(route('-', 'codex/retired')), 'codex')
+})
+
+test('a named tool at its own setting leaves the model of a run: that is at a limit, past the switch or not listed', async () => {
   const listing = catalog(ALL, { agy: GROUPED })
   const named = (tool, recommended, input) => routeNamed({ policy: policy(ALL), models: chosen('-'), explicit: { tool }, recommended, ...input }, async () => listing)
   const group = dispatch({ 'agy/default': figure(10, 100) }), run = 'agy/claude-opus-5-5@high'
+  // The owner's effort for the role changes the effort alone.
   for (const [efforts, effort] of [[{}, ''], [set('worker:low'), '@low']]) {
-    assert.equal(label(await named('agy', run, { ...group, efforts })), `agy${effort}`)
+    for (const [share, reason] of [[100, 'usage-limit'], [95, 'over-switch']]) {
+      const got = await named('agy', run, { ...dispatch({ 'agy/default': figure(10, share) }), efforts })
+      assert.deepEqual([label(got), got.skipped.some((entry) => entry.option.model === 'claude-opus-5-5' && [reason, efforts.worker && share === 100 && 'blocked'].includes(entry.reason))], [`agy${effort}`, true])
+    }
+    // Past the switch on both sides, as with one group: the run: stays.
+    assert.equal(label(await named('agy', run, { ...dispatch({ 'agy/default': figure(95, 95) }), efforts })), `agy/claude-opus-5-5${effort || '@high'}`)
     assert.equal(label(await named('agy', run, { efforts })), `agy/claude-opus-5-5${effort || '@high'}`)
   }
   assert.equal(label(await named('codex', 'codex/retired@high', { efforts: set('worker:low') })), 'codex@low')

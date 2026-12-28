@@ -271,10 +271,12 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   // The routes of the preferences that can run, in order, as { wishes, preference, chain, source }. base, why: the order
   // without one and its source. One that does not follow the avoided routes is passed over, and then the order behind it
   // follows them as well, whatever effort is pinned. One past the switch is passed over while another that follows is not.
-  const prefer = (base, why) => {
-    if (!preferred.length || ['probe', 'coordinator'].includes(role)) return { wishes: [], chain: base, source: why }
+  // The order behind them has only the options that take the difficulty, while there is one.
+  const prefer = (all, why) => {
+    if (!preferred.length || ['probe', 'coordinator'].includes(role)) return { wishes: [], chain: all, source: why }
+    const others = all.filter((option) => !unapplied(option)), base = others.length ? others : all
     const read = preferred.map((option) => ({ option, ...wishRoute(option, base) }))
-    const able = read.filter(({ reason }) => !reason), others = base.filter((option) => !unapplied(option))
+    const able = read.filter(({ reason }) => !reason)
     // With no order behind them the next preference is the only other option: one that differs, else the same again.
     const rules = others.length ? [higher] : [higher, (route) => !avoid.some((tried) => same(tried, route))]
     const follows = rules.find((rule) => others.length || able.some(({ route }) => rule(route))) ?? (() => true)
@@ -297,12 +299,16 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     const planned = rec?.tool === first ? rec : null
     // The run: of a reviewer's task names what the worker runs: at its own setting the reviewer's tool gets none of it.
     const written = reviewing && own(first) ? null : planned
-    const head = first && !excluded(first) ? [{ tool: first, model: pin.model ?? written?.model ?? null, effort: pin.effort ?? written?.effort ?? null }].map(settle) : []
+    const asked = { tool: first, model: pin.model ?? written?.model ?? null, effort: pin.effort ?? written?.effort ?? null }, bare = withPin(first)
+    // At its own setting a tool goes on without the model of its run: when only that one is at a limit or past the switch.
+    const alone = !pin.model && written && own(first) && !isBlocked(bare)
+    const left = alone && isBlocked(asked) ? blockOf(settle(asked))?.reason ?? 'blocked' : alone && over(asked) && !over(bare) ? 'over-switch' : null
+    const head = first && !excluded(first) ? [settle(left ? bare : asked)] : []
     const all = demote([...head, ...(pin.tool ? [] : listedTools.filter((tool) => tool !== first).map(withPin).map(settle))])
     const outside = planned && excluded(planned.tool)
-    const left = outside && !pin.tool ? [{ option: planned, reason: 'not-in-policy' }] : refused
-    if (!all.length) return result([], 'none', left.length ? left : [{ option: {}, reason: 'no-tool' }])
-    const skipped = [...left, ...all.filter(isBlocked).map((option) => ({ option, reason: blockOf(settle(option))?.reason ?? 'blocked' }))]
+    const closed = outside && !pin.tool ? [{ option: planned, reason: 'not-in-policy' }] : refused
+    if (!all.length) return result([], 'none', closed.length ? closed : [{ option: {}, reason: 'no-tool' }])
+    const skipped = [...closed, ...(head.length && left ? [{ option: planned, reason: left }] : []), ...all.filter(isBlocked).map((option) => ({ option, reason: blockOf(settle(option))?.reason ?? 'blocked' }))]
     const open = all.filter((option) => !isBlocked(option)).map((option) => ({ ...option, score: scoreOf(option) }))
     if (!open.length) return result([], 'none', skipped)
     const [candidates, source] = escalate(open, pinned ? 'explicit' : !rec ? 'default' : outside ? 'not-in-policy' : same(open[0], head[0]) ? 'task' : 'nearest')
@@ -451,21 +457,20 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
 // effort. read() is called when the tool is not at its own setting, there is no run: to take as written (a
 // reviewer takes none) and the pin leaves one of the two open, and when the owner's effort for the role
 // (agents-efforts) applies: that effort is checked against the tool's list and never changes the tool or the model
-// of the route as written. At the tool's own setting it is called too when a run: on that tool cannot run as written.
-// Nobody pinned that model, so once the tool's list is read routeAgent decides: a model that is not listed or at a limit
-// leaves the tool without it. A reviewer's named model that the tool's list lacks gets no route.
+// of the route as written, but for a run: at the tool's own setting whose model the list lacks: nobody pinned that one,
+// and the tool runs without it. A reviewer's named model that the tool's list lacks gets no route.
 export async function routeNamed(options, read) {
   const { role = 'worker', recommended = null, explicit = {}, models = {}, efforts = {} } = options
   const planned = typeof recommended === 'string' ? parseRun(recommended) : recommended
   const roleEffort = role !== 'probe' && !explicit.effort && Boolean(efforts[role])
-  const atOwn = atOwnSetting(models, explicit.tool), advised = atOwn && role !== 'reviewer' && planned?.tool === explicit.tool && !explicit.model
+  const atOwn = atOwnSetting(models, explicit.tool)
   const written = (planned && role !== 'reviewer') || atOwn || (explicit.model && explicit.effort)
-  const asWritten = routeAgent({ ...options, catalog: null })
-  const catalog = written && !roleEffort && !(advised && !asWritten.chosen) ? null : await read()
+  const catalog = written && !roleEffort ? null : await read()
   const filled = catalog ? routeAgent({ ...options, catalog }) : null, listed = catalog?.tools.find((entry) => entry.tool === explicit.tool)
   const refused = role === 'reviewer' && explicit.model && catalog && !mayTake(listed, explicit.model)
-  if (!written) return filled?.chosen || refused ? filled : asWritten
-  if (advised && filled && !toolState(listed)) return filled
+  if (!written) return filled?.chosen || refused ? filled : routeAgent({ ...options, catalog: null })
+  if (atOwn && role !== 'reviewer' && planned?.tool === explicit.tool && !explicit.model && !toolState(listed) && !listed.models.some(({ model, superseded }) => model === planned.model && !superseded)) return filled
+  const asWritten = routeAgent({ ...options, catalog: null })
   const kept = filled?.chosen && asWritten.chosen && filled.chosen.tool === asWritten.chosen.tool && (filled.chosen.model ?? null) === (asWritten.chosen.model ?? null)
   return kept ? filled : asWritten
 }
