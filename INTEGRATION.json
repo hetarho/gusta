@@ -1616,10 +1616,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-kitpush-b67cb147",
-      "head": "04c9e19d27df7985aa91dc08396c4c527fdb0be0",
+      "head": "397d45c657f57e8e5fc198abed423ae03c71b108",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-28T00:53:49.825Z",
+      "status": "working",
+      "at": "2026-12-28T00:57:01.130Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
