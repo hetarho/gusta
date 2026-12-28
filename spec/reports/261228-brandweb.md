@@ -12,6 +12,7 @@ gusta-kind: report
 - planning T655 T656 T657 T658 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695: completed · claude[claude2]/fable@max (f0265b4277ff)
 - planning T655 T656 T657 T658 T659 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695: completed · claude[claude2]/fable@max (567931854f7a)
 - task T662: completed · claude/opus@medium → claude[claude2]/opus@max (739f45f227e2)
+- task T669: completed · claude/sonnet@high → claude[claude2]/opus@max (d1283e2cffd6)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -566,6 +567,7 @@ gusta-kind: report
 - 261228 decided T668 T670: 5차 요청 8(패턴이 지목한 파일·touches) → corrected. T668:15에 패턴은 지목한 파일에서만 허용하므로(T666:13) `skills/gusta-hyper/` 아래를 지목한 파일 이름이 폴더 이동을 따른다고 적음(`skills/gusta-lobby/references/screens.md`). T670은 open·ready 리뷰 문서를 고쳐 쓰므로 touches에 `spec/review` 추가(지금 여섯은 모두 converted라 고칠 파일은 없음). 또 T670의 옛 이름 문장 목록에 r71의 ARCH-45를 더함(실측: 'the server of the hyper orchestrator')
 - 261228 decided ARCH-18 T676 T687: 호스트 미리보기 gusta web preview list·stop에 serve와 같은 계정 검사를 줄지 → 주지 않는다(owner 261228). 관리되는 서비스 계정이 없는 기기에서 오늘처럼 모든 호출자를 통과시킨다. 이유: 정상 호스트의 사용성은 같고, 설치·복구 중에 떠 있는 미리보기를 끌 수 있어야 한다. T676·T687이 오늘의 답을 테스트로 고정한다 (alt: 호스트 없음 조건으로 좁힘 — 반쯤 만든 호스트와 root가 거절됨)
 - 261228 decided T662: 설정 파일에 새 이름으로 손수 쓴 줄은 doctor에 소유자 할 일(`setting-<키>`)로만 보이고 서버 시작은 막지 않습니다. 막는 상태로 두는 안은 값이 그대로 읽히거나 옛 이름 줄이 쓰이므로 고르지 않았습니다.
+- 261228 decided T669 ARCH-44: 이름을 바꾼 도메인의 옛 ID를 다른 도메인에 다시 쓸 수 있는가 → 쓰지 않는다. 역사가 옛 ID로 인용하므로 한 ID가 두 문서를 가리키면 안 된다. FORMAT에 적고 lint가 오류로 막는다. 두 번 바꾼 도메인은 was에 옛 ID를 모두 적는다. 살아 있는 문서에 남은 옛 ID는 새 ID와 함께 경고로 알린다 (alt: 다시 쓰기를 허용하고 rev로만 구분 | 남은 옛 ID를 오류로)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -628,6 +630,7 @@ gusta-kind: report
 - task checks: 1 runs, 0m
 - usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 7966879, output 92941, cache read 7742654, cache creation 224121; cache read / processed input 97.2%; USD 8.8529388 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/28b6ab50-3143-41de-97f1-921950ab3aed/report.md>)
 - review T662 (unit 1): approved by claude[claude2]@max, 2 findings
+- review T669 (unit 2): approved by claude[claude2]@max, 2 findings
 
 ## next
 - loop stopped: max-units
