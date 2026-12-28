@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| brandweb | srv2304254 | autopilot | 2026-12-28T07:04Z | 2026-12-28T07:41Z | T669 | gusta-session-start-brandweb-8fe4f1ff | 39199a14ca85 | ac55cb7c221b2cc542ea6f05 |
+| brandweb | srv2304254 | autopilot | 2026-12-28T07:04Z | 2026-12-28T07:59Z | - | gusta-session-start-brandweb-8fe4f1ff | a35b96a2bdef | ac55cb7c221b2cc542ea6f05 |
 | strength | hq-dev1-pve2-vm2 | autopilot | 2026-12-28T05:58Z | 2026-12-28T07:32Z | T699 | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | eaca9eb304bdc799e7a2a321 |
 
 ## inbox
@@ -788,8 +788,10 @@ gusta-kind: sessions
 | T671 | brandb | gusta-session-start-brandb-ba40d7b2 | 3d5f031a0e26 | 2026-12-28T07:10Z |
 | T672 | brandb | gusta-session-start-brandb-ba40d7b2 | c01089b271ed | 2026-12-28T07:17Z |
 | T662 | brandweb | gusta-session-start-brandweb-8fe4f1ff | 602a6b5f6ffb | 2026-12-28T07:32Z |
+| T669 | brandweb | gusta-session-start-brandweb-8fe4f1ff | a35b96a2bdef | 2026-12-28T07:59Z |
 
 ## log
+- 261228 T669 done
 - 261228 T662 done
 - 261228 T672 done
 - 261228 T671 done
@@ -809,4 +811,3 @@ gusta-kind: sessions
 - 261228 gusta-update-ssot ARCH r71: ARCH-15 ARCH-16 ARCH-45
 - 261228 ideation agent-strengths converted
 - 261228 gusta-update-ssot ARCH start
-- 261228 strength next: T700 T701 T702 T712, after the lane T698 T699. They change src/agent-route.mjs src/agent-policy.mjs src/work-providers.mjs src/work-cli.mjs src/vibe-cli.mjs src/work-scout.mjs src/vibe-loop.mjs src/work-runner.mjs src/vibe-ab.mjs docs/cli.md
