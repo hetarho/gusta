@@ -772,7 +772,6 @@ gusta-kind: sessions
 - 261228 decided review/token-cost-261224: F8 채택: 새 태스크를 구현에 넘기기 전에 읽기 전용 세션이 한 번 읽고 태스크가 구현자에게 미룬 결정과 결정 충돌을 적어 낸다(gap reading, ARCH-46 예정, T715–T717). 선택: 최소 등급@high로 시작, 기획자가 쓴 태스크마다, 실패해도 기획을 멈추지 않음, CLI가 쓰는 수리·리뷰 수정 태스크는 제외. 대안: 균형 등급으로 시작(읽기당 $0.39, 사후에 찾은 틈까지 6/6) 또는 요청할 때만. 이유: 최소 등급이 미리 정한 두 틈을 6회 중 5회 짚었고 읽기당 $0.03이다. 바꾸려면 ARCH-15의 시작 줄 하나만 고친다.
 - 261228 suggest review/token-cost-261224: F9는 열어 둔다: 최종 검사의 단언 실패를 수리 전에 그 테스트만 다시 돌릴지는 소유자 선택이다. 지금 규칙은 일부러 단언 실패를 다시 돌리지 않는다(재실행이 단언 실패를 가리면 안 된다). 근거는 관문 수리 7건 중 2건이 부하 탓이었다는 것뿐이고, 다시 돌리는 방식 자체는 재지 않았다. 구현끼리 테스트를 바꿔 돌리는 수용 검사는 실측으로 기각했다(좋은 구현끼리도 T115 63%, T135 99.5% 쌍에서 실패).
 - 261228 decided HYPER-61: T719: 설정에서 다른 탭으로 옮기면 화면에 떠 있던 연결 코드·외부 접속 코드와 저장하지 않은 입력을 어떻게 하나 → 설정을 나갈 때처럼 지운다 (alt: 탭을 옮겨도 유지). 이유: 코드는 그 화면에만 두는 지금 규칙과 같다
-- 261228 parked HYPER-61: T719 반영 뒤 소유자 확인: 휴대폰에서 설정의 탭 세 개가 한 줄에 잘 보이는지, 스크롤해도 탭 줄이 제자리에 있는지, 연결 탭에서 외부 접속이 바로 보이는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261228 decided T716: gaps의 --effort 고정을 어디서 정확히 적용하나? → sessionRoute의 역할 목록에 gaps를 더하고 T716 touches에 src/work-providers.mjs를 넣었다. 그전에는 받지 않는 에포트가 그대로 넘어가거나 더 큰 모델로 바뀌어 work scout와 달랐다 (alt: 새 모듈에서 따로 검사 | 한계로만 남김). 중단된 실행은 ok:false와 종료 코드 1, 실패한 읽기만 있으면 ok:true로 정했다
 - 261228 suggest ARCH-5: move task check `node --test --import ./test/helpers/hermetic-env.mjs test/vibe-loop-review.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-task-checks.test.mjs` to the final gate (ARCH batch): it averaged 68s over 2 runs
 - 261228 suggest T689 ARCH-15: T689 리뷰의 제안: 리뷰어는 자기 도구의 `자체 설정`으로 돌 때 태스크 `run:`의 모델을 받지 않는다. T689의 기획대로 그렇게 두었지만 ARCH-15에는 이 예외가 적혀 있지 않다. 다음 ARCH 개정에서 한 문장으로 적기를 권한다. 대안: 리뷰어에게도 `run:`의 모델을 넘긴다.
@@ -781,6 +780,7 @@ gusta-kind: sessions
 - 261228 suggest T718 ARCH-5: 태스크 단계 검사는 바뀐 테스트 파일만 돌려, T705가 바꾼 안내문을 옛 문장으로 검사하던 test/editor-chat.test.mjs의 실패를 놓쳤다. 통합 전에 바뀐 모듈을 쓰는 테스트까지 돌려 찾았고 T718로 고친다. 묶음의 단위 검사에 `바뀐 src 모듈을 쓰는 테스트`를 넣기를 권한다(161개 파일, 세 갈래로 가장 긴 갈래 6.0분).
 
 ## log
+- 261228 web client: confirmed parked HYPER-61
 - 261228 web client: confirmed decided T707 ARCH-45
 - 261228 web client: confirmed decided T701 ARCH-15
 - 261228 web client: confirmed suggest T714 T718
@@ -800,4 +800,3 @@ gusta-kind: sessions
 - 261228 T695 integrated
 - 261228 T676 integrated
 - 261228 T660 integrated
-- 261228 T657 integrated
