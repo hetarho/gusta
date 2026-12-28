@@ -221,9 +221,11 @@ it('shows the Chat view of a room from its other views, also when the room was o
   for (const from of ['Live', 'Sketch', 'Live']) {
     await app!.press(tab(from));
     expect(app!.host.querySelector('[role="tablist"]')).toBeNull();
-    // There the plus is in the header.
-    expect(app!.header().contains(app!.button())).toBe(true);
-    await app!.press(app!.button()!);
+    // There the header has no plus: the menu's row starts one.
+    expect(app!.button()).toBeFalsy();
+    await app!.press(app!.header().querySelector<HTMLButtonElement>('[aria-label="Room menu"]')!);
+    await app!.press([...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] .menu-row')]
+      .find((row) => row.querySelector('.menu-name')!.textContent === 'New conversation')!);
     expect(tab('Chat').getAttribute('aria-pressed')).toBe('true');
     expect(app!.host.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('New conversation');
   }
