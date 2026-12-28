@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261228-pasttab
-> mode:autopilot | host:srv2304254 | from:2026-12-28T22:07:28.680Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-28T22:07:28.680Z | to:2026-12-28T22:13:24.149Z | push:develop
 
 ## done
 - planning T732: completed · claude[claude2]/opus (d0150c931f21)
@@ -627,6 +627,10 @@ gusta-kind: report
 
 ## checks
 - review T732 (unit 2): approved by codex, 1 findings
+- time: 6m — planning 3m/1, implementation 2m/1 (model 1m, task checks 1m), gate 0m, CI 0m, host 1m; slowest T732 3m; input 1.8M tokens, cache read 89%
+- task checks: 3 runs, 1m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-pasttab-84f8cd9b at 2279b71efdeafd1da7c3153cefc5236cb05883ef
