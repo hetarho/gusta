@@ -392,6 +392,34 @@ test('a save past the showcase stage that keeps no variant records the showcase 
   }
 })
 
+test('a save settles the comparisons of other names its record names by branch, and leaves one the lines do not decide', async (t) => {
+  const { a } = await machines(t)
+  await mkdir(path.join(a, 'spec/ideation'), { recursive: true })
+  // Made as `vibe ab` makes them, with the time a line naming a branch is compared to.
+  const made = async (slug) => {
+    const variants = await comparison(a, slug, ['a', 'b'])
+    const file = path.join(runtimeRoot(await inspectWorkspace({ targetRoot: a })), 'ab', `${slug}.json`)
+    await writeFile(file, JSON.stringify({ slug, createdAt: new Date().toISOString(), variants }))
+    return variants
+  }
+  const [picked, dropped, open] = [await made('picked'), await made('dropped'), await made('open')]
+  // Stage 2 and another name than every comparison: only the branches in the lines tie them to this record.
+  await record(a, 'plan', 'st:open@261216 | stage:2', [
+    '- [o] b: second (ab/picked/b) → sketch/plan',
+    '- [x] a: first (ab/dropped/a) ← too dense', '- [x] b: second (ab/dropped/b) ← too slow',
+    '- [x] a: first (ab/open/a) ← too dense',
+  ].join('\n'))
+  const saved = await sketchSave({ targetRoot: a, slug: 'plan' })
+  assert.deepEqual(saved.comparisons, [
+    { slug: 'picked', selected: ['b'], dropped: false, removed: ['a'] },
+    { slug: 'dropped', selected: [], dropped: true, removed: ['a', 'b'] },
+  ], JSON.stringify(saved))
+  assert.equal(saved.showcase, undefined)
+  assert.deepEqual([(await recordedChoice(a, 'showcase', 'picked')).selected, (await recordedChoice(a, 'showcase', 'dropped')).discarded], [['b'], true])
+  assert.deepEqual([await standing(picked), await standing(dropped), await standing(open)], [[false, true], [false, false], [true, true]])
+  assert.equal(await recordedChoice(a, 'showcase', 'open'), null)
+})
+
 test('a save warns when it holds no wireframe and reports the format errors of the document, and still commits and publishes', async (t) => {
   const { a, remote } = await machines(t)
   await mkdir(path.join(a, 'spec/ideation'), { recursive: true })

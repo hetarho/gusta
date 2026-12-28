@@ -217,6 +217,10 @@ function prototypeLines(body) {
   return found
 }
 
+// The comparisons a planning record names by branch in those lines, by slug: the ones settledByBranch can settle by it.
+export const comparisonsNamed = body => [...new Set(prototypeLines(body).flatMap(line =>
+  [...line.text.matchAll(/(?<![\p{L}\p{N}_/-])ab\/([a-z0-9][a-z0-9-]{0,39})\/[a-f](?![\p{L}\p{N}_/-])/gu)].map(match => match[1])))]
+
 // When the commit that last wrote this one line was made, in seconds. NaN when Git cannot tell.
 async function writtenAt(root, tip, file, number) {
   const blame = await git(root, ['blame', '--porcelain', '-L', number + ',' + number, tip, '--', file], [128])

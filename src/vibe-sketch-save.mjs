@@ -11,7 +11,7 @@ import { metadata } from './frontmatter.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { settleChoice, settleByRecord } from './choices.mjs'
-import { sketchSourceAt } from './choice-catalog.mjs'
+import { sketchSourceAt, comparisonsNamed } from './choice-catalog.mjs'
 
 // What a sketch has settled so far, kept where another device finds it. The ideation document is the
 // record; the wireframes are drawn in the git-ignored .tmp/sketch/<slug>/, so `save` copies them beside the
@@ -152,8 +152,8 @@ function withIdeationRow(state, slug, st) {
   return renderState(blocks)
 }
 
-// A record past the showcase stage settles the showcase of its slug (ARCH-38): the catalog's reading is stored as the
-// choice, then the variants not chosen go with their worktrees and branches. With none kept every worktree goes and the
+// A record past the showcase stage settles the showcase of its slug, and its lines settle those they name by branch
+// (ARCH-38): the catalog's reading is stored as the choice, then the variants not chosen go with their worktrees and branches. With none kept every worktree goes and the
 // branches stay for prune. → { selected, dropped, removed } (`reason` when the removal was refused), or null when the
 // catalog settled nothing: no such comparison, a stored choice, or a comparison made after the record.
 async function closeShowcase(root, slug, deps) {
@@ -172,7 +172,8 @@ async function closeShowcase(root, slug, deps) {
 // wireframe was ever saved, or the write failed: the record itself still settles it). `kept: true` marks a drop that left
 // the choice another device made since standing. Two notices never refuse a save (ARCH-40): `noWireframe` says that an open
 // record holds no wireframe page, `formatErrors` lists what `gusta lint` refuses in the document.
-// `showcase` is what closeShowcase did, when the record is past that stage.
+// `showcase` is what closeShowcase did for the showcase of this slug, `comparisons` for those of other names the record
+// names by branch.
 export async function sketchSave(input = {}) {
   const options = { settle: settleChoice, settleShowcase: settleByRecord, ...input }
   const slug = options.slug
@@ -221,11 +222,16 @@ export async function sketchSave(input = {}) {
   // A keep is recorded on the record as saved, after it went up, so the choice names what every device reads.
   if (ends && pages.length) choice = await settle(pages)
   const past = stage >= 3 || /^(ready|converted)@/.test(st) || (sections(text).get('prototype') ?? []).some((line) => /^-\s+\[o\]\s/.test(line))
-  const showcase = past ? await closeShowcase(root, slug, options) : null
+  const named = comparisonsNamed(text), comparisons = []
+  const showcase = past || named.includes(slug) ? await closeShowcase(root, slug, options) : null
+  for (const other of named.filter((name) => name !== slug)) {
+    const closed = await closeShowcase(root, other, options)
+    if (closed) comparisons.push({ slug: other, ...closed })
+  }
   const settled = ends ? { selected: choice?.selected ?? pages, recorded: Boolean(choice), shared: Boolean(choice?.shared), ...(choice?.kept ? { kept: true } : {}) } : null
   return { schemaVersion: 1, ok: plan.ok !== false, slug, stage, commit, changed: Boolean(commit), wireframes: saved, settled,
     ...(bare ? { noWireframe: `저장한 와이어프레임이 없어 Sketch 뷰에 보이지 않습니다. .tmp/sketch/${slug}/에 html을 그린 뒤 vibe sketch save ${slug}를 다시 실행하세요.` } : {}),
-    ...(invalid.length ? { formatErrors: invalid } : {}), ...(showcase ? { showcase } : {}), plan, ...await published(session, plan, [doc, folder]) }
+    ...(invalid.length ? { formatErrors: invalid } : {}), ...(showcase ? { showcase } : {}), ...(comparisons.length ? { comparisons } : {}), plan, ...await published(session, plan, [doc, folder]) }
 }
 
 // Where the saved state is on the remote: the planning branch as last fetched holds the same document and wireframes.

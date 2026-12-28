@@ -6,7 +6,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { fixture, execute, git, configure } from './helpers/vibe-fixture.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { yymmdd } from '../src/spec-format.mjs'
-import { choices, recordedChoice, sketchAsset, unreadableChoice } from '../src/choices.mjs'
+import { choices, recordedChoice, settleByRecord, sketchAsset, unreadableChoice } from '../src/choices.mjs'
 import { gitInput } from '../src/workspace.mjs'
 import { taste } from '../src/taste.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
@@ -487,4 +487,17 @@ test('a record of another name settles a comparison it names by branch, and wait
   await write('done/other', [x('a') + ' still', x('b') + ' still'], 'st:converted@' + yymmdd())
   await commit()
   assert.deepEqual(await read(), dropped)
+})
+
+test('records that keep different variants of one comparison store no choice', async t => {
+  const { root } = await setup(t, false)
+  await abStart({ targetRoot: root, slug: 'compare', variants: 2 })
+  await mkdir(path.join(root, 'spec/ideation'), { recursive: true })
+  for (const [name, variant] of [['other', 'a'], ['second', 'b']]) {
+    await writeFile(path.join(root, 'spec/ideation', name + '.md'), `# IDEATION ${name}\n> st:open@${yymmdd()} | stage:2 | Plan\n## prototype\n- [o] ${variant}: layout (ab/compare/${variant}) → sketch/compare\n`)
+  }
+  await git(root, 'add', '-A', 'spec/ideation'); await git(root, 'commit', '-qm', 'plan')
+  const refs = () => git(root, 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/gusta/choices/')
+  const before = await refs()
+  assert.deepEqual([await settleByRecord({ targetRoot: root }), await refs()], [[], before])
 })
