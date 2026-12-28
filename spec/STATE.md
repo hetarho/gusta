@@ -49,7 +49,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T651 | The loop keeps a task out of the integration branch for a failure it added | ARCH | T650 | todo |
 | T652 | A failure older than the task gets one repair task from the loop | ARCH | T651 | todo |
 | T653 | A work group returns the work of a worker whose task check failure it added | ARCH | T650 T652 | todo |
 | T655 | `gusta web` and `gusta vps` answer one subcommand table, and `gusta hyper` is its alias | HYPER ARCH | - | todo |
@@ -91,9 +90,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T655 (one brand and the names web, host and publish: T655 first, then T656 T657 T658, T659 T660; T661 T662 T663 T664 and T669 T671 T672 T674 T675 T676 are independent, T673 after T672; T665 after every task on those files, then T666 T667 T668, T670 last)
-- T677 T678 T679 wait for the first release to run on the hosts, and T680 for a session that may start a browser (parked in the inbox)
-- gusta-implement-task T651
+- gusta-implement-task T652
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
@@ -120,3 +117,5 @@ gusta-registered: true
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
 - gusta-implement-task T646 (an unsaved sketch preview is told and shown: T646 and T647 are independent, T648 after T647)
 - gusta-implement-task T649 (a failed task check is compared before the merge: T649, T650, T651, T652 in this order, T653 last)
+- gusta-implement-task T655 (one brand and the names web, host and publish: T655 first, then T656 T657 T658, T659 T660; T661 T662 T663 T664 and T669 T671 T672 T674 T675 T676 are independent, T673 after T672; T665 after every task on those files, then T666 T667 T668, T670 last)
+- T677 T678 T679 wait for the first release to run on the hosts, and T680 for a session that may start a browser (parked in the inbox)
