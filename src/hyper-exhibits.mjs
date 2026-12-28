@@ -1,80 +1,16 @@
-// The sketches and showcases of a room's project: which wait for the owner's choice with what each option says, and
-// which were chosen (HYPER-53). It only reads: no model, no session and no write.
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
-import { SkillPackageError } from './errors.mjs'
+// The sketches and showcases of a room's project as its views show them (HYPER-53): what the project has
+// (src/exhibits.mjs) with the room's open previews. It only reads: no model, no session and no write.
+import { dayOf, readExhibits } from './exhibits.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
-import { openProposals } from './hyper-progress.mjs'
 import { projectAccess } from './hyper-users.mjs'
-import { quoteFields, quoteLine } from './spec-format.mjs'
 
 // `readMs`: how long a read may take.
-export const EXHIBITS = { readMs: 20_000, kinds: ['sketch', 'showcase'] }
+export const EXHIBITS = { readMs: 20_000 }
 const REASON_CHARS = 300
 // The preview kind that serves the options of a comparison kind.
 const PREVIEW_KIND = { sketch: 'sketch', showcase: 'variant' }
 
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
-// The day of a time in ms or of a date string. null when it is neither.
-function dayOf(value) {
-  const time = typeof value === 'number' ? value : Date.parse(value)
-  return Number.isFinite(time) ? new Date(time).toISOString().slice(0, 10) : null
-}
-// What a command says about something the project lacks is an answer. Any other failure of a read is thrown, so the
-// route answers it with its reason.
-const lacking = fallback => error => { if (error instanceof SkillPackageError) return fallback; throw error }
-const slugOf = id => id.slice(id.indexOf(':') + 1)
-// A wireframe is named by its file without `.html`.
-const optionName = (kind, id) => kind === 'sketch' ? id.replace(/\.html$/, '') : id
-
-// The day a sketch was opened, as its document in the project folder says. null when it does not.
-async function sketchDay(root, slug) {
-  const text = await readFile(path.join(root, 'spec', 'ideation', `${slug}.md`), 'utf8').catch(error => { if (error.code === 'ENOENT') return ''; throw error })
-  const [, yy, mm, dd] = quoteFields(quoteLine(text) ?? '').get('st')?.match(/^open@(\d\d)(\d\d)(\d\d)$/) ?? []
-  return yy ? dayOf(`20${yy}-${mm}-${dd}`) : null
-}
-
-// name → what the session that drew the sketch wrote. A sketch without the file, or with one that is not the form,
-// has no description: `vibe sketch serve` and `save` are where a wrong file is refused.
-async function sketchDescriptions(root, slug) {
-  const { readSketchOptions, sketchDir, sketchStatus } = await import('./vibe-sketch.mjs')
-  const { sketches } = await sketchStatus({ targetRoot: root, slug }).catch(lacking({ sketches: [] }))
-  for (const dir of new Set([...sketches.map(({ dir }) => dir), sketchDir(root, slug)])) {
-    const options = await readSketchOptions(dir).catch(lacking(null))
-    if (options) return new Map(options.map(({ name, ...said }) => [name, said]))
-  }
-  return new Map()
-}
-
-// A comparison records one line on the approach of each variant and nothing else of the description.
-function showcaseDescriptions(options) {
-  return new Map(options.filter(({ id, title }) => title && title !== id.toUpperCase()).map(({ id, title }) => [id, { approach: title }]))
-}
-
-// Runs in the project, as its user on a server with the two users (ARCH-18). Every comparison of the two kinds as the
-// project's files and its coordination record have it: {kind, slug, title, day, waiting, options, chosen, dropped}.
-// `options`: {id, name, ...what was written}. `day`: when it was made, and for one with a choice when that was: the
-// recorded choice, or else what the hub of a showcase noted in the feedback that names its choice, published or local.
-export async function readExhibits(root) {
-  const [{ choices, recordedChoice }, { abStatus }] = await Promise.all([import('./choices.mjs'), import('./vibe-ab.mjs')])
-  const { groups } = await choices({ targetRoot: root, action: 'list', localOnly: true, archived: true })
-  const shown = groups.filter(({ kind }) => EXHIBITS.kinds.includes(kind))
-  const waiting = new Set(openProposals(shown).map(({ id }) => id))
-  const comparison = slug => abStatus({ targetRoot: root, slug }).catch(lacking(null))
-  return Promise.all(shown.map(async ({ kind, id, title, options, selected, discarded, chosenAt }) => {
-    const slug = slugOf(id)
-    if (!waiting.has(id)) {
-      const choice = await recordedChoice(root, kind, slug)
-      const at = choice ? choice.at : chosenAt
-      return { kind, slug, title, day: dayOf(at), waiting: false, options: [], chosen: selected[0] ? optionName(kind, selected[0]) : null, dropped: Boolean(discarded) }
-    }
-    const [day, said] = kind === 'sketch'
-      ? await Promise.all([sketchDay(root, slug), sketchDescriptions(root, slug)])
-      : [dayOf((await comparison(slug))?.createdAt), showcaseDescriptions(options)]
-    const named = options.map(({ id }) => ({ id, name: optionName(kind, id), ...said.get(optionName(kind, id)) }))
-    return { kind, slug, title, day, waiting: true, options: named, chosen: null, dropped: false }
-  }))
-}
 
 // Newest first. One without a day stands last, and the same day is told apart by name.
 const newestFirst = (a, b) => (b.day ?? '').localeCompare(a.day ?? '') || a.slug.localeCompare(b.slug)
@@ -121,7 +57,8 @@ export function create({ env, services, deps = {} }) {
   async function read({ id, root }) {
     const users = await (deps.projectAccess ?? projectAccess)({ env })
     const [topics, previews, { previewName }] = await Promise.all([
-      users ? users.invoke('./hyper-exhibits.mjs', 'readExhibits', root) : (deps.readExhibits ?? readExhibits)(root),
+      // As the project's user on a server with the two users (ARCH-18).
+      users ? users.invoke('./exhibits.mjs', 'readExhibits', root) : (deps.readExhibits ?? readExhibits)(root),
       services.previews?.standing(id) ?? [], deps.previewNames ?? import('./vibe-ab.mjs')])
     return exhibitParts(topics, previews, previewName)
   }

@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
+import { openProposals } from './exhibits.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { openReport, REPORT, reportConversations } from './hyper-rooms.mjs'
@@ -152,10 +153,6 @@ export async function readProposals(root) {
   const { choices } = await import('./choices.mjs')
   return openProposals((await choices({ targetRoot: root, action: 'list', localOnly: true })).groups)
 }
-
-// Pure.
-export const openProposals = groups => groups.filter(({ selected, discarded }) => !selected.length && !discarded)
-  .map(({ kind, id, title }) => ({ kind, id, title }))
 
 const session = ({ kind, tag, task, question, tool, model, account, startedAt, seenAt }) => ({
   kind, tag: text(tag), task: text(task), question: text(question), tool: text(tool), model: text(model), account: text(account),
