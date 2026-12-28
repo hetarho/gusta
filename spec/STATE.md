@@ -51,7 +51,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T652 | A failure older than the task gets one repair task from the loop | ARCH | T651 | todo |
 | T653 | A work group returns the work of a worker whose task check failure it added | ARCH | T650 T652 | todo |
-| T682 | Fix review findings of T651 | ARCH | - | todo |
+| T682 | Fix review findings of T651 | ARCH | - | doing@261228.tcgate |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

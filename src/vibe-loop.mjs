@@ -678,11 +678,13 @@ export async function vibeLoop(options = {}, injected = {}) {
   // One spec-close repair per task survives a restart of the same helper run.
   const specRepairs = new Map(Object.entries(previous?.specRepairs ?? {}).filter(([id, count]) => TASK_ID.test(id) && Number.isSafeInteger(count) && count > 0))
   const specRejected = new Map(Object.entries(previous?.specRejected ?? {}).filter(([id, violations]) => TASK_ID.test(id) && Array.isArray(violations) && violations.every((value) => typeof value === 'string')))
-  // checkGates: per task this session works on, { base, code, runs, repairs }: the commit before its first
-  // unit, whether a unit changed a file outside spec/, the last run of each task check, and the repair turns
-  // spent on a failure it added. It survives a restart and goes with the session to another device.
+  // checkGates: per task this session works on, { base, code, runs, repairs, broken }: the commit before its
+  // first unit, whether a unit changed a file outside spec/, the last run of each task check, the repair turns
+  // spent on a failure it added, and that failure with the commit that holds it ({ commit, failures }) or null.
+  // It survives a restart and goes with the session to another device.
   const checkGates = new Map(Object.entries(previous?.checkGates ?? {}).filter(([id, entry]) => TASK_ID.test(id) && typeof entry?.base === 'string')
-    .map(([id, entry]) => [id, { base: entry.base, code: Boolean(entry.code), runs: Array.isArray(entry.runs) ? entry.runs : [], repairs: Number.isSafeInteger(entry.repairs) ? entry.repairs : 0 }]))
+    .map(([id, entry]) => [id, { base: entry.base, code: Boolean(entry.code), runs: Array.isArray(entry.runs) ? entry.runs : [], repairs: Number.isSafeInteger(entry.repairs) ? entry.repairs : 0,
+      broken: typeof entry.broken?.commit === 'string' && typeof entry.broken.failures === 'string' ? entry.broken : null }]))
   let lintBlocked = null
   let recovery = ['blocked-task', 'interrupted', 'split', 'spec-gate'].includes(previous?.recovery?.reason) && /^T\d+$/.test(previous.recovery.taskId ?? '') && inScope(previous.recovery.taskId) ? previous.recovery : null
   // ladder: per task, units that ended before finishing it since its last split, and whether it was
@@ -1224,10 +1226,22 @@ export async function vibeLoop(options = {}, injected = {}) {
     await event('leftover-adopted', { task: last.task, ref: leftover.ref, files: leftover.fileCount, from: previous.runId ?? null })
     return leftover
   }
+  // What the inbox line of a task that stops with a failure it added says, or null. Its claim no longer
+  // holds the merge then, whichever way it stopped: unfinishedWork reads this line instead.
+  const brokenCheck = (id) => {
+    const { base: from, broken } = checkGates.get(id) ?? {}
+    return broken ? `${checkRemains(broken.commit)}: ${broken.failures}. These failures are absent on ${from.slice(0, 12)}, the commit before the task. Nothing of session ${options.tag} merges until this line is resolved: repair the failure on its branch first, or resolve it to accept the failure.` : null
+  }
+  // The task passed after all: a line that still holds the merge for its failure is settled.
+  const clearBroken = async (id, commit) => {
+    const lines = (await inboxNow()).filter((entry) => entry.kind === 'parked' && entry.refs.includes(id) && entry.text.includes(checkRemains(commit)))
+    if (lines.length) await deps.inbox({ targetRoot: root, step: 'resolve', tag: options.tag, id: lines.map((entry) => entry.id), log: `${id} repaired the task check it broke` })
+  }
   // The last rung: a task still unfinished after a continuation and a split waits for the owner.
   // why replaces that reason for other repeated failures (a spec close that failed its repair).
   const parkTask = async (id, snapshot, why = null) => {
-    const text = (why ?? `units kept ending before finishing it, after a continuation and a split${snapshot ? `; last attempt kept at ${snapshot.ref}` : ''}. Needs a smaller split or a longer --timeout-ms.`).replace(/\s+/g, ' ').trim()
+    const remains = brokenCheck(id)
+    const text = (why ?? `units kept ending before finishing it, after a continuation and a split${snapshot ? `; last attempt kept at ${snapshot.ref}` : ''}. Needs a smaller split or a longer --timeout-ms.`).concat(remains ? ` ${remains}` : '').replace(/\s+/g, ' ').trim()
     // One line in the owner's inbox on the coordination branch: no file changes, nothing to commit.
     await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: [id], text })
     await event('task-parked', { task: id, snapshot: snapshot?.ref ?? null, ...(why ? { why } : {}) })
@@ -1303,7 +1317,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // A unit left its task waiting on work outside the session (blocker.until): the wait goes to the
   // inbox with its completion command and the task is given back; no recovery unit is spent on it.
   const startWait = async (id, blocker) => {
-    await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'waiting', ref: [id], text: waitText(`${blocker.dependency}; resume: ${blocker.resume}`, blocker.until, here) })
+    await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'waiting', ref: [id], text: waitText([`${blocker.dependency}; resume: ${blocker.resume}`, brokenCheck(id)].filter(Boolean).join('. '), blocker.until, here) })
     await event('external-wait', { task: id, what: blocker.dependency, until: blocker.until })
     await releaseTask(id)
   }
@@ -1319,7 +1333,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       await deps.inbox({ targetRoot: root, step: 'resolve', tag: options.tag, id: [wait.id], log: `${wait.refs.join(' ')} ${wait.kind === 'waiting' ? 'wait over' : 'parked cause gone'}: ${wait.what}`.slice(0, 240) })
       await event('wait-over', { task: task ?? null, kind: wait.kind, what: wait.what })
       if (!task || !inScope(task)) continue
-      const files = await releaseTaskFiles(root, task, options.tag, { blocked: true }).catch(() => null)
+      // The line that held the merge for a failure the task added is gone: its claim holds it again.
+      const st = checkGates.get(task)?.broken ? `doing@${yymmdd(new Date(deps.now()))}.${options.tag}` : 'todo'
+      const files = await releaseTaskFiles(root, task, options.tag, { blocked: true, st }).catch(() => null)
       if (files) {
         await git(root, ['add', '--', ...files])
         await git(root, ['commit', '--quiet', '--only', '-m', `vibe ${options.tag}: reopen ${task} (wait over)`, '--', ...files])
@@ -1459,11 +1475,12 @@ export async function vibeLoop(options = {}, injected = {}) {
     notes.push(`failure added by the task: ${failures}`)
     // The commit that holds the failure: while the integration branch lacks it, a parked task holds the merge.
     const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
+    checkGates.get(id).broken = { commit: head, failures }
     const files = await reopenTaskFiles(root, id, options.tag, before, yymmdd(new Date(deps.now())))
     await git(root, ['add', '-A', '--', ...files])
     await git(root, ['commit', '--quiet', '--only', '-m', `vibe ${options.tag}: reopen ${id} (a task check it broke)`, '--', ...files])
     if (repairs) {
-      await parkTask(id, null, `${checkRemains(head)}: ${failures}. These failures are absent on ${from.slice(0, 12)}, the commit before the task. Nothing of session ${options.tag} merges until this line is resolved: repair the failure on its branch first, or resolve it to accept the failure.`)
+      await parkTask(id, null, 'closed again after a repair unit, but not repaired:')
       if (priorityTask === id) priorityTask = null
       return { held: true, parked: true, recovery: null, notes }
     }
@@ -1910,7 +1927,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       const seen = await coordNow()
       const before = { head: (await git(root, ['rev-parse', 'HEAD'])).trim(), state: await readFile(stateFile, 'utf8'), inbox: inboxEntries(seen.doc.inbox).map((entry) => entry.line), accepted: await acceptedOf(selected) }
       const firstUnit = TASK_ID.test(selected ?? '') && !checkGates.has(selected)
-      if (firstUnit) checkGates.set(selected, { base: before.head, code: false, runs: [], repairs: 0 })
+      if (firstUnit) checkGates.set(selected, { base: before.head, code: false, runs: [], repairs: 0, broken: null })
       await metadata.assertClean()
       const coordination = { branch: seen.branch, commit: seen.commit, inbox: seen.sessions.inbox, settled: seen.settled, ...(seen.error ? { error: seen.error } : {}) }
       // A hand-closed task may have no file left to brief; its repair works from the violations.
@@ -2103,7 +2120,12 @@ export async function vibeLoop(options = {}, injected = {}) {
         if (recovery) priorityTask = taskId
         if (waiting) { entry.waiting = true; if (priorityTask === taskId) priorityTask = null }
         if (receipt.result.outcome === 'parked' && taskId === priorityTask) priorityTask = null
-        if (receipt.result.outcome === 'parked' && TASK_ID.test(taskId ?? '')) await releaseTask(taskId)
+        if (receipt.result.outcome === 'parked' && TASK_ID.test(taskId ?? '')) {
+          // The unit wrote its own reason. The failure it leaves is the host's to write, before the claim goes.
+          const remains = brokenCheck(taskId)
+          if (remains) await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: [taskId], text: remains })
+          await releaseTask(taskId)
+        }
         // A completed split narrows the task: its count restarts, and it is not split again.
         if (dispatched?.reason === 'split' && receipt.result.outcome !== 'blocked') ladder.set(dispatched.taskId, { cuts: 0, split: true })
         const assignedTask = selected && !['split', 'blocked-task'].includes(dispatched?.reason) ? selected : null
@@ -2132,6 +2154,7 @@ export async function vibeLoop(options = {}, injected = {}) {
               if (recovery && leftover) recovery.snapshot = kept(leftover)
               delete entry.checkGate.recovery
             } else {
+              if (checked?.broken) await clearBroken(id, checked.broken.commit)
               mergeDue = id
               checkGates.delete(id)
               for (const snapshot of snapshots) if (snapshot.task === id && snapshot.handed && !snapshot.dropped) { await git(root, ['update-ref', '-d', snapshot.ref]); snapshot.dropped = true }

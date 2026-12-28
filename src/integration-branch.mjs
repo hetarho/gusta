@@ -129,16 +129,16 @@ export async function outsideIntegration({ workspace, branches, branch, yammy })
 // device and a session outside a loop see the same hold.
 export const reviewRepair = (task) => `review-${task.toLowerCase()}`
 export const REVIEW_REMAINS = 'review findings remain after'
-// How a task parked for a check failure it added is written down (ARCH-41). The commit is the one of its
-// session that holds the failure, so the line holds only a branch that carries that commit.
+// How a check failure a task added is written down once the task is parked or waits (ARCH-41). The commit
+// is the one of its session that holds the failure, so the line holds only a branch that carries it.
 export const checkRemains = (commit) => `a task check it broke still fails at ${commit}`
 const CHECK_REMAINS = new RegExp(checkRemains('([0-9a-f]{40,64})'))
 const REPAIR_FILE = /^(T\d+)\.review-(t\d+)\.md$/
 
-// What on this branch is not finished, or null: a task the session is doing, a check failure a parked task
-// added, an open repair of a review or a review without one. What the tip or land already holds is not this
-// session's to hold back: a final gate lands a run that ended with an open repair, and every other session
-// takes that in. Planning alone publishes a repair without the work it repairs, so the reviewed task has to
+// What on this branch is not finished, or null: a task the session is doing, a check failure a parked or
+// waiting task added, an open repair of a review or a review without one. What the tip or land already
+// holds is not this session's to hold back: a final gate lands a run that ended with an open repair, and
+// every other session takes that in. Planning alone publishes a repair without the work it repairs, so the reviewed task has to
 // be archived there.
 // parked: the owner's open inbox entries ({ kind, refs, line }).
 export async function unfinishedWork(root, { head, tip, land = null, tag, parked = [] }, injected = {}) {
@@ -150,7 +150,7 @@ export async function unfinishedWork(root, { head, tip, land = null, tag, parked
   // Exit 128: the commit of another device's session, which this clone never got.
   const holds = async (commit, other) => (await git(root, ['merge-base', '--is-ancestor', other, commit], [1, 128])) !== null
   for (const { kind, line, refs } of parked) {
-    const broken = kind === 'parked' ? line.match(CHECK_REMAINS)?.[1] : null
+    const broken = ['parked', 'waiting'].includes(kind) ? line.match(CHECK_REMAINS)?.[1] : null
     if (broken && await holds(head, broken) && !await holds(tip, broken) && !(land && await holds(land, broken))) return { reason: 'task-check', task: refs.find((id) => TASK_ID.test(id)) }
   }
   const has = (names, id) => names.some((name) => name.startsWith(`${id}.`))
