@@ -65,8 +65,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   // What a pressed notification asked for, until the rooms are there to open it.
   const asked = useRef<{ room: string; conversation?: string } | null>(null);
   const askedPlace = useRef<PushPlace | null>(null);
-  // Counts the presses that asked for the place: each one shows it again, also on the screen that is already open.
-  const [placeAsked, askPlace] = useState(0);
+  // The view that shows the place, and how many presses asked for it: each one shows it again, also on the screen that is already open.
+  const [placeAsked, askPlace] = useState<{ view: View | null; times: number } | null>(null);
 
   useEffect(() => {
     void store.start();
@@ -100,15 +100,16 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     else store.navigate(null);
   }
 
-  // The external access section is in Settings (HYPER-52). An external session has no such notification.
+  // The external access section is on the Connection tab of Settings (HYPER-52). An external session has no such notification.
   function openAskedPlace() {
     if (store.getState().phase !== 'home' || askedPlace.current === null) return;
     askedPlace.current = null;
-    openView({ stream: 'settings', screen: 'settings' });
-    askPlace((times) => times + 1);
+    openView({ stream: 'settings', screen: 'settings', tab: 'connection' });
+    const shown = store.getState().view;
+    askPlace((before) => ({ view: shown, times: (before?.times ?? 0) + 1 }));
   }
   useEffect(() => {
-    if (placeAsked === 0 || view?.screen !== 'settings') return;
+    if (!placeAsked || view?.screen !== 'settings') return;
     const section = [...document.querySelectorAll<HTMLElement>('section[aria-label]')]
       .find((entry) => entry.getAttribute('aria-label') === t(lang, 'externalAccess'));
     const scroller = section?.closest<HTMLElement>('.chat-scroll');
@@ -389,7 +390,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         <button type="button" className="text-accent underline"
                           onClick={() => openView({ stream: 'memory', screen: 'memory' })}>{t(lang, 'memory')}</button>
                       </div>
-                      <Settings lang={lang} secure={secure} setLanguage={store.setLanguage}
+                      <Settings lang={lang} secure={secure} setLanguage={store.setLanguage} openOn={view.tab}
+                        connectionAsked={placeAsked?.view === view ? placeAsked.times : 0}
                         theme={external ? undefined : { current: state.theme, pending: state.themePending,
                           error: state.themeError, choose: (theme) => void store.chooseTheme(theme) }}
                         notifications={external ? undefined : { push: store.push, dev: state.dev }}

@@ -14,6 +14,19 @@ import type { Speech } from '../features/voice/speech';
 export const project = { id: 'sample', name: 'Sample project' };
 export const roomView = { ...project, stream: 'room:sample' };
 
+/** Presses a tab by the name it shows. */
+export async function pressTab(host: Element, name: string) {
+  const tab = [...host.querySelectorAll<HTMLElement>('[role="tab"]')].find((element) => element.textContent === name);
+  if (!tab) throw new Error(`There is no tab "${name}".`);
+  await act(async () => tab.click());
+}
+
+/** Opens the lobby's Settings on the tab with this name, also for a spec that mounts the client on its own transport. */
+export async function openSettings({ host, store }: { host: Element; store: Pick<ReturnType<typeof createStore>, 'navigate'> }, tab: string) {
+  await act(async () => store.navigate({ stream: 'settings', screen: 'settings' }));
+  await pressTab(host, tab);
+}
+
 export async function mount({ answers = {}, language = 'en', storage, prepare, speech, client,
   rooms = [{ ...project, state: 'idle', status: '' }] }: {
   /** Replies of GET routes by path, read at request time. */
