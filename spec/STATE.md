@@ -86,7 +86,7 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| onebrand | 4 | 19 | 2 | 17 | 0 | 0 | 1 | 2026-12-28T12:36:59.715Z | [history](work/onebrand.json) |
+| onebrand | 4 | 19 | 2 | 17 | 0 | 0 | 2 | 2026-12-28T13:01:38.143Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
