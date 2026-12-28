@@ -56,7 +56,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T725 | The new-conversation press asks the server in a marked room also when an empty tab is shown | WEB ARCH | T724 | todo |
-| T727 | A room's new-conversation button stands in the Chat view only | WEB ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -73,7 +72,6 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
-- gusta-implement-task T727
 - gusta-implement-task T693
 - inspect work board for remaining tasks
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)

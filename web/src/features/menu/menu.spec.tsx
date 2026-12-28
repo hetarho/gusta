@@ -51,17 +51,21 @@ const viewTab = (name: string) => [...app!.host.querySelectorAll<HTMLButtonEleme
 const inDialog = (name: string) => [...dialog()!.querySelectorAll('button')].find((button) => button.textContent === name)!;
 const yammyButton = () => app!.host.querySelector<HTMLButtonElement>('.yammy-button')!;
 
-it('keeps the menu button at the right end of a room header, a new conversation left of it, and lists the actions in order', async () => {
+it('keeps the menu button at the right end of a room header, a new conversation left of it in the chat only, and lists the actions in order', async () => {
   await open();
-  for (const tab of ['Chat', 'Sketch', 'Showcase', 'Live']) {
+  for (const tab of ['Sketch', 'Showcase', 'Live', 'Chat']) {
     await press(viewTab(tab));
     expect(header().lastElementChild).toBe(menuButton());
-    // An older server has no tabs: the plus that follows them stands here, in the chat too.
     const place = menuButton()!.previousElementSibling!;
     expect(place.contains(viewTab(tab))).toBe(true);
-    expect(place.lastElementChild).toBe(newButton());
-    expect(everyNew()).toHaveLength(1);
-    expect(newButton()!.classList.contains('tool')).toBe(true);
+    if (tab === 'Chat') {
+      // An older server has no tabs: the plus that follows them stands here.
+      expect(place.lastElementChild).toBe(newButton());
+      expect(everyNew()).toHaveLength(1);
+      expect(newButton()!.classList.contains('tool')).toBe(true);
+    } else {
+      expect(everyNew()).toHaveLength(0);
+    }
     // A long project name gives way to the buttons.
     expect(header().querySelector('h1')!.className).toContain('truncate');
   }
@@ -83,6 +87,11 @@ it('has no menu button in the lobby', async () => {
 it('lists only what an external session may do and keeps its button for a new conversation', async () => {
   await open(EXTERNAL);
   expect(newButton()).not.toBeNull();
+  for (const view of ['Sketch', 'Showcase', 'Live']) {
+    await press(viewTab(view));
+    expect(everyNew()).toHaveLength(0);
+  }
+  await press(viewTab('Chat'));
   await openMenu();
   expect(rows()).toEqual(['New conversation', 'Start Yammy', 'Past conversations']);
 });
@@ -140,9 +149,8 @@ it.each([
   expect(document.activeElement).toBe(menuButton());
 });
 
-it.each(['Chat', 'Sketch', 'Showcase', 'Live'])('starts a new conversation from the header of the %s view and shows the chat', async (view) => {
+it('starts a new conversation from the header of the Chat view and stays there', async () => {
   await open();
-  await press(viewTab(view));
   await press(newButton()!);
   expect(dialog()).toBeNull();
   expect(viewTab('Chat').getAttribute('aria-pressed')).toBe('true');
@@ -183,7 +191,7 @@ it('dims Yammy with the reason of its own button while the room works', async ()
   for (const button of [newButton()!, row('Past conversations')]) expect(button.hasAttribute('aria-disabled')).toBe(false);
 });
 
-it.each(['Sketch', 'Live'])('starts a new conversation from the menu in the %s view and shows the chat', async (view) => {
+it.each(['Sketch', 'Showcase', 'Live'])('starts a new conversation from the menu in the %s view and shows the chat', async (view) => {
   await open({ answers: conversations() });
   await press(viewTab(view));
   await openMenu();
@@ -193,41 +201,34 @@ it.each(['Sketch', 'Live'])('starts a new conversation from the menu in the %s v
   expect(app!.post.mock.calls).toEqual([['/api/rooms/sample/conversation', {}]]);
 });
 
-it.each([['a trusted device', {}], ['an external session', EXTERNAL.answers]])('has one new-conversation button in each view for %s: after the tabs, or in the header without them', async (_name, session) => {
+it.each([['a trusted device', {}], ['an external session', EXTERNAL.answers]])('has a new-conversation button in the Chat view only for %s: after the tabs', async (_name, session) => {
   await open({ answers: { ...conversations(), ...session } });
   const inTabs = () => app!.host.querySelector('.tab-new button');
-  for (const view of ['Sketch', 'Live']) {
+  for (const view of ['Sketch', 'Showcase', 'Live']) {
     expect(newButton()).toBeNull();
     expect([...everyNew()]).toEqual([inTabs()]);
     await press(viewTab(view));
     expect(app!.host.querySelector('.tab-strip')).toBeNull();
-    expect([...everyNew()]).toEqual([newButton()]);
-    // Left of the menu button, after the switch. On larger text both move to a line of their own.
-    const place = menuButton()!.previousElementSibling!;
-    expect(place.classList.contains('heading-views')).toBe(true);
-    expect(place.contains(viewTab(view))).toBe(true);
-    expect([...place.querySelectorAll('button')].at(-1)).toBe(newButton());
+    expect([...everyNew()]).toEqual([]);
     await press(viewTab('Chat'));
   }
-  await press(viewTab('Live'));
   app!.post.mockClear();
-  await press(newButton()!);
+  await press(inTabs() as HTMLButtonElement);
   expect(dialog()).toBeNull();
-  expect(viewTab('Chat').getAttribute('aria-pressed')).toBe('true');
   expect(app!.post.mock.calls).toEqual([['/api/rooms/sample/conversation', {}]]);
-  // The empty conversation is shown, and its button is the one after the tabs.
+  // The empty conversation is shown, with its one button after the tabs.
   expect(app!.host.querySelectorAll('.message-list article')).toHaveLength(0);
   expect([...everyNew()]).toEqual([inTabs()]);
 });
 
-it.each(['Sketch', 'Live'])('dims the header button of the %s view in a held room, with the reason', async (view) => {
+it.each([['after the tabs', () => conversations()], ['in the header', () => ({})]])('dims the button of the Chat view %s in a held room, with the reason', async (_name, answers) => {
   const kit = { state: 'older', installed: '1.2.0', server: '1.3.0' };
-  await open({ answers: conversations(), rooms: [{ ...project, state: 'idle', status: '', kit }] });
-  await press(viewTab(view));
-  expect(newButton()!.getAttribute('aria-disabled')).toBe('true');
-  expect(reason(newButton()!)).toContain('GUSTA 1.2.0 is older');
-  await press(newButton()!);
-  expect(viewTab(view).getAttribute('aria-pressed')).toBe('true');
+  await open({ answers: answers(), rooms: [{ ...project, state: 'idle', status: '', kit }] });
+  const button = () => everyNew()[0] as HTMLButtonElement;
+  expect(everyNew()).toHaveLength(1);
+  expect(button().getAttribute('aria-disabled')).toBe('true');
+  expect(reason(button())).toContain('GUSTA 1.2.0 is older');
+  await press(button());
   expect(app!.post).not.toHaveBeenCalled();
 });
 
