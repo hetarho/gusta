@@ -288,7 +288,8 @@ function closedPackage(copy) {
     addresses.push([program, rest[at]])
     if (program !== `${copy}/bin/node` || !rest[at].startsWith(`file://${copy}/gusta/src/`)) return no('ERR_MODULE_NOT_FOUND')
     rest[at] = rest[at].replace(`file://${copy}/gusta/src`, source)
-    return run(process.execPath, rest, options)
+    // `sudo -H` sets the home of the project user, whatever account runs this test.
+    return run(process.execPath, rest, { ...options, env: { ...options.env, HOME: '/home/gusta-work' } })
   } }
 }
 const upgraded = '/home/gusta/.local/share/gusta/versions/0.2.0/node_modules/@haeram/gusta/'

@@ -29,6 +29,7 @@ gusta-registered: true
 | project-kit-auto-update | open@261228 |
 | installed-host-names-move | open@261228 |
 | local-browser-mode | open@261228 |
+| agent-strengths | open@261228 |
 | chat-surfaces-freeze | open@261228 |
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
@@ -134,3 +135,5 @@ gusta-registered: true
 - gusta-sketch local-browser-mode (what `gusta web` starts on a personal computer: waits for the owner's answer)
 - gusta-sketch chat-surfaces-freeze (whether the VS Code chat and the terminal chat are frozen: waits for the owner's answer)
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
+- gusta-implement-task T655 T661 T662
+- gusta-implement-task T696 (the test that failed in the release branch's CI; independent of the others)
