@@ -32,5 +32,5 @@ test('list shows the open requests, each on one line', async () => {
 
 test('a wrong command calls nothing', async () => {
   const wrong = [[], ['allow', 'r1'], ['toString'], ['list', 'x'], ['done'], ['done', 'r1'], ['done', 'r1', '--result', ' '], ['done', 'r1', '--reason', 'x'], ['fail', 'r1', '--result', 'x'], ['done', 'r1', 'r2', '--result', 'x'], ['done', '--result', 'x']]
-  for (const args of wrong) await assert.rejects(rightsCLI('rights', args, { callLocal: () => assert.fail('called') }), /gusta hyper rights list/, args.join(' '))
+  for (const args of wrong) await assert.rejects(rightsCLI('rights', args, { callLocal: () => assert.fail('called') }), /gusta web rights list/, args.join(' '))
 })

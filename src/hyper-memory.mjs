@@ -124,7 +124,7 @@ const STEPS = {
 
 export async function memoryCLI(_command, [step, ...args], { stdout = process.stdout, env = process.env } = {}) {
   const t = translator(await readUiLanguage())
-  const use = usage => new SkillPackageError(t(`Use: gusta hyper memory ${usage}`, `사용법: gusta hyper memory ${usage}`))
+  const use = usage => new SkillPackageError(t(`Use: gusta web memory ${usage}`, `사용법: gusta web memory ${usage}`))
   if (!Object.hasOwn(STEPS, step ?? '')) throw use(Object.keys(STEPS).join(' | '))
   const { usage, positionals: count, options = {} } = STEPS[step]
   let values, positionals

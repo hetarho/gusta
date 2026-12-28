@@ -14,7 +14,7 @@ const OPEN = new Set(['waiting', 'publishing'])
 const REPLACED = 'A newer request of the project replaced it.'
 const OVERTAKEN = 'A publishing started from Live came first.'
 const INTERRUPTED = 'A server restart cut the publishing off, so its outcome is not known.'
-const GIVE_BOTH = "Give both commands: gusta hyper live publish --build '<command>' --serve '<command>'."
+const GIVE_BOTH = "Give both commands: gusta web live publish --build '<command>' --serve '<command>'."
 const ROOM = 'room:'
 
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })

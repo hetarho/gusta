@@ -23,7 +23,7 @@ export async function requestCLI(command, args, deps = {}) {
     write = text => process.stdout.write(text), exit = code => { process.exitCode = code },
   } = deps
   const t = translator(await readUiLanguage())
-  const usage = `gusta hyper request --kind <${CONTRACT.rightsKinds.join('|')}> --reason <text>`
+  const usage = `gusta web request --kind <${CONTRACT.rightsKinds.join('|')}> --reason <text>`
   let values
   try { ({ values } = parseArgs({ args, options: { kind: { type: 'string' }, reason: { type: 'string' } } })) }
   catch { throw new SkillPackageError(usage) }
@@ -39,8 +39,8 @@ export async function requestCLI(command, args, deps = {}) {
   let request = await call(route, { kind, reason, ...(conversation && { conversation }) }, options())
   if (!request) {
     throw new SkillPackageError(t(
-      'gusta hyper request works only in a project session of the hyper orchestrator: the coordinator of a room, or a session it starts.',
-      'gusta hyper request는 hyper orchestrator의 프로젝트 세션(방의 조정자와 조정자가 시작한 세션)에서만 실행됩니다.',
+      'gusta web request works only in a project session of the hyper orchestrator: the coordinator of a room, or a session it starts.',
+      'gusta web request는 hyper orchestrator의 프로젝트 세션(방의 조정자와 조정자가 시작한 세션)에서만 실행됩니다.',
     ))
   }
   while (!RIGHTS_FINISHED.has(request.state)) {

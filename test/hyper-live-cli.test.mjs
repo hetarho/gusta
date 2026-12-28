@@ -177,12 +177,12 @@ test('a project named in the arguments is refused, and so is any other step', as
     ['values'], ['values', '--values', '[]'], ['values', '--set', '[]', '--json'], ['values', '--set', '[]', '--build', 'b', '--serve', 's'], ['values', '--set', '[]', 'API_KEY'],
     ['values', '--set', '[]', '--value', 'x'], ['status', '--set', '[]'], ['status', '--values', '[]'], ['publish', '--set', '[]']]) {
     const request = () => assert.fail('nothing is sent')
-    await assert.rejects(liveCLI('live', args, { callProject: request }), /gusta hyper live status/)
+    await assert.rejects(liveCLI('live', args, { callProject: request }), /gusta web live status/)
   }
 })
 
 test('outside a project session the command refuses and says where it runs', async () => {
   const request = () => assert.fail('nothing is sent without a token')
   const call = (path, body, options) => callProject(path, body, { ...options, request })
-  for (const args of [['status'], ['publish'], ['values', '--set', '[]']]) await assert.rejects(liveCLI('live', args, { env: {}, callProject: call }), /only in a project session/)
+  for (const args of [['status'], ['publish'], ['values', '--set', '[]']]) await assert.rejects(liveCLI('live', args, { env: {}, callProject: call }), /gusta web live works only in a project session/)
 })

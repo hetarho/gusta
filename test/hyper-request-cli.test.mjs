@@ -89,7 +89,7 @@ test('the command confirms the end after it printed it, and tries again when tha
 test('an unknown kind or a missing argument sends nothing', async () => {
   for (const args of [['--kind', 'root', '--reason', 'x'], ['--kind', 'other'], ['--reason', 'x'], ['--kind', 'other', '--reason', 'x', 'y'], []]) {
     const command = run([{ state: 'done' }], args)
-    await assert.rejects(command.done, /gusta hyper request|Unknown kind|알 수 없는/)
+    await assert.rejects(command.done, /gusta web request --kind </)
     assert.deepEqual(command.calls, [])
   }
 })
@@ -97,7 +97,7 @@ test('an unknown kind or a missing argument sends nothing', async () => {
 test('outside a project session the command refuses and says where it runs', async () => {
   const request = () => assert.fail('nothing is sent without a token')
   assert.equal(await callProject(route, { kind: 'other' }, { env: {}, request }), null)
-  await assert.rejects(requestCLI('request', ARGS, { env: {}, callProject: (path, body, options) => callProject(path, body, { ...options, request }) }), /project session|프로젝트 세션/)
+  await assert.rejects(requestCLI('request', ARGS, { env: {}, callProject: (path, body, options) => callProject(path, body, { ...options, request }) }), /gusta web request(?: works only in a project session|는 .*프로젝트 세션)/)
 })
 
 test('the channel sends the token to a recorded IP literal and to nothing else', async t => {
