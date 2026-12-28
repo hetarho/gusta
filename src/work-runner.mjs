@@ -19,7 +19,7 @@ import { launchKey } from './work-launch.mjs'
 import { workerHandoffs } from './work-handoff.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
 import { turnReporter, reportWorkRun } from './chat-progress.mjs'
-import { workLimits, activeAttempt, archivedTasks, unitTasks } from './work-policy.mjs'
+import { workLimits, activeAttempt, archivedTasks, pendingReview, unitTasks } from './work-policy.mjs'
 import { mergeCheckout } from './git-merge.mjs'
 import { git } from './workspace.mjs'
 import { pruneWork, dispatchLogDir } from './prune.mjs'
@@ -258,7 +258,9 @@ async function runGroup(options, deps, taken) {
     const routing = []
     if (preferred.length) {
       const spent = routingLimits(await readLimits(context.root), policy.tools, limitNow())
-      for (const { id, attempt, mainSession } of (await workBoard(options)).tasks) if (!mainSession) {
+      // A task that its unit has submitted already, a finished step of a lane included, has no worker ahead.
+      const submitted = (id, attempt) => pendingReview(attempt) || unitTasks(attempt).indexOf(id) < unitTasks(attempt).indexOf(attempt.taskId)
+      for (const { id, attempt, mainSession } of (await workBoard(options)).tasks) if (!mainSession && !(attempt && submitted(id, attempt))) {
         // Workers with tools of their own differ by slot, and the slot of a task is open until it starts: slot 1 is shown.
         routing.push({ ...routeRow(id, await routeFor('worker', slotAdapter(config, 'worker', 1), spent, { recommended: await taskRun(attempt?.workspace ?? group.path, id), recovery: Boolean(attempt?.correction) || attempt?.status === 'changes_requested' })), ...(config.workers?.length > 1 ? { slot: 1 } : {}) })
       }

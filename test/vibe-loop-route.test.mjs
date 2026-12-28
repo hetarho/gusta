@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { fixture, git, execute, configure, archiveTask } from './helpers/vibe-fixture.mjs'
 import { executeVibeUnit } from '../src/vibe-loop.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { limitStore } from '../src/provider-limits.mjs'
@@ -397,4 +397,65 @@ test('--prefer stays with a detached run and with the line that starts a stopped
   assert.equal(JSON.parse(await readFile(result.manifest, 'utf8')).prefer, prefer)
   assert.equal(result.continuation.kind, 'run', JSON.stringify(result.continuation))
   assert.ok(result.continuation.command.endsWith(" --prefer 'codex/terra@low'"), result.continuation.command)
+  // The queued repair is left of that run: a line without the preference keeps it too.
+  const dry = await vibeLoop({ targetRoot: root, tag: 'pref6', dryRun: true }, deps)
+  assert.deepEqual([dry.prefer, dry.routing.map(({ run }) => run)], [prefer, [prefer]])
+})
+
+// Another task beside T001, planned like it.
+async function addTask(root, id, run) {
+  const state = path.join(root, 'spec/STATE.md'), text = await readFile(path.join(root, 'spec/STATE.md'), 'utf8')
+  await writeFile(path.join(root, `spec/tasks/${id}.example.md`), `# ${id} Example\n> st:todo | ssot:ARCH-1 | base:ARCH@1 | dep:- | touches:src/ | run:${run}\n\n## goal\nFix example.\n\n## acceptance\n- [ ] Works.\n\n## impl notes\n- -\n\n## result\n`)
+  await writeFile(state, text.replace('\n\n## next', `\n| ${id} | example | ARCH | - | todo |\n\n## next`))
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', `plan ${id}`)
+}
+// A unit that leaves its task unfinished, with a commit.
+const unfinished = async ({ targetRoot }, job) => {
+  await writeFile(path.join(targetRoot, 'part.js'), '// a part\n')
+  await git(targetRoot, 'add', '-A'); await git(targetRoot, 'commit', '-q', '-m', `a part of ${job.brief.taskId}`)
+  return { exitCode: 0, result: { kind: 'task', id: job.brief.taskId, outcome: 'continue', pushed: false, next: 'the rest' } }
+}
+
+test('--prefer stays with a run of the same tag that goes on with the tasks left open, and not with new work or beside a choice of its own', async (t) => {
+  const { root, temporary } = await fixture(t, 2)
+  await plan(root, { T001: 'claude/sonnet@high', T002: 'claude/sonnet@high' }, 'claude,codex')
+  const deps = { catalog: both, preflight: passed }, prefer = 'codex/terra@low', own = 'claude/sonnet@high', seen = []
+  const request = path.join(temporary, 'request.md')
+  await writeFile(request, 'Plan a greeting.\n')
+  const preview = async (options = {}) => { const dry = await vibeLoop({ targetRoot: root, tag: 'pref9', dryRun: true, ...options }, deps); return [dry.prefer, dry.routing.map(({ task, run }) => `${task} ${run}`)] }
+  await vibeLoop({ targetRoot: root, tag: 'pref9', prefer, maxUnits: 1 }, { ...deps, execute: unfinished })
+  assert.deepEqual(await preview(), [prefer, [`T001 ${prefer}`, `T002 ${prefer}`]])
+  assert.deepEqual(await preview({ tasks: 'T002' }), [prefer, [`T002 ${prefer}`]])
+  assert.deepEqual(await preview({ prefer: 'claude/opus@high' }), ['claude/opus@high', ['T001 claude/opus@high', 'T002 claude/opus@high']])
+  assert.deepEqual(await preview({ provider: 'claude' }), [undefined, [`T001 ${own}`, `T002 ${own}`]])
+  assert.deepEqual(await preview({ requestFile: request }), [undefined, []])
+  assert.deepEqual(await preview({ tag: 'pref10' }), [undefined, [`T001 ${own}`, `T002 ${own}`]])
+  const result = await vibeLoop({ targetRoot: root, tag: 'pref9', maxUnits: 2 }, { ...deps, execute: complete(root, seen) })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual([result.prefer, seen.map((entry) => [entry.task, shown(entry)])], [prefer, [['T001', `${prefer} preference`], ['T002', `${prefer} preference`]]])
+  // Nothing of it is open any more: a task planned later is new work.
+  await addTask(root, 'T003', own)
+  assert.deepEqual(await preview(), [undefined, [`T003 ${own}`]])
+})
+
+test('--prefer goes with a session to another device: the run that goes on there keeps it, unless it names a tool of its own', async (t) => {
+  const { root, temporary } = await fixture(t, 1)
+  await plan(root, {}, 'claude,codex')
+  const prefer = 'codex/terra@low', records = [], devices = ['b', 'c'].map((name) => path.join(temporary, name))
+  for (const device of devices) { await execute('git', ['clone', '-q', root, device]); await configure(device, temporary) }
+  // The task the session leaves open was planned after the other devices last saw the project.
+  await addTask(root, 'T002', 'claude/sonnet@high')
+  const deps = { catalog: both, preflight: passed, integration: async () => ({ ok: false, reason: 'remote-unreachable' }), publishSession: async () => ({ pushed: true, branch: 'main' }) }
+  await vibeLoop({ targetRoot: root, tag: 'pref11', prefer, tasks: 'T002', maxUnits: 1 }, { ...deps, execute: unfinished, publishCopy: async (context, { record }) => { records.push(JSON.parse(JSON.stringify(record))); return { pushed: true, refs: {} } } })
+  const record = records.at(-1), tip = await git(root, 'rev-parse', 'HEAD')
+  assert.deepEqual([record.recovery.taskId, record.prefer], ['T002', prefer])
+  const goOn = async (device, options) => {
+    const seen = []
+    await git(device, 'fetch', '-q', 'origin'); await git(device, 'remote', 'remove', 'origin')
+    const result = await vibeLoop({ targetRoot: device, tag: 'pref11', maxUnits: 1, ...options }, { ...deps, publishCopy: async () => ({ pushed: true, refs: {} }),
+      fetchCopy: async () => ({ remote: 'origin', state: tip, record, tip, snapshots: 0 }), execute: complete(device, seen) })
+    return [seen.map((entry) => [entry.task, shown(entry)]), result.prefer, JSON.parse(await readFile(result.manifest, 'utf8')).prefer]
+  }
+  assert.deepEqual(await goOn(devices[0], {}), [[['T002', `${prefer} preference`]], prefer, prefer])
+  assert.deepEqual(await goOn(devices[1], { provider: 'claude' }), [[['T002', 'claude/sonnet@high explicit']], undefined, undefined])
 })

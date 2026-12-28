@@ -670,7 +670,11 @@ test('work run --status names the tasks of a lane that ran, also on another devi
   await commit(options.targetRoot, 'one lane')
   const prefer = 'codex/terra@low'
   const ran = async () => { const { outcome, prefer, routes } = await workRunStatus(options); return [outcome, prefer, routes.map(({ task, run }) => [task, run])] }
+  const ahead = async (own) => (await runWork({ ...options, ...own, dryRun: true }, deps)).routing.map(({ task }) => task)
+  assert.deepEqual(await ahead({ prefer }), ['T001', 'T002'])
   await runWork({ ...options, prefer, maxDispatches: 1 }, deps)
+  // The preview shows what is ahead: T001 is submitted.
+  assert.deepEqual(await ahead(), ['T002'])
   // The unit stands on its next task already.
   assert.deepEqual(Object.values((await readRuntime(runtime)).attempts).map(({ tasks, taskId }) => [tasks, taskId]), [[['T001', 'T002'], 'T002']])
   const stopped = ['dispatch-limit', prefer, [['T001', prefer]]]
