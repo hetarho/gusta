@@ -36,6 +36,25 @@ gusta-kind: releases
 - T713 사용하는 동작은 그대로입니다. 에이전트 도구가 설치된 컴퓨터에서도 GUSTA의 로비 테스트가 같은 결과를 냅니다.
 - T714 사용하는 동작은 그대로입니다. GUSTA의 테스트가 컴퓨터 주인의 설정과 언어를 읽지 않아 어디서 돌려도 같은 결과를 냅니다.
 - T718 사용하는 동작은 그대로입니다. 채팅의 Yammy 테스트가 새 배정 안내를 기준으로 검사합니다.
+- T655 `gusta web` and `gusta vps` answer one subcommand table, and `gusta hyper` is its alias
+- T656 Session instructions and answers to a session spell `gusta web`, and a test pins the word of each reader
+- T657 The CLI's answers to a person spell `gusta vps`, and no visible string says hyper
+- T658 The host guide is `docs/vps-setup.md`, the old path keeps a stub, and the docs spell `gusta vps`
+- T659 README and README.ko name the places to use GUSTA, and the host install block ends with `gusta vps`
+- T660 The site's start room shows the places agent and vps as tabs, with VS Code as a secondary line
+- T661 The web client's visible product name is GUSTA
+- T663 The seven environment variables take their new names, and each is set, stripped and looked for under both
+- T664 The device cookie is set under both names and accepted under either, and the two external cookies take their new names
+- T665 The `src/hyper-*` files and their tests take the prefixes `web-`, `host-` and `publish-`, with the five files and three reads that another version still needs
+- T666 Identifiers and comments in the renamed modules lose the word hyper, and a test keeps it out
+- T673 The entry skill called with no request names the open plans when no task remains
+- T674 The end of a planning conversation closes its settled comparisons and removes the closed ones past their keep time
+- T675 The reading of waiting comparisons moves to a core module that `gusta choices` and the web backend share
+- T676 Serving one branch as a showcase is a core command with a user check before any Git and an end of its own
+- T685 The web client's own identifiers and package name lose the word hyper, and its browser keys stay
+- T686 A test lists the core modules that import a module of the screen, the host or the publishing, and none joins
+- T687 The host's preview command serves a branch through the core module, and `list` and `stop` keep their own path
+- T695 The removal stops a served branch past its limit and removes only what its own mark and record name
 
 ## 0.30.1 | 261228
 - T696 사용자에게 보이는 동작은 그대로이고, 프로젝트 사용자 설정 전달 테스트가 실행 계정의 홈 폴더와 상관없이 같은 결과를 냅니다.
