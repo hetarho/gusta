@@ -37,8 +37,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 72 | 72 | - | 0 |
-| WEB | 84 | 84 | - | 0 |
+| ARCH | 73 | 73 | - | 0 |
+| WEB | 85 | 85 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -59,6 +59,10 @@ gusta-registered: true
 | T725 | The new-conversation press asks the server in a marked room also when an empty tab is shown | WEB ARCH | T724 | todo |
 | T726 | A sheet is pushed down from anywhere on it | WEB ARCH | - | todo |
 | T727 | A room's new-conversation button stands in the Chat view only | WEB ARCH | - | todo |
+| T728 | A preview closes when only report and STATE changes are left on its landed branch | WEB ARCH | - | todo |
+| T729 | A planning record settles a comparison it names by branch | ARCH | - | todo |
+| T730 | A comparison whose variants all landed is settled | ARCH WEB | T728 T729 | todo |
+| T731 | The end of a planning conversation and the status summary name the open comparisons | ARCH | T730 | todo |
 | T732 | A press on a past conversation opens its tab at once | WEB ARCH | - | todo |
 
 ## work
@@ -76,6 +80,7 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T732
+- gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
 - gusta-implement-task T726
 - gusta-implement-task T727

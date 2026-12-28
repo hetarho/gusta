@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r84 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r85 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -60,6 +60,8 @@ gusta-first: [1, 2, 5]
   - A preview stays open only while there is something to look at. It closes by itself when:
     - its sketch or comparison is settled →=ARCH-38: every preview of it closes
     - its branch has landed or no longer exists. Landed is read as for a workspace →=ARCH-33, whether or not the preview ever saw the branch ahead
+      - For a preview alone, a branch whose only difference from the land branch is in `spec/reports/` and `spec/STATE.md` holds nothing beyond it. ← a session commits its closing report after its work landed
+      - The branch and its report commit stay.
     - its server no longer runs, or never started
     - it shows the land branch, or a branch that held nothing beyond the land branch when it opened, and nobody has opened its address for 24 hours ← such a branch never lands, and its preview would stay open for good
     - the owner closes it
@@ -67,7 +69,7 @@ gusta-first: [1, 2, 5]
   - A closing is told in one line, which sketches and showcases closed and why, without a model call →~WEB-4. The line stands in the conversation whose session opened the preview.
     - A session names its conversation when it opens a preview. That name only places the line, as for a rights request →=WEB-18.
     - A preview that names no conversation, or one that is not the project's, is told in no conversation. ← a line about a preview that another conversation opened is noise where the owner has just started
-  - Closing removes the preview's own worktree and its record, whichever of these closed it. For a comparison it also removes the variants that were not chosen, with their worktrees and branches. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
+  - Closing removes the preview's own worktree and its record, whichever of these closed it. For a comparison it also removes the variants that were not chosen, with their worktrees and branches, each at the time ARCH-38 gives →=ARCH-38. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
   - At every start the server closes the previews these rules close. ← a choice or a landing can happen while the server is down
   - The number of open previews has no limit, and no preview is stopped to make room for another. ← the owner compares every variant side by side, and one that is gone cannot be compared
   - The owner connects a domain of their own in the web client by entering a DNS API token limited to that domain →=ARCH-21. The server then opens the previews under that domain. The web client never shows the token again.
@@ -948,6 +950,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r85 261228 WEB-6✎ A preview of a branch with a report commit after its landing stayed open → a difference in the reports and STATE alone counts as none for a preview.
 - r84 261228 WEB-40✎ A pressed past conversation is read without a tab and becomes one with a message → the press opens its tab at once. An external session's press opens none, as before.
 - r83 261228 WEB-27✎ WEB-43✎ A new conversation of a room with one press from each view, by a header button in the views without tabs → from the Chat view only.
 - r82 261228 WEB-27✎ WEB-33✎ A new conversation of a trusted device goes to the open empty conversation, also a marked one → an empty marked one is closed and an unmarked one takes its place, so the room's mark can end.
