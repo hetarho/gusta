@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r83 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r84 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -495,8 +495,10 @@ gusta-first: [1, 2, 5]
   - A row shows the title, the time of the last message and, when there is one, the state of the conversation →=WEB-39.
   - The button carries a mark while a closed conversation needs an answer or has an unread result.
   - Pressing a row shows the conversation from its newest message. Earlier messages load as the owner scrolls up, to the first one.
-  - Reading one starts no session, calls no model →~WEB-4 and opens no tab.
-  - The input box is there. A message continues that conversation →=ARCH-12: in its native session while the server still holds it, else from the saved history. It becomes a tab with the message.
+  - The press opens the tab of a closed conversation at that moment, without a message and before its messages are loaded. It is a tab as any other →=WEB-39 and stands last in the line. A conversation that is a tab already is only shown, in its place. ← a conversation on the screen without a tab reads as not opened
+  - Where the tab cannot be opened, the conversation is shown without one and can be read. That is without a connection, in a development build that sends nothing, after a refusal of the server, which is told, and in an external session, which opens no tab by a press →=WEB-32.
+  - Reading one starts no session and calls no model →~WEB-4.
+  - The input box is there. A message continues that conversation →=ARCH-12: in its native session while the server still holds it, else from the saved history. One without a tab becomes a tab with the message.
   - Conversations saved before this version are in the list →=WEB-25.
   - No deleting and no search here.
 - WEB-41 [o] No two conversations of a room work in the same folder.
@@ -907,7 +909,7 @@ gusta-first: [1, 2, 5]
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
 - new conversation: owner(plus after the tabs | header button of a room's Chat view without tabs) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session | in a room its workspace)
 - tabs: owner(changes the tab ⇒ others go on | closes it ⇒ among the past ones, work goes on) → server keeps the open tabs → every paired device
-- past conversations: owner(button at the end of the tab line) → sheet(newest first) → conversation(read, no session) → message ⇒ tab, continued from its native session or the saved history
+- past conversations: owner(button at the end of the tab line) → sheet(newest first) → conversation(its tab opens with the press, read, no session) → message ⇒ continued from its native session or the saved history
 - external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
 - external session: trusted device(scope | lobby's conversation | idle time → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(idle time since the last use | log-out | ended from a trusted device | host name disconnected | restart)
 - external reconnect: session ends by its idle time → external page(Reconnect) → trusted device(notification → confirmation number) → owner(approve ⇒ new session with the same scope | refuse ⇒ code again | no answer ⇒ asks again, 3 in a row ⇒ code again)
@@ -946,6 +948,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r84 261228 WEB-40✎ A pressed past conversation is read without a tab and becomes one with a message → the press opens its tab at once. An external session's press opens none, as before.
 - r83 261228 WEB-27✎ WEB-43✎ A new conversation of a room with one press from each view, by a header button in the views without tabs → from the Chat view only.
 - r82 261228 WEB-27✎ WEB-33✎ A new conversation of a trusted device goes to the open empty conversation, also a marked one → an empty marked one is closed and an unmarked one takes its place, so the room's mark can end.
 - r81 261228 WEB-37✎ A sheet that a press outside closes is pushed down by its mark → by its mark, its title or its content, where the content is at its scroll top. A mouse still pushes by the mark only.

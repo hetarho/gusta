@@ -38,7 +38,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 72 | 72 | - | 0 |
-| WEB | 83 | 83 | - | 0 |
+| WEB | 84 | 84 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -55,7 +55,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T727 | A room's new-conversation button stands in the Chat view only | WEB ARCH | - | todo |
+| T732 | A press on a past conversation opens its tab at once | WEB ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -109,4 +109,4 @@ gusta-registered: true
 - gusta-sketch chat-surfaces-freeze (whether the VS Code chat and the terminal chat are frozen: waits for the owner's answer)
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
 - gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)
-- gusta-implement-task T727
+- gusta-implement-task T732
