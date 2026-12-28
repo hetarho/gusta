@@ -105,26 +105,40 @@ export async function recordedChoice(targetRoot, kind, slug) {
 }
 async function choiceOf(ctx, { data, decided, recorded, by }) {
   if (!decided) return null
-  const at = Number(await git(ctx.root, ['show', '-s', '--format=%ct', recorded])) * 1000
-  return { selected: data.selected, discarded: data.discarded === true, at, ...(by ? { by } : {}) }
+  return { selected: data.selected, discarded: data.discarded === true, at: await recordedAt(ctx, recorded), ...(by ? { by } : {}) }
 }
+const recordedAt = async ({ root }, commit) => Number(await git(root, ['show', '-s', '--format=%ct', commit])) * 1000
 
 // What a step that removes by the choice of a showcase asks beside that choice (settleByRecord's judge). `unreadable`:
-// the refs that hold a choice of it which cannot be read. `published`: the record published under its name with the
-// `tips` of its branches when the catalog reads that one, null when it reads this machine's own. Another device may have
-// started a comparison of its own under the name. That one differs in `base` or `createdAt` (vibe ab resume), and its
-// choice says nothing here.
+// the refs that hold a choice of it which cannot be read. `published`: the record published under its name, with its
+// commit (`state`) and the `tips` of its branches, when the catalog reads that one, null when it reads this machine's own.
+// Another device may have started a comparison of its own under the name. That one differs in `base` or `createdAt`
+// (vibe ab resume), and its choice says nothing here.
 async function doubts(ctx, { data }) {
   return { unreadable: await unreadableRefs(ctx, data.id), published: data.shared ? await publishedRecord(ctx, data.id.slice('showcase:'.length)) : null }
 }
 // The copy of the last sync stands before the tracking ref, which can be an older one. Nothing but `tips` when no record reads.
 async function publishedRecord({ root, remote, cache }, slug) {
   for (const heads of [cache, 'refs/remotes/' + remote]) {
-    const [record, tips] = await Promise.all(['record', 'tips'].map(name =>
-      git(root, ['show', `${heads}/ab/${slug}/record:${name}.json`], [128]).then(JSON.parse).catch(() => ({}))))
-    if (record) return { ...record, tips: tips ?? {} }
+    const state = (await git(root, ['rev-parse', '--verify', '--quiet', `${heads}/ab/${slug}/record`], [1, 128]))?.trim()
+    if (!state) continue
+    const [record, tips] = await Promise.all(['record', 'tips'].map(name => git(root, ['show', `${state}:${name}.json`], [128]).then(JSON.parse).catch(() => null)))
+    return { ...record, tips: tips ?? {}, state }
   }
   return { tips: {} }
+}
+// The owner's choice of a set where no stored choice decides: {selected, at} of the last one stored, null when that one
+// chose nothing or is the planning record's. It was made before the set changed, or on an earlier set of the same name.
+async function formerChoice(ctx, { data: { id, shared } }) {
+  const own = decisionRef(id)
+  let last = null
+  for (const ref of shared ? [sharedCopy(ctx.cache, own), own] : [own]) {
+    const { at: commit, stored, unreadable } = await readStored(ctx, ref, id)
+    if (!commit || unreadable) continue
+    const at = await recordedAt(ctx, commit)
+    if (!last || at > last.at) last = { at, stored }
+  }
+  return last && !last.stored.by && last.stored.selected.length ? { selected: last.stored.selected, at: last.at } : null
 }
 
 // The remote takes `next` as the choice of an entry only over the one last seen there. → whether it did.
@@ -267,10 +281,11 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why,
 // → [{ slug, selected, dropped }] of the choices stored now: what the caller removes the rest of.
 // `judge` (vibe prune --comparisons) is asked about each showcase before anything is stored for it, and its false leaves
 // that one alone. It hears the `choice` that decides, as recordedChoice answers it, or the one this step would store
-// (`due`), whether it is `unsynced` (shared, while the remote did not answer), and the doubts above. The caller removes
-// here and on the remote by what the judge heard, so the choice of a shared comparison stands on the remote first: one
-// the remote does not take makes this fail, and this machine holds none in its place. Without a judge this machine's
-// list stands in for the shared one, and a choice the remote does not take is held here.
+// (`due`) with the `former` one of the owner that no longer decides, the `source` it names, whether it is `unsynced`
+// (shared, while the remote did not answer), and the doubts above. The caller removes here and on the remote by what the
+// judge heard, so the choice of a shared comparison stands on the remote first: one the remote does not take makes this
+// fail, and this machine holds none in its place. Without a judge this machine's list stands in for the shared one, and
+// a choice the remote does not take is held here.
 export async function settleByRecord({ targetRoot, slug, judge } = {}) {
   const ctx = await context(targetRoot)
   if (!ctx) return []
@@ -287,7 +302,8 @@ export async function settleByRecord({ targetRoot, slug, judge } = {}) {
       const due = data.settledBy === 'record' && !entry.decided
       if (judge) {
         const choice = due ? { selected: data.selected, discarded: !data.selected.length, at: Date.now(), by: 'record' } : await choiceOf(ctx, entry)
-        if (!await judge(name, { due, choice, unsynced: data.shared && !synced, ...await doubts(ctx, entry) })) continue
+        const former = due ? await formerChoice(ctx, entry) : null
+        if (!await judge(name, { due, choice, former, source: entry.source, unsynced: data.shared && !synced, ...await doubts(ctx, entry) })) continue
         // One an earlier step could not share is held here alone. It goes up as it is, with the time it was made.
         if (entry.recorded !== entry.tip) {
           if (!await publishChoice(ctx, entry, entry.recorded)) fail(stale(ctx))

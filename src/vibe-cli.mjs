@@ -164,7 +164,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 summary 한 줄: 종류별 개수·지운 실행 기록 수·확보한 공간·반영 전이라 보존한 수
   vibe prune --comparisons                      비교만 정리한다(gusta-sketch 대화가 끝날 때): 기획 기록이 정한 선택을 저장하고, 고르지 않은 변형과
                                                 선택을 기록한 지 14일이 지난 닫힌 비교를 원격까지 지운다. 쓰는 중이거나, 미커밋 변경이나 게시하지 않은 커밋이
-                                                있거나, 기록·선택을 읽지 못했거나, 원격의 비교·선택과 어긋나면 통째로 보존한다. 언제나 summary 한 줄을 낸다
+                                                있거나, 기록·선택을 읽지 못했거나, 원격의 비교·선택과 어긋나거나, 원격이 정리를 거절하면 통째로 보존하고
+                                                다음 실행에서 다시 한다. 선택은 기본 원격의 것을 따르므로 --remote를 받지 않는다. 언제나 summary 한 줄을 낸다
   vibe settings [--global] [--set <key>=<value> ...] [--unset <key> ...]   프로젝트 → 전역 → 기본값 순으로 적용. --unset으로 상속 복원
   vibe usage start --tag <tag> (--session <id> | --marker <literal-32-hex>) [--project-dir <dir>]
   vibe usage report (--tag <tag> | --session <id>) [--project-dir <dir>]
@@ -194,9 +195,10 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 --effort를 도구·모델이 받지 않으면 세션 없이 거절한다. 결과는 세션마다 받은 provider·model·effort를 싣고, 둘 다 없으면 ownSetting:true(도구 자체 설정)
                                                 follow-up은 공통·처음 접근·지난 요약·새 hub 메모를 붙여 같은 브랜치에서 이어 고친다. scaffold 줄·파일을 고치면 ok:false·scaffoldTouched, mock 줄·경로를 옮겨 쓰면 scaffoldResidue.
                                                 tokens의 --all --share a:c:src/util.ts는 첫 실행 때 a가 만든 새 파일을 c에만 복사. 독립 변형은 기다리지 않는다.
-                                                --all: <dir>/<v>.md가 있는 변형을 준비되는 대로 병렬로, 결과 JSON 하나(한 변형 실패가 나머지를 막지 않음, 파일 없는 변형은 skipped)
+                                                --all: <dir>/<v>.md가 있는 변형을 준비되는 대로 병렬로, 결과 JSON 하나(한 변형 실패가 나머지를 막지 않음, 파일이나 작업 공간이 없는 변형은 skipped)
   vibe ab serve <slug> --command '<dev server using $PORT>' [--variant <v>] [--restart] [--ready-timeout-ms 120000]
-                                                화면(path)이 HTTP로 응답하면 준비. 살아 있는 서버는 두고(--restart면 새로) 비교 페이지(hub) URL 하나
+                                                화면(path)이 HTTP로 응답하면 준비. 살아 있는 서버는 두고(--restart면 새로) 비교 페이지(hub) URL 하나.
+                                                serve·exec·bench는 --variant가 없으면 작업 공간이 있는 변형 모두에서 돈다
   vibe ab exec <slug> --command '<measure or check>' [--repeat 1] [--variant <v>]
                                                 변형을 번갈아 실행해 중앙값·종료 코드·마지막 줄. 최근 결과는 hub에도(변형마다 명령이 다르면 명령도)
   vibe ab bench <slug> --prompt-file <task> [--repeat 3] [--variant <v>] [--command '<acceptance check>'] [--provider auto|claude|codex] [--model <id>] [--timeout-ms 3600000]

@@ -22,6 +22,7 @@ import { isStale, STALE_MINUTES } from './coord-doc.mjs'
 import { pruneReservations } from './vibe-plan.mjs'
 import { openIntegration, gateExpired, gateQuiet } from './integration-gate.mjs'
 import { dropLoopCopy, recordedTags, recordedBranch } from './loop-remote.mjs'
+import { runRemote } from './session-publish.mjs'
 import { maintainClone, pruneRecords } from './prune-records.mjs'
 
 // prune-branches (spec/SETTINGS.md): once work ends, the CLI deletes what it created and nothing
@@ -400,11 +401,12 @@ async function pruneCreated(context, held, { activity, gate, now = Date.now }, m
 
 // Closes the variants named by `trees` ([{ tree, name }]; `base` names the scaffold) of a comparison whose `choice` left
 // them out, and adds what went to `result`. Only those: this checkout and a path the caller did not examine stay.
-async function closeVariants({ root }, slug, { trees, choice }, { now, measure }, result) {
+// `remoteFirst` (--comparisons): see abClose.
+async function closeVariants({ root }, slug, { trees, choice, remoteFirst }, { now, measure }, result) {
   const keepBranches = droppedByRecord(choice) && now() - choice.at < CLOSED_COMPARISON_KEEP_MS
   const sizes = new Map()
   for (const { tree, name } of trees) if (tree.path) sizes.set(name, await measure(tree.path).catch(() => 0))
-  const gone = await (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, only: trees.map(({ name }) => name), keepBranches })
+  const gone = await (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, only: trees.map(({ name }) => name), keepBranches, remoteFirst })
   for (const { tree, name } of trees) {
     if (!gone.includes(name) || (tree.path && await exists(tree.path))) continue
     result.pruned.push(...(tree.path ? [tree.path] : []), ...(keepBranches ? [] : [tree.branch]))
@@ -529,9 +531,11 @@ async function comparisonInUse(context, slug) {
   for (const [name, { path: where, branch }] of made(record)) {
     const label = treeLabel(name)
     // The record names only the worktree the comparison made. Once that one went, a person can have the branch in another.
+    // Git removes no worktree that somebody locked.
     for (const tree of worktrees) {
-      if (tree.branch !== branch || (where && await realPath(tree.path) === await realPath(where))) continue
-      return { record, reason: `${label}의 브랜치를 다른 작업 공간이 쓰고 있습니다: ${tree.path}` }
+      if (tree.branch !== branch) continue
+      if (!where || await realPath(tree.path) !== await realPath(where)) return { record, reason: `${label}의 브랜치를 다른 작업 공간이 쓰고 있습니다: ${tree.path}` }
+      if (tree.locked) return { record, reason: `${label}의 작업 공간이 잠겨 있습니다(git worktree lock).` }
     }
     if (!where) continue
     if (path.resolve(where) === path.resolve(context.root)) return { record, reason: `${label}의 작업 공간에서 실행 중입니다.` }
@@ -546,30 +550,55 @@ const treeLabel = (name) => name === 'base' ? 'scaffold' : `변형 ${name}`
 // Why the choice the catalog reads for a comparison does not decide over it ('' for no reason). `record` is this device's
 // own, null without one. A comparison that was published is decided by what is published: the project can stop sharing,
 // and another device can have published one it started apart under the same name, which the catalog then reads.
-function choiceInDoubt({ unreadable, unsynced, published }, record) {
+function choiceInDoubt({ unreadable, unsynced, published, due, choice, former }, record) {
   if (unreadable.length) return `선택이 있지만 읽지 못했습니다: ${unreadable.join(', ')}`
   if (unsynced) return '원격의 선택을 읽지 못했습니다.'
-  if (!published) return record?.published?.state ? '원격에 게시한 비교인데 지금은 선택을 공유하지 않아 원격의 선택을 확인하지 못했습니다.' : ''
-  return record && (published.base !== record.base || published.createdAt !== record.createdAt) ? '원격의 같은 이름 비교는 이 기기의 것과 따로 시작한 다른 비교입니다.' : ''
+  if (!published && record?.published?.state) return '원격에 게시한 비교인데 지금은 선택을 공유하지 않아 원격의 선택을 확인하지 못했습니다.'
+  if (published && record && (published.base !== record.base || published.createdAt !== record.createdAt)) return '원격의 같은 이름 비교는 이 기기의 것과 따로 시작한 다른 비교입니다.'
+  if (!due) return ''
+  // No stored choice can say this, so it would decide nothing and be stored again at every end.
+  if (choice.selected.length > 1) return `기획 기록이 변형을 여럿 남겼습니다: ${choice.selected.join(', ')}. 하나만 남기세요.`
+  // The owner chose one, and the comparison changed since. The planning record settles only what no choice was recorded
+  // for (ARCH-38), so it does not let that variant go. A choice from before this comparison was made was of another one.
+  const lost = former?.selected.find((name) => !choice.selected.includes(name)), began = Date.parse((record ?? published)?.createdAt ?? '')
+  return lost && !(former.at + 1000 <= began) ? `소유자가 변형 ${lost}를 고른 뒤 비교가 바뀌었고, 기획 기록은 ${lost}를 남기지 않습니다. 소유자에게 다시 물어 기획 기록이나 선택을 고치세요.` : ''
 }
 
-// Why a comparison stays whole although its choice (`selected`) lets the branches of `going` go ('' for no reason): this
-// device and what is published tell different things of its branches, and the removal would lose what only one of them
-// has. null for `published`: it never went up, and its choice was made on what this device has.
-async function branchesApart(context, record, published, { selected, going }) {
+// Why a comparison stays whole although its choice (`selected`) lets `trees` go ('' for no reason): the variant it chose
+// is closed, or this device and the remote tell different things of its branches, and the removal would lose what only one
+// of them has. `published` is null for one that never went up: its choice was made on what this device has. The branches
+// left are published with the closing. A commit that went up only then would leave the choice behind (formerChoice), so
+// every one of them stands as published before anything goes. `branchesStay`: only worktrees go.
+async function branchesApart(context, record, published, { selected, trees, branchesStay, forget }) {
+  const { slug } = record, { made, publishedAt } = await import('./vibe-ab.mjs')
+  const shut = selected.find((name) => record.variants[name]?.tip)
+  if (shut && published?.tips[record.variants[shut].branch]) return `원격에서 고른 ${treeLabel(shut)}의 브랜치를 이 기기는 이미 닫았습니다.`
+  if (shut && trees.length) return `고른 ${treeLabel(shut)}의 브랜치는 이미 닫혔습니다. 남은 변형에서 다시 고르세요.`
   if (!published) return ''
-  const [{ made }, { publishedTips }] = await Promise.all([import('./vibe-ab.mjs'), import('./vibe-ab-remote.mjs')])
-  const known = await publishedTips(context, record)
+  const going = branchesStay ? [] : trees.map(({ name }) => name), open = []
   for (const [name, { branch, tip }] of made(record)) {
-    const there = published.variants?.[name], label = treeLabel(name)
-    // Closed here by an end or a choice the remote never took, while the choice that decides keeps it there.
-    if (tip && there && !there.tip && selected.includes(name)) return `원격에서 고른 ${label}의 브랜치를 이 기기는 이미 닫았습니다.`
-    const here = tip ? null : await commitOf(context.root, `refs/heads/${branch}`)
-    if (!here) continue
-    if (there?.tip && there.tip !== here) return `${label}의 커밋이 원격에서 닫힌 커밋과 다릅니다.`
-    if (!there?.tip && going.includes(name) && ![known[branch], published.tips[branch]].includes(here)) return `${label}에 게시하지 않은 커밋이 있습니다. vibe ab publish ${record.slug}로 올리세요.`
+    if (tip) continue
+    const here = await commitOf(context.root, `refs/heads/${branch}`), closed = published.variants?.[name]?.tip
+    if (here && closed && closed !== here) return `${treeLabel(name)}의 커밋이 원격에서 닫힌 커밋과 다릅니다.`
+    open.push({ name, branch, here, at: publishedAt(published, name, branch), goes: going.includes(name) })
   }
-  return ''
+  if (!going.length && !forget) return ''
+  const apart = `이 기기의 비교가 원격의 것과 다릅니다. vibe ab resume ${slug}로 맞춘 뒤 다시 실행하세요.`
+  // It went to another remote last. The choice was read from this one.
+  if (record.published?.remote !== context.remote) return apart
+  // Where the remote closed all that goes already, the removal publishes nothing. Another device's record can then stand.
+  const publishes = open.some(({ branch, goes }) => goes && published.tips[branch])
+  if ((publishes || (forget && Object.keys(published.tips).length)) && record.published.state !== published.state) return apart
+  if (!going.length) return ''
+  for (const { name, here, at, goes } of open) {
+    if (here === at || (goes ? !here : !publishes)) continue
+    return here ? `${treeLabel(name)}에 게시하지 않은 커밋이 있습니다. vibe ab publish ${slug}로 올리세요.` : apart
+  }
+  // What was published is not what the remote has by now where somebody pushed to a branch.
+  const listed = await runRemote(context, ['ls-remote', '--heads', context.remote, `refs/heads/ab/${slug}/*`]).catch(() => null)
+  if (listed === null) return '원격의 비교를 읽지 못했습니다.'
+  const heads = new Map(listed.split('\n').filter(Boolean).map((line) => line.split('\t').reverse()))
+  return open.some(({ branch, at }) => ![undefined, at].includes(heads.get(`refs/heads/${branch}`))) ? apart : ''
 }
 
 // vibe prune --comparisons, for the end of a planning conversation (ARCH-33): what the removal does to comparisons, and
@@ -577,7 +606,8 @@ async function branchesApart(context, record, published, { selected, going }) {
 // than the comparisons, their choices and what uses their paths. It takes a comparison whole or not at all: one that is
 // in use, whose choice is in doubt or whose branches stand apart from what is published gets no choice stored and keeps
 // its variants, servers, branches and record. It judges by one sync for all of them, and judges one that has something
-// to lose again right before that goes, by a sync of its own and while it holds the comparison (abHold).
+// to lose again right before that goes, by a sync of its own and while it holds the comparison (abHold). What goes leaves
+// the remote first: while that refuses, it stays here, is reported, and is what the next end finds and asks for again.
 async function sweepComparisons(context, { now = Date.now, measure = folderBytes }) {
   const skipped = 'prune-branches: false'
   if (!(await readSetting({ root: context.root }, 'prune-branches'))) return { schemaVersion: 1, ok: true, skipped, summary: `정리: 비교를 그대로 두었습니다 · SETTINGS ${skipped}` }
@@ -604,8 +634,8 @@ async function sweepComparisons(context, { now = Date.now, measure = folderBytes
     const trees = standing.filter(({ name, tree }) => (name === 'base' ? past && choice.discarded : !choice.selected.includes(name)) && (tree.path || !branchesStay))
     const forget = past && Boolean(record) && trees.length === standing.length
     if (!heard.due && !trees.length && !forget) return {}
-    const why = record ? await branchesApart(context, record, heard.published, { selected: choice.selected, going: branchesStay ? [] : trees.map(({ name }) => name) }) : ''
-    return why ? { why } : { goes: { choice, trees, forget } }
+    const why = record ? await branchesApart(context, record, heard.published, { selected: choice.selected, trees, branchesStay, forget }) : ''
+    return why ? { why } : { goes: { choice, trees, forget, remoteFirst: { source: heard.source, published: heard.published } } }
   }
   const result = { pruned: [], removed: { variant: 0 }, freedBytes: 0 }
   // Stores the choice that is due, closes the variants and forgets the comparison, or answers why all of it stays.
@@ -622,9 +652,9 @@ async function sweepComparisons(context, { now = Date.now, measure = folderBytes
       last ??= await judge(slug)
       if (!last.goes) return last.why
       if (!stored) return '원격이 선택을 받지 않았습니다. 그사이 다른 기기에서 골랐을 수 있습니다.'
-      const { choice, trees, forget } = last.goes
-      if (trees.length) await closeVariants(context, slug, { trees, choice }, { now, measure: async (where) => sizes.get(where) ?? measure(where) }, result)
-      if (forget && await abForget({ targetRoot, slug })) result.pruned.push(`ab/${slug}/record`)
+      const { trees, forget, ...by } = last.goes
+      if (trees.length) await closeVariants(context, slug, { trees, ...by }, { now, measure: async (where) => sizes.get(where) ?? measure(where) }, result)
+      if (forget && await abForget({ targetRoot, slug, remoteFirst: true })) result.pruned.push(`ab/${slug}/record`)
     }
     return here.has(slug) ? abHold({ targetRoot, slug }, close) : close()
   }
@@ -669,7 +699,9 @@ async function recordFacts(context) {
 // maintenance follows a removal that took something. options.git and options.now replace Git and the clock of those two.
 // --comparisons is the removal of comparisons alone (sweepComparisons).
 export async function vibePrune(options = {}) {
-  if (options.comparisons && (options.tag || options.work)) throw new SkillPackageError('--comparisons는 비교만 정리하므로 --tag·--work와 함께 쓰지 않습니다.')
+  // Choices are read from and stored on the default remote alone, so a comparison goes by no other one.
+  const beside = options.comparisons ? ['tag', 'work', 'remote'].filter((name) => options[name]) : []
+  if (beside.length) throw new SkillPackageError(`--comparisons는 ${beside.map((name) => `--${name}`).join('·')}와 함께 쓰지 않습니다. 비교만 정리하고, 선택은 기본 원격의 것을 따릅니다.`)
   const context = await vibeSession(options)
   if (options.comparisons) return sweepComparisons(context, options)
   const records = () => recordFacts(context).then((facts) => pruneRecords({ runtime: context.runtime, now: options.now, ...facts })).catch(() => ({ removed: 0, freedBytes: 0, keptUnlanded: 0 }))
