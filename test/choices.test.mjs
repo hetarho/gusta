@@ -543,7 +543,7 @@ test('a comparison of this machine whose variants all landed is settled by that,
     ['chosen-before', async slug => {
       await act(root, 'select', await read(slug), ['b'])
       await both(slug); await publish(slug)
-    }, []],
+    }, null],
   ]
   for (const [slug, prepare, expected] of cases) {
     await abStart({ targetRoot: root, slug, variants: 2 })
@@ -555,6 +555,9 @@ test('a comparison of this machine whose variants all landed is settled by that,
     assert.deepEqual(group.settledBy ? group.selected : null, expected, slug)
     if (expected) assert.deepEqual([group.settledBy, group.archived, group.discarded], ['landed', true, expected.length ? undefined : true], slug)
   }
+  // The one the owner chose from before is open in the plain list, and stays so once the others are settled below.
+  const asked = async () => (await choices({ targetRoot: root })).groups.find(g => g.id === 'showcase:chosen-before')
+  assert.deepEqual([(await asked()).selected, (await asked()).archived], [[], undefined])
   // Another machine has the published record of it and no record of its own.
   assert.deepEqual([(await read('merged', other)).settledBy, (await read('merged', other)).archived], [undefined, undefined])
   // Without a land branch that reads, everything waits.
@@ -575,6 +578,10 @@ test('a comparison of this machine whose variants all landed is settled by that,
   const { stdout } = await execute(process.execPath, [cli, 'choices', 'list', '--archived', '--target', root])
   assert.match(stdout, /showcase:merged .* Ended: its variants landed/)
   assert.match(stdout, /showcase:marked .* Ended: its variants landed[^]*?\[x\] [^\n]*·  b\n/)
+
+  // Asked again, the owner chooses right from the list.
+  await act(root, 'select', await asked(), ['b'])
+  assert.deepEqual([await stored('chosen-before'), (await asked()).selected], [[['b'], false, undefined], ['b']])
 
   // What the land branch becomes later does not open it again. Work of a variant that has not landed does.
   await writeFile(path.join(root, 'squashed-a.txt'), 'rewritten\n')

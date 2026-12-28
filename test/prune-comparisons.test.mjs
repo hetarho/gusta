@@ -311,6 +311,29 @@ test('a comparison another device started apart under the same name decides noth
   assert.ok(existsSync(file('chosen')))
 })
 
+test('the plain removal takes nothing of a comparison this device started apart from one that ended elsewhere', async (t) => {
+  const setup = await project(t), { root, other, remote } = setup, slugs = ['landed', 'picked']
+  await git(other, 'pull', '-q')
+  for (const slug of slugs) assert.ok((await abStart({ targetRoot: other, slug, basePort: 5301 })).published.pushed)
+  // The other device's variants landed and prune there stored that. Of its second one the owner chose a variant.
+  const { variants } = JSON.parse(await readFile(path.join(runtimeRoot(await inspectWorkspace({ targetRoot: other })), 'ab/landed.json'), 'utf8'))
+  await edit(variants.a.path, 'theirs')
+  await git(other, 'merge', '-q', '--no-ff', '-m', 'land', 'ab/landed/a'); await git(other, 'push', '-q', 'origin', 'main')
+  assert.ok((await abPublish({ targetRoot: other, slug: 'landed' })).ok)
+  await setup.act('picked', 'select', ['a'], other)
+  await vibePrune({ targetRoot: other, measure: async () => 4096 })
+  assert.deepEqual([(await selection(remote, 'landed')).by, (await selection(remote, 'picked')).selected], ['landed', ['a']])
+  // This device did not hear of either when it started its own, and has work of its own in them.
+  await setup.offline(async () => { for (const slug of slugs) assert.equal((await abStart({ targetRoot: root, slug, basePort: 5311 })).published.pushed, false) })
+  for (const slug of slugs) for (const name of ['a', 'b']) await edit((await setup.record(slug)).variants[name].path, `${slug}-${name}`)
+  const state = async () => [await standing(setup, 'landed'), await standing(setup, 'picked')], before = await state()
+  assert.deepEqual(before.map(({ here, trees }) => [Object.keys(here).length, trees.length]), [[2, 2], [2, 2]])
+  for (const options of [{}, past]) {
+    await vibePrune({ targetRoot: root, measure: async () => 4096, ...options })
+    assert.deepEqual(await state(), before)
+  }
+})
+
 test('a branch of a dropped comparison that a person has in a worktree again keeps the comparison whole, past its time too', async (t) => {
   const setup = await project(t), { root, home } = setup, look = path.join(home, 'look')
   await setup.start('cart')

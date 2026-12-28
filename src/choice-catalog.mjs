@@ -376,14 +376,15 @@ async function showcases(ctx, published) {
     const marked = options.some(o => o.id === chosen)
     const settled = settledShowcase(docs.get(slug), record, options) ?? await settledByBranch(root, planned, slug, record, options)
     // Another device can have started a comparison of its own under this name: what stands here says nothing of that one.
-    const mine = own?.slug === slug && own.variants && own.base === record.base && own.createdAt === record.createdAt
+    const held = own?.slug === slug && Boolean(own.variants)
+    const mine = held && own.base === record.base && own.createdAt === record.createdAt
     const here = mine ? await standingTips(root, own) : null
     // What went up last: with the record listed here, or with the one this machine published before the project stopped sharing.
     const last = tip ?? own?.published?.state
     const landed = !settled && mine && await endedByLanding(ctx, own, here, { ...record, tips: last ? parse((await batchShow(root, [last + ':tips.json']))[0]) : {} })
     groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published: listed, hub: hubs.get(slug),
       chosen: marked ? [chosen] : [], ...(marked && feedback.chosen.at ? { chosenAt: feedback.chosen.at } : {}), source: named ?? digest([beforeClose(record), feedback?.chosen, tips]),
-      createdAt: record.createdAt, ...(here ? { tips: here } : {}),
+      createdAt: record.createdAt, ...(here ? { tips: here } : {}), ...(held && !mine ? { apart: true } : {}),
       ...(settled ? { settledBy: 'record', selected: settled } : landed ? { settledBy: 'landed', selected: marked ? [chosen] : [] } : {}) })
   }
   return groups

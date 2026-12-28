@@ -90,7 +90,11 @@ async function decorate(ctx, group) {
   // Where no choice is stored the planning record settles it (group.settledBy): what it kept is the choice, and a
   // record that moved on keeping nothing dropped them all. A showcase whose variants all landed is settled too, with the
   // one marked in its hub or none. Such a set is past, so it lists under archived only.
-  const settled = !matches && Boolean(group.settledBy)
+  // `due` is such a choice, which no step stored yet. A landing that would let go of what the owner chose before (`lost`)
+  // settles nothing: the set stays open, so the owner can choose again (ARCH-38).
+  const due = !matches && group.settledBy ? { selected: group.selected, by: group.settledBy } : null
+  const lost = due ? lostChoice(await formerChoice(ctx, id, share), due.selected, createdAt) : undefined
+  const settled = Boolean(due) && !(lost && due.by === 'landed')
   const selected = matches ? stored.selected : settled ? group.selected : chosen ?? []
   const revision = digest([id, source, tip, share, ...(held ? [held] : [])])
   // chosenAt: when the hub noted the selection, only while that selection is the hub's and not a stored one.
@@ -106,19 +110,20 @@ async function decorate(ctx, group) {
       data.prepared = review.branch
     }
   }
-  return { data, source, ref, local, tip, recorded: held || tip, decided: matches, by: matches ? stored.by : undefined, assets: group.assets, tips, createdAt }
+  return { data, source, ref, local, tip, recorded: held || tip, decided: matches, by: matches ? stored.by : undefined, due, lost, assets: group.assets, tips }
 }
 
 // The choice stored for a comparison as its gallery reads it now: {selected, discarded, at, by}, `at` being when it was
 // recorded, in ms, and `by` what settled it when no step of the coordinator did (settleByRecord): 'record', the planning
 // record, or 'landed', the landing of every variant.
 // null when the catalog has no such comparison or nothing is stored at the ref it uses, and when the
-// record names another source or an option the comparison lacks: such a record decides nothing.
+// record names another source or an option the comparison lacks: such a record decides nothing. Null too where this machine
+// holds a comparison it started apart under the same name: the choice is of the other one, and callers remove by it here.
 export async function recordedChoice(targetRoot, kind, slug) {
   const ctx = await context(targetRoot)
   if (!ctx) return null
   const group = (await choiceSources(ctx, [kind])).find(source => source.id === kind + ':' + slug)
-  return group ? choiceOf(ctx, await decorate(ctx, group)) : null
+  return group && !group.apart ? choiceOf(ctx, await decorate(ctx, group)) : null
 }
 async function choiceOf(ctx, { data, decided, recorded, by }) {
   if (!decided) return null
@@ -164,7 +169,7 @@ async function sourceOf(record, feedbackFile) {
 }
 // The owner's choice of a set where no stored choice decides: {selected, at} of the last one stored, null when that one
 // chose nothing or was settled without the owner (`by`). It was made before the set changed, or on an earlier set of the same name.
-async function formerChoice(ctx, { data: { id, shared } }) {
+async function formerChoice(ctx, id, shared) {
   const own = decisionRef(id)
   let last = null
   for (const ref of shared ? [sharedCopy(ctx.cache, own), own] : [own]) {
@@ -370,18 +375,17 @@ export async function settleByRecord({ targetRoot, slug, judge } = {}) {
     for (const entry of judge ? [...entries, ...await unlisted(ctx, entries)] : entries) {
       const { data } = entry, name = data.id.slice('showcase:'.length)
       if (data.kind !== 'showcase' || (slug && name !== slug)) continue
-      const due = Boolean(data.settledBy) && !entry.decided
-      const lost = due ? lostChoice(await formerChoice(ctx, entry), data.selected, entry.createdAt) : undefined
+      const { due, lost } = entry
       if (judge) {
-        const choice = due ? { selected: data.selected, discarded: !data.selected.length, at: Date.now(), by: data.settledBy } : await choiceOf(ctx, entry)
-        const remove = await judge(name, { due, choice, lost, source: entry.source, unsynced: data.shared && !synced, ...await doubts(ctx, entry) })
+        const choice = due ? { selected: due.selected, discarded: !due.selected.length, at: Date.now(), by: due.by } : await choiceOf(ctx, entry)
+        const remove = await judge(name, { due: Boolean(due), choice, lost, source: entry.source, unsynced: data.shared && !synced, ...await doubts(ctx, entry) })
         if (remove) await remove((beside = []) => take(ctx, entry, due, beside))
         continue
       }
       // Records that keep two variants decide nothing a choice can say: stored, it would be refused when read.
-      if (!due || !valid(data.options, data.selected, data.kind)) continue
+      if (!due || !valid(data.options, due.selected, data.kind)) continue
       // A judge leaves such a landing whole too (choiceInDoubt), so the outcome does not depend on which command runs first.
-      if (data.settledBy === 'landed' && (slug || lost)) continue
+      if (due.by === 'landed' && (slug || lost)) continue
       await save(ctx, entry, data.selected, true, !data.selected.length, { hold: true, by: data.settledBy })
       settled.push({ slug: name, selected: data.selected, dropped: !data.selected.length })
     }
