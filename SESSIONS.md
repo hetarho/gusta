@@ -678,6 +678,7 @@ gusta-kind: sessions
 - 261228 decided T681: 작업 뒤 실행만 테스트 이름 없이 실패할 때 이전 실패와 같다고 볼지: 아니다, 작업이 더한 실패로 본다(양쪽 모두 이름이 없을 때만 명령 단위로 비교). ARCH-41의 문장이 넓게 읽혀 r62로 좁혔다. 대안은 문서를 두고 코드만 고치기인데 문서와 코드가 어긋나 택하지 않았다.
 - 261228 suggest T651: vibe integration merge가 task-check로 보류될 때 안내 문장(nextAction)이 없다: src/integration-run.mjs MERGE_NEXT.held에 한 줄 추가(T651 touches 밖)
 - 261228 suggest T682: 검사를 깨뜨린 태스크의 수리 단위가 완료 조건 없이 blocked로 끝나 다른 태스크 뒤로 다시 기획되면 병합을 막는 표시가 남지 않는다. 이 경로도 막는 태스크를 추천한다.
+- 261228 decided ARCH-42 T662: 설정 키 9개의 새 이름과 쓰기 규칙 → `web-bind`·`web-port`·`web-hostnames`, `host-dev-port`·`host-tools-update`, `publish-preview-port`·`publish-preview-base`·`publish-external-hostname`·`publish-external-port`(전체 표는 ARCH-42). 이름 안의 `host`는 늘 켜진 호스트만 뜻하고 호스트 이름은 `hostname`으로 쓴다. 쓰기는 새 키에 하고 이미 있는 옛 줄은 같은 값으로 맞추며 지우지 않는다 (alt: `-hosts`·`-host` 접미어 유지 | 9개 모두 `web-` | 새 키만 쓰기 — 옛 버전으로 돌아가면 옛 줄의 낡은 값을 읽는다)
 
 ## unlanded
 | id | tag | branch | commit | at |
