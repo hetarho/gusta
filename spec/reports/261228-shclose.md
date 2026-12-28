@@ -12,6 +12,7 @@ gusta-kind: report
 - task T730: completed · claude[claude2]/opus@high (013f0f3894ec)
 - task T734: completed · claude[claude2]/opus@high (2f7a263abd09)
 - task check T734 (unit 6): failed before the task too, at 3cbd0504e3ba: `node --test --test-name-pattern='/^a comparison (whose|goes|another)/' test/prune-comparisons.test.mjs & a=$!; node --test --test-name-pattern='/^a comparison (?!whose|goes|another)/' test/prune-comparisons.test.mjs & b=$!; node --test --test-skip-pattern='/^a comparison/' test/prune-comparisons.test.mjs & c=$!; node --test --test-concurrency=4 --test-skip-pattern='/^(Yammy choices survive provider|a reviewed run opens one private gallery)/' test/choices.test.mjs test/exhibits.test.mjs test/prune.test.mjs test/publish-previews.test.mjs test/vibe-ab-remote.test.mjs test/vibe-ab.test.mjs test/vibe-sketch-save.test.mjs test/web-exhibits.test.mjs test/web-progress.test.mjs & d=$!; r=0; for p in $a $b $c $d; do wait $p || r=1; done; exit $r` (변형과 탐색 세션의 도구는 CLI가 SETTINGS agents 안에서 배정하고 변형끼리 같다 (한도에 걸린 도구는 건너뜀)); repair task T740 created
+- task T731: completed · claude[claude2]/sonnet@high (7253816d443b)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -637,6 +638,7 @@ gusta-kind: report
 - review T733 (unit 4): approved by codex
 - review T730 (unit 5): changes_requested by codex, 3 findings → T734
 - review T734 (unit 6): approved by codex
+- review T731 (unit 7): approved by codex, 1 findings
 
 ## next
 - continue remaining work
