@@ -805,8 +805,10 @@ gusta-kind: sessions
 | T700 | work | gusta-session-start-strength-07913df8 | 12e731c62aac | 2026-12-28T10:46Z |
 | T713 | work | gusta-session-start-strength-07913df8 | 6797b695f0ba | 2026-12-28T10:46Z |
 | T714 | work | gusta-session-start-strength-07913df8 | fff71691b1a0 | 2026-12-28T10:51Z |
+| T701 | work | gusta-session-start-strength-07913df8 | 238ae3537f85 | 2026-12-28T11:44Z |
 
 ## log
+- 261228 T701 integrated
 - 261228 strength in progress: T701 (branch gusta-session-start-strength-07913df8)
 - 261228 T714 integrated
 - 261228 strength in progress: T701 T714 (branch gusta-session-start-strength-07913df8)
@@ -826,4 +828,3 @@ gusta-kind: sessions
 - 261228 T691 done
 - 261228 T719 done
 - 261228 T690 done
-- 261228 sketch settings-tabs done: HYPER-61@80, T719
