@@ -1743,7 +1743,63 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "bb784d42-367b-480d-bd48-0393079ffd45",
+    "owner": "cifix",
+    "ownerId": "6cafe50e891b34021bd6968b",
+    "via": "merge",
+    "land": "develop",
+    "base": "cca63f651c881242955f04d1e3172336379c9657",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "b4e8146b68080a8df7a137ae9908f760776e5500"
+    },
+    "at": "2026-12-28T05:15:30.480Z",
+    "deadline": "2026-12-28T06:15:21.352Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3360081
+    },
+    "phase": "preparing",
+    "signal": "2026-12-28T05:15:30.480Z",
+    "cohort": [
+      {
+        "id": "6cafe50e891b34021bd6968b",
+        "tag": "cifix",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-cifix-d5838f65",
+        "head": "b4e8146b68080a8df7a137ae9908f760776e5500",
+        "agentChecks": [
+          {
+            "id": "T696-ci-landed",
+            "scenario": "The CI run of the landed commit passes the test of what the project user's function is handed",
+            "steps": [
+              "After the land push, run vibe ci wait --commit <landed>",
+              "Read the result of test/hyper-users.test.mjs in that run"
+            ],
+            "expected": "\"what the project user's function is handed stays out of the argument list\" passes on the CI runner",
+            "observed": "",
+            "evidence": [],
+            "status": "not-run",
+            "reason": "CI runs only after landing, so this unit cannot observe it. Locally, an imitation with the child's home at /home/runner failed as CI did without the fix and passed with it.",
+            "replaces": [],
+            "stage": "post-land",
+            "required": true,
+            "owner": "host",
+            "candidate": null,
+            "duplicationReason": ""
+          }
+        ],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "e1691b6c-75b5-418c-8430-e12c0b08a09c",
