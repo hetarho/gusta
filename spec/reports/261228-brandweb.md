@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261228-brandweb
-> mode:autopilot | host:srv2304254 | from:2026-12-28T01:06:18.916Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-28T01:06:18.916Z | to:2026-12-28T01:38:04.466Z | push:develop
 
 ## done
 - planning T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T677 T678 T679 T680: completed · claude[claude2]/fable@max (65b96c40e714)
@@ -542,6 +542,10 @@ gusta-kind: report
 - 261228 parked T680: vps 장소의 그림을 다시 찍어야 한다: 지금 그림 첫 화면에 "GUSTA Hyper"가 보인다. loop 단위 세션은 브라우저를 띄우지 못하므로 T660·T661 뒤에 브라우저를 띄울 수 있는 세션(/gusta 대화)이 필요하다. 그때까지 SITE-13은 그림에서만 어긋난다
 
 ## checks
+- time: 32m — planning 31m/1 (model 31m, task checks 0m), gate 0m, CI 0m, host 0m; slowest T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T677 T678 T679 T680 31m; input 15.6M tokens, cache read 98%
+- task checks: 4 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: max-units
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at d8cca100f35e263d184ad759b4b26dc811b3dbf8
