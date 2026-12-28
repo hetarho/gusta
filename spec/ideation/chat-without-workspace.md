@@ -31,9 +31,8 @@ Core value: the number of folders follows the coding work in progress, not the n
 - -
 
 ## domains
-- [?] WEB-41: workspaces belong to coding work, not to conversations
-- [?] ARCH-33: when a folder whose work has not landed may go
-- [?] WEB-25, ARCH-18: check for wording that ties a conversation to a workspace
+- [?] WEB: WEB-41 (workspaces belong to coding work, not to conversations), WEB-25
+- [?] ARCH: ARCH-33 (when a folder whose work has not landed may go), ARCH-18
 
 ## open
 - Does the owner accept the recommended package: one read-only folder for every conversation, the folder removed once its work is on the remote, and the same rule for delegated sessions?
