@@ -1635,10 +1635,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-spu1-1eab5165",
-      "head": "8e284674145765346399180d89eac65be739f837",
+      "head": "3072c82cd060185fa6b440800f0cd714a917cbf0",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-28T01:07:53.274Z",
+      "status": "working",
+      "at": "2026-12-28T01:21:27.816Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
