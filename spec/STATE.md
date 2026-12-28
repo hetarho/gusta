@@ -48,7 +48,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T638 | A turn that a stop or a restart of the server ended goes on once by itself after the next start | HYPER ARCH | - | todo |
 | T644 | The card of a GUSTA install or update says for each commit whether it was published | HYPER | T643 | todo |
 
 ## work
@@ -63,7 +62,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T638 T644
+- gusta-implement-task T644
 - gusta-implement-task T643 (the commits of a GUSTA update always reach the remote: T643 first, then T644)
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T638 (a turn cut by a restart of the server goes on by itself)

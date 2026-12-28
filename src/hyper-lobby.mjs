@@ -15,7 +15,7 @@ import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { waitsForTools } from './hyper-owner-view.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
 import { chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
-import { CONVERSATION_ENV, endCutTurns, openFrames } from './hyper-turns.mjs'
+import { CONVERSATION_ENV, endCutTurns, goingOn, openFrames } from './hyper-turns.mjs'
 import { asProjectUser, projectAccess } from './hyper-users.mjs'
 import { heldDecision, heldFrames, keptMessages, proposalGone } from './hyper-waiting.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
@@ -152,6 +152,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   const frames = openFrames()
   // An earlier version named no conversation in its events. It had the one in the project folder.
   const cut = endCutTurns(journal, stream => stream === STREAM, { env: cleaned, conversationOf: conversations.folder, foldersOf: async () => [root] })
+  // Conversation id → its cut turn that goes on, until an engine has it (HYPER-9).
+  const goesOn = new Map(cut.goesOn.map(turn => [turn.conversation, turn]))
 
   function talkOf(id) {
     if (!talks.has(id)) talks.set(id, {
@@ -165,6 +167,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       picked: null, currentFor: null,
       // `began`: tells `administer` that its turn started. `attached`: images wait for the owner's message.
       began: null, attached: false,
+      // The cut turn that goes on here, as `goingOn` gives it.
+      going: null,
       // Tells the caller of `administer` how the turn it started ended.
       ends: null,
       // The open turn the owner started, as the journal id of their message. `owned`: that message is on its way.
@@ -188,7 +192,13 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     conversations.setState(STREAM, talk.id, { state })
   }
 
-  function emit(talk, frame) {
+  function emit(talk, given) {
+    const shown = talk.going?.shown(given) ?? [given]
+    if (talk.going?.began()) talk.going = null
+    // A line of the server stands before the start of a turn that goes on.
+    for (const line of shown.slice(0, -1)) journal.append(STREAM, 'frame', line, talk.id)
+    const frame = shown.at(-1)
+    if (!frame) return
     if (frame.type === 'ready') {
       lastReady = frame
       talk.failed = false
@@ -339,6 +349,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     const [{ route }, skill, language] = await Promise.all([nextRoute(talk),
       readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage(), cut.saved])
     const opened = await openChat({ targetRoot: root, env: { ...cleaned, [CONVERSATION_ENV]: talk.id }, emit: frame => emit(talk, frame), language, instructions: skillBody(skill),
+      // The journal keeps the native session for the server after this one (HYPER-9). A stop of this server clears none.
+      onSession: named => { if (!disposed) journal.append(STREAM, 'session', named, talk.id) },
       provider: route.tool, account: route.account,
       // Called as a turn starts, before its route: a later choice is for the next turn (HYPER-38).
       modelChoice() {
@@ -359,7 +371,11 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       conversation: talk.id, keepId: true, whole: true, lobby: true, paused, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'several', 'passed', 'model'] })
     if (disposed) opened.dispose()
     talk.engine = opened
-    const entries = kept.due(talk.id), images = kept.release(talk.id)
+    // A cut turn that goes on stands before what waited: the engine makes it a turn of its own (HYPER-9).
+    const turn = goesOn.get(talk.id)
+    goesOn.delete(talk.id)
+    if (turn) talk.going = goingOn(turn, { resumes: turn.session?.tool === route.tool })
+    const entries = [...turn ? [talk.going.entry] : [], ...kept.due(talk.id)], images = kept.release(talk.id)
     if ((entries.length || images.length) && !disposed) work(talk, opened.carry({ entries, images }))
     return opened
   }
@@ -497,7 +513,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       if (disposed) return
       await Promise.all(held.keys().map(giveHeld))
       for (const talk of talks.values()) if (talk.engine) work(talk, Promise.resolve(talk.engine.carry?.()))
-      await Promise.allSettled(kept.keys().filter(id => kept.due(id).length).map(id => ready(talkOf(id))))
+      await Promise.allSettled([...new Set([...goesOn.keys(), ...kept.keys().filter(id => kept.due(id).length)])].map(id => ready(talkOf(id))))
     },
     // Work the server hands to the administrator, in the conversation used last. It is not the owner's message.
     // Resolves to whether the lobby took it: false while that conversation answers another message, or the lobby stops.
@@ -529,7 +545,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       return record
     },
     async dispose() {
-      kept.stop([...talks.values()].map(({ id, engine }) => [id, engine?.park?.() ?? []]))
+      // A turn that goes on and has not started is no message of the owner.
+      kept.stop([...talks.values()].map(({ id, engine }) => [id, (engine?.park?.() ?? []).filter(({ again }) => !again)]))
       disposed = true
       for (const { engine } of talks.values()) engine?.dispose()
       await Promise.all([frames.ended(STOP_MS), cut.saved])

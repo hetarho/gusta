@@ -19,6 +19,7 @@ import { createJournal } from '../src/hyper-journal.mjs'
 import { heldFile, leaveAsCut, waitingFile } from '../src/hyper-waiting.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { create as createLobby, lobbyDirectory, lobbyProvider, routes, shareAccountUsage } from '../src/hyper-lobby.mjs'
+import { goOnText } from '../src/hyper-turns.mjs'
 import { claudeLine, fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
 import { runningPlan } from './helpers/running-plan.mjs'
@@ -122,7 +123,7 @@ function fakeEngine() {
       let working = false
       const end = options.emit
       options.emit = frame => { if (frame.type === 'answer') working = false; end(frame) }
-      return { dispose() { disposals++ }, waits: id => id === 'w-later' ? { text: 'later', photos: [] } : undefined, async receive(frame) {
+      return { dispose() { disposals++ }, async carry() {}, waits: id => id === 'w-later' ? { text: 'later', photos: [] } : undefined, async receive(frame) {
         received.push([conversation, frame])
         if (frame.type === 'send' && working) emit({ type: 'waiting', id: `w-${frame.text}`, text: frame.text })
         else if (frame.type === 'send') { working = true; emit({ type: 'start', text: frame.text, speaker: 'claude' }) }
@@ -294,12 +295,20 @@ test('the lobby is answering from the arrival of a message to its answer', async
 })
 
 test('what waits in the lobby when the server stops is the next turn of its conversation after the restart, as the owner\'s own', async t => {
-  const turns = []
-  const { frames, start } = await lobby(t, { editorChat: async ({ emit, conversation }) => {
+  const turns = [], resumed = []
+  const { frames, start } = await lobby(t, { editorChat: async ({ emit, conversation, provider, onSession }) => {
     let works = false, waiting = []
-    const begin = entries => { works = true; turns.push([conversation, entries.map(({ text, images }) => [text, images.length])]); emit({ type: 'start', text: 'x', speaker: 'claude' }) }
+    const begin = entries => {
+      works = true
+      turns.push([conversation, entries.map(({ text, images }) => [text, images.length])])
+      resumed.push(entries[0].resume)
+      // The tool names its native session as the turn begins.
+      onSession({ tool: provider, id: `native-${turns.length}` })
+      emit({ type: 'start', text: 'x', speaker: 'claude' })
+    }
     emit({ type: 'ready', conversation })
-    return { dispose() {}, waits: () => undefined, park: () => waiting.splice(0),
+    // A stop of the server ends the turn, and the engine clears its session: the journal keeps it.
+    return { dispose() { onSession({ tool: provider }) }, waits: () => undefined, park: () => waiting.splice(0),
       async receive({ type, text }) {
         if (type !== 'send') return
         const entry = { id: `w-${text}`, text, images: text === 'look' ? [{ mediaType: 'image/png', bytes: Buffer.from('photo') }] : [] }
@@ -322,7 +331,18 @@ test('what waits in the lobby when the server stops is the next turn of its conv
   assert.deepEqual(await next.waiting(id, 'w-look'), { text: 'look', photos: [{ mediaType: 'image/png', data: Buffer.from('photo').toString('base64') }] })
   assert.equal(turns.length, 1)
   await next.service.deliverKept()
-  assert.deepEqual(turns.slice(1), [[id, [['look', 1], ['and this', 0]]]])
+  // The turn that was cut stands first. The engine makes it a turn of its own, and this one does not.
+  assert.deepEqual(turns.slice(1), [[id, [[goOnText('x', { resumes: true }), 0], ['look', 1], ['and this', 0]]]])
+  // It goes on in the native session the cut turn used, and has the owner's message for a tool that refuses it.
+  const { tool } = resumed[1]
+  assert.deepEqual(resumed, [undefined, { tool, id: 'native-1', plain: 'x' }])
+  assert.deepEqual(frames.filter(({ kind }) => kind === 'session').map(({ data, conversation }) => [conversation, data]),
+    [[id, { tool, id: 'native-1' }], [id, { tool, id: 'native-2' }]])
+  const after = frames.slice(from).map(({ data }) => data)
+  assert.equal(after.find(({ cut }) => cut).text, 'This turn was cut because the server restarted. It goes on by itself.')
+  assert.deepEqual(after.filter(({ type }) => ['notice', 'start'].includes(type)),
+    [{ type: 'notice', text: 'The answer goes on after a restart of the server.' }, { type: 'start', text: 'x', speaker: 'claude', again: true }])
+  assert.ok(after.every(({ type, id }) => type !== 'waiting' || id.startsWith('w-')), 'the turn that goes on never shows as waiting')
   assert.ok(next.turn(), 'it is the owner\'s turn')
   assert.deepEqual(next.service.answering(), [id])
   await assert.rejects(readFile(file), { code: 'ENOENT' })

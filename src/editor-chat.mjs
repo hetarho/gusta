@@ -80,6 +80,8 @@ export async function checkChatFolder(requested, cwd) {
 // `project`: the folder the conversation belongs to, when its coordinator runs in another one, `targetRoot`: its
 // history, stored run and settings are used (HYPER-41).
 // `keepId`: see openConversation in src/conversations.mjs.
+// `onSession({ tool, id })`: see src/embedded-chat.mjs. A `whole` Chat alone tells it, and it alone gives the `resume` of a carried
+// entry that goes on after a restart to its tool (HYPER-9, `goingOn` in src/hyper-turns.mjs).
 // `learned()`: the candidate that waits for the owner's answer in this conversation, { id, line, days, at }, if any
 // (HYPER-56). The `answer` frame of the turn that counted it has it as `learned`, without `at`.
 // `whole`: nothing is cut (HYPER-25). The `answer` frame has the whole text. The `history` frame has the newest turns
@@ -91,7 +93,7 @@ export async function checkChatFolder(requested, cwd) {
 // session read several messages has their `parts` (src/conversations.mjs), and `history` has these messages one by one.
 // Each answer of a turn is one of these parts, with `at`, the time it was written. An answer that ends while the turn goes on
 // is told at once with the frame `answered` { text, at }, and later `progress` frames have only the text after it.
-export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', learned, conversation: requested, keepId, accepts = [], deps = {} }) {
+export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, onSession, language = 'en', learned, conversation: requested, keepId, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const inspect = async folder => instructions ? { targetRoot: await realpath(folder), git: null } : inspectWorkspace({ targetRoot: folder })
@@ -214,7 +216,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     send({ type: 'plan', snapshot })
   }
   const chat = embeddedChat({ root, project: home, whole, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
-    onModel: name => { ranModel = name }, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
+    onModel: name => { ranModel = name }, onSession: whole ? onSession : undefined, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
   const initial = await history()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
@@ -404,6 +406,8 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   // `delivered` says that the next turn starts with it, so a message passed to the working turn leaves the list as
   // `withdrawn`.
   let waiting = []
+  // The working turn is a cut one that goes on after a restart.
+  let goingOn = false
   const joined = entries => entries.map(entry => entry.text).join('\n\n')
   // The working turn's own message and those passed to its session, in the order sent.
   // Frames: `passed` { id, text }, then { id, read: true, written } or { id, returned: true }, which starts to wait under its id.
@@ -465,7 +469,9 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     send({ type: 'waiting', id: entry.id, withdrawn: true })
   }
   // Called whenever the session may take what waits: once it is ready, and when a message in front was withdrawn.
+  // A cut turn that goes on takes none of it: what waited then starts the next turn, in the order sent (HYPER-9).
   function passWaiting() {
+    if (goingOn) return
     for (const entry of passable()) if (!pass(entry, () => leave(entry))) return
   }
   // Ends the exchange of the turn: what its session has not read waits, in the order sent.
@@ -524,8 +530,9 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       try { if (!await mayDeliver()) return } finally { asking = false }
       if (!ready()) return
     }
-    const delivered = waiting, images = []
-    waiting = []
+    // A cut turn that goes on after a restart of the server is a turn of its own, before what waited (HYPER-9).
+    const delivered = waiting[0].again ? [waiting[0]] : waiting, images = []
+    waiting = waiting.slice(delivered.length)
     // The labels count through the whole turn.
     const line = delivered.map(entry => withLabels(entry.text, entry.images.length, images.push(...entry.images) - entry.images.length)).join('\n\n')
     await turn(line, { images, delivered })
@@ -589,6 +596,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     reported = null
     interrupted = false
     sent = [{ text: line, read: true }]
+    goingOn = delivered[0]?.again === true
     const { signal } = active, at = new Date().toISOString()
     // The turn keeps the choices it starts with, whatever it waits for before its tool runs (HYPER-38).
     turnModels = fromCoordinator ? modelChoice?.() : undefined
@@ -602,6 +610,8 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
         await Promise.race([inOrder(() => check()), new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))])
       }
       followed = locked() ? run.tag : null
+      // The session of the cut turn belongs to this turn alone.
+      if (whole && delivered[0]?.resume) chat.resume(delivered[0].resume)
       text = await chat.turn(line, signal, expectedDecision, images, followed ? run : undefined, passWaiting).finally(dropHeld)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
@@ -623,6 +633,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     } finally {
       started = await startedRun(followed)
       takeBack()
+      goingOn = false
       if (whole && ended && chat.unanswered) await conversation.appendEnded({ request: chat.unanswered, at, ended, written, parts, starts: chat.starts })
       active = null
     }
