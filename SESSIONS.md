@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| brandweb | srv2304254 | autopilot | 2026-12-28T07:04Z | 2026-12-28T07:32Z | - | gusta-session-start-brandweb-8fe4f1ff | 602a6b5f6ffb | ac55cb7c221b2cc542ea6f05 |
+| brandweb | srv2304254 | autopilot | 2026-12-28T07:04Z | 2026-12-28T07:59Z | - | gusta-session-start-brandweb-8fe4f1ff | a35b96a2bdef | ac55cb7c221b2cc542ea6f05 |
 | strength | hq-dev1-pve2-vm2 | autopilot | 2026-12-28T05:58Z | 2026-12-28T07:32Z | T699 | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | eaca9eb304bdc799e7a2a321 |
 
 ## inbox
@@ -766,7 +766,10 @@ gusta-kind: sessions
 - 261228 suggest review/token-cost-261224: 여러 세션이 같은 내용을 다시 읽는 비용(261228 실측): 단위 비용의 59%가 캐시 쓰기다. 단위 계약과 태스크 스킬을 메시지 앞 고정 블록으로 옮기면 다음 단위가 4.9k 토큰을 캐시에서 읽는다(단위당 약 3%, F7). 리뷰어 명령 출력의 28~86%는 워커가 이미 읽은 파일이다. 추천: CLI가 만드는 리뷰 묶음과 이어 가는 수정 세션을 다음 실측 대상으로 삼고, F7은 그 결과와 함께 고른다.
 - 261228 decided ARCH-18 T676 T687: 호스트 미리보기 gusta web preview list·stop에 serve와 같은 계정 검사를 줄지 → 주지 않는다(owner 261228). 관리되는 서비스 계정이 없는 기기에서 오늘처럼 모든 호출자를 통과시킨다. 이유: 정상 호스트의 사용성은 같고, 설치·복구 중에 떠 있는 미리보기를 끌 수 있어야 한다. T676·T687이 오늘의 답을 테스트로 고정한다 (alt: 호스트 없음 조건으로 좁힘 — 반쯤 만든 호스트와 root가 거절됨)
 - 261228 parked ARCH-18: developmentRun·serveRefusal·첫 실행이 계정 조회 실패 세 경우(getent 실패, 기준 경로 stat 실패, 계정 없는 기록 폴더)에 거절할지는 아직 열려 있다. 거절하면 오늘 허용되는 호출이 좁아진다(보안 정책). owner는 261228에 list·stop은 좁히지 않기로 했다. 추천: 같은 이유로 그대로 둔다. 이 계획의 태스크는 이 답을 기다리지 않는다
+- 261228 decided T662: 설정 파일에 새 이름으로 손수 쓴 줄은 doctor에 소유자 할 일(`setting-<키>`)로만 보이고 서버 시작은 막지 않습니다. 막는 상태로 두는 안은 값이 그대로 읽히거나 옛 이름 줄이 쓰이므로 고르지 않았습니다.
 - 261228 suggest ARCH-27: 작업 묶음(work run)이 도는 동안에도 통합할 때마다 묶음 브랜치를 원격에 올리고, 진행 중인 태스크를 조정 브랜치 active 행에 보인다. 지금은 실행이 멈출 때만 올라가고 active의 doing이 비어 있어, 다른 기기의 세션이 무엇을 하는 중인지 볼 수 없다.
+- 261228 decided T669 ARCH-44: 이름을 바꾼 도메인의 옛 ID를 다른 도메인에 다시 쓸 수 있는가 → 쓰지 않는다. 역사가 옛 ID로 인용하므로 한 ID가 두 문서를 가리키면 안 된다. FORMAT에 적고 lint가 오류로 막는다. 두 번 바꾼 도메인은 was에 옛 ID를 모두 적는다. 살아 있는 문서에 남은 옛 ID는 새 ID와 함께 경고로 알린다 (alt: 다시 쓰기를 허용하고 rev로만 구분 | 남은 옛 ID를 오류로)
+- 261228 suggest T669 T670: 도메인 이름만 바꿔도 다음 버전이 minor로 오른다. src/version-bump.mjs가 결정 ID만 비교해 새 ID를 모두 새 결정으로 본다. T670이 그 경우다. 제안: 인용줄의 was를 읽어 같은 번호의 결정은 이미 있던 것으로 센다. 함께 vibe inbox list --ref 새 ID도 옛 ID로 적힌 줄을 찾게 한다
 
 ## unlanded
 | id | tag | branch | commit | at |
@@ -785,6 +788,7 @@ gusta-kind: sessions
 | T671 | brandb | gusta-session-start-brandb-ba40d7b2 | 3d5f031a0e26 | 2026-12-28T07:10Z |
 | T672 | brandb | gusta-session-start-brandb-ba40d7b2 | c01089b271ed | 2026-12-28T07:17Z |
 | T662 | brandweb | gusta-session-start-brandweb-8fe4f1ff | 602a6b5f6ffb | 2026-12-28T07:32Z |
+| T669 | brandweb | gusta-session-start-brandweb-8fe4f1ff | a35b96a2bdef | 2026-12-28T07:59Z |
 
 ## log
 - 261228 gusta-update-ssot ARCH start (review/token-cost-261224: gap reading before implementation)
