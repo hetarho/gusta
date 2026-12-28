@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r74 | Development and verification rules for the GUSTA kit.
+> r75 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -432,6 +432,7 @@ gusta-first: [1, 3, 5]
 - ARCH-33 [o] What GUSTA creates for a piece of work is removed once that work has landed, and nothing else is.
   - It covers the worktrees GUSTA made and the branches it made for them: sessions, the work folders of conversations →=WEB-41, previews →=WEB-6, integration candidates, comparison variants and Yammy candidates. A removed worktree takes its branch with it, here and on the remote. It also covers the worktree of a branch served as a showcase →=ARCH-43, whose branch is the user's and stays.
   - Work has landed when the land branch holds every commit of its branch, or holds the same changes after a landing that rewrote them (squash, rebase). A branch that holds nothing beyond the land branch has landed.
+  - A session's branch whose only difference from the land branch is in `spec/reports/` and `spec/STATE.md` has landed too. Its worktree and its branch go, here and on the remote, with the report commit they hold. ← a session before r74 committed its closing report after its work landed, and the land branch holds the report as it was at the landing
   - After its work has landed a session commits only new work to its branch, such as the repair task of a failed CI run. What it records about the run after that (the reason it stopped, the CI result, the usage) goes to its run record under the project's Git directory. ← measured 261228: 37 of 45 session worktrees, 9.0 G, were kept by one report commit made after the landing
   - An integration candidate has also landed when the integration branch holds its commits →~ARCH-30. ← a failed closing leaves its repairs there, and the candidate adds nothing
   - Never removed:
@@ -697,6 +698,7 @@ gusta-first: [1, 3, 5]
   - Limit: a reading lists 5 to 15 items for a task, also for a task whose every implementation passed. Nobody judged how many of those matter.
 
 ## chg
+- r75 261228 ARCH-33✎ A session's branch with a report commit made after its landing counted as not landed and stayed → a difference in the reports and STATE alone counts as landed for a session, and its worktree and branch go.
 - r74 261228 ARCH-33✎ A session committed the reason it stopped to its report after its work had landed → after the landing it commits only new work and writes what it records about the run to its run record. The workspaces of conversations → their work folders.
 - r73 261228 ARCH-33✎ ARCH-38✎ A showcase settled by the planning record of its own slug only → also by a record that names its variants by branch, and by the landing of every variant. Open comparisons at the end of a planning conversation counted → named there and in the summary of `vibe status`.
 - r72 261228 ARCH-15✎ ARCH-46+ A task handed to implementation as its planner wrote it → read once before that by a read-only session, which lists the decisions the task leaves open and its conflicts with decisions for the planner to settle. No start for such a session → the smallest class with high effort.

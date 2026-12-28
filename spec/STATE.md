@@ -32,14 +32,13 @@ gusta-registered: true
 | chat-surfaces-freeze | open@261228 |
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
-| chat-without-workspace | ready@261228 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 74 | 74 | - | 0 |
-| WEB | 86 | 86 | - | 0 |
+| ARCH | 75 | 75 | - | 0 |
+| WEB | 87 | 87 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -63,6 +62,7 @@ gusta-registered: true
 | T737 | A work folder is removed at the end of the turn in which its work has landed | WEB ARCH | T736 T739 | todo |
 | T738 | The guide and the room say work folder, made when a conversation changes files | WEB | T736 T737 | todo |
 | T739 | A core command makes and names the work folder of a named piece of work | WEB ARCH | - | todo |
+| T741 | A session worktree whose branch differs from land in reports and STATE alone is removed | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -118,4 +118,4 @@ gusta-registered: true
 - gusta-sketch chat-surfaces-freeze (whether the VS Code chat and the terminal chat are frozen: waits for the owner's answer)
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
 - gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)
-- gusta-implement-task T739 (a conversation without a folder of its own: T739 first, then T736, T737, T738 last; T735 is independent)
+- gusta-implement-task T739 (a conversation without a folder of its own: T739 first, then T736, T737, T738 last; T735 and T741 are independent)

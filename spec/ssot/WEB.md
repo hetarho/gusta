@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r86 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r87 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -60,8 +60,8 @@ gusta-first: [1, 2, 5]
   - A preview stays open only while there is something to look at. It closes by itself when:
     - its sketch or comparison is settled →=ARCH-38: every preview of it closes
     - its branch has landed or no longer exists. Landed is read as for a workspace →=ARCH-33, whether or not the preview ever saw the branch ahead
-      - For a preview alone, a branch whose only difference from the land branch is in `spec/reports/` and `spec/STATE.md` holds nothing beyond it. ← a session commits its closing report after its work landed
-      - The branch and its report commit stay.
+      - For a preview, as for a session →=ARCH-33, a branch whose only difference from the land branch is in `spec/reports/` and `spec/STATE.md` holds nothing beyond it. ← a session commits its closing report after its work landed
+      - Closing the preview removes neither the branch nor its report commit.
     - its server no longer runs, or never started
     - it shows the land branch, or a branch that held nothing beyond the land branch when it opened, and nobody has opened its address for 24 hours ← such a branch never lands, and its preview would stay open for good
     - the owner closes it
@@ -953,6 +953,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r87 261228 WEB-6✎ A difference in the reports and STATE alone counted as none for a preview alone → for a preview as for a session.
 - r86 261228 WEB-41✎ A workspace for every conversation but the first, made with its first message and removed one hour after its last → no folder for a conversation. A work folder is made when it starts to change files and removed at the end of the turn in which its work has landed. The first conversation changed files in the project's folder → it uses a work folder as the others.
 - r85 261228 WEB-6✎ A preview of a branch with a report commit after its landing stayed open → a difference in the reports and STATE alone counts as none for a preview.
 - r84 261228 WEB-40✎ A pressed past conversation is read without a tab and becomes one with a message → the press opens its tab at once. An external session's press opens none, as before.
