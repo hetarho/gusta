@@ -787,6 +787,7 @@ gusta-kind: sessions
 | T662 | brandweb | gusta-session-start-brandweb-8fe4f1ff | 602a6b5f6ffb | 2026-12-28T07:32Z |
 
 ## log
+- 261228 gusta-update-ssot ARCH start (review/token-cost-261224: gap reading before implementation)
 - 261228 T662 done
 - 261228 T672 done
 - 261228 T671 done
@@ -806,4 +807,3 @@ gusta-kind: sessions
 - 261228 gusta-update-ssot ARCH r71: ARCH-15 ARCH-16 ARCH-45
 - 261228 ideation agent-strengths converted
 - 261228 gusta-update-ssot ARCH start
-- 261228 strength next: T700 T701 T702 T712, after the lane T698 T699. They change src/agent-route.mjs src/agent-policy.mjs src/work-providers.mjs src/work-cli.mjs src/vibe-cli.mjs src/work-scout.mjs src/vibe-loop.mjs src/work-runner.mjs src/vibe-ab.mjs docs/cli.md
