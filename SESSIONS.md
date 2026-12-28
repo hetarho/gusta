@@ -677,6 +677,7 @@ gusta-kind: sessions
 - 261228 decided T650: 실패 비교 때 이전 커밋 실행에 줄 GUSTA_DIFF_BASE: 실패한 실행의 base가 이전 커밋 자체이면 태스크의 HEAD를 준다(그 밖에는 같은 base). 대안: 항상 같은 base. 이유: 같은 base면 diff가 비어 테스트를 하나도 고르지 않고 통과해 태스크 탓으로 잘못 판정한다
 - 261228 decided T681: 작업 뒤 실행만 테스트 이름 없이 실패할 때 이전 실패와 같다고 볼지: 아니다, 작업이 더한 실패로 본다(양쪽 모두 이름이 없을 때만 명령 단위로 비교). ARCH-41의 문장이 넓게 읽혀 r62로 좁혔다. 대안은 문서를 두고 코드만 고치기인데 문서와 코드가 어긋나 택하지 않았다.
 - 261228 suggest T651: vibe integration merge가 task-check로 보류될 때 안내 문장(nextAction)이 없다: src/integration-run.mjs MERGE_NEXT.held에 한 줄 추가(T651 touches 밖)
+- 261228 suggest T682: 검사를 깨뜨린 태스크의 수리 단위가 완료 조건 없이 blocked로 끝나 다른 태스크 뒤로 다시 기획되면 병합을 막는 표시가 남지 않는다. 이 경로도 막는 태스크를 추천한다.
 
 ## unlanded
 | id | tag | branch | commit | at |
