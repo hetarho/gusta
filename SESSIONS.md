@@ -750,6 +750,7 @@ gusta-kind: sessions
 - 261228 decided T657 T662: 소문자 메시지와 준비 프롬프트의 명령 → `hyper`가 독립 단어인 메시지는 대소문자 모두 검사하고 `the built web client`·`Unknown server instance`로 바꿈. `${HYPER_RUNTIME.gusta} hyper doctor --json`(`src/hyper-prepare.mjs:43`)은 옛 버전일 수 있는 첫 복사본을 부르므로 예외로 유지. doctor의 명령은 첫 복사본 형태만 옛 키, 서비스 계정이 없을 때의 `gusta config set --global` 형태는 `web-hostnames` (alt: 준비 명령도 `gusta web`으로 | doctor 두 형태 모두 옛 키)
 - 261228 decided T662: 값이 바뀌지 않으면 전역 파일을 쓰지 않는다는 문장 → 유지. 부모 커밋의 동작(`src/settings.mjs:515`, `:523`)이고, 이 문장이 없으면 모든 쓰기가 새 이름 줄을 옮긴다는 규칙이 모든 명령이 파일을 다시 쓴다는 뜻으로 읽힘. 값 보존은 쓰기가 지목하지 않은 설정에만 적용 (alt: 문장 삭제)
 - 261228 decided T655 T661 T664: 같은 파일을 고치는 세 쌍의 순서 → dep 추가: T655와 T661은 T662 뒤, T664는 T663 뒤(순환 없음). 이 방향이면 세 태스크 말고는 지금보다 더 기다리는 태스크가 없음. 뒤 태스크에 앞 태스크가 먼저 바꿨다는 한 줄 (alt: dep 없이 메모만 | 반대 방향으로 T662가 T655·T661 뒤)
+- 261228 decided T676: `prune-branches: false`에서 남긴 worktree → 규칙 유지(ARCH-33, `src/hyper-previews.mjs:91`과 같음). 같은 브랜치의 다음 `serve`는 표식 있고 변경 없는 worktree를 브랜치 끝으로 다시 쓰고 기록을 새 실행 것으로 바꿈. 변경 파일이 있으면 그대로 두고 옆의 다음 이름에서 자기 기록으로 실행. `list`는 프로세스가 살아 있는 실행만 (alt: 항상 새 worktree | 기록이 지목한 worktree에 강제 checkout)
 
 ## log
 - 261228 sketch agent-strengths start
