@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r87 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r88 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -428,13 +428,15 @@ gusta-first: [1, 2, 5]
   - Shown at once as in progress, and as done only after the server confirms: an answer to a rights request →=WEB-18 or to a proposal, and changes of an account, the preview domain, external access, memory or the GUSTA version. The control cannot be pressed again meanwhile. ← an answer about rights or access must not look given and then be taken back
 - WEB-36 [o] The conversation shows a turn's progress and times so that they are read at a glance.
   - The status and the plan are not in the scrolled conversation. ← they took room between the messages and read as one more message
-    - A small pill tells what the agent does now, with the finished and all steps of the plan and the Stop of that work →=ARCH-13. It stands at the right of the line above a room's input box →~WEB-28. The lobby has no such line: there it floats over the end of the conversation, whose last message stays clear of it.
+    - A small pill tells what the agent does now, with the share of the plan that is done →=ARCH-8 as a percentage and the Stop of that work →=ARCH-13. It stands at the right of the line above a room's input box →~WEB-28. The lobby has no such line: there it floats over the end of the conversation, whose last message stays clear of it.
     - What comes and goes there moves no word of the conversation.
     - A narrow screen shows the words, the count and Stop. A wide window also shows the time and the current step.
     - Pressing the pill opens a sheet with the time the turn has worked, the time since its last output, the plan with its steps, and Stop.
     - While the session waits for work it started in the background →=ARCH-13, the pill says that it waits for that work, and the sheet shows the time waited in place of the time since the last output.
   - The mark of work in the pill, in the run band and at the plan's current step turns evenly for as long as the work lasts, also with reduced motion. ← a mark that stands still reads as stuck, and nothing else there says that the work goes on
-  - The plan →=ARCH-8 has the number of finished steps and of all steps at the end of a thin bar: a recessed groove for the track and the accent for the finished part. The finished part grows smoothly to its new length.
+  - The plan →=ARCH-8 has a thin bar with the share done as a percentage at its end. ← the owner asks how much of the whole is done, and a count of steps of unequal length does not tell
+    - The bar has one part for each step, as wide as the amount of that step. A part is a recessed groove, and the accent fills it as far as the step is done. The filled length grows smoothly.
+    - A step that covers tasks has its integrated tasks out of all of them at the end of its line.
   - Finished steps have a check mark, the current one is emphasised and the later ones are quieter. The browser's own progress bar is not used.
   - Delegated work →=ARCH-8 stands under the plan's current step: one line for each running task with the task, its phase and the finished of all tasks, as "T12 review · 2/4". The pill of a wide window shows the first of these lines as its current step.
   - The answers of one turn →=ARCH-13 are separate answers in the conversation, each with the time of day it was written. Only the last has choice buttons.
@@ -953,6 +955,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r88 261228 WEB-36✎ The plan's bar and the pill counted finished steps of all steps → the bar has one part for each step as wide as its amount, and both show the share done as a percentage.
 - r87 261228 WEB-6✎ A difference in the reports and STATE alone counted as none for a preview alone → for a preview as for a session.
 - r86 261228 WEB-41✎ A workspace for every conversation but the first, made with its first message and removed one hour after its last → no folder for a conversation. A work folder is made when it starts to change files and removed at the end of the turn in which its work has landed. The first conversation changed files in the project's folder → it uses a work folder as the others.
 - r85 261228 WEB-6✎ A preview of a branch with a report commit after its landing stayed open → a difference in the reports and STATE alone counts as none for a preview.
