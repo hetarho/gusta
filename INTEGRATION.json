@@ -1778,7 +1778,54 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "cbd06c5a-146b-44d1-b3e3-9f336fc56a73",
+    "owner": "brandweb",
+    "ownerId": "ac55cb7c221b2cc542ea6f05",
+    "via": "merge",
+    "land": "develop",
+    "base": "3ede109f668cf2682e04bd3a102ed06d6026f793",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "55ac7a9adb5fba3217c90621c45150c2f5ffd740"
+    },
+    "at": "2026-12-28T08:08:07.510Z",
+    "deadline": "2026-12-28T09:07:59.072Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1394897
+    },
+    "phase": "preparing",
+    "signal": "2026-12-28T08:08:07.510Z",
+    "cohort": [
+      {
+        "id": "ac55cb7c221b2cc542ea6f05",
+        "tag": "brandweb",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-brandweb-8fe4f1ff",
+        "head": "55ac7a9adb5fba3217c90621c45150c2f5ffd740",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "02120aac12bf31fe0905e6ac",
+        "tag": "brandb",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-brandb-ba40d7b2",
+        "head": "84140e6791343d24fe405ac052365bece4ac7864",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "c62f468a-e5de-4714-bf5c-99da8b9b632d",
