@@ -1600,8 +1600,8 @@
       "branch": "gusta-session-start-lrndef1-2090dc68",
       "head": "fd4d488d52ebae6c3eeed3b38a6e79216187408e",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T00:11:26.710Z",
+      "status": "paused",
+      "at": "2026-12-28T00:11:28.392Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
