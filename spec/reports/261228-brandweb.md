@@ -11,6 +11,7 @@ gusta-kind: report
 - planning T655 T656 T657 T658 T659 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695: completed · claude[claude2]/fable@max (e0bd1c3fe56f)
 - planning T655 T656 T657 T658 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695: completed · claude[claude2]/fable@max (f0265b4277ff)
 - planning T655 T656 T657 T658 T659 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695: completed · claude[claude2]/fable@max (567931854f7a)
+- task T662: completed · claude/opus@medium → claude[claude2]/opus@max (739f45f227e2)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -563,6 +564,8 @@ gusta-kind: report
 - 261228 decided T672 T674: 5차 요청 6 보충(T672 출력 계약) → '텍스트 형태' 완료기준을 JSON 계약으로 바꾸고 T672 touches에서 `src/vibe-cli.mjs`를 뺌(그 파일은 결과를 JSON으로 찍을 뿐이고 `--compact`는 `compactStatus`가 `sketch`를 그대로 넘김, `src/start-preview.mjs:2-16`). 그에 따라 T674의 'T672 changed `src/vibe-cli.mjs` before this task' 줄 삭제. T674의 dep T672는 유지: T672는 dep 없는 첫 단계라 순서가 달라지지 않고 STATE의 순서 줄을 고치지 않아도 됨 (alt: dep 삭제 — STATE 행과 순서 줄까지 바뀜 | touches 유지 — T674의 그 줄이 사실과 달라짐)
 - 261228 decided T662: 5차 요청 7(STATE next) → corrected. `gusta-implement-task T655 T661 T662`(지금의 dep과 어긋남: T655·T661은 T662 뒤)와 `gusta-implement-task T696`(`spec/tasks/done/T696.invoke-test-sets-the-project-users-home.md`로 완료) 두 줄을 지움. 순서는 `gusta-implement-task T662 (...)` 한 줄에만 있음. 인용된 줄 번호는 e0a0a665 기준이라 지금 파일에서는 :154·:155였음
 - 261228 decided T668 T670: 5차 요청 8(패턴이 지목한 파일·touches) → corrected. T668:15에 패턴은 지목한 파일에서만 허용하므로(T666:13) `skills/gusta-hyper/` 아래를 지목한 파일 이름이 폴더 이동을 따른다고 적음(`skills/gusta-lobby/references/screens.md`). T670은 open·ready 리뷰 문서를 고쳐 쓰므로 touches에 `spec/review` 추가(지금 여섯은 모두 converted라 고칠 파일은 없음). 또 T670의 옛 이름 문장 목록에 r71의 ARCH-45를 더함(실측: 'the server of the hyper orchestrator')
+- 261228 decided ARCH-18 T676 T687: 호스트 미리보기 gusta web preview list·stop에 serve와 같은 계정 검사를 줄지 → 주지 않는다(owner 261228). 관리되는 서비스 계정이 없는 기기에서 오늘처럼 모든 호출자를 통과시킨다. 이유: 정상 호스트의 사용성은 같고, 설치·복구 중에 떠 있는 미리보기를 끌 수 있어야 한다. T676·T687이 오늘의 답을 테스트로 고정한다 (alt: 호스트 없음 조건으로 좁힘 — 반쯤 만든 호스트와 root가 거절됨)
+- 261228 decided T662: 설정 파일에 새 이름으로 손수 쓴 줄은 doctor에 소유자 할 일(`setting-<키>`)로만 보이고 서버 시작은 막지 않습니다. 막는 상태로 두는 안은 값이 그대로 읽히거나 옛 이름 줄이 쓰이므로 고르지 않았습니다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -614,6 +617,7 @@ gusta-kind: report
 - 261228 parked T677 T678 T679: Release 2(설치된 호스트의 unit·폴더·sudoers 이동, 복귀, 옛 이름 제거)는 Release 1(T655–T670)이 배포되어 호스트들이 그 버전을 유지하기로 한 뒤에 시작한다. 같은 실행에서 시작하지 않는다. 필요한 것: owner의 배포(`gusta vibe deploy`)와 호스트 업그레이드 확인, 그리고 실제 호스트에서 이동을 한 번 관찰할 사람
 - 261228 parked T680: vps 장소의 그림을 다시 찍어야 한다: 지금 그림 첫 화면에 "GUSTA Hyper"가 보인다. loop 단위 세션은 브라우저를 띄우지 못하므로 T660·T661 뒤에 브라우저를 띄울 수 있는 세션(/gusta 대화)이 필요하다. 그때까지 SITE-13은 그림에서만 어긋난다
 - 261228 parked ARCH-18: 호스트 미리보기 gusta web preview list·stop에 serve와 같은 계정 검사를 주는 부분은 주차했다. 확인: 관리되는 서비스 계정이 없으면 previewRoute가 모든 호출자를 통과시키고(src/hyper-cli.mjs:82의 !service) 이어서 프로젝트 폴더에서 Git이 돈다(src/hyper-preview-cli.mjs:184). root, 그리고 계정이 하나만 있거나 남의 계정·손상된 기록인 반쯤 만든 호스트도 통과한다. 같은 검사를 주면 오늘 허용되는 이 호출자들이 거절되어 허용 범위가 좁아진다(보안 정책). T676·T687은 부모 커밋의 답을 그대로 두고 테스트로 고정한다. 정할 것: list·stop을 호스트 없음 조건(root 아님, 두 계정 없음, 문제 없음)으로 좁힐지. 같은 이유로 developmentRun·serveRefusal·첫 실행이 조회 실패 세 경우(getent 실패, 기준 경로 stat 실패, 계정 없는 기록 폴더)에 거절할지도 열려 있다.
+- 261228 parked ARCH-18: developmentRun·serveRefusal·첫 실행이 계정 조회 실패 세 경우(getent 실패, 기준 경로 stat 실패, 계정 없는 기록 폴더)에 거절할지는 아직 열려 있다. 거절하면 오늘 허용되는 호출이 좁아진다(보안 정책). owner는 261228에 list·stop은 좁히지 않기로 했다. 추천: 같은 이유로 그대로 둔다. 이 계획의 태스크는 이 답을 기다리지 않는다
 
 ## checks
 - CI 1f4b9187d2596989e3305cef4029ef5f86380af6: unchecked (actions-not-run) https://github.com/hetarho/gusta/commit/1f4b9187d2596989e3305cef4029ef5f86380af6
@@ -623,6 +627,7 @@ gusta-kind: report
 - time: 16m — planning 16m/1 (model 16m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T655 T656 T657 T658 T659 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 16m; input 8.0M tokens, cache read 97%
 - task checks: 1 runs, 0m
 - usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 7966879, output 92941, cache read 7742654, cache creation 224121; cache read / processed input 97.2%; USD 8.8529388 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/28b6ab50-3143-41de-97f1-921950ab3aed/report.md>)
+- review T662 (unit 1): approved by claude[claude2]@max, 2 findings
 
 ## next
 - loop stopped: max-units
