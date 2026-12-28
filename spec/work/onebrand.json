@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T12:36:18.994Z",
-  "sourceCommit": "fc9cdf7f04a03c4d446e8fd395de62b6618cd116",
+  "snapshotAt": "2026-12-28T12:36:59.715Z",
+  "sourceCommit": "2bd197a7154ba70d7a5b4b9bda13e04028e3d7bd",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -35,7 +35,7 @@
       "T695"
     ],
     "lastRun": {
-      "id": "f1ffd139-01a0-4a43-8d67-6c104ed6d229",
+      "id": "d7882be6-4a2e-411f-9dd8-fd798fb952a7",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -44,9 +44,9 @@
           "version": "2.1.358 (Claude Code)"
         },
         "reviewer": {
-          "provider": "codex",
-          "model": "gpt-6.3-astra",
-          "version": "codex-cli 0.180.0"
+          "provider": "claude",
+          "model": "opus",
+          "version": "2.1.358 (Claude Code)"
         }
       },
       "workers": [
@@ -56,20 +56,15 @@
           "version": "2.1.358 (Claude Code)"
         }
       ],
-      "startedAt": "2026-12-28T10:16:13.012Z",
-      "stoppedAt": "2026-12-28T12:36:18.534Z",
-      "dispatched": 5,
-      "outcome": "interrupted",
+      "startedAt": "2026-12-28T12:36:58.869Z",
+      "stoppedAt": "2026-12-28T12:36:59.267Z",
+      "dispatched": 0,
+      "outcome": "needs-attention",
       "failures": [
         {
           "attempt": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
           "role": "worker",
-          "error": "adapter timeout"
-        },
-        {
-          "attempt": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
-          "role": "worker",
-          "error": "adapter exited 1: claude 실행 실패 (interrupted)"
+          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
         }
       ],
       "autopilot": true,
@@ -350,14 +345,15 @@
         "T674"
       ],
       "lane": null,
-      "owner": "f1ffd139-01a0-4a43-8d67-6c104ed6d229/worker-1",
+      "owner": "d7882be6-4a2e-411f-9dd8-fd798fb952a7/worker-1",
       "contributors": [
         "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-2",
         "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-1",
-        "f1ffd139-01a0-4a43-8d67-6c104ed6d229/worker-1"
+        "f1ffd139-01a0-4a43-8d67-6c104ed6d229/worker-1",
+        "d7882be6-4a2e-411f-9dd8-fd798fb952a7/worker-1"
       ],
       "status": "blocked",
-      "reason": "adapter exited 1: claude 실행 실패 (interrupted)",
+      "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요.",
       "createdAt": "2026-12-28T08:16:06.810Z",
       "startCommit": "b3a8994e80d36d399533e46add2641f0b5658faa",
       "submittedBase": "fc9cdf7f04a03c4d446e8fd395de62b6618cd116",
@@ -3698,6 +3694,136 @@
               "attempt": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
               "role": "worker",
               "error": "adapter exited 1: claude 실행 실패 (interrupted)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 113,
+      "at": "2026-12-28T12:36:58.129Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+      "taskId": "T674",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 114,
+      "at": "2026-12-28T12:36:58.873Z",
+      "type": "group",
+      "group": "onebrand",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "d7882be6-4a2e-411f-9dd8-fd798fb952a7",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "claude",
+              "model": "opus",
+              "version": "2.1.358 (Claude Code)"
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": "opus",
+              "version": "2.1.358 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "claude",
+              "model": "opus",
+              "version": "2.1.358 (Claude Code)"
+            }
+          ],
+          "startedAt": "2026-12-28T12:36:58.869Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 115,
+      "at": "2026-12-28T12:36:58.882Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+      "taskId": "T674",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "d7882be6-4a2e-411f-9dd8-fd798fb952a7/worker-1",
+        "contributors": [
+          "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-2",
+          "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-1",
+          "f1ffd139-01a0-4a43-8d67-6c104ed6d229/worker-1",
+          "d7882be6-4a2e-411f-9dd8-fd798fb952a7/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 116,
+      "at": "2026-12-28T12:36:58.903Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+      "taskId": "T674",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+      }
+    },
+    {
+      "sequence": 117,
+      "at": "2026-12-28T12:36:59.267Z",
+      "type": "group",
+      "group": "onebrand",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "d7882be6-4a2e-411f-9dd8-fd798fb952a7",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "claude",
+              "model": "opus",
+              "version": "2.1.358 (Claude Code)"
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": "opus",
+              "version": "2.1.358 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "claude",
+              "model": "opus",
+              "version": "2.1.358 (Claude Code)"
+            }
+          ],
+          "startedAt": "2026-12-28T12:36:58.869Z",
+          "stoppedAt": "2026-12-28T12:36:59.267Z",
+          "dispatched": 0,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+              "role": "worker",
+              "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
             }
           ],
           "autopilot": true,
