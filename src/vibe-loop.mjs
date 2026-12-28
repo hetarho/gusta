@@ -511,21 +511,33 @@ export async function vibeLoop(options = {}, injected = {}) {
     const outside = scopeIds.flatMap((id) => depIds(rows.get(id)?.dep).filter((dep) => !scopeIds.includes(dep) && !done.has(dep)).map((dep) => `${id} → ${dep}`))
     if (outside.length) throw new SkillPackageError('--tasks: 범위 밖 선행 태스크가 끝나지 않았습니다. 범위에 넣거나 먼저 끝내세요.', outside)
   }
-  // A run that goes on with what the last run of this tag left open keeps its preference: a task it can start or
-  // recover, or the same request before it is planned. A preference, a tool or a model of its own stands over it.
-  const keepPreference = (status) => {
-    if (['prefer', 'provider', 'model'].some((key) => options[key] !== undefined)) return
+  const stateFile = path.join(root, 'spec/STATE.md')
+  // The owner's inbox as this clone has it now (nothing is fetched): the coordination branch's
+  // lines, plus the section a STATE that has not moved it still carries. Nothing here is in the tree.
+  const coordNow = async () => deps.view({ ...context, state: await readFile(stateFile, 'utf8').catch(() => null) }, { fetch: false })
+  const inboxNow = async () => inboxEntries((await coordNow()).doc.inbox)
+  const here = hostName()
+  // Whether this run goes on with what the last run of its tag left open: the same request before it is planned, or
+  // a task that this run can come to. It cannot come to one that another session holds, that the owner has to free,
+  // or that waits on work which only another host can check.
+  const goesOn = async (status) => {
+    if (requestDigest && !plannedBefore) return previous.request?.digest === requestDigest
     // What it put first for its next unit: a repair made at its close is not among its open tasks yet.
-    const queued = [previous?.priorityTask, leftRecovery(previous)?.taskId, openRepair(previous?.gate?.repair) ? previous.gate.repair.task : null]
-    const open = new Set([...(previous?.openTasks ?? []), ...queued]), next = [...(status.runnable ?? []), ...queued], rows = new Set((status.remaining ?? []).map((task) => task.id))
-    const goesOn = requestDigest && !plannedBefore ? previous?.request?.digest === requestDigest : next.some((id) => open.has(id) && rows.has(id) && (!selectedIds || selectedIds.includes(id)))
+    const queued = [previous.priorityTask, leftRecovery(previous)?.taskId, openRepair(previous.gate?.repair) ? previous.gate.repair.task : null]
+    const open = new Set([...(previous.openTasks ?? []), ...queued]), inbox = await inboxNow(), checked = new Set(hostWaits(inbox, here).map(({ line }) => line))
+    const held = new Set([...(status.held ?? []).map(({ id }) => id), ...inbox.filter(({ kind, line }) => ['parked', 'waiting'].includes(kind) && !checked.has(line)).flatMap(({ refs }) => refs)])
+    return (status.remaining ?? []).some(({ id }) => open.has(id) && !held.has(id) && (!selectedIds || selectedIds.includes(id)))
+  }
+  // Such a run keeps the preference. One of its own, or a tool or a model of its own, stands over it.
+  const keepPreference = async (status) => {
+    if (['prefer', 'provider', 'model'].some((key) => options[key] !== undefined)) return
     const last = prefer
-    prefer = goesOn ? previous.prefer : undefined
+    prefer = previous?.prefer && await goesOn(status) ? previous.prefer : undefined
     // One that this version cannot read is left out: a preference never stops a run.
     try { preferred = preferencesOf({ prefer }) } catch { prefer = undefined; preferred = [] }
     if (prefer && prefer !== last) process.stderr.write(`[vibe loop] 이전 실행의 --prefer ${prefer}를 이어 씁니다. 다른 조합으로 돌리려면 --prefer나 --provider를 지정하세요.\n`)
   }
-  keepPreference(state)
+  await keepPreference(state)
   let verify = await readVerification(root)
   let requiredVerificationTiers = Boolean(previous?.requiredVerificationTiers || previous?.verify?.declared || previous?.verify?.partial || verify.declared || verify.partial)
   const selectBatch = (verify) => {
@@ -655,7 +667,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       plannedBefore = requestDigest && previous.request?.digest === requestDigest && previous.request.planned
       if (requestText) selectedIds = plannedBefore ? previous.scope ?? [] : []
       // Its tasks may have come with the merge.
-      keepPreference(previous.prefer ? await deps.status({ ...options, targetRoot: root, tag: options.tag }) : {})
+      await keepPreference(previous.prefer ? await deps.status({ ...options, targetRoot: root, tag: options.tag }) : {})
       if (prefer) plan.prefer = prefer
       else delete plan.prefer
       continued = { remote: found.remote, branch: record.branch, host: record.host ?? null, head: found.tip, snapshots: found.snapshots, report: record.report ?? null }
@@ -729,7 +741,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   let requestedConfig = { ...appliedConfig }, phase = 'preflight', heartbeatAt = new Date().toISOString(), supervisor = null, closing = false
   const metadata = new LoopMetadata(root, directory, report, options.tag, runId, { fault: deps.fault, beat: deps.beat })
   // The plan of a chat turn that waits for this run: the host writes the running task and its phase,
-  // with no session and no model. openTasks: the scope's open tasks at the last boundary.
+  // with no session and no model. openTasks: the scope's open tasks at the last boundary or after the last unit.
   const turn = delegatedReporter('loop', { ...process.env, ...options.env })
   let openTasks = [...initialIds].filter(inScope), lastFinished = null
   const controller = new AbortController()
@@ -758,11 +770,6 @@ export async function vibeLoop(options = {}, injected = {}) {
     sent.finally(() => deliveries.delete(sent))
     return sent
   }
-  const stateFile = path.join(root, 'spec/STATE.md')
-  // The owner's inbox as this clone has it now (nothing is fetched): the coordination branch's
-  // lines, plus the section a STATE that has not moved it still carries. Nothing here is in the tree.
-  const coordNow = async () => deps.view({ ...context, state: await readFile(stateFile, 'utf8').catch(() => null) }, { fetch: false })
-  const inboxNow = async () => inboxEntries((await coordNow()).doc.inbox)
   // Tasks the coordination branch refused this run (another session holds them, or their finished
   // copy waits to land): skipped until the run ends, never parked or repaired from here.
   const refused = new Map()
@@ -1314,7 +1321,6 @@ export async function vibeLoop(options = {}, injected = {}) {
   }
   // Tasks nobody starts now: parked for the owner, or waiting on work outside any session.
   const heldRefs = async () => new Set((await inboxNow()).filter((entry) => ['parked', 'waiting'].includes(entry.kind)).flatMap((entry) => entry.refs))
-  const here = hostName()
   // What the receipt needs that only the end of the run shows, read once after the close with no
   // model: the tasks in scope still in STATE (not another session's), the waits and held tasks in the
   // inbox, and — only when everything else ended cleanly — the spec errors left. An unreadable fact stays null.
@@ -2156,7 +2162,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       // Only checked acceptance or the task's close clears that: a planning recovery's commit does not
       // show the implementation route works, and a unit that commits but is unfinished keeps its route.
       if (TASK_ID.test(selected ?? '')) {
-        if (unfinished && before.head === after.head && after.accepted <= before.accepted) stalled.set(selected, [...(stalled.get(selected) ?? []).filter((entry) => runLabel(entry) !== runLabel(route)), route])
+        // An adapter runs with no route when no tool can run now: that leaves none to avoid.
+        if (unfinished && before.head === after.head && after.accepted <= before.accepted) { if (route) stalled.set(selected, [...(stalled.get(selected) ?? []).filter((entry) => runLabel(entry) !== runLabel(route)), route]) }
         else if (after.accepted > before.accepted || (!failed && receipt.result.outcome === 'completed' && ['task', 'fix'].includes(receipt.result.kind))) stalled.delete(selected)
       }
       const moved = limitNotes.get(selected)
@@ -2270,13 +2277,16 @@ export async function vibeLoop(options = {}, injected = {}) {
       const progressed = before.head !== after.head || before.state !== after.state || before.inbox.join('\n') !== after.inbox.join('\n') || Boolean(leftover)
       failureStreak = failed && !(cut && progressed) ? failureStreak + 1 : 0
       noProgress = progressed ? 0 : noProgress + 1
+      // The record of a run that ends here names the tasks this unit planned, too.
+      const left = await readFile(stateFile, 'utf8').catch(() => null)
+      if (left !== null) openTasks = summarizeState(left).tasks.map(({ id }) => id).filter((id) => TASK_ID.test(id ?? '') && inScope(id))
       await save()
       // At most one notice per unit, only when it left the owner something to judge (after any park).
       const judged = judgmentItems(before, { state: after.state, inbox: entry.parked ? await inboxLines() : after.inbox }, receipt.result, { foreign: foreignTasks(after.state, after.coordination, options.tag) })
       const notice = judged.length ? judgmentNotice(count, taskId, judged) : null
       if (notice) notify(() => loopEvent(directory, { runId, tag: options.tag, cwd: root, notifyCommand: options.notifyCommand }, 'needs-judgment', notice))
       // One line a waiting host reports (vibe loop --wait-event unit-finished); it carries the unit's judgment.
-      await event('unit-finished', { unit: count, task: taskId, kind: receipt.result?.kind ?? null, outcome: entry.specGate?.ok === false ? 'rejected by spec gate' : entry.checkGate?.held ? 'held by a failed task check' : receipt.result?.outcome ?? (cut ? `cut (${receipt.stopped})` : 'failed'), route: runLabel(route), ...(route.account ? { account: route.account } : {}), ms: entry.ms, ...(entry.parked ? { parked: true } : {}),
+      await event('unit-finished', { unit: count, task: taskId, kind: receipt.result?.kind ?? null, outcome: entry.specGate?.ok === false ? 'rejected by spec gate' : entry.checkGate?.held ? 'held by a failed task check' : receipt.result?.outcome ?? (cut ? `cut (${receipt.stopped})` : 'failed'), route: runLabel(route), ...(route?.account ? { account: route.account } : {}), ms: entry.ms, ...(entry.parked ? { parked: true } : {}),
         ...(notice ? { judgment: { count: notice.count, items: notice.items, more: notice.more } } : {}) })
       if (cut) await event('unit-cut', { unit: count, task: taskId, cause: receipt.stopped, ms: entry.ms, snapshot: leftover?.ref ?? null, next: recovery?.taskId === taskId ? recovery.reason : entry.parked ? 'parked' : null })
       else if (receipt.stopped) {
