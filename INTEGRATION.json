@@ -1637,10 +1637,11 @@
       "branch": "gusta-session-start-spu1-1eab5165",
       "head": "8e284674145765346399180d89eac65be739f837",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T01:07:51.566Z",
+      "status": "paused",
+      "at": "2026-12-28T01:07:53.274Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "4ba002a6cd58f94ef017db1f": {
       "id": "4ba002a6cd58f94ef017db1f",
