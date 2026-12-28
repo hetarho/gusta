@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - fix -: completed · claude[claude2] (c2e5bf189c28)
+- task T643: completed · claude/sonnet@high → claude[claude2] (8b77a62c3f32)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -524,6 +525,7 @@ gusta-kind: report
 - 261227 parked HYPER-55: T602 반영 뒤 소유자 확인: 휴대폰에서 라이브 맨 위 릴리스 줄이 제품 카드 위에 한 줄로 보이는지, 누르면 기록만 보이고 끝까지 내리면 더 불러오는지, 긴 버전 이름과 대기 수가 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
+- review T643 (unit 2): approved by codex, 1 findings
 
 ## next
 - continue remaining work
