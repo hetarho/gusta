@@ -302,6 +302,9 @@ npx @haeram/gusta vibe brief T012                # 태스크가 기대는 결정
 npx @haeram/gusta vibe sketch serve tag-filter  # gusta-sketch 와이어프레임(.tmp/sketch/tag-filter/)을 127.0.0.1 포트 하나로 — 살아 있으면 재사용, 기본 8시간 뒤 종료
 npx @haeram/gusta vibe sketch status            # 기록된 스케치 서버와 alive
 npx @haeram/gusta vibe sketch stop tag-filter   # 스케치 서버 정지·기록 삭제 (--all은 전부)
+npx @haeram/gusta vibe showcase serve --branch feature/cart --command 'npm ci && npm run dev'  # 브랜치 하나를 이 기기에서 띄우고 주소를 출력 — 명령은 브랜치 끝을 받은 별도 worktree에서 127.0.0.1의 $PORT로 서빙
+npx @haeram/gusta vibe showcase list            # 지금 돌고 있는 쇼케이스와 끝나는 시각
+npx @haeram/gusta vibe showcase stop feature/cart  # 멈추고 worktree를 지움 (브랜치는 그대로)
 npx @haeram/gusta vibe plan-sync                # 기획 브랜치(SETTINGS plan, 미정이면 land)의 최신을 합침 — 기획·채번 전
 npx @haeram/gusta vibe plan-push                # spec/만 담은 기획 커밋을 기획 브랜치에 올림 (태스크 ID 충돌이면 거절)
 npx @haeram/gusta vibe session publish --tag k3f9 --json  # 같은 작업 공간에서 실패한 마감 업로드만 재시도
@@ -343,6 +346,14 @@ npx @haeram/gusta vibe check --tier batch --tag k3f9 -- pnpm run test   # 마감
 npx @haeram/gusta vibe check --heavy -- pnpm run test:e2e   # 제품 단계가 production일 때만: 실패한 CI E2E job 재현 (그 밖의 단계는 거절)
 npx @haeram/gusta vibe preflight --probe-workspace current --probe 'pnpm run test' --allow-tool 'Bash(pnpm run *)'
 ```
+
+`vibe showcase`는 상시 서버 없이 쓸 수 있습니다. 상시 서버가 있는 기기에서는 프로젝트 방의 세션(프로젝트 사용자)만 `serve`·`list`·`stop`을 쓸 수 있습니다. 소유자의 계정과 root를 포함한 다른 계정은 거절합니다. 상시 서버가 없는 Linux 기기에서는 root만 거절합니다.
+
+띄운 브랜치는 `stop`하거나 띄운 지 12시간이 지나면 멈춥니다. 멈춘 다음 worktree와 기록을 지우며, 브랜치는 이 기기에서도 원격에서도 지우거나 옮기지 않습니다.
+
+- 12시간이 지났는데도 돌고 있으면 다음 `vibe prune`이 멈춥니다. SETTINGS `prune-branches`가 `false`여도 멈춥니다.
+- 명령이 스스로 끝나고 남은 worktree와 기록도 다음 `vibe prune`이 지웁니다. `vibe prune`은 세션과 loop가 끝날 때 돌고, 상시 서버는 한 시간마다 돌립니다.
+- 바뀐 파일이나 추적하지 않는 파일이 있는 worktree는 기록과 함께 남습니다. `prune-branches`가 `false`면 모든 worktree가 남습니다.
 
 batch/group 검사(`vibe check --tier batch|group`)이 실패하면 결과의 `next`에 실패한 명령·로그와, 고친 부분만 `--tier task --diff-base <검사한 커밋>`으로 먼저 확인하라는 안내가 실립니다.
 
