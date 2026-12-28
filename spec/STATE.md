@@ -67,7 +67,7 @@ gusta-registered: true
 | T666 | Identifiers and comments in the renamed modules lose the word hyper, and a test keeps it out | ARCH HYPER | T660 T665 | todo |
 | T667 | The client package folder `hyper/` becomes `web/` | ARCH HYPER | T661 T662 T665 T666 T685 | todo |
 | T668 | The assigning skill `gusta-hyper` becomes `gusta-lobby` and spells `gusta web` | ARCH HYPER | T655 T666 T667 T673 | todo |
-| T669 | FORMAT carries the rule for a renamed SSOT domain, and lint and brief read a renamed document | ARCH | T662 | todo |
+| T669 | FORMAT carries the rule for a renamed SSOT domain, and lint and brief read a renamed document | ARCH | T662 | doing@261228.brandweb |
 | T670 | This repository's live documents cite `WEB-n`: `spec/ssot/HYPER.md` becomes `WEB.md` | ARCH | T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 | todo |
 | T673 | The entry skill called with no request names the open plans when no task remains | ARCH | T672 T675 | todo |
 | T674 | The end of a planning conversation closes its settled comparisons and removes the closed ones past their keep time | ARCH | T669 T672 | todo |

@@ -21,7 +21,7 @@
       "sha256": "0e4499fbed6e5f9c2e440560a132cf9e0f63c506a5f5dbe005ae6e4e567bdaa2"
     },
     ".agents/gusta/gusta-create-architecture/assets/FORMAT.md": {
-      "sha256": "9430a3b104f6da52aabefc6793b892de7f5932f6ecdfb23b0cc510dc7cecf5bb"
+      "sha256": "8efad3a18278b91df82c8bce5f9f12576f7c49386d819160e91491fe142a19dd"
     },
     ".agents/gusta/gusta-create-architecture/assets/STATE.md": {
       "sha256": "3fe27bd63418ec619becb74356bc2b330df4ead5cd1fc71e9ac240e6fe79100c"
@@ -342,7 +342,7 @@
       "sha256": "998bb7e8463a9537777b8f978acaf9e0e842caad51b9c69e6d58eca6fe7951d5"
     },
     ".claude/skills/gusta-create-architecture/assets/FORMAT.md": {
-      "sha256": "9430a3b104f6da52aabefc6793b892de7f5932f6ecdfb23b0cc510dc7cecf5bb"
+      "sha256": "8efad3a18278b91df82c8bce5f9f12576f7c49386d819160e91491fe142a19dd"
     },
     ".claude/skills/gusta-create-architecture/assets/STATE.md": {
       "sha256": "3fe27bd63418ec619becb74356bc2b330df4ead5cd1fc71e9ac240e6fe79100c"

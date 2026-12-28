@@ -55,6 +55,11 @@ gusta-kind: format
 - time of day (SESSIONS active·unlanded, STATE work): ISO 8601 UTC, `2026-10-13T07:44Z`
 - rev: rN. +1 per policy change, one chg line (`- rN YYMMDD <ID>-n✎ summary`). First write: `- r1 YYMMDD initial`. A ✎ summary MUST keep the old value as `old→new` (e.g. `BM-11✎ limit 100→50`); a `-` summary states what was removed. Wording-only editing (gusta-doc-review) is not a policy change: no rev, no chg line.
 - chg lines are never deleted or folded away — an unconsumed delta and an in-flight task's freshness check both read them. A summary may be shortened, but its `<ID>-n` marks and `old→new` values stay.
+- renamed SSOT domain: the document moves to `ssot/<NEW>.md` and stays one document. Every decision keeps its number (`STORE-4` → `SHOP-4`). The rename alone adds no rev and no chg line.
+  - its quote line ends with `was:<OLD>@<rev>`, the old ID and the last rev written under it: `> r9 | what the shop sells | was:STORE@9`. After a second rename it names both, oldest first: `was:STORE@9 SHOP@14`. An old ID is never given to another domain.
+  - live documents take the new ID: SSOT, STATE, active tasks and ideation, kit records, and a review document that is open or ready.
+  - history keeps the old ID: `tasks/done/`, `ideation/done/`, a review document in st converted, `reports/`, the saved history under `work/`, RELEASES entries and the chg lines written before the rename.
+  - the rename waits while a doing task, or a task finished and not landed, cites the domain.
 - date: YYMMDD (260905). Inside a decision a date appears only as measurement provenance (`measured 260903: 424 of 572`), never as who decided when.
 - task st: `todo` → `doing@date.tag` → `done@date`. Stuck: `blocked@date` (one-line reason in the task's ## result). tag = 2-4 chars chosen by the claiming session
 - empty value: `-` (never leave a cell blank)
@@ -63,7 +68,7 @@ gusta-kind: format
 - commands anywhere (decision, task, report — verify etc.): backtick code, runnable as-is, no inline commentary
 
 ## Skeletons (section order fixed; only (opt) may be omitted; no sections beyond the skeleton)
-- ssot: `# <ID> <name>` / `> rN | <one-line purpose>` / `## decisions` / `## flow`(opt) / `## constraints`(opt) / `## chg`
+- ssot: `# <ID> <name>` / `> rN | <one-line purpose> | was:<OLD>@<rev>(opt)` / `## decisions` / `## flow`(opt) / `## constraints`(opt) / `## chg`
 - task: `# T### <title>` / `> st:.. | ssot:<decision IDs, space-separated> | base:<ID>@rev(per referenced domain, space-separated) | dep:T### or - | touches:<repo-relative paths or ->(opt) | lane:<kebab-case or ->(opt) | explore:<N>m or <N>h or ->(opt) | run:<tool>/<model>@<effort> or ->(opt) | ref:<branch or ->(opt) | kit:<name>@<version> or ->(opt)` / `## goal` / `## acceptance` / `## impl notes` / `## result`(filled at done·blocked — empty means untouched)
 - task result lines: `- outcome: <what works now>` / `- at: <git commit SHA the checks ran on, or ->` / `- verified: <the checks that actually ran>` / `- limits: <what is still open, or ->`. Anything a later change must obey is not a result — raise it to the SSOT.
 - ideation: `# IDEATION <slug>` / `> st:.. | stage:<n>(opt) | <one-line want>` / `## vision` / `## explored` / `## shape` / `## views`(opt) / `## prototype`(opt) / `## domains` / `## open`

@@ -186,6 +186,19 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
     scope.value = 'domain'
   }
 
+  // A finished task keeps citing a renamed domain by its old ID (FORMAT "renamed SSOT domain"):
+  // the same citations by the ID its document has now.
+  const currentIds = async (citations) => {
+    const found = []
+    for (const citation of citations) {
+      const [old] = citation.split(/[-@]/)
+      let now = old
+      if (!known.has(old)) for await (const [id, target] of allDocs()) if (target?.was.some((was) => was.id === old)) now = id
+      found.push(now + citation.slice(old.length))
+    }
+    return found
+  }
+
   // tasks
   const tasks = []
   const activeFiles = (await source.list('spec/tasks')).filter((name) => name.endsWith('.md'))
@@ -200,7 +213,8 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
     if (archived) issue('warn', 'archived-task', `${id}는 tasks/done/의 완료 기록입니다 — 그때의 기준이지 현재 규칙이 아닙니다.`)
     if (!sections(content).has('result')) issue('error', 'unbounded-task', `${file}에 ## result가 없습니다 — 잘린 태스크이거나 골격 위반입니다.`)
     const body = content.split(/\r?\n/).filter((line) => !line.startsWith('> ') && !/^# /.test(line)).join('\n')
-    tasks.push({ id, file, content, sha256: sha256(content), archived: Boolean(archived), ssot: splitRefs(fields.get('ssot')), base: splitRefs(fields.get('base')), body })
+    const [ssot, base] = [splitRefs(fields.get('ssot')), splitRefs(fields.get('base'))]
+    tasks.push({ id, file, content, sha256: sha256(content), archived: Boolean(archived), ssot: archived ? await currentIds(ssot) : ssot, base: archived ? await currentIds(base) : base, body })
   }
 
   // inclusion
@@ -384,9 +398,14 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
     for (let rev = from + 1; rev <= (target.rev ?? from); rev += 1) if (!seen.has(rev)) gaps.push(rev)
     if (gaps.length) issue('error', 'history-gap', `${target.path} chg에 r${gaps.join(', r')} 줄이 없습니다 — r${from} 이후 변경을 다 확인할 수 없습니다.`)
     history.push({ domain, from, to: target.rev, lines: inRange, missing: gaps })
-    for (const line of inRange) for (const ref of refsIn(line, null)) if (ref.number !== null) {
-      if (!changed.has(refId(ref))) changed.set(refId(ref), new Set())
-      changed.get(refId(ref)).add(`${domain}@${from}`)
+    for (const line of inRange) {
+      // A line written before a rename marks this document's decisions under the old ID.
+      const rev = Number(line.match(CHG_LINE)[1])
+      const current = (ref) => target.was.some((was) => was.id === ref.domain && rev <= was.rev) ? { ...ref, domain } : ref
+      for (const ref of references(line).map(current)) if (ref.number !== null && known.has(ref.domain)) {
+        if (!changed.has(refId(ref))) changed.set(refId(ref), new Set())
+        changed.get(refId(ref)).add(`${domain}@${from}`)
+      }
     }
   }
   for (const since of parsed.since) {
@@ -497,9 +516,11 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
   // waiting line can hold back any decision the change rests on. A decided or suggest line is a
   // record or an option about its own subject: it rides only when it names a task or a decision
   // the call names (cited, root, changed), else every unit pays for the inbox's history.
+  // A line written before a rename names the decision by the old ID of its domain.
   const own = tasks.map((task) => task.id)
-  const strong = new Set([...own, ...[...included.values()].filter((entry) => entry.strong).map((entry) => entry.id)])
-  const named = new Set([...own, ...[...included.values()].filter((entry) => entry.via.some((via) => NAMED.has(via.kind))).map((entry) => entry.id)])
+  const names = (entry) => [entry.id, ...docs.get(entry.domain).was.map((was) => `${was.id}-${entry.block.number}`)]
+  const strong = new Set([...own, ...[...included.values()].filter((entry) => entry.strong).flatMap(names)])
+  const named = new Set([...own, ...[...included.values()].filter((entry) => entry.via.some((via) => NAMED.has(via.kind))).flatMap(names)])
   const about = (line) => { const entry = line.match(INBOX_LINE); return entry && entry[3].split(/\s+/).some((ref) => (HOLDS.has(entry[2]) ? strong : named).has(ref)) }
   // The coordination branch's lines first, then those only the source's STATE holds (a project
   // that has not moved its inbox yet). The rules above stay on the one source; only these lines
@@ -513,7 +534,7 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
   const inboxSource = coordination && !coordination.error ? { branch: coordination.branch, commit: coordination.commit ?? null, ...(legacy.length ? { state: legacy.length } : {}) } : null
 
   const domains = [...docs.values()].filter((target) => target && (decisions.some((entry) => entry.domain === target.id) || sectionList.some((entry) => entry.domain === target.id) || history.some((entry) => entry.domain === target.id)))
-    .map((target) => ({ id: target.id, path: target.path, rev: target.rev, sha256: target.sha256 })).sort((a, b) => (a.id < b.id ? -1 : 1))
+    .map((target) => ({ id: target.id, path: target.path, rev: target.rev, sha256: target.sha256, ...(target.was.length ? { was: target.was.map((was) => was.raw) } : {}) })).sort((a, b) => (a.id < b.id ? -1 : 1))
   // Where the size comes from: tasks, each decision under its strongest reason, sections, history.
   const parts = [...tasks.map((task) => ['tasks', task.content]), ...decisions.map((entry) => [entry.via[0].kind, entry.text]),
     ...sectionList.map((entry) => ['sections', entry.text]), ...history.flatMap((entry) => entry.lines.map((line) => ['history', line]))]
@@ -600,7 +621,8 @@ export function renderBrief(brief) {
   const domainOrder = [...new Set([...brief.decisions.map((entry) => entry.domain), ...brief.sections.map((entry) => entry.domain)])]
   for (const domain of domainOrder) {
     const info = brief.domains.find((entry) => entry.id === domain)
-    out.push('', `## ${domain} r${info?.rev ?? '?'} · ${info?.path ?? '-'} · sha256:${short(info?.sha256)}`)
+    // The old ID of a renamed domain: history and inbox lines below may still name it.
+    out.push('', `## ${domain} r${info?.rev ?? '?'} · ${info?.path ?? '-'}${info?.was ? ` · was:${info.was.join(' ')}` : ''} · sha256:${short(info?.sha256)}`)
     for (const entry of brief.decisions.filter((item) => item.domain === domain)) out.push(entry.text)
     for (const section of brief.sections.filter((item) => item.domain === domain)) out.push(`### ${domain} ${section.name}`, section.text)
   }

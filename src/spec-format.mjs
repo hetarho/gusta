@@ -144,12 +144,19 @@ function closedText(lines) {
   return kept.join('\n')
 }
 
+// The `was:` field of a renamed domain's quote line (FORMAT "renamed SSOT domain"): each ID the
+// document had, with the last rev written under it. A malformed entry has no id: lint reports it.
+const formerIds = (quote) => splitRefs(quoteFields(quote).get('was')).map((raw) => {
+  const [, id = null, rev] = raw.match(/^([A-Z]{2,6})@(\d+)$/) ?? []
+  return { raw, id, rev: Number(rev) }
+})
+
 // One SSOT doc with line numbers. A decision block runs from its top-level bullet to the next
 // top-level bullet or heading, whatever the lines in between look like — an unindented table or
 // continuation line is still part of the decision, never silently cut off.
 export function parseSsot(markdown) {
   const lines = markdown.split(/\r?\n/)
-  const doc = { title: null, rev: null, sections: new Map(), decisions: new Map(), duplicates: [], malformed: [], orphans: [] }
+  const doc = { title: null, rev: null, was: [], sections: new Map(), decisions: new Map(), duplicates: [], malformed: [], orphans: [] }
   let section = null
   let block = null
   let lastDecision = null
@@ -171,7 +178,10 @@ export function parseSsot(markdown) {
     }
     if (!section) {
       doc.title ??= line.match(/^#\s+(\S+)/)?.[1] ?? null
-      if (doc.rev === null && line.startsWith('> ')) doc.rev = Number(line.slice(2).match(/^r(\d+)\b/)?.[1] ?? NaN)
+      if (doc.rev === null && line.startsWith('> ')) {
+        doc.rev = Number(line.slice(2).match(/^r(\d+)\b/)?.[1] ?? NaN)
+        doc.was = formerIds(line)
+      }
       continue
     }
     section.lines.push(line)
