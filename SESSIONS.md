@@ -787,6 +787,7 @@ gusta-kind: sessions
 - 261228 decided T670 ARCH-44: 이름을 바꾼 도메인의 제목과 태스크 범위 → 제목은 `# WEB Web client and always-on host`로 정했다(대안: `WEB Always-on server`). 이유: ARCH-42가 이 도메인이 다루는 두 가지를 부르는 말이고, 옛 제목의 hyper는 이제 아무것도 가리키지 않는다. 또 `bin/gusta.mjs`를 touches에 더했다(대안: 완료기준의 검색에서 그 파일을 뺀다). 이유: 그 파일의 주석이 결정 ID 둘을 인용하고 검색은 저장소 전체를 본다
 
 ## log
+- 261228 gusta-update-ssot WEB start
 - 261228 T670 done
 - 261228 T723 done
 - 261228 T668 done
@@ -806,4 +807,3 @@ gusta-kind: sessions
 - 261228 T675 integrated
 - 261228 T656 integrated
 - 261228 T664 integrated
-- 261228 T663 integrated
