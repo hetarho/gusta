@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261228-shclose
-> mode:autopilot | host:srv2304254 | from:2026-12-28T22:05:54.330Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-28T22:05:54.330Z | to:2026-12-28T23:12:44.422Z | push:develop
 
 ## done
 - planning T728 T729 T730 T731: completed · claude[claude2] (9ed471db2c3b)
@@ -639,6 +639,10 @@ gusta-kind: report
 - review T730 (unit 5): changes_requested by codex, 3 findings → T734
 - review T734 (unit 6): approved by codex
 - review T731 (unit 7): approved by codex, 1 findings
+- time: 1h07m — planning 6m/1, implementation 54m/6 (model 34m, task checks 20m), gate 0m, CI 0m, host 6m; slowest T731 20m; input 15.2M tokens, cache read 94%
+- task checks: 16 runs, 20m; avg over 60s: `node --import ./test/helpers/hermetic-env.mjs --test test/prune-comparisons.test.mjs` avg 174s ×2, `node --test --test-name-pattern='/^a comparison (whose|goes|another)/' test/prune-comparisons.test.mjs & a=$!; node --test --test-name-pattern='/^a comparison (?!whose|goes|another)/' test/prune-comparisons.test.mjs & b=$!; node --test --test-skip-pattern='/^a comparison/' test/prune-comparisons.test.mjs & c=$!; node --test --test-concurrency=4 --test-skip-pattern='/^(Yammy choices survive provider|a reviewed run opens one private gallery)/' test/choices.test.mjs test/exhibits.test.mjs test/prune.test.mjs test/publish-previews.test.mjs test/vibe-ab-remote.test.mjs test/vibe-ab.test.mjs test/vibe-sketch-save.test.mjs test/web-exhibits.test.mjs test/web-progress.test.mjs & d=$!; r=0; for p in $a $b $c $d; do wait $p || r=1; done; exit $r` avg 111s ×2, `node --import ./test/helpers/hermetic-env.mjs --test --test-concurrency=4 test/choices.test.mjs test/publish-previews.test.mjs test/exhibits.test.mjs test/web-exhibits.test.mjs test/prune.test.mjs test/prune-sketch.test.mjs test/vibe-sketch-save.test.mjs test/vibe-ab-remote.test.mjs test/surface-boundary.test.mjs` avg 62s ×2 — suggested for the batch gate (inbox)
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-shclose-0b841446 at 43f29219c4e4ab5a377090658fefe3552b3e78bb
