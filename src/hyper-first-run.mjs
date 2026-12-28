@@ -1,5 +1,5 @@
-// `gusta hyper` with no command: leads the owner from a bare machine to a started server and a pairing code,
-// and shows the status on a server that already runs (HYPER-8).
+// `gusta vps` with no command: leads the owner from a bare machine to a started server and a pairing code,
+// and shows the status on a server that already runs (HYPER-8). `gusta web` on a host shows that status alone (HYPER-57).
 import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -366,12 +366,13 @@ const inherit = (command, args, options = {}) => new Promise((resolve, reject) =
 
 // `deps` replaces the outside world: call (commands), inTerminal (commands that take the terminal), choose (the
 // prompt), output, fs, now, sleep, and the functions of the modules this leads through.
-export async function firstRunCLI(_command, args = [], deps = {}) {
+// `command` is `setup`, or `web` for the status alone.
+export async function firstRunCLI(command, args = [], deps = {}) {
   if (args.length) throw new SkillPackageError(`Unexpected arguments: ${args.join(' ')}`)
   const env = deps.env ?? process.env, uid = deps.uid ?? process.getuid?.(), platform = deps.platform ?? process.platform
   const output = deps.output ?? process.stdout, language = deps.language ?? await readUiLanguage(), t = translator(language)
   if (platform !== 'linux') {
-    output.write(t('A hyper server needs Linux with systemd. To try it here, run gusta hyper serve.\n', '하이퍼 서버에는 systemd가 있는 Linux가 필요합니다. 여기서 써 보려면 gusta hyper serve를 실행하세요.\n'))
+    output.write(t('gusta vps runs on a Linux machine with systemd. To try the server here, run gusta web serve.\n', 'gusta vps는 systemd가 있는 Linux 기기에서 실행합니다. 서버를 여기서 써 보려면 gusta web serve를 실행하세요.\n'))
     process.exitCode = 1
     return
   }
@@ -408,20 +409,21 @@ export async function firstRunCLI(_command, args = [], deps = {}) {
       await inTerminal('sudo', ['-v'])
     },
     // The rest runs as the service user, which shows the list itself. Its exit code becomes this one's.
-    async handOver() {
+    async handOver(command = 'setup') {
       context.erase()
       const ignore = () => {} // Ctrl-C is for the program that has the terminal.
       process.on('SIGINT', ignore)
       try {
-        const handed = await handToServiceUser(['setup', ...args], { call, uid, platform, inTerminal, cwd: HYPER_USERS.root, env })
+        const handed = await handToServiceUser([command, ...args], { call, uid, platform, inTerminal, cwd: HYPER_USERS.root, env })
         return handed ? { state: 'handed-over' } : { state: 'failed', text: t(`The user ${HYPER_USERS.service} was not created.`, `${HYPER_USERS.service} 사용자가 만들어지지 않았습니다.`) }
       } finally { process.off('SIGINT', ignore) }
     },
   }
+  if (command === 'web') return showHost(context)
   if (service && (isService || await runtimeVersion({ call }))) {
     if (!isService) await context.administrator()
-    const [command, ...argv] = await asServiceUser(['systemctl', '--user', 'is-active', UNIT], { call, uid })
-    if ((await call(command, argv)).code === 0) return isService ? showStatus(context) : void await context.handOver()
+    const [program, ...argv] = await asServiceUser(['systemctl', '--user', 'is-active', UNIT], { call, uid })
+    if ((await call(program, argv)).code === 0) return isService ? showStatus(context) : void await context.handOver()
   }
   await runSteps(deps.steps ?? FIRST_RUN_STEPS, context)
 }
@@ -429,4 +431,14 @@ export async function firstRunCLI(_command, args = [], deps = {}) {
 async function showStatus({ deps, serviceDeps, output, inspect: check }) {
   await (deps.serviceCLI ?? serviceCLI)('status', [], { ...serviceDeps, output: text => output.write(text) })
   output.write(`${(await check()).map(rowLine).join('\n')}\n`)
+}
+
+// The status whatever the server's state: no step runs, so none starts a server. The server's own copy can be of an older
+// version (HYPER-59), so another account asks it with the two commands every version has.
+async function showHost(context) {
+  if (context.isService) return showStatus(context)
+  await context.handOver('status')
+  if (process.exitCode) return // The hand-over was refused, and the next one would be too.
+  await context.handOver('doctor')
+  process.exitCode = 0 // The check ends with 1 when a requirement is missing. Showing that is no failure.
 }

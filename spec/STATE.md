@@ -54,7 +54,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T655 | `gusta web` and `gusta vps` answer one subcommand table, and `gusta hyper` is its alias | HYPER ARCH | T662 | todo |
 | T656 | Session instructions and answers to a session spell `gusta web`, and a test pins the word of each reader | HYPER ARCH | T655 T663 | todo |
 | T657 | The CLI's answers to a person spell `gusta vps`, and no visible string says hyper | HYPER ARCH | T655 T656 T658 T662 T663 T664 | todo |
 | T658 | The host guide is `docs/vps-setup.md`, the old path keeps a stub, and the docs spell `gusta vps` | HYPER ARCH SITE | T655 T656 T662 | todo |
@@ -107,12 +106,11 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| onebrand | 4 | 19 | 1 | 18 | 2 | 0 | 0 | 2026-12-28T08:20:15.163Z | [history](work/onebrand.json) |
+| onebrand | 4 | 19 | 2 | 17 | 1 | 0 | 0 | 2026-12-28T08:33:05.196Z | [history](work/onebrand.json) |
 
 ## next
 - inspect work board for remaining tasks
 - gusta-implement-task T674
-- gusta-implement-task T655
 - gusta-implement-task T697 (assignment by usage and strengths, T697–T712 with T689: at once T689 T697 T703 T705 T706 T711; then the lanes routing T698 T699 and renewal T707 T708, and T704; then T700 T701 T702 T709 T710; T712 last)
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
 - gusta-sketch review/token-cost-261224 (F4, F5 and F7 wait for the owner's choice; re-measured 261228 on 0.29.0, where F4 landed a failing result in one of three runs on one task)

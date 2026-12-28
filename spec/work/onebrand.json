@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T08:20:15.163Z",
-  "sourceCommit": "b3a8994e80d36d399533e46add2641f0b5658faa",
+  "snapshotAt": "2026-12-28T08:33:05.196Z",
+  "sourceCommit": "4ebbfb31b105da8c20a1e187518206c2e90d2cbf",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -63,22 +63,14 @@
   },
   "summary": {
     "total": 19,
-    "completed": 1,
-    "remaining": 18,
-    "running": 2,
+    "completed": 2,
+    "remaining": 17,
+    "running": 1,
     "review": 0,
     "blocked": 0,
     "unassigned": 16
   },
   "tasks": [
-    {
-      "id": "T655",
-      "title": "`gusta web` and `gusta vps` answer one subcommand table, and `gusta hyper` is its alias",
-      "dep": [
-        "T662"
-      ],
-      "status": "doing"
-    },
     {
       "id": "T656",
       "title": "Session instructions and answers to a session spell `gusta web`, and a test pins the word of each reader",
@@ -262,19 +254,68 @@
       "contributors": [
         "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-1"
       ],
-      "status": "doing",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-28T08:16:04.495Z",
       "startCommit": "b3a8994e80d36d399533e46add2641f0b5658faa",
+      "verifiedCommit": "6b9cd308cf2daa790ff2fedb853123b3465576ba",
+      "submittedBase": "4ebbfb31b105da8c20a1e187518206c2e90d2cbf",
+      "submissionId": "3ceb700e-d22d-4e7b-ba97-9736e2d48c07",
+      "submittedAt": "2026-12-28T08:29:18.197Z",
+      "risk": null,
       "dispatch": {
-        "id": "41b3ed08-8e95-4748-97df-608a3bf4e3b3",
+        "id": "a936f895-bb3e-49ba-9fd4-77a1e7b03e87",
         "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 1,
-        "provider": "claude",
-        "model": "opus",
-        "status": "running",
-        "startedAt": "2026-12-28T08:16:06.753Z"
-      }
+        "provider": "codex",
+        "model": "gpt-6.3-astra",
+        "status": "finished",
+        "startedAt": "2026-12-28T08:29:18.902Z",
+        "finishedAt": "2026-12-28T08:33:04.364Z",
+        "error": null,
+        "summary": "T655 커밋 6b9cd308을 기준 커밋 4ebbfb31과 대조했습니다. 25개 하위 명령의 기존 연결, 서버 유무에 따른 분기, 별칭 호환과 양국어 도움말이 승인 기준을 충족합니다. 작업자 검사 87건과 handover 시나리오 1건, lint 통과를 확인했습니다. 실제 호스트 위임과 전체 검증은 조정자 호스트에 남깁니다."
+      },
+      "review": {
+        "id": "d5cc7715-82a5-427a-9624-adc81872a62c",
+        "owner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T655 커밋 6b9cd308을 기준 커밋 4ebbfb31과 대조했습니다. 25개 하위 명령의 기존 연결, 서버 유무에 따른 분기, 별칭 호환과 양국어 도움말이 승인 기준을 충족합니다. 작업자 검사 87건과 handover 시나리오 1건, lint 통과를 확인했습니다. 실제 호스트 위임과 전체 검증은 조정자 호스트에 남깁니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T655 src/hyper-first-run.mjs:442-443",
+            "message": "서비스 계정에 위임한 status가 성공한 뒤 doctor가 종료 코드 130으로 중단돼도 gusta web은 성공으로 종료합니다. 필수 항목 누락을 나타내는 코드 1만 정상화하고 다른 비정상 종료 코드는 보존하는 편이 좋습니다."
+          }
+        ],
+        "commit": "6b9cd308cf2daa790ff2fedb853123b3465576ba",
+        "baseCommit": "4ebbfb31b105da8c20a1e187518206c2e90d2cbf",
+        "submissionId": "3ceb700e-d22d-4e7b-ba97-9736e2d48c07",
+        "createdAt": "2026-12-28T08:29:18.403Z",
+        "finishedAt": "2026-12-28T08:33:04.361Z"
+      },
+      "steps": [
+        {
+          "taskId": "T655",
+          "commit": "6b9cd308cf2daa790ff2fedb853123b3465576ba",
+          "at": "2026-12-28T08:29:18.191Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T08:29:17.802Z",
+              "finishedAt": "2026-12-28T08:29:18.040Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T08:29:17.802Z",
+          "finishedAt": "2026-12-28T08:29:18.040Z"
+        }
+      ]
     },
     {
       "id": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
@@ -322,6 +363,8 @@
       "submittedBase": "b3a8994e80d36d399533e46add2641f0b5658faa",
       "submissionId": "ce587553-488d-4436-a2c8-d05b8ed51954",
       "submittedAt": "2026-12-28T08:18:56.443Z",
+      "integratedCommit": "4ebbfb31b105da8c20a1e187518206c2e90d2cbf",
+      "integratedAt": "2026-12-28T08:20:16.003Z",
       "risk": null,
       "dispatch": {
         "id": "fd84b95e-ba4f-488f-b114-7e6c082a5f2d",
@@ -368,6 +411,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T08:18:56.030Z",
           "finishedAt": "2026-12-28T08:18:56.291Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T08:20:15.530Z",
+          "finishedAt": "2026-12-28T08:20:15.772Z"
         }
       ]
     }
@@ -938,6 +988,280 @@
       "group": "onebrand",
       "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
       "taskId": "T661",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 27,
+      "at": "2026-12-28T08:20:15.876Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T08:20:15.530Z",
+            "finishedAt": "2026-12-28T08:20:15.772Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 28,
+      "at": "2026-12-28T08:20:16.003Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "4ebbfb31b105da8c20a1e187518206c2e90d2cbf",
+        "integratedAt": "2026-12-28T08:20:16.003Z"
+      }
+    },
+    {
+      "sequence": 29,
+      "at": "2026-12-28T08:29:17.455Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 30,
+      "at": "2026-12-28T08:29:17.639Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 31,
+      "at": "2026-12-28T08:29:17.662Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 32,
+      "at": "2026-12-28T08:29:18.197Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "6b9cd308cf2daa790ff2fedb853123b3465576ba",
+        "submittedBase": "4ebbfb31b105da8c20a1e187518206c2e90d2cbf",
+        "submissionId": "3ceb700e-d22d-4e7b-ba97-9736e2d48c07",
+        "submittedAt": "2026-12-28T08:29:18.197Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T655",
+            "commit": "6b9cd308cf2daa790ff2fedb853123b3465576ba",
+            "at": "2026-12-28T08:29:18.191Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T08:29:17.802Z",
+                "finishedAt": "2026-12-28T08:29:18.040Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T08:29:17.802Z",
+            "finishedAt": "2026-12-28T08:29:18.040Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 33,
+      "at": "2026-12-28T08:29:18.200Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "41b3ed08-8e95-4748-97df-608a3bf4e3b3",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T08:16:06.753Z",
+          "finishedAt": "2026-12-28T08:29:18.200Z",
+          "error": null,
+          "summary": "`gusta web`, `gusta vps` and the alias `gusta hyper` now answer one table of 25 subcommands. All seven acceptance lines are met. The edits are uncommitted, for the host runner.\n\nWhat changed:\n- **Table:** `COMMAND_GROUPS` in `src/hyper-contract.mjs` holds the rows under HYPER-57's three groups. `anywhere` marks the four subcommands (`setup`, `doctor`, `serve`, `screens`) that answer without a server.\n- **Refusal:** on a machine with neither a host nor a server of the caller's own, the other 21 refuse before `previewRoute` asks and before any module loads. They name `gusta vps` on Linux and `gusta web serve` on macOS and Windows.\n- **`gusta web` alone:** on a host it shows the status and runs no first-run step. With only a server of the caller's own it prints the address and device count without asking systemd. Otherwise it says the screen is not ready.\n- **Help and first run:** `--help` takes its groups and marks from the table, in both languages. The first run's macOS and Windows refusal uses the new words.\n\nChecks run:\n- `vibe check --tier task` passed: 87 tests in six files, lint, and the one test in `test/hyper-e2e.test.mjs` that holds the `handover` call, unchanged. That test starts no browser.\n- A one-off comparison with the parent commit's router gave 15,000 identical answers and 5,112 new refusals, all where HYPER-57 puts them.\n\nLimits:\n- The group is the key a row stands under, not a field of the row, because `test/hyper-tools-service.test.mjs:310` (outside touches) pins one row's exact shape.\n- On a host, any account other than the service user gets the status by handing over `status` and then `doctor`. This was tested with stand-ins only, not on a real host.\n- `gusta web` alone exits with code 1 when there is neither a host nor a server. HYPER-57 leaves that open.\n- The other tests in `test/hyper-e2e.test.mjs`, the full suite and packaging are left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 34,
+      "at": "2026-12-28T08:29:18.403Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "d5cc7715-82a5-427a-9624-adc81872a62c",
+          "owner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729/reviewer-1",
+          "status": "reviewing",
+          "commit": "6b9cd308cf2daa790ff2fedb853123b3465576ba",
+          "baseCommit": "4ebbfb31b105da8c20a1e187518206c2e90d2cbf",
+          "submissionId": "3ceb700e-d22d-4e7b-ba97-9736e2d48c07",
+          "createdAt": "2026-12-28T08:29:18.403Z"
+        }
+      }
+    },
+    {
+      "sequence": 35,
+      "at": "2026-12-28T08:29:18.902Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "a936f895-bb3e-49ba-9fd4-77a1e7b03e87",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-28T08:29:18.902Z"
+        }
+      }
+    },
+    {
+      "sequence": 36,
+      "at": "2026-12-28T08:29:18.908Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "a936f895-bb3e-49ba-9fd4-77a1e7b03e87",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-28T08:29:18.902Z"
+        }
+      }
+    },
+    {
+      "sequence": 37,
+      "at": "2026-12-28T08:33:04.361Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "d5cc7715-82a5-427a-9624-adc81872a62c",
+          "owner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T655 커밋 6b9cd308을 기준 커밋 4ebbfb31과 대조했습니다. 25개 하위 명령의 기존 연결, 서버 유무에 따른 분기, 별칭 호환과 양국어 도움말이 승인 기준을 충족합니다. 작업자 검사 87건과 handover 시나리오 1건, lint 통과를 확인했습니다. 실제 호스트 위임과 전체 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T655 src/hyper-first-run.mjs:442-443",
+              "message": "서비스 계정에 위임한 status가 성공한 뒤 doctor가 종료 코드 130으로 중단돼도 gusta web은 성공으로 종료합니다. 필수 항목 누락을 나타내는 코드 1만 정상화하고 다른 비정상 종료 코드는 보존하는 편이 좋습니다."
+            }
+          ],
+          "commit": "6b9cd308cf2daa790ff2fedb853123b3465576ba",
+          "baseCommit": "4ebbfb31b105da8c20a1e187518206c2e90d2cbf",
+          "submissionId": "3ceb700e-d22d-4e7b-ba97-9736e2d48c07",
+          "createdAt": "2026-12-28T08:29:18.403Z",
+          "finishedAt": "2026-12-28T08:33:04.361Z"
+        }
+      }
+    },
+    {
+      "sequence": 38,
+      "at": "2026-12-28T08:33:04.364Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "a936f895-bb3e-49ba-9fd4-77a1e7b03e87",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-28T08:29:18.902Z",
+          "finishedAt": "2026-12-28T08:33:04.364Z",
+          "error": null,
+          "summary": "T655 커밋 6b9cd308을 기준 커밋 4ebbfb31과 대조했습니다. 25개 하위 명령의 기존 연결, 서버 유무에 따른 분기, 별칭 호환과 양국어 도움말이 승인 기준을 충족합니다. 작업자 검사 87건과 handover 시나리오 1건, lint 통과를 확인했습니다. 실제 호스트 위임과 전체 검증은 조정자 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 39,
+      "at": "2026-12-28T08:33:04.445Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
