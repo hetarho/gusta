@@ -44,12 +44,12 @@ test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 
     const dry = await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)
     assert.deepEqual([dry.reason, dry.agents], [undefined, ['claude', 'codex', 'agy']])
     assert.deepEqual(dry.routing.map(({ task, run, source, policy, warning }) => [task, run, source, policy, warning]), [
-      ['T001', 'claude', 'own', 'default', undefined], ['T002', 'codex', 'own', 'default', undefined], ['T003', 'claude', 'own', 'default', undefined],
+      ['T001', 'claude/sonnet@high', 'task', 'default', undefined], ['T002', 'codex/sol@high', 'task', 'default', undefined], ['T003', 'claude', 'own', 'default', undefined],
     ])
-    // A named tool runs at its own setting too, with no catalog read.
+    // A named tool runs at its own setting too, with no catalog read: only a run: on that tool gives it a model.
     const pinned = async (options, injected) => (await vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', dryRun: true, ...options }, { ...deps, ...injected })).routing.map(({ task, run, source }) => [task, run, source])
     const unread = { catalog: () => assert.fail('no catalog') }
-    assert.deepEqual(await pinned({}, unread), ['T001', 'T002', 'T003'].map((task) => [task, 'claude', 'explicit']))
+    assert.deepEqual(await pinned({}, unread), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude', 'explicit']])
     assert.deepEqual(await pinned({ tasks: 'T003', model: 'haiku', effort: 'low' }, unread), [['T003', 'claude/haiku@low', 'explicit']])
     // The named tool runs even when the catalog says it cannot.
     assert.deepEqual(await pinned({ tasks: 'T003' }, { catalog: () => buildCatalog({ claude: { ...CLAUDE, loggedIn: false }, codex: CODEX }, ['claude', 'codex']) }), [['T003', 'claude', 'explicit']])
