@@ -15,7 +15,7 @@ After the server's GUSTA changed, each room is held until the owner presses Upda
 - v1: - / not: -
 
 ## domains
-- [?] HYPER: HYPER-46, when a project is updated without the press
+- [?] WEB: WEB-46, when a project is updated without the press
 
 ## open
 - Does the owner want it, and what happens in a project where a run works or a file of GUSTA was changed?

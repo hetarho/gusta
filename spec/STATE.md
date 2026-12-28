@@ -38,7 +38,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 72 | 72 | - | 0 |
-| HYPER | 80 | 80 | - | 0 |
+| WEB | 80 | 80 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -54,7 +54,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T670 | This repository's live documents cite `WEB-n`: `spec/ssot/HYPER.md` becomes `WEB.md` | ARCH | T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 | todo |
+| T670 | This repository's live documents cite `WEB-n`: `spec/ssot/HYPER.md` becomes `WEB.md` | ARCH | T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 | doing@261228.brandd |
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 
 ## work
@@ -90,7 +90,7 @@ gusta-registered: true
 - gusta-implement-task T552 (Live environment values named by the coordinator: T552 first, then T553 and T554, T555 last)
 - gusta-implement-task T551 (adding a project commits the GUSTA it installs)
 - gusta-implement-task T550 (external session: kept through a closed browser, 24 hours)
-- gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
+- gusta-update-ssot ARCH WEB (ideation account-reach: one sign-in for every machine)
 - gusta-implement-task T531 (inbox language: T531 T532 first, then T533; after landing the owner asks for the translation of the saved lines)
 - gusta-sketch inbox-owner-language (the screen that separates what needs an answer from a record: waits for the owner's answer)
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)

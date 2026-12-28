@@ -17,7 +17,7 @@ The owner wants the accounts shown in the accounts view to be usable "on any ser
 - [x] Machines share the list of accounts (tool and label) and the owner signs in once per machine ← the owner wants one registration to serve every machine
 
 ## shape
-- Rooms: written to ARCH r41 and HYPER r48, tasks T473 to T476.
+- Rooms: written to ARCH r41 and WEB r48, tasks T473 to T476.
 - Machines: no channel between two machines exists today except the Git remote, which must not carry a credential. A narrow machine-to-machine identity is new.
 - Machines, three shapes found: (1) the owner sends one account from machine X to machine Y over an authenticated channel, both keep the long-lived sign-in; (2) X alone refreshes and Y receives a short-lived token at the start of a turn; (3) the sign-in stays on X and Y runs its sessions on X.
 - Recommended order: measure how each tool's server treats one sign-in refreshed from two machines. If both stay signed in, build (1). If one is signed out, build (2) for the tools that allow it.
@@ -32,7 +32,7 @@ The owner wants the accounts shown in the accounts view to be usable "on any ser
 
 ## domains
 - [?] ARCH: ARCH-16 (one machine, never reads or stores a credential) for the machines part. The rooms part is in ARCH-16 and ARCH-18 at r41.
-- [?] HYPER: HYPER-5 (an identity between servers), HYPER-10 (send and receive in the accounts view), HYPER-17 (fixed commands) for the machines part. The rooms part is in HYPER-10 and HYPER-13 at r48.
+- [?] WEB: WEB-5 (an identity between servers), WEB-10 (send and receive in the accounts view), WEB-17 (fixed commands) for the machines part. The rooms part is in WEB-10 and WEB-13 at r48.
 
 ## open
 - Does a tool's server rotate the refresh token and refuse the earlier one? Needs two machines with the same sign-in.

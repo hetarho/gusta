@@ -12,7 +12,7 @@ No rule names the language of an inbox line today: FORMAT gives cfg.lang to inte
 ## explored
 - [o] Write every new inbox line in cfg.lang, and translate the saved lines once on the owner's request ← the owner chose it on 261226 over the rule alone and over translation on the screen; it removes the cause and the lines already saved without a model call at every read
 - [x] The rule for new lines alone ← not chosen; the 133 saved lines in English would stay
-- [x] Translate on the screen ← not chosen; it adds a model call to the read of Progress, which has none today (HYPER-42)
+- [x] Translate on the screen ← not chosen; it adds a model call to the read of Progress, which has none today (WEB-42)
 - [?] The Progress screen separates what needs the owner's answer from what is only a record
 
 ## shape
@@ -27,7 +27,7 @@ No rule names the language of an inbox line today: FORMAT gives cfg.lang to inte
 
 ## domains
 - [o] ARCH: the language of an inbox line and the translation of saved lines →ARCH-35
-- [?] HYPER: HYPER-42 and HYPER-45, if the screen separates answers from records
+- [?] WEB: WEB-42 and WEB-45, if the screen separates answers from records
 
 ## open
 - "Cannot tell what to do" is a second problem beside the language: 388 of the 562 lines are decided lines that already went ahead with the recommendation, and only 42 parked lines hold work. Does the owner want the screen to separate what needs an answer from what is only a record?
