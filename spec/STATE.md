@@ -94,7 +94,6 @@ gusta-registered: true
 | T710 | The server starts the weekly renewal, and its projects read the same table | ARCH | T708 T711 | todo |
 | T711 | A machine-wide setting turns the weekly renewal of the strengths off | ARCH | - | todo |
 | T712 | The CLI guide and the design notes describe the preference, the briefing and the strengths table | ARCH | T700 T701 T702 T704 T708 T711 | todo |
-| T717 | gusta-create-task runs the gap reading and settles what it lists | ARCH | T716 | doing@261228.tokcost |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
