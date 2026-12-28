@@ -977,6 +977,19 @@ test('behind a preference that is passed over stand only the options that take t
   assert.equal(label(route('-', 'codex/retired')), 'codex')
 })
 
+test('a preferred tool whose every combination is at a limit is passed over, never run without a model', () => {
+  const agy = { ...GROUPED, models: GROUPED.models.filter(({ model }) => model.startsWith('claude-')) }
+  const route = (role, asked, input) => routeAgent({ role, policy: policy(ALL), catalog: catalog(ALL, { agy }), ...dispatch({ 'agy/default': figure(10, 100) }), preferred: prefer(asked), ...input })
+  for (const role of ['worker', 'reviewer', 'scout', 'variant']) for (const input of [{}, { explicit: { effort: 'high' } }, { recommended: 'codex/terra@high' }, { efforts: set(`${role}:high`) }]) {
+    for (const asked of ['agy', 'agy@high']) {
+      const got = route(role, `${asked},claude/opus`, input)
+      assert.deepEqual([got.chosen.tool, got.chosen.model, got.source, passed(got)[0]], ['claude', 'opus', 'preference', [asked, 'usage-limit']])
+    }
+  }
+  // At its own setting it has a combination without a model, which counts with its own models.
+  assert.equal(label(route('scout', 'agy', { models: chosen('-') })), 'agy')
+})
+
 test('a named tool at its own setting leaves the model of a run: that is at a limit, past the switch or not listed', async () => {
   const listing = catalog(ALL, { agy: GROUPED })
   const named = (tool, recommended, input) => routeNamed({ policy: policy(ALL), models: chosen('-'), explicit: { tool }, recommended, ...input }, async () => listing)

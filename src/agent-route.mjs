@@ -254,9 +254,11 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     const entry = model && !set ? listed(tool, model) : null
     if (model && !set && !entry) return { reason: 'model-unavailable' }
     if (entry && pin.effort && !entry.efforts.includes(pin.effort)) return { reason: 'effort-unsupported' }
-    // Without a model: the route its tool gets without the preference. A tool whose models are unread has its own setting.
+    // Without a model: the route its tool gets without the preference. When it gets none, all its options are blocked, and
+    // one of them says why. A tool without options, as one whose models are unread, has its own setting.
+    const ofTool = (option) => option.tool === tool, shut = usable.find(ofTool)
     let route = entry ? { tool, model, effort: pin.effort ?? (own(tool) ? null : fitEffort(entry.efforts, openEffort)) }
-      : chain.find((option) => option.tool === tool) ?? settle(withPin(tool))
+      : chain.find(ofTool) ?? settle(shut ? { ...shut, effort: pin.effort ?? shut.effort } : withPin(tool))
     route = { tool, model: route.model ?? null, effort: route.effort ?? null }
     if (roleEffort) route = withRoleEffort(route)
     else if (effort && !pin.effort) route = withEffort(route, effort)

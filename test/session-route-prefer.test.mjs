@@ -122,6 +122,21 @@ test('a pinned effort and a difficulty go with a preference, and neither is refu
   assert.equal(label(await route({ prefer: 'codex', difficulty: 'hard' })), 'claude/opus@high')
 })
 
+test('a preferred tool alone is passed over when a limit holds every model that takes the pinned effort', async (t) => {
+  const { root, route } = await setup(t)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: agy:difficulty\n')
+  const runtime = runtimeRoot({ git: { commonDir: path.join(root, '.git') } }), resetAt = new Date(Date.now() + 3600000).toISOString()
+  const agy = { installed: true, loggedIn: true, models: [{ model: 'gemini-neon', efforts: ['low'], context: null, priority: 0 }, { model: 'claude-opus-5-5', efforts: ['high'], context: null, priority: 1 }] }
+  const deps = { runtime, inspect: async () => ({ providers: ['claude', 'codex', 'agy'].map((provider) => ({ provider, compatible: true })) }), catalog: async () => buildCatalog({ claude: CLAUDE, codex: CODEX, agy }, ['claude', 'codex', 'agy']) }
+  for (const [percent, expected] of [[100, ['claude/opus@high', ['usage-limit']]], [10, ['agy/claude-opus-5-5@high', []]]]) {
+    await recordUsage(runtime, { tool: 'agy', percent: 10, resetAt, groups: [{ id: '3p', percent, resetAt }] })
+    for (const role of ['scout', 'variant']) {
+      const got = await route({ prefer: 'agy,claude/opus', effort: 'high' }, role, deps)
+      assert.deepEqual([label(got), got.preference.passed.map(({ reason }) => reason)], expected)
+    }
+  }
+})
+
 test('by the default policy a preference past the switch runs beside a difficulty that the other tool cannot apply', async (t) => {
   const { root, route } = await setup(t)
   await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n')
