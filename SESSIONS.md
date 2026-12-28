@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| tcgate | srv2304254 | autopilot | 2026-12-28T01:04Z | 2026-12-28T01:25Z | T682 | gusta-session-start-tcgate-1363fea2 | 195c7727cc6a | 4ba002a6cd58f94ef017db1f |
+| tcgate | srv2304254 | autopilot | 2026-12-28T01:04Z | 2026-12-28T01:32Z | - | gusta-session-start-tcgate-1363fea2 | f0a778fd6cbb | 4ba002a6cd58f94ef017db1f |
 | brandweb | srv2304254 | autopilot | 2026-12-28T01:06Z | 2026-12-28T01:06Z | - | gusta-session-start-brandweb-8fe4f1ff | ca142bce6186 | ac55cb7c221b2cc542ea6f05 |
 
 ## inbox
@@ -683,8 +683,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T651 | tcgate | gusta-session-start-tcgate-1363fea2 | 06e1835da056 | 2026-12-28T01:24Z |
+| T682 | tcgate | gusta-session-start-tcgate-1363fea2 | f0a778fd6cbb | 2026-12-28T01:32Z |
 
 ## log
+- 261228 T682 done
 - 261228 T651 done
 - 261228 T681 done
 - 261228 T650 done
@@ -704,4 +706,3 @@ gusta-kind: sessions
 - 261228 T645 done
 - 261228 gusta-create-task T645 planned (failed check of the integration branch)
 - 261228 sketch task-check-gate start
-- 261228 T644 done
