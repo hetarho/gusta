@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| kitpush | srv2304254 | autopilot | 2026-12-28T00:09Z | 2026-12-28T00:15Z | T644 | gusta-session-start-kitpush-b67cb147 | 3fb29a110435 | e6a52522271f44e0a8e7ea2e |
+| kitpush | srv2304254 | autopilot | 2026-12-28T00:09Z | 2026-12-28T00:16Z | - | gusta-session-start-kitpush-b67cb147 | 25758a61d4af | e6a52522271f44e0a8e7ea2e |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -686,8 +686,10 @@ gusta-kind: sessions
 | T636 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | e88b06117d1e | 2026-12-27T23:49Z |
 | T642 | t638a | gusta-session-start-t638a-2989a18a | 0ce62231cbf5 | 2026-12-27T23:52Z |
 | T643 | kitpush | gusta-session-start-kitpush-b67cb147 | 5c360b2db98a | 2026-12-28T00:14Z |
+| T644 | kitpush | gusta-session-start-kitpush-b67cb147 | 25758a61d4af | 2026-12-28T00:16Z |
 
 ## log
+- 261228 T644 done
 - 261228 T643 done
 - 261228 sketch kit-update-always-published: HYPER r72 HYPER-46, T643 T644; ideation converted, the update without a press deferred to project-kit-auto-update
 - 261228 gusta-create-task HYPER start
@@ -707,4 +709,3 @@ gusta-kind: sessions
 - 261227 ideation resume-after-restart converted
 - 261227 gusta-create-task HYPER start
 - 261227 T637 done
-- 261227 gusta-update-ssot HYPER start
