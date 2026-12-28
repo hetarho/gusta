@@ -763,6 +763,7 @@ gusta-kind: sessions
 - 261228 decided T668 T670: 5차 요청 8(패턴이 지목한 파일·touches) → corrected. T668:15에 패턴은 지목한 파일에서만 허용하므로(T666:13) `skills/gusta-hyper/` 아래를 지목한 파일 이름이 폴더 이동을 따른다고 적음(`skills/gusta-lobby/references/screens.md`). T670은 open·ready 리뷰 문서를 고쳐 쓰므로 touches에 `spec/review` 추가(지금 여섯은 모두 converted라 고칠 파일은 없음). 또 T670의 옛 이름 문장 목록에 r71의 ARCH-45를 더함(실측: 'the server of the hyper orchestrator')
 - 261228 suggest review/token-cost-261224: 0.29.0 재실측(261228): 이 기기에서 도구 자체 설정(기본값)으로 맡기면 난이도 경로보다 첫 단위 2.2배, 마감까지 4.8배, 리뷰어 입력 9.4배였고 3회 중 1회는 반영되지 않았다. 추천: 이 프로젝트의 agents-models를 claude:difficulty,codex:difficulty로 둔다. 대안: 그대로 두고 ARCH r71 구현을 기다린다(워커는 태스크 run:을 따르게 되지만 Codex 리뷰어는 자체 설정으로 남는다).
 - 261228 suggest review/token-cost-261224: F4(기획자 run:을 한 단계 낮춤) 재실측: 한 태스크에서 sonnet@medium 3회 중 1회가 probe에 실패하는 결과를 반영했고 high 리뷰어가 승인했다. 다른 태스크는 같은 결과에 32% 저렴했다. 추천: F4는 채택하지 않고 보류로 두며, 태스크 문서가 데이터 형태와 규칙을 고정한 경우로 좁혀 다시 잰다.
+- 261228 suggest review/token-cost-261224: 여러 세션이 같은 내용을 다시 읽는 비용(261228 실측): 단위 비용의 59%가 캐시 쓰기다. 단위 계약과 태스크 스킬을 메시지 앞 고정 블록으로 옮기면 다음 단위가 4.9k 토큰을 캐시에서 읽는다(단위당 약 3%, F7). 리뷰어 명령 출력의 28~86%는 워커가 이미 읽은 파일이다. 추천: CLI가 만드는 리뷰 묶음과 이어 가는 수정 세션을 다음 실측 대상으로 삼고, F7은 그 결과와 함께 고른다.
 
 ## unlanded
 | id | tag | branch | commit | at |
