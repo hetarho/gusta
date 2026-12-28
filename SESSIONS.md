@@ -742,6 +742,7 @@ gusta-kind: sessions
 - 261228 decided T696: 반영 커밋의 CI 통과 기준을 이 단위에서 어떻게 닫을까 → 호스트의 반영 뒤 확인(post-land, not-run)으로 넘긴다고 고쳐 쓰고 태스크를 닫는다 (alt: CI가 돌 때까지 열어 둔다). 이유: CI는 반영 뒤에만 돌아 이 세션에서 관찰할 수 없다. 통과로 적지 않았다
 - 261228 decided T665 T670: 조정 기록·원격을 못 읽었다고 볼 조건 → `vibe status --json --tag <세션 태그>`의 `coordination.error`, `coordination.sync.reason`이 `error` 또는 `backoff`, `git.fetchError` 중 하나면 blocked. `disabled`·`no-remote`·`remote-branch-missing`은 이 clone의 기록이 전부라 막지 않음 (alt: `error`만 막기 | 동기화하지 못한 모든 이유에서 막기)
 - 261228 decided T674: 읽지 못하는 선택이 앞선 `vibe ab stop <slug> --remove`를 멈추는 자리 → CLI가 거절(`abStop`이 화면을 멈추기 전에 거절하고 선택을 지목). 그래서 touches에 `src/choices.mjs`와 함께 `src/vibe-ab.mjs`와 두 테스트 추가. 플래그의 저장 단계는 공유 선택을 못 읽으면 이 기기 목록으로 대체하지 않고 그 비교를 통째로 남김 (alt: 스킬 8절이 `gusta choices`를 읽어 판단 | `settleChoice`만 거절하고 `abStop`은 그대로)
+- 261228 decided T674: 브랜치의 보존 기간이 적용되는 비교 → 기획 기록이 버린 showcase의 브랜치 전부와 고른 변형의 브랜치만 남고, 고르지 않은 변형의 브랜치는 기간과 무관하게 변형과 함께 지움(`src/prune.mjs:395`의 `keepBranches`와 같음) (alt: 닫힌 비교의 모든 브랜치를 기간 동안 보존)
 
 ## log
 - 261228 sketch agent-strengths start
