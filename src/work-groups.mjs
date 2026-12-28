@@ -903,6 +903,14 @@ export async function commitWorkerWork(options) {
   }
 }
 
+// Who returned the work whose last task check fails while it passed before the task (ARCH-41).
+const TASK_CHECK = 'task-check'
+const returnedOnce = (attempt) => [attempt.review, attempt.correction, ...(attempt.reviewHistory ?? [])].some((review) => review?.owner === TASK_CHECK && review.tasks.includes(attempt.taskId))
+
+// injected.taskGate({ workspace, base, commit, taskId }): the failures the work added to its base, in words,
+// null when it compared and found none, undefined when nothing failed. It throws when a failure could not be
+// compared, which blocks the work. An added failure keeps the work from
+// being submitted: it goes back to its worker once, and is then blocked.
 // Task-level checks are optional: the worker runs the tests its change touches, while
 // full suites belong to unit integration and group finish.
 export async function submitWork(options, injected = {}) {
@@ -919,19 +927,29 @@ export async function submitWork(options, injected = {}) {
     const ids = unitTasks(attempt)
     // A first submission diffs from the previous lane step. A resubmission (a review fix,
     // an integration fix) diffs from the commit it fixes, so only the fix's impact runs again.
+    // Work a task check returned keeps its base: the returned commit holds the failure itself.
     const steps = attempt.steps ?? []
     const previous = steps.some((entry) => entry.taskId === attempt.taskId)
-      ? attempt.correction?.commit ?? steps.filter((entry) => ids.includes(entry.taskId)).at(-1)?.commit
+      ? (attempt.correction?.owner === TASK_CHECK ? attempt.correction.baseCommit : attempt.correction?.commit) ?? steps.filter((entry) => ids.includes(entry.taskId)).at(-1)?.commit
       : steps.find((entry) => entry.taskId === ids[ids.indexOf(attempt.taskId) - 1])?.commit
     const diffBase = previous && previous !== current.workerCommit && await ancestor(context.cwd, previous, current.workerCommit) ? previous
       : (await git(context.cwd, ['merge-base', current.commit, current.workerCommit])).trim()
     const covered = ids.slice(ids.indexOf(attempt.taskId), current.reach + 1)
+    const added = await injected.taskGate?.({ workspace: attempt.workspace, base: diffBase, commit: current.workerCommit, taskId: attempt.taskId })
+    options.signal?.throwIfAborted()
+    if (added) {
+      if (returnedOnce(attempt)) fail(`한 번 돌려보낸 뒤에도 이 태스크가 더한 검사 실패가 남았습니다: ${added}`)
+      const review = { id: randomUUID(), owner: TASK_CHECK, status: 'changes_requested', verdict: 'changes_requested', tasks: covered, commit: current.workerCommit, baseCommit: diffBase,
+        summary: `The task added a check failure: ${added}`, findings: [{ priority: 'P1', where: 'task check',
+          message: `Repair what the task broke: ${added}. These failures are absent on ${diffBase}, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task.` }], createdAt: now(), finishedAt: now() }
+      return await finishOperation(context, reservation, (attempt) => Object.assign(attempt, { status: 'changes_requested', review, reason: review.summary }))
+    }
     const verification = await verify(attempt.workspace, checks, current.workerCommit, options.signal, timeout,
       { TIER: 'task', DIFF_BASE: diffBase, TASK: covered.at(-1), TASKS: covered.join(' ') }, { runtime: context.root, injected, phase: options.onVerify })
-    // Another unit may integrate while checks run; the contract and SSOT must still match the new
-    // target (checkWorker re-inspects the workspace first). With no check to run, nothing ran in
+    // Another unit may integrate while checks or the comparison run; the contract and SSOT must still match the new
+    // target (checkWorker re-inspects the workspace first). With neither, nothing ran in
     // between, so the first check stands.
-    const latest = checks.length ? await checkWorker(context, reservation.group, reservation.attempt) : current
+    const latest = checks.length || added === null ? await checkWorker(context, reservation.group, reservation.attempt) : current
     if (latest.workerCommit !== current.workerCommit) fail('검증 중 워커 HEAD가 바뀌었습니다. 다시 제출하세요.')
     options.signal?.throwIfAborted()
     const at = now()
@@ -939,9 +957,11 @@ export async function submitWork(options, injected = {}) {
     const merged = (attempt) => [...(attempt.steps ?? []).filter((entry) => !covered.includes(entry.taskId)), ...recorded]
     if (current.reach < ids.length - 1) {
       // A lane step hands the same workspace its next task without waiting for review.
-      return await finishOperation(context, reservation, (attempt) => Object.assign(attempt, {
-        status: 'doing', taskId: ids[current.reach + 1], steps: merged(attempt), reason: null,
-      }))
+      return await finishOperation(context, reservation, (attempt) => {
+        // The repair it asked for is done; reviewHistory keeps the return.
+        if (attempt.correction?.owner === TASK_CHECK) delete attempt.correction
+        Object.assign(attempt, { status: 'doing', taskId: ids[current.reach + 1], steps: merged(attempt), reason: null })
+      })
     }
     await git(context.cwd, ['update-ref', `refs/gusta/attempts/${reservation.attempt.id}`, current.workerCommit])
     const risk = (reservation.group.review ?? 'all') === 'risky' ? await assessRisk(context, reservation.group, attempt, current, latest.commit) : null

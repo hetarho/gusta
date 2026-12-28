@@ -53,7 +53,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T653 | A work group returns the work of a worker whose task check failure it added | ARCH | T650 T652 | todo |
 | T655 | `gusta web` and `gusta vps` answer one subcommand table, and `gusta hyper` is its alias | HYPER ARCH | - | todo |
 | T656 | Session instructions and answers to a session spell `gusta web`, and a test pins the word of each reader | HYPER ARCH | T655 T663 | todo |
 | T657 | The CLI's answers to a person spell `gusta vps`, and no visible string says hyper | HYPER ARCH | T655 T656 T662 T663 T664 | todo |
@@ -127,3 +126,5 @@ gusta-registered: true
 - gusta-sketch local-browser-mode (what `gusta web` starts on a personal computer: waits for the owner's answer)
 - gusta-sketch chat-surfaces-freeze (whether the VS Code chat and the terminal chat are frozen: waits for the owner's answer)
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
+- gusta-implement-task T662
+- gusta-implement-task T655 T661

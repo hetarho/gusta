@@ -33,6 +33,12 @@ import { startDailyRead } from './usage-read.mjs'
 import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, limitBlocks, earliestReset, limitTarget, routingLimits } from './provider-limits.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
+import { lastTaskRuns, recordedCheck } from './vibe-check.mjs'
+import { readVerification } from './vibe-brief.mjs'
+import { compareTaskChecks } from './task-check-compare.mjs'
+import { failureText, oneSpaced, repairOlder, writeRepairTask } from './repair-task.mjs'
+import { reserveTaskIds } from './vibe-plan.mjs'
+import { GROUP_TAG } from './coord-doc.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
 
 const { repository, groupOf, attemptOf, now, fail, requireStopped, commands, tierChecks, briefFor, e2eGate } = workInternals
@@ -43,6 +49,14 @@ const MAX_DECISIONS = 3
 // Directives that continue the unit's own work (a time or usage limit, a lost run checkout), not a planning change.
 const CONTINUED = ['timeout', 'limit', 'restored']
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+// The task checks of an attempt, one file for each of its tasks: a failure of an earlier lane task is that
+// task's, and a returned task goes on in its own file.
+const checkLog = (root, attempt, taskId) => path.join(dispatchLogDir(root, attempt), `checks-${taskId}.jsonl`)
+async function lastRuns(file) {
+  const text = await readFile(file, 'utf8').catch((error) => { if (error.code === 'ENOENT') return ''; throw error })
+  // A line cut off by a killed session is no run.
+  return lastTaskRuns(text.split('\n').flatMap((line) => { try { return line.trim() ? [JSON.parse(line)] : [] } catch { return [] } }))
+}
 const positive = (value, fallback, name) => {
   const number = Number(value ?? fallback)
   if (!Number.isSafeInteger(number) || number < 1) fail(`${name}: 양의 정수가 필요합니다.`)
@@ -496,7 +510,7 @@ async function runGroup(options, deps, taken) {
     const wrapped = log.replace(/\.log$/, '.wrapped')
     const child = spawn(command, args, { cwd: job.workspace, shell: false, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'],
       // The turn's folder and the task go along, so a check this session runs names its task in the turn's plan.
-      env: { ...(options.env ?? process.env), GUSTA_CHAT_TASK: job.taskId, GUSTA_ROLE: role, GUSTA_ATTEMPT: attempt.id, GUSTA_DISPATCH: id, [COMMAND_ADAPTER_ENV]: config.kind === 'custom' ? wrapped : undefined } })
+      env: { ...(options.env ?? process.env), GUSTA_CHAT_TASK: job.taskId, GUSTA_ROLE: role, GUSTA_ATTEMPT: attempt.id, GUSTA_DISPATCH: id, ...(role === 'worker' ? { GUSTA_CHECK_LOG: checkLog(context.root, attempt.id, attempt.taskId) } : {}), [COMMAND_ADAPTER_ENV]: config.kind === 'custom' ? wrapped : undefined } })
     job.child = child
     let output = '', overflow = false, pending = '', reason = null
     // Provider events arrive as JSON lines; the adapter's own message (its error) is plain text.
@@ -597,6 +611,50 @@ async function runGroup(options, deps, taken) {
     })
   }
 
+  // The failed last runs of a worker's task checks, against the commit before its task (ARCH-41). No
+  // failure: nothing runs. Older failures are left in found, for once the submission is settled.
+  const taskNotes = [], noteTask = (job, note) => { taskNotes.push({ attempt: job.attempt, taskId: job.taskId, note }) }
+  const taskGate = (job, found) => async ({ workspace, base, commit }) => {
+    const runs = await lastRuns(checkLog(context.root, job.attempt, job.taskId)), failed = runs.filter((run) => !run.ok)
+    // Unreadable verification settings only cost this note.
+    const declared = (await readVerification(group.path).catch(() => null))?.task.map(oneSpaced), chosen = (command) => !recordedCheck(command).plan && !declared.includes(oneSpaced(command))
+    if (declared && ![...runs.map(({ command }) => command), ...taskVerify].some(chosen) && (await git(workspace, ['diff', '--name-only', base, commit, '--', '.', ':(exclude)spec'])).trim())
+      noteTask(job, 'changed files outside spec/ with no task check besides the declared command')
+    if (!failed.length) return undefined
+    const phase = verifying(job.taskId)
+    await phase(true)
+    try {
+      const { added, older, notCompared } = await (deps.compare ?? compareTaskChecks)({ targetRoot: workspace, runs: failed, before: base, signal: abort.signal })
+      if (abort.signal.aborted) return undefined
+      Object.assign(found, { older, base })
+      const unknown = notCompared.map(({ command, reason }) => `\`${command}\` (${reason.replace(/\s+/g, ' ').slice(0, 200)})`)
+      for (const each of unknown) noteTask(job, `failed check not compared with the commit before the task: ${each}`)
+      // Without an answer the failure may be the task's own. A repair turn could not tell either, so the work is held.
+      if (!added.length && unknown.length) fail(`실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: ${unknown.join(', ')}`)
+      if (!added.length) return null
+      const failures = failureText(added)
+      noteTask(job, `failure added by the task: ${failures}`)
+      return failures
+    } finally { await phase(false) }
+  }
+  // A worker may write no other task's file, so the host writes the repair task in the planning space.
+  const repairInGroup = async (job, { older, base }) => {
+    const create = async (task) => {
+      const live = groupOf(await readRuntime(context.root), group.id)
+      workInternals.noOperation(live)
+      await workInternals.assertWorkspace(context, live)
+      await workInternals.requireClean(live.path)
+      const reserve = (extra) => (deps.reserve ?? reserveTaskIds)({ targetRoot: live.path, tag: live.integrationTag ?? GROUP_TAG, count: 1, ...extra })
+      // Without the remote the number is unique in this clone.
+      const [id] = (await reserve().catch(() => reserve({ offline: true }))).ids
+      await writeRepairTask(live.path, id, task)
+      return `repair task ${id} created`
+    }
+    const made = await repairOlder({ root: group.path, id: job.taskId, older, commit: base, create })
+      .catch((error) => `no repair task was written: ${[error.message, ...(error.details ?? [])].join(' ').replace(/\s+/g, ' ').slice(0, 300)}`)
+    noteTask(job, `failed before the task too, at ${base.slice(0, 12)}: ${failureText(older)}; ${made}`)
+  }
+
   const settle = async (job) => {
     lastActivity = Date.now()
     if (job.sessionFile) {
@@ -624,7 +682,12 @@ async function runGroup(options, deps, taken) {
           current.agentChecks = mergeAgentAcceptance(current.agentChecks ?? [], result.agentChecks, { owned })
         })
         if (config.kind === 'builtin') await commitWorkerWork({ ...options, attempt: job.attempt, expectedHead: job.expectedHead, signal: abort.signal })
-        await submitWork({ ...options, attempt: job.attempt, verify: taskVerify, signal: abort.signal, onVerify: verifying(job.taskId) })
+        const found = { older: [] }
+        try {
+          const submitted = await submitWork({ ...options, attempt: job.attempt, verify: taskVerify, signal: abort.signal, onVerify: verifying(job.taskId) }, { taskGate: taskGate(job, found) })
+          // The one turn to repair it is the host's to give, whatever the run limit of the task says.
+          if (submitted.status === 'changes_requested') counts.set(job.key, Math.max(0, (counts.get(job.key) ?? 1) - 1))
+        } finally { if (found.older.length) await repairInGroup(job, found) }
       }
     } catch (error) {
       job.resultError = error.message
@@ -880,7 +943,7 @@ async function runGroup(options, deps, taken) {
     recorded = true
     await transaction(context.root, (state) => {
       const current = groupOf(state, group.id)
-      if (current.runner?.id === run.id) { current.lastRun = { ...run, stoppedAt: now(), dispatched, failures, ...(limitHits.length ? { limitHits } : {}), outcome: targetLost ? 'target-lost' : finalBoard ? outcomeFor(finalBoard) : 'needs-attention' }; delete current.runner }
+      if (current.runner?.id === run.id) { current.lastRun = { ...run, stoppedAt: now(), dispatched, failures, ...(taskNotes.length ? { taskChecks: taskNotes } : {}), ...(limitHits.length ? { limitHits } : {}), outcome: targetLost ? 'target-lost' : finalBoard ? outcomeFor(finalBoard) : 'needs-attention' }; delete current.runner }
     })
   }
   if (targetLost) {
@@ -893,7 +956,7 @@ async function runGroup(options, deps, taken) {
   const attempts = status.attempts.filter((entry) => entry.group === group.id)
   const archived = attempts.filter((entry) => activeAttempt(entry) && entry.reason && archivedTasks(board, unitTasks(entry)).length)
   return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, snapshot, snapshotError, finish, finishError, pruned, pruneError, published, summary: board.summary,
-    ...(measurement ? { measurement } : {}), ...(limitHits.length ? { limitHits } : {}), ...(run.limit ? { limit: run.limit } : {}),
+    ...(taskNotes.length ? { taskChecks: taskNotes } : {}), ...(measurement ? { measurement } : {}), ...(limitHits.length ? { limitHits } : {}), ...(run.limit ? { limit: run.limit } : {}),
     ...(limitStopped === 'usage-limit' && run.limit ? { hint: `${run.limit.limits.map((entry) => `${limitTarget(entry)} ${entry.resetAt}`).join(', ')}까지 사용량 한도 — 그 뒤 work run을 다시 실행하세요` } : limitStopped ? { hint: loopHint(limitStopped) }
       : archived.length ? { hint: archived.map((entry) => entry.reason).join('\n') } : {}),
     outcome: outcomeFor(board), ...(deadline === null ? {} : { yammyDeadline: run.yammyDeadline, yammyExpired: Boolean(run.yammyExpired) }),
@@ -912,7 +975,7 @@ const brief = (text) => String(text).slice(0, 300)
 const outcomeOf = (result) => result.ok === false ? { ok: false, error: brief(result.error) } : { outcome: result.outcome, dispatched: result.dispatched, summary: result.summary,
   ...(result.limit ? { limit: result.limit } : {}), ...(result.hint ? { hint: result.hint } : {}),
   ...(result.measurement ? { measurement: result.measurement } : {}), ...(result.published ? { published: result.published } : {}),
-  decisions: result.decisions ?? [], failures: result.failures?.length ?? 0, remaining: result.remaining?.length ?? 0,
+  ...(result.taskChecks ? { taskChecks: result.taskChecks } : {}), decisions: result.decisions ?? [], failures: result.failures?.length ?? 0, remaining: result.remaining?.length ?? 0,
   errors: Object.fromEntries(['heartbeatError', 'finishError', 'pruneError', 'snapshotError'].filter((key) => result[key]).map((key) => [key, brief(result[key])])) }
 const runnerExists = (runner) => fail('작업 묶음에 runner가 이미 있습니다. 종료 후 runner-recover로 확인하세요.', [JSON.stringify(runner)])
 
