@@ -27,13 +27,12 @@ gusta-registered: true
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
 | project-kit-auto-update | open@261228 |
-| task-check-gate | open@261228 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 60 | 60 | - | 0 |
+| ARCH | 61 | 61 | - | 0 |
 | HYPER | 73 | 73 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -56,6 +55,11 @@ gusta-registered: true
 | T646 | The sketch commands say at once when the room does not show the sketch | ARCH | - | todo |
 | T647 | The exhibits of a room name the sketch previews that have no saved record | HYPER ARCH | - | todo |
 | T648 | The Sketch view shows a notice for a sketch preview that is not saved | HYPER | T647 | todo |
+| T649 | The record of a task check carries the commit and the failed tests, and the host keeps the last run of each command | ARCH | - | todo |
+| T650 | A failed task check is compared with a run on the commit before the task | ARCH | T649 | todo |
+| T651 | The loop keeps a task out of the integration branch for a failure it added | ARCH | T650 | todo |
+| T652 | A failure older than the task gets one repair task from the loop | ARCH | T651 | todo |
+| T653 | A work group returns the work of a worker whose task check failure it added | ARCH | T650 T652 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -69,6 +73,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T649 (a failed task check is compared before the merge: T649, T650, T651, T652 in this order, T653 last)
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
