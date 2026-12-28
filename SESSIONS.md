@@ -671,6 +671,7 @@ gusta-kind: sessions
 - 261227 decided T635: T635 카드가 서버를 부르는 길은? → touches 밖인 hyper/src/app/store.ts에 defaultActions 5줄을 더했다(Chat은 store로만 서버에 닿는다). 대안: 카드에 transport를 따로 넘기기(App.tsx까지 바뀜). 이유: 기존 inboxActions·settingActions와 같은 길이고 T636이 같은 것을 쓴다
 - 261227 decided T636: T636: touches에 없는 파일도 고칠까? → 고쳤다: 두 언어 문자열(hyper/src/i18n/strings.ts), 메뉴에 목록을 넘기는 App.tsx, 카드가 store의 목록을 받는 Chat.tsx·DefaultCard.tsx, 메뉴 행 목록 테스트 (대안: 후속 태스크로 분리). 이유: 완료기준이 두 언어 문자열과 카드·시트의 동기화를 요구하는데 touches의 세 파일만으로는 채울 수 없다
 - 261227 decided T642: T642: 복원한 세션의 거절을 무엇으로 확인할까? 도구가 그 세션에서 아무 일도 하지 않았을 때(모델 출력·도구 사용·도구 결과가 하나도 없음)만 거절로 보고 새 세션에서 다시 묻는다. 대안: 도구별 오류 문구로 판별(도구 버전에 따라 깨짐). 이어 가는 턴 동안에는 기다리던 메시지를 넘기지 않고, 그때 새로 보낸 글은 기존 규칙(글이 기다리면 그 뒤에서 대기)을 따른다.
+- 261228 decided T645: 실패한 검사는 테스트와 제품 중 어느 쪽을 고칠까: 제품을 고친다. 대안은 테스트 기대값 변경. HYPER-9와 ARCH-13이 재시작 뒤에도 작업 중인 실행의 상태를 보여 주라고 정하므로 SSOT는 그대로 둔다
 
 ## unlanded
 | id | tag | branch | commit | at |
