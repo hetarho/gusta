@@ -1816,6 +1816,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "a8e44b9dd44600cd90aa8db97b6e2fea4e3c4f23"
+    },
+    "79c3cf1e3615489dbe6fd869": {
+      "id": "79c3cf1e3615489dbe6fd869",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "brandc",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-brandc-bed26a9a",
+      "head": "f7043b883b41ec442fe9d01357f752f0e4767407",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-28T16:38:54.966Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
