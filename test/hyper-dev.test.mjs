@@ -85,7 +85,7 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
   const prodCall = prodListeners.made[0].call
   const code = (await prodCall('POST', CONTRACT.localRoutes.pairCode, { headers: { 'x-gusta-local': record.localToken }, body: {} })).json().code
   const pair = await prodCall('POST', CONTRACT.routes.pair.path, { body: { code } })
-  const cookie = pair.headers['set-cookie'].split(';')[0]
+  const cookie = pair.headers['set-cookie'].map(text => text.split(';')[0]).join('; ')
   const beforeDevices = await readFile(path.join(hyperStateDir(f.env), 'devices.json'), 'utf8')
   const forwarded = []
   const prodRequest = (options, callback) => {

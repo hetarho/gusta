@@ -17,8 +17,8 @@ export const EXTERNAL = {
   reconnectMs: 24 * 60 * 60_000, // counted from the idle end
   reconnectMisses: 3, // reconnect requests in a row without an answer
 }
-export const EXTERNAL_COOKIE = '__Host-gusta-hyper-external'
-export const EXTERNAL_MARK_COOKIE = '__Host-gusta-hyper-reconnect'
+export const EXTERNAL_COOKIE = '__Host-gusta-external'
+export const EXTERNAL_MARK_COOKIE = '__Host-gusta-reconnect'
 
 const digest = value => createHash('sha256').update(value).digest()
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
