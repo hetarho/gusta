@@ -8,8 +8,8 @@ import { isIP } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { IMAGE_LIMIT } from './editor-chat.mjs'
+import { ENV, readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { readEnv } from './env-names.mjs'
 import { CLIENT_DIST, clientBuild, CONTRACT, hyperStateDir, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
 import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devLiveRoutes, devRefusal, forwardDevRead, PROTOCOL, validateHyperPorts } from './hyper-dev.mjs'
 import { createJournal } from './hyper-journal.mjs'
@@ -500,7 +500,7 @@ export async function serveCLI(command, args, deps = {}) {
   if (errors.length) throw new SkillPackageError(t(`${globalSettingsFile()} has invalid values.`, `${globalSettingsFile()} 값이 잘못됐습니다.`), errors)
   const env = deps.env ?? process.env
   // A declared development run, such as one that a test starts, renews no table and asks no ranking. It has no second user.
-  const serverDeps = { dailyUsageRead: true, keepStrengths: env.GUSTA_HYPER_DEV !== '1', ...deps, renewRuntime: deps.renewRuntime ?? (() => renewRuntime({ env })), beforeDevRecord: async ({ port }) => {
+  const serverDeps = { dailyUsageRead: true, keepStrengths: readEnv(env, ENV.dev) !== '1', ...deps, renewRuntime: deps.renewRuntime ?? (() => renewRuntime({ env })), beforeDevRecord: async ({ port }) => {
     const result = await (deps.serveHttps ?? serveHttps)({ port, httpsPort: port })
     if (result.state !== 'serving') throw new SkillPackageError(`Private HTTPS could not start: ${result.message ?? result.state}`)
   } }

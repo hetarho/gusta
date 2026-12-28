@@ -82,7 +82,7 @@ test('a coordinator that may start agents assigns by the briefing and names a pr
   assert.ok(assignment.length < 600, String(assignment.length))
   const project = await mkdtemp(path.join(os.tmpdir(), 'gusta-project-'))
   t.after(() => rm(project, { recursive: true, force: true }))
-  const places = { terminal: [{}], editor: [{ skill: '/kit/gusta/SKILL.md' }], room: [{ project }, { GUSTA_HYPER: '1' }] }
+  const places = { terminal: [{}], editor: [{ skill: '/kit/gusta/SKILL.md' }], room: [{ project }, { GUSTA_WEB: '1' }] }
   for (const [place, [options, env]] of Object.entries(places)) {
     const [first, second] = await conversation(t, options, env)
     assert.equal(first.prompt.split(assignment).length, 2, place)
