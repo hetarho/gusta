@@ -798,8 +798,10 @@ gusta-kind: sessions
 | T689 | work | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | 2026-12-28T07:01Z |
 | T661 | work | gusta-session-start-brandweb-8fe4f1ff | 4ebbfb31b105 | 2026-12-28T08:20Z |
 | T655 | work | gusta-session-start-brandweb-8fe4f1ff | 06188b99c3ec | 2026-12-28T08:33Z |
+| T718 | work | gusta-session-start-strength-07913df8 | 9440df4a4727 | 2026-12-28T09:45Z |
 
 ## log
+- 261228 T718 integrated
 - 261228 strength in progress: T698+T699 T718 (branch gusta-session-start-strength-07913df8)
 - 261228 T717 done
 - 261228 T720 done
@@ -819,4 +821,3 @@ gusta-kind: sessions
 - 261228 sketch settings-tabs start
 - 261228 T655 integrated
 - 261228 strength: the owner is away. Open judgements go to the inbox and the work lands on develop; if a defect is too serious for develop, it stays on develop-next with a note
-- 261228 gusta-update-ssot ARCH start (review/token-cost-261224: gap reading before implementation)
