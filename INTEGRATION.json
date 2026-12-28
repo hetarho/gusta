@@ -1639,6 +1639,22 @@
       "at": "2026-12-28T01:01:26.232Z",
       "agentChecks": [],
       "verificationCommands": []
+    },
+    "4ba002a6cd58f94ef017db1f": {
+      "id": "4ba002a6cd58f94ef017db1f",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "tcgate",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-tcgate-1363fea2",
+      "head": "3221491658f93198224ebbc5507d3eecfe919dec",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-28T01:01:51.198Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
