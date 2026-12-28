@@ -38,7 +38,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 72 | 72 | - | 0 |
-| WEB | 83 | 83 | - | 0 |
+| WEB | 84 | 84 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -59,6 +59,7 @@ gusta-registered: true
 | T725 | The new-conversation press asks the server in a marked room also when an empty tab is shown | WEB ARCH | T724 | todo |
 | T726 | A sheet is pushed down from anywhere on it | WEB ARCH | - | todo |
 | T727 | A room's new-conversation button stands in the Chat view only | WEB ARCH | - | todo |
+| T732 | A press on a past conversation opens its tab at once | WEB ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -74,6 +75,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
+- gusta-implement-task T732
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
 - gusta-implement-task T726
 - gusta-implement-task T727
