@@ -55,7 +55,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T732 | A press on a past conversation opens its tab at once | WEB ARCH | - | todo |
 | T728 | A preview closes when only report and STATE changes are left on its landed branch | WEB ARCH | - | todo |
 | T729 | A planning record settles a comparison it names by branch | ARCH | - | todo |
 | T730 | A comparison whose variants all landed is settled | ARCH WEB | T728 T729 | todo |
@@ -113,5 +112,4 @@ gusta-registered: true
 - gusta-sketch chat-surfaces-freeze (whether the VS Code chat and the terminal chat are frozen: waits for the owner's answer)
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
 - gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)
-- gusta-implement-task T732
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)

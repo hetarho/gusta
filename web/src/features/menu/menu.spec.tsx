@@ -23,14 +23,15 @@ async function open(options: Parameters<typeof mount>[0] = {}) {
 }
 
 /** The rooms' lists of a server with one open conversation and one closed one. */
-function conversations() {
-  const server = conversationServer([lobbyStream, roomView.stream]);
+function conversations(server = conversationServer([lobbyStream, roomView.stream])) {
   server.add(roomView.stream, [['Open', 'One']]);
   const old = server.add(roomView.stream, [['Old', 'Long ago']], false);
   // Without the lobby's list the client takes the server for one with one conversation per place.
   const paths = ['/api/lobby/conversations?open=1', '/api/rooms/sample/conversations?open=1', '/api/rooms/sample/conversations',
     `/api/rooms/sample/conversations/${old}`];
-  return Object.fromEntries(paths.map((path) => [path, server.get(path)]));
+  // Read at request time: a press can have opened a tab meanwhile.
+  return Object.defineProperties({} as Record<string, unknown>, Object.fromEntries(paths.map((path) =>
+    [path, { enumerable: true, get: () => server.get(path) }])));
 }
 
 const header = () => app!.host.querySelector('.conversation-heading')!;
@@ -156,8 +157,10 @@ it('starts a new conversation from the header of the Chat view and stays there',
   expect(app!.post.mock.calls).toEqual([['/api/rooms/sample/conversation', {}]]);
 });
 
-it('opens the past conversations and shows the chosen one in the chat', async () => {
-  await open({ answers: conversations() });
+it('opens the past conversations and the chosen one as a tab in the chat', async () => {
+  const server = conversationServer([lobbyStream, roomView.stream]);
+  await open({ answers: conversations(server) });
+  app!.post.mockImplementation(async (path, body) => server.post(path, body as Record<string, unknown>));
   await press(viewTab('Sketch'));
   await openMenu();
   await press(row('Past conversations'));
@@ -168,7 +171,10 @@ it('opens the past conversations and shows the chosen one in the chat', async ()
   expect(viewTab('Chat').getAttribute('aria-pressed')).toBe('true');
   expect([...app!.host.querySelectorAll('.message-list article')].map((message) => message.textContent))
     .toContain('Long ago');
-  expect(app!.post).not.toHaveBeenCalled();
+  const tabs = [...app!.host.querySelectorAll('.conversation-tabs [role="tab"]')];
+  expect(tabs.map((tab) => [tab.querySelector('.tab-title')!.textContent, tab.getAttribute('aria-selected')]))
+    .toEqual([['Open', 'false'], ['Old', 'true']]);
+  expect(app!.post.mock.calls).toEqual([[expect.stringMatching(/^\/api\/rooms\/sample\/conversations\/[^/]+$/), { open: true }]]);
 });
 
 it('dims Yammy with the reason of its own button while the room works', async () => {
