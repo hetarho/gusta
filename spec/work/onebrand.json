@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T16:17:57.281Z",
-  "sourceCommit": "5dd4ef70fb73e825a3271d2d48aa34e92a80a613",
+  "snapshotAt": "2026-12-28T16:28:34.092Z",
+  "sourceCommit": "5c2c45c3edb997b0206abd1e511da9958d1e4eec",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,24 +113,14 @@
   },
   "summary": {
     "total": 19,
-    "completed": 18,
-    "remaining": 1,
+    "completed": 19,
+    "remaining": 0,
     "running": 0,
     "review": 0,
     "blocked": 0,
-    "unassigned": 1
+    "unassigned": 0
   },
-  "tasks": [
-    {
-      "id": "T686",
-      "title": "A test lists the core modules that import a module of the screen, the host or the publishing, and none joins",
-      "dep": [
-        "T665",
-        "T666"
-      ],
-      "status": "todo"
-    }
-  ],
+  "tasks": [],
   "attempts": [
     {
       "id": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
@@ -1685,6 +1675,8 @@
       "submittedBase": "5dd4ef70fb73e825a3271d2d48aa34e92a80a613",
       "submissionId": "73a843c8-7473-494d-acaa-afe7eac26426",
       "submittedAt": "2026-12-28T16:16:31.955Z",
+      "integratedCommit": "5c2c45c3edb997b0206abd1e511da9958d1e4eec",
+      "integratedAt": "2026-12-28T16:17:58.315Z",
       "risk": null,
       "dispatch": {
         "id": "6dc9067f-c80a-45ef-b2dc-cc958fec3e03",
@@ -1737,6 +1729,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T16:16:31.533Z",
           "finishedAt": "2026-12-28T16:16:31.778Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T16:17:57.691Z",
+          "finishedAt": "2026-12-28T16:17:57.931Z"
         }
       ]
     },
@@ -1815,6 +1814,81 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T16:01:57.355Z",
           "finishedAt": "2026-12-28T16:01:57.604Z"
+        }
+      ]
+    },
+    {
+      "id": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "group": "onebrand",
+      "taskId": "T686",
+      "tasks": [
+        "T686"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-28T16:18:00.482Z",
+      "startCommit": "5c2c45c3edb997b0206abd1e511da9958d1e4eec",
+      "verifiedCommit": "62de07cd0e29a287f485afd46a97f47929ae334f",
+      "submittedBase": "5c2c45c3edb997b0206abd1e511da9958d1e4eec",
+      "submissionId": "da755370-52af-4425-8679-928a6f4304c5",
+      "submittedAt": "2026-12-28T16:27:59.146Z",
+      "risk": null,
+      "dispatch": {
+        "id": "19248eb0-ad92-4ad3-9e84-6cb9d37dbd8b",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-28T16:28:00.185Z",
+        "finishedAt": "2026-12-28T16:28:33.067Z",
+        "error": null,
+        "summary": "T686 at 62de07cd meets its three acceptance items and the check in ARCH-43. My own line search of `src` read the same 183 core files and found the same 14 importers as the list: the 13 in the notes plus `strengths-renew`. That module joined with T708, before this task's base, and the result reports it as a suggestion instead of changing it. The two list tests fail in both directions and name the file. The third covers static, dynamic and re-export forms for each prefix and each kept file. Each entry's phrase fits the imports I read. The only `import()` through a variable is `src/branch-serve.mjs:241`, as the result says. I ran `test/surface-boundary.test.mjs` and `test/no-hyper-name.test.mjs` (7 pass) and lint (no error, 1 warning). I did not repeat the worker's mutation runs, and the full suite is left to the final gate."
+      },
+      "review": {
+        "id": "fc394340-92fd-4f17-b987-49d78a01d90d",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T686 at 62de07cd meets its three acceptance items and the check in ARCH-43. My own line search of `src` read the same 183 core files and found the same 14 importers as the list: the 13 in the notes plus `strengths-renew`. That module joined with T708, before this task's base, and the result reports it as a suggestion instead of changing it. The two list tests fail in both directions and name the file. The third covers static, dynamic and re-export forms for each prefix and each kept file. Each entry's phrase fits the imports I read. The only `import()` through a variable is `src/branch-serve.mjs:241`, as the result says. I ran `test/surface-boundary.test.mjs` and `test/no-hyper-name.test.mjs` (7 pass) and lint (no error, 1 warning). I did not repeat the worker's mutation runs, and the full suite is left to the final gate.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "test/surface-boundary.test.mjs:36 (T686)",
+            "message": "Optional. Only comments that start a line, and `/* */` comments on one line, are removed before the search. A trailing comment such as `run() // import('./web-one.mjs')` in an unlisted core module would therefore count as an import, although the comment above the function and the result both say a comment imports nothing. No file in the tree is affected, and the error is a false failure, not a missed import. Narrow the wording, or leave it as it is."
+          }
+        ],
+        "commit": "62de07cd0e29a287f485afd46a97f47929ae334f",
+        "baseCommit": "5c2c45c3edb997b0206abd1e511da9958d1e4eec",
+        "submissionId": "da755370-52af-4425-8679-928a6f4304c5",
+        "createdAt": "2026-12-28T16:27:59.589Z",
+        "finishedAt": "2026-12-28T16:28:33.050Z"
+      },
+      "steps": [
+        {
+          "taskId": "T686",
+          "commit": "62de07cd0e29a287f485afd46a97f47929ae334f",
+          "at": "2026-12-28T16:27:59.133Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T16:27:58.719Z",
+              "finishedAt": "2026-12-28T16:27:58.960Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T16:27:58.719Z",
+          "finishedAt": "2026-12-28T16:27:58.960Z"
         }
       ]
     }
@@ -12035,6 +12109,363 @@
       "group": "onebrand",
       "attemptId": "6f73b4b9-1382-4778-9b9c-910a2fe5d2ff",
       "taskId": "T666",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 446,
+      "at": "2026-12-28T16:17:58.083Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f73b4b9-1382-4778-9b9c-910a2fe5d2ff",
+      "taskId": "T666",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T16:17:57.691Z",
+            "finishedAt": "2026-12-28T16:17:57.931Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 447,
+      "at": "2026-12-28T16:17:58.315Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f73b4b9-1382-4778-9b9c-910a2fe5d2ff",
+      "taskId": "T666",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "5c2c45c3edb997b0206abd1e511da9958d1e4eec",
+        "integratedAt": "2026-12-28T16:17:58.315Z"
+      }
+    },
+    {
+      "sequence": 448,
+      "at": "2026-12-28T16:18:00.482Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+        "group": "onebrand",
+        "taskId": "T686",
+        "tasks": [
+          "T686"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T16:18:00.482Z",
+        "startCommit": "5c2c45c3edb997b0206abd1e511da9958d1e4eec"
+      }
+    },
+    {
+      "sequence": 449,
+      "at": "2026-12-28T16:18:01.086Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 450,
+      "at": "2026-12-28T16:18:01.451Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "715f49ef-a21d-4680-9363-e0e9d7faf5d8",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T16:18:01.451Z"
+        }
+      }
+    },
+    {
+      "sequence": 451,
+      "at": "2026-12-28T16:18:01.479Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "715f49ef-a21d-4680-9363-e0e9d7faf5d8",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T16:18:01.451Z"
+        }
+      }
+    },
+    {
+      "sequence": 452,
+      "at": "2026-12-28T16:27:58.277Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 453,
+      "at": "2026-12-28T16:27:58.526Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 454,
+      "at": "2026-12-28T16:27:58.578Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 455,
+      "at": "2026-12-28T16:27:59.146Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "62de07cd0e29a287f485afd46a97f47929ae334f",
+        "submittedBase": "5c2c45c3edb997b0206abd1e511da9958d1e4eec",
+        "submissionId": "da755370-52af-4425-8679-928a6f4304c5",
+        "submittedAt": "2026-12-28T16:27:59.146Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T686",
+            "commit": "62de07cd0e29a287f485afd46a97f47929ae334f",
+            "at": "2026-12-28T16:27:59.133Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T16:27:58.719Z",
+                "finishedAt": "2026-12-28T16:27:58.960Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T16:27:58.719Z",
+            "finishedAt": "2026-12-28T16:27:58.960Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 456,
+      "at": "2026-12-28T16:27:59.161Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "715f49ef-a21d-4680-9363-e0e9d7faf5d8",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T16:18:01.451Z",
+          "finishedAt": "2026-12-28T16:27:59.161Z",
+          "error": null,
+          "summary": "T686을 마쳤습니다. 코어 모듈이 화면·호스트·게시 모듈을 새로 import하면 `test/surface-boundary.test.mjs`가 실패합니다. 목록에 있는 모듈이 그런 import를 모두 없앴는데 목록에 남아 있어도 실패합니다. 실패 메시지에는 해당 파일 이름이 나옵니다.\n\n- **목록은 14개**: 태스크 노트의 13개에 `strengths-renew`가 더해졌습니다. 노트의 측정 뒤에 T708로 들어온 모듈입니다. 완료 기준이 태스크 시작 시점의 트리라서 목록에 넣었습니다.\n- **검사**: `vibe check --tier task`에서 새 테스트와 `test/no-hyper-name.test.mjs`의 테스트 7개가 통과했고, spec lint 오류는 없습니다. 사본에 일부러 넣은 잘못 60가지(`src` 34, 테스트 자체 26)를 모두 잡았습니다. 전체 스위트는 돌리지 않고 최종 관문에 남겼습니다.\n- **잡지 못하는 것**: 이미 목록에 있는 모듈이 화면 쪽 모듈을 하나 더 import하는 경우와, 경로를 변수로 넘기는 import입니다.\n\n**inbox 제안(suggest) 하나**: 쓰는 일은 호스트 몫이라 남깁니다. 목록의 6개는 뺄 수 있습니다.\n- `integration-run`·`session-publish`·`vibe`는 push 기록(`recordPush`, `PUSH_REPORT`)만 가져옵니다. 이 코드를 코어로 옮기면 됩니다.\n- `taste-cli`·`work-groups`는 환경변수 읽기(`conversationOfEnv`, `PROJECT_ENV`)만 가져옵니다. 이것도 코어로 옮기면 됩니다.\n- `strengths-renew`는 로비 폴더를 호출하는 쪽에서 받게 하면 됩니다."
+        }
+      }
+    },
+    {
+      "sequence": 457,
+      "at": "2026-12-28T16:27:59.589Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "fc394340-92fd-4f17-b987-49d78a01d90d",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "62de07cd0e29a287f485afd46a97f47929ae334f",
+          "baseCommit": "5c2c45c3edb997b0206abd1e511da9958d1e4eec",
+          "submissionId": "da755370-52af-4425-8679-928a6f4304c5",
+          "createdAt": "2026-12-28T16:27:59.589Z"
+        }
+      }
+    },
+    {
+      "sequence": 458,
+      "at": "2026-12-28T16:28:00.185Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "19248eb0-ad92-4ad3-9e84-6cb9d37dbd8b",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T16:28:00.185Z"
+        }
+      }
+    },
+    {
+      "sequence": 459,
+      "at": "2026-12-28T16:28:00.209Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "19248eb0-ad92-4ad3-9e84-6cb9d37dbd8b",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T16:28:00.185Z"
+        }
+      }
+    },
+    {
+      "sequence": 460,
+      "at": "2026-12-28T16:28:33.050Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "fc394340-92fd-4f17-b987-49d78a01d90d",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T686 at 62de07cd meets its three acceptance items and the check in ARCH-43. My own line search of `src` read the same 183 core files and found the same 14 importers as the list: the 13 in the notes plus `strengths-renew`. That module joined with T708, before this task's base, and the result reports it as a suggestion instead of changing it. The two list tests fail in both directions and name the file. The third covers static, dynamic and re-export forms for each prefix and each kept file. Each entry's phrase fits the imports I read. The only `import()` through a variable is `src/branch-serve.mjs:241`, as the result says. I ran `test/surface-boundary.test.mjs` and `test/no-hyper-name.test.mjs` (7 pass) and lint (no error, 1 warning). I did not repeat the worker's mutation runs, and the full suite is left to the final gate.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "test/surface-boundary.test.mjs:36 (T686)",
+              "message": "Optional. Only comments that start a line, and `/* */` comments on one line, are removed before the search. A trailing comment such as `run() // import('./web-one.mjs')` in an unlisted core module would therefore count as an import, although the comment above the function and the result both say a comment imports nothing. No file in the tree is affected, and the error is a false failure, not a missed import. Narrow the wording, or leave it as it is."
+            }
+          ],
+          "commit": "62de07cd0e29a287f485afd46a97f47929ae334f",
+          "baseCommit": "5c2c45c3edb997b0206abd1e511da9958d1e4eec",
+          "submissionId": "da755370-52af-4425-8679-928a6f4304c5",
+          "createdAt": "2026-12-28T16:27:59.589Z",
+          "finishedAt": "2026-12-28T16:28:33.050Z"
+        }
+      }
+    },
+    {
+      "sequence": 461,
+      "at": "2026-12-28T16:28:33.067Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "19248eb0-ad92-4ad3-9e84-6cb9d37dbd8b",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T16:28:00.185Z",
+          "finishedAt": "2026-12-28T16:28:33.067Z",
+          "error": null,
+          "summary": "T686 at 62de07cd meets its three acceptance items and the check in ARCH-43. My own line search of `src` read the same 183 core files and found the same 14 importers as the list: the 13 in the notes plus `strengths-renew`. That module joined with T708, before this task's base, and the result reports it as a suggestion instead of changing it. The two list tests fail in both directions and name the file. The third covers static, dynamic and re-export forms for each prefix and each kept file. Each entry's phrase fits the imports I read. The only `import()` through a variable is `src/branch-serve.mjs:241`, as the result says. I ran `test/surface-boundary.test.mjs` and `test/no-hyper-name.test.mjs` (7 pass) and lint (no error, 1 warning). I did not repeat the worker's mutation runs, and the full suite is left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 462,
+      "at": "2026-12-28T16:28:33.193Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
