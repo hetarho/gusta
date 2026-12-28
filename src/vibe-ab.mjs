@@ -1073,6 +1073,7 @@ async function resumeOver(ctx, mine, options, deps) {
     if (reopened.includes(entry.name)) delete record.variants[entry.name].tip
     resumed.push(entry.name)
   }
+  if (reopened.length) delete record.kept
   const { closed, local: localWork } = mine ? await takeClosed(ctx, record, theirs.record) : { closed: [], local: [] }
   if (mine) mergeRecord(record, theirs.record)
   if (theirs.record.closed) record.closed ??= theirs.record.closed
@@ -1200,6 +1201,8 @@ async function settle(ctx, slug, record, { selected, why, prune, remote = true }
   const live = await update(ctx, slug, (live) => {
     if (live.published?.state) live.closed ??= { state: live.published.state, ...(live.published.state === record.published?.state && Object.keys(last).length ? { tips: last } : {}) }
     if (live.closed) live.closed.source = choice.source
+    // Only this device reads it: what the remote still has of the variant it kept is left over (src/prune.mjs).
+    live.kept = selected[0]
     for (const [name, tree] of trees) Object.assign(treeOf(live, name), { path: null, tip: tips[tree.branch] })
   })
   await tidy(ctx, slug, trees, prune, true)
@@ -1415,7 +1418,8 @@ async function commitPending(variant, message) {
 // the scaffold the comparison made when `base` is one of them.
 // `keepBranches`: only the worktrees go, whatever prune-branches says, and the variants stand as branches without a
 // worktree (a showcase its planning record dropped keeps them for a while, ARCH-38). `left` ({ <branch>: <commit> }): the
-// remote let go of them already (abRelease), each at the commit it is closed at. Returns the names removed.
+// remote let go of them already (abRelease), each at the commit it is closed at. One with more than that by now refuses
+// the removal before a screen stops. Returns the names removed.
 export async function abClose(options = {}) {
   const ctx = await context(options), slug = slugOf(options)
   const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
@@ -1424,6 +1428,7 @@ export async function abClose(options = {}) {
   const trees = made(record).filter(([name]) => !chosen.has(name) && (options.only ? options.only.includes(name) : name !== BASE))
   // Closing again after keep or an earlier closing changes nothing.
   if (!trees.some(([, tree]) => !tree.tip && (!options.keepBranches || tree.path))) return []
+  if (options.left) await checkUnchanged(ctx, slug, trees, options.left)
   await update(ctx, slug, stopAll)
   if (options.keepBranches) {
     const standing = trees.filter(([, tree]) => tree.path)
@@ -1448,6 +1453,17 @@ export async function abClose(options = {}) {
   if (options.left || !live.published?.state) return trees.map(([name]) => name)
   if ((await publish(ctx, slug)).pushed) await dropRemoteBranches(ctx, live, Object.fromEntries(trees.map(([, tree]) => [tree.branch, last[tree.branch]])))
   return trees.map(([name]) => name)
+}
+
+// A file or a commit can appear in a variant while the remote takes the removal (abRelease). Nothing else has it then.
+async function checkUnchanged(ctx, slug, trees, left) {
+  await checkClean(trees)
+  const ahead = []
+  for (const [name, { branch }] of trees) {
+    const at = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], [1, 128]))?.trim()
+    if (at && left[branch] && at !== left[branch]) ahead.push(name)
+  }
+  if (ahead.length) fail(`정리하는 사이 변형 ${ahead.join(', ')}에 커밋이 생겨 이 기기에 남겼습니다. 쓸 것이면 vibe ab publish ${slug}로 올리세요.`)
 }
 
 // The remote part of a removal by vibe prune --comparisons, before anything goes here. `take` (settleByRecord) moves what

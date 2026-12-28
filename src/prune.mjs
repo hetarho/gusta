@@ -585,18 +585,19 @@ const remoteHeads = (context, pattern) => runRemote(context, ['ls-remote', '--he
 async function remotePart(context, record, published, heads, { selected, trees, branchesStay, forget }) {
   const { slug } = record, { made, publishedAt } = await import('./vibe-ab.mjs')
   const shut = selected.find((name) => record.variants[name]?.tip)
-  // `vibe ab keep` leaves it there while the reference made from it did not go up: it can be the only copy the remote has.
-  if (shut && published?.tips[record.variants[shut].branch]) return { why: `원격에서 고른 ${treeLabel(shut)}의 브랜치를 이 기기는 이미 닫았습니다.` }
+  // The owner took it on another device since. Where this one closed it by keeping it, its branch there is left over.
+  if (shut && record.kept !== shut && published?.tips[record.variants[shut].branch]) return { why: `원격에서 고른 ${treeLabel(shut)}의 브랜치를 이 기기는 이미 닫았습니다.` }
   if (shut && trees.length) return { why: `고른 ${treeLabel(shut)}의 브랜치는 이미 닫혔습니다. 남은 변형에서 다시 고르세요.` }
   const only = branchesStay ? [] : trees.map(({ name }) => name), left = {}, drops = [], restores = [], open = [], closed = []
   // Where the remote has no record of it any more, the one that went up from here last tells what was published.
   const last = published && !published.state ? await publishedTips(context, record) : {}
   for (const [name, { branch, tip }] of made(record)) {
-    if (tip) { closed.push({ name, branch, ends: [record.closed?.tips?.[branch], tip], goes: forget || !selected.includes(name) }); continue }
+    // The one that was kept stays there as long as the record: the reference made from it may not have gone up.
+    if (tip) { closed.push({ name, branch, tip, goes: forget || !selected.includes(name) }); continue }
     const here = await commitOf(context.root, `refs/heads/${branch}`), end = published?.variants?.[name]?.tip
     if (here && end && end !== here) return { why: `${treeLabel(name)}의 커밋이 원격에서 닫힌 커밋과 다릅니다.` }
     const at = (published && publishedAt(published, name, branch)) ?? last[branch] ?? record.base, goes = only.includes(name)
-    if (goes) left[branch] = at
+    if (goes) left[branch] = here ?? at
     open.push({ name, branch, here, at, goes })
   }
   const part = { only, left, drops, restores, again: false }
@@ -604,10 +605,13 @@ async function remotePart(context, record, published, heads, { selected, trees, 
   // What was published is not what the remote has by now where somebody pushed to a branch.
   const there = await heads()
   if (!there) return { why: '원격의 비교를 읽지 못했습니다.' }
-  for (const { name, branch, ends, goes } of closed) {
-    if (!there[branch]) continue
-    if (!ends.includes(there[branch])) return { why: `원격의 ${treeLabel(name)} 브랜치에 이 기기에서 닫은 뒤의 커밋이 있습니다. vibe ab resume ${slug}로 받으세요.` }
-    if (goes) drops.push([branch, there[branch]])
+  for (const { name, branch, tip, goes } of closed) {
+    const at = there[branch]
+    if (!at) continue
+    // Nothing new: the commit it was closed at, the one the remote had then, or a part of what was closed. Git may have let
+    // go of a closed commit by now, so only the last of them asks it.
+    if (![tip, record.closed?.tips?.[branch]].includes(at) && !await contains(context.root, at, tip).catch(() => false)) return { why: `원격의 ${treeLabel(name)} 브랜치에 이 기기에서 닫은 뒤의 커밋이 있습니다. vibe ab resume ${slug}로 받으세요.` }
+    if (goes) drops.push([branch, at])
   }
   if (!only.length && !drops.length && !forget) return part
   // Where the remote closed all that goes already, the removal publishes nothing. Another device's record can then stand.
