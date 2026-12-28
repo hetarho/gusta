@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatws | srv2304254 | autopilot | 2026-12-28T23:00Z | 2026-12-28T23:37Z | T736 | gusta-session-start-chatws-09b8522f | 93970c101f2e | 8d467ab82acb571ac993d697 |
+| chatws | srv2304254 | autopilot | 2026-12-28T23:00Z | 2026-12-28T23:53Z | - | gusta-session-start-chatws-09b8522f | 85b043e5c69c | 8d467ab82acb571ac993d697 |
 | dc510594 | srv2304254 | autopilot | 2026-12-28T23:49Z | 2026-12-28T23:49Z | T747 | gusta-session-start-dc510594-88398459 | 8ee26bf4bc8e | 826cc2b5d95e2cb388132336 |
 
 ## inbox
@@ -811,8 +811,10 @@ gusta-kind: sessions
 | T735 | chatws | gusta-session-start-chatws-09b8522f | fe84ad1408ab | 2026-12-28T23:18Z |
 | T739 | chatws | gusta-session-start-chatws-09b8522f | 32094ae2bb9b | 2026-12-28T23:27Z |
 | T743 | chatws | gusta-session-start-chatws-09b8522f | 9fe4c831bd00 | 2026-12-28T23:36Z |
+| T736 | chatws | gusta-session-start-chatws-09b8522f | 85b043e5c69c | 2026-12-28T23:53Z |
 
 ## log
+- 261228 T736 done
 - 261228 sketch plan-amount-steps converted: ARCH r76 WEB r88, T747 T745 T746
 - 261228 gusta-update-ssot ARCH WEB start
 - 261228 sketch plan-amount-steps start
@@ -832,4 +834,3 @@ gusta-kind: sessions
 - 261228 T729 done
 - 261228 T728 done
 - 261228 T732 done
-- 261228 T725 done
