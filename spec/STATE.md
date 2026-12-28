@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 69 | 69 | - | 0 |
+| ARCH | 70 | 70 | - | 0 |
 | HYPER | 78 | 78 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -54,16 +54,16 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T655 | `gusta web` and `gusta vps` answer one subcommand table, and `gusta hyper` is its alias | HYPER ARCH | - | todo |
+| T655 | `gusta web` and `gusta vps` answer one subcommand table, and `gusta hyper` is its alias | HYPER ARCH | T662 | todo |
 | T656 | Session instructions and answers to a session spell `gusta web`, and a test pins the word of each reader | HYPER ARCH | T655 T663 | todo |
 | T657 | The CLI's answers to a person spell `gusta vps`, and no visible string says hyper | HYPER ARCH | T655 T656 T658 T662 T663 T664 | todo |
 | T658 | The host guide is `docs/vps-setup.md`, the old path keeps a stub, and the docs spell `gusta vps` | HYPER ARCH SITE | T655 T656 T662 | todo |
 | T659 | README and README.ko name the places to use GUSTA, and the host install block ends with `gusta vps` | SITE HYPER | T658 | todo |
 | T660 | The site's start room shows the places agent and vps as tabs, with VS Code as a secondary line | SITE | T658 T659 | todo |
-| T661 | The web client's visible product name is GUSTA | HYPER ARCH | - | todo |
+| T661 | The web client's visible product name is GUSTA | HYPER ARCH | T662 | todo |
 | T662 | The nine server settings take their new names as input and in every output, and the settings file keeps the old keys | ARCH HYPER | - | todo |
 | T663 | The seven environment variables take their new names, and each is set, stripped and looked for under both | ARCH HYPER | T655 T662 | todo |
-| T664 | The device cookie is set under both names and accepted under either, and the two external cookies take their new names | HYPER ARCH | T662 | todo |
+| T664 | The device cookie is set under both names and accepted under either, and the two external cookies take their new names | HYPER ARCH | T662 T663 | todo |
 | T665 | The `src/hyper-*` files and their tests take the prefixes `web-`, `host-` and `publish-`, with the five files and three reads that another version still needs | ARCH HYPER | T653 T655 T656 T657 T661 T662 T663 T664 T671 T673 T675 T676 T687 | todo |
 | T666 | Identifiers and comments in the renamed modules lose the word hyper, and a test keeps it out | ARCH HYPER | T660 T665 | todo |
 | T667 | The client package folder `hyper/` becomes `web/` | ARCH HYPER | T661 T662 T665 T666 T685 | todo |
@@ -78,7 +78,7 @@ gusta-registered: true
 | T676 | Serving one branch as a showcase is a core command with a user check before any Git and an end of its own | ARCH HYPER | T657 T674 | todo |
 | T685 | The web client's own identifiers and package name lose the word hyper, and its browser keys stay | ARCH HYPER | T661 T662 T665 | todo |
 | T686 | A test lists the core modules that import a module of the screen, the host or the publishing, and none joins | ARCH | T665 T666 | todo |
-| T687 | The host's preview command starts, lists and stops through the core module | ARCH HYPER | T656 T676 T695 | todo |
+| T687 | The host's preview command serves a branch through the core module, and `list` and `stop` keep their own path | ARCH HYPER | T656 T676 T695 | todo |
 | T689 | A reviewer starts at the class of its worker or of its task, with high effort | ARCH | - | todo |
 | T690 | A review fix task carries the `run:` of the task it fixes | ARCH | - | todo |
 | T691 | The CLI records how long a Claude loop unit waits between requests | ARCH | - | todo |
@@ -127,7 +127,7 @@ gusta-registered: true
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
 - gusta-implement-task T646 (an unsaved sketch preview is told and shown: T646 and T647 are independent, T648 after T647)
 - gusta-implement-task T649 (a failed task check is compared before the merge: T649, T650, T651, T652 in this order, T653 last)
-- gusta-implement-task T655 (one brand and the names web, host and publish: T655 T661 T662 T671 T672 first; T662 then T663 T664 T669; T663 then T656, then T658, then T657; T658 then T659 T660; T669 and T672 then T674, then T675; T657 and T674 then T676, then T695, then T687; T675 then T673; T665 after every task on those files, then T685, and T666 after T660 too, then T686 T667, then T668; T670 last and alone, blocked while a doing task of another session cites HYPER)
+- gusta-implement-task T662 (one brand and the names web, host and publish: T662 T671 T672 first; T662 then T655 T661 T669; T655 then T663, then T664 and T656, then T658, then T657; T658 then T659 T660; T669 and T672 then T674, then T675; T657 and T674 then T676, then T695, then T687; T675 then T673; T665 after every task on those files, then T685, and T666 after T660 too, then T686 T667, then T668; T667 and T669 run outside a work group; T665 and T670 return blocked while the coordination record or the remote cannot be read; T670 last and alone, blocked while a task that another session is doing, or has finished and not landed, an ended session's too, cites HYPER)
 - gusta-doc-review ARCH WEB (the sentences of live decisions that still spell old names: after T670)
 - gusta-sketch installed-host-names-move (the move of installed names: waits for the first release kept on the hosts and for a person to observe one move)
 - gusta-sketch vps-place-picture (who captures the picture of the vps place: waits for the owner's answer)
