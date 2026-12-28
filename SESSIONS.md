@@ -782,6 +782,7 @@ gusta-kind: sessions
 - 261228 decided WEB-37 T726: 시트를 본문에서 밀어 닫을 때의 세부 기준 → 손가락 끌기만 본문에서 닫기로 보고 마우스는 손잡이만 유지, 입력란·선택 상자·슬라이더에서 시작했거나 글자를 고르는 끌기와 가로가 더 큰 끌기는 제외, 끌기를 시작할 때 이미 맨 위였을 때만 닫기, 거리·속도는 손잡이 값 그대로 (alt: 마우스도 본문에서 밀기 — 글자 선택과 겹침 | 스크롤하다 맨 위에 닿으면 이어서 닫기 — 실수로 닫히기 쉬움)
 
 ## log
+- 261228 gusta-create-task WEB r80..r81 → T726
 - 261228 gusta-update-ssot WEB start
 - 261228 web client: confirmed parked HYPER-61
 - 261228 web client: confirmed decided T707 ARCH-45
@@ -801,4 +802,3 @@ gusta-kind: sessions
 - 261228 T665 integrated
 - 261228 T687 integrated
 - 261228 T695 integrated
-- 261228 T676 integrated
