@@ -782,9 +782,9 @@ gusta-kind: sessions
 - 261228 suggest T718 ARCH-5: 태스크 단계 검사는 바뀐 테스트 파일만 돌려, T705가 바꾼 안내문을 옛 문장으로 검사하던 test/editor-chat.test.mjs의 실패를 놓쳤다. 통합 전에 바뀐 모듈을 쓰는 테스트까지 돌려 찾았고 T718로 고친다. 묶음의 단위 검사에 `바뀐 src 모듈을 쓰는 테스트`를 넣기를 권한다(161개 파일, 세 갈래로 가장 긴 갈래 6.0분).
 - 261228 decided T701 ARCH-15: `--prefer`는 끊긴 실행이 남긴 단위·태스크를 이어받을 때만 유지된다. `--max-dispatches`로 끊긴 묶음에 열린 단위가 없으면 다음 실행은 새 실행으로 보고 태스크 `run:`대로 배정한다. 리뷰는 이것도 유지하라고 했으나 정상 배정이고 아무것도 멈추지 않아 T701에 경계로 적고 넘어갔다. `vibe session publish`로 다시 올린 기록에도 선호가 빠진다. 대안: 태그·묶음마다 선호를 저장해 바꿀 때까지 유지한다.
 - 261228 suggest T714 T718: 작업 묶음이 이전부터 있던 실패의 수리 태스크를 잘못 만든다. 이번 실행에서 둘은 거뒀다: T721은 T714와 T718이 이미 고친 실패를 다시 적었고(두 태스크가 닫힌 뒤라 못 찾음), T722는 따옴표로 묶인 명령 셋을 한 명령으로 돌려 난 실패였다. 닫힌 수리 태스크도 대조하고, 실행되지 않는 명령은 실패로 적지 않기를 권한다.
-- 261228 suggest HYPER-57 T668: HYPER-57에 이전 CLI가 실제로 하는 답을 한 줄 적을까? 이전 CLI(0.29.0에서 확인)는 `gusta web`만 치면 `알 수 없는 명령입니다: web`이라고 답하지만, 하위 명령이 붙으면 `알 수 없는 옵션입니다: projects`처럼 `web` 다음 단어를 모르는 옵션으로 답한다. 세션이 쓰는 명령에는 모두 하위 명령이 붙는다. 방 지시문(T656)과 로비 스킬(T668)의 문장에는 이 말이 있고 결정에는 없어서, 나중에 결정에 맞춰 문장을 줄이면 빠질 수 있다. 추천: 한 줄 더하기
 
 ## log
+- 261228 web client: confirmed suggest HYPER-57 T668
 - 261228 web client: confirmed decided T723
 - 261228 web client: confirmed decided T670 ARCH-44
 - 261228 gusta-update-ssot WEB start
@@ -804,4 +804,3 @@ gusta-kind: sessions
 - 261228 T659 integrated
 - 261228 T673 integrated
 - 261228 T658 integrated
-- 261228 T675 integrated
