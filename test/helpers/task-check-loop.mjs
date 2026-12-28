@@ -7,6 +7,8 @@ import { vibeLoop } from '../../src/vibe-loop.mjs'
 export const COMMAND = 'node --test "a b.test.mjs" | cat', DECLARED = 'node --version'
 export const run = (ok, command = COMMAND) => ({ command, ok, exitCode: ok ? 0 : 1, commit: null, failedNames: ok ? [] : ['adds two numbers'] })
 const added = ({ runs, before }) => ({ before, added: runs.map(({ command }) => ({ command, test: 'adds two numbers' })), older: [], notCompared: [] })
+// Every failure is one the commit before the task shows too.
+export const older = ({ runs, before }) => ({ before, added: [], older: runs.flatMap(({ command, failedNames }) => (failedNames.length ? failedNames : [null]).map((test) => ({ command, test, commit: before }))), notCompared: [] })
 
 async function replan(cwd, id, dep) {
   const state = path.join(cwd, 'spec/STATE.md'), file = path.join(cwd, `spec/tasks/${id}.example.md`)

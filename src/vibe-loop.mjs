@@ -187,6 +187,13 @@ function failureText(failures, limit = 10) {
   for (const { command, test } of failures) by.set(command, [...(by.get(command) ?? []), ...(test ? [test] : [])])
   return [...by].map(([command, tests]) => `\`${command}\` (${tests.length ? `${tests.slice(0, limit).join('; ')}${tests.length > limit ? `; and ${tests.length - limit} more` : ''}` : 'its output names no test'})`).join(', ').replace(/\s+/g, ' ')
 }
+// How a repair task names a failure older than the task that met it (ARCH-41), one line each. The maps of a
+// loop are in memory, so a restarted loop and another session find the task again by these lines.
+const failingLine = ({ command, test }) => `failing: ${oneSpaced(command)} :: ${test ? oneSpaced(test) : '-'}`
+// Whether a task's text names the failure: by its test, whatever command ran it, since each task chooses
+// its own test files. Where the output named no test, by the command. Pure.
+const namesFailure = (text, { command, test }) => [...text.matchAll(/^- failing: (.*?) :: (.*)$/gm)]
+  .some(([, named, failed]) => test ? failed.trim() === oneSpaced(test) : failed.trim() === '-' && named === oneSpaced(command))
 // A closed task goes back to work for this session: its file leaves the archive with its evidence as
 // written, and its STATE row returns as `before`, the STATE of its unit's start, has it. Returns the files.
 async function reopenTaskFiles(root, id, tag, before, date) {
@@ -973,7 +980,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   // concrete repair task with its evidence and keep it ahead of the normal queue, even though
   // its ID was allocated last. The fresh session needs no output from this conversation.
   // gate: a gate or CI repair (the closing window runs only it); otherwise just the next task.
-  const queueRepair = async (slug, title, goal, notes, { gate = true, acceptance = 'The cause is addressed with regression evidence where appropriate. The host receives any remaining verification.' } = {}) => {
+  // next: false = an open task like any other, outside this run's order and scope.
+  const queueRepair = async (slug, title, goal, notes, { gate = true, next = true, acceptance = 'The cause is addressed with regression evidence where appropriate. The host receives any remaining verification.' } = {}) => {
     const file = path.join(root, 'spec/STATE.md')
     let text = await readFile(file, 'utf8')
     // Reserved, so no other session gets this number. Without the remote it is unique in this clone.
@@ -984,12 +992,15 @@ export async function vibeLoop(options = {}, injected = {}) {
     })).ids
     const rev = tableRows(sections(text).get('ssot')).find(([id]) => id === 'ARCH')?.[1] ?? '1'
     const taskPath = `spec/tasks/${id}.${slug}.md`
-    await writeFile(path.join(root, taskPath), `---\ngusta-kind: task\n---\n# ${id} ${title}\n> st:todo | ssot:- | base:ARCH@${rev} | dep:-\n\n## goal\n${goal}\n\n## acceptance\n- [ ] ${acceptance}\n\n## impl notes\n${notes.map((note) => `- ${note}`).join('\n')}\n\n## result\n`)
+    await writeFile(path.join(root, taskPath), `---\ngusta-kind: task\n---\n# ${id} ${title}\n> st:todo | ssot:- | base:ARCH@${rev} | dep:- | run:-\n\n## goal\n${goal}\n\n## acceptance\n- [ ] ${acceptance}\n\n## impl notes\n${notes.map((note) => `- ${note}`).join('\n')}\n\n## result\n`)
+    // The first line of next runs first, so there it would pass the tasks already waiting.
+    const listed = next || !tableRows(sections(text).get('tasks') ?? []).some((row) => row.at(-1) === 'todo')
     text = text.replace(/(## tasks\n[\s\S]*?)(?=\n## |$)/, (section) => `${section.trimEnd()}\n| ${id} | ${title} | ARCH | - | todo |\n`)
-    text = closeTasks(text, [], { next: (lines) => updateTaskNext(lines, [], [`- gusta-implement-task ${id}`]) }).text
+    if (listed) text = closeTasks(text, [], { next: (lines) => updateTaskNext(lines, [], [`- gusta-implement-task ${id}`]) }).text
     await writeFile(file, text)
     await git(root, ['add', '--', file, taskPath])
     await git(root, ['commit', '--quiet', '--only', '-m', `gusta-create-task ${id}: ${title}`, '--', file, taskPath])
+    if (!next) return id
     priorityTask = id
     if (gate) repairTask = id
     scope?.add(id)
@@ -1464,6 +1475,26 @@ export async function vibeLoop(options = {}, injected = {}) {
     priorityTask = id
     return { reason: 'spec-gate', taskId: id, violations }
   }
+  // The repair tasks of failures older than task `id`, in words for its report. An open task that names a
+  // failed test keeps it; what no open task names goes into one new task. A repair task that closed with
+  // its own failure left gets no successor here: a run over all the remaining work would never end.
+  const repairOlder = async (id, older, commit) => {
+    const read = async (folder) => Promise.all((await readdir(path.join(root, folder)).catch(() => [])).filter((name) => /^T\d+\..*\.md$/.test(name))
+      .map(async (name) => ({ id: name.split('.')[0], text: await readFile(path.join(root, folder, name), 'utf8') })))
+    const open = await read('spec/tasks'), own = (await read('spec/tasks/done')).find((task) => task.id === id)
+    const named = new Set(), fresh = []
+    let remains = false
+    for (const failure of older) {
+      const holder = open.find((task) => namesFailure(task.text, failure))
+      if (holder) named.add(holder.id)
+      else if (own && namesFailure(own.text, failure)) remains = true
+      else fresh.push(failure)
+    }
+    const created = fresh.length ? await queueRepair('older-failure', `Repair a check that failed before ${id}`, `Repair the failure that ${id} met and did not cause: ${failureText(fresh)}.`,
+      [`The failure was seen on ${commit}, the commit before ${id}.`, ...new Set(fresh.map(failingLine))],
+      { gate: false, next: false, acceptance: 'Each failure named in impl notes is gone: its test (or its command, where `-` stands for the test) passes, or a test that cannot pass where the sessions run is changed so that it does, with the reason in result.' }) : null
+    return [...(created ? [`repair task ${created} created`] : []), ...(named.size ? [`already in open repair task ${[...named].join(', ')}`] : []), ...(remains ? [`${id} was to repair it and closed with it left`] : [])].join('; ')
+  }
   // The checks of a task whose close passed, before its work may merge (ARCH-41). Every last run passed:
   // nothing runs. Else the failed commands are compared with the commit before the task. A failure it
   // added reopens the task for one repair unit, then parks it. Returns { held, recovery, notes }.
@@ -1476,7 +1507,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     const compared = await deps.compare({ targetRoot: root, runs: failed, before: from, signal: controller.signal, timeoutMs: Math.min(3600000, Math.max(MIN_UNIT_MS, deadline - reserve.ms - deps.now())) })
       .catch((caught) => ({ added: [], older: [], notCompared: failed.map(({ command }) => ({ command, reason: caught.message })) }))
     const { added, older, notCompared } = compared
-    if (older.length) notes.push(`failed before the task too, at ${from.slice(0, 12)}: ${failureText(older)}`)
+    if (older.length) notes.push(`failed before the task too, at ${from.slice(0, 12)}: ${failureText(older)}; ${await repairOlder(id, older, from)}`)
     for (const { command, reason: why } of notCompared) notes.push(`failed check not compared with the commit before the task: \`${command}\` (${why.replace(/\s+/g, ' ').slice(0, 200)})`)
     await event('task-check', { task: id, before: from, added, older, notCompared, next: !added.length ? 'merge' : repairs ? 'parked' : 'repair' })
     if (!added.length) return { held: false, notes }
