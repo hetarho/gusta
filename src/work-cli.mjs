@@ -19,7 +19,7 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work run --work <name> [--provider auto|codex|claude|agy | --providers codex,claude | --adapter <json-file>] --verify <command>
     [--task-verify <command>] [--group-verify <command>]
     [--reviewer-provider codex|claude|agy] [--model <id>] [--reviewer-model <id>] [--effort <level>] [--reviewer-effort <level>] [--dry-run]
-                                    auto(기본): dispatch마다 그 태스크의 run:을 SETTINGS agents 정책이 정한 도구 안에서 배정(리뷰어는 워커 능력 이상·다른 도구 먼저).
+                                    auto(기본): dispatch마다 그 태스크의 run:을 SETTINGS agents 정책이 정한 도구 안에서 배정(리뷰어는 워커와 같은 모델 계열(균형 이상)@high·다른 도구 먼저).
                                     --provider/--providers/--reviewer-provider는 그 도구로 고정
                                     --effort는 워커와 리뷰어 모두에 적용되고 리뷰어만 --reviewer-effort가 이긴다. 둘 다 없으면 SETTINGS agents-efforts의 worker·reviewer
     [--timeout-ms <ms>] [--max-dispatches <n>] [--max-task-runs <n>]

@@ -426,7 +426,8 @@ test('work run --provider: run: 없는 태스크의 워커와 리뷰어도 난�
   const calls = (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
   const ran = (role) => Object.fromEntries(calls.filter((call) => call.role === role).map(({ taskId, tool, model, effort }) => [taskId, [tool, model, effort]]))
   assert.deepEqual(ran('worker'), { T001: ['claude', 'opus', 'high'], T002: ['claude', 'sonnet', 'low'] })
-  assert.deepEqual(ran('reviewer').T001, ['codex', 'sol', 'model_reasoning_effort=high'])
+  // The reviewer takes the class of its worker, at least the balanced one, with high effort whatever the run: names.
+  assert.deepEqual(ran('reviewer'), { T001: ['codex', 'sol', 'model_reasoning_effort=high'], T002: ['codex', 'terra', 'model_reasoning_effort=high'] })
 })
 
 // The effort of a run: --effort for both roles, --reviewer-effort over it for reviewers, else SETTINGS agents-efforts.

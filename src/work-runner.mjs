@@ -208,7 +208,8 @@ async function runGroup(options, deps, taken) {
   // Every dispatch's tool·model·effort comes from agent-route: the task's run: within the resolved
   // agents policy, a pinned tool (--provider, --providers, --reviewer-provider) narrowed to that tool.
   // The catalog is read once. Under the default policy, with no model chosen in SETTINGS, a command
-  // adapter needs none, and a run with every tool pinned reads it for a task without a run: (routeNamed).
+  // adapter needs none, and a run with every tool pinned reads it for a task without a run: and for a
+  // reviewer (routeNamed).
   const policy = policyFromSettings(read.settings)
   if (policy.warning) process.stderr.write(`[work run] ${policy.warning}\n`)
   let catalogRead = null
@@ -408,8 +409,8 @@ async function runGroup(options, deps, taken) {
     await mkdir(path.dirname(log), { recursive: true })
     const adapter = slotAdapter(config, role, slot)
     const key = role === 'worker' ? `worker:${attempt.id}:${attempt.taskId}` : `reviewer:${attempt.id}`
-    // The dispatch's route: its task's run:, a correction or retry never below it, a reviewer at its
-    // worker's capability or more on another tool first. A command adapter gets the route in its job.
+    // The dispatch's route: its task's run:, a correction or retry never below it, a reviewer in the model
+    // class of its worker with its own effort, on another tool first. A command adapter gets the route in its job.
     // --effort holds for both roles, and --reviewer-effort wins for a reviewer.
     const effort = (role === 'reviewer' ? options.reviewerEffort : undefined) ?? options.effort ?? null
     const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort } : { effort }

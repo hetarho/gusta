@@ -405,7 +405,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: policy.tools.join(',') }), ...injected }
   // What each installed tool can run, read once per run (no model call). Under the default policy, with no
   // model chosen in SETTINGS, a command adapter needs none, and a run that names its tool (--provider)
-  // takes the task's run: as written and reads it for a unit without one (routeNamed).
+  // takes the task's run: as written and reads it for a unit without one and for a reviewer (routeNamed).
   // A wait for a usage limit reads it again (a login or an update may have changed it meanwhile).
   let catalogRead = null
   const plainPolicy = () => policy.source === 'default' && !Object.keys(models).length

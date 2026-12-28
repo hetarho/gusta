@@ -87,19 +87,27 @@ test('loop의 --effort는 단위와 리뷰어에, --reviewer-effort는 리뷰어
   assert.equal(started.length, 0)
 })
 
-test('--provider만 준 loop는 run: 없는 태스크의 단위와 그 리뷰어에 모델과 에포트를 넘긴다', async (t) => {
-  const { root } = await fixture(t, 1)
-  await plan(root, {}, 'claude,codex')
-  const seen = [], unit = complete(root, [])
-  const execute = async (options, job) => {
-    seen.push([job.role, job.route])
-    return job.role === 'reviewer' ? { exitCode: 0, result: { verdict: 'approved', summary: 'fine', findings: [] } } : unit(options, job)
+test('--provider만 준 loop는 run: 없는 태스크의 단위와 그 리뷰어에 모델과 에포트를 넘기고, 리뷰어는 run:이 있어도 그 에포트를 따르지 않는다', async (t) => {
+  const ran = async (agents, runs) => {
+    const { root } = await fixture(t, 1)
+    await plan(root, runs, agents)
+    const seen = [], unit = complete(root, [])
+    const execute = async (options, job) => {
+      seen.push([job.role, job.route])
+      return job.role === 'reviewer' ? { exitCode: 0, result: { verdict: 'approved', summary: 'fine', findings: [] } } : unit(options, job)
+    }
+    const result = await vibeLoop({ targetRoot: root, tag: 'route8', maxUnits: 1, provider: 'claude', review: 'all', reviewerProvider: 'codex' }, { catalog: catalog(['claude', 'codex']), preflight: passed, execute })
+    assert.equal(result.ok, true, result.error)
+    return seen
   }
-  const result = await vibeLoop({ targetRoot: root, tag: 'route8', maxUnits: 1, provider: 'claude', review: 'all', reviewerProvider: 'codex' }, { catalog: catalog(['claude', 'codex']), preflight: passed, execute })
-  assert.equal(result.ok, true, result.error)
-  assert.deepEqual(seen, [
+  const [open, planned] = await Promise.all([ran('claude,codex', {}), ran('?', { T001: 'claude/sonnet@low' })])
+  assert.deepEqual(open, [
     ['unit', { tool: 'claude', model: 'opus', effort: 'high', source: 'explicit', recommended: null }],
     ['reviewer', { tool: 'codex', model: 'sol', effort: 'high', source: 'explicit', recommended: null }],
+  ])
+  assert.deepEqual(planned, [
+    ['unit', { tool: 'claude', model: 'sonnet', effort: 'low', source: 'explicit', recommended: 'claude/sonnet@low' }],
+    ['reviewer', { tool: 'codex', model: 'terra', effort: 'high', source: 'explicit', recommended: 'claude/sonnet@low' }],
   ])
 })
 
