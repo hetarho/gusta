@@ -69,6 +69,7 @@ gusta-registered: true
 | T740 | Repair a check that failed before T734 | ARCH | - | todo |
 | T742 | Repair a check that failed before T739 | ARCH | - | todo |
 | T744 | Repair a check that failed before T743 | ARCH | - | todo |
+| T748 | Repair a check that failed before T736 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
