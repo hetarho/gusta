@@ -63,11 +63,23 @@ test('a restart keeps the spent repair turn, the commit before the first unit an
   assert.deepEqual([second.integration.held, await shows('delivery-next', 'T001.txt')], [{ reason: 'task-check', task: 'T001' }, null])
 })
 
-test('a comparison that did not run merges the task and is one line of the report', async (t) => {
-  const { jobs, loop, shows, report } = await project(t, 1, { T001: [{ last: [run(false)] }] }, () => ({ added: [], older: [], notCompared: [{ command: COMMAND, reason: 'no\nworkspace' }] }))
+const unanswered = { 'answered notCompared': () => ({ added: [], older: [], notCompared: [{ command: COMMAND, reason: 'no\nworkspace' }] }), threw: () => { throw new Error('no\nworkspace') } }
+for (const [name, compare] of Object.entries(unanswered)) test(`a comparison that ${name} parks the task with no repair unit and holds the merges after it`, async (t) => {
+  const { jobs, loop, shows, report } = await project(t, 2, { T001: [{ last: [run(false)] }, { last: [run(true)] }], T002: [{ last: [run(true)] }] }, compare)
   const result = await loop()
-  assert.deepEqual([result.error, jobs.length, await shows('delivery-next', 'T001.txt')], [null, 1, 'T001 1'])
+  assert.deepEqual([result.error, jobs.map(({ id }) => id)], [null, ['T001', 'T002']])
+  const { inbox } = await vibeInbox({ targetRoot: result.cwd, step: 'list' }), parked = inbox.filter(({ refs }) => refs.includes('T001'))
+  assert.deepEqual(parked.map(({ kind }) => kind), ['parked'])
+  assert.ok(parked[0].text.includes(`\`${COMMAND}\` (no workspace)`) && !parked[0].text.includes('absent on'), parked[0].text)
+  assert.deepEqual([result.integration.held, await shows('delivery-next', 'T001.txt'), await shows('delivery-next', 'T002.txt'), await shows('delivery', 'T002.txt')], [{ reason: 'task-check', task: 'T001' }, null, null, null])
+  assert.match(await readFile(path.join(result.cwd, 'spec/tasks/T001.example.md'), 'utf8'), /st:todo/)
   assert.equal((await report(result)).split('\n').filter((line) => /task check T001 \(unit 1\): failed check not compared .*no workspace/.test(line)).length, 1)
+  // A restart keeps the hold. Once the line is resolved the task runs again, and its passing check merges it.
+  const again = await loop()
+  assert.deepEqual([again.error, jobs.length, await shows('delivery-next', 'T002.txt')], [null, 2, null])
+  await vibeInbox({ targetRoot: result.cwd, step: 'resolve', tag: 'gate0001', id: [parked[0].id] })
+  const last = await loop()
+  assert.deepEqual([last.error, jobs[2]?.id, await shows('delivery-next', 'T001.txt'), await shows('delivery-next', 'T002.txt')], [null, 'T001', 'T001 2', 'T002 1'])
 })
 
 test('an older failure merges the task and leaves one repair task that names it, outside the scope of the loop', async (t) => {
