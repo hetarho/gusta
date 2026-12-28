@@ -89,16 +89,18 @@ gusta-registered: true
 | T698 | Routing counts the window of a group for the models of that group, and a full window as a limit | ARCH | T689 T697 | todo |
 | T699 | The router takes a coordinator's preference and never fails because of it | ARCH | T698 | todo |
 | T700 | `work scout --prefer` names the tools and models a coordinator would like | ARCH | T699 | todo |
-| T701 | `vibe loop` and `work run` take `--prefer` for their workers | ARCH | T700 | todo |
-| T702 | `vibe ab` takes `--prefer` where its first session fixes the combination | ARCH | T700 | todo |
+| T701 | `vibe loop` and `work run` take `--prefer` for their workers | ARCH | T699 | todo |
+| T702 | `vibe ab` takes `--prefer` where its first session fixes the combination | ARCH | T699 | todo |
 | T703 | The package ships a table of what each model is good at, and one module reads it with the machine's own | ARCH | - | todo |
 | T704 | `gusta agents brief` gives a coordinator the policy, the usage and the strengths in one answer | ARCH | T697 T703 | todo |
-| T705 | The coordinators of the terminal, the editor and the server read the briefing and name preferences | ARCH | T701 T702 T704 | todo |
-| T706 | The skills that plan and delegate read the briefing and name preferences | ARCH | T701 T702 T704 | todo |
+| T705 | The coordinators of the terminal, the editor and the server read the briefing and name preferences | ARCH | - | todo |
+| T706 | The skills that plan and delegate read the briefing and name preferences | ARCH | - | todo |
 | T707 | The CLI collects the rankings of the listed models from the Arena dataset | ARCH | T703 | todo |
-| T708 | One short session renews the strengths table, and the CLI checks, shows and can take back the result | ARCH | T704 T707 | todo |
-| T709 | The first briefing after a week starts the renewal, and a machine-wide setting turns it off | ARCH | T708 | todo |
-| T710 | The server starts the weekly renewal, and its projects read the same table | ARCH | T709 | todo |
+| T708 | One short session renews the strengths table, and the CLI checks, shows and can take back the result | ARCH | T707 | todo |
+| T709 | The first briefing after a week starts the renewal | ARCH | T704 T708 T711 | todo |
+| T710 | The server starts the weekly renewal, and its projects read the same table | ARCH | T708 T711 | todo |
+| T711 | A machine-wide setting turns the weekly renewal of the strengths off | ARCH | - | todo |
+| T712 | The CLI guide and the design notes describe the preference, the briefing and the strengths table | ARCH | T700 T701 T702 T704 T708 T711 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -112,7 +114,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T697 (assignment by usage and strengths: T697 and T703 first; T689 then T698 T699 T700, then T701 and T702; T704 after T697 and T703; T705 and T706 after T701 T702 T704; the weekly renewal T707 T708 T709 T710 in order)
+- gusta-implement-task T697 (assignment by usage and strengths, T697–T712 with T689: at once T689 T697 T703 T705 T706 T711; then the lanes routing T698 T699 and renewal T707 T708, and T704; then T700 T701 T702 T709 T710; T712 last)
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
 - gusta-sketch review/token-cost-261224 (F4 and F5 wait for the owner's choice; F4 holds only with T689 landed)
 - gusta-implement-task T694 (a failed check that could not be compared holds the task in the loop too)
