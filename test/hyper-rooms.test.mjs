@@ -203,6 +203,27 @@ test('the state follows the frames and each change is one rooms event', async t 
   assert.deepEqual(states(), expected)
 })
 
+test('a turn that starts empties the status of the turn before it, but keeps that of a run that works', async t => {
+  const { id, rooms, emit } = setup(t)
+  await rooms.receive(id, { type: 'runStatus' })
+  const status = async () => (await rooms.list())[0].status
+  emit({ type: 'start' })
+  emit({ type: 'progress', text: 'reading' })
+  emit({ type: 'answer', approval: null })
+  assert.equal(await status(), 'reading')
+  emit({ type: 'start' })
+  assert.equal(await status(), '')
+  emit({ type: 'answer', approval: null })
+  emit({ type: 'run', state: 'working', status: { step: '#2', saved: 1, held: 0 } })
+  emit({ type: 'start' })
+  assert.equal(await status(), '#2 · saved 1 · held 0')
+  emit({ type: 'answer', approval: null })
+  emit({ type: 'run', state: 'ended', summary: { saved: [{}, {}], held: [] } })
+  assert.equal(await status(), 'saved 2 · held 0')
+  emit({ type: 'start' })
+  assert.equal(await status(), '')
+})
+
 test('a hand-over is refused while its conversation works or needs an answer, and one that stopped opens again', async t => {
   const { id, rooms, received, engines, emit } = setup(t)
   assert.deepEqual(await rooms.send(id, 'first'), { ok: true, state: 'working', status: '' })

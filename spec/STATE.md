@@ -49,7 +49,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T645 | A room keeps the status of its working run when a turn starts in it | HYPER ARCH | - | todo |
+| T645 | A room keeps the status of its working run when a turn starts in it | HYPER ARCH | - | doing@261228.lrndef1 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

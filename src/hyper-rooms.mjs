@@ -492,7 +492,8 @@ export function create(context) {
         talk.turn = true
         talk.began++
         talk.interrupted = false
-        talk.status = ''
+        // The engine reports a run again only when its status changes.
+        if (!talk.locked) talk.status = ''
         talk.approval = false
         // Open questions wait behind the new turn and count again after it.
         talk.seen = true
