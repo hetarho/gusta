@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261228-extmark
-> mode:autopilot | host:srv2304254 | from:2026-12-28T21:52:38.218Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-28T21:52:38.218Z | to:2026-12-28T22:13:18.246Z | push:develop
 
 ## done
 - planning T724 T725: completed · claude[claude2]/opus (e9c971a96dd8)
@@ -629,6 +629,10 @@ gusta-kind: report
 ## checks
 - review T724 (unit 2): approved by codex, 1 findings
 - review T725 (unit 3): approved by codex
+- time: 21m — planning 13m/1, implementation 6m/2 (model 5m, task checks 1m), gate 0m, CI 0m, host 2m; slowest T724 T725 13m; input 3.1M tokens, cache read 89%
+- task checks: 3 runs, 1m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-extmark-84fd0eef at 8f9689dc009a5b572e8aafc74ac95b1b05aa2755
