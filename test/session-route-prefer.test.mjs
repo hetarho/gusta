@@ -136,6 +136,43 @@ test('a named tool routed by difficulty never runs without a model in place of t
   }
 })
 
+test('a pinned effort is read on the models that can run now, and so is the reset after which one can', async (t) => {
+  const { root, route } = await setup(t)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: agy:difficulty,claude:difficulty\n')
+  const runtime = runtimeRoot({ git: { commonDir: path.join(root, '.git') } }), now = Date.now(), at = (hours) => new Date(now + hours * 3600000).toISOString()
+  const agy = (own, other) => ({ installed: true, loggedIn: true, models: [['gemini-4-hydrogen', own], ['claude-opus-5-5', other]].map(([model, efforts], priority) => ({ model, efforts, context: null, priority })) })
+  const run = (options, role, models) => route({ effort: models === split ? 'max' : 'high', ...options }, role, { runtime, now: () => now, inspect: async () => ({ providers: ['claude', 'agy'].map((provider) => ({ provider, compatible: true })) }),
+    catalog: async () => buildCatalog({ claude: CLAUDE, agy: models }, ['claude', 'agy']) })
+  const figures = (own, group, resets = [4, 4]) => recordUsage(runtime, { tool: 'agy', percent: own, resetAt: at(resets[0]), groups: [{ id: '3p', percent: group, resetAt: at(resets[1]) }] })
+  const both = agy(['high'], ['high']), split = agy(['high'], ['max']), named = { provider: 'agy' }, opus = (models) => `agy/claude-opus-5-5@${models === split ? 'max' : 'high'}`
+  for (const role of ['scout', 'variant']) {
+    // Free: the model that runs without the effort. Full or past the switch: the one of the other group, as without it.
+    await figures(10, 10)
+    assert.equal(label(await run(named, role, both)), 'agy/gemini-4-hydrogen@high', role)
+    await assert.rejects(run(named, role, split), /agy\/gemini-4-hydrogen의 effort는 high\./, role)
+    for (const own of [100, 95]) {
+      await figures(own, 10)
+      for (const models of [both, split]) {
+        assert.equal(label(await run(named, role, models)), opus(models), `${role} ${own}`)
+        const got = await run({ prefer: 'agy,claude' }, role, models)
+        assert.deepEqual([label(got), got.preference.passed], [opus(models), []], `${role} ${own}`)
+      }
+    }
+    // One model of the nearest class is held, and the one left in it is farther from the start than another class.
+    if (role === 'variant') {
+      await figures(10, 100)
+      const near = { ...both, models: [['gemini-4-hydrogen', ['low']], ['gemini-4-neon', ['high']], ['claude-haiku-5-5', ['max']]].map(([model, efforts], priority) => ({ model, efforts, context: null, priority })) }
+      for (const effort of [undefined, 'high']) assert.equal(label(await run({ ...named, effort }, role, near)), 'agy/gemini-4-neon@high', `${effort}`)
+    }
+    // Both full: the first reset after which a model that takes the effort can run.
+    for (const [models, resets, hours] of [[both, [4, 1], 1], [both, [1, 4], 1], [split, [4, 1], 1]]) {
+      await figures(100, 100, resets)
+      const first = hours === resets[0] ? {} : { family: 'haiku+sonnet+opus+fable' }
+      await assert.rejects(run(named, role, models), (error) => error.message.includes(`— ${limitTimes([{ tool: 'agy', account: 'default', ...first, resetAt: at(hours) }], now)}에`), `${role} ${resets}`)
+    }
+  }
+})
+
 test('a pinned effort and a difficulty go with a preference, and neither is refused because of it', async (t) => {
   const { settings, route } = await setup(t)
   await settings('claude:difficulty,codex:difficulty')

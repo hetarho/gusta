@@ -354,8 +354,10 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     .some((option) => takesPin(asPinned(option)) && accountFor(asPinned(option), lasting)))
   const fits = (option) => !strict || takesPin(asPinned(option))
   // The catalog keeps one model of a tool per class and effort. Where the models count in groups, one of the other group
-  // stands right behind it (rank), so that a full group hides no model that can run.
+  // stands right behind it (rank), so that a full group hides no model that can run. An option without a model is a saved
+  // combination, which runs as it is.
   const withPeer = (option) => {
+    if (!option.model) return [option]
     const { tool, model, effort } = option, group = modelGroup(tool, model), { tier } = familyTier(tool, model)
     const peer = offered(tool).find((entry) => modelGroup(tool, entry.model) !== group && familyTier(tool, entry.model).tier === tier && entry.efforts.includes(effort))
     return peer ? [option, { tool, model: peer.model, effort, score: option.score, cost: option.cost, rank: 1 }] : [option]

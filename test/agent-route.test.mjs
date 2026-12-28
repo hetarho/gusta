@@ -1088,6 +1088,12 @@ test('a preferred tool that does not take the pinned effort is passed over, whic
   assert.deepEqual([label(alone), passed(alone)], ['codex/sol@max', []])
 })
 
+test('a combination without a model brings in none of the other group', () => {
+  const agy = { ...AGY, models: ['gemini-neon', 'claude-haiku-5-5'].map((model) => ({ model, efforts: ['high'], context: null })) }, saved = { tool: 'agy', model: null, effort: 'high' }
+  const route = (figures) => routeAgent({ role: 'variant', policy: policy(ALL), catalog: { tools: catalog(ALL, { agy }).tools, options: [saved] }, explicit: saved, ...dispatch({ 'agy/default': figures }) })
+  assert.deepEqual([route(figure(100, 0)).chosen, route(figure(0, 100)).chosen, route(figure(0, 100)).candidates], [null, saved, [{ ...saved, score: null }]])
+})
+
 test('the switch rule compares only what may follow a session with nothing to show', () => {
   // Claude is under the switch, but its run: just ended with nothing to show. agy can run with its other group alone, past the switch.
   const usage = routingUsage({ entries: [], usage: { 'claude/default': figure(10), 'agy/default': figure(100, 95) } }, ALL, NOW)
