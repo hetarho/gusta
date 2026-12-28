@@ -86,6 +86,8 @@ export function NoticeText({ notice, lang, follow }: { notice: Notice; lang: Lan
   // The transport's type does not name this link.
   const accounts = (links as { accounts?: unknown } | undefined)?.accounts === true;
   const settings = (links as { settings?: unknown } | undefined)?.settings === true;
+  // The agent tools are on this tab. Another notice names no part.
+  const settingsTab = notice.kind?.startsWith('tool-') ? 'gusta' : undefined;
   return (
     <>
       {typeof conversation?.title === 'string' && conversation.title && (
@@ -99,7 +101,7 @@ export function NoticeText({ notice, lang, follow }: { notice: Notice; lang: Lan
             <button type="button" onClick={() => follow(notice, { stream: 'accounts', screen: 'accounts' })}>{t(lang, 'accounts')}</button>
           )}
           {settings && (
-            <button type="button" onClick={() => follow(notice, { stream: 'settings', screen: 'settings' })}>{t(lang, 'settings')}</button>
+            <button type="button" onClick={() => follow(notice, { stream: 'settings', screen: 'settings', tab: settingsTab })}>{t(lang, 'settings')}</button>
           )}
           {view && report && <button type="button" onClick={() => follow(notice, { ...view, report })}>{t(lang, 'report')}</button>}
           {previews.map(({ href, name }, index) => (

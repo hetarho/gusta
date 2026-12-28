@@ -100,7 +100,7 @@ gusta-registered: true
 | T715 | The adapter starts a gap reading: its question, its answer and its tools | ARCH | - | todo |
 | T716 | `vibe task gaps` reads the named tasks and prints what each leaves open | ARCH | T715 | todo |
 | T717 | gusta-create-task runs the gap reading and settles what it lists | ARCH | T716 | todo |
-| T719 | The lobby's Settings shows its parts in three tabs | HYPER | - | todo |
+| T719 | The lobby's Settings shows its parts in three tabs | HYPER | - | doing@261228.st719 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
