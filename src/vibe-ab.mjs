@@ -1138,8 +1138,18 @@ export async function abForget(options = {}) {
   return true
 }
 
+// A choice that is there and cannot be read may name a variant to keep. A drop would be recorded over it, and the
+// variants would go. So --remove asks before it stops a screen.
+async function refuseUnreadable(ctx, slug) {
+  await load(ctx, slug)
+  const refs = await (await import('./choices.mjs')).unreadableChoice({ targetRoot: ctx.root, kind: 'showcase', slug })
+  if (refs.length) fail(`비교 ${slug}의 선택이 있지만 읽지 못했습니다: ${refs.join(', ')}. 화면과 비교는 그대로 두었습니다. 더 새로운 GUSTA가 쓴 선택일 수 있으니 업데이트한 뒤 다시 실행하세요. 손상된 선택이면 사용자 확인 뒤 그 ref를 지우고 다시 실행하세요.`)
+}
+
 export async function abStop(options = {}) {
-  const ctx = await context(options), slug = slugOf(options), record = await update(ctx, slug, stopAll)
+  const ctx = await context(options), slug = slugOf(options)
+  if (options.remove) await refuseUnreadable(ctx, slug)
+  const record = await update(ctx, slug, stopAll)
   await closePreviews(ctx, record, options)
   const trees = made(record)
   const prune = options.remove && await pruning(ctx, options)

@@ -15,6 +15,8 @@ import { yammyDeadline } from './yammy-policy.mjs'
 import { cleanupWork, pruneCleanedAttempt, workInternals } from './work-groups.mjs'
 import { remoteLink, dropGroupRemote, publishWork, seenRef } from './work-remote.mjs'
 import { vibeSession, fetchBranch } from './vibe.mjs'
+import { assertVariantBranch } from './ab-reuse.mjs'
+import { SkillPackageError } from './errors.mjs'
 import { coordView } from './vibe-coord.mjs'
 import { isStale, STALE_MINUTES } from './coord-doc.mjs'
 import { pruneReservations } from './vibe-plan.mjs'
@@ -353,8 +355,7 @@ async function pruneCreated(context, held, { activity, gate, now = Date.now }, m
       if (!slug) continue
       if (!variants.has(slug)) variants.set(slug, { choice: await (await import('./choices.mjs')).recordedChoice(root, 'showcase', slug).catch(() => null), record: JSON.parse(await readFile(path.join(context.runtime, 'ab', `${slug}.json`), 'utf8').catch(() => 'null')), trees: [] })
       const entry = variants.get(slug)
-      // A cleared selection and an archive without one decide nothing.
-      if (!entry.choice || !(entry.choice.discarded || entry.choice.selected.length)) keep(tree, '소유자가 아직 고르지 않은 비교입니다.', true)
+      if (!decided(entry.choice)) keep(tree, '소유자가 아직 고르지 않은 비교입니다.', true)
       else if (!entry.choice.discarded && entry.choice.selected.includes(name)) keep(tree, '소유자가 고른 변형입니다.')
       else if (pidAlive(entry.record?.variants?.[name]?.active)) keep(tree, '이 변형의 실행이 진행 중입니다.')
       else if (held.has(path.resolve(tree.path))) keep(tree, held.get(path.resolve(tree.path)))
@@ -390,20 +391,25 @@ async function pruneCreated(context, held, { activity, gate, now = Date.now }, m
       else if (tip && await git(root, ['push', '--quiet', `--force-with-lease=${ref}:${tip}`, remote, `:${ref}`], [1, 128]) !== null) result.pruned.push(`${remote}/${tree.branch}`)
     }
   }
-  for (const [slug, { trees, choice }] of variants) {
-    if (!trees.length) continue
-    const keepBranches = droppedByRecord(choice) && now() - choice.at < CLOSED_COMPARISON_KEEP_MS
-    const sizes = new Map()
-    for (const { tree, name } of trees) sizes.set(name, await measure(tree.path).catch(() => 0))
-    // Only the variants this sweep found safe: this checkout and a path it did not examine stay.
-    const gone = await (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, only: trees.map(({ name }) => name), keepBranches })
-      .catch((error) => { for (const { tree } of trees) keep(tree, error.message); return [] })
-    for (const { tree, name } of trees) {
-      if (!gone.includes(name) || await exists(tree.path)) continue
-      result.pruned.push(tree.path, ...(keepBranches ? [] : [tree.branch])); result.removed.variant++; result.freedBytes += sizes.get(name)
-    }
+  for (const [slug, entry] of variants) {
+    if (entry.trees.length) await closeVariants(context, slug, entry, { now, measure }, result).catch((error) => { for (const { tree } of entry.trees) keep(tree, error.message) })
   }
   return result
+}
+
+// Closes the variants named by `trees` ([{ tree, name }]) of a comparison whose `choice` left them out, and adds what
+// went to `result`. Only those: this checkout and a path the caller did not examine stay.
+async function closeVariants({ root }, slug, { trees, choice }, { now, measure }, result) {
+  const keepBranches = droppedByRecord(choice) && now() - choice.at < CLOSED_COMPARISON_KEEP_MS
+  const sizes = new Map()
+  for (const { tree, name } of trees) if (tree.path) sizes.set(name, await measure(tree.path).catch(() => 0))
+  const gone = await (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, only: trees.map(({ name }) => name), keepBranches })
+  for (const { tree, name } of trees) {
+    if (!gone.includes(name) || (tree.path && await exists(tree.path))) continue
+    result.pruned.push(...(tree.path ? [tree.path] : []), ...(keepBranches ? [] : [tree.branch]))
+    // The line counts worktrees. A variant whose worktree went earlier had only its branch left.
+    if (tree.path) { result.removed.variant++; result.freedBytes += sizes.get(name) }
+  }
 }
 
 // A comparison that ended (keep, stop --remove) leaves its closed record so the choice stays listed as past. The
@@ -412,13 +418,17 @@ async function pruneCreated(context, held, { activity, gate, now = Date.now }, m
 // the variant the owner chose in words may be among them (ARCH-38). One the coordinator dropped loses them at once.
 export const CLOSED_COMPARISON_KEEP_MS = 14 * 24 * 60 * 60 * 1000
 const droppedByRecord = (choice) => Boolean(choice?.discarded && choice.by === 'record')
-async function pruneComparisons(context, now = Date.now) {
+// A cleared selection and an archive without one decide nothing.
+const decided = (choice) => Boolean(choice && (choice.discarded || choice.selected.length))
+// `skip` names the comparisons to leave as they are.
+async function pruneComparisons(context, now = Date.now, skip = () => false) {
   const pruned = []
   for (const file of await readdir(path.join(context.runtime, 'ab')).catch(() => [])) {
     if (!file.endsWith('.json')) continue
     const slug = file.slice(0, -5)
+    if (skip(slug)) continue
     const choice = await (await import('./choices.mjs')).recordedChoice(context.root, 'showcase', slug).catch(() => null)
-    if (!choice || !(choice.discarded || choice.selected.length) || now() - choice.at < CLOSED_COMPARISON_KEEP_MS) continue
+    if (!decided(choice) || now() - choice.at < CLOSED_COMPARISON_KEEP_MS) continue
     if (droppedByRecord(choice)) {
       // Only branches go here. A worktree still standing is one the sweep kept (this checkout, a run, a held or
       // changed folder): it stays with its branch, and so does the record that names it.
@@ -508,6 +518,64 @@ async function heldByWork(context) {
   return held
 }
 
+// Why --comparisons leaves a comparison of this device whole ('' for no reason), with its record as it reads now. One
+// variant in use answers for all of them, the chosen one too.
+async function comparisonInUse(context, slug, held) {
+  const record = await readFile(path.join(context.runtime, 'ab', `${slug}.json`), 'utf8').then(JSON.parse).catch(() => null)
+  const variants = Object.entries(record?.variants ?? {})
+  if (record?.slug !== slug || !record.variants || variants.some(([name, variant]) => variant?.branch !== `ab/${slug}/${name}`)) return { record: null, reason: '비교 기록을 읽지 못했습니다.' }
+  for (const [name, { active, path: where, branch }] of variants) {
+    if (pidAlive(active)) return { record, reason: `변형 ${name}의 실행이 진행 중입니다.` }
+    if (!where) continue
+    if (path.resolve(where) === path.resolve(context.root)) return { record, reason: `변형 ${name}의 작업 공간에서 실행 중입니다.` }
+    if (held.has(path.resolve(where))) return { record, reason: held.get(path.resolve(where)) }
+    if (await assertVariantBranch({ path: where, branch }).then(() => false, () => true)) return { record, reason: `변형 ${name}의 작업 공간이 비교 기록과 다릅니다.` }
+    if (!(await worktreeClean({ cwd: where, git }))) return { record, reason: `변형 ${name}에 미커밋 변경이 있습니다.` }
+  }
+  return { record, reason: '' }
+}
+
+// vibe prune --comparisons, for the end of a planning conversation (ARCH-33): what the removal does to comparisons, and
+// nothing to any other kind. Other sessions may work beside it that this clone has not heard of, so it reads no more
+// than the comparisons, their choices and what uses their paths. It takes a comparison whole or not at all, and judges
+// that before it settles anything of it. One that is in use, or whose record or choice cannot be read, gets no choice
+// stored and keeps its variants, servers, branches and record.
+async function sweepComparisons(context, { now = Date.now, measure = folderBytes }) {
+  if (!(await readSetting({ root: context.root }, 'prune-branches'))) return { schemaVersion: 1, ok: true, skipped: 'prune-branches: false' }
+  const held = await heldByWork(context)
+  const files = await readdir(path.join(context.runtime, 'ab')).catch((error) => { if (error.code === 'ENOENT') return []; throw error })
+  const here = new Set(files.filter((file) => file.endsWith('.json')).map((file) => file.slice(0, -5)))
+  // whole: why a comparison stays as it is. listed: those the catalog of choices named.
+  const whole = new Map(), listed = new Set()
+  const { settleByRecord, recordedChoice } = await import('./choices.mjs')
+  const failure = await settleByRecord({ targetRoot: context.root, judge: async (slug, { due, unreadable, unsynced }) => {
+    listed.add(slug)
+    // One that only another device holds has nothing here but the choice that is due.
+    if (!due && !here.has(slug)) return false
+    const reason = unreadable.length ? `선택이 있지만 읽지 못했습니다: ${unreadable.join(', ')}`
+      : unsynced ? '원격의 선택을 읽지 못했습니다.' : due && here.has(slug) ? (await comparisonInUse(context, slug, held)).reason : ''
+    if (reason) whole.set(slug, reason)
+    return !reason
+  } }).then(() => null, (error) => error)
+  const result = { pruned: [], removed: { variant: 0 }, freedBytes: 0 }
+  for (const slug of here) {
+    if (whole.has(slug)) continue
+    // Read again where a choice was stored above: that and closing the others took time.
+    const { record, reason } = await comparisonInUse(context, slug, held)
+    if (reason) { whole.set(slug, reason); continue }
+    if (failure && !listed.has(slug)) { whole.set(slug, `선택을 읽지 못했습니다: ${failure.message}`); continue }
+    const standing = Object.entries(record.variants).filter(([, variant]) => !variant.tip)
+    const choice = listed.has(slug) ? await recordedChoice(context.root, 'showcase', slug).catch(() => null) : null
+    if (!decided(choice)) { if (standing.length) whole.set(slug, '소유자가 아직 고르지 않은 비교입니다.'); continue }
+    const trees = standing.filter(([name]) => !choice.selected.includes(name)).map(([name, tree]) => ({ tree, name }))
+    if (trees.length) await closeVariants(context, slug, { trees, choice }, { now, measure }, result).catch((error) => whole.set(slug, error.message))
+  }
+  const past = await pruneComparisons(context, now, (slug) => whole.has(slug) || !listed.has(slug))
+  const kept = [...whole].map(([comparison, reason]) => ({ comparison, reason, unlanded: true }))
+  const counts = { removed: result.removed, freedBytes: result.freedBytes, keptUnlanded: kept.length }
+  return { schemaVersion: 1, ok: true, summary: pruneSummary(counts), ...counts, pruned: [...result.pruned, ...past.pruned], kept: kept.slice(0, 20), keptCount: kept.length }
+}
+
 // What only the clone knows about a run record (prune-records.mjs). A session branch is read here and as the
 // remote last showed it: one of them ahead of land keeps the loop folder.
 async function recordFacts(context) {
@@ -538,8 +606,11 @@ async function recordFacts(context) {
 // vibe prune [--tag <tag>] [--work <slug>]: the one removal, at the end of a session, a loop or a comparison. Reads prune-branches itself,
 // so skills call it unconditionally as the last step. Run records go whatever prune-branches says, and Git's
 // maintenance follows a removal that took something. options.git and options.now replace Git and the clock of those two.
+// --comparisons is the removal of comparisons alone (sweepComparisons).
 export async function vibePrune(options = {}) {
+  if (options.comparisons && (options.tag || options.work)) throw new SkillPackageError('--comparisons는 비교만 정리하므로 --tag·--work와 함께 쓰지 않습니다.')
   const context = await vibeSession(options)
+  if (options.comparisons) return sweepComparisons(context, options)
   const records = () => recordFacts(context).then((facts) => pruneRecords({ runtime: context.runtime, now: options.now, ...facts })).catch(() => ({ removed: 0, freedBytes: 0, keptUnlanded: 0 }))
   const maintain = (removed) => maintainClone({ root: context.root, removed, git: options.git ?? git }).catch(() => false)
   if (!(await readSetting({ root: context.root }, 'prune-branches'))) {

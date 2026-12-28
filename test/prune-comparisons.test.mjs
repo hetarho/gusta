@@ -1,0 +1,322 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, readdir, utimes, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import test from 'node:test'
+import { vibePrune, CLOSED_COMPARISON_KEEP_MS } from '../src/prune.mjs'
+import { abStart, abStop } from '../src/vibe-ab.mjs'
+import { choices, recordedChoice } from '../src/choices.mjs'
+import { processAlive } from '../src/loop-control.mjs'
+import { yymmdd } from '../src/spec-format.mjs'
+import { gitInput, inspectWorkspace } from '../src/workspace.mjs'
+import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
+import { archiveTask, execute, git, machines } from './helpers/vibe-fixture.mjs'
+
+// vibe prune --comparisons, the removal at the end of a planning conversation (ARCH-33).
+const MINUTE = 60 * 1000
+const line = (variants, space, kept) => `정리: 세션 0 · 통합 후보 0 · Yammy 후보 0 · 비교 변형 ${variants} · ${space} 확보 · 반영 전이라 보존 ${kept}`
+const refs = async (root, ...under) => Object.fromEntries((await git(root, 'for-each-ref', '--format=%(refname) %(objectname)', ...under)).split('\n').filter(Boolean).map((entry) => entry.split(' ')))
+const names = async (root) => Object.keys(await refs(root, 'refs/heads/ab/')).map((name) => name.slice('refs/heads/ab/'.length))
+const save = async (root, message) => { await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', message); await git(root, 'push', '-q', 'origin', 'main') }
+const choiceRef = (slug) => `refs/gusta/choices/showcase/${slug}`
+// A commit that holds one file, as the CLI keeps a choice or the record of a loop.
+async function holding(root, file, text) {
+  const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], text)).trim()
+  return git(root, 'commit-tree', String(await gitInput(root, ['mktree'], `100644 blob ${blob}\t${file}\n`)).trim(), '-m', 'x')
+}
+
+// A clone with a remote and a land branch. A comparison `vibe ab start` made there is published, so its choice is shared.
+async function project(t, settings = '- land: main\n') {
+  const { a: root, b: other, remote } = await machines(t)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n\n${settings}`)
+  await save(root, 'settings')
+  const workspace = await inspectWorkspace({ targetRoot: root }), runtime = runtimeRoot(workspace), home = worktreeHome(workspace)
+  const file = (slug) => path.join(runtime, 'ab', `${slug}.json`)
+  const record = async (slug) => JSON.parse(await readFile(file(slug), 'utf8'))
+  const start = async (...slugs) => { for (const slug of slugs) assert.ok((await abStart({ targetRoot: root, slug, basePort: 5301 })).published.pushed) }
+  // Planning ended today with `prototype` in each record: what it keeps is chosen, and '- -' drops the comparison.
+  const plan = async (records) => {
+    await mkdir(path.join(root, 'spec/ideation'), { recursive: true })
+    for (const [slug, prototype] of Object.entries(records)) await writeFile(path.join(root, 'spec/ideation', `${slug}.md`), `# IDEATION ${slug}\n> st:ready@${yymmdd()} | stage:3 | ${slug}\n## prototype\n${prototype}\n`)
+    await save(root, 'plan')
+  }
+  // The owner's own act in the list of choices.
+  const act = async (slug, action, selected) => {
+    const group = (await choices({ targetRoot: root, archived: true })).groups.find((entry) => entry.id === `showcase:${slug}`)
+    await choices({ targetRoot: root, action, id: group.id, revision: group.revision, selected })
+  }
+  // A screen the comparison serves. It ends by itself once this test process is gone and its input closes.
+  const serve = async (slug, name) => {
+    const screen = spawn(process.execPath, ['-e', 'process.stdin.on("end", () => process.exit()).resume()'], { detached: true, stdio: ['pipe', 'ignore', 'ignore'] })
+    const ended = once(screen, 'exit')
+    t.after(async () => { try { process.kill(-screen.pid, 'SIGKILL') } catch {} await ended })
+    const live = await record(slug)
+    live.variants[name].server = { pid: screen.pid }
+    await writeFile(file(slug), JSON.stringify(live))
+    return { alive: () => processAlive(screen.pid), ended }
+  }
+  const sweep = (options = {}) => vibePrune({ targetRoot: root, comparisons: true, measure: async () => 4096, ...options })
+  return { root, other, remote, runtime, home, file, record, start, plan, act, serve, sweep }
+}
+// What stands of a comparison: its refs with their commits, its record and its worktrees.
+async function standing({ root, remote, file }, slug) {
+  const under = [`refs/heads/ab/${slug}/`, choiceRef(slug)]
+  return { here: await refs(root, ...under), remote: await refs(remote, ...under), record: await readFile(file(slug), 'utf8'),
+    trees: (await git(root, 'worktree', 'list', '--porcelain')).split('\n').filter((entry) => entry.startsWith('worktree ') && entry.includes(`/ab-${slug}-`)) }
+}
+// The shared choices of comparisons with their commits: as the remote holds them, or as this clone last copied them.
+const shared = async (from, under = 'refs/gusta/choices/') => Object.entries(await refs(from, under)).filter(([name]) => name.includes('/choices/showcase/')).map(([name, commit]) => [name.split('/').at(-1), commit])
+const selection = async (root, slug) => JSON.parse(await git(root, 'show', `${choiceRef(slug)}:selection.json`))
+
+test('--comparisons stores what the planning record settled, closes the variants not chosen and removes a closed comparison 14 days after its choice, here and on the remote', async (t) => {
+  const setup = await project(t), { root, remote, file } = setup
+  await setup.start('kept', 'dropped', 'picked', 'ended', 'open')
+  await setup.plan({ kept: '- [o] b: the second one', dropped: '- -' })
+  await setup.act('picked', 'select', ['b'])
+  await abStop({ targetRoot: root, slug: 'ended', remove: true })
+  const screen = await setup.serve('open', 'a'), open = await standing(setup, 'open')
+
+  const first = await setup.sweep()
+  assert.equal(first.summary, line(4, '16 KB', 1), JSON.stringify(first))
+  assert.deepEqual(first.kept.map(({ comparison, reason }) => [comparison, reason]), [['open', '소유자가 아직 고르지 않은 비교입니다.']])
+  for (const [slug, selected, by] of [['kept', ['b'], 'record'], ['dropped', [], 'record'], ['picked', ['b'], undefined]]) {
+    const stored = await selection(remote, slug)
+    assert.deepEqual([stored.selected, stored.by, stored.discarded], [selected, by, selected.length ? undefined : true])
+  }
+  assert.deepEqual(open.remote[choiceRef('open')], undefined)
+  // The chosen variant stays. So does every branch of the showcase its record dropped, without a worktree.
+  const branches = ['dropped/a', 'dropped/b', 'kept/b', 'open/a', 'open/b', 'picked/b']
+  const published = (slugs) => [...branches.filter((name) => slugs.includes(name.split('/')[0])), ...slugs.map((slug) => `${slug}/record`)].sort()
+  const all = ['dropped', 'ended', 'kept', 'open', 'picked']
+  assert.deepEqual([await names(root), await names(remote)], [branches, published(all)])
+  const trees = async (slug) => Object.values((await setup.record(slug)).variants).map((variant) => Boolean(variant.path && existsSync(variant.path)))
+  assert.deepEqual([await trees('kept'), await trees('dropped'), await trees('picked'), await trees('open')], [[false, true], [false, false], [false, true], [true, true]])
+
+  // Within the time nothing more goes, and the stored choices are the same commits.
+  const stored = await refs(remote, 'refs/gusta/choices/')
+  const soon = await setup.sweep({ now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS - MINUTE })
+  assert.equal(soon.summary, line(0, '0 KB', 1))
+  assert.deepEqual([await names(root), await names(remote), soon.pruned, await refs(remote, 'refs/gusta/choices/')], [branches, published(all), [], stored])
+  assert.deepEqual(all.map((slug) => existsSync(file(slug))), [true, true, true, true, true])
+
+  // Past it, the two that ended go with what was left of them. One whose chosen variant stands has not ended.
+  const later = await setup.sweep({ now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS + MINUTE })
+  const rest = ['kept', 'open', 'picked']
+  assert.deepEqual([await names(root), await names(remote)], [branches.filter((name) => !name.startsWith('dropped/')), published(rest)], JSON.stringify(later))
+  assert.deepEqual(all.map((slug) => existsSync(file(slug))), [false, false, true, true, true])
+  assert.deepEqual(later.pruned.sort(), ['ab/dropped/a', 'ab/dropped/b', 'ab/dropped/record', 'ab/ended/record'])
+  // The one that waits for its owner is as it was, its screen too.
+  assert.deepEqual([await standing(setup, 'open'), screen.alive()], [open, true])
+})
+
+test('a variant the owner did not choose goes with its branch, also when only the branch was left of it', async (t) => {
+  const setup = await project(t), { root, other, remote } = setup
+  await setup.start('again')
+  await setup.plan({ again: '- -' })
+  // A device that does not hold the comparison stores the choice and has nothing to close.
+  await git(other, 'pull', '-q')
+  assert.equal((await setup.sweep({ targetRoot: other })).summary, line(0, '0 KB', 0))
+  assert.deepEqual([(await selection(remote, 'again')).by, await names(remote)], ['record', ['again/a', 'again/b', 'again/record']])
+  assert.equal((await setup.sweep()).summary, line(2, '8 KB', 0))
+  assert.deepEqual([(await recordedChoice(root, 'showcase', 'again')).by, await names(root)], ['record', ['again/a', 'again/b']])
+  // The owner takes one of the dropped variants after all.
+  await setup.act('again', 'clear'); await setup.act('again', 'select', ['b'])
+  const result = await setup.sweep()
+  assert.deepEqual([await names(root), await names(remote), result.pruned], [['again/b'], ['again/b', 'again/record'], ['ab/again/a']], JSON.stringify(result))
+  assert.equal(result.summary, line(0, '0 KB', 0))
+})
+
+test('--comparisons changes nothing of another kind, and fetches no land branch', async (t) => {
+  const setup = await project(t), { root, other, remote, runtime, home } = setup
+  // Everything here has landed or ended: the whole removal takes all of it, but for what is the hyper server's.
+  await git(root, 'branch', 'sketch/old')
+  for (const id of ['T001', 'T002']) await archiveTask(root, id)
+  const done = path.join(root, 'spec/tasks/done/T001.first.md')
+  await writeFile(done, (await readFile(done, 'utf8')).replace('| dep:-', '| dep:- | ref:sketch/old'))
+  await save(root, 'done')
+  const add = async (name, branch, landed = false) => {
+    await git(root, 'worktree', 'add', '-q', ...(branch ? ['-b', branch] : ['--detach']), path.join(home, name), 'main')
+    if (!landed) return
+    await writeFile(path.join(home, name, `${name}.txt`), name)
+    await git(path.join(home, name), 'add', '-A'); await git(path.join(home, name), 'commit', '-q', '-m', name)
+    await git(root, 'merge', '-q', '--no-edit', branch)
+  }
+  await add('start-done-1', 'gusta-session-start-done-1', true)
+  await add('integration-tok1', 'integration/tok1', true)
+  await add('self-improve-ab12-1', 'yammy/ab12/1', true)
+  await add('grp-plan', 'work/grp', true)
+  await add('chat-abcd', 'gusta-chat-abcd')
+  await add('preview-cart', null)
+  await mkdir(runtime, { recursive: true })
+  await writeFile(path.join(runtime, 'state.json'), JSON.stringify({ schemaVersion: 1, attempts: {}, history: [],
+    groups: { grp: { id: 'grp', branch: 'work/grp', baseRef: 'main', path: path.join(home, 'grp-plan'), managed: true, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' } } }))
+  // What a loop left whose branch is gone, the number of a task that is planned by now, and an old run record.
+  await git(root, 'update-ref', 'refs/gusta/units/loop0001/T001-1', 'main')
+  await git(root, 'update-ref', 'refs/gusta/loops/loop0001', await holding(root, 'record.json', JSON.stringify({ schemaVersion: 1, tag: 'loop0001', branch: 'gone' })))
+  await git(root, 'update-ref', 'refs/gusta/task-ids/T001', 'main')
+  const log = path.join(runtime, 'loops', 'old00001', 'loop.json')
+  await mkdir(path.dirname(log), { recursive: true }); await writeFile(log, '{"tag":"old00001"}')
+  for (const old of [log, path.dirname(log)]) await utimes(old, new Date('2026-01-01'), new Date('2026-01-01'))
+  await git(root, 'push', '-q', 'origin', 'main', 'sketch/old', 'gusta-session-start-done-1', 'yammy/ab12/1', 'refs/gusta/units/loop0001/T001-1', 'refs/gusta/loops/loop0001', 'refs/gusta/task-ids/T001')
+  await setup.start('cart')
+  await setup.plan({ cart: '- [o] b: the second one' })
+  // Another clone pushed since: this one does not know it, and need not.
+  await git(other, 'pull', '-q'); await writeFile(path.join(other, 'other.txt'), 'x'); await save(other, 'other')
+
+  const comparisons = /^refs\/(?:heads|remotes\/origin)\/ab\/|^refs\/gusta\/choice/
+  const others = async (from) => Object.entries(await refs(from)).filter(([name]) => !comparisons.test(name))
+  const folders = async () => (await readdir(home)).filter((name) => !name.startsWith('ab-')).sort()
+  const rest = async () => ({ here: await others(root), remote: await others(remote), folders: await folders(), state: await readFile(path.join(runtime, 'state.json'), 'utf8'), log: existsSync(log) })
+  const before = await rest()
+  const result = await setup.sweep()
+  assert.deepEqual([result.summary, await names(root)], [line(1, '4 KB', 0), ['cart/b']], JSON.stringify(result))
+  assert.deepEqual(await rest(), before)
+  assert.deepEqual(result.pruned.map((entry) => path.basename(entry)), ['ab-cart-a', 'a'])
+
+  // The same fixture under the whole removal: each of them could have gone.
+  const whole = await vibePrune({ targetRoot: root })
+  const after = await rest(), left = after.here.map(([name]) => name).concat(after.remote.map(([name]) => name))
+  assert.deepEqual([after.folders, after.log, JSON.parse(after.state).groups.grp.status], [['chat-abcd', 'preview-cart'], false, 'pruned'], JSON.stringify(whole))
+  assert.deepEqual(left.filter((name) => /session|integration\/|yammy|work\/|sketch|units|loops|task-ids/.test(name)), [])
+})
+
+// Each comparison here is settled by its planning record, which keeps b, and serves a screen. Without its cause it would
+// be closed as `free` is.
+const CAUSES = {
+  runs: { reason: /변형 b의 실행이 진행 중/, make: async ({ file, record }, slug) => { const live = await record(slug); live.variants.b.active = process.pid; await writeFile(file(slug), JSON.stringify(live)) } },
+  held: { reason: /작업 묶음 grp의 단위 u1/, make: async ({ runtime, record }, slug) => writeFile(path.join(runtime, 'state.json'), JSON.stringify({ schemaVersion: 1, history: [],
+    groups: { grp: { id: 'grp', status: 'active' } }, attempts: { u1: { id: 'u1', group: 'grp', workspace: (await record(slug)).variants.a.path } } })) },
+  changed: { reason: /변형 b에 미커밋 변경/, make: async ({ record }, slug) => writeFile(path.join((await record(slug)).variants.b.path, 'spec/STATE.md'), 'changed\n') },
+  untracked: { reason: /변형 a에 미커밋 변경/, make: async ({ record }, slug) => writeFile(path.join((await record(slug)).variants.a.path, 'new.txt'), 'new\n') },
+  moved: { reason: /변형 a의 작업 공간이 비교 기록과 다릅니다/, make: async ({ record }, slug) => git((await record(slug)).variants.a.path, 'switch', '-q', '-c', 'mine') },
+  damaged: { reason: /비교 기록을 읽지 못했습니다/, make: async ({ file }, slug) => writeFile(file(slug), (await readFile(file(slug), 'utf8')).slice(0, 60)) },
+  // The owner's choice was stored before, and the chosen variant works on.
+  chosen: { reason: /변형 b의 실행이 진행 중/, make: async (setup, slug) => { await setup.act(slug, 'clear'); await setup.act(slug, 'select', ['b']); await CAUSES.runs.make(setup, slug) } },
+  // Another device shared it. This clone learns of it from the sync of the command itself.
+  shared: { reason: /선택이 있지만 읽지 못했습니다: refs\/gusta\/choice-cache\/\w+\/choices\/showcase\/shared$/, make: async ({ other }, slug) =>
+    git(other, 'push', '-q', 'origin', `${await holding(other, 'selection.json', '{"schemaVersion":1,')}:${choiceRef(slug)}`) },
+  own: { reason: /선택이 있지만 읽지 못했습니다: refs\/gusta\/choices\/showcase\/own$/, make: async ({ root }, slug) =>
+    git(root, 'update-ref', choiceRef(slug), await holding(root, 'selection.json', '{"schemaVersion":1,')) },
+  // The owner's shared choice reads well. The one this machine holds may stand before it, and does not read.
+  both: { reason: /선택이 있지만 읽지 못했습니다: refs\/gusta\/choices\/showcase\/both$/, make: async ({ root, act }, slug) => {
+    await act(slug, 'clear'); await act(slug, 'select', ['b'])
+    await git(root, 'update-ref', choiceRef(slug), await holding(root, 'selection.json', '{"schemaVersion":1,'))
+  } },
+}
+
+test('a comparison that is in use, or whose record or choice cannot be read, is left whole: no choice, no variant, no screen, no branch and no record changes', async (t) => {
+  const setup = await project(t), slugs = Object.keys(CAUSES), screens = {}
+  await setup.start(...slugs, 'free')
+  await setup.plan(Object.fromEntries([...slugs, 'free'].map((slug) => [slug, '- [o] b: the second one'])))
+  for (const slug of [...slugs, 'free']) screens[slug] = await setup.serve(slug, 'a')
+  for (const slug of slugs) await CAUSES[slug].make(setup, slug)
+  const before = Object.fromEntries(await Promise.all(slugs.map(async (slug) => [slug, await standing(setup, slug)])))
+  const result = await setup.sweep()
+  assert.equal(result.summary, line(1, '4 KB', slugs.length), JSON.stringify(result))
+  assert.deepEqual(result.kept.map((entry) => entry.comparison).sort(), [...slugs].sort())
+  for (const slug of slugs) {
+    assert.match(result.kept.find((entry) => entry.comparison === slug).reason, CAUSES[slug].reason)
+    assert.deepEqual(await standing(setup, slug), before[slug], slug)
+    assert.equal(before[slug].trees.length, 2, slug)
+    assert.equal(screens[slug].alive(), true, slug)
+  }
+  // Only what a cause left there is a choice of theirs, at the same commit.
+  const stored = Object.keys(await refs(setup.remote, 'refs/gusta/choices/')).concat(Object.keys(await refs(setup.root, 'refs/gusta/choices/')))
+  assert.deepEqual(stored.sort(), ['both', 'both', 'chosen', 'free', 'own', 'shared'].map(choiceRef))
+  assert.deepEqual(await shared(setup.root, 'refs/gusta/choice-cache/'), await shared(setup.remote))
+  assert.equal((await screens.free.ended)[1], 'SIGTERM')
+  assert.deepEqual((await selection(setup.remote, 'free')).selected, ['b'])
+})
+
+test('with the shared selections out of reach a comparison whose selection is shared is left whole, and one of this machine alone is closed', async (t) => {
+  const setup = await project(t), { root, remote, home, file } = setup
+  // The owner chose in one of the two shared ones, and this clone has a copy of that choice.
+  await setup.start('picked', 'shared')
+  await setup.act('picked', 'select', ['b'])
+  // Never published: nothing on the remote says anything of its choice.
+  const variants = {}
+  for (const name of ['a', 'b']) {
+    variants[name] = { branch: `ab/alone/${name}`, path: path.join(home, `ab-alone-${name}`), runs: [] }
+    await git(root, 'worktree', 'add', '-q', '-b', variants[name].branch, variants[name].path, 'main')
+  }
+  await writeFile(file('alone'), JSON.stringify({ slug: 'alone', createdAt: new Date().toISOString(), variants }))
+  await setup.plan({ shared: '- [o] b: the second one', alone: '- [o] b: the second one' })
+  const screen = await setup.serve('shared', 'a')
+  const state = async () => [await standing(setup, 'picked'), await standing(setup, 'shared'), await shared(root, 'refs/gusta/choice-cache/')], before = await state()
+  assert.deepEqual(before[2].map(([slug]) => slug), ['picked'])
+  await git(root, 'remote', 'set-url', 'origin', path.join(home, 'gone.git'))
+  const result = await setup.sweep(), reason = '원격의 선택을 읽지 못했습니다.'
+  assert.deepEqual([result.summary, result.kept.map((entry) => [entry.comparison, entry.reason])], [line(1, '4 KB', 2), [['picked', reason], ['shared', reason]]], JSON.stringify(result))
+  assert.deepEqual([await state(), screen.alive()], [before, true])
+  assert.deepEqual([(await selection(root, 'alone')).selected, existsSync(variants.a.path), existsSync(variants.b.path)], [['b'], false, true])
+  // Once the remote answers, the next end closes both.
+  await git(root, 'remote', 'set-url', 'origin', remote)
+  assert.equal((await setup.sweep()).summary, line(2, '8 KB', 0))
+  assert.deepEqual([(await selection(remote, 'shared')).selected, await names(remote)], [['b'], ['picked/b', 'picked/record', 'shared/b', 'shared/record']])
+})
+
+test('a list of choices that cannot be read leaves every comparison whole', async (t) => {
+  const setup = await project(t)
+  await setup.start('cart')
+  await setup.plan({ cart: '- [o] b: the second one' })
+  const before = await standing(setup, 'cart')
+  await mkdir(setup.file('odd'))
+  const result = await setup.sweep()
+  assert.deepEqual([result.summary, result.kept.map((entry) => entry.comparison)], [line(0, '0 KB', 2), ['cart', 'odd']], JSON.stringify(result))
+  assert.match(result.kept[0].reason, /선택을 읽지 못했습니다: EISDIR/)
+  assert.deepEqual(await standing(setup, 'cart'), before)
+})
+
+test('a closed comparison past its time keeps its record while a choice of it cannot be read', async (t) => {
+  const setup = await project(t), { root } = setup, now = () => Date.now() + CLOSED_COMPARISON_KEEP_MS + MINUTE
+  await setup.start('ended')
+  await abStop({ targetRoot: root, slug: 'ended', remove: true })
+  await git(root, 'update-ref', choiceRef('ended'), await holding(root, 'selection.json', '{"schemaVersion":1,'))
+  const before = await standing(setup, 'ended')
+  assert.equal((await setup.sweep({ now })).summary, line(0, '0 KB', 1))
+  assert.deepEqual(await standing(setup, 'ended'), before)
+  await git(root, 'update-ref', '-d', choiceRef('ended'))
+  assert.deepEqual((await setup.sweep({ now })).pruned, ['ab/ended/record'])
+})
+
+test('prune-branches: false stores no choice and removes nothing, whatever the time', async (t) => {
+  const setup = await project(t, '- land: main\n- prune-branches: false\n')
+  await setup.start('cart', 'ended')
+  await setup.plan({ cart: '- [o] b: the second one' })
+  await abStop({ targetRoot: setup.root, slug: 'ended', remove: true })
+  const before = [await standing(setup, 'cart'), await standing(setup, 'ended')]
+  const result = await setup.sweep({ now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS + MINUTE })
+  assert.deepEqual(result, { schemaVersion: 1, ok: true, skipped: 'prune-branches: false' })
+  assert.deepEqual([await standing(setup, 'cart'), await standing(setup, 'ended')], before)
+})
+
+test('the command prints the one line of the removal, and refuses the flag beside --tag or --work', async (t) => {
+  const setup = await project(t), { root } = setup
+  await setup.start('cart')
+  await setup.plan({ cart: '- [o] b: the second one' })
+  const prune = (cwd, ...args) => execute(process.execPath, [new URL('../bin/gusta.mjs', import.meta.url).pathname, 'vibe', 'prune', '--comparisons', ...args], { cwd, encoding: 'utf8' })
+  for (const other of [['--tag', 'demo'], ['--work', 'grp']]) {
+    const refused = await prune(root, ...other).then(() => null, (error) => error)
+    assert.deepEqual([refused?.code, JSON.parse(refused.stdout).ok, await names(root)], [1, false, ['cart/a', 'cart/b']])
+  }
+  // From the worktree of a variant, the comparison is in use.
+  const inside = JSON.parse((await prune((await setup.record('cart')).variants.a.path)).stdout)
+  assert.match(inside.kept[0].reason, /변형 a의 작업 공간에서 실행 중/)
+  assert.deepEqual(await names(root), ['cart/a', 'cart/b'])
+  const printed = await prune(root)
+  assert.match(printed.stderr, /^정리: 세션 0 · 통합 후보 0 · Yammy 후보 0 · 비교 변형 1 · \d+(\.\d)? (KB|MB|GB) 확보 · 반영 전이라 보존 0\n$/)
+  assert.equal(`${JSON.parse(printed.stdout).summary}\n`, printed.stderr)
+  assert.deepEqual(await names(root), ['cart/b'])
+})
+
+test('a planning conversation runs the command at every end, after its stops, and drops an open prototype without a choice once', async () => {
+  const skill = await readFile(new URL('../skills/gusta-sketch/SKILL.md', import.meta.url), 'utf8')
+  const end = skill.slice(skill.indexOf('## 8. 마감'))
+  const order = ['vibe sketch stop <slug>', 'vibe ab stop <slug> --remove', 'vibe prune --comparisons'].map((command) => end.indexOf(command))
+  assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], String(order))
+  assert.match(end, /아직 열려 있고 선택도 없으면 `vibe ab stop <slug> --remove`를 한 번 실행한다\. 선택이 있거나 이미 닫혔으면 실행하지 않는다\./)
+  assert.match(end, /대화를 마칠 때마다 이어서 `vibe prune --comparisons`를 실행하고 그 한 줄을 요약에 싣는다/)
+  assert.equal(end.split('vibe ab stop').length, 2)
+})

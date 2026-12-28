@@ -406,6 +406,31 @@ test('serve is ready only when the view answers, keeps a live server unless --re
   assert.equal((await abStatus({ targetRoot: root, slug: 'probe' })).hub, null)
 })
 
+// The choice may name a variant to keep. HEAD holds no selection.json: a choice is there and cannot be shown.
+test('stop --remove refuses a comparison whose choice cannot be read before a screen stops, and stop alone stops as ever', async (t) => {
+  const { root } = await project(t, 'sealed')
+  const started = await abStart({ targetRoot: root, slug: 'sealed', variants: 2, basePort: 5201 })
+  const served = await abServe({ targetRoot: root, slug: 'sealed', command: PLAIN, readyTimeoutMs: 20000 })
+  const screens = [...served.variants.map(({ url }) => url), served.hub], pending = path.join(started.variants[0].path, 'pending.txt')
+  const ref = 'refs/gusta/choices/showcase/sealed', file = path.join(root, '.git/gusta/v1/ab/sealed.json')
+  const remove = () => abStop({ targetRoot: root, slug: 'sealed', remove: true })
+  await git(root, 'update-ref', ref, 'HEAD'); await writeFile(pending, 'unfinished')
+  const before = await readFile(file, 'utf8'), head = await git(root, 'rev-parse', 'HEAD')
+  await assert.rejects(remove(), (error) => error.message.includes(ref) && /선택이 있지만 읽지 못했습니다/.test(error.message))
+  assert.deepEqual([await readFile(file, 'utf8'), await git(root, 'rev-parse', ref)], [before, head])
+  assert.deepEqual(await Promise.all(screens.map(async (url) => (await fetch(url)).status)), [200, 200, 200])
+  await abStop({ targetRoot: root, slug: 'sealed' })
+  await settle()
+  for (const url of screens) await assert.rejects(fetch(url))
+  assert.equal(await git(root, 'rev-parse', ref), head)
+  // With no choice there the changed file refuses, and without it the comparison is dropped.
+  await git(root, 'update-ref', '-d', ref)
+  await assert.rejects(remove(), /커밋되지 않은 변경/)
+  await rm(pending)
+  assert.equal((await remove()).removed, true)
+  assert.equal((await choices({ targetRoot: root, archived: true })).groups.find((group) => group.id === 'showcase:sealed').discarded, true)
+})
+
 test('with a hyper orchestrator each served variant gets a preview address, and stop and keep close them', async (t) => {
   const { root, temporary } = await project(t, 'shown')
   const { env, open, bodies } = await fakeHyper(t)
