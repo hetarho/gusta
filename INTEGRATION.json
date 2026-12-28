@@ -1657,6 +1657,22 @@
       "at": "2026-12-28T01:04:16.115Z",
       "agentChecks": [],
       "verificationCommands": []
+    },
+    "ac55cb7c221b2cc542ea6f05": {
+      "id": "ac55cb7c221b2cc542ea6f05",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "brandweb",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-brandweb-8fe4f1ff",
+      "head": "f297383a6b3e32d5edfdb877a6cc371b4645c83e",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-28T01:05:07.009Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
