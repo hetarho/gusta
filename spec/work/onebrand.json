@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T13:40:49.200Z",
-  "sourceCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
+  "snapshotAt": "2026-12-28T13:44:09.195Z",
+  "sourceCommit": "133901f17c8d4cc073e6a16bfae5d3ec6da4a238",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,9 +113,9 @@
   },
   "summary": {
     "total": 19,
-    "completed": 9,
-    "remaining": 10,
-    "running": 2,
+    "completed": 10,
+    "remaining": 9,
+    "running": 1,
     "review": 0,
     "blocked": 0,
     "unassigned": 8
@@ -131,14 +131,6 @@
         "T662",
         "T663",
         "T664"
-      ],
-      "status": "doing"
-    },
-    {
-      "id": "T659",
-      "title": "README and README.ko name the places to use GUSTA, and the host install block ends with `gusta vps`",
-      "dep": [
-        "T658"
       ],
       "status": "doing"
     },
@@ -1099,6 +1091,8 @@
       "submittedBase": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
       "submissionId": "a7f1372f-2a38-40e1-ac98-e9804029f7dc",
       "submittedAt": "2026-12-28T13:40:03.471Z",
+      "integratedCommit": "133901f17c8d4cc073e6a16bfae5d3ec6da4a238",
+      "integratedAt": "2026-12-28T13:40:50.085Z",
       "risk": null,
       "dispatch": {
         "id": "902e869d-cf72-4368-8cdf-0858e8fdc238",
@@ -1157,6 +1151,13 @@
           "startedAt": "2026-12-28T13:40:03.066Z",
           "finishedAt": "2026-12-28T13:40:03.309Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:40:49.576Z",
+          "finishedAt": "2026-12-28T13:40:49.815Z"
+        }
       ]
     },
     {
@@ -1197,19 +1198,62 @@
       "contributors": [
         "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-3"
       ],
-      "status": "doing",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-28T13:39:14.026Z",
       "startCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
+      "verifiedCommit": "f6c9e7a0de8263e6fd3366a093205b19cb26c980",
+      "submittedBase": "133901f17c8d4cc073e6a16bfae5d3ec6da4a238",
+      "submissionId": "69fc6337-ce8a-4e0b-9cdc-4cc996ee5236",
+      "submittedAt": "2026-12-28T13:43:43.291Z",
+      "risk": null,
       "dispatch": {
-        "id": "c5f86a71-dabb-4b16-a688-ce1d53bfbfda",
+        "id": "f104d5a8-ca26-4fca-85b5-14815d947c2c",
         "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
-        "role": "worker",
-        "slot": 3,
+        "role": "reviewer",
+        "slot": 1,
         "provider": "claude",
         "model": "opus",
-        "status": "running",
-        "startedAt": "2026-12-28T13:39:14.941Z"
-      }
+        "status": "finished",
+        "startedAt": "2026-12-28T13:43:44.076Z",
+        "finishedAt": "2026-12-28T13:44:08.401Z",
+        "error": null,
+        "summary": "T659 at f6c9e7a0 meets all five acceptance items and SITE-1, SITE-3, SITE-4, SITE-8 and SITE-13. Both README files list \"GUSTA in your agent\", then \"GUSTA on your VPS\", then one secondary line for \"GUSTA for VS Code\". The Korean labels match the impl notes, and neither file has a browser or terminal place. The VPS text says always on, used from a phone, and a Linux machine with systemd, a home machine included. It links to docs/vps-setup.md, and the #한국어 anchor exists. docs/terminal.md is linked once in each file. The search for hyper|하이퍼 in both files prints nothing. The `gusta vps` command, with its `pair` and `devices` subcommands, matches HYPER-57, and bin/gusta.mjs routes `vps`. I looked at the repository copies of both README pictures, and neither shows the old name. Outside the start sections, only the command spellings and the guide link changed. The result section honestly records that neither README has a fenced host install block. I re-ran test/brand.test.mjs (3 pass) and lint (spec consistent; its one warning is about T693, not this task). I did not run the full suite or packaging; they are left to the final gate."
+      },
+      "review": {
+        "id": "8265c6b6-9483-482b-8f17-c0670473f015",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T659 at f6c9e7a0 meets all five acceptance items and SITE-1, SITE-3, SITE-4, SITE-8 and SITE-13. Both README files list \"GUSTA in your agent\", then \"GUSTA on your VPS\", then one secondary line for \"GUSTA for VS Code\". The Korean labels match the impl notes, and neither file has a browser or terminal place. The VPS text says always on, used from a phone, and a Linux machine with systemd, a home machine included. It links to docs/vps-setup.md, and the #한국어 anchor exists. docs/terminal.md is linked once in each file. The search for hyper|하이퍼 in both files prints nothing. The `gusta vps` command, with its `pair` and `devices` subcommands, matches HYPER-57, and bin/gusta.mjs routes `vps`. I looked at the repository copies of both README pictures, and neither shows the old name. Outside the start sections, only the command spellings and the guide link changed. The result section honestly records that neither README has a fenced host install block. I re-ran test/brand.test.mjs (3 pass) and lint (spec consistent; its one warning is about T693, not this task). I did not run the full suite or packaging; they are left to the final gate.",
+        "findings": [],
+        "commit": "f6c9e7a0de8263e6fd3366a093205b19cb26c980",
+        "baseCommit": "133901f17c8d4cc073e6a16bfae5d3ec6da4a238",
+        "submissionId": "69fc6337-ce8a-4e0b-9cdc-4cc996ee5236",
+        "createdAt": "2026-12-28T13:43:43.573Z",
+        "finishedAt": "2026-12-28T13:44:08.388Z"
+      },
+      "steps": [
+        {
+          "taskId": "T659",
+          "commit": "f6c9e7a0de8263e6fd3366a093205b19cb26c980",
+          "at": "2026-12-28T13:43:43.282Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T13:43:42.886Z",
+              "finishedAt": "2026-12-28T13:43:43.132Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:43:42.886Z",
+          "finishedAt": "2026-12-28T13:43:43.132Z"
+        }
+      ]
     }
   ],
   "history": [
@@ -8017,6 +8061,274 @@
       "group": "onebrand",
       "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
       "taskId": "T673",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 273,
+      "at": "2026-12-28T13:40:49.931Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:40:49.576Z",
+            "finishedAt": "2026-12-28T13:40:49.815Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 274,
+      "at": "2026-12-28T13:40:50.085Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "133901f17c8d4cc073e6a16bfae5d3ec6da4a238",
+        "integratedAt": "2026-12-28T13:40:50.085Z"
+      }
+    },
+    {
+      "sequence": 275,
+      "at": "2026-12-28T13:43:42.529Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 276,
+      "at": "2026-12-28T13:43:42.718Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 277,
+      "at": "2026-12-28T13:43:42.749Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 278,
+      "at": "2026-12-28T13:43:43.291Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "f6c9e7a0de8263e6fd3366a093205b19cb26c980",
+        "submittedBase": "133901f17c8d4cc073e6a16bfae5d3ec6da4a238",
+        "submissionId": "69fc6337-ce8a-4e0b-9cdc-4cc996ee5236",
+        "submittedAt": "2026-12-28T13:43:43.291Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T659",
+            "commit": "f6c9e7a0de8263e6fd3366a093205b19cb26c980",
+            "at": "2026-12-28T13:43:43.282Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T13:43:42.886Z",
+                "finishedAt": "2026-12-28T13:43:43.132Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:43:42.886Z",
+            "finishedAt": "2026-12-28T13:43:43.132Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 279,
+      "at": "2026-12-28T13:43:43.302Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "c5f86a71-dabb-4b16-a688-ce1d53bfbfda",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:39:14.941Z",
+          "finishedAt": "2026-12-28T13:43:43.302Z",
+          "error": null,
+          "summary": "README.md와 README.ko.md의 시작 절이 이제 같은 장소를 같은 순서로 보여 줍니다. 순서는 \"GUSTA in your agent\"(에이전트에서 쓰는 GUSTA), \"GUSTA on your VPS\"(VPS에서 쓰는 GUSTA)이고, 그 아래 한 줄이 \"GUSTA for VS Code\"(VS Code용 GUSTA)입니다.\n\n- VPS 설명에는 늘 켜 두고 휴대폰으로 쓴다는 점과 systemd가 있는 Linux 컴퓨터(집에 있는 컴퓨터 포함)가 필요하다는 점을 적었습니다. 링크는 docs/vps-setup.md로 갑니다.\n- 터미널 채팅은 장소 목록에서 뺐고, docs/terminal.md 링크 하나는 원래 절에 남아 있습니다.\n- 두 파일의 명령은 모두 `gusta vps`로 바꿨고, hyper와 하이퍼는 한 곳도 남지 않았습니다.\n\n**검증**\n- `vibe check --tier task`로 두 README를 읽는 유일한 테스트인 test/brand.test.mjs(3개 통과)와 lint를 돌려 모두 통과했습니다. lint 경고 1건은 T693의 것입니다.\n- 따로 확인한 결과 상대 링크와 앵커는 모두 열립니다. 시작 절 밖에서는 명령 철자와 안내 링크만 바뀌었습니다.\n- README가 쓰는 그림 두 장은 저장소 사본으로 보았고, 옛 이름은 없습니다.\n\n**한계**\n- README에는 서버 설치 코드 블록이 없습니다. 그래서 설치를 안내하는 문장의 명령에서 마지막 단어를 바꿨습니다.\n- VS Code 줄에는 완료기준에 없는 문장을 하나 더했습니다. 바로 아래 설명과 그림이 VS Code용이라는 안내입니다.\n- README에 옛 이름이 다시 들어와도 막아 줄 테스트가 없습니다. T660은 라벨만 고정하고 T666은 이 두 파일을 검색하지 않습니다.\n- README.ko의 서버 절은 전부터 영어판과 달리 \"두 평면\"이라고 쓰고 방 메뉴 설명도 없습니다. 이번 범위 밖이라 그대로 두었습니다.\n- 전체 테스트와 패키징 검사는 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 280,
+      "at": "2026-12-28T13:43:43.573Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "8265c6b6-9483-482b-8f17-c0670473f015",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "f6c9e7a0de8263e6fd3366a093205b19cb26c980",
+          "baseCommit": "133901f17c8d4cc073e6a16bfae5d3ec6da4a238",
+          "submissionId": "69fc6337-ce8a-4e0b-9cdc-4cc996ee5236",
+          "createdAt": "2026-12-28T13:43:43.573Z"
+        }
+      }
+    },
+    {
+      "sequence": 281,
+      "at": "2026-12-28T13:43:44.076Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "f104d5a8-ca26-4fca-85b5-14815d947c2c",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:43:44.076Z"
+        }
+      }
+    },
+    {
+      "sequence": 282,
+      "at": "2026-12-28T13:43:44.094Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "f104d5a8-ca26-4fca-85b5-14815d947c2c",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:43:44.076Z"
+        }
+      }
+    },
+    {
+      "sequence": 283,
+      "at": "2026-12-28T13:44:08.389Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "8265c6b6-9483-482b-8f17-c0670473f015",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T659 at f6c9e7a0 meets all five acceptance items and SITE-1, SITE-3, SITE-4, SITE-8 and SITE-13. Both README files list \"GUSTA in your agent\", then \"GUSTA on your VPS\", then one secondary line for \"GUSTA for VS Code\". The Korean labels match the impl notes, and neither file has a browser or terminal place. The VPS text says always on, used from a phone, and a Linux machine with systemd, a home machine included. It links to docs/vps-setup.md, and the #한국어 anchor exists. docs/terminal.md is linked once in each file. The search for hyper|하이퍼 in both files prints nothing. The `gusta vps` command, with its `pair` and `devices` subcommands, matches HYPER-57, and bin/gusta.mjs routes `vps`. I looked at the repository copies of both README pictures, and neither shows the old name. Outside the start sections, only the command spellings and the guide link changed. The result section honestly records that neither README has a fenced host install block. I re-ran test/brand.test.mjs (3 pass) and lint (spec consistent; its one warning is about T693, not this task). I did not run the full suite or packaging; they are left to the final gate.",
+          "findings": [],
+          "commit": "f6c9e7a0de8263e6fd3366a093205b19cb26c980",
+          "baseCommit": "133901f17c8d4cc073e6a16bfae5d3ec6da4a238",
+          "submissionId": "69fc6337-ce8a-4e0b-9cdc-4cc996ee5236",
+          "createdAt": "2026-12-28T13:43:43.573Z",
+          "finishedAt": "2026-12-28T13:44:08.388Z"
+        }
+      }
+    },
+    {
+      "sequence": 284,
+      "at": "2026-12-28T13:44:08.401Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "f104d5a8-ca26-4fca-85b5-14815d947c2c",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:43:44.076Z",
+          "finishedAt": "2026-12-28T13:44:08.401Z",
+          "error": null,
+          "summary": "T659 at f6c9e7a0 meets all five acceptance items and SITE-1, SITE-3, SITE-4, SITE-8 and SITE-13. Both README files list \"GUSTA in your agent\", then \"GUSTA on your VPS\", then one secondary line for \"GUSTA for VS Code\". The Korean labels match the impl notes, and neither file has a browser or terminal place. The VPS text says always on, used from a phone, and a Linux machine with systemd, a home machine included. It links to docs/vps-setup.md, and the #한국어 anchor exists. docs/terminal.md is linked once in each file. The search for hyper|하이퍼 in both files prints nothing. The `gusta vps` command, with its `pair` and `devices` subcommands, matches HYPER-57, and bin/gusta.mjs routes `vps`. I looked at the repository copies of both README pictures, and neither shows the old name. Outside the start sections, only the command spellings and the guide link changed. The result section honestly records that neither README has a fenced host install block. I re-ran test/brand.test.mjs (3 pass) and lint (spec consistent; its one warning is about T693, not this task). I did not run the full suite or packaging; they are left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 285,
+      "at": "2026-12-28T13:44:08.490Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
