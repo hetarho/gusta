@@ -21,7 +21,7 @@ import { CURRENT_KIT, lockKit } from './helpers/kit.mjs'
 const NO_SWEEP = { workspaces: async () => null, removal: async () => null, removeDeadFolders: async () => 0 }
 
 const SETTINGS = {
-  'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': '-',
+  'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '0', 'publish-preview-base': '-',
   orchestrator: 'claude', 'permission-mode': 'bypass',
 }
 const PROJECT_SETTINGS = '# SETTINGS\n\n- orchestrator: claude\n- agents: claude\n'

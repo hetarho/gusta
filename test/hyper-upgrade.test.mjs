@@ -159,7 +159,7 @@ async function promotionFixture(t) {
   }
   // A changed addition: the candidate waits for ownerCLI.
   const loadMigration = async () => ({ migrateAdditions: async () => ({ additions: [{ name: 'sample', result: 'changed', changes: ['Updated.'] }], changed: false }) })
-  const deps = { ...f.deps, keepVersion: undefined, loadMigration, owner, home, root: f.dir, PATH: '/bin', settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': 'phone.example', 'hyper-dev-port': '4602' },
+  const deps = { ...f.deps, keepVersion: undefined, loadMigration, owner, home, root: f.dir, PATH: '/bin', settings: { 'web-bind': '127.0.0.1', 'web-hostnames': 'phone.example', 'host-dev-port': '4602' },
     callSystem: async (command, args) => { actions.push([command, ...args]); return { code: 0, stdout: '', stderr: '' } },
     callLocal: async (_route, body) => { if (body?.returned) notices.push(body.returned); return {} },
     startWatcher: options => runVersionWatcher(options),
@@ -495,7 +495,7 @@ test('upgrade migrates the working tree, repeats its report and drop restores it
   let output = ''
   const deps = { ...f.deps, owner, output: text => { output += text },
     loadMigration: async () => ({ migrateAdditions: input => migrateAdditions({ ...input, catalog, migrations: { 1: definition => ({ definition: { ...definition, title: 'after' }, changes: ['Updated title.'] }) } }) }),
-    now: () => 1234, stopDev: async () => {}, settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': 'phone.example', 'hyper-dev-port': '4602' },
+    now: () => 1234, stopDev: async () => {}, settings: { 'web-bind': '127.0.0.1', 'web-hostnames': 'phone.example', 'host-dev-port': '4602' },
   }
   const result = await upgradeCLI('upgrade', ['start', '--to', '2.0.0'], deps)
   assert.deepEqual(f.baseThemes, [''])

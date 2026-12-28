@@ -69,7 +69,7 @@ export const devLiveRoutes = LIVE_ROUTES.map(name => ({ ...CONTRACT.routes[name]
 } }))
 
 export function validateHyperPorts(settings) {
-  const keys = ['hyper-port', 'hyper-dev-port', 'hyper-preview-port', 'hyper-external-port']
+  const keys = ['web-port', 'host-dev-port', 'publish-preview-port', 'publish-external-port']
   const seen = new Map()
   for (const key of keys) {
     const port = Number(settings[key] ?? SETTINGS[key].default)
@@ -81,10 +81,10 @@ export function validateHyperPorts(settings) {
 }
 
 export function devAddress(settings) {
-  const names = settings['hyper-hosts'] ?? '-'
-  const host = names === '-' ? settings['hyper-bind'] : names.split(',')[0].trim()
+  const names = settings['web-hostnames'] ?? '-'
+  const host = names === '-' ? settings['web-bind'] : names.split(',')[0].trim()
   const bracketed = isIP(host) === 6 ? `[${host}]` : host
-  return `https://${bracketed}:${settings['hyper-dev-port'] ?? SETTINGS['hyper-dev-port'].default}`
+  return `https://${bracketed}:${settings['host-dev-port'] ?? SETTINGS['host-dev-port'].default}`
 }
 
 // openOwner's tree reader is shared with prod. Its setup operations only check existing directories here;
@@ -201,7 +201,7 @@ export async function startDev(deps = {}) {
     const result = await call('systemctl', args)
     if (result.code !== 0) throw new Error(`systemctl ${args.join(' ')} failed: ${result.stderr}`)
   }
-  if (!await (deps.waitForDev ?? waitForDev)({ env, port: Number(settings['hyper-dev-port'] ?? SETTINGS['hyper-dev-port'].default), now: deps.now, sleep: deps.sleep, readFile: deps.readFile, request: deps.request })) {
+  if (!await (deps.waitForDev ?? waitForDev)({ env, port: Number(settings['host-dev-port'] ?? SETTINGS['host-dev-port'].default), now: deps.now, sleep: deps.sleep, readFile: deps.readFile, request: deps.request })) {
     await unserveDev({ ...deps, settings }, call)
     await call('systemctl', ['--user', 'stop', unit])
     throw new Error('The dev control plane did not become ready; check systemctl --user status gusta-hyper-dev.service.')
@@ -213,7 +213,7 @@ export async function startDev(deps = {}) {
 async function unserveDev(deps, call) {
   try {
     const settings = await settingsFor(deps)
-    const port = Number(settings['hyper-dev-port'] ?? SETTINGS['hyper-dev-port'].default)
+    const port = Number(settings['host-dev-port'] ?? SETTINGS['host-dev-port'].default)
     const sudo = (deps.uid ?? process.getuid?.()) !== 0
     const result = await call(...networkCommand(['serve', `--https=${port}`, 'off'], { sudo, seconds: 8 }))
     if (result.code !== 0 && !result.missing) throw new Error(result.stderr)

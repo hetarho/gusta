@@ -41,7 +41,7 @@ async function machine(t, { connected = true, names = {}, answers = {}, hosting 
   // As src/hyper-sites.mjs: a name that failed is no site.
   const saved = () => store.projects().flatMap(id => openHosts(store.read(id)))
   const context = {
-    env: {}, clock: Date.now, settings: { 'hyper-hosts': 'control.example.com', 'hyper-external-host': '-' },
+    env: {}, clock: Date.now, settings: { 'web-hostnames': 'control.example.com', 'publish-external-hostname': '-' },
     journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
     services: {
       projects: { find: async id => ['app', 'blog'].includes(id) && !world.removed ? { id, name: id, root: '/srv' } : undefined },
@@ -51,7 +51,7 @@ async function machine(t, { connected = true, names = {}, answers = {}, hosting 
       projectAccess: async () => { if (!hosting) throw new Error('no users'); return {} },
       live: { store, every: () => () => {}, units: { list: async () => ({ ok: true, units: [] }), running: async () => ({ ok: true, running: true }) } },
       liveHosts: {
-        settings: async () => ({ 'hyper-external-host': 'remote.example.com', 'hyper-hosts': '-', ...names }),
+        settings: async () => ({ 'publish-external-hostname': 'remote.example.com', 'web-hostnames': '-', ...names }),
         networkInterfaces: () => ({ eth0: [{ address: '203.0.113.7' }] }), networkAddresses: async () => [], publicAddresses: () => world.addresses ?? ['203.0.113.7'],
         writtenAddresses: async () => ['127.0.0.1', '203.0.113.7'],
         connectedSites: async () => world.connection ? { preview: PREVIEW, external: EXTERNAL, products: saved().map(site) } : { external: EXTERNAL },

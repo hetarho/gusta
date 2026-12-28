@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { SETTINGS, parseSettings, effectiveSettings, applySettings, carrySessionSettings, carrySettings, RUN_KEYS, handOverSettings, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList } from '../src/settings.mjs'
+import { SETTINGS, parseSettings, effectiveSettings, applySettings, carrySessionSettings, carrySettings, configEntries, RUN_KEYS, handOverSettings, handWrittenLines, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList } from '../src/settings.mjs'
 import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, OWN_SETTING, EFFORT_ROLES, effortsFromSettings, modelsFromSettings, parseEfforts, parseModels } from '../src/agent-policy.mjs'
 import { MIGRATIONS, migrateSpec, formatDrift, changesSince, packageVersions } from '../src/migrate.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
@@ -12,7 +12,7 @@ import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 
 test('설정: 파일·키가 없으면 기본값, 잘못된 값은 오류로 남고 읽는 쪽은 추측하지 않는다', async (t) => {
   assert.deepEqual(effectiveSettings(null).settings.map(({ key, value, source }) => [key, value, source]),
-    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['integration', 'auto', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'performance', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['agents-models', '-', 'default'], ['agents-efforts', '-', 'default'], ['orchestrator', 'off', 'default'], ['hyper-bind', '127.0.0.1', 'default'], ['hyper-port', '4600', 'default'], ['hyper-hosts', '-', 'default'], ['hyper-preview-port', '4601', 'default'], ['hyper-external-host', '-', 'default'], ['hyper-external-port', '4603', 'default'], ['hyper-dev-port', '4602', 'default'], ['hyper-preview-base', '-', 'default'], ['hyper-tools-update', 'on', 'default']])
+    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['integration', 'auto', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'performance', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['agents-models', '-', 'default'], ['agents-efforts', '-', 'default'], ['orchestrator', 'off', 'default'], ['web-bind', '127.0.0.1', 'default'], ['web-port', '4600', 'default'], ['web-hostnames', '-', 'default'], ['publish-preview-port', '4601', 'default'], ['publish-external-hostname', '-', 'default'], ['publish-external-port', '4603', 'default'], ['host-dev-port', '4602', 'default'], ['publish-preview-base', '-', 'default'], ['host-tools-update', 'on', 'default']])
   // 조정 브랜치: 이름만 받고(끄는 값·미정 없음) gusta-init이 묻지 않는다.
   assert.deepEqual([SETTINGS.coord.required, SETTINGS['coord-push'].required, SETTINGS.coord.values, SETTINGS['coord-push'].values], [undefined, undefined, '<branch>', 'true|false'])
   assert.deepEqual(parseSettings('# SETTINGS\n- coord: team/sessions\n- coord-push: false\n'), { values: { coord: 'team/sessions', 'coord-push': false }, errors: [], unknown: [] })
@@ -79,34 +79,69 @@ test('레지스트리의 모든 키는 FORMAT의 Settings 절에 정의돼 있�
   const format = await readFile(new URL('../skills/gusta-create-architecture/assets/FORMAT.md', import.meta.url), 'utf8')
   const settings = format.slice(format.indexOf('\n## Settings\n'), format.indexOf('\n## Sessions\n'))
   for (const key of Object.keys(SETTINGS)) assert.ok(settings.includes(`\n  - \`${key}\` (`), `FORMAT Settings에 ${key}가 없습니다.`)
+  // The nine host settings are defined by their new names alone, and one line says what the global file holds.
+  for (const key of Object.values(STORED)) assert.ok(!format.includes(key), key)
+  assert.match(settings, /^ {2}- The global file stores each of these under its former key, which starts with `hyper-`, until a later release\./m)
+  assert.doesNotMatch(format, /Hyper/)
 })
 
-test('hyper 설정: 전역 파일의 올바른 값은 읽고, 범위 밖 숫자와 scheme·path·wildcard가 붙은 host는 거절한다', () => {
+// The new name of each renamed setting and the key the settings file holds for it (ARCH-42).
+const STORED = {
+  'web-bind': 'hyper-bind', 'web-port': 'hyper-port', 'web-hostnames': 'hyper-hosts', 'publish-preview-port': 'hyper-preview-port',
+  'publish-external-hostname': 'hyper-external-host', 'publish-external-port': 'hyper-external-port', 'host-dev-port': 'hyper-dev-port',
+  'publish-preview-base': 'hyper-preview-base', 'host-tools-update': 'hyper-tools-update',
+}
+
+test('호스트 설정: 전역 파일의 올바른 값은 읽고, 범위 밖 숫자와 scheme·path·wildcard가 붙은 host는 거절한다', () => {
   const cases = {
-    'hyper-bind': [['100.64.0.1', '::1', 'box.tail.example'], ['0.0.0.0', '::', '*', 'http://127.0.0.1', '127.0.0.1:4600', '999.1.1.1', 'true', '-']],
-    'hyper-port': [['1024', '65535'], ['1023', '65536', '46.5', 'auto']],
-    'hyper-hosts': [['-', 'box.tail.example, 100.64.0.1'], ['*.example.com', 'box/path', 'https://box', 'box,', 'box:443']],
-    'hyper-preview-port': [['8080'], ['80', '-']],
-    'hyper-external-host': [['-', 'remote.example.com'], ['*.example.com', 'https://remote.example.com', 'example.com/p', 'remote.example.com:443', '10.0.0.1']],
-    'hyper-external-port': [['1024', '65535'], ['1023', '65536', '46.5', '-']],
-    'hyper-dev-port': [['1024', '65535'], ['1023', '65536', '46.5', '-']],
-    'hyper-preview-base': [['preview.example.com'], ['*.example.com', 'https://preview.example.com', 'example.com/p', '10.0.0.1']],
-    'hyper-tools-update': [['on', 'off'], ['true', 'false', 'yes', '-', 'On']],
+    'web-bind': [['100.64.0.1', '::1', 'box.tail.example'], ['0.0.0.0', '::', '*', 'http://127.0.0.1', '127.0.0.1:4600', '999.1.1.1', 'true', '-']],
+    'web-port': [['1024', '65535'], ['1023', '65536', '46.5', 'auto']],
+    'web-hostnames': [['-', 'box.tail.example, 100.64.0.1'], ['*.example.com', 'box/path', 'https://box', 'box,', 'box:443']],
+    'publish-preview-port': [['8080'], ['80', '-']],
+    'publish-external-hostname': [['-', 'remote.example.com'], ['*.example.com', 'https://remote.example.com', 'example.com/p', 'remote.example.com:443', '10.0.0.1']],
+    'publish-external-port': [['1024', '65535'], ['1023', '65536', '46.5', '-']],
+    'host-dev-port': [['1024', '65535'], ['1023', '65536', '46.5', '-']],
+    'publish-preview-base': [['preview.example.com'], ['*.example.com', 'https://preview.example.com', 'example.com/p', '10.0.0.1']],
+    'host-tools-update': [['on', 'off'], ['true', 'false', 'yes', '-', 'On']],
   }
+  assert.deepEqual(Object.fromEntries(Object.entries(SETTINGS).filter(([, { stored }]) => stored).map(([key, { stored }]) => [key, stored])), STORED)
+  assert.deepEqual(Object.keys(SETTINGS).filter(key => SETTINGS[key].group === 'server'), Object.keys(STORED))
   for (const [key, [valid, invalid]] of Object.entries(cases)) {
+    // The file of every version holds the former key.
     for (const value of valid) {
-      const entry = effectiveSettings(null, null, `# SETTINGS\n- ${key}: ${value}\n`).settings.find(item => item.key === key)
+      const entry = effectiveSettings(null, null, `# SETTINGS\n- ${STORED[key]}: ${value}\n`).settings.find(item => item.key === key)
       assert.deepEqual([entry.value, entry.source], [value, 'global'], `${key}=${value}`)
     }
-    for (const value of invalid) assert.equal(parseSettings(`# SETTINGS\n- ${key}: ${value}\n`).errors.length, 1, `${key}=${value}`)
+    for (const value of invalid) {
+      const { errors } = parseSettings(`# SETTINGS\n- ${STORED[key]}: ${value}\n`)
+      assert.ok(errors.length === 1 && errors[0].startsWith(`${key}: `), `${key}=${value}`)
+    }
   }
   // `gusta config --global` prints each entry with this note.
-  assert.match(effectiveSettings(null).settings.find(item => item.key === 'hyper-dev-port').note, /dev control listener.*gusta config --global/)
+  assert.match(effectiveSettings(null).settings.find(item => item.key === 'host-dev-port').note, /dev control listener.*gusta config --global/)
+  // Nothing that is shown names a former key.
+  assert.doesNotMatch(JSON.stringify(configEntries(effectiveSettings(null), true)), /hyper/i)
 })
 
-test('hyper 설정: 전역 파일에 남은 hyper-preview-limit 줄은 오류가 아니고 다른 값은 적용된다', () => {
+// A shell search with `\b` misses a key that a Korean particle follows, so both languages are read here.
+test('renamed settings: no text of the CLI, the server, the client or a skill has a former key, in either language', async () => {
+  const root = fileURLToPath(new URL('..', import.meta.url)), found = []
+  const former = new RegExp(`(?<![\\w-])(?:${Object.values(STORED).join('|')})(?![\\w-]|\\.mjs)`)
+  assert.ok(former.test('hyper-hosts를 설정하세요.') && !former.test("import './hyper-external-host.mjs'"))
+  for (const folder of ['bin', 'src', 'hyper/src', 'skills']) {
+    for (const entry of await readdir(path.join(root, folder), { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !/\.(?:mjs|tsx?|md|yaml)$/.test(entry.name)) continue
+      const file = path.join(entry.parentPath, entry.name), lines = (await readFile(file, 'utf8')).split('\n')
+      // The registry itself holds each of them once, in its field.
+      found.push(...lines.filter(line => former.test(line.replace(/^ {2}'[\w-]+': \{ stored: '[\w-]+'/, ''))).map(line => `${path.relative(root, file)}: ${line.trim()}`))
+    }
+  }
+  assert.deepEqual(found, [])
+})
+
+test('호스트 설정: 전역 파일에 남은 hyper-preview-limit 줄은 오류가 아니고 다른 값은 적용된다', () => {
   const read = effectiveSettings(null, null, '# SETTINGS\n- hyper-preview-limit: 9\n- hyper-port: 4700\n')
-  const port = read.settings.find(item => item.key === 'hyper-port')
+  const port = read.settings.find(item => item.key === 'web-port')
   assert.deepEqual([read.errors, port.value, port.source], [[], '4700', 'global'])
   assert.equal(read.settings.some(item => item.key === 'hyper-preview-limit'), false)
 })
@@ -530,16 +565,16 @@ test('settings handed over by the server stand for the file of the project user 
   t.after(() => { for (const key of ['XDG_CONFIG_HOME', 'GUSTA_GLOBAL_SETTINGS']) before[key] === undefined ? delete process.env[key] : process.env[key] = before[key] })
   const home = path.join(temporary, 'home'), stale = path.join(home, '.config/gusta/SETTINGS.md')
   process.env.XDG_CONFIG_HOME = path.join(temporary, 'server')
-  await vibeSettings({ global: true, set: ['permission-mode=acceptEdits', 'hyper-port=4700'] })
+  await vibeSettings({ global: true, set: ['permission-mode=acceptEdits', 'web-port=4700'] })
   const [[name, value]] = Object.entries(await handOverSettings(home))
-  assert.doesNotMatch(value, /[\r\n]|hyper-port/)
+  assert.doesNotMatch(value, /[\r\n]|hyper-port|web-port/)
   await mkdir(path.dirname(stale), { recursive: true })
   await writeFile(stale, '# SETTINGS\n- permission-mode: bypass\n- observe: true\n')
   process.env[name] = value
   const read = async key => (await vibeSettings({ global: true })).settings.find(entry => entry.key === key).value
-  assert.equal(await read('hyper-port'), '4700', 'another place keeps its own file')
+  assert.equal(await read('web-port'), '4700', 'another place keeps its own file')
   process.env.XDG_CONFIG_HOME = path.join(home, '.config')
-  assert.deepEqual([await read('permission-mode'), await read('observe'), await read('hyper-port')], ['acceptEdits', false, '4600'])
+  assert.deepEqual([await read('permission-mode'), await read('observe'), await read('web-port')], ['acceptEdits', false, '4600'])
   await assert.rejects(vibeSettings({ global: true, set: ['observe=true'] }), /로비/)
   assert.match(await readFile(stale, 'utf8'), /bypass/)
 })
@@ -591,4 +626,129 @@ test('every key has a group, and the keys that widen or publish say so in both l
   const confirmed = Object.entries(SETTINGS).filter(([, { confirm }]) => confirm)
   assert.deepEqual(confirmed.map(([key]) => key), ['land', 'land-via', 'push', 'session-push', 'deploy', 'permission-mode', 'coord-push'])
   for (const [key, { confirm }] of confirmed) assert.ok(confirm.length === 2 && confirm.every(Boolean), key)
+})
+
+// The settings for every project in a folder of their own. `put` writes the file as it is given.
+async function globalSettings(t) {
+  const { temporary } = await fixture(t, 0), before = process.env.XDG_CONFIG_HOME
+  t.after(() => { before === undefined ? delete process.env.XDG_CONFIG_HOME : process.env.XDG_CONFIG_HOME = before })
+  process.env.XDG_CONFIG_HOME = path.join(temporary, 'config')
+  const file = path.join(process.env.XDG_CONFIG_HOME, 'gusta/SETTINGS.md')
+  await mkdir(path.dirname(file), { recursive: true })
+  const read = () => readFile(file, 'utf8')
+  return {
+    file, temporary, put: (...lines) => writeFile(file, ['# SETTINGS', ...lines, ''].join('\n')), text: read,
+    // The lines of the file without their notes.
+    lines: async () => (await read()).split('\n').filter(line => line.startsWith('- ')).map(line => line.replace(/\s+#.*$/, '')),
+    save: change => vibeSettings({ global: true, ...change }),
+  }
+}
+const valueOf = ({ settings }, key) => { const { value, source } = settings.find(entry => entry.key === key); return [value, source] }
+
+test('a write under either name keeps one line under the former key, and an unset under either name leaves none', async t => {
+  const { file, put, lines, save } = await globalSettings(t)
+  for (const [key, stored] of Object.entries(STORED)) {
+    const value = SETTINGS[key].values === 'on|off' ? 'off' : /port$/.test(key) ? '4710' : 'box.example.net', other = SETTINGS[key].values === 'on|off' ? 'on' : /port$/.test(key) ? '4711' : 'old.example.net'
+    for (const typed of [key, stored]) {
+      await rm(file, { force: true })
+      const saved = await save({ set: [`${typed}=${value}`] })
+      assert.deepEqual([saved.changed, valueOf(saved, key), await lines()], [[key], [value, 'global'], [`- ${stored}: ${value}`]], `a new file, ${typed}`)
+      for (const before of [[`- ${stored}: ${other}`], [`- ${key}: ${other}`], [`- ${key}: ${other}`, `- ${stored}: ${other}`], [`- ${stored}: ${other}`, `- ${key}: ${value}`]]) {
+        await put(...before)
+        const set = await save({ set: [`${typed}=${value}`] })
+        assert.deepEqual([set.changed, valueOf(set, key), await lines()], [[key], [value, 'global'], [`- ${stored}: ${value}`]], `${typed} over ${before}`)
+        await put(...before)
+        const unset = await save({ unset: [typed] })
+        assert.deepEqual([unset.changed, valueOf(unset, key), await lines()], [[key], [SETTINGS[key].default, 'default'], []], `unset ${typed} from ${before}`)
+      }
+    }
+  }
+  await assert.rejects(save({ set: ['web-port=4700'], unset: ['hyper-port'] }), /web-port/)
+  await assert.rejects(save({ set: ['hyper-port=80'] }), /^SkillPackageError: web-port /)
+})
+
+test('every write of the global file moves the lines under a new name and changes no other value', async t => {
+  const { file, put, text, lines, save } = await globalSettings(t)
+  const alone = ['- web-port: 4700  # mine', '- web-bind: 10.0.0.5'], both = ['- host-tools-update: off', '- hyper-tools-update: on', '- publish-preview-base: new.example.com', '- hyper-preview-base: old.example.com']
+  const values = async () => { const read = await save({}); return Object.keys(STORED).map(key => valueOf(read, key)[0]) }
+  const moved = ['- hyper-port: 4700', '- hyper-bind: 10.0.0.5', '- hyper-tools-update: on', '- hyper-preview-base: old.example.com']
+  for (const [change, written, own] of [
+    [{ set: ['observe=true'] }, [...moved, '- observe: true']],
+    [{ unset: ['push'] }, moved],
+    // The write names a setting with a line under the new name, at the value it has or another.
+    [{ set: ['web-port=4700'] }, moved], [{ set: ['hyper-tools-update=on'] }, moved],
+    [{ set: ['web-port=4800'] }, ['- hyper-port: 4800', ...moved.slice(1)], { 'web-port': '4800' }],
+    [{ set: ['publish-preview-base=new.example.com'] }, [...moved.slice(0, 3), '- hyper-preview-base: new.example.com'], { 'publish-preview-base': 'new.example.com' }],
+    [{ unset: ['web-port'] }, moved.slice(1), { 'web-port': '4600' }],
+    [{ unset: ['publish-preview-base'] }, moved.slice(0, 3), { 'publish-preview-base': '-' }],
+  ]) {
+    await put(...alone, ...both, ...(change.unset?.[0] === 'push' ? ['- push: true'] : []))
+    const before = await values(), result = await save(change)
+    assert.deepEqual(await lines(), written, JSON.stringify(change))
+    assert.deepEqual(await values(), Object.keys(STORED).map((key, index) => own?.[key] ?? before[index]), JSON.stringify(change))
+    assert.deepEqual(result.warnings, [])
+  }
+  // A note a person wrote stays, and so does the line end of the file.
+  await writeFile(file, ['# SETTINGS', ...alone, ''].join('\r\n'))
+  await save({ set: ['observe=true'] })
+  assert.match(await text(), /^- hyper-port: 4700 {2}# mine\r$/m)
+  assert.ok(!(await text()).replaceAll('\r\n', '').includes('\n'))
+  // A command that changes no value writes nothing.
+  await put(...alone, ...both, '- observe: true')
+  const held = await text(), { mtimeNs } = await stat(file, { bigint: true })
+  for (const change of [{}, { set: ['observe=true'] }, { unset: ['push'] }, { unset: ['publish-external-port'] }]) assert.deepEqual((await save(change)).changed, [], JSON.stringify(change))
+  assert.deepEqual([await text(), (await stat(file, { bigint: true })).mtimeNs], [held, mtimeNs])
+})
+
+test('a line under a new name is read alone and not beside the former key, with a warning and never an error', async t => {
+  const { file, temporary, put, text, save } = await globalSettings(t), cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+  const read = lines => parseSettings(['# SETTINGS', ...lines, ''].join('\n'))
+  assert.deepEqual(read(['- web-port: 4700']), { values: { 'web-port': '4700' }, errors: [], unknown: [], handWritten: [{ key: 'web-port', stored: 'hyper-port', read: true }] })
+  for (const lines of [['- hyper-port: 4700', '- web-port: 4800'], ['- web-port: 4800', '- hyper-port: 4700'], ['- web-port: bad', '- hyper-port: 4700', '- web-port: 4800']]) {
+    assert.deepEqual(read(lines), { values: { 'web-port': '4700' }, errors: [], unknown: [], handWritten: [{ key: 'web-port', stored: 'hyper-port', read: false }] }, lines.join())
+  }
+  const [alone, beside] = [['- web-port: 4700'], ['- web-port: 4800', '- hyper-port: 4700']].map(lines => handWrittenLines(['# SETTINGS', ...lines, ''].join('\n'), 'SETTINGS.md')[0].message)
+  assert.match(alone, /^SETTINGS\.md: the line web-port is read, but an older version does not read such a line\. The file keeps this setting under hyper-port\./)
+  assert.match(beside, /^SETTINGS\.md: the line web-port is not read\. The line hyper-port beside it/)
+  // Two lines of one key are still refused, and told as the file has them.
+  assert.deepEqual([['- hyper-port: 4700', '- hyper-port: 4700'], ['- web-port: 4700', '- web-port: 4700']].map(lines => read(lines).errors),
+    [['Duplicate setting web-port (hyper-port in the file). Keep one line per key.'], ['Duplicate setting web-port. Keep one line per key.']])
+
+  await put('- web-port: 4700', '- web-bind: 10.0.0.5', '- hyper-bind: 10.0.0.6')
+  const held = await text(), wanted = [{ file, key: 'web-port', stored: 'hyper-port', read: true }, { file, key: 'web-bind', stored: 'hyper-bind', read: false }]
+  const shown = result => result.warnings.map(({ message, ...line }) => { assert.ok(message.includes(line.key)); return line })
+  const result = await save({})
+  assert.deepEqual([result.ok, result.errors, result.unknown, shown(result)], [true, [], [], wanted])
+  // The JSON of `vibe settings`, for every project and in one that has such a line of its own.
+  const project = path.join(temporary, 'project')
+  await mkdir(path.join(project, 'spec'), { recursive: true })
+  await writeFile(path.join(project, 'spec/SETTINGS.md'), '# SETTINGS\n- web-port: 4900\n')
+  const run = async (...args) => JSON.parse((await execute(process.execPath, [cli, 'vibe', 'settings', ...args], { cwd: project, env: process.env })).stdout)
+  assert.deepEqual(shown(await run('--global')), wanted)
+  assert.deepEqual(shown(await run()), [{ file: 'spec/SETTINGS.md', key: 'web-port', stored: 'hyper-port', read: true }, ...wanted])
+  assert.equal(await text(), held, 'a reading writes nothing')
+})
+
+test('a project session gets no line of a host setting under either name', async t => {
+  const { put, save } = await globalSettings(t), home = '/home/other'
+  const over = async () => JSON.parse(Object.values(await handOverSettings(home))[0]).text
+  await put('- hyper-bind: 10.0.0.5', '- web-bind: 10.0.0.6', '- hyper-external-host: a.example.com', '- publish-external-hostname: b.example.com', '- observe: true')
+  assert.equal(await over(), '# SETTINGS\n- observe: true\n')
+  await put(...Object.entries(STORED).flatMap(([key, stored]) => [`- ${stored}: x`, `- ${key}: x`]), '- observe: true')
+  assert.equal(await over(), '# SETTINGS\n- observe: true\n')
+  await put('- observe: true')
+  await save({ set: ['web-bind=10.0.0.5', 'publish-external-hostname=a.example.com'] })
+  assert.match(await over(), /^# SETTINGS\n- observe: true\n$/)
+})
+
+test('a workspace takes over a host setting of the project file under its former key, which an older version reads there', async t => {
+  const { root, temporary } = await fixture(t, 0), linked = path.join(temporary, 'linked')
+  await git(root, 'worktree', 'add', '-q', '-b', 'side', linked)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- web-port: 4700\n')
+  await carrySettings(linked, root)
+  const file = path.join(await git(linked, 'rev-parse', '--absolute-git-dir'), 'gusta-settings.json'), carried = async () => JSON.parse(await readFile(file, 'utf8')).values
+  assert.deepEqual(await carried(), { 'hyper-port': { from: null, to: '4700' } })
+  assert.equal(await readSetting({ root: linked }, 'web-port'), '4700')
+  assert.deepEqual((await vibeSettings({ root: linked, unset: ['web-port'] })).changed, ['web-port'])
+  assert.deepEqual([await carried(), await readSetting({ root: linked }, 'web-port')], [{}, '4600'])
 })

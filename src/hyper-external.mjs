@@ -41,7 +41,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
 
   // Read at each call: the host name is connected and disconnected while the server runs.
   const host = () => {
-    const name = settings['hyper-external-host'] ?? '-'
+    const name = settings['publish-external-hostname'] ?? '-'
     return name === '-' ? null : name
   }
   const endOf = session => session.usedAt + session.minutes * 60_000

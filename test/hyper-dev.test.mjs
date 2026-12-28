@@ -55,7 +55,7 @@ async function fixture(t) {
   const screen = { format: 1, catalog: CATALOG.catalog, id: 'sample', title: 'Sample', parts: [{ id: 'root', part: 'text', text: 'Hello' }] }
   await writeFile(path.join(owner, 'screens/sample.json'), JSON.stringify(screen))
   await writeFile(path.join(owner, 'screens/broken.json'), JSON.stringify({ ...screen, id: 'broken', parts: [{ id: 'root', part: 'missing' }] }))
-  const settings = { 'hyper-bind': '127.0.0.1', 'hyper-port': '4600', 'hyper-dev-port': '4602', 'hyper-preview-port': '4601', 'hyper-hosts': 'phone.example' }
+  const settings = { 'web-bind': '127.0.0.1', 'web-port': '4600', 'host-dev-port': '4602', 'publish-preview-port': '4601', 'web-hostnames': 'phone.example' }
   return { root, env, owner, settings }
 }
 
@@ -207,7 +207,7 @@ test('the event relay preserves reconnect information and disconnects its upstre
 
 test('a non-loopback dev bind also has a loopback target for private HTTPS', async t => {
   const f = await fixture(t), fake = listeners()
-  const server = await createHyperServer({ ...f, instance: 'dev', settings: { ...f.settings, 'hyper-bind': '192.0.2.1' }, deps: { createServer: fake.createServer } })
+  const server = await createHyperServer({ ...f, instance: 'dev', settings: { ...f.settings, 'web-bind': '192.0.2.1' }, deps: { createServer: fake.createServer } })
   t.after(() => server.close())
   assert.deepEqual(fake.made.map(listener => listener.bound), [{ host: '192.0.2.1', port: 4602 }, { host: '127.0.0.1', port: 4602 }])
 })

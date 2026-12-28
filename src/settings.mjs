@@ -25,6 +25,8 @@ const integer = (min, max) => ({ values: `integer ${min}-${max}`, accepts: value
 // `group` is the purpose a settings screen lists a key under, one of CONTRACT.settingGroups. `server` keys hold for the whole
 // machine, never for one project. `confirm`, in English and Korean, says what a change allows or publishes: a screen saves
 // such a key only after the owner's yes (HYPER-44).
+// `stored` is the former key of a renamed setting and the one key a settings file holds for it: a version before the
+// rename reads, removes and keeps from a project session no other (ARCH-42).
 export const SETTINGS = {
   'prune-branches': { group: 'branches', default: true, ...oneOf(true, false),
     note: 'true = when work ends, delete the branches, worktrees and wip refs the CLI created once their work is merged, and sketch/* reference branches once only done tasks cite them; false = keep them' },
@@ -90,47 +92,62 @@ export const SETTINGS = {
     note: 'effort of the sessions gusta starts, per role: worker = a loop unit or a work worker, variant = a comparison scaffold and its variants, coordinator = the session of every conversation; - or a role not named = as without the setting; a set role replaces the effort of a task run: or of the difficulty and changes neither the tool nor the model; an effort the model does not take runs as its highest one below; an explicit --effort wins' },
   orchestrator: { group: 'agents', default: 'off', ...oneOf('off', ...COORDINATORS), renamed: { google: 'agy', openrouter: 'off' },
     note: 'terminal coordinator. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents' },
-  // The hyper orchestrator serves every project on a machine, so its server reads these from the global file.
-  'hyper-bind': { group: 'server', default: '127.0.0.1', values: '<IP literal or host name>', accepts: isHost,
-    note: 'address the hyper control listener binds (gusta config --global); an all-interfaces address is refused' },
-  'hyper-port': { group: 'server', default: '4600', ...integer(1024, 65535), note: 'port of the hyper control listener (gusta config --global)' },
-  'hyper-hosts': { group: 'server', default: '-', values: '-|<host>[,<host>]',
+  // The always-on host serves every project on a machine, so its server reads these from the global file.
+  'web-bind': { stored: 'hyper-bind', group: 'server', default: '127.0.0.1', values: '<IP literal or host name>', accepts: isHost,
+    note: "address the server's control listener binds (gusta config --global); an all-interfaces address is refused" },
+  'web-port': { stored: 'hyper-port', group: 'server', default: '4600', ...integer(1024, 65535), note: "port of the server's control listener (gusta config --global)" },
+  'web-hostnames': { stored: 'hyper-hosts', group: 'server', default: '-', values: '-|<host>[,<host>]',
     accepts: value => value === '-' || (typeof value === 'string' && value.split(',').every(host => isHost(host.trim()))),
-    note: 'extra host names the hyper control plane accepts, for example the private network name; - = none (gusta config --global)' },
-  'hyper-preview-port': { group: 'server', default: '4601', ...integer(1024, 65535), note: 'port of the hyper preview listener (gusta config --global)' },
-  'hyper-external-host': { group: 'server', default: '-', values: '-|<host name>', accepts: value => value === '-' || isHostName(value),
+    note: "extra host names the server's control plane accepts, for example the private network name; - = none (gusta config --global)" },
+  'publish-preview-port': { stored: 'hyper-preview-port', group: 'server', default: '4601', ...integer(1024, 65535), note: "port of the server's preview listener (gusta config --global)" },
+  'publish-external-hostname': { stored: 'hyper-external-host', group: 'server', default: '-', values: '-|<host name>', accepts: value => value === '-' || isHostName(value),
     note: 'public host name of external access, such as remote.example.com; - = external access is off (gusta config --global)' },
-  'hyper-external-port': { group: 'server', default: '4603', ...integer(1024, 65535), note: 'port of the hyper external listener, on loopback only (gusta config --global)' },
-  'hyper-dev-port': { group: 'server', default: '4602', ...integer(1024, 65535), note: 'port of the hyper dev control listener, which serves a change being checked (gusta config --global)' },
-  'hyper-preview-base': { group: 'server', default: '-', values: '-|<host name>', accepts: value => value === '-' || isHostName(value),
+  'publish-external-port': { stored: 'hyper-external-port', group: 'server', default: '4603', ...integer(1024, 65535), note: "port of the server's external listener, on loopback only (gusta config --global)" },
+  'host-dev-port': { stored: 'hyper-dev-port', group: 'server', default: '4602', ...integer(1024, 65535), note: "port of the server's dev control listener, which serves a change being checked (gusta config --global)" },
+  'publish-preview-base': { stored: 'hyper-preview-base', group: 'server', default: '-', values: '-|<host name>', accepts: value => value === '-' || isHostName(value),
     note: 'public base host of preview addresses, such as preview.example.com; - = previews on the private network only (gusta config --global)' },
-  'hyper-tools-update': { group: 'server', default: 'on', ...oneOf('on', 'off'),
-    note: 'on = the hyper server updates an agent tool (Claude Code, Codex, agy) that stayed behind its newest version; off = it updates none and posts no notice about one, and still shows the versions. The own automatic update of a tool is not affected (gusta config --global)' },
+  'host-tools-update': { stored: 'hyper-tools-update', group: 'server', default: 'on', ...oneOf('on', 'off'),
+    note: 'on = the server updates an agent tool (Claude Code, Codex, agy) that stayed behind its newest version; off = it updates none and posts no notice about one, and still shows the versions. The own automatic update of a tool is not affected (gusta config --global)' },
 }
 export const SETTINGS_FILE = 'spec/SETTINGS.md'
 const TITLE = '# SETTINGS'
 const PREAMBLE = '> Show or change settings with /gusta config (`vibe settings`). Decide unset (?) keys with /gusta init. Missing keys inherit global settings, then package defaults.'
 const LINE = /^-\s+([\w-]+):\s*([^#]*?)\s*(?:#.*)?$/
-const keysIn = text => new Set((text ?? '').split(/\r?\n/).map(line => line.match(LINE)?.[1]).filter(Boolean))
+// A renamed setting is known by both keys wherever one is typed or read. The result is its name in the registry.
+const FORMER = new Map(Object.entries(SETTINGS).flatMap(([key, { stored }]) => stored ? [[stored, key]] : []))
+export const settingName = key => FORMER.get(key) ?? key
+const storedKey = key => SETTINGS[key]?.stored ?? key
+
+// Every line of the text. One that says a setting has its name in the registry (`key`), the key it is written with (`at`)
+// and what it says (`value`), valid or not. `byHand`: it is written with the new name, which only a person does. Beside a
+// line under the stored key such a line is not `read`.
+function readLines(text) {
+  const lines = (text ?? '').split(/\r?\n/).map(line => {
+    const [, at, value] = line.match(LINE) ?? []
+    if (!at) return { line }
+    const key = settingName(at)
+    return { line, key, at, value: key === 'agents' ? policyValue(line.slice(line.indexOf(':') + 1)) : value, byHand: at !== storedKey(key) }
+  })
+  const stored = new Set(lines.filter(({ byHand }) => byHand === false).map(({ key }) => key))
+  return lines.map(entry => ({ ...entry, read: Boolean(entry.key) && !(entry.byHand && stored.has(entry.key)) }))
+}
+const keysIn = text => new Set(readLines(text).flatMap(({ key }) => key ?? []))
 const coerce = (raw) => raw === 'true' ? true : raw === 'false' ? false : raw
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 
 export function parseSettings(text, ignored = new Set()) {
-  const values = {}, errors = [], unknown = [], seen = new Set(), duplicates = new Set(), renamed = []
-  const lines = text.split(/\r?\n/)
-  for (const line of lines) {
-    const match = line.match(LINE)
-    if (!match) continue
-    const key = match[1]
-    if (ignored.has(key)) continue
+  const values = {}, errors = [], unknown = [], seen = new Set(), duplicates = new Set(), renamed = [], handWritten = new Map()
+  const lines = readLines(text)
+  for (const { key, at, value: raw, byHand, read } of lines) {
+    if (byHand) handWritten.set(key, { key, stored: storedKey(key), read })
+    if (!read || ignored.has(key)) continue
     if (!Object.hasOwn(SETTINGS, key)) { unknown.push(key); continue }
     if (seen.has(key)) {
-      errors.push(`Duplicate setting ${key}. Keep one line per key.`)
+      errors.push(`Duplicate setting ${key}${at === key ? '' : ` (${at} in the file)`}. Keep one line per key.`)
       duplicates.add(key)
       continue
     }
     seen.add(key)
-    const raw = key === 'agents' ? policyValue(line.slice(line.indexOf(':') + 1)) : match[2]
     const value = coerce(raw)
     // A value an earlier version wrote reads as its current name until migrate rewrites the line.
     const to = Object.hasOwn(SETTINGS[key].renamed ?? {}, value) ? SETTINGS[key].renamed[value] : undefined
@@ -138,9 +155,19 @@ export function parseSettings(text, ignored = new Set()) {
     else if (!SETTINGS[key].accepts(value)) errors.push(`${key}: ${raw || '(empty)'} (${SETTINGS[key].values})`)
     else values[key] = value
   }
-  if (text.trim() && !lines.includes(TITLE)) errors.push(`title is not '${TITLE}'`)
-  return { values, errors, unknown, ...(duplicates.size ? { duplicates: [...duplicates] } : {}), ...(renamed.length ? { renamed } : {}) }
+  if (text.trim() && !lines.some(({ line }) => line === TITLE)) errors.push(`title is not '${TITLE}'`)
+  return { values, errors, unknown, ...(duplicates.size ? { duplicates: [...duplicates] } : {}), ...(renamed.length ? { renamed } : {}), ...(handWritten.size ? { handWritten: [...handWritten.values()] } : {}) }
 }
+
+// The lines in the text of `file` that a person wrote under the new name of a setting (ARCH-42), for a warning.
+export const handWrittenLines = (text, file) => (parseSettings(text ?? '').handWritten ?? [])
+  .map(line => ({ file, ...line, message: lineWarning({ file, ...line }) }))
+// What a reading says of such a line. It never fails the reading.
+export const lineWarning = ({ file, key, stored, read }, t = english => english) => read
+  ? t(`${file}: the line ${key} is read, but an older version does not read such a line. The file keeps this setting under ${stored}. Save the setting with gusta config and the line moves there.`,
+    `${file}: ${key} 줄을 읽었지만 이전 버전은 이런 줄을 읽지 않습니다. 이 설정은 파일에 ${stored}로 저장됩니다. gusta config로 설정을 저장하면 줄이 옮겨집니다.`)
+  : t(`${file}: the line ${key} is not read. The line ${stored} beside it is the one every version reads. Save the setting with gusta config and only that line stays.`,
+    `${file}: ${key} 줄은 읽지 않습니다. 모든 버전이 읽는 ${stored} 줄을 씁니다. gusta config로 설정을 저장하면 ${stored} 줄만 남습니다.`)
 
 // STATE cfg push/plan before they moved here (read only while SETTINGS lacks the key; migrate moves them).
 export function legacyCfg(stateText) {
@@ -320,12 +347,11 @@ async function readCarried(root, state) {
   return { values: { ...Object.fromEntries(dropped.map(([key, value]) => [CFG + key, { from: value, to: null }])), ...values } }
 }
 
-// Key → what its line says, valid or not.
+// Stored key → what its line says, valid or not. The file of the carried settings has these keys: an older version reads it too.
 function lineValues({ text, state }) {
   const values = new Map()
-  for (const line of (text ?? '').split(/\r?\n/)) {
-    const [, key, value] = line.match(LINE) ?? []
-    if (Object.hasOwn(SETTINGS, key ?? '') && !values.has(key)) values.set(key, key === 'agents' ? policyValue(line.slice(line.indexOf(':') + 1)) : value)
+  for (const { key, value, read } of readLines(text)) {
+    if (read && Object.hasOwn(SETTINGS, key) && !values.has(storedKey(key))) values.set(storedKey(key), value)
   }
   for (const [key, value] of Object.entries(legacyCfg(state))) if (value !== null) values.set(CFG + key, value)
   return values
@@ -387,16 +413,16 @@ export async function carrySessionSettings(target, source) {
 
 // A value chosen in the worktree itself takes the place of the one taken over.
 async function forgetCarried(root, keys) {
-  const carried = await readCarried(root, (await rawFiles(root)).state), known = keys.filter(key => Object.hasOwn(carried?.values ?? {}, key))
+  const carried = await readCarried(root, (await rawFiles(root)).state), known = keys.filter(key => Object.hasOwn(carried?.values ?? {}, storedKey(key)))
   if (!known.length) return []
-  for (const key of known) delete carried.values[key]
+  for (const key of known) delete carried.values[storedKey(key)]
   await writeFile(await carriedFile(root), JSON.stringify(carried) + '\n')
   return known
 }
 
 async function resolveSettings(root, stateText) {
   const [{ text: local, state }, global] = await Promise.all([ownFiles(root, stateText), readGlobalSettings()])
-  const result = effectiveSettings(local, state, global)
+  const result = { ...effectiveSettings(local, state, global), warnings: [...handWrittenLines(local, SETTINGS_FILE), ...handWrittenLines(global, globalSettingsFile())] }
   const project = await agentSettingsFolder(root)
   if (!project) return result
   const theirs = effectiveSettings(await readOptional(path.join(project, SETTINGS_FILE)), null, global)
@@ -470,27 +496,36 @@ export async function defaultBranch(root, worktrees) {
 }
 
 function renderLine(key, value) {
-  return `- ${key}: ${value}  # ${SETTINGS[key].note}`
+  return `- ${storedKey(key)}: ${value}  # ${SETTINGS[key].note}`
 }
 
 // Replace each key's line in place (keeping everything else), or append it; a new file gets
-// the title and preamble. The caller commits.
+// the title and preamble. The caller commits. Either key of a renamed setting names it: a change
+// leaves one line, under the stored key, and an unset leaves none.
 export function applySettings(text, changes, unset = []) {
-  const eol = text?.includes('\r\n') ? '\r\n' : '\n'
-  const lines = text === null ? ['---', 'gusta-kind: settings', '---', TITLE, PREAMBLE, ''] : text.replace(/\r?\n$/, '').split(/\r?\n/).filter(line => !unset.includes(line.match(LINE)?.[1]))
-  for (const [key, value] of Object.entries(changes)) {
-    const index = lines.findIndex((line) => line.match(LINE)?.[1] === key)
-    if (index === -1) lines.push(renderLine(key, value))
-    else lines[index] = renderLine(key, value)
+  const eol = text?.includes('\r\n') ? '\r\n' : '\n', dropped = new Set(unset.map(settingName))
+  const values = new Map(Object.entries(changes).map(([key, value]) => [settingName(key), value]))
+  const lines = text === null ? ['---', 'gusta-kind: settings', '---', TITLE, PREAMBLE, ''].map(line => ({ line }))
+    : readLines(text.replace(/\r?\n$/, '')).filter(({ key, read }) => !dropped.has(key) && (read || !values.has(key)))
+  for (const [key, value] of values) {
+    const line = renderLine(key, value), index = lines.findIndex(entry => entry.key === key)
+    if (index === -1) lines.push({ line })
+    else lines[index] = { line }
   }
-  return lines.join(eol) + eol
+  return lines.map(({ line }) => line).join(eol) + eol
+}
+
+// The same settings with no line under a new name: it moves to the stored key, or goes where a line under that key counts.
+function underStoredKeys(text) {
+  return readLines(text).filter(({ byHand, read }) => !byHand || read)
+    .map(({ line, at, key, byHand }) => byHand ? line.replace(at, storedKey(key)) : line).join(text.includes('\r\n') ? '\r\n' : '\n')
 }
 
 function parseChanges(pairs = []) {
   const changes = {}
   for (const pair of pairs) {
-    const [key, ...rest] = pair.split('=')
-    if (!Object.hasOwn(SETTINGS, key ?? '')) fail(`알 수 없는 설정: ${key}`, Object.keys(SETTINGS))
+    const [given, ...rest] = pair.split('='), key = settingName(given)
+    if (!Object.hasOwn(SETTINGS, key)) fail(`알 수 없는 설정: ${key}`, Object.keys(SETTINGS))
     const value = coerce(rest.join('=').trim())
     if (!SETTINGS[key].accepts(value)) fail(`${key} 값은 ${SETTINGS[key].values} 중 하나입니다.`)
     changes[key] = value
@@ -499,7 +534,7 @@ function parseChanges(pairs = []) {
 }
 
 export function projectSettingsEdit(before, { set, unset = [] }) {
-  return planSettingsEdit(before, parseChanges(set), unset)
+  return planSettingsEdit(before, parseChanges(set), unset.map(settingName))
 }
 
 function planSettingsEdit(before, changes, unset) {
@@ -509,7 +544,9 @@ function planSettingsEdit(before, changes, unset) {
   }
   const parsed = parseSettings(before ?? '')
   if (parsed.duplicates) return { text: before, changed: [] }
-  const changed = Object.keys(changes).filter(key => parsed.values[key] !== changes[key])
+  // A line under the new name is written anew at the same value too: the file keeps the stored key.
+  const byHand = new Set(parsed.handWritten?.map(({ key }) => key))
+  const changed = Object.keys(changes).filter(key => parsed.values[key] !== changes[key] || byHand.has(key))
   const present = keysIn(before)
   const removed = [...new Set(unset)].filter(key => present.has(key))
   if (!changed.length && !removed.length) return { text: before, changed: [] }
@@ -525,7 +562,8 @@ async function editSettings(file, changes, unset = [], global = false) {
   if (global) {
     const temp = `${file}.${randomUUID()}.tmp`
     try {
-      await writeFile(temp, text, { flag: 'wx', mode: 0o600 })
+      // Whatever the write is about, it leaves no line that an older version would not read (ARCH-42).
+      await writeFile(temp, underStoredKeys(text), { flag: 'wx', mode: 0o600 })
       await rename(temp, file)
     } finally { await rm(temp, { force: true }) }
   } else await writeFile(file, text)
@@ -539,7 +577,7 @@ export async function writeSettings(root, changes) {
 // Moves the legacy cfg out of STATE when a key to unset would take its value from there again. No value changes here: the
 // file gets a line for the keys the cfg gives their value now, and a key the checkout took over stays taken over.
 async function releaseLegacy(root, unset) {
-  if (!unset?.length) return
+  if (!unset.length) return
   const raw = await rawFiles(root), own = await ownFiles(root)
   const fromCfg = text => effectiveSettings(text, own.state).settings.filter(({ source }) => source === 'legacy-cfg')
   if (!fromCfg(null).some(({ key }) => unset.includes(key)) || parseSettings(own.text ?? '').errors.length) return
@@ -550,22 +588,22 @@ async function releaseLegacy(root, unset) {
 }
 
 export async function vibeSettings(options = {}) {
-  const changes = parseChanges(options.set)
+  const changes = parseChanges(options.set), unset = (options.unset ?? []).map(settingName)
   if (options.global) {
     if (options.targetRoot !== undefined) fail('--global과 --target은 함께 사용할 수 없습니다.')
     if (handedSettings() && (options.set?.length || options.unset?.length)) fail('이 서버의 프로젝트 세션은 모든 프로젝트의 설정을 바꿀 수 없습니다. 아무것도 바꾸지 않았습니다. 로비의 대화나 로비 설정에서 바꾸라고 사용자에게 알리세요.')
     const file = globalSettingsFile()
-    const changed = await editSettings(file, changes, options.unset, true)
-    const result = effectiveSettings(await readGlobalSettings())
+    const changed = await editSettings(file, changes, unset, true)
+    const text = await readGlobalSettings(), result = effectiveSettings(text)
     for (const entry of result.settings) if (entry.source === 'file') entry.source = 'global'
-    return { schemaVersion: 1, ok: !result.errors.length, file, ...result, changed }
+    return { schemaVersion: 1, ok: !result.errors.length, file, ...result, warnings: handWrittenLines(text, file), changed }
   }
   const root = await settingsRoot(options)
   const project = await agentSettingsFolder(root)
   const edit = (folder, mine) => editSettings(path.join(folder, SETTINGS_FILE),
-    Object.fromEntries(Object.entries(changes).filter(([key]) => mine(key))), options.unset?.filter(mine))
-  await releaseLegacy(root, options.unset)
-  const own = [...Object.keys(changes), ...options.unset ?? []].filter(key => !project || !AGENT_KEYS.includes(key))
+    Object.fromEntries(Object.entries(changes).filter(([key]) => mine(key))), unset.filter(mine))
+  await releaseLegacy(root, unset)
+  const own = [...Object.keys(changes), ...unset].filter(key => !project || !AGENT_KEYS.includes(key))
   const changed = project
     ? [...await edit(root, key => !AGENT_KEYS.includes(key)), ...await edit(project, key => AGENT_KEYS.includes(key))]
     : await edit(root, () => true)

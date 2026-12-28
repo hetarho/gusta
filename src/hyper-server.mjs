@@ -39,10 +39,10 @@ export const securityHeaders = (frames = []) => ({
  * The sources the control plane's pages may frame (HYPER-53): every label of the preview channel and nothing else.
  * `base` is the connected preview base, `-` for none: then the preview listener's hosts on the private network.
  */
-export function frameSources(settings, base = settings['hyper-preview-base'] ?? '-') {
+export function frameSources(settings, base = settings['publish-preview-base'] ?? '-') {
   if (base !== '-') return [`https://*.${base.toLowerCase()}`]
-  const hosts = previewHosts({ ...settings, 'hyper-hosts': settings['hyper-hosts'] ?? '-', 'hyper-preview-base': '-' })
-  return hosts.map(host => `http://*.${host}:${settings['hyper-preview-port']}`)
+  const hosts = previewHosts({ ...settings, 'web-hostnames': settings['web-hostnames'] ?? '-', 'publish-preview-base': '-' })
+  return hosts.map(host => `http://*.${host}:${settings['publish-preview-port']}`)
 }
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -79,8 +79,8 @@ async function resolveBind(bind, lookup, t) {
   const address = isIP(bind) ? bind : (await lookup(bind)).address
   if (isAllInterfaces(address)) {
     throw new SkillPackageError(t(
-      `hyper-bind ${bind} means every network interface (${address}). Set one address: gusta config set --global hyper-bind <address>`,
-      `hyper-bind ${bind}은(는) 모든 네트워크 인터페이스(${address})를 뜻합니다. 주소 하나를 정하세요: gusta config set --global hyper-bind <주소>`,
+      `web-bind ${bind} means every network interface (${address}). Set one address: gusta config set --global web-bind <address>`,
+      `web-bind ${bind}은(는) 모든 네트워크 인터페이스(${address})를 뜻합니다. 주소 하나를 정하세요: gusta config set --global web-bind <주소>`,
     ))
   }
   return address
@@ -298,7 +298,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
   if (!CONTRACT.instances.includes(instance)) throw new SkillPackageError(`Unknown hyper instance: ${instance}`)
   validateHyperPorts(settings)
   const file = instance === 'dev' ? path.join(hyperStateDir(env), 'server-dev.json') : serverFile(env)
-  const bind = await resolveBind(settings['hyper-bind'], lookup, t)
+  const bind = await resolveBind(settings['web-bind'], lookup, t)
   refuseSecondServer(file, { fs, clock, uptime, alive, t })
   // Not earlier: a second server must not replace the copy that the running one uses.
   if (instance === 'prod') await deps.renewRuntime?.()
@@ -313,7 +313,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
   const identity = random(32).toString('base64url')
   const localToken = instance === 'prod' ? identity : null
   const localDigest = localToken && digest(localToken)
-  const names = settings['hyper-hosts'] ?? '-'
+  const names = settings['web-hostnames'] ?? '-'
   const hosts = new Set([bind, 'localhost', ...(names === '-' ? [] : names.split(',').map(name => name.trim()))].map(canonicalHost))
   const routes = []
   const streams = new Set() // {device, stop} of each open event stream
@@ -326,7 +326,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
   async function answer(req, res) {
     const { method, headers } = req
     const [pathname, search = ''] = req.url.split(/\?(.*)/s)
-    if (!hosts.has(requestHost(headers.host))) throw refuse(403, 'This host name is not allowed. Add it to the hyper-hosts setting.')
+    if (!hosts.has(requestHost(headers.host))) throw refuse(403, 'This host name is not allowed. Add it to the web-hostnames setting.')
     const reads = method === 'GET' || method === 'HEAD'
     if (!reads && headers.origin !== undefined && !sameOrigin(headers.origin, headers.host)) throw refuse(403, 'Requests from another site are refused.')
     if (!pathname.startsWith('/')) throw refuse(400, 'The path is not valid.')
@@ -390,7 +390,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
   // in a product's address, which is null without one.
   function previewBase() {
     const { previews } = context.services
-    if (!previews?.productAddress) return settings['hyper-preview-base'] ?? '-'
+    if (!previews?.productAddress) return settings['publish-preview-base'] ?? '-'
     return previews.productAddress('x')?.slice('https://x.'.length) ?? '-'
   }
   const frames = () => frameSources(settings, previewBase())
@@ -446,11 +446,11 @@ export async function createHyperServer({ env = process.env, root, settings, ins
       if (sweep) started.push(await sweep.create({ ...context, log }))
     }
     server = createServer(handle)
-    const portKey = instance === 'dev' ? 'hyper-dev-port' : 'hyper-port'
+    const portKey = instance === 'dev' ? 'host-dev-port' : 'web-port'
     const port = Number(settings[portKey])
     await listenOn(server, { host: bind, port }, portKey, t)
     const { address, port: bound } = server.address()
-    // The private-network HTTPS helper targets IPv4 loopback even if hyper-bind is another address.
+    // The private-network HTTPS helper targets IPv4 loopback even if web-bind is another address.
     if (instance === 'dev' && address !== '127.0.0.1') {
       loopback = createServer(handle)
       await new Promise((resolve, reject) => {
@@ -467,7 +467,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
       await context.externalListener.listen()
     }
     record(file, {
-      pid: process.pid, root, control, protocol: PROTOCOL, ...(instance === 'prod' ? { preview: { port: Number(settings['hyper-preview-port']) }, localToken } : { instance, serverId: identity }),
+      pid: process.pid, root, control, protocol: PROTOCOL, ...(instance === 'prod' ? { preview: { port: Number(settings['publish-preview-port']) }, localToken } : { instance, serverId: identity }),
       startedAt: new Date(clock()).toISOString(),
     }, fs, t)
     const { rooms, lobby, owner, accounts } = context.services

@@ -75,7 +75,7 @@ import { fileURLToPath } from 'node:url'
  *
  * @typedef {object} ToolsState the server's agent tools (HYPER-51): `GET /api/tools`, and with `event` a `tools` event on the
  *   `system` stream at the end of each check and each update
- * @property {'on' | 'off'} setting `hyper-tools-update` as saved now
+ * @property {'on' | 'off'} setting `host-tools-update` as saved now
  * @property {boolean} running an update runs
  * @property {boolean} waiting an update asked in a lobby turn waits for that turn to end
  * @property {string | null} checkedAt when the versions were last read
@@ -609,7 +609,7 @@ export const ownerDir = (env = process.env) => path.join(hyperDir(env.XDG_DATA_H
 
 // The running server writes this file with mode 0600:
 // {pid, root, control: {host, port}, preview: {port}, localToken, startedAt}
-// control is what server.address() returned after listen: an IP literal, never the hyper-bind setting.
+// control is what server.address() returned after listen: an IP literal, never the web-bind setting.
 // callLocal sends the token there and nowhere else.
 export const serverFile = (env = process.env) => path.join(hyperStateDir(env), 'server.json')
 

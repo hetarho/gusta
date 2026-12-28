@@ -5,7 +5,7 @@ import test from 'node:test'
 import { DEVICE_COOKIE } from '../src/hyper-pairing.mjs'
 import { createPreviewServer, previewAddress, previewHosts } from '../src/hyper-preview-server.mjs'
 
-const SETTINGS = { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com' }
+const SETTINGS = { 'web-bind': '127.0.0.1', 'web-hostnames': '-', 'publish-preview-port': '0', 'publish-preview-base': 'preview.example.com' }
 
 // One upstream that records what reaches it, behind the label `feat--shop`.
 async function plane(t, respond = (req, res) => res.end('screen'), settings = {}) {
@@ -177,11 +177,11 @@ test('a redirect of the upstream to itself cannot leave the preview', async t =>
 })
 
 test('without a public base previews use the private host name', () => {
-  const settings = { ...SETTINGS, 'hyper-preview-base': '-' }
+  const settings = { ...SETTINGS, 'publish-preview-base': '-' }
   assert.equal(previewAddress(SETTINGS, 'a--b', 4601), 'https://a--b.preview.example.com')
   assert.equal(previewAddress(settings, 'a--b', 4601), 'http://a--b.localhost:4601')
-  assert.deepEqual(previewHosts({ ...settings, 'hyper-hosts': '100.64.0.1, Box.example.net' }), ['box.example.net', 'localhost'])
-  assert.equal(previewAddress({ ...settings, 'hyper-bind': '100.64.0.1' }, 'a--b', 4601), null)
+  assert.deepEqual(previewHosts({ ...settings, 'web-hostnames': '100.64.0.1, Box.example.net' }), ['box.example.net', 'localhost'])
+  assert.equal(previewAddress({ ...settings, 'web-bind': '100.64.0.1' }, 'a--b', 4601), null)
 })
 
 test('the listener binds like the control plane, or loopback behind a public base', async t => {
@@ -193,14 +193,14 @@ test('the listener binds like the control plane, or loopback behind a public bas
     await server.listen()
     return asked
   }
-  assert.deepEqual(await open({ 'hyper-preview-base': '-', 'hyper-bind': 'box.example.net' }, '127.0.0.1'), ['box.example.net'])
-  assert.deepEqual(await open({ 'hyper-bind': 'box.example.net' }, '192.0.2.1'), [])
-  for (const address of ['0.0.0.0', '::', '::ffff:0.0.0.0']) await assert.rejects(open({ 'hyper-preview-base': '-' }, address), /every interface/)
+  assert.deepEqual(await open({ 'publish-preview-base': '-', 'web-bind': 'box.example.net' }, '127.0.0.1'), ['box.example.net'])
+  assert.deepEqual(await open({ 'web-bind': 'box.example.net' }, '192.0.2.1'), [])
+  for (const address of ['0.0.0.0', '::', '::ffff:0.0.0.0']) await assert.rejects(open({ 'publish-preview-base': '-' }, address), /every interface/)
 })
 
 test('a changed base moves the listener on its port and refuses the old public names, open tunnels included', async t => {
   // Two loopback addresses stand for the private network address and the one the proxy uses.
-  const settings = { ...SETTINGS, 'hyper-bind': 'box.example.net' }
+  const settings = { ...SETTINGS, 'web-bind': 'box.example.net' }
   const upstream = http.createServer((req, res) => res.end('screen'))
   upstream.on('upgrade', (req, socket) => { socket.on('error', () => {}); socket.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n') })
   await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
@@ -213,18 +213,18 @@ test('a changed base moves the listener on its port and refuses the old public n
   const tunnel = raw(port, handshake('/hmr'))
   await tunnel.until(' 101 ')
 
-  settings['hyper-preview-base'] = '-'
+  settings['publish-preview-base'] = '-'
   await server.rebind()
   await tunnel.closed
   await assert.rejects(status('feat--shop.preview.example.com'), { code: 'ECONNREFUSED' })
   assert.equal(await status('feat--shop.preview.example.com', { hostname: address }), 404)
   assert.equal(await status('feat--shop.box.example.net', { hostname: address }), 200)
 
-  settings['hyper-preview-base'] = 'new.example.com'
+  settings['publish-preview-base'] = 'new.example.com'
   await server.rebind()
   assert.deepEqual([await status('feat--shop.new.example.com'), await status('feat--shop.preview.example.com')], [200, 404])
 
-  settings['hyper-preview-base'] = '-'
+  settings['publish-preview-base'] = '-'
   address = '0.0.0.0'
   await assert.rejects(server.rebind(), /every interface/)
   assert.equal(await status('feat--shop.new.example.com'), 404, 'refused although the listener could not move')
@@ -242,7 +242,7 @@ async function withProduct(t, found, respond = (req, res) => res.end('product'),
   await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
   const { port } = upstream.address()
   const server = createPreviewServer({
-    settings: { ...SETTINGS, 'hyper-preview-base': base },
+    settings: { ...SETTINGS, 'publish-preview-base': base },
     previews: { route: label => { previewed.push(label) }, touch() {} },
     product: async query => { asked.push(query); const one = found(query, port); return one?.port ? { holds: async () => true, ...one } : one },
   })

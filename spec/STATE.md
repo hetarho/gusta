@@ -61,7 +61,7 @@ gusta-registered: true
 | T659 | README and README.ko name the places to use GUSTA, and the host install block ends with `gusta vps` | SITE HYPER | T658 | todo |
 | T660 | The site's start room shows the places agent and vps as tabs, with VS Code as a secondary line | SITE | T658 T659 | todo |
 | T661 | The web client's visible product name is GUSTA | HYPER ARCH | T662 | todo |
-| T662 | The nine server settings take their new names as input and in every output, and the settings file keeps the old keys | ARCH HYPER | - | todo |
+| T662 | The nine server settings take their new names as input and in every output, and the settings file keeps the old keys | ARCH HYPER | - | doing@261228.brandweb |
 | T663 | The seven environment variables take their new names, and each is set, stripped and looked for under both | ARCH HYPER | T655 T662 | todo |
 | T664 | The device cookie is set under both names and accepted under either, and the two external cookies take their new names | HYPER ARCH | T662 T663 | todo |
 | T665 | The `src/hyper-*` files and their tests take the prefixes `web-`, `host-` and `publish-`, with the five files and three reads that another version still needs | ARCH HYPER | T653 T655 T656 T657 T661 T662 T663 T664 T671 T673 T675 T676 T687 | todo |

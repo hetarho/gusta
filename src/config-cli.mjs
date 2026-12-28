@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
 import { printJSON } from './cli-json.mjs'
-import { SETTINGS, SETTINGS_FILE, globalSettingsFile, settingsRoot, vibeSettings } from './settings.mjs'
+import { SETTINGS, SETTINGS_FILE, globalSettingsFile, lineWarning, settingName, settingsRoot, vibeSettings } from './settings.mjs'
 
 const HELP_EN = `gusta config [--global | --target <path>] [--json]
   gusta config                      Open settings or print them when piped
@@ -53,15 +53,16 @@ function parseConfig(args) {
   if (options.global && options.targetRoot) fail('--global과 --target은 함께 사용할 수 없습니다.')
   if (!words.length) return { options, action: options.set || options.unset ? 'edit' : 'show' }
   if (options.set || options.unset) fail('하위 명령과 --set 또는 --unset을 함께 사용할 수 없습니다.')
-  const [action, key, value] = words
+  const [action, given, value] = words
   if (['path', 'list'].includes(action) && words.length === 1) return { action, options }
-  if (action === 'set' && words.length === 2 && key.includes('=')) options.set = [key]
-  else if (action === 'set' && words.length === 3 && !key.includes('=')) options.set = [`${key}=${value}`]
-  else if (action === 'unset' && words.length === 2) options.unset = [key]
+  if (action === 'set' && words.length === 2 && given.includes('=')) options.set = [given]
+  else if (action === 'set' && words.length === 3 && !given.includes('=')) options.set = [`${given}=${value}`]
+  else if (action === 'unset' && words.length === 2) options.unset = [given]
   else if (action === 'get' && words.length === 2) {
-    if (!Object.hasOwn(SETTINGS, key)) fail(`알 수 없는 설정: ${key}`)
+    if (!Object.hasOwn(SETTINGS, settingName(given))) fail(`알 수 없는 설정: ${given}`)
   } else fail('사용법을 확인하세요. gusta config --help')
-  return { action, key, options }
+  // The former key of a renamed setting is typed too. The new one is shown.
+  return { action, key: settingName(given.split('=')[0]), options }
 }
 
 
@@ -81,16 +82,20 @@ export async function runConfigCLI(args, interactive = true) {
     }
     const result = await vibeSettings(options)
     if (!result.ok) process.exitCode = 1
+    if (!options.json && result.warnings.length) {
+      const { readUiLanguage, translator } = await import('./ui-language.mjs'), t = translator(await readUiLanguage())
+      for (const warning of result.warnings) process.stderr.write(`${lineWarning(warning, t)}\n`)
+    }
     if (action === 'get' && result.ok) {
       const entry = result.settings.find(item => item.key === key)
-      return options.json ? printJSON({ schemaVersion: 1, ok: true, file: result.file, ...entry }) : process.stdout.write(`${entry.value}\n`)
+      return options.json ? printJSON({ schemaVersion: 1, ok: true, file: result.file, warnings: result.warnings, ...entry }) : process.stdout.write(`${entry.value}\n`)
     }
     if (options.json) return printJSON(result)
     for (const error of result.errors) process.stderr.write(`${error}\n`)
     if (!result.ok) return
-    const changedKey = ['set', 'unset'].includes(action) ? key.split('=')[0] : null
+    const changedKey = ['set', 'unset'].includes(action) ? key : null
     const rows = result.settings.filter(entry => !changedKey || entry.key === changedKey)
-      .map(entry => `${entry.key.padEnd(22)} ${String(entry.value).padEnd(18)} ${entry.source}`)
+      .map(entry => `${entry.key.padEnd(25)} ${String(entry.value).padEnd(18)} ${entry.source}`)
     process.stdout.write([result.file, ...rows, ''].join('\n'))
   } catch (error) {
     if (!(error instanceof SkillPackageError) || !args.includes('--json')) throw error

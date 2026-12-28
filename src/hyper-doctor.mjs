@@ -12,7 +12,7 @@ import { containerStatus } from './hyper-containers.mjs'
 import { portListing } from './hyper-live-units.mjs'
 import { connectedSites } from './hyper-sites.mjs'
 import { HYPER_RUNTIME, HYPER_USERS } from './hyper-users.mjs'
-import { effectiveSettings, readGlobalSettings } from './settings.mjs'
+import { effectiveSettings, globalSettingsFile, handWrittenLines, lineWarning, readGlobalSettings, SETTINGS } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const exec = promisify(execFile)
@@ -59,7 +59,8 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   const uid = deps.uid ?? process.getuid?.()
   const users = 'users' in deps ? deps.users : await loadModule('./hyper-users.mjs')
   const catalog = deps.catalog ?? agentCatalog
-  const settings = deps.settings ?? Object.fromEntries(effectiveSettings(null, null, await readGlobalSettings()).settings.map(({ key, value }) => [key, value]))
+  const saved = deps.settings ? null : await readGlobalSettings()
+  const settings = deps.settings ?? Object.fromEntries(effectiveSettings(null, null, saved).settings.map(({ key, value }) => [key, value]))
   const language = deps.language ?? await readUiLanguage(), t = translator(language)
   const rows = []
   const row = (id, status, en, ko, more) => rows.push({ id, status, next: t(en, ko), ...more })
@@ -101,9 +102,12 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
     // Only the service user reaches the project user as the server does; `gusta hyper doctor` is handed to it.
     if (uid === accounts.service.uid) await runtimeRow({ env, deps, call, uid, platform, users, row })
   }
-  const hosts = settings['hyper-hosts'] && settings['hyper-hosts'] !== '-' ? settings['hyper-hosts'].split(',').map(name => name.trim()).filter(Boolean) : null
-  // The server reads the settings of the service user, not those of the owner who types this.
-  const setHosts = `${accounts?.service ? `sudo -H -u ${users.HYPER_USERS.service} -- ${users.HYPER_RUNTIME.gusta}` : 'gusta'} config set --global hyper-hosts <name>`
+  const hosts = settings['web-hostnames'] && settings['web-hostnames'] !== '-' ? settings['web-hostnames'].split(',').map(name => name.trim()).filter(Boolean) : null
+  // The server reads the settings of the service user, not those of the owner who types this. The server's first copy can
+  // be of a version that knows the former key alone (ARCH-42).
+  const setHosts = accounts?.service
+    ? `sudo -H -u ${users.HYPER_USERS.service} -- ${users.HYPER_RUNTIME.gusta} config set --global ${SETTINGS['web-hostnames'].stored} <name>`
+    : 'gusta config set --global web-hostnames <name>'
   await networkRow({ call, hosts, row, resolve: deps.resolve ?? (name => lookup(name, { all: true })), interfaces: deps.interfaces ?? networkInterfaces })
   // The first run installs the packages. Preparing them for the project user waits for an allowed request.
   const runtime = (await call('docker', ['--version'])).code === 0
@@ -116,13 +120,15 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   // Preparing containers is due only after an approved container request (HYPER-18).
   row('containers', containers.ready ? 'ready' : 'owner-only', containers.ready ? 'Rootless containers are ready.' : `After an approved container request, run gusta hyper containers prepare. Missing: ${detail}`, containers.ready ? 'rootless 컨테이너가 준비되었습니다.' : `컨테이너 요청을 허용한 뒤 gusta hyper containers prepare를 실행하세요. 필요: ${detail}`, containers.ready ? {} : { later: true })
   await gitRows({ call, platform, users, uid, row })
-  row('hyper-hosts', hosts ? 'ready' : 'owner-only', hosts ? 'hyper-hosts is configured.' : `Owner: join the private network and run ${setHosts} with its HTTPS host name.`, hosts ? 'hyper-hosts 설정됨.' : `소유자: 사설 네트워크에 연결하고 ${setHosts} 명령으로 HTTPS 호스트 이름을 설정하세요.`)
+  row('web-hostnames', hosts ? 'ready' : 'owner-only', hosts ? 'web-hostnames is configured.' : `Owner: join the private network and run ${setHosts} with its HTTPS host name.`, hosts ? 'web-hostnames 설정됨.' : `소유자: 사설 네트워크에 연결하고 ${setHosts} 명령으로 HTTPS 호스트 이름을 설정하세요.`)
   // Off is as good as on, so this row is always ready (HYPER-30).
-  const outside = settings['hyper-external-host'] ?? '-'
+  const outside = settings['publish-external-hostname'] ?? '-'
   const connected = outside !== '-' && (await (deps.connectedSites ?? connectedSites)({ env, settings })).external
   row('external-access', 'ready', ...(outside === '-' ? ['External access is off.', '외부 접속이 꺼져 있습니다.']
     : connected ? [`External access is connected under ${outside}.`, `외부 접속이 ${outside}에 연결되어 있습니다.`]
       : [`External access uses ${outside}, set by hand. Its channel is your own.`, `외부 접속은 직접 설정한 ${outside}을(를) 씁니다. 채널은 소유자가 관리합니다.`]))
+  // Such a line never stops the server. The owner settles it by saving the setting again.
+  for (const line of handWrittenLines(saved, globalSettingsFile())) rows.push({ id: `setting-${line.key}`, status: 'owner-only', next: lineWarning(line, t) })
   return rows
 }
 
@@ -166,9 +172,9 @@ async function networkRow({ call, hosts, row, resolve, interfaces }) {
     ? add('owner-only', `Owner: approve the join of this server: ${link}`, `소유자: 이 서버의 참여를 승인하세요: ${link}`)
     : add('owner-only', 'Owner: run sudo tailscale up and open the link it prints.', '소유자: sudo tailscale up을 실행하고 출력된 링크를 여세요.')
   if (state === 'absent' && hosts) return await namesThisMachine(hosts, { resolve, interfaces })
-    ? add('ready', 'Your own private network is used, under the name in hyper-hosts.', '소유자가 직접 설정한 사설망을 hyper-hosts의 이름으로 씁니다.')
-    : add('owner-only', `Owner: no name in hyper-hosts (${hosts.join(', ')}) leads to this server. Check the names, or install Tailscale. A proxy on another machine works as it is.`, `소유자: hyper-hosts의 이름(${hosts.join(', ')})이 이 서버의 주소로 풀리지 않습니다. 이름을 확인하거나 Tailscale을 설치하세요. 다른 기기의 프록시를 쓴다면 그대로 둬도 됩니다.`)
-  if (state === 'absent') return add('missing', 'Install Tailscale. With another private network set up by hand, set hyper-hosts instead.', 'Tailscale을 설치하세요. 다른 사설망을 직접 설정했다면 대신 hyper-hosts를 설정하세요.')
+    ? add('ready', 'Your own private network is used, under the name in web-hostnames.', '소유자가 직접 설정한 사설망을 web-hostnames의 이름으로 씁니다.')
+    : add('owner-only', `Owner: no name in web-hostnames (${hosts.join(', ')}) leads to this server. Check the names, or install Tailscale. A proxy on another machine works as it is.`, `소유자: web-hostnames의 이름(${hosts.join(', ')})이 이 서버의 주소로 풀리지 않습니다. 이름을 확인하거나 Tailscale을 설치하세요. 다른 기기의 프록시를 쓴다면 그대로 둬도 됩니다.`)
+  if (state === 'absent') return add('missing', 'Install Tailscale. With another private network set up by hand, set web-hostnames instead.', 'Tailscale을 설치하세요. 다른 사설망을 직접 설정했다면 대신 web-hostnames를 설정하세요.')
   const why = message.replaceAll(/\s+/g, ' ')
   return add('missing', `Connect the private network with sudo tailscale up. ${why}`, `sudo tailscale up으로 사설 네트워크를 연결하세요. ${why}`)
 }

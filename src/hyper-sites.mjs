@@ -45,18 +45,18 @@ export async function connectedSites({ env, settings, connecting }, { fs = nodeF
   const [names, previewToken, saved, externalToken, savedExternal] = await Promise.all([
     readSettings(), read(files.previewToken), read(files.previewSaved), read(files.externalToken), read(files.externalSaved),
   ])
-  const base = connecting ?? names['hyper-preview-base'].toLowerCase()
-  const host = names['hyper-external-host'].toLowerCase()
+  const base = connecting ?? names['publish-preview-base'].toLowerCase()
+  const host = names['publish-external-hostname'].toLowerCase()
   // A name changed by hand after a connection leaves that connection's files behind.
   const connection = base !== '-' && tokenIn(previewToken, TOKEN_VARIABLE) && saved && JSON.parse(saved)
   const domain = connection && connection.base === base ? connection : null
-  const listener = { port: Number(settings['hyper-preview-port']), tokenFile: files.previewToken }
+  const listener = { port: Number(settings['publish-preview-port']), tokenFile: files.previewToken }
   const hosts = domain?.zone ? [...new Set(await readHosts(env))].filter(name => inZone(name, domain.zone.name)) : []
   return {
     ...(domain && { preview: { base, ...listener } }),
     ...(hosts.length && { products: hosts.map(name => ({ host: name, ...listener })) }),
     ...(host !== '-' && tokenIn(externalToken, EXTERNAL_TOKEN_VARIABLE) && savedExternal && JSON.parse(savedExternal).host === host && {
-      external: { host, port: Number(settings['hyper-external-port']), tokenFile: files.externalToken },
+      external: { host, port: Number(settings['publish-external-port']), tokenFile: files.externalToken },
     }),
   }
 }

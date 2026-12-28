@@ -166,12 +166,12 @@ async function prepareStep(context) {
 
 async function networkStep(context) {
   const { t, call, uid, sleep } = context, settings = await globalSettings()
-  const hosts = settings['hyper-hosts'] === '-' ? [] : settings['hyper-hosts'].split(',').map(name => name.trim()).filter(Boolean)
+  const hosts = settings['web-hostnames'] === '-' ? [] : settings['web-hostnames'].split(',').map(name => name.trim()).filter(Boolean)
   let network = await networkStatus({ call })
   // The check accepts a private network the owner set up by hand.
   if (network.state === 'absent') return hosts.length ? { state: 'done', note: t('your own network', '직접 설정한 네트워크') } : { state: 'failed', text: t('The private network client is not installed.', '사설망 클라이언트가 설치되어 있지 않습니다.') }
   // HTTPS goes in front of the loopback address only. An owner who set another one reaches the server there.
-  if (settings['hyper-bind'] !== SETTINGS['hyper-bind'].default) return { state: 'done', note: t(`your own address, ${settings['hyper-bind']}`, `직접 설정한 주소 ${settings['hyper-bind']}`) }
+  if (settings['web-bind'] !== SETTINGS['web-bind'].default) return { state: 'done', note: t(`your own address, ${settings['web-bind']}`, `직접 설정한 주소 ${settings['web-bind']}`) }
   if (hosts.length && !(network.state === 'joined' && hosts.includes(network.name))) {
     const question = t(`This server is already reached another way (${hosts.join(', ')}). Also set up Tailscale with HTTPS on it?`,
       `이 서버에는 이미 다른 방법으로 접속하도록 설정되어 있습니다(${hosts.join(', ')}). Tailscale과 HTTPS도 설정할까요?`)
@@ -190,14 +190,14 @@ async function networkStep(context) {
   }
   const { name } = network
   for (;;) {
-    const served = await serveHttps({ port: Number(settings['hyper-port']), call, uid })
+    const served = await serveHttps({ port: Number(settings['web-port']), call, uid })
     if (served.state === 'serving') break
     if (served.state !== 'owner-only') return { state: 'failed', text: served.message }
     tell(served.link ?? served.message, t(`Turn on HTTPS for your private network: ${served.link ?? served.message}`, `사설망의 HTTPS를 켜세요: ${served.link ?? served.message}`))
     await sleep(FIRST_RUN.pollMs)
   }
   if (!hosts.includes(name)) {
-    const failed = await saveSetting('hyper-hosts', [...hosts, name].join(','))
+    const failed = await saveSetting('web-hostnames', [...hosts, name].join(','))
     if (failed) return failed
   }
   context.address = `https://${name}`

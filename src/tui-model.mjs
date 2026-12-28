@@ -2,7 +2,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { readFile, stat } from 'node:fs/promises'
 import { inspectWorkspace } from './workspace.mjs'
-import { configEntries, vibeSettings } from './settings.mjs'
+import { configEntries, lineWarning, vibeSettings } from './settings.mjs'
 import { installedAgents, installSkills } from './installer.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { projectPicker, recentFile, recentProjects, shortPath, updateRecent } from './tui-projects.mjs'
@@ -299,7 +299,7 @@ export async function createMenu({ targetRoot, screen, projectName, onboard = fa
     })
     show(t('Settings  /  ', '설정  /  ') + scope(isGlobal), items, screen === 'config' ? quit : home, {
       kind: 'config', index, subtitle: settings.file, toggle: () => config(!isGlobal, index),
-      message: message ?? settings.errors[0],
+      message: message ?? settings.errors[0] ?? settings.warnings.map(warning => lineWarning(warning, t))[0],
     })
   }
 

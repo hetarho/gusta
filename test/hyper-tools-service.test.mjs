@@ -287,7 +287,7 @@ test('the routes give the state and start by hand, and the command asks the runn
   ] }
   const deps = { t: english, env: {}, write: text => out.push(text), callLocal: async (path, body) => { asked.push([path, body]); return answer } }
   await toolsCLI('tools', ['status'], deps)
-  assert.equal(out.pop(), 'claude  installed service 1.0.0, project -  newest 1.1.0  behind since 2026-01-08 10:20  last update: failed 2026-01-09 01:02 (service: the update command ended with exit code 1)\nagy  not installed\nhyper-tools-update: on\n')
+  assert.equal(out.pop(), 'claude  installed service 1.0.0, project -  newest 1.1.0  behind since 2026-01-08 10:20  last update: failed 2026-01-09 01:02 (service: the update command ended with exit code 1)\nagy  not installed\nhost-tools-update: on\n')
   await toolsCLI('tools', ['update'], deps)
   await toolsCLI('tools', ['update', '--after-turn'], deps)
   assert.match(out.pop(), /starts when this lobby turn has ended/)

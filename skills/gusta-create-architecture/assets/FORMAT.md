@@ -156,16 +156,17 @@ gusta-kind: format
   - `agents-route` (`-`|`<tools> switch:<1-100|-> text:<digest>`, default `-`): the interpretation of `agents`, written by `gusta agents policy --set`. It routes only while its digest matches `agents`.
   - `agents-models` (`-`|`<tool>:<model or difficulty>[,<tool>:<model or difficulty>]`, default `-`): what each tool runs in the delegated sessions the CLI starts (loop units, work workers and reviewers, scouts, variants). `-`, or a tool not named: the tool's own setting, with no model or effort from a task's `run:` or the difficulty. `<tool>:difficulty`: the task's `run:`, else the difficulty of the work. `<tool>:<model>`: that model, with the effort of the `run:` or the difficulty where the model takes it. An explicit `--model` or `--effort` wins. A model the tool does not list is ignored with a warning.
   - `agents-efforts` (`-`|`<role>:<effort>[,<role>:<effort>]`, default `-`): the effort of the sessions gusta starts, per role. Roles: `worker` (a loop unit or a work worker), `reviewer`, `scout`, `variant` (a comparison's scaffold and its variants), `coordinator` (the session of every conversation). Efforts: `low`·`medium`·`high`·`xhigh`·`max`·`ultra`. `-`, or a role not named: as without the setting. A set role's effort replaces that of a task's `run:` and of the difficulty, and changes neither the tool nor the model. An effort the model does not take runs as its highest one below, else its lowest. An explicit `--effort` wins. Probes and Yammy sessions take none.
-  - Hyper orchestrator server settings. One server covers every project, so it reads them from global settings (`gusta config --global`). A host is a bare host name or IP literal: no scheme, port, path, wildcard or all-interfaces address.
-  - `hyper-bind` (host, default `127.0.0.1`): the address of the control listener.
-  - `hyper-port` (1024–65535, default `4600`): the port of the control listener.
-  - `hyper-hosts` (`-`|comma-separated hosts, default `-`): extra host names the control plane accepts, such as the private network name.
-  - `hyper-preview-port` (1024–65535, default `4601`): the port of the preview listener.
-  - `hyper-external-host` (`-`|host name, default `-`): the public host name of external access, such as `remote.example.com`. `-` = external access is off.
-  - `hyper-external-port` (1024–65535, default `4603`): the port of the external listener, on loopback only.
-  - `hyper-dev-port` (1024–65535, default `4602`): the port of the dev control listener, which serves a change being checked.
-  - `hyper-preview-base` (`-`|host name, default `-`): the public base host of preview addresses, such as `preview.example.com`. `-` = previews on the private network only.
-  - `hyper-tools-update` (`on`|`off`, default `on`): `on` = the server updates an agent tool that stayed behind its newest version. `off` = it updates none and posts no notice about one, and still shows the versions. A tool's own automatic update is not affected.
+  - Server settings of the always-on host. One server covers every project, so it reads them from global settings (`gusta config --global`). A host value is a bare host name or IP literal: no scheme, port, path, wildcard or all-interfaces address.
+  - The global file stores each of these under its former key, which starts with `hyper-`, until a later release. The CLI takes the names below.
+  - `web-bind` (host, default `127.0.0.1`): the address of the control listener.
+  - `web-port` (1024–65535, default `4600`): the port of the control listener.
+  - `web-hostnames` (`-`|comma-separated hosts, default `-`): extra host names the control plane accepts, such as the private network name.
+  - `publish-preview-port` (1024–65535, default `4601`): the port of the preview listener.
+  - `publish-external-hostname` (`-`|host name, default `-`): the public host name of external access, such as `remote.example.com`. `-` = external access is off.
+  - `publish-external-port` (1024–65535, default `4603`): the port of the external listener, on loopback only.
+  - `host-dev-port` (1024–65535, default `4602`): the port of the dev control listener, which serves a change being checked.
+  - `publish-preview-base` (`-`|host name, default `-`): the public base host of preview addresses, such as `preview.example.com`. `-` = previews on the private network only.
+  - `host-tools-update` (`on`|`off`, default `on`): `on` = the server updates an agent tool that stayed behind its newest version. `off` = it updates none and posts no notice about one, and still shows the versions. A tool's own automatic update is not affected.
 
 ## Sessions
 - `vibe loop` owns preflight once, active/report lifecycle, batching, headless fresh sessions, CI wait and stop cleanup. Unit mode (`GUSTA_VIBE_UNIT=1` or gusta-start autopilot unit1) finishes exactly the assigned task, or the one planning slice its recovery asks for (SSOT + gusta-create-task together); untasked SSOT deltas, reviews and ideation are never planned there — `vibe loop` stops with `needs-sketch`. It returns one JSON result: `{kind,id,outcome,pushed,next,agentChecks}`; agentChecks may be empty when no agent acceptance applies. No implementation subagents.

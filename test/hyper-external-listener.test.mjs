@@ -82,7 +82,7 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
   }
   const server = await createHyperServer({
     env, root: dir, instance,
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-dev-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601', 'hyper-external-host': HOST, 'hyper-external-port': '0', ...settings },
+    settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'host-dev-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601', 'publish-external-hostname': HOST, 'publish-external-port': '0', ...settings },
     deps: {
       clock: () => time.now, clientDist: path.join(dir, 'dist'), log: text => logs.push(text),
       loadModule: async specifier => stubs[Object.keys(SERVICES).find(name => SERVICES[name] === specifier)] ?? null,
@@ -139,11 +139,11 @@ async function events(response, count) {
 const cut = response => new Promise(resolve => { response.on('error', () => {}).on('close', resolve).resume() })
 
 test('prod opens a loopback listener while a host name is set, and dev never does', async t => {
-  const on = await start(t, { settings: { 'hyper-external-port': '4703' } })
+  const on = await start(t, { settings: { 'publish-external-port': '4703' } })
   assert.deepEqual(on.made, [{ host: '127.0.0.1', port: 0 }, { host: '127.0.0.1', port: 4703 }])
-  const usual = await start(t, { settings: { 'hyper-external-port': undefined } })
+  const usual = await start(t, { settings: { 'publish-external-port': undefined } })
   assert.equal(usual.made[1].port, 4603)
-  const off = await start(t, { settings: { 'hyper-external-host': '-' } })
+  const off = await start(t, { settings: { 'publish-external-hostname': '-' } })
   assert.equal(off.made.length, 1)
   assert.equal(off.context.externalListener.port, null)
   const dev = await start(t, { instance: 'dev' })
@@ -152,7 +152,7 @@ test('prod opens a loopback listener while a host name is set, and dev never doe
 
   // The host name is connected and disconnected while the server runs.
   const { context, call, made } = off, { externalListener: listener } = context
-  context.settings['hyper-external-host'] = HOST
+  context.settings['publish-external-hostname'] = HOST
   await listener.listen()
   await listener.listen()
   assert.equal(made.length, 2)
@@ -179,7 +179,7 @@ test('only the external host name and its own origin are accepted', async t => {
     assert.equal((await call('POST', target, { headers: { ...headers, origin: undefined } })).status, 403)
   }
   assert.equal((await send(ORIGIN)).status, 200)
-  context.settings['hyper-external-host'] = '-'
+  context.settings['publish-external-hostname'] = '-'
   assert.equal((await call('GET', '/')).status, 403)
 })
 
@@ -330,7 +330,7 @@ test('progress and report pages are scoped to the rooms of the session and carry
 })
 
 test('the pages frame the public preview base alone, in the header and in the exhibits answer alike', async t => {
-  const { call, session } = await start(t, { settings: { 'hyper-preview-base': 'Preview.Example' } })
+  const { call, session } = await start(t, { settings: { 'publish-preview-base': 'Preview.Example' } })
   const { headers } = await session()
   const sources = ['https://*.preview.example']
   const exhibits = await call('GET', '/api/rooms/a/exhibits', { headers })

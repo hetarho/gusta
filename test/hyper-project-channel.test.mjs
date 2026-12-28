@@ -54,7 +54,7 @@ async function serve(t) {
   const env = { XDG_STATE_HOME: path.join(base, 'state') }
   const server = await createHyperServer({
     env, root: base,
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': '-' },
+    settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '0', 'publish-preview-base': '-' },
     deps: {
       loadModule: async specifier => modules[specifier] ?? null,
       projectAccess: async () => null,

@@ -29,7 +29,7 @@ function machine(t, settings = {}) {
   const context = {
     env: { XDG_STATE_HOME: dir },
     root: '/srv',
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com', ...settings },
+    settings: { 'web-bind': '127.0.0.1', 'web-hostnames': '-', 'web-port': '4600', 'publish-preview-port': '0', 'publish-preview-base': 'preview.example.com', ...settings },
     journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
     services: {
       projects: { find: async key => PROJECTS.find(({ id, name }) => [id, name].includes(key)) },
@@ -204,7 +204,7 @@ test('a paired device cannot set a stop descriptor; the local route opens, close
 })
 
 test('without a public base the address opens through the private listener', async t => {
-  const { world, start } = machine(t, { 'hyper-preview-base': '-' })
+  const { world, start } = machine(t, { 'publish-preview-base': '-' })
   const upstream = http.createServer((req, res) => res.end('screen'))
   await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
   t.after(() => { upstream.closeAllConnections(); upstream.close() })
@@ -501,7 +501,7 @@ test('the timer closes an ended branch preview without a visit', async t => {
 })
 
 test('rebase gives open previews the new address and leaves the previous base when it cannot be served', async t => {
-  const { start, context } = machine(t, { 'hyper-preview-base': '-', 'hyper-bind': 'box.example.net' })
+  const { start, context } = machine(t, { 'publish-preview-base': '-', 'web-bind': 'box.example.net' })
   let address = '127.0.0.1'
   context.deps.previews.lookup = async () => ({ address })
   const { service } = await start()
@@ -511,7 +511,7 @@ test('rebase gives open previews the new address and leaves the previous base wh
   assert.equal(await url(), `http://one--shop.box.example.net:${port}`)
   await service.rebase('preview.example.com')
   assert.equal(await url(), 'https://one--shop.preview.example.com')
-  assert.equal(context.settings['hyper-preview-base'], '-', 'the settings of the other services are not touched')
+  assert.equal(context.settings['publish-preview-base'], '-', 'the settings of the other services are not touched')
   address = '0.0.0.0'
   await assert.rejects(service.rebase('-'), /every interface/)
   assert.equal(await url(), `http://one--shop.box.example.net:${port}`, 'closed to the public although it could not move')
@@ -585,7 +585,7 @@ test('a preview of a process another user runs stays open and is not signalled',
 })
 
 test('the dev and external ports cannot be registered as a preview', async t => {
-  const { world, start } = machine(t, { 'hyper-dev-port': '4602', 'hyper-external-port': '4603' })
+  const { world, start } = machine(t, { 'host-dev-port': '4602', 'publish-external-port': '4603' })
   world.ports.add(4602).add(4603)
   const { service } = await start()
   await assert.rejects(service.open(branch('dev', 4602)), /belongs to the hyper orchestrator/)
