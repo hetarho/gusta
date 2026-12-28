@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION agent-strengths
-> st:open@261228 | stage:0 | The orchestrator assigns work by the current usage, reset times and strengths of the models of Claude, Codex and agy, the same on every platform, and the strengths are renewed weekly.
+> st:converted@261228 | stage:3 | The orchestrator assigns work by the current usage, reset times and strengths of the models of Claude, Codex and agy, the same on every platform, and the strengths are renewed weekly.
 
 ## vision
 A coordinator can list tools, models and usage with `gusta agents`, but nothing tells it what a model is good at, and agy always shows its usage as unknown. So agy serves only as the fallback of the other two, and nobody assigns by strength.
@@ -22,7 +22,9 @@ Owner requirements, kept as said:
 - [o] The renewal collects by plain requests, then one short session of the default agent writes the table. The CLI checks its form. A failed renewal keeps the table before it ← owner: hand the collected data to the default CLI agent
 - [x] Scraping arena.ai pages ← its terms forbid automated access; the same boards are a CC BY 4.0 dataset on Hugging Face
 - [x] BenchLM and SWE-bench data as a source ← non-commercial licenses
-- [?] Artificial Analysis through its free API ← needs a key of the owner and a visible credit
+- [o] The coordinator chooses the model by strength too, also at the tool's own setting. A tool whose model the owner named keeps that model ← owner 261228: otherwise the strengths of single models would not be used
+- [o] The renewal runs by itself once a week and its result counts at once. A setting turns it off ← owner 261228: the strengths are advice, so a wrong line stops nothing
+- [x] Artificial Analysis through its free API in v1 ← needs a key of the owner and a visible credit
 
 ## shape
 - flow: coordinator starts → reads usage, reset times and strengths by one command → names a preference for a piece of work → CLI runs the preferred one, else the next suitable one → the answer names what ran and why it differs
@@ -43,10 +45,15 @@ Owner requirements, kept as said:
   - Gemini 4 Hydrogen: fewest invented facts (8%) → fact checks and simple research
   - Images: Codex and agy generate them. GPT-Image stands above Nano Banana
 
+## views
+- -
+
+## prototype
+- -
+
 ## domains
-- [?] ARCH: ARCH-15 (preference, strengths, the text every coordinator gets), ARCH-16 (usage windows of a model group), a new decision for the table and its renewal
-- [?] HYPER: the lobby and rooms use the same text; the server starts the weekly renewal where it runs
+- [o] ARCH: a preference that never blocks, a model by strength, usage windows of a model group, the briefing, the table and its weekly renewal →ARCH
+- [x] HYPER: a rule of its own for the lobby and the rooms ← ARCH-45 gives every platform the same briefing
 
 ## open
-- At the tool's own setting ARCH-15 gives a delegated session no model. May the coordinator choose the model by strength there?
-- Does the weekly renewal run by itself, and does its result count without the owner's confirmation?
+- -

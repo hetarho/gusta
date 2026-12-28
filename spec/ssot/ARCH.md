@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r70 | Development and verification rules for the GUSTA kit.
+> r71 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -137,10 +137,20 @@ gusta-first: [1, 3, 5]
     - The preview and the result show the effort that the session was given.
     - The result of a comparison run shows the tool, the model and the effort each session was given. Where none was given, it says that the tool ran at its own setting. ← a coordinator must not read process arguments to learn what ran
   - A session that ends with nothing to show is followed by one on another tool at its level or above, or on the same tool above its level. A scout is repeated once this way. An explicit pin is not left.
+  - A coordinator chooses by the strengths of the models →=ARCH-45 with a preference: a tool, or a tool with one model that it lists, and an effort if it needs one. It can name several in order. ← the coordinator knows the work, and the CLI knows what can run now
+    - A preference never stops, delays or refuses a run. ← a tool at its limit must not keep a kind of work from being done
+    - The CLI passes over a preferred combination that is not installed, not signed in, not listed by its tool, excluded by the interpretation, at a limit or past the switch rule while another one can run. The next preference follows, then the order that holds without one.
+    - A preferred effort that the model does not take is fitted as the effort of a role below. It is never refused.
+    - The owner's chosen model of a tool stands over a preferred model of that tool.
+    - A pin is for a tool, a model or an effort that the user named. A coordinator's own choice is always a preference.
+    - No setting binds a kind of work to a tool or a model.
+    - A preference for a comparison counts when its first session fixes the combination.
+    - The result names the preference, what ran and the reason when they differ. The coordinator tells the owner so in its answer.
   - All sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
   - The owner chooses per tool the model of delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is the tool's own setting, by difficulty, or one model that the tool lists. It is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
-    - The tool's own setting is the default. ← the owner sets the model once in the tool, and GUSTA never picks a stronger one by itself
-    - At the tool's own setting, a session routed to that tool is given no model and no effort, neither from its task `run:` nor from its difficulty. An explicit pin on the command still wins.
+    - The tool's own setting is the default. ← the owner sets the model once in the tool, and a session that nobody chose a model for runs on it
+    - At the tool's own setting, a session takes the model and the effort of a preference or of its task `run:` when it runs on the tool that these name. Every other session is given no model and no effort there, also none from its difficulty. An explicit pin on the command still wins. ← without the model the strengths of single models would not be used
+    - An owner who wants one model of a tool for all delegated sessions chooses that model.
     - At the tool's own setting, a difficulty that a coordinator names is refused before any session of the command starts, with the setting that would apply it. It is never dropped with a notice alone. ← a named difficulty that changes nothing misleads the coordinator and the owner, and a comparison must be run again
     - At the tool's own setting, a session that follows one with nothing to show runs on another tool, or once more on the same tool at the same setting.
     - By difficulty, a session takes the model and the effort of its task `run:`, and without one those of its difficulty. A reviewer takes the class and the effort of its start instead.
@@ -150,7 +160,7 @@ gusta-first: [1, 3, 5]
   - The owner sets per role the effort of the sessions GUSTA starts, in the `agents-efforts` setting. The roles are worker (a loop unit or a work worker), reviewer, scout, variant (a comparison's scaffold and its variants) and coordinator. It is changed with `vibe settings` or by asking in the conversation →=ARCH-14. ← wherever GUSTA starts a model session the owner can set its effort, by an option of the command or by this setting
     - No role is set by default. A session of a role that is not set runs as without the setting.
     - An effort named on the command always wins over the setting.
-    - A set role's effort replaces that of the task `run:` and of the difficulty. It changes neither the tool nor the model of the session. ← a `run:` is the plan's recommendation, and the setting is the owner's choice
+    - A set role's effort replaces that of a preference, of the task `run:` and of the difficulty. It changes neither the tool nor the model of the session. ← a `run:` is the plan's recommendation, and the setting is the owner's choice
     - An effort that the session's model does not take runs as the highest effort below it that the model takes, else as the model's lowest. A tool whose models cannot be read gets the effort as set, and a tool that takes no effort runs without one. The setting never stops a run. ← a setting holds for many runs, unlike a pin on one command
     - At the tool's own setting the session is given the effort and no model. GUSTA does not know the model there, so the effort is given as set. It is left out with a warning only when no model the tool lists takes it.
     - A comparison takes the variant effort when its first session fixes the combination. A later change of the setting does not change that comparison, and its bench runs on the combination.
@@ -179,9 +189,15 @@ gusta-first: [1, 3, 5]
   - Usage is known for every tool and account whose tool reports a figure GUSTA can read without reading a credential: in the events of a session, or through a command of the tool that calls no model. Every session GUSTA runs on an account records what it reports for that account.
     - Codex reports its usage windows through the `account/rateLimits/read` request of its app-server, which calls no model.
     - A read through a command of the tool runs under that account's own profile, has a time limit and leaves no process behind when it ends, in time or not.
-    - Of the answer GUSTA keeps the used share and the reset time of the whole-tool windows only. Whatever else it carries, an account identifier or a plan included, is never stored, logged or shown.
+    - Antigravity (agy) reports its windows through its `usage` command, which calls no model. Its windows hold for groups of models: its own models and those of other makers.
+    - Of the answer GUSTA keeps the used share and the reset time of the whole-tool windows and of the windows of a group of models. Whatever else it carries, an account identifier or a plan included, is never stored, logged or shown.
     - Of several whole-tool windows the fullest one is the account's figure, with the reset time of that window. A tool that reports one window, a weekly one alone included, gives that one.
+    - The window of a group counts for sessions on the models of that group only. It never changes the figure, the pace or the limit of the others. ← a full group leaves the models of the other groups usable
+    - For a tool without a whole-tool window, the windows of its own models take the place of the whole-tool windows, also for a session at the tool's own setting.
+    - A group that GUSTA cannot match with listed models is not counted.
+    - An account whose counted window is full counts as at its limit until that window resets. ← a session started on it would only fail and be started again
     - A read that fails, has no answer in time, meets a tool without the command or an account that is not signed in changes nothing: the account keeps the figure or the reason it had, and routing goes on as before. ← a look must never stop or redirect work
+  - A coordinator's briefing →=ARCH-45 reads again each account whose figure is older than ten minutes and whose tool has a command that calls no model. ← a window of five hours fills between two daily reads
   - GUSTA reads the usage and reset times of every signed-in account once a day, and of all of them at once when the owner asks for a refresh. ← the pace needs a current figure, also for an account that ran no session
     - The read uses the tool's command that calls no model. Where a tool has none, it runs one session on the account with the tool's cheapest model and the shortest prompt. ← the owner accepts this quota for a known reset time
     - No other session runs only to read usage. An account at a limit, and an account the `agents` text excludes, is never read by a session.
@@ -623,9 +639,34 @@ gusta-first: [1, 3, 5]
   - The rename waits while a task that another session is doing, or has finished and not landed, cites the domain. No doing task is rewritten. ← a doing task is its implementer's alone, and a session that still works would cite a document that is gone
   - This repository's rename of a domain adds no entry to `src/migrate.mjs`. ← a target project has no such domain
   - HYPER is renamed WEB: a decision `WEB-n` is the decision `HYPER-n`.
-
+- ARCH-45 [o] Every coordinator assigns work from one briefing: the usage, the reset times and the strengths of the models that can run.
+  - The briefing holds:
+    - the text of the `agents` policy →=ARCH-15. A wish of the owner in it stands over the strengths.
+    - each allowed tool and account with its usage and reset time →=ARCH-16, and for one that cannot run now the reason and the time it is back.
+    - each model the tools list with what it does well, what it does badly and the work that fits it. A model without an entry is listed as such and can still be preferred.
+  - One command of the core CLI gives the briefing and calls no model. Its content is the same for the terminal coordinator, Chat in the terminal and in the editor, the lobby, a room and a session that called a skill. No platform keeps or words strengths of its own. ← the same work must be assigned the same way wherever GUSTA runs
+  - A coordinator reads the briefing before it starts delegated work in a conversation, and again after a session it started met a limit. Planning reads it before it writes a task's `run:`.
+  - The strengths are advice for the coordinator and for planning. They change no model class, no capability score and no route that the CLI chooses without a preference. ← a ranking measures other work than this project's
+  - The strengths are one table per machine.
+    - It covers the models of Claude Code, Codex and Antigravity (agy) that the tools list, by family and version.
+    - An entry names the source and the date of each figure it rests on, and the effort where the source gives it.
+    - The package ships a first table. Of the shipped and the renewed table the one with the later date counts, model by model.
+    - On a server with the two users →=ARCH-18 both read the same table. It holds no secret and nothing of a project.
+  - The table is renewed once a week by itself, and the result counts at once. ← the strengths are advice, so a wrong entry stops no work
+    - A machine-wide setting turns the renewal off. It is on by default. The owner can also ask for a renewal at any time.
+    - On the server of the hyper orchestrator the server starts it. On a machine without it the first briefing after a week starts it and does not wait for it.
+    - The CLI collects the rankings by plain requests that need no key and carry nothing of the owner, the machine or a project.
+    - Only a source whose terms allow automated reading and this use is collected, and the table credits it. The first source is the leaderboard dataset that Arena publishes under CC BY 4.0.
+    - When the collected figures of the listed models are those of the last renewal, no session runs.
+    - Else one session writes the entries. It runs on the machine's default agent: the `orchestrator` tool, and without one the first tool of the policy. When that one cannot run, the next allowed tool takes its place.
+    - The session gets the collected figures and the table before it. It runs read-only in an empty folder outside every project, and without tools where its tool allows that.
+    - The CLI takes the answer only in the fixed form, for listed models, with figures that stand in the collected data. ← text from outside must not become an instruction
+    - A failed collection, session or check keeps the table before it and is tried again the next day. No work waits for a renewal.
+    - The CLI shows the date of the table and what the last renewal changed, and can bring back the table before it.
+  - No screen is added for the briefing or the table.
 
 ## chg
+- r71 261228 ARCH-15✎ ARCH-16✎ ARCH-45+ A coordinator that chose a tool or a model only by a pin → a preference that the CLI passes over when it cannot run. No model at the tool's own setting → the one of a preference or of the task `run:`. Whole-tool windows only → also the windows of a group of models, for its models, so agy has a figure, and a full window counts as a limit. No word on what a model is good at → one briefing for every coordinator and a table of strengths renewed weekly.
 - r70 261228 ARCH-44✎ Review documents named neither as live nor as history → one in st converted keeps the old ID, and one that is open or ready is rewritten.
 - r69 261228 ARCH-42✎ ARCH-43✎ A new-named settings line removed by a write of its own setting → moved to the old key or removed by every write of the global file. One test that keeps old names out → the tests, and a kept file keeps the names it exported. No host by absent accounts without a problem → refused too where the inspection could not establish it.
 - r68 261228 ARCH-33✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ A renamed settings key written under both names → the file holds the old key alone, the new name is input and output, and a hand-written new line is read with a warning only when alone. Exceptions → also the DNS mark, the guide stub, the alias clause and the test of old names. Pairing and the lobby with the always-on host → with the screen. A served branch checked at its start → at start, list and stop before any Git, and removed by its own mark with no branch deleted. The planning end → a comparison that is active or unclear is left whole. A domain rename → waits for doing tasks, and `work/` is history.
