@@ -54,7 +54,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T670 | This repository's live documents cite `WEB-n`: `spec/ssot/HYPER.md` becomes `WEB.md` | ARCH | T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 | doing@261228.brandd |
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 
 ## work
@@ -71,7 +70,6 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
-- gusta-implement-task T670
 - gusta-implement-task T693
 - inspect work board for remaining tasks
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
