@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { git } from './helpers/vibe-fixture.mjs'
-import { COMMAND, DECLARED, project, run } from './helpers/task-check-loop.mjs'
+import { COMMAND, DECLARED, older, project, run } from './helpers/task-check-loop.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { recoveryText } from '../src/agent-adapter.mjs'
 import { mergeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
@@ -63,14 +63,23 @@ test('a restart keeps the spent repair turn, the commit before the first unit an
   assert.deepEqual([second.integration.held, await shows('delivery-next', 'T001.txt')], [{ reason: 'task-check', task: 'T001' }, null])
 })
 
-for (const [name, answer, line] of [
-  ['an older failure', { older: [{ command: COMMAND, test: 'adds two numbers' }] }, /task check T001 \(unit 1\): failed before the task too, at \w{12}: .*adds two numbers/],
-  ['a comparison that did not run', { notCompared: [{ command: COMMAND, reason: 'no\nworkspace' }] }, /task check T001 \(unit 1\): failed check not compared .*no workspace/],
-]) test(`${name} merges the task and is one line of the report`, async (t) => {
-  const { jobs, loop, shows, report } = await project(t, 1, { T001: [{ last: [run(false)] }] }, () => ({ added: [], older: [], notCompared: [], ...answer }))
+test('a comparison that did not run merges the task and is one line of the report', async (t) => {
+  const { jobs, loop, shows, report } = await project(t, 1, { T001: [{ last: [run(false)] }] }, () => ({ added: [], older: [], notCompared: [{ command: COMMAND, reason: 'no\nworkspace' }] }))
   const result = await loop()
   assert.deepEqual([result.error, jobs.length, await shows('delivery-next', 'T001.txt')], [null, 1, 'T001 1'])
-  assert.equal((await report(result)).split('\n').filter((entry) => line.test(entry)).length, 1)
+  assert.equal((await report(result)).split('\n').filter((line) => /task check T001 \(unit 1\): failed check not compared .*no workspace/.test(line)).length, 1)
+})
+
+test('an older failure merges the task and leaves one repair task that names it, outside the scope of the loop', async (t) => {
+  const { jobs, loop, shows, report } = await project(t, 2, { T001: [{ last: [run(false)] }] }, older)
+  const result = await loop({ tasks: 'T001' })
+  assert.deepEqual([result.error, jobs.map(({ id }) => id), result.scope, result.priorityTask, result.continuation.pendingRepairTasks, await shows('delivery-next', 'T001.txt')], [null, ['T001'], ['T001'], null, [], 'T001 1'])
+  const task = await shows('delivery-next', 'spec/tasks/T003.older-failure.md'), part = (name) => task.split(`## ${name}\n`)[1].split('\n## ')[0]
+  assert.ok(part('goal').includes(COMMAND) && part('goal').includes('adds two numbers'), task)
+  assert.ok(part('impl notes').includes(jobs[0].head) && part('impl notes').includes(`- failing: ${COMMAND} :: adds two numbers\n`), task)
+  assert.match(task, /^> st:todo .*run:-$/m)
+  assert.match(await shows('delivery-next', 'spec/STATE.md'), /^\| T003 \| .* \| todo \|$/m)
+  assert.equal((await report(result)).split('\n').filter((line) => /task check T001 \(unit 1\): failed before the task too, at \w{12}: .*adds two numbers.*; repair task T003 created$/.test(line)).length, 1)
 })
 
 test('a change outside spec/ with only the declared command is merged and reported', async (t) => {
