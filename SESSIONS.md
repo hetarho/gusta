@@ -8,6 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | strength | hq-dev1-pve2-vm2 | autopilot | 2026-12-28T05:58Z | 2026-12-28T07:32Z | T699 | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | eaca9eb304bdc799e7a2a321 |
+| brandweb | srv2304254 | autopilot | 2026-12-28T07:04Z | 2026-12-28T07:04Z | T662 | gusta-session-start-brandweb-8fe4f1ff | 659a40a84155 | ac55cb7c221b2cc542ea6f05 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -737,7 +738,6 @@ gusta-kind: sessions
 - 261228 decided ARCH-42 T662: ARCH-42 새 이름 설정 줄 경고와 위임된 doctor: 경고는 doctor를 실행하는 사본이 낸다고 적었다. 소유자의 doctor는 서버의 첫 사본으로 넘어가므로(src/hyper-cli.mjs:72, src/hyper-users.mjs:360) 그 사본이 이 버전이면 보이고 옛 버전이면 보이지 않는다 (대안: 넘기기 전에 호출한 쪽 CLI가 먼저 경고한다). 이유: 전역 설정 파일은 서비스 사용자의 0600 파일이라(src/settings.mjs:524-528) 호출한 계정이 읽지 못하고, 옛 사본의 코드에는 경고가 없다.
 - 261228 decided T674: T674 vibe prune --comparisons: 확인 결과 손상된 선택이 선택 없음으로 읽힌다. read가 selection.json 파싱 실패를 삼키고(src/choices.mjs:32-36) 기록이 정한 비교로 읽혀(:46-50) settleByRecord가 기록의 선택을 저장한다(:224-225). 플래그 경로는 무엇이든 정하기 전에 비교 전체를 판정하고, 읽지 못한 선택을 없는 선택과 구분해 그 비교를 통째로 남긴다 (대안: 플래그 없는 전체 제거도 함께 고친다). 이유: 이번은 좁은 수정이고 T674는 플래그 없는 동작을 부모 커밋 그대로 둔다. 전체 제거의 같은 읽기는 그대로 남아 있다.
 - 261228 decided T670 T665: T670·T665 선행 조건: 확인 결과 끝난 세션의 미반영 태스크는 살아 있는 세션 목록에 없다(others는 active 행뿐, src/vibe-coord.mjs:359-365). 두 태스크가 vibe status --json의 unlanded 각 행(src/vibe.mjs:751)의 commit을 그 행의 branch에서 가져와 검사하고, 읽지 못하면 blocked로 돌아가게 했다 (대안: 조정 문서 SESSIONS.md를 직접 읽는다). 이유: unlanded는 status가 이미 주는 필드이고 SESSIONS.md는 CLI만 다룬다.
-- 261228 parked ARCH-18: 호스트 미리보기 gusta web preview list·stop에 serve와 같은 계정 검사를 주는 부분은 주차했다. 확인: 관리되는 서비스 계정이 없으면 previewRoute가 모든 호출자를 통과시키고(src/hyper-cli.mjs:82의 !service) 이어서 프로젝트 폴더에서 Git이 돈다(src/hyper-preview-cli.mjs:184). root, 그리고 계정이 하나만 있거나 남의 계정·손상된 기록인 반쯤 만든 호스트도 통과한다. 같은 검사를 주면 오늘 허용되는 이 호출자들이 거절되어 허용 범위가 좁아진다(보안 정책). T676·T687은 부모 커밋의 답을 그대로 두고 테스트로 고정한다. 정할 것: list·stop을 호스트 없음 조건(root 아님, 두 계정 없음, 문제 없음)으로 좁힐지. 같은 이유로 developmentRun·serveRefusal·첫 실행이 조회 실패 세 경우(getent 실패, 기준 경로 stat 실패, 계정 없는 기록 폴더)에 거절할지도 열려 있다.
 - 261228 decided T696: CI에서 실패한 테스트를 어디서 고칠까: 테스트의 대역이 프로젝트 사용자의 HOME을 직접 정하게 한다(T696, 제품 코드 변경 없음). 대안: src/의 invoke가 HOME을 넘기게 바꾸기. 이유: 원인은 세션의 전달 변수가 아니라 테스트를 돌리는 계정의 홈 폴더였고, 실제 서버는 sudo -H가 홈을 정하므로 제품은 맞게 동작한다.
 - 261228 decided T696: 반영 커밋의 CI 통과 기준을 이 단위에서 어떻게 닫을까 → 호스트의 반영 뒤 확인(post-land, not-run)으로 넘긴다고 고쳐 쓰고 태스크를 닫는다 (alt: CI가 돌 때까지 열어 둔다). 이유: CI는 반영 뒤에만 돌아 이 세션에서 관찰할 수 없다. 통과로 적지 않았다
 - 261228 decided T665 T670: 조정 기록·원격을 못 읽었다고 볼 조건 → `vibe status --json --tag <세션 태그>`의 `coordination.error`, `coordination.sync.reason`이 `error` 또는 `backoff`, `git.fetchError` 중 하나면 blocked. `disabled`·`no-remote`·`remote-branch-missing`은 이 clone의 기록이 전부라 막지 않음 (alt: `error`만 막기 | 동기화하지 못한 모든 이유에서 막기)
@@ -764,6 +764,8 @@ gusta-kind: sessions
 - 261228 suggest review/token-cost-261224: 0.29.0 재실측(261228): 이 기기에서 도구 자체 설정(기본값)으로 맡기면 난이도 경로보다 첫 단위 2.2배, 마감까지 4.8배, 리뷰어 입력 9.4배였고 3회 중 1회는 반영되지 않았다. 추천: 이 프로젝트의 agents-models를 claude:difficulty,codex:difficulty로 둔다. 대안: 그대로 두고 ARCH r71 구현을 기다린다(워커는 태스크 run:을 따르게 되지만 Codex 리뷰어는 자체 설정으로 남는다).
 - 261228 suggest review/token-cost-261224: F4(기획자 run:을 한 단계 낮춤) 재실측: 한 태스크에서 sonnet@medium 3회 중 1회가 probe에 실패하는 결과를 반영했고 high 리뷰어가 승인했다. 다른 태스크는 같은 결과에 32% 저렴했다. 추천: F4는 채택하지 않고 보류로 두며, 태스크 문서가 데이터 형태와 규칙을 고정한 경우로 좁혀 다시 잰다.
 - 261228 suggest review/token-cost-261224: 여러 세션이 같은 내용을 다시 읽는 비용(261228 실측): 단위 비용의 59%가 캐시 쓰기다. 단위 계약과 태스크 스킬을 메시지 앞 고정 블록으로 옮기면 다음 단위가 4.9k 토큰을 캐시에서 읽는다(단위당 약 3%, F7). 리뷰어 명령 출력의 28~86%는 워커가 이미 읽은 파일이다. 추천: CLI가 만드는 리뷰 묶음과 이어 가는 수정 세션을 다음 실측 대상으로 삼고, F7은 그 결과와 함께 고른다.
+- 261228 decided ARCH-18 T676 T687: 호스트 미리보기 gusta web preview list·stop에 serve와 같은 계정 검사를 줄지 → 주지 않는다(owner 261228). 관리되는 서비스 계정이 없는 기기에서 오늘처럼 모든 호출자를 통과시킨다. 이유: 정상 호스트의 사용성은 같고, 설치·복구 중에 떠 있는 미리보기를 끌 수 있어야 한다. T676·T687이 오늘의 답을 테스트로 고정한다 (alt: 호스트 없음 조건으로 좁힘 — 반쯤 만든 호스트와 root가 거절됨)
+- 261228 parked ARCH-18: developmentRun·serveRefusal·첫 실행이 계정 조회 실패 세 경우(getent 실패, 기준 경로 stat 실패, 계정 없는 기록 폴더)에 거절할지는 아직 열려 있다. 거절하면 오늘 허용되는 호출이 좁아진다(보안 정책). owner는 261228에 list·stop은 좁히지 않기로 했다. 추천: 같은 이유로 그대로 둔다. 이 계획의 태스크는 이 답을 기다리지 않는다
 
 ## unlanded
 | id | tag | branch | commit | at |
@@ -779,8 +781,13 @@ gusta-kind: sessions
 | T709 | work | gusta-session-start-strength-07913df8 | 56356b1ebd32 | 2026-12-28T06:40Z |
 | T710 | work | gusta-session-start-strength-07913df8 | d486471fe50a | 2026-12-28T06:57Z |
 | T689 | work | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | 2026-12-28T07:01Z |
+| T671 | brandb | gusta-session-start-brandb-ba40d7b2 | 3d5f031a0e26 | 2026-12-28T07:10Z |
+| T672 | brandb | gusta-session-start-brandb-ba40d7b2 | c01089b271ed | 2026-12-28T07:17Z |
 
 ## log
+- 261228 T672 done
+- 261228 T671 done
+- 261228 owner: preview list·stop keep today's answers, no account check added
 - 261228 T689 integrated
 - 261228 T710 integrated
 - 261228 gusta-improve review/token-cost-261224: re-measured on 0.29.0 (27 loops), record and F7 on the plan branch at 958bb7f4, three suggest lines in the inbox
@@ -798,6 +805,3 @@ gusta-kind: sessions
 - 261228 gusta-update-ssot ARCH start
 - 261228 sketch agent-strengths start
 - 261228 T696 done
-- 261228 gusta-create-task T696 (CI failure of the invoke test)
-- 261228 brandweb planning unit: its own parked line 82c3a12b re-added under ARCH-18, because a parked line that names T676 T687 would hold both tasks out of the loop (src/vibe-loop.mjs:1270) and only the policy question is parked
-- 261228 gusta-update-ssot ARCH r69 (ARCH-42✎ ARCH-43✎) HYPER r78 (HYPER-57✎ HYPER-59✎): third review round corrections; gusta-create-task T655 T657 T662 T665 T666 T668 T670 T674 T676 T685 T687 T695 revised, 13 more base only, tasked=rev
