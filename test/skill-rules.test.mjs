@@ -283,7 +283,8 @@ test('태스크 크기·실행 추천: gusta-create-task가 크기 예산과 가
   const create = await read('gusta-create-task/SKILL.md')
   assert.doesNotMatch(create, /분해 중인 모델 자신/)
   for (const pattern of [/관심사 하나·모듈 경계 하나/, /테스트를 뺀 touches 5개 이하/, /단위 상한\(기본 60분\)/, /`vibe brief T### --summary --limit 1`의 `size\.budget\.over`/, /도메인·모듈별로 쪼갠다/, /`minContext`/,
-    /`gusta agents --json`의 options는 싼 순서다 — `allowed` 중 이 태스크를 완주하기에 충분한 첫 조합/, /먼저 쪼갤 수 있는지/, /score 9 이상이면 impl notes에 이유 한 줄/]) assert.match(create, pattern)
+    /쓰기 전에 `gusta agents brief`를 읽고 이 일의 종류에 맞는 모델을 추린다/,
+    /`gusta agents --json`의 options는 싼 순서다 — 추린 모델의 `allowed` 조합 중 이 태스크를 완주하기에 충분한 첫 조합/, /먼저 쪼갤 수 있는지/, /score 9 이상이면 impl notes에 이유 한 줄/]) assert.match(create, pattern)
   const config = await read('gusta-config/SKILL.md')
   for (const pattern of [/`gusta agents policy --set "<글>"`/, /--tools <목록> --switch <n\|->/, /`--global`을 붙인다/, /이전 글·새 글과 해석을 보고한다/]) assert.match(config, pattern)
   const init = await read('gusta-init/SKILL.md')
@@ -296,6 +297,23 @@ test('태스크 크기·실행 추천: gusta-create-task가 크기 예산과 가
   assert.deepEqual(fields(template), fields(skeleton))
   assert.ok(fields(skeleton).includes('run'))
   assert.match(format, /\n- Task run \(optional\): planned `<tool>\/<model>@<effort>` from `gusta agents`[^\n]*lint checks shape only\./)
+})
+
+// ARCH-45: every coordinator assigns by the briefing of the CLI, so a skill keeps no strengths of its own.
+test('맡기는 스킬은 첫 맡김 전과 한도 뒤에 브리핑을 읽어 --prefer로 고르고, 모델의 강점을 스스로 적지 않는다', async () => {
+  const read = (file) => readFile(new URL(file, skillsRoot), 'utf8')
+  for (const file of ['gusta-start/references/session.md', 'gusta-start/references/coordinator.md', 'gusta-manage-work/SKILL.md', 'gusta-sketch/references/prototype.md']) {
+    const text = await read(file)
+    for (const pattern of [/첫 맡김 전과 맡긴 세션이 한도에 걸린 뒤에 `gusta agents brief`를 읽는다/, /`--prefer <tool>\[\/<model>\]\[@<effort>\]\[,…\]`로 넘기고, 다른 조합이 돌았으면 이유와 함께 보고한다/,
+      /^- `--provider`·(?:`--providers`·)?`--model`·`--effort`는 사용자가 말한 것에만 쓴다\.$/m]) assert.match(text, pattern, file)
+  }
+  assert.match(await read('gusta-hyper/SKILL.md'), /사용량·한도나 모델의 장단점을 물으면 `gusta agents brief`의 출력으로 답한다/)
+  // A text that names no model cannot give one a kind of work. FORMAT, an asset, shows the form of `run:` with one.
+  for (const entry of await readdir(skillsRoot, { withFileTypes: true, recursive: true })) {
+    const file = `${entry.parentPath ?? entry.path}/${entry.name}`
+    if (!entry.isFile() || !/\/(?:SKILL\.md|references\/[^/]+\.md)$/.test(file)) continue
+    assert.doesNotMatch(await readFile(file, 'utf8'), /\b(?:haiku|sonnet|opus|fable|gpt-\d|gemini-\d)/i, file)
+  }
 })
 
 test('검증 단계 계약: 태스크 영향 검사·공동 후보 전체 검수·CI 브라우저 검증을 구분한다', async () => {
