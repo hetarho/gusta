@@ -66,7 +66,7 @@ export async function checkChatFolder(requested, cwd) {
 
 // `instructions`: the coordinator's whole role as text. It replaces the GUSTA entry skill and the project rules, and
 // the conversation runs in `targetRoot` itself: a plain folder, whatever repository surrounds it.
-// `launcher` starts the coordinator as the project user of a hyper server (src/hyper-launch.mjs).
+// `launcher` starts the coordinator as the project user of a hyper server (src/host-launch.mjs).
 // `accepts`: what the client can show beyond text. `choices`: buttons for the options of a question (ARCH-23).
 // `several`: ticking and one Send for a question that takes several options. It counts only beside `choices`.
 // `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
@@ -81,7 +81,7 @@ export async function checkChatFolder(requested, cwd) {
 // history, stored run and settings are used (HYPER-41).
 // `keepId`: see openConversation in src/conversations.mjs.
 // `onSession({ tool, id })`: see src/embedded-chat.mjs. A `whole` Chat alone tells it, and it alone gives the `resume` of a carried
-// entry that goes on after a restart to its tool (HYPER-9, `goingOn` in src/hyper-turns.mjs).
+// entry that goes on after a restart to its tool (HYPER-9, `goingOn` in src/web-turns.mjs).
 // `learned()`: the candidate that waits for the owner's answer in this conversation, { id, line, days, at }, if any
 // (HYPER-56). The `answer` frame of the turn that counted it has it as `learned`, without `at`.
 // `whole`: nothing is cut (HYPER-25). The `answer` frame has the whole text. The `history` frame has the newest turns

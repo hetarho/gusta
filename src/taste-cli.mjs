@@ -7,7 +7,7 @@ import { taste } from './taste.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { agentGuard } from './secret-guard.mjs'
-import { conversationOfEnv, PROJECT_ENV } from './hyper-contract.mjs'
+import { conversationOfEnv, PROJECT_ENV } from './web-contract.mjs'
 
 const help = `gusta taste [show [--defaults|--global]|init [--init-git]|guide] [--target <path>] [--json]
 gusta taste record tech|product|design --choice <summary> [--why <reason>]

@@ -11,7 +11,7 @@ import { gitInput } from '../src/workspace.mjs'
 import { taste } from '../src/taste.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
 import { abStart, abStop } from '../src/vibe-ab.mjs'
-import { readProposals } from '../src/hyper-progress.mjs'
+import { readProposals } from '../src/web-progress.mjs'
 import { vibeIntegration } from '../src/integration-run.mjs'
 import { finishChoices } from '../src/choice-finish.mjs'
 

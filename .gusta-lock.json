@@ -132,7 +132,7 @@
       "sha256": "7d30c2a19fb9a8a935805896ad2dab7df2a5ccae9de713ef852fa07fd2675f35"
     },
     ".agents/gusta/gusta-hyper/references/screens.md": {
-      "sha256": "89f0a54f9a1ac0d7740a85c716ce33886c1679415ba828b5932166af6e3ac64a"
+      "sha256": "93e3cdd1acd6c6a51e778c5172adb82f136e6afbc7b9caf2ea6d31594bbc0cd7"
     },
     ".agents/gusta/gusta-hyper/SKILL.md": {
       "sha256": "92c3d69e07ade213f9d88a53358587e4c0c5744690d9c3a3bd09a249ed4ae94e"
@@ -432,7 +432,7 @@
       "sha256": "7d30c2a19fb9a8a935805896ad2dab7df2a5ccae9de713ef852fa07fd2675f35"
     },
     ".claude/skills/gusta-hyper/references/screens.md": {
-      "sha256": "89f0a54f9a1ac0d7740a85c716ce33886c1679415ba828b5932166af6e3ac64a"
+      "sha256": "93e3cdd1acd6c6a51e778c5172adb82f136e6afbc7b9caf2ea6d31594bbc0cd7"
     },
     ".claude/skills/gusta-hyper/SKILL.md": {
       "sha256": "616ad1377ca6495035ec1e63e47364070a0b8f38bafe521f6e04aac5032f4fae"

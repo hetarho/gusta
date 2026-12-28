@@ -78,7 +78,7 @@ it('has no menu button in the lobby', async () => {
   expect(newButton()).not.toBeNull();
 });
 
-// The server's allow-list names a new conversation of every room in scope (test/hyper-external-allow.test.mjs).
+// The server's allow-list names a new conversation of every room in scope (test/publish-external-allow.test.mjs).
 it('lists only what an external session may do and keeps its button for a new conversation', async () => {
   await open(EXTERNAL);
   expect(newButton()).not.toBeNull();

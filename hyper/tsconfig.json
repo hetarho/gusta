@@ -24,10 +24,10 @@
     "resolveJsonModule": true,
     "paths": {
       "@contract": [
-        "../src/hyper-contract.json"
+        "../src/web-contract.json"
       ],
       "@catalog": [
-        "../src/hyper-catalog.json"
+        "../src/web-catalog.json"
       ]
     }
   },

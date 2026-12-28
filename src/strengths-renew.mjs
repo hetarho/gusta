@@ -104,9 +104,9 @@ async function machineSettings() {
 async function limitsDirectoryOf(cwd, env) {
   const clone = await limitsRuntime(cwd)
   if (clone) return clone
-  const { serverFile } = await import('./hyper-contract.mjs')
+  const { serverFile } = await import('./web-contract.mjs')
   const served = await access(serverFile(env)).then(() => true, () => false)
-  return served ? (await import('./hyper-lobby.mjs')).lobbyDirectory(env) : null
+  return served ? (await import('./web-lobby.mjs')).lobbyDirectory(env) : null
 }
 
 // The files by which a folder is a project for GUSTA or for a tool, which also reads those of the folders above.

@@ -18,14 +18,14 @@ const FORMER = new RegExp(String.raw`(?<![\w:-]|\w/|path\.join\(.*'(?=${WORD}'))
 // what that reader reads, and no line there matches `never`. A source file is the owner's unless it is on the session's list.
 const SESSION = [
   'src/tui-coordinator.mjs',
-  'src/hyper-handover.mjs',
-  'src/hyper-live-cli.mjs',
-  'src/hyper-live-requests.mjs',
-  'src/hyper-memory.mjs',
-  'src/hyper-preview-cli.mjs',
-  'src/hyper-request-cli.mjs',
-  'src/hyper-rights-cli.mjs',
-  'src/hyper-rights.mjs',
+  'src/web-handover.mjs',
+  'src/publish-live-cli.mjs',
+  'src/publish-live-requests.mjs',
+  'src/web-memory.mjs',
+  'src/publish-preview-cli.mjs',
+  'src/host-request-cli.mjs',
+  'src/host-rights-cli.mjs',
+  'src/host-rights.mjs',
 ]
 const SOURCE = ['bin/gusta.mjs', ...readdirSync(path.join(ROOT, 'src'), { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile()).map(entry => path.relative(ROOT, path.join(entry.parentPath, entry.name)))]
@@ -37,12 +37,12 @@ const READERS = {
 // Every text that keeps the word, in its one file and with its reason. The rest of its line counts.
 const KEPT = [
   { why: 'the units and sessions of an installed host call the alias', file: 'bin/gusta.mjs', texts: ["['web', 'vps', 'hyper']"] },
-  { why: "the hand-over runs the server's first copy, and an older version knows the alias alone", file: 'src/hyper-users.mjs', texts: ["'hyper', ...handed"] },
-  { why: 'the check command of the preparation prompt runs that copy too', file: 'src/hyper-prepare.mjs', texts: ['hyper doctor --json'] },
-  { why: 'the text of a unit file stays until a later release', file: 'src/hyper-service.mjs',
+  { why: "the hand-over runs the server's first copy, and an older version knows the alias alone", file: 'src/host-users.mjs', texts: ["'hyper', ...handed"] },
+  { why: 'the check command of the preparation prompt runs that copy too', file: 'src/host-prepare.mjs', texts: ['hyper doctor --json'] },
+  { why: 'the text of a unit file stays until a later release', file: 'src/host-service.mjs',
     texts: ["'GUSTA hyper dev control plane'", "'GUSTA hyper promotion recovery'", "'GUSTA hyper orchestrator'", "' hyper serve --instance dev'", "' hyper owner _watch'", "' hyper serve'"] },
-  { why: 'the text of a unit file stays until a later release', file: 'src/hyper-users.mjs', texts: ['Description=Shared agent sign-ins of the GUSTA hyper server'] },
-  { why: 'by this mark each version knows its own DNS records', file: 'src/hyper-dns.mjs', texts: ["const MARK = 'gusta hyper preview'"] },
+  { why: 'the text of a unit file stays until a later release', file: 'src/host-users.mjs', texts: ['Description=Shared agent sign-ins of the GUSTA hyper server'] },
+  { why: 'by this mark each version knows its own DNS records', file: 'src/publish-dns.mjs', texts: ["const MARK = 'gusta hyper preview'"] },
   { why: 'the lobby may run each of the three words', file: 'src/tui-coordinator.mjs', texts: ['Bash(gusta vps:*)', 'Bash(gusta hyper:*)', 'Bash(${node} hyper:*)'] },
   { why: 'a conversation can go on under an older version, and this clause sends its session to the alias', file: 'src/tui-coordinator.mjs', texts: ['run the same arguments once under `gusta hyper`.'] },
 ]

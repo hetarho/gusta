@@ -540,7 +540,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-agent-'))
   const files = { schema: path.join(temporary, 'schema.json'), result: path.join(temporary, 'result.json') }
   try {
-    await writeFile(path.join(temporary, 'owner.pid'), String(process.pid)) // hyper-sweep.mjs removes the folder of a dead owner
+    await writeFile(path.join(temporary, 'owner.pid'), String(process.pid)) // host-sweep.mjs removes the folder of a dead owner
     await writeFile(files.schema, JSON.stringify(RESULT_SCHEMAS[job.role]))
     // The session ID is known before the run ends (Claude: chosen here; Codex and agy: their first event)
     // and written to sessionFile at once, so even a run killed at its timeout can be resumed.

@@ -224,7 +224,7 @@ test('the core knows no account and imports no module of the screen, the host or
   const text = await readFile(path.join(pkg, 'src/branch-serve.mjs'), 'utf8')
   const imported = [...text.matchAll(/(?:from |import\()'\.\/([^']+)'/g)].map(([, file]) => file)
   assert.ok(imported.includes('workspace.mjs') && imported.includes('vibe-ab.mjs'))
-  for (const file of imported) assert.doesNotMatch(file, /hyper|accounts/)
+  for (const file of imported) assert.doesNotMatch(file, /^(?:hyper|web|host|publish)-|accounts/)
   assert.doesNotMatch(text, /gusta-work|getuid|userInfo/)
 })
 

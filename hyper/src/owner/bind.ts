@@ -1,5 +1,5 @@
 // Checks a screen definition against the catalog and resolves its values into the tree of parts to draw.
-// The server leaves out a definition that fails (src/hyper-screens.mjs). This is the client's own guard.
+// The server leaves out a definition that fails (src/web-screens.mjs). This is the client's own guard.
 import catalog from '@catalog';
 
 export type PartName = keyof typeof catalog.parts;

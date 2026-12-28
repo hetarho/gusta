@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The fixture holds what the real server answered in test/hyper-e2e.test.mjs, which writes it.
+// The fixture holds what the real server answered in test/web-e2e.test.mjs, which writes it.
 import { expect, it } from 'vitest';
 import { createStore } from '../app/store';
 import server from './__fixtures__/server.json';

@@ -9,7 +9,7 @@ import { promisify } from 'node:util'
 const workflows = new URL('../.github/workflows/', import.meta.url)
 const read = async (url) => (await readFile(url, 'utf8')).replaceAll('\r\n', '\n')
 const text = await read(new URL('preview-proxy.yml', workflows))
-const pin = JSON.parse(await read(new URL('../src/hyper-proxy-artifact.json', import.meta.url)))
+const pin = JSON.parse(await read(new URL('../src/publish-proxy-artifact.json', import.meta.url)))
 
 const triggers = (yaml) => yaml.match(/^on:[ \t]*\n((?:(?:[ \t].*)?\n)*)/m)?.[1].trimEnd()
 const job = (name) => text.match(new RegExp(`^  ${name}:\\n((?:(?: {4}.*)?\\n)*)`, 'm'))[1]
@@ -22,7 +22,7 @@ const script = (step) => {
 
 test('it starts on a release-branch push of the pin file and on a manual run only', () => {
   assert.equal(triggers(text), [
-    '  push:', '    branches:', '      - main', '    paths:', '      - src/hyper-proxy-artifact.json', '  workflow_dispatch:',
+    '  push:', '    branches:', '      - main', '    paths:', '      - src/publish-proxy-artifact.json', '  workflow_dispatch:',
   ].join('\n'))
 })
 

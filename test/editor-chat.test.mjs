@@ -18,7 +18,7 @@ import { limitsRuntime, readLimits, recordUsage } from '../src/provider-limits.m
 import { startWork, workStatus } from '../src/work-groups.mjs'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
-import { filterEvent } from '../src/hyper-external-allow.mjs'
+import { filterEvent } from '../src/publish-external-allow.mjs'
 import { conversation as terminalChat } from '../src/tui-chat.mjs'
 import { assignment } from '../src/tui-coordinator.mjs'
 import { CONVERSATION_LIMITS, openConversation } from '../src/conversations.mjs'

@@ -16,7 +16,7 @@
 
 1. `gusta hyper screens list`로 지금의 추가분을 본다. 폴더가 없으면 이때 생긴다.
 2. 그 폴더의 `theme.json` 값이나 `screens/<id>.json` 정의를 쓴다.
-   - 부품·테마 토큰·데이터 출처·링크 대상은 실행 중인 `gusta.mjs` 패키지의 `src/hyper-catalog.json`에서 읽는다.
+   - 부품·테마 토큰·데이터 출처·링크 대상은 실행 중인 `gusta.mjs` 패키지의 `src/web-catalog.json`에서 읽는다.
    - 버튼은 로비에 요청을 보내기만 한다. 요청 글은 주인이 말하듯 쓴다.
 3. `gusta hyper screens check <file>`로 검사하고, `refused`면 출력대로 고친다. `<file>`은 전체 경로다.
 4. `gusta hyper screens note --name <name> --purpose <text> --file <path>...`로 추가분을 적는다.

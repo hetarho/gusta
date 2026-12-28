@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { ENV, envNames, readEnv, underBothNames } from '../src/env-names.mjs'
-import { conversationOfEnv, INSTANCE_ENV, PROJECT_ENV } from '../src/hyper-contract.mjs'
+import { conversationOfEnv, INSTANCE_ENV, PROJECT_ENV } from '../src/web-contract.mjs'
 
 // The table of ARCH-42: the new name and the former one.
 const TABLE = [

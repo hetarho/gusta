@@ -15,9 +15,12 @@ import { sections, tableRows, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 async function announceAccounts(body, { root, env = process.env, lobby = false, call } = {}) {
   if (!lobby && !readEnv(env, ENV.mark)) return
   try {
-    const { CONTRACT, conversationOfEnv, projectId } = await import('./hyper-contract.mjs')
+    // A return to an older version can replace this copy under a run (HYPER-9). Its files have the former names alone (HYPER-59).
+    const { CONTRACT, conversationOfEnv, projectId } = await import('./web-contract.mjs').catch(() => import('./hyper-contract.mjs'))
     const channel = !lobby && Boolean(readEnv(env, ENV.token))
-    const send = call ?? (channel ? (await import('./hyper-project-channel.mjs')).callProject : (await import('./hyper-cli.mjs')).callLocal)
+    const send = call ?? (channel
+      ? (await import('./web-project-channel.mjs').catch(() => import('./hyper-project-channel.mjs'))).callProject
+      : (await import('./web-cli.mjs').catch(() => import('./hyper-cli.mjs'))).callLocal)
     const project = lobby ? null : channel ? undefined : projectId((await (await import('./project-registry.mjs')).projectPaths(root)).root)
     const conversation = conversationOfEnv(env)
     await send(CONTRACT[channel ? 'projectRoutes' : 'localRoutes'].accounts, { ...body(project), ...(conversation && { conversation }) }, { env, signal: AbortSignal.timeout(1000) })
