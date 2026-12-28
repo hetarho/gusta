@@ -54,6 +54,9 @@ ARCH·SSOT·코드에 답이 없는 것만 묻는다(스키마·인터페이스 
 - **dep·채번**: dep(인용줄과 STATE에 같게)은 활성 태스크나 `tasks/done/` 완료 태스크(파일명만 본다)를 가리킨다. 번호는 `vibe task reserve --tag <tag> --count <n>`이 준 것을 쓴다. 기존 todo와 겹치면 todo를 고치고(base 갱신), doing·done(묶음이면 `work board`의 활성 attempt 포함)은 두고 후속 태스크로 만든다. 단독 맡김의 전체 검수·관찰 인계 전환은 예외다.
 
 ## 4. 마감
-- 태스크마다 이 스킬 폴더의 assets/task.md를 복사해 `tasks/T###.<slug>.md`로 채운다(`<...>` 전부 교체) → STATE: tasks 행 추가, next=`gusta-implement-task T###`(dep상 첫 것). `vibe log` 1줄.
+- 태스크마다 이 스킬 폴더의 assets/task.md를 복사해 `tasks/T###.<slug>.md`로 채운다(`<...>` 전부 교체).
+- STATE를 쓰기 전에 `gusta vibe task gaps <새 태스크 ID들>`를 백그라운드로 돌린다. 도는 동안 모델을 부르지 않는다. 읽기에 실패한 태스크(`ok:false`)는 보고에 적고 기획을 계속한다.
+- 나온 항목은 하나도 남기지 않고 정리한다. `open`은 정한 답을 그 태스크의 impl notes에 쓰거나, 구현자에게 남긴다는 것과 이유를 거기에 쓴다. `conflicts`(태스크와 결정의 충돌)는 gusta-update-ssot로 올린다.
+- STATE: tasks 행 추가, next=`gusta-implement-task T###`(dep상 첫 것). `vibe log` 1줄.
 - SSOT에서 만든 태스크: ssot 행 `tasked=rev`·pending `-`.
 - 보고: 태스크 목록과 순서 — novice에겐 각 태스크가 무엇을 만들어내는지 한 줄씩.
