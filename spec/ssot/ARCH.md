@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r68 | Development and verification rules for the GUSTA kit.
+> r69 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -540,9 +540,9 @@ gusta-first: [1, 3, 5]
   - The exceptions are these and no other:
     | kept | until |
     |---|---|
-    | what an installed host and its browsers hold under old names →=HYPER-59: the alias word with the one clause that sends a session to it →=HYPER-57, the old settings keys, which are the keys the settings file holds, the old variables and device cookie, the five module files, the browser keys, the mark of the server's DNS records, and the unit, folder and file names with the text of a unit file | the later release of →=HYPER-59 |
+    | what an installed host and its browsers hold under old names →=HYPER-59: the alias word with the one clause that sends a session to it →=HYPER-57, the old settings keys, which are the keys the settings file holds, the old variables and device cookie, the five module files with the names they exported, the browser keys, the mark of the server's DNS records, and the unit, folder and file names with the text of a unit file | the later release of →=HYPER-59 |
     | the guide path `docs/hyper-setup.md`, as a stub that links to the guide | the later release of →=HYPER-59 ← the README of a published version links to it |
-    | the test that keeps the old names out, which holds them as what it looks for and in its file name | always |
+    | the tests that keep the old names out, which hold them as what they look for, and one of them in its file name | always |
     | history →=ARCH-44 | always |
     | the ids of a record: the slug of an ideation document and the name of a saved work group | always ← inbox lines and reports cite them |
   - A module of the always-on host, its screen and its publishing takes the prefix of its responsibility:
@@ -577,8 +577,10 @@ gusta-first: [1, 3, 5]
   - While a return to a version that reads the old name is supported →=HYPER-59, the settings file holds a renamed setting under its old key alone. The file keeps the old key names until the later release of →=HYPER-59. ← an older version reads, removes and keeps from a project session only the key it knows: a line under a name it does not know would bring back a value its owner removed, and would pass to a project session
     - The new name is what a person types and sees. A command and the settings sheet take it as input, and `vibe settings`, `gusta config`, the settings sheet and every help text show it alone. The old key is taken as input too.
     - A write under either name writes one line under the old key, also in a file that had none, and removes a line of the same setting under the new name. Removing the setting removes its line under either name.
-    - A line under the new name gets into a file by hand only. Alone, it is read, with a warning that names the line and the key the file keeps. Beside a line under the old key it is not read, and the warning says so. ← the old line is the one every version reads
-    - The warning is shown by `gusta config`, by `vibe settings` and by the doctor of the host. It never stops a reading.
+    - Every write of the global settings file by this version, whatever setting it changes, leaves no line of a renamed setting under its new name: such a line is moved to its old key with its value, or removed where a line under the old key exists. ← the file then holds only what an older version reads, removes and keeps from a project session
+    - A line under the new name gets into a file by hand only. Alone, it is read, with a warning that names the line and the key the file keeps and says that an older version does not read such a line. Beside a line under the old key it is not read, and the warning says so. ← the old line is the one every version reads
+    - The warning is shown by `gusta config`, by `vibe settings` and by the doctor of the host. It never stops a reading. An owner's `doctor` is handed to the server's first copy, and a first copy of an older version shows no warning. ← that copy runs the older version's code
+    - A hand-written line that no write of this version touched before a return is a limit →=HYPER-59.
     - One command keeps the old key in what it prints: the one the doctor gives for the server's first copy. ← that copy can be of an older version, and every version takes the old key
     - The settings handed to a project session →=ARCH-18 leave out the host's keys under both names. ← a rename must not widen what a project session reads
   - A renamed environment variable is kept under both names while a return to a version that reads the old name is supported →=HYPER-59:
@@ -606,9 +608,9 @@ gusta-first: [1, 3, 5]
     - one branch served as a showcase on this machine, with an end →=ARCH-34. Its public address stays with publishing →~HYPER-6.
   - A branch that the core serves as a showcase:
     - On a machine with a host only the account that may run project code →=ARCH-18 starts, lists or stops one. The entry gives the core that check, and the check comes before the command reads or runs anything of the project, Git included. ← Git runs what a project's configuration names
-    - On Linux a machine has no host for this command only when the caller is not root, neither of the server's accounts exists and their records raise no problem. A record that is partial, damaged or unreadable refuses. On macOS and Windows no machine has a host.
+    - On Linux a machine has no host for this command only when the caller is not root, neither of the server's accounts exists and their records raise no problem. A record that is partial, damaged or unreadable refuses. So does what the inspection could not establish: an account lookup that failed, a base path that could not be read, and a records folder that exists while neither account does. On macOS and Windows no machine has a host.
     - The removal →=ARCH-33 finds a served branch by its own mark and record, never by a branch name. It stops one that is past its time limit, whatever `prune-branches` says, and removes the worktree and the record of one that no longer runs.
-    - Stopping a process and removing files are separate steps. A worktree with a changed or untracked file stays, and with `prune-branches: false` every worktree stays.
+    - Stopping a process and removing files are separate steps, at a `stop`, at the time limit and in the removal alike. A worktree with a changed or untracked file stays with its record, and with `prune-branches: false` every worktree stays with its record.
     - The served branch is the user's. It is never deleted or moved, here or on the remote.
   - This decision is checked in two places:
     - A test lists the core modules that import a module of the screen, the host or the publishing. No module joins the list.
@@ -624,6 +626,7 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
+- r69 261228 ARCH-42✎ ARCH-43✎ A new-named settings line removed by a write of its own setting → moved to the old key or removed by every write of the global file. One test that keeps old names out → the tests, and a kept file keeps the names it exported. No host by absent accounts without a problem → refused too where the inspection could not establish it.
 - r68 261228 ARCH-33✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ A renamed settings key written under both names → the file holds the old key alone, the new name is input and output, and a hand-written new line is read with a warning only when alone. Exceptions → also the DNS mark, the guide stub, the alias clause and the test of old names. Pairing and the lobby with the always-on host → with the screen. A served branch checked at its start → at start, list and stop before any Git, and removed by its own mark with no branch deleted. The planning end → a comparison that is active or unclear is left whole. A domain rename → waits for doing tasks, and `work/` is history.
 - r67 261228 ARCH-15✎ ARCH-29+ A reviewer at the capability of its worker or of its task `run:`, effort included → at their class, at least balanced, with high effort. A review fix task without `run:` → with the `run:` of the task it fixes. A Claude loop unit at the tool's own cache lifetime → at the 5-minute one after three recorded units without a wait over five minutes.
 - r66 261228 ARCH-42✎ Two lines of one setting that differ read by the old line without a word → read by the old line and reported as a warning.
