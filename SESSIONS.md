@@ -749,6 +749,7 @@ gusta-kind: sessions
 - 261228 decided T666 T667 T668 T685: 옛 이름 예외의 범위 → 클라이언트 fixture의 옛 설정 키·변수·쿠키 허용은 삭제(실측: T662 뒤 옛 키 0, 변수 0, 쿠키 0). 테스트 파일 통째 허용 대신 자기 검색식·목록 줄만 허용. `/opt/gusta-hyper-running`과 경로 표기 `gusta/hyper`·`gusta/hyper/owner`는 예외에 추가. 리뷰가 든 메모리 fixture는 남길 옛 이름을 확인하지 못해 추가하지 않음(`test/hyper-memory.test.mjs:26`, `:31`은 T662·T663이 새 이름으로 바꿈). spec 제목의 결정 ID는 7개 (alt: 파일 통째 허용 유지 | 메모리 테스트를 예외에 추가)
 - 261228 decided T657 T662: 소문자 메시지와 준비 프롬프트의 명령 → `hyper`가 독립 단어인 메시지는 대소문자 모두 검사하고 `the built web client`·`Unknown server instance`로 바꿈. `${HYPER_RUNTIME.gusta} hyper doctor --json`(`src/hyper-prepare.mjs:43`)은 옛 버전일 수 있는 첫 복사본을 부르므로 예외로 유지. doctor의 명령은 첫 복사본 형태만 옛 키, 서비스 계정이 없을 때의 `gusta config set --global` 형태는 `web-hostnames` (alt: 준비 명령도 `gusta web`으로 | doctor 두 형태 모두 옛 키)
 - 261228 decided T662: 값이 바뀌지 않으면 전역 파일을 쓰지 않는다는 문장 → 유지. 부모 커밋의 동작(`src/settings.mjs:515`, `:523`)이고, 이 문장이 없으면 모든 쓰기가 새 이름 줄을 옮긴다는 규칙이 모든 명령이 파일을 다시 쓴다는 뜻으로 읽힘. 값 보존은 쓰기가 지목하지 않은 설정에만 적용 (alt: 문장 삭제)
+- 261228 decided T655 T661 T664: 같은 파일을 고치는 세 쌍의 순서 → dep 추가: T655와 T661은 T662 뒤, T664는 T663 뒤(순환 없음). 이 방향이면 세 태스크 말고는 지금보다 더 기다리는 태스크가 없음. 뒤 태스크에 앞 태스크가 먼저 바꿨다는 한 줄 (alt: dep 없이 메모만 | 반대 방향으로 T662가 T655·T661 뒤)
 
 ## log
 - 261228 sketch agent-strengths start
