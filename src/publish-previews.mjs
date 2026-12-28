@@ -55,7 +55,8 @@ const connects = port => new Promise(resolve => {
 })
 
 // {gone}, or {state, empty} as `landedState` reads the branch against the project's `land` branch, here or on a
-// remote: the copy that holds the most of the branch counts.
+// remote: one copy that holds its work is enough. A branch that differs in records alone (`recordsOnly`) reads as
+// landed and empty: its closing report does not keep a preview open, and one with only an opening report never lands.
 export async function branchState(root, name, land) {
   const refsOf = async branch => (await git(root, ['for-each-ref', '--format=%(objectname) %(refname)', `refs/heads/${branch}`, `refs/remotes/*/${branch}`]))
     .split('\n').map(line => line.split(' ')).filter(([, ref]) => ref === `refs/heads/${branch}` || ref?.startsWith('refs/remotes/') && ref.split('/').slice(3).join('/') === branch)
@@ -63,8 +64,8 @@ export async function branchState(root, name, land) {
   if (!tip) return { gone: true }
   const bases = land ? [...new Set((await refsOf(land)).map(([commit]) => commit))] : []
   const states = await Promise.all(bases.map(base => landedState({ cwd: root, branch: tip[0], land: base, git })))
-  const landed = states.filter(({ state }) => state === 'landed')
-  if (landed.length) return { state: 'landed', empty: landed.some(({ empty }) => empty) }
+  const landed = states.filter(({ state, recordsOnly }) => state === 'landed' || recordsOnly)
+  if (landed.length) return { state: 'landed', empty: landed.some(({ empty, recordsOnly }) => empty || recordsOnly) }
   return { state: states.some(({ state }) => state === 'ahead') ? 'ahead' : 'unknown', empty: false }
 }
 
