@@ -187,7 +187,7 @@ async function sketches(ctx, published) {
 }
 
 // The planning record of the same slug settles a comparison: a kept variant, stage 3 or later, or a ready or converted
-// record (ready: planning ended, whatever stage it names).
+// record (ready: planning ended, whatever stage it names). Where it settles nothing, settledByBranch reads the others.
 // → the option ids it kept, or null while the comparison waits: no such record, nothing decided in it, or a comparison
 // made after the day the record names (a new one under an old slug).
 function settledShowcase(doc, record, options) {
@@ -198,6 +198,56 @@ function settledShowcase(doc, record, options) {
   const day = st.match(/@(\d{6})$/)?.[1], made = new Date(record.createdAt ?? NaN)
   if (day && !Number.isNaN(made.getTime()) && yymmdd(made) > day) return null
   return options.filter(o => variants.includes(o.id)).map(o => o.id)
+}
+
+// The decided `## prototype` lines of a planning record (its last such section, as sections() reads it), each with its
+// number in the file and the part that can name a branch: what stands before the reason.
+function prototypeLines(body) {
+  let inside = false, found = []
+  for (const [index, line] of body.split(/\r?\n/).entries()) {
+    const heading = line.match(/^##\s+(.+?)\s*$/)?.[1]
+    if (heading) {
+      inside = heading === 'prototype'
+      if (inside) found = []
+      continue
+    }
+    const mark = inside && line.match(/^-\s+\[([ox])\]\s/)?.[1]
+    if (mark) found.push({ number: index + 1, keeps: mark === 'o', text: line.split(' ← ')[0] })
+  }
+  return found
+}
+
+// The comparisons a planning record names by branch in those lines, by slug: the ones settledByBranch can settle by it.
+export const comparisonsNamed = body => [...new Set(prototypeLines(body).flatMap(line =>
+  [...line.text.matchAll(/(?<![\p{L}\p{N}_/-])ab\/([a-z0-9][a-z0-9-]{0,39})\/[a-f](?![\p{L}\p{N}_/-])/gu)].map(match => match[1])))]
+
+// When the commit that last wrote this one line was made, in seconds. NaN when Git cannot tell.
+async function writtenAt(root, tip, file, number) {
+  const blame = await git(root, ['blame', '--porcelain', '-L', number + ',' + number, tip, '--', file], [128])
+  return Number(blame?.match(/^committer-time (\d+)$/m)?.[1] ?? NaN)
+}
+
+// A comparison can have another name than its planning: any record, active or converted, that names its variants by
+// branch settles it (ARCH-38). A kept line wins over every rejected one. Rejected lines drop it only when those of one
+// record name every variant. A line written before the comparison was made was about another one of that name.
+// → the option ids kept, [] for dropped, or null while it waits.
+async function settledByBranch(root, { tip, docs }, slug, record, options) {
+  const made = Math.floor(Date.parse(record.createdAt) / 1000)
+  if (Number.isNaN(made)) return null
+  const branches = options.map(({ id }) => ({ id, pattern: new RegExp('(?<![\\p{L}\\p{N}_/-])ab/' + slug + '/' + id + '(?![\\p{L}\\p{N}_/-])', 'u') }))
+  const kept = new Set()
+  let dropped = false
+  for (const [name, doc] of docs) {
+    const file = 'spec/ideation/' + (doc.done ? 'done/' : '') + name + '.md', rejected = new Set()
+    for (const line of prototypeLines(doc.body)) {
+      const named = branches.filter(({ pattern }) => pattern.test(line.text))
+      if (!named.length || !(await writtenAt(root, tip, file, line.number) >= made)) continue
+      for (const { id } of named) (line.keeps ? kept : rejected).add(id)
+    }
+    dropped ||= rejected.size > 0 && rejected.size === options.length
+  }
+  if (kept.size) return options.filter(o => kept.has(o.id)).map(o => o.id)
+  return dropped ? [] : null
 }
 
 // Prototypes run on one device: the hub that shows them side by side and the ports its page frames.
@@ -239,7 +289,7 @@ async function closedAt(root, tip, closed) {
 
 async function showcases(ctx, published) {
   const { root, runtime, shared } = ctx
-  const groups = [], records = new Map(), { docs } = await ideation(ctx, published)
+  const groups = [], records = new Map(), planned = await ideation(ctx, published), { docs } = planned
   const hubs = new Map((await liveHubs(ctx)).map(hub => [hub.slug, hub.url]))
   for (const [name, { commit: tip }] of published) {
     const slug = name.match(/^ab\/([^/]+)\/record$/)?.[1]
@@ -279,7 +329,7 @@ async function showcases(ctx, published) {
     const chosen = feedback?.chosen?.variant
     // chosenAt: when the hub noted that choice, from the same feedback that names it.
     const marked = options.some(o => o.id === chosen)
-    const settled = settledShowcase(docs.get(slug), record, options)
+    const settled = settledShowcase(docs.get(slug), record, options) ?? await settledByBranch(root, planned, slug, record, options)
     groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published: listed, hub: hubs.get(slug),
       chosen: marked ? [chosen] : [], ...(marked && feedback.chosen.at ? { chosenAt: feedback.chosen.at } : {}), source: named ?? digest([beforeClose(record), feedback?.chosen, tips]),
       ...(settled ? { settledBy: 'record', selected: settled } : {}) })

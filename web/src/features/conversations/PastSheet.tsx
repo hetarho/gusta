@@ -17,7 +17,7 @@ type Past = {
   state: State; stream: string;
   /** Reads the list from its start, or with `more` its next page. */
   load: (more: boolean) => void;
-  /** Shows a conversation. It opens no session and no tab. */
+  /** Shows a conversation, as a tab where one can be opened. It starts no session. */
   show: (id: string) => void;
   /** In a room: reads and removes its workspaces that hold work not landed (WEB-41). */
   workspaces?: WorkspaceActions;

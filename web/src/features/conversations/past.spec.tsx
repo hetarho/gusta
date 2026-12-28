@@ -58,6 +58,7 @@ async function mount(server: ReturnType<typeof conversationServer>, { language =
     row: (title: string) => [...sheet()!.querySelectorAll<HTMLButtonElement>('li button')]
       .find((row) => row.querySelector('.past-title')!.textContent === title)!,
     tabs: () => [...host.querySelectorAll('.tab-title')].map((title) => title.textContent),
+    lit: () => host.querySelector('[role="tab"][aria-selected="true"] .tab-title')?.textContent,
     messages: () => [...host.querySelectorAll('.message-list article')].map((message) => message.textContent),
     chat: () => host.querySelector<HTMLElement>('.chat-scroll')!,
     scroll: (target: HTMLElement, top: number) => act(async () => {
@@ -80,6 +81,10 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+/** The path of the POST that opens or closes the tab of a conversation. */
+const opening = ({ id }: View, conversation: string) =>
+  `/api/${id ? `rooms/${id}` : 'lobby'}/conversations/${conversation}`;
 
 const turns = (name: string, count: number) =>
   Array.from({ length: count }, (_, at): [string, string] => [`${name} ${at + 1}`, `Answer ${at + 1}`]);
@@ -131,11 +136,11 @@ it('loads the next page by itself while the rows do not fill the list', async ()
   expect(app.titles()).toEqual(['Open', 'Closed', 'Older', 'Oldest']);
 });
 
-it.each(places)('reads a past conversation of %s to its first message without opening it', async (_name, view) => {
+it.each(places)('reads a past conversation of %s to its first message without sending anything', async (_name, view) => {
   // Each message and each line above them is 100 high.
   heights((element) => element.querySelectorAll('.message-list article, :scope > .chat-card').length * 100);
   const server = conversationServer([lobbyStream, ROOM.stream], { pageSize: 2 });
-  server.add(view.stream, turns('Long', 5), false);
+  const long = server.add(view.stream, turns('Long', 5), false);
   server.add(view.stream, [['Open', 'Done']]);
   app = await mount(server);
   await app.open(view);
@@ -143,7 +148,7 @@ it.each(places)('reads a past conversation of %s to its first message without op
   await app.press(app.row('Long 1'));
   expect(app.sheet()).toBeNull();
   expect(app.messages()).toEqual(['Long 4', 'Answer 4', 'Long 5', 'Answer 5']);
-  expect(app.tabs()).toEqual(['Open']);
+  expect(app.tabs()).toEqual(['Open', 'Long 1']);
   expect(app.host.querySelector('#draft')).not.toBeNull();
   expect(app.chat().scrollTop).toBe(400);
   await app.scroll(app.chat(), 0);
@@ -157,6 +162,72 @@ it.each(places)('reads a past conversation of %s to its first message without op
   const requests = app.get.mock.calls.length;
   await app.scroll(app.chat(), 0);
   expect(app.get.mock.calls).toHaveLength(requests);
+  expect(app.post.mock.calls).toEqual([[opening(view, long), { open: true }]]);
+});
+
+it.each(places)('opens the tab of a closed conversation of %s with the press, before its messages are there', async (_name, view) => {
+  const { server, ids } = four(view.stream, 9);
+  let arrive = () => {};
+  app = await mount(server, { answer: (path, value) => path.endsWith(ids[0]!)
+    ? new Promise((resolve) => { arrive = () => resolve(value); }) : value });
+  // Neither the answer to the press nor the messages have come.
+  let accept = () => {};
+  app.post.mockImplementationOnce((path, body) => new Promise((resolve) => {
+    accept = () => resolve(server.post(path, body as Record<string, unknown>));
+  }));
+  await app.open(view);
+  await app.press(app.button());
+  await app.press(app.row('Oldest'));
+  expect(app.sheet()).toBeNull();
+  expect(app.tabs()).toEqual(['Open', 'Oldest']);
+  expect(app.lit()).toBe('Oldest');
+  expect(app.chat().querySelector('[role="status"]')!.textContent).toBe('Loading…');
+  await act(async () => { accept(); arrive(); });
+  expect(app.tabs()).toEqual(['Open', 'Oldest']);
+  expect(app.lit()).toBe('Oldest');
+  expect(app.messages()).toEqual(['Oldest', 'Done']);
+  expect(app.post.mock.calls).toEqual([[opening(view, ids[0]!), { open: true }]]);
+});
+
+it.each(places)('only shows a conversation of %s that is a tab already', async (_name, view) => {
+  const { server } = four(view.stream, 9);
+  server.add(view.stream, [['Newest', 'Done']]);
+  app = await mount(server);
+  await app.open(view);
+  expect(app.lit()).toBe('Newest');
+  await app.press(app.button());
+  await app.press(app.row('Open'));
+  expect(app.sheet()).toBeNull();
+  expect(app.lit()).toBe('Open');
+  expect(app.tabs()).toEqual(['Open', 'Newest']);
+  expect(app.post).not.toHaveBeenCalled();
+});
+
+it('takes the tab away with the reason when the server refuses it, and still shows the conversation', async () => {
+  const { server } = four(lobbyStream, 9);
+  app = await mount(server);
+  await app.open({ stream: lobbyStream });
+  await app.press(app.button());
+  app.post.mockRejectedValueOnce(new HttpError(409, { error: 'Not now.' }));
+  await app.press(app.row('Oldest'));
+  expect(app.tabs()).toEqual(['Open']);
+  expect(app.host.textContent).toContain('Not now.');
+  expect(app.messages()).toEqual(['Oldest', 'Done']);
+});
+
+it('shows a closed conversation without a tab while the connection is lost', async () => {
+  const { server } = four(lobbyStream, 9);
+  app = await mount(server);
+  await app.open({ stream: lobbyStream });
+  await app.press(app.button());
+  await act(async () => server.connect('lost'));
+  await app.press(app.row('Oldest'));
+  expect(app.sheet()).toBeNull();
+  expect(app.tabs()).toEqual(['Open']);
+  expect(app.lit()).toBeUndefined();
+  await act(async () => server.connect('online'));
+  expect(app.messages()).toEqual(['Oldest', 'Done']);
+  expect(app.tabs()).toEqual(['Open']);
   expect(app.post).not.toHaveBeenCalled();
 });
 
@@ -215,19 +286,20 @@ it.each([
   expect(app.messages()).toEqual(marks.map((mark, at) => `Ask ${at + 1}${mark}`));
 });
 
-it.each(places)('continues a past conversation of %s and makes it a tab', async (_name, view) => {
+it.each(places)('continues a past conversation of %s in the tab its press opened', async (_name, view) => {
   const { server, ids } = four(view.stream, 9);
   app = await mount(server);
   await app.open(view);
   await app.press(app.button());
   await app.press(app.row('Closed'));
+  expect(app.tabs()).toEqual(['Open', 'Closed']);
   await act(async () => app.store.editDraft(`${view.stream}/${ids[2]}`, 'Go on'));
   await app.press(app.host.querySelector<HTMLButtonElement>('.tool-send')!);
   expect(app.tabs()).toEqual(['Open', 'Closed']);
   expect(app.post.mock.calls.map(([, body]) => body)).toContainEqual({ type: 'send', text: 'Go on', conversation: ids[2] });
 });
 
-it('returns a refused message to the input box and leaves the conversation closed', async () => {
+it('returns a refused message to the input box and keeps the tab the press opened', async () => {
   const { server, ids } = four(lobbyStream, 9);
   app = await mount(server);
   await app.open({ stream: lobbyStream });
@@ -238,7 +310,7 @@ it('returns a refused message to the input box and leaves the conversation close
   await app.press(app.host.querySelector<HTMLButtonElement>('.tool-send')!);
   expect(app.host.querySelector<HTMLTextAreaElement>('#draft')!.value).toBe('Go on');
   expect(app.host.textContent).toContain('Not now.');
-  expect(app.tabs()).toEqual(['Open']);
+  expect(app.tabs()).toEqual(['Open', 'Closed']);
 });
 
 it('marks the button while a closed conversation needs an answer', async () => {
