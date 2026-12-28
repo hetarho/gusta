@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| spu1 | srv2304254 | autopilot | 2026-12-28T00:57Z | 2026-12-28T01:02Z | T647 | gusta-session-start-spu1-1eab5165 | e499152cba54 | 2a27869b70d6fe39a4fa0d08 |
+| spu1 | srv2304254 | autopilot | 2026-12-28T00:57Z | 2026-12-28T01:04Z | - | gusta-session-start-spu1-1eab5165 | 7edb47466607 | 2a27869b70d6fe39a4fa0d08 |
 | tcgate | srv2304254 | autopilot | 2026-12-28T01:04Z | 2026-12-28T01:04Z | T649 | gusta-session-start-tcgate-1363fea2 | 504b0c7b3d3b | 4ba002a6cd58f94ef017db1f |
 
 ## inbox
@@ -680,8 +680,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T646 | spu1 | gusta-session-start-spu1-1eab5165 | aa6a34b7b9b7 | 2026-12-28T01:00Z |
 | T654 | spu1 | gusta-session-start-spu1-1eab5165 | 74faf3c42256 | 2026-12-28T01:02Z |
+| T647 | spu1 | gusta-session-start-spu1-1eab5165 | 7edb47466607 | 2026-12-28T01:04Z |
 
 ## log
+- 261228 T647 done
 - 261228 T654 done
 - 261228 sketch one-brand-web-and-vps start
 - 261228 T646 done
@@ -701,4 +703,3 @@ gusta-kind: sessions
 - 261228 gusta-create-task HYPER start
 - 261228 gusta-update-ssot HYPER start
 - 261227 sketch kit-update-always-published start
-- 261227 T642 done
