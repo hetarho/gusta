@@ -1689,10 +1689,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-cifix-d5838f65",
-      "head": "874335c045cb1544dc52f47aabf9032808885f6f",
+      "head": "b4e8146b68080a8df7a137ae9908f760776e5500",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-28T05:14:41.541Z",
+      "status": "working",
+      "at": "2026-12-28T05:15:25.986Z",
       "agentChecks": [
         {
           "id": "T696-ci-landed",
