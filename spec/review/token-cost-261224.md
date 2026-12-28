@@ -20,7 +20,7 @@ gusta-kind: review
 - F4 [?] P2 skills/gusta-create-task/SKILL.md:39: the planner's `run:` sits one step above what finished the task ← with the reviewer at high the step below cost 17% to 44% less on four past tasks; re-measured 261228, one of three such T135 runs landed a result that fails its probe
 - F5 [?] P3 src/agent-adapter.mjs:385: read-only roles start in plan mode, where the tool runs the balanced class for the smallest ← a `simple` scout or a small reviewer is billed as balanced
 - F6 [o] P2 src/vibe-check.mjs:267: bug: the failed-test pattern lacks the mark `node --test` prints (✖) ← `failedTests` stayed empty in 9 of 9 failed checks, so each repair searches the log →T649
-- F8 [?] P1 skills/gusta-create-task/SKILL.md:35: a task reaches implementation with decisions left to its implementer that something outside the task observes ← on T135 such decisions failed 5 of 33 first commits and all 3 from the smallest class, and reviewers approved 5 of those 8
+- F8 [o] P1 skills/gusta-create-task/SKILL.md:35: a task reaches implementation with decisions left to its implementer that something outside the task observes ← on T135 such decisions failed 5 of 33 first commits and all 3 from the smallest class, and reviewers approved 5 of those 8 →ARCH-46 →T715 →T716 →T717
 - F9 [?] P2 src/vibe-check.mjs:239: an assertion failure of the final check is never run again ← 2 of 7 gate repairs in the six-day window followed machine load alone, and a third found a real race
 - F7 [?] P3 src/agent-adapter.mjs:297: the unit contract and the task skill ride in each unit's user message, written to the cache again by every unit ← placed before the message, the next unit of that model read those 4.9k tokens from the cache: about 3% of a unit, under the spread between runs
 
@@ -300,7 +300,7 @@ Findings against these runs:
 - The count behind F8. On T135 as planned, 28 of 33 first commits by balanced or larger classes pass the probe over both measurements. The five that fail all concern what a save keeps or merges into. With the three haiku runs eight failed, and reviewers approved five of them.
 - With the decision written in the task, 5 of 5 first commits passed on 261224, three of them from haiku (bsS, hkS).
 - Limits. Three readings a cell. Whether the 5 to 15 items of a reading matter was not judged, also for T151, whose every run passed. No loop ran with the reading in it, so its effect on failures is the 261224 arms alone.
-- F8 was adopted on 261228: ARCH-46 and T715 to T717 are written. They are published when the work group that runs on the plan branch has ended, because a unit of a group is refused while its task's base is older than the decisions. F8 and F9 name their lines at 3ede109.
+- F8 was adopted on 261228 as ARCH-46, with T715 to T717. F8 and F9 name their lines at 3ede109.
 
 ### tests exchanged between implementations
 - Measured 261228 without a model, on the first commits of the 261228 loops: the tests one run wrote, run inside another run's tree. A test counts when it passes in its author's tree and fails twice in the other.

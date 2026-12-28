@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r71 | Development and verification rules for the GUSTA kit.
+> r72 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -119,6 +119,7 @@ gusta-first: [1, 3, 5]
   - By difficulty, a delegated session without a task `run:` gets its model and effort from the CLI by the difficulty of its work. No model call judges the difficulty. ← for an owner whose tool's own setting is its most expensive one, also for a simple search
     - The interpretation chooses the tool as before. A reviewer's tool also follows the rule on its class below. The difficulty chooses the model and the effort among those the tool lists.
     - A scout starts at a balanced model with medium effort.
+    - A gap reading →~ARCH-46 starts at the smallest class with high effort. ← the smallest class named the two known gaps in 5 of 6 readings at $0.03 a task, a balanced model in 6 of 6 at $0.39 (measured 261228)
     - A comparison variant and its scaffold start at a balanced model with high effort.
     - A loop unit starts one model class above balanced with high effort. ← what a planning unit misses, every later unit inherits
     - A reviewer starts with high effort, whatever the effort of its worker or of its task `run:`. ← at max effort a balanced reviewer read over ten times the tokens it read at high and asked for changes on work without a serious defect (measured 261224)
@@ -664,8 +665,27 @@ gusta-first: [1, 3, 5]
     - A failed collection, session or check keeps the table before it and is tried again the next day. No work waits for a renewal.
     - The CLI shows the date of the table and what the last renewal changed, and can bring back the table before it.
   - No screen is added for the briefing or the table.
+- ARCH-46 [o] A new task is read once as its implementer will read it, before it is handed to implementation: a gap reading. ← on one task decisions that planning left to its implementers failed 5 of 33 first commits and all 3 from the smallest class, and reviewers approved 5 of those 8 (measured 261224, 261228)
+  - `vibe task gaps` starts one read-only session for each task it is given, with a question fixed in the CLI. ← asked before implementation, such a session named one of them in 5 of 6 readings and a conflict between a second task and a decision in 6 of 6 (measured 261228)
+    - It asks which decisions the task leaves to its implementer that something outside the task observes: another module, a later task, stored data or a user.
+    - It asks where the task and a decision that the task cites say different things.
+    - The session gets the path of the task and reads the cited decisions and the code itself.
+    - It answers with two lists, open decisions and conflicts. An open decision names what is undecided, the options, the option the reader would take and who would notice another one.
+    - It starts as a gap reading does →~ARCH-15. An explicit pin on the command wins.
+  - A gap reading on Claude gets the tools that read files and no shell, and it starts outside the tool's plan mode. ← in plan mode the tool answers a request for its smallest class with the balanced one (measured 261224, 261228)
+    - On Codex and agy it starts as every reader does →~ARCH-31.
+    - When HEAD or the files differ after a reading, its result names the difference, as for `work scout`.
+  - The planner settles every listed item before the task is handed on. ← with the task's stored fields and what one save replaces written in it, 5 of 5 first commits passed, 3 of them from the smallest class (measured 261224)
+    - A choice is written into the task's impl notes. A decision that stays with the implementer is written there too, with the reason.
+    - A conflict with a decision goes to gusta-update-ssot. The task is not reworded to hide it.
+  - A gap reading never stops planning. ← a planning session must not wait on a session that cannot answer
+    - One that fails, runs out of time or returns nothing is reported for its task. It is not repeated, and the task stays as written.
+    - A failed reading does not fail the command. A task ID that names no open task is refused before any session starts.
+  - A task that the CLI writes by itself gets no gap reading: a repair and a review fix follow a failed check or a finding, not a plan.
+  - Limit: a reading lists 5 to 15 items for a task, also for a task whose every implementation passed. Nobody judged how many of those matter.
 
 ## chg
+- r72 261228 ARCH-15✎ ARCH-46+ A task handed to implementation as its planner wrote it → read once before that by a read-only session, which lists the decisions the task leaves open and its conflicts with decisions for the planner to settle. No start for such a session → the smallest class with high effort.
 - r71 261228 ARCH-15✎ ARCH-16✎ ARCH-45+ A coordinator that chose a tool or a model only by a pin → a preference that the CLI passes over when it cannot run. No model at the tool's own setting → the one of a preference or of the task `run:`. Whole-tool windows only → also the windows of a group of models, for its models, so agy has a figure, and a full window counts as a limit. No word on what a model is good at → one briefing for every coordinator and a table of strengths renewed weekly.
 - r70 261228 ARCH-44✎ Review documents named neither as live nor as history → one in st converted keeps the old ID, and one that is open or ready is rewritten.
 - r69 261228 ARCH-42✎ ARCH-43✎ A new-named settings line removed by a write of its own setting → moved to the old key or removed by every write of the global file. One test that keeps old names out → the tests, and a kept file keeps the names it exported. No host by absent accounts without a problem → refused too where the inspection could not establish it.

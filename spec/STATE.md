@@ -38,7 +38,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 71 | 71 | - | 0 |
+| ARCH | 72 | 72 | - | 0 |
 | HYPER | 79 | 79 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -98,6 +98,9 @@ gusta-registered: true
 | T710 | The server starts the weekly renewal, and its projects read the same table | ARCH | T708 T711 | todo |
 | T711 | A machine-wide setting turns the weekly renewal of the strengths off | ARCH | - | todo |
 | T712 | The CLI guide and the design notes describe the preference, the briefing and the strengths table | ARCH | T700 T701 T702 T704 T708 T711 | todo |
+| T715 | The adapter starts a gap reading: its question, its answer and its tools | ARCH | - | todo |
+| T716 | `vibe task gaps` reads the named tasks and prints what each leaves open | ARCH | T715 | todo |
+| T717 | gusta-create-task runs the gap reading and settles what it lists | ARCH | T716 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -115,6 +118,7 @@ gusta-registered: true
 - gusta-implement-task T655 T661
 - gusta-implement-task T697 (assignment by usage and strengths, T697–T712 with T689: at once T689 T697 T703 T705 T706 T711; then the lanes routing T698 T699 and renewal T707 T708, and T704; then T700 T701 T702 T709 T710; T712 last)
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
+- gusta-implement-task T715 (a gap reading before implementation: T715, then T716, then T717; T715 shares src/agent-adapter.mjs with T691, T692 and T708, so one at a time)
 - gusta-implement-task T694 (a failed check that could not be compared holds the task in the loop too)
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
@@ -151,4 +155,4 @@ gusta-registered: true
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
 - gusta-implement-task T690
 - gusta-implement-task T689
-- gusta-sketch review/token-cost-261224 (F8 is adopted: ARCH-46 and T715-T717 are written on branch backup/token-cost-261228/gap-reading and go to the plan branch once work group strength has ended, with the decision's revision and the tasks' bases set to that day's; F4, F5, F7 and F9 wait for the owner's choice)
+- gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)
