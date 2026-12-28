@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION settings-tabs
-> st:open@261228 | stage:2 | The lobby's Settings no longer holds everything in one long scroll, so a connection section is reached without scrolling past the rest
+> st:converted@261228 | stage:2 | The lobby's Settings no longer holds everything in one long scroll, so a connection section is reached without scrolling past the rest
 
 ## vision
 The lobby's Settings stacks ten cards in one column (language, theme, GUSTA settings of every project, agent tools, device notifications, pair another device, preview domain, external access, add to home screen, voice mode). External access sits near the bottom, so the owner scrolls past everything to reach it.
@@ -25,7 +25,7 @@ Owner's request (261228): the settings screen is only long vertically and reachi
 - -
 
 ## domains
-- [o] HYPER: layout of the lobby's Settings
+- [o] HYPER: layout of the lobby's Settings →HYPER
 
 ## open
 - -
