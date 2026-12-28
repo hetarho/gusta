@@ -2,7 +2,7 @@ import path from 'node:path'
 
 // How long a Claude loop unit waits between two model requests: what its prompt-cache lifetime can follow.
 // Request timing only, whatever SETTINGS observe and usage-measurement say; never a prompt, path or message.
-const LONG_WAIT_MS = 300_000, RECENT = 10
+const LONG_WAIT_MS = 300_000, RECENT = 10, QUIET_UNITS = 3
 export const waitsFile = (runtime) => path.join(runtime, 'unit-waits.jsonl')
 
 // Reads one stream line at a time. A request is sent at the last main-conversation user event (or the
@@ -37,6 +37,10 @@ export function requestWaits({ now = Date.now } = {}) {
 
 // The recorded units, oldest first. read: the JSON-lines reader of the caller.
 export const readWaits = async (runtime, read) => (await read(waitsFile(runtime))).filter((entry) => entry.kind === 'waits')
+
+// Whether the next unit opens at the 5-minute cache lifetime: the last units, in file order, all had no
+// long wait. Fewer records than that say nothing.
+export const quietUnits = (entries) => entries.length >= QUIET_UNITS && entries.slice(-QUIET_UNITS).every((entry) => entry.longWaits === 0)
 
 export const waitsSummary = (entries) => ({
   units: entries.length,

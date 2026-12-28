@@ -17,7 +17,9 @@ async function stub(t, name, body) {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-provider-test-')))
   t.after(() => rm(root, { recursive: true, force: true }))
   await writeFile(path.join(root, name), `#!${process.execPath}\n${body}`, { mode: 0o755 })
-  return { root, env: { ...process.env, PATH: root } }
+  // A 5-minute unit that runs this file has the lifetime in its own environment.
+  const { CLAUDE_CODE_PROMPT_CACHE_TTL, ...env } = process.env
+  return { root, env: { ...env, PATH: root } }
 }
 const job = (workspace, role = 'worker') => ({ schemaVersion: 1, role, workspace, attempt: 'attempt-test', taskId: 'T001' })
 const flag = (args, key) => args[args.indexOf(key) + 1]
@@ -688,17 +690,23 @@ const timed = (minutes) => new Date(Date.UTC(2026, 0, 1, 0, minutes)).toISOStrin
 const waitEvents = [{ type: 'user', timestamp: timed(0) }, { type: 'assistant', timestamp: timed(1), message: { id: 'm1', content: [{ type: 'text', text: 'private words' }] } },
   { type: 'user', timestamp: timed(6) }, { type: 'assistant', timestamp: timed(7), message: { id: 'm2' } }]
 const answerEvent = (answer = unitAnswer) => ({ type: 'result', is_error: false, structured_output: answer })
-// A stand-in Claude in a Git checkout, and what unit-waits.jsonl holds after its session.
-async function waitRun(t, { events = [...waitEvents, answerEvent()], exit = 0, role = 'unit', env = {}, before, assignment = {} } = {}) {
-  const fixture = await stub(t, 'claude', `process.stdin.resume();process.stdin.on('end',()=>{process.stdout.write(${JSON.stringify(events.map((event) => JSON.stringify(event)).join('\n'))},()=>process.exit(${exit}))});`)
-  execFileSync('git', ['init', '-q', fixture.root])
+// A stand-in Claude in a Git checkout, what unit-waits.jsonl holds after its session and the cache
+// lifetime each launch received. seed: the long waits of the units recorded before; during: code of a launch.
+async function waitRun(t, { events = [...waitEvents, answerEvent()], exit = 0, role = 'unit', provider = 'claude', env = {}, before, assignment = {}, seed = null, during = '', repository = true } = {}) {
+  const fixture = await stub(t, provider, `require('node:fs').appendFileSync('lifetimes',(process.env.CLAUDE_CODE_PROMPT_CACHE_TTL??'none')+'\\n');${during}
+process.stdin.resume();process.stdin.on('end',()=>{process.stdout.write(${JSON.stringify(events.map((event) => JSON.stringify(event)).join('\n'))},()=>process.exit(${exit}))});`)
+  if (repository) execFileSync('git', ['init', '-q', fixture.root])
+  if (seed) {
+    await mkdir(path.join(fixture.root, '.git', 'gusta', 'v1'), { recursive: true })
+    await writeFile(path.join(fixture.root, '.git', 'gusta', 'v1', 'unit-waits.jsonl'), seed.map((longWaits) => `${JSON.stringify({ kind: 'waits', longWaits })}\n`).join(''))
+  }
   await before?.(fixture.root)
-  const { CLAUDE_CODE_PROMPT_CACHE_TTL, ...clean } = process.env
   let log = ''
-  const outcome = await executeAgentAdapter({ provider: 'claude', job: { ...job(fixture.root, role), ...assignment }, env: { ...clean, PATH: `${fixture.root}${path.delimiter}${process.env.PATH}`, ...env }, log: (text) => { log += text } })
+  const outcome = await executeAgentAdapter({ provider, job: { ...job(fixture.root, role), ...assignment }, env: { ...fixture.env, PATH: `${fixture.root}${path.delimiter}${process.env.PATH}`, ...env }, log: (text) => { log += text } })
     .then((result) => ({ result }), (error) => ({ error }))
   const text = await readFile(path.join(fixture.root, '.git', 'gusta', 'v1', 'unit-waits.jsonl'), 'utf8').catch(() => '')
-  return { ...outcome, log, text, root: fixture.root, records: text.split('\n').filter(Boolean).map((line) => JSON.parse(line)) }
+  const lifetimes = (await readFile(path.join(fixture.root, 'lifetimes'), 'utf8').catch(() => '')).split('\n').filter(Boolean)
+  return { ...outcome, log, text, lifetimes, root: fixture.root, records: text.split('\n').filter(Boolean).map((line) => JSON.parse(line)) }
 }
 
 test('a Claude unit records its request waits without observe or usage measurement, and nothing it said', async (t) => {
@@ -748,4 +756,29 @@ test('a wait record that cannot be written leaves the result of the unit unchang
   const { result, log, records } = await waitRun(t, { before: (root) => mkdir(path.join(root, '.git', 'gusta', 'v1', 'unit-waits.jsonl'), { recursive: true }) })
   assert.equal(result?.outcome, 'completed', log); assert.deepEqual(records, [])
   assert.match(log, /request waits unavailable/)
+})
+
+test('a Claude unit opens at the 5-minute cache lifetime after three quiet units, and at the tool\'s own otherwise', async (t) => {
+  const quiet = await waitRun(t, { seed: [1, 0, 0, 0] })
+  assert.deepEqual([quiet.lifetimes, quiet.records.at(-1).ttl], [['5m'], '5m'])
+  for (const seed of [null, [0, 0], [1, 0, 0], [0, 0, 1]]) assert.deepEqual((await waitRun(t, { seed })).lifetimes, ['none'], JSON.stringify(seed))
+  assert.deepEqual((await waitRun(t, { repository: false })).lifetimes, ['none'])
+  const unreadable = await waitRun(t, { before: (root) => mkdir(path.join(root, '.git', 'gusta', 'v1', 'unit-waits.jsonl'), { recursive: true }) })
+  assert.equal(unreadable.result?.outcome, 'completed'); assert.deepEqual(unreadable.lifetimes, ['none'])
+})
+
+test('three quiet units change no lifetime the owner set and no other session', async (t) => {
+  const seed = [0, 0, 0]
+  // The unit-shaped answer makes other roles launch once more: every launch counts.
+  const received = async (options) => [...new Set((await waitRun(t, options)).lifetimes)]
+  assert.deepEqual(await received({ seed, env: { CLAUDE_CODE_PROMPT_CACHE_TTL: '1h' } }), ['1h'])
+  assert.deepEqual(await received({ role: 'reviewer' }), ['5m'])
+  for (const role of ['worker', 'scout']) assert.deepEqual(await received({ seed, role, assignment: { prompt: 'look' } }), ['none'], role)
+  for (const provider of ['codex', 'agy']) assert.deepEqual(await received({ seed, provider }), ['none'], provider)
+})
+
+test('a repair launch keeps the lifetime its session opened with, whatever was recorded since', async (t) => {
+  const events = [...waitEvents, answerEvent({ ...unitAnswer, agentChecks: [{ ...unitCheck(), candidate: 'not-a-sha' }] })]
+  const during = `require('node:fs').appendFileSync('.git/gusta/v1/unit-waits.jsonl',JSON.stringify({kind:'waits',longWaits:1})+'\\n');`
+  assert.deepEqual((await waitRun(t, { seed: [0, 0, 0], events, during })).lifetimes, ['5m', '5m'])
 })

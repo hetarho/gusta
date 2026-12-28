@@ -12,8 +12,8 @@ import { PROVIDERS, STRICT_MCP } from './providers.mjs'
 import { agyArguments, agyEnvironment, agyInput, agyEvent, agyConversation, agyUsage, cleanAgyConversation, readOnlyNote } from './agy.mjs'
 import { AGENT_CONFIG } from './constants.mjs'
 import { usageCollector, persistUsage } from './usage-measurement.mjs'
-import { OBSERVE_HINT, recordObservation } from './observe.mjs'
-import { requestWaits, waitsFile } from './request-waits.mjs'
+import { OBSERVE_HINT, readObservations, recordObservation } from './observe.mjs'
+import { quietUnits, readWaits, requestWaits, waitsFile } from './request-waits.mjs'
 import { secretHint } from './secret-guard.mjs'
 import { classifyFailure, reportedUsage, recordUsage, limitsRuntime } from './provider-limits.mjs'
 import { AGENT_CHECK_SCHEMA, validateAgentAcceptance, expandCandidates, salvageAgentChecks } from './agent-acceptance.mjs'
@@ -363,13 +363,14 @@ const SHORT_CACHE = new Set(['reviewer'])
 // The environment one provider session starts with. CLAUDE_CODE_EFFORT_LEVEL outranks --effort, so a
 // routed Claude session sets it too: a value the user exported cannot change what the CLI chose.
 // A cache lifetime the user exported is kept: it follows their billing, which the CLI cannot see.
-export function providerEnvironment(provider, env, effort = null, role = null, account) {
+// shortCache: a Claude session opens at the 5-minute lifetime (a loop unit's caller asks openShort).
+export function providerEnvironment(provider, env, effort = null, role = null, account, shortCache = SHORT_CACHE.has(role)) {
   const selected = accountEnvironment(provider, account, env)
   const childEnv = provider === 'agy' ? agyEnvironment(selected) : selected
   // The provider is an independent foreground run, not a nested interactive session.
   delete childEnv.CLAUDECODE
   if (provider === 'claude' && effort) childEnv.CLAUDE_CODE_EFFORT_LEVEL = claudeEffort(effort)
-  if (provider === 'claude' && SHORT_CACHE.has(role)) childEnv.CLAUDE_CODE_PROMPT_CACHE_TTL ??= '5m'
+  if (provider === 'claude' && shortCache) childEnv.CLAUDE_CODE_PROMPT_CACHE_TTL ??= '5m'
   return childEnv
 }
 
@@ -425,15 +426,26 @@ function checked(role, value, salvage = false) {
   }
 }
 
+// A loop unit's cache lifetime follows the waits of the units before it in the clone. Without a readable
+// record the tool's own lifetime applies.
+async function openShort(workspace, log) {
+  try {
+    const runtime = await limitsRuntime(workspace)
+    return runtime ? quietUnits(await readWaits(runtime, readObservations)) : false
+  } catch (error) { log(`earlier request waits unavailable: ${error.message}\n`); return false }
+}
+
 // flags: the caller's providerFlags answer; none by default (this never probes the CLI).
 // model·effort: the route the host chose (null: the CLI's own setting).
 export async function executeAgentAdapter({ provider, model, effort = null, job, account = job.route?.account ?? job.account, env = process.env, log = (text) => process.stderr.write(text), flags = [], measurementDeps = {}, signal }) {
-  const childEnv = providerEnvironment(provider, env, effort, job.role, account)
+  const claudeUnit = provider === 'claude' && job.role === 'unit'
+  // Decided once: a repair launch continues the session with the same environment.
+  const childEnv = providerEnvironment(provider, env, effort, job.role, account, claudeUnit ? await openShort(job.workspace, log) : undefined)
   const { usageMeasurement, ...promptJob } = job
   const agy = provider === 'agy'
   const prompt = await agentPrompt(promptJob, provider), started = Date.now()
   const collector = usageMeasurement || job.observe ? usageCollector(provider, model) : null
-  const waits = provider === 'claude' && job.role === 'unit' ? requestWaits() : null
+  const waits = claudeUnit ? requestWaits() : null
   let sessionId = job.resume ?? null, returned, succeeded = false, failure, observed = null
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-agent-'))
   const files = { schema: path.join(temporary, 'schema.json'), result: path.join(temporary, 'result.json') }

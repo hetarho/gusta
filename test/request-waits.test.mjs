@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readWaits, requestWaits, waitsFile, waitsSummary } from '../src/request-waits.mjs'
+import { quietUnits, readWaits, requestWaits, waitsFile, waitsSummary } from '../src/request-waits.mjs'
 
 const MINUTE = 60_000, LIMIT = 5 * MINUTE
 const time = (ms) => new Date(ms).toISOString()
@@ -51,4 +51,11 @@ test('the reader returns wait records only and the summary shows the last ten wi
   assert.deepEqual([summary.units, summary.withLongWait, summary.recent.length], [12, 1, 10])
   assert.deepEqual(summary.recent[0], { at: 't2', task: 'T2', requests: 2, longWaits: 0, longestWaitMs: 5, ttl: null })
   assert.deepEqual(waitsSummary([]), { units: 0, withLongWait: 0, recent: [] })
+})
+
+test('the next unit opens short only after three units in a row without a long wait', () => {
+  for (const [longWaits, short] of [[[], false], [[0, 0], false], [[0, 0, 0], true], [[1, 0, 0], false], [[0, 1, 0], false], [[0, 0, 2], false],
+    [[1, 0, 0, 0], true], [[0, 0, 0, 1], false], [[0, 0, undefined], false]]) {
+    assert.equal(quietUnits(longWaits.map((count) => ({ kind: 'waits', longWaits: count }))), short, JSON.stringify(longWaits))
+  }
 })
