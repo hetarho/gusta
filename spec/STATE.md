@@ -55,7 +55,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T724 | The server replaces an empty marked conversation when a trusted device starts a new one | WEB ARCH | - | todo |
+| T724 | The server replaces an empty marked conversation when a trusted device starts a new one | WEB ARCH | - | doing@261228.extmark |
 | T725 | The new-conversation press asks the server in a marked room also when an empty tab is shown | WEB ARCH | T724 | todo |
 | T726 | A sheet is pushed down from anywhere on it | WEB ARCH | - | todo |
 

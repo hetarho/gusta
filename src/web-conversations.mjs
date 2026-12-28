@@ -353,16 +353,25 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       return record(place, entry)
     },
 
-    async create(place) {
+    // `passOver`: which conversations are not answered. An open one of them that is empty is no tab any more.
+    async create(place, { passOver = () => false } = {}) {
       const saved = await storeOf(place)
       for (const { id } of [...places.get(place)?.tabs ?? []]) await loadEntry(saved, entryOf(place, id))
       // No wait from here on: two requests at once get the same empty conversation.
-      const now = placeOf(place), blank = now.tabs.find(({ id }) => empty(place, id))
-      if (blank && now.last === blank.id) return record(place, entryOf(place, blank.id))
-      if (blank) now.last = blank.id
+      const now = placeOf(place)
+      // A message kept over a restart waits in a conversation that is empty otherwise. That one stays a tab.
+      const taken = now.tabs.map(({ id }) => id).filter(id => empty(place, id) && !entryOf(place, id).waiting.size && passOver(id))
+      if (taken.length) now.tabs = now.tabs.filter(({ id }) => !taken.includes(id))
+      const blank = now.tabs.find(({ id }) => empty(place, id) && !passOver(id))
+      if (!taken.length && blank && now.last === blank.id) return record(place, entryOf(place, blank.id))
+      // Nothing was written there, so the answered conversation gets the project folder.
+      const freed = taken.includes(now.folder)
+      if (freed) now.folder = null
       const id = blank?.id ?? addEmpty(place)
+      now.last = id
+      if (freed) now.folder = id
       save(place)
-      announce(place, id)
+      for (const changed of [...taken, id]) announce(place, changed)
       return record(place, entryOf(place, id))
     },
 
