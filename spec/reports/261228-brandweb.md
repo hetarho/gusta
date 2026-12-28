@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261228-brandweb
-> mode:autopilot | host:srv2304254 | from:2026-12-28T01:06:18.916Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-28T01:06:18.916Z | to:2026-12-28T08:07:13.939Z | push:develop
 
 ## done
 - planning T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T677 T678 T679 T680: completed · claude[claude2]/fable@max (65b96c40e714)
@@ -626,13 +626,13 @@ gusta-kind: report
 - CI bb75e169008132a4cc0ba49e3446495fd8b5a717: unchecked (actions-not-run) https://github.com/hetarho/gusta/commit/bb75e169008132a4cc0ba49e3446495fd8b5a717
 - CI 76e010617a22e7e924892cbc4d5031aa0f90bb15: unchecked (actions-not-run) https://github.com/hetarho/gusta/commit/76e010617a22e7e924892cbc4d5031aa0f90bb15
 - shared integration: merged into develop-next at 7959c037b0aebbf93a6d62ac1e84655482ca355d; no full check here: The work is on develop-next. strength@hq-dev1-pve2-vm2 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
-- time: 16m — planning 16m/1 (model 16m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T655 T656 T657 T658 T659 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 16m; input 8.0M tokens, cache read 97%
-- task checks: 1 runs, 0m
 - usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 7966879, output 92941, cache read 7742654, cache creation 224121; cache read / processed input 97.2%; USD 8.8529388 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/28b6ab50-3143-41de-97f1-921950ab3aed/report.md>)
 - review T662 (unit 1): approved by claude[claude2]@max, 2 findings
 - review T669 (unit 2): approved by claude[claude2]@max, 2 findings
+- time: 1h03m — implementation 47m/2 (model 42m, task checks 5m), gate 0m, CI 0m, host 16m; slowest T662 29m; input 19.5M tokens, cache read 96%
+- task checks: 15 runs, 5m
 
 ## next
-- loop stopped: max-units
+- loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at 7959c037b0aebbf93a6d62ac1e84655482ca355d
+- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at 2ba906f1256ce8e02d15b1b7fae8448bd0188f6a
