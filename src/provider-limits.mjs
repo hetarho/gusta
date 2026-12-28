@@ -2,7 +2,7 @@ import { readFile, writeFile, rename, mkdir, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
-import { TIERS } from './agent-catalog.mjs'
+import { modelFamily, TIERS } from './agent-catalog.mjs'
 import { git } from './workspace.mjs'
 
 // Why an AI tool's headless run failed, read from what its adapter kept (no model call, no I/O): a usage
@@ -135,6 +135,21 @@ const USAGE_WINDOWS = {
 // The groups of other makers' models with windows of their own, by tool and id: the family words of TIERS each one
 // covers. A group that is missing here is not counted.
 const USAGE_GROUPS = { agy: { '3p': ['haiku', 'sonnet', 'opus', 'fable'] } }
+// The group a model counts with, by id. null: the figure of its account, also for a model without a family word.
+export function modelGroup(tool, model) {
+  const family = modelFamily(tool, model)
+  return Object.entries(USAGE_GROUPS[tool] ?? {}).find(([, families]) => families.includes(family))?.[0] ?? null
+}
+// What a limit on a group (null: on the figure of the account) holds. A tool without groups: all of it, {}. Else
+// `families`, the family words of the models, with `own` for the tool's own ones, which stand for its own setting too.
+// Another group also has a name in `family`, as a limit on one model family has: it leaves the rest of the tool.
+function groupTarget(tool, id) {
+  const groups = USAGE_GROUPS[tool]
+  if (!groups) return {}
+  if (id) return { family: groups[id].join('+'), families: groups[id] }
+  const others = Object.values(groups).flat()
+  return { families: Object.keys(TIERS[tool]).filter((family) => !others.includes(family)), own: true }
+}
 // Tools whose sessions report no figure: one comes only when the tool is asked (accountUsageReport).
 const ASKED_ONLY = ['codex', 'agy']
 
@@ -163,7 +178,8 @@ export function reportedUsage(tool, event, now = Date.now()) {
 }
 
 // record: { tool, model?, events: parsed provider events the adapter kept, text: its stderr tail }.
-// The answer: { kind, scope (tool|family for a block, tool for auth), tool, family?, model?, resetAt?, message }.
+// The answer: { kind, scope (tool|family for a block, tool for auth), tool, family?, families?, own?, model?, resetAt?,
+// message }. A tool with windows by group of models has the group of the session's model at its limit (groupTarget).
 export function classifyFailure({ tool, model = null, events = [], text = '' } = {}, { now = Date.now(), timeZone = null } = {}) {
   const list = (Array.isArray(events) ? events : []).filter((event) => event && typeof event === 'object')
   const messages = []
@@ -210,9 +226,10 @@ export function classifyFailure({ tool, model = null, events = [], text = '' } =
     reset = resetValue(all.match(/limit reached\|(\d{9,13})/i)?.[1]) ?? parseResetText(all, now, { timeZone })
   }
   const resetAt = reset !== null && reset > now ? new Date(reset).toISOString() : null
+  const target = !BLOCKING.includes(kind) ? {} : USAGE_GROUPS[tool] ? groupTarget(tool, modelGroup(tool, family ?? model)) : family ? { family } : {}
   const message = (said || String(text ?? '').trim().split('\n').filter(Boolean).at(-1) || kind).slice(0, 300)
-  return { kind, scope: BLOCKING.includes(kind) ? family ? 'family' : 'tool' : kind === 'auth' ? 'tool' : null, tool,
-    ...(family && BLOCKING.includes(kind) ? { family } : {}), ...(model ? { model } : {}), ...(resetAt && BLOCKING.includes(kind) ? { resetAt } : {}), message }
+  return { kind, scope: BLOCKING.includes(kind) ? target.family ? 'family' : 'tool' : kind === 'auth' ? 'tool' : null, tool,
+    ...target, ...(model ? { model } : {}), ...(resetAt && BLOCKING.includes(kind) ? { resetAt } : {}), message }
 }
 
 // The adapter's stdout line for a classified failure, and its reader (the last line of the output).
@@ -226,14 +243,14 @@ export function parseFailure(output) {
 }
 
 // --- the shared block record -------------------------------------------------------------------
-// <git common dir>/gusta/v1/limits.json: { schemaVersion, entries: [{ tool, account, family?, reason, resetAt,
-// since, at, source: reported|estimated, guessMs?, hits, message? }], usage?: { <tool>/<account>: { percent, resetAt,
+// <git common dir>/gusta/v1/limits.json: { schemaVersion, entries: [{ tool, account, family?, families?, own?, reason,
+// resetAt, since, at, source: reported|estimated, guessMs?, hits, message? }], usage?: { <tool>/<account>: { percent, resetAt,
 // at, windows?: [{ spanMs, percent, resetAt }], groups?: [{ id, families, percent, resetAt, windows }] } },
 // readDay?: the local date of the last daily usage read }. Advisory like timings.json: a lost concurrent write costs
 // one entry or observation, and an entry whose reset has passed no longer blocks anything.
 export const limitsFile = (runtime) => path.join(runtime, 'limits.json')
 export const accountKey = (tool, account = DEFAULT_ACCOUNT) => `${tool}/${account}`
-export const limitKey = (entry) => `${accountKey(entry.tool, entry.account)}/${entry.family ?? '*'}`
+export const limitKey = (entry) => `${accountKey(entry.tool, entry.account)}/${entry.family ?? (entry.own ? 'own' : '*')}`
 export const limitTarget = (entry) => [entry.tool, entry.account !== DEFAULT_ACCOUNT && entry.account, entry.family].filter(Boolean).join('/')
 const valid = (entry) => entry && typeof entry.tool === 'string' && BLOCKING.includes(entry.reason) && Number.isFinite(Date.parse(entry.resetAt))
 const validShare = (seen) => Number.isFinite(seen?.percent) && seen.percent >= 0 && seen.percent <= 100
@@ -258,12 +275,13 @@ export function limitStore(text) {
   } catch { return storeOf([]) }
 }
 const usageSeen = (state, tool, account) => state?.usage?.[accountKey(tool, account)] ?? (account === DEFAULT_ACCOUNT ? state?.usage?.[tool] : null)
-// A tool's last reported percentage, null once its reset passed (or, with no reset, USAGE_TTL_MS after it).
+// When a window that was read at `at` stops counting: at its reset, or USAGE_TTL_MS after the read without one.
+const countsUntil = (resetAt, at) => resetAt ? Date.parse(resetAt) : Date.parse(at) + USAGE_TTL_MS
+// A tool's last reported percentage, null once it stopped counting.
 export function usageShare(state, tool, now = Date.now(), account = DEFAULT_ACCOUNT) {
   const seen = usageSeen(state, tool, account)
   if (!validUsage(seen)) return null
-  const until = seen.resetAt ? Date.parse(seen.resetAt) : Date.parse(seen.at) + USAGE_TTL_MS
-  return until > now ? seen.percent : null
+  return countsUntil(seen.resetAt, seen.at) > now ? seen.percent : null
 }
 // What an account's row says: { usage: percent, usageAt, usageResetAt? } or { usage: null, usageReason }. A figure
 // from before `since`, the account's sign-in, counts as none. A tool that is only asked says `no-report-yet` once it
@@ -304,24 +322,63 @@ export function routingPace(store, tools, now) {
   }
   return pace
 }
+// The percent of every group of models that still counts, as { <tool>/<account>: { <group id>: percent } }.
+export function routingGroups(store, now) {
+  const shares = {}
+  for (const [key, seen] of Object.entries(store?.usage ?? {})) {
+    if (!validUsage(seen)) continue
+    const [tool, account] = key.split('/')
+    const counting = usageGroups(tool, seen.groups).filter(({ resetAt }) => countsUntil(resetAt, seen.at) > now)
+    if (counting.length) shares[accountKey(tool, account)] = Object.fromEntries(counting.map(({ id, percent }) => [id, percent]))
+  }
+  return shares
+}
+// The figure of every account. It carries routingGroups as `groups`, out of its keys, so that every dispatch that hands
+// it to routeAgent hands in both.
 export function routingUsage(store, tools, now) {
   const usage = Object.fromEntries(tools.map(tool => [tool, usageShare(store, tool, now)]))
   for (const key of Object.keys(store?.usage ?? {})) {
     const [tool, account] = key.split('/')
     if (account) usage[key] = usageShare(store, tool, now, account)
   }
-  return usage
+  return Object.defineProperty(usage, 'groups', { value: routingGroups(store, now) })
 }
 
-export const activeLimits = (store, now) => store.entries.filter((entry) => Date.parse(entry.resetAt) > now)
-// What one dispatch routes by, from one read of the store at one time: a caller that reuses its catalog passes all
-// three, so the accounts are ordered by the pace of now and not by the one on the catalog's rows.
-export const routingLimits = (store, tools, now) => ({ held: activeLimits(store, now), usage: routingUsage(store, tools, now), pace: routingPace(store, tools, now) })
+// The full windows that still count, in the form of recorded limits: one entry for the figure of an account and one for
+// each of its groups of models, until the last of its full windows resets.
+function fullWindows(store, now) {
+  return Object.entries(store.usage ?? {}).filter(([, seen]) => validUsage(seen)).flatMap(([key, seen]) => {
+    const [tool, account = DEFAULT_ACCOUNT] = key.split('/')
+    return [{ id: null, ...seen }, ...usageGroups(tool, seen.groups)].flatMap(({ id, percent, resetAt, windows }) => {
+      const last = [{ percent, resetAt }, ...usageWindows(windows)].filter((window) => window.percent >= 100)
+        .map((window) => ({ until: countsUntil(window.resetAt, seen.at), source: window.resetAt ? 'reported' : 'estimated' }))
+        .reduce((a, b) => b.until > a.until ? b : a, { until: now })
+      return last.until > now ? [{ tool, account, ...groupTarget(tool, id), reason: 'usage-limit', resetAt: new Date(last.until).toISOString(), since: seen.at, at: seen.at, source: last.source }] : []
+    })
+  })
+}
+// What nothing may start on now: the recorded limits and the full windows. Of the two on one target the later reset stands.
+export function activeLimits(store, now) {
+  const active = store.entries.filter((entry) => Date.parse(entry.resetAt) > now)
+  for (const full of fullWindows(store, now)) {
+    const index = active.findIndex((entry) => limitKey(entry) === limitKey(full))
+    if (index < 0) active.push(full)
+    else if (Date.parse(full.resetAt) > Date.parse(active[index].resetAt)) active[index] = full
+  }
+  return active
+}
+// What one dispatch routes by, from one read of the store at one time: a caller that reuses its catalog passes all of
+// it, so the accounts are ordered by the pace of now and not by the one on the catalog's rows.
+export function routingLimits(store, tools, now) {
+  const usage = routingUsage(store, tools, now)
+  return { held: activeLimits(store, now), usage, groups: usage.groups, pace: routingPace(store, tools, now) }
+}
+const modelsOf = ({ family, families, own }) => ({ ...(family ? { family } : {}), ...(families ? { families } : {}), ...(own ? { own } : {}) })
 // The store after a usage or rate limit: the reset the tool named, else a guess that doubles while the
 // same target keeps hitting its limit (remembered for a day after its reset).
 export function noteLimit(store, failure, now) {
   if (!BLOCKING.includes(failure?.kind)) return store
-  const entry = { tool: failure.tool, account: failure.account ?? DEFAULT_ACCOUNT, ...(failure.family ? { family: failure.family } : {}) }
+  const entry = { tool: failure.tool, account: failure.account ?? DEFAULT_ACCOUNT, ...modelsOf(failure) }
   const previous = store.entries.find((item) => limitKey(item) === limitKey(entry) && Date.parse(item.resetAt) + REMEMBER_MS > now)
   const said = failure.resetAt && Date.parse(failure.resetAt) > now ? Date.parse(failure.resetAt) : null
   const guessMs = said ? null : previous?.guessMs ? Math.min(previous.guessMs * 2, MAX_GUESS_MS) : GUESS_MS
@@ -331,7 +388,7 @@ export function noteLimit(store, failure, now) {
   return storeOf([...store.entries.filter((item) => limitKey(item) !== limitKey(entry) && Date.parse(item.resetAt) + REMEMBER_MS > now), next], store.usage, store.readDay)
 }
 // What routeAgent must skip while these entries hold.
-export const limitBlocks = (entries) => entries.map((entry) => ({ tool: entry.tool, account: entry.account ?? DEFAULT_ACCOUNT, ...(entry.family ? { family: entry.family } : {}), reason: entry.reason }))
+export const limitBlocks = (entries) => entries.map((entry) => ({ tool: entry.tool, account: entry.account ?? DEFAULT_ACCOUNT, ...modelsOf(entry), reason: entry.reason }))
 export const earliestReset = (entries) => entries.length ? Math.min(...entries.map((entry) => Date.parse(entry.resetAt))) : null
 
 const io = { readFile, writeFile, rename, mkdir, rm }

@@ -3,7 +3,7 @@ import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { routeAgent, routeNamed, routeRecord, routeLabel, runLabel, DEFAULT_SCORE } from '../src/agent-route.mjs'
 import { EFFORT_ROLES, effortsFromSettings, modelsFromSettings, resolvePolicy } from '../src/agent-policy.mjs'
-import { limitStore } from '../src/provider-limits.mjs'
+import { limitBlocks, limitStore, routingLimits, routingUsage } from '../src/provider-limits.mjs'
 
 // Two signed-in tools: Claude's aliases at low..max, a Codex catalog of four families at low..xhigh.
 const CLAUDE = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus', 'fable'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh', 'max'], context: null })) }
@@ -319,8 +319,8 @@ test('도구 없이 지정한 리뷰어 모델은 받을 수 있는 도구를 �
   const limit = (tool) => ({ tool, account: 'default', reason: 'usage-limit' })
   // Agy lists it and Claude Code takes it by its alias: the other tool first, then the author's.
   assert.deepEqual(route().candidates.map(runLabel), ['agy/claude-opus-5-5@high', 'claude/claude-opus-5-5@high'])
-  // Agy at its limit, past the switch, signed out or excluded: Claude runs it at high effort.
-  for (const input of [{ blocked: [limit('agy')] }, { usage: { agy: 95 } }, { catalog: listing({ agy: { ...AGY, loggedIn: false, models: [{ model: 'claude-opus-5-5', efforts: ['low', 'high'], context: null }] } }) }, { policy: policy(['claude']) }]) {
+  // Agy at its limit, past the switch with the group of that model, signed out or excluded: Claude runs it at high effort.
+  for (const input of [{ blocked: [limit('agy')] }, { groups: { 'agy/default': { '3p': 95 } } }, { catalog: listing({ agy: { ...AGY, loggedIn: false, models: [{ model: 'claude-opus-5-5', efforts: ['low', 'high'], context: null }] } }) }, { policy: policy(['claude']) }]) {
     for (const extra of [{}, { recommended: null }, { worker: null }, { worker: null, recommended: null }]) assert.equal(label(route({ ...input, ...extra })), 'claude/claude-opus-5-5@high', JSON.stringify({ ...input, ...extra }).slice(0, 200))
   }
   // Both at their limit: no route.
@@ -671,4 +671,91 @@ test('agents-efforts: 도구 자체 설정에서는 모델 없이 에포트만 �
     assert.equal(named.chosen.effort, 'low')
     assert.equal(pair(named.chosen), 'claude/opus')
   }))
+})
+
+// agy with its own models, one of them without a family word, and two of another maker's group.
+const NOW = Date.parse('2026-01-05T00:00:00Z'), after = (ms) => new Date(NOW + ms).toISOString(), HOUR = 3_600_000
+const GROUPED = { ...AGY, models: ['gemini-neon', 'gemini-hydrogen', 'gemini-pro-orchestrator', 'claude-opus-5-5', 'claude-sonnet-5-5'].map((model) => ({ model, efforts: ['low', 'medium', 'high'], context: null })) }
+const others = ({ tool, model }) => tool === 'agy' && Boolean(model?.startsWith('claude-'))
+const figure = (own, group, resetAt = after(HOUR)) => ({ percent: own, resetAt, at: after(0), ...(group === undefined ? {} : { groups: [{ id: '3p', percent: group, resetAt }] }) })
+// What a dispatch hands in, from a record with these figures.
+const dispatch = (usage, now = NOW) => {
+  const { held, ...rest } = routingLimits(limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage })), ['agy', 'claude', 'codex'], now)
+  return { ...rest, blocked: limitBlocks(held) }
+}
+
+test('a full group of models stops the models of that group, and the other group of the tool still runs', () => {
+  const tools = ['agy', 'claude'], read = catalog(tools, { agy: GROUPED }), route = (input) => routeAgent({ policy: policy(tools), catalog: read, ...input })
+  const own = dispatch({ 'agy/default': figure(100, 0) }), group = dispatch({ 'agy/default': figure(0, 100) })
+  for (const role of ['worker', 'reviewer', 'variant', 'scout', 'coordinator', 'probe']) for (const models of [{}, chosen('-'), chosen('agy:gemini-neon,claude:difficulty'), chosen('agy:claude-opus-5-5,claude:difficulty')]) {
+    // The own group: also agy at its own setting and the model without a family word.
+    const spent = route({ role, models, ...own }).candidates.filter(({ tool }) => tool === 'agy')
+    assert.deepEqual(spent.filter((option) => !others(option)), [], role)
+    const kept = route({ role, models, ...group }).candidates.filter(({ tool }) => tool === 'agy')
+    assert.deepEqual(kept.filter(others), [], role)
+    if (!models.agy?.startsWith('claude-') || role === 'probe') assert.ok(kept.length, `${role} keeps the own models`)
+  }
+  assert.ok(route(own).candidates.some(others))
+  const only = (input) => label(route({ explicit: { tool: 'agy' }, ...input }))
+  assert.deepEqual([only(own), only(group), only({ difficulty: 'simple', ...own }), only({ difficulty: 'simple', ...group })],
+    ['agy/claude-opus-5-5@high', 'agy/gemini-neon@high', 'agy/claude-sonnet-5-5@low', 'agy/gemini-hydrogen@high'])
+  // Whichever model the catalog keeps for a class, the one of the other group takes its place.
+  const pair = (models) => ({ catalog: catalog(tools, { agy: { ...AGY, models: models.map((model, priority) => ({ model, efforts: ['high'], context: null, priority })) } }) })
+  for (const models of [['gemini-neon', 'claude-opus-5-5'], ['claude-opus-5-5', 'gemini-neon']]) {
+    assert.deepEqual([{}, own, group].map((input) => only({ ...pair(models), ...input })), [`agy/${models[0]}@high`, 'agy/claude-opus-5-5@high', 'agy/gemini-neon@high'])
+  }
+  // A conversation has no models to fall back on: the tool's own setting, or the model the owner chose.
+  const talk = (input) => only({ role: 'coordinator', catalog: { ...read, options: [] }, ...input })
+  assert.deepEqual([talk(own), talk(group), talk({ models: { agy: 'claude-opus-5-5' }, ...own }), talk({ models: { agy: 'claude-opus-5-5' }, ...group })], ['-', 'agy', 'agy/claude-opus-5-5', '-'])
+  // As written, without a catalog.
+  const written = (recommended, input) => runLabel(routeAgent({ policy: policy(tools), recommended, ...input }).chosen)
+  assert.deepEqual([written('agy/claude-opus-5-5@high', own), written('agy/gemini-neon@high', own), written('agy/claude-opus-5-5@high', group), written('agy/gemini-pro-orchestrator@high', group)],
+    ['agy/claude-opus-5-5@high', 'claude', 'claude', 'agy/gemini-pro-orchestrator@high'])
+})
+
+test('the switch rule compares a model of a group with the percent of its group, and every other option with the figure of the account', () => {
+  const tools = ['agy', 'claude'], read = catalog(tools, { agy: GROUPED }), route = (input) => routeAgent({ policy: policy(tools), catalog: read, ...input })
+  const opus = 'agy/claude-opus-5-5@high', neon = 'agy/gemini-neon@high'
+  const group = dispatch({ 'agy/default': figure(10, 95) }), own = dispatch({ 'agy/default': figure(95, 10) })
+  assert.deepEqual([group.blocked, own.blocked], [[], []])
+  // The run: runs as written under the switch of its own group, and yields to another option past it.
+  assert.deepEqual([label(route({ recommended: neon, ...group })), label(route({ recommended: opus, ...own }))], [neon, opus])
+  const past = route({ recommended: opus, ...group })
+  assert.deepEqual([past.source, others(past.chosen), past.skipped], ['nearest', false, [{ option: { tool: 'agy', model: 'claude-opus-5-5', effort: 'high' }, reason: 'over-switch' }]])
+  assert.equal(label(route({ explicit: { tool: 'agy' }, recommended: opus, ...group })), neon)
+  assert.equal(label(route({ explicit: { tool: 'agy' }, recommended: neon, ...own })), opus)
+  // A reviewer keeps its class first and takes the group under the switch within it.
+  const review = (input) => label(route({ role: 'reviewer', worker: { tool: 'claude', model: 'opus', effort: 'high' }, ...input }))
+  assert.deepEqual([review(group), review(own)], [neon, opus])
+  // For the other roles an option past the switch stays behind every option under it.
+  for (const input of [group, own]) for (const role of ['worker', 'scout', 'probe']) {
+    const behind = route({ role, ...input }).candidates.map((option) => option.tool === 'agy' && others(option) === (input === group))
+    assert.ok(behind.includes(true) && behind.indexOf(true) > behind.lastIndexOf(false), role)
+  }
+  // At its own setting, and with a model without a family word, the tool counts by the figure of the account.
+  assert.deepEqual([group, own].map((input) => route({ models: chosen('-'), ...input }).chosen.tool), ['agy', 'claude'])
+  assert.deepEqual([group, own].map((input) => route({ recommended: 'agy/gemini-pro-orchestrator@high', ...input }).source), ['task', 'nearest'])
+  // Each account by its own group. A group without a figure is not known to be past the switch.
+  const accounts = ['default', 'team'].map((name) => ({ label: name, loggedIn: true }))
+  const account = (recommended, usage) => route({ catalog: catalog(tools, { agy: { ...GROUPED, accounts } }), recommended, ...dispatch(usage) }).chosen.account
+  const usage = { 'agy/default': figure(10, 95), 'agy/team': figure(95, 10) }
+  assert.deepEqual([account(opus, usage), account(neon, usage), account(opus, { 'agy/default': figure(95) })], ['team', 'default', 'default'])
+  // A caller that hands in the usage alone hands in the groups with it.
+  const store = limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage: { 'agy/default': figure(10, 95) } }))
+  assert.deepEqual(route({ recommended: opus, usage: routingUsage(store, tools, NOW) }), route({ recommended: opus, usage: group.usage, groups: group.groups }))
+  assert.equal(route({ recommended: opus, usage: routingUsage(store, tools, NOW) }).source, 'nearest')
+})
+
+test('an account with a full window is passed over as at its limit until the reset, and then runs again without a new read', () => {
+  const accounts = ['default', 'team'].map((name) => ({ label: name, loggedIn: true }))
+  for (const [tool, probe] of [['claude', CLAUDE], ['codex', CODEX], ['agy', GROUPED]]) {
+    const route = (usage, now, tools = [tool]) => routeAgent({ policy: policy(tools), catalog: catalog(BOTH.concat('agy'), { [tool]: { ...probe, accounts } }), models: chosen('-'), ...dispatch(usage, now) })
+    const one = { [`${tool}/default`]: figure(100), [`${tool}/team`]: figure(95) }, both = { ...one, [`${tool}/team`]: figure(100, undefined, after(2 * HOUR)) }
+    // Past the switch still runs, and full does not.
+    assert.equal(route(one, NOW).chosen.account, 'team')
+    const none = route(both, NOW)
+    assert.deepEqual([none.chosen, none.skipped], [null, accounts.map(({ label: account }) => ({ option: { tool, account }, reason: 'usage-limit' }))])
+    assert.notEqual(route(both, NOW, [tool, ...BOTH.filter((name) => name !== tool)]).chosen.tool, tool)
+    assert.equal(route(both, NOW + HOUR).chosen.account, 'default')
+  }
 })
