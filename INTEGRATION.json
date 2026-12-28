@@ -1828,11 +1828,11 @@
       "branch": "gusta-session-start-brandc-bed26a9a",
       "head": "6c8007248c2a895d8e044c0ccf5bd9db95a9ef0e",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T17:28:35.930Z",
+      "status": "paused",
+      "at": "2026-12-28T17:28:37.709Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "session-ended"
     }
   },
   "gate": null,
