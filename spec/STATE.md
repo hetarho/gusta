@@ -38,7 +38,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 72 | 72 | - | 0 |
-| WEB | 81 | 81 | - | 0 |
+| WEB | 82 | 82 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -55,6 +55,8 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
+| T724 | The server replaces an empty marked conversation when a trusted device starts a new one | WEB ARCH | - | todo |
+| T725 | The new-conversation press asks the server in a marked room also when an empty tab is shown | WEB ARCH | T724 | todo |
 | T726 | A sheet is pushed down from anywhere on it | WEB ARCH | - | todo |
 
 ## work
@@ -71,6 +73,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
+- gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
 - gusta-implement-task T726
 - gusta-implement-task T693
 - inspect work board for remaining tasks
