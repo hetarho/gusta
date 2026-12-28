@@ -682,3 +682,70 @@ test('a worker routed to a different profile replaces its coordinator’s inheri
   assert.equal(worker.CLAUDE_CONFIG_DIR, second.dir)
   assert.equal(worker.CODEX_HOME, undefined)
 })
+
+const unitAnswer = { kind: 'task', id: 'T001', outcome: 'completed', pushed: false, next: 'implementation' }
+const timed = (minutes) => new Date(Date.UTC(2026, 0, 1, 0, minutes)).toISOString()
+const waitEvents = [{ type: 'user', timestamp: timed(0) }, { type: 'assistant', timestamp: timed(1), message: { id: 'm1', content: [{ type: 'text', text: 'private words' }] } },
+  { type: 'user', timestamp: timed(6) }, { type: 'assistant', timestamp: timed(7), message: { id: 'm2' } }]
+const answerEvent = (answer = unitAnswer) => ({ type: 'result', is_error: false, structured_output: answer })
+// A stand-in Claude in a Git checkout, and what unit-waits.jsonl holds after its session.
+async function waitRun(t, { events = [...waitEvents, answerEvent()], exit = 0, role = 'unit', env = {}, before, assignment = {} } = {}) {
+  const fixture = await stub(t, 'claude', `process.stdin.resume();process.stdin.on('end',()=>{process.stdout.write(${JSON.stringify(events.map((event) => JSON.stringify(event)).join('\n'))},()=>process.exit(${exit}))});`)
+  execFileSync('git', ['init', '-q', fixture.root])
+  await before?.(fixture.root)
+  const { CLAUDE_CODE_PROMPT_CACHE_TTL, ...clean } = process.env
+  let log = ''
+  const outcome = await executeAgentAdapter({ provider: 'claude', job: { ...job(fixture.root, role), ...assignment }, env: { ...clean, PATH: `${fixture.root}${path.delimiter}${process.env.PATH}`, ...env }, log: (text) => { log += text } })
+    .then((result) => ({ result }), (error) => ({ error }))
+  const text = await readFile(path.join(fixture.root, '.git', 'gusta', 'v1', 'unit-waits.jsonl'), 'utf8').catch(() => '')
+  return { ...outcome, log, text, root: fixture.root, records: text.split('\n').filter(Boolean).map((line) => JSON.parse(line)) }
+}
+
+test('a Claude unit records its request waits without observe or usage measurement, and nothing it said', async (t) => {
+  const { result, records, text, root } = await waitRun(t)
+  assert.equal(result.id, 'T001')
+  assert.equal(records.length, 1)
+  const { at, ...record } = records[0]
+  assert.ok(Number.isFinite(Date.parse(at)))
+  assert.deepEqual(record, { kind: 'waits', task: 'T001', requests: 2, longWaits: 1, longestWaitMs: 360_000, ttl: null })
+  assert.ok(!text.includes('private words') && !text.includes(root))
+  // The loop names the task of a unit in its brief.
+  const briefed = await waitRun(t, { assignment: { taskId: undefined, brief: { taskId: 'T002' } } })
+  assert.equal(briefed.records[0].task, 'T002')
+})
+
+test('request waits are recorded for a failed session and beside a lifetime the owner set', async (t) => {
+  const failed = await waitRun(t, { events: waitEvents, exit: 1, env: { CLAUDE_CODE_PROMPT_CACHE_TTL: '1h' } })
+  assert.match(failed.error.message, /claude 실행 실패/)
+  assert.deepEqual(failed.records.map(({ requests, ttl }) => [requests, ttl]), [[2, '1h']])
+})
+
+test('a repaired unit is one record over both of its launches', async (t) => {
+  const events = [...waitEvents, answerEvent({ ...unitAnswer, agentChecks: [{ ...unitCheck(), candidate: 'not-a-sha' }] })]
+  const { log, records } = await waitRun(t, { events })
+  assert.match(log, /asking the same session once/)
+  assert.deepEqual(records.map(({ requests }) => requests), [2])
+})
+
+test('workers, reviewers, other tools, wrapped units and units of one request record no waits', async (t) => {
+  assert.deepEqual((await waitRun(t, { role: 'worker', events: [...waitEvents, answerEvent({ outcome: 'completed', summary: 'done' })] })).records, [])
+  assert.deepEqual((await waitRun(t, { role: 'reviewer', events: [...waitEvents, answerEvent({ verdict: 'approved', summary: 'ok', findings: [] })] })).records, [])
+  assert.deepEqual((await waitRun(t, { events: [...waitEvents.slice(0, 2), answerEvent()] })).records, [])
+  for (const provider of ['codex', 'agy']) {
+    const fixture = await stub(t, provider, `process.stdin.resume();process.stdin.on('end',()=>{console.log(${JSON.stringify(waitEvents.map((event) => JSON.stringify(event)).join('\n'))})});`)
+    execFileSync('git', ['init', '-q', fixture.root])
+    await executeAgentAdapter({ provider, job: job(fixture.root, 'unit'), env: { ...fixture.env, PATH: `${fixture.root}${path.delimiter}${process.env.PATH}` }, log: () => {} }).catch(() => {})
+    await assert.rejects(readFile(path.join(fixture.root, '.git', 'gusta', 'v1', 'unit-waits.jsonl')), { code: 'ENOENT' }, provider)
+  }
+  // The built-in adapter refuses a job a command adapter handed it, before any session.
+  const { root } = await waitRun(t, { events: [answerEvent()] })
+  assert.throws(() => execFileSync(process.execPath, [new URL('../bin/gusta-agent-adapter.mjs', import.meta.url).pathname, '--provider', 'claude'],
+    { input: JSON.stringify(job(root, 'unit')), env: { ...process.env, PATH: root, GUSTA_COMMAND_ADAPTER: path.join(root, 'wrapped') }, stdio: 'pipe' }))
+  await assert.rejects(readFile(path.join(root, '.git', 'gusta', 'v1', 'unit-waits.jsonl')), { code: 'ENOENT' })
+})
+
+test('a wait record that cannot be written leaves the result of the unit unchanged', async (t) => {
+  const { result, log, records } = await waitRun(t, { before: (root) => mkdir(path.join(root, '.git', 'gusta', 'v1', 'unit-waits.jsonl'), { recursive: true }) })
+  assert.equal(result?.outcome, 'completed', log); assert.deepEqual(records, [])
+  assert.match(log, /request waits unavailable/)
+})

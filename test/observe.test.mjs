@@ -6,6 +6,8 @@ import path from 'node:path'
 import { fixture } from './helpers/vibe-fixture.mjs'
 import { OBSERVE_HINT, observeFile, observeSummary, readObservations, recordObservation, vibeObserve } from '../src/observe.mjs'
 import { agentPrompt, executeAgentAdapter } from '../src/agent-adapter.mjs'
+import { limitsRuntime } from '../src/provider-limits.mjs'
+import { waitsFile } from '../src/request-waits.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { vibeStatus } from '../src/vibe.mjs'
 
@@ -82,4 +84,18 @@ test('an observed adapter session records its time and tokens without a usage ru
   // The first request's input is the session's starting context: fixed parts and the prompt.
   assert.deepEqual([event.requests, event.firstInput], [1, 60])
   assert.ok(!(await readFile(file, 'utf8')).includes('done'))
+})
+
+test('observe show lists the request waits of Claude loop units whatever the setting', async (t) => {
+  const { root } = await fixture(t)
+  assert.deepEqual((await vibeObserve({ targetRoot: root, step: 'show' })).unitWaits, { units: 0, withLongWait: 0, recent: [] })
+  const file = waitsFile(await limitsRuntime(root))
+  for (let index = 0; index < 11; index += 1) await recordObservation(file, { kind: 'waits', task: `T${index}`, requests: 3, longWaits: index === 10 ? 1 : 0, longestWaitMs: 1000, ttl: null }, { now: () => new Date(index) })
+  for (const on of [false, true]) {
+    if (on) await vibeSettings({ targetRoot: root, set: ['observe=true'] })
+    const shown = await vibeObserve({ targetRoot: root, step: 'show' })
+    assert.equal(shown.observe, on); assert.equal(shown.notes.count, 0)
+    assert.deepEqual([shown.unitWaits.units, shown.unitWaits.withLongWait, shown.unitWaits.recent.length], [11, 1, 10])
+    assert.deepEqual(shown.unitWaits.recent.at(-1), { at: new Date(10).toISOString(), task: 'T10', requests: 3, longWaits: 1, longestWaitMs: 1000, ttl: null })
+  }
 })

@@ -168,7 +168,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 usage-measurement=true일 때만 Claude 네이티브 부모·하위 로그의 기준선/사용량 스냅샷.
                                                 marker는 도구 명령에 직접 쓴 임의 리터럴. --session 보고만 하면 세션 전체; adapter 합계와 더하지 않음
   vibe observe add --text '<무엇이 어디서>' [--ref <경로|ID>] [--tag <tag>] | observe show
-                                                SETTINGS observe=true일 때 이상한 점 한 줄 메모(false면 기록 안 함)·요약(메모·비싼 세션·튀는 세션·느린 task 검사)
+                                                SETTINGS observe=true일 때 이상한 점 한 줄 메모(false면 기록 안 함)·요약(메모·비싼 세션·튀는 세션·느린 task 검사·Claude loop 단위의 요청 사이 대기, 대기는 설정과 무관하게 기록)
   vibe design [start --tag <tag> [--scope <text>] [--new] | save | verify [--verify <command> ...] [--timeout-ms <ms>] | end]
                                                 디자인 모드(gusta-design-mode): 이 checkout의 Git 디렉터리에 디자인 중 상태 쓰기·task 검사·삭제.
                                                 save는 작업 트리(미추적 포함, 무시 파일 제외)를 커밋 없이 스냅샷해 원격 refs/gusta/design/<tag>에 올린다

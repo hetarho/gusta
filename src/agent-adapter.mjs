@@ -13,6 +13,7 @@ import { agyArguments, agyEnvironment, agyInput, agyEvent, agyConversation, agyU
 import { AGENT_CONFIG } from './constants.mjs'
 import { usageCollector, persistUsage } from './usage-measurement.mjs'
 import { OBSERVE_HINT, recordObservation } from './observe.mjs'
+import { requestWaits, waitsFile } from './request-waits.mjs'
 import { secretHint } from './secret-guard.mjs'
 import { classifyFailure, reportedUsage, recordUsage, limitsRuntime } from './provider-limits.mjs'
 import { AGENT_CHECK_SCHEMA, validateAgentAcceptance, expandCandidates, salvageAgentChecks } from './agent-acceptance.mjs'
@@ -432,6 +433,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
   const agy = provider === 'agy'
   const prompt = await agentPrompt(promptJob, provider), started = Date.now()
   const collector = usageMeasurement || job.observe ? usageCollector(provider, model) : null
+  const waits = provider === 'claude' && job.role === 'unit' ? requestWaits() : null
   let sessionId = job.resume ?? null, returned, succeeded = false, failure, observed = null
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-agent-'))
   const files = { schema: path.join(temporary, 'schema.json'), result: path.join(temporary, 'result.json') }
@@ -468,7 +470,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
           if (failing.length > 8) failing.shift()
         } catch {}
       }
-      const keep = (line) => { if (!line.trim()) return; last = line; if (resultEvent(line)) answer = line; else watch(line) }
+      const keep = (line) => { if (!line.trim()) return; waits?.push(line); last = line; if (resultEvent(line)) answer = line; else watch(line) }
       // agy: the first event names the conversation; the result event holds the answer or the error.
       const take = (line) => {
         const event = agyEvent(line)
@@ -578,6 +580,14 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
     return returned
   } catch (error) { failure = error; throw error }
   finally {
+    // First: a unit the host cuts is killed two seconds after the signal.
+    const waited = waits?.finish()
+    if (waited?.requests >= 2) {
+      try {
+        const runtime = await limitsRuntime(job.workspace)
+        if (runtime) await recordObservation(waitsFile(runtime), { kind: 'waits', task: job.taskId ?? job.brief?.taskId ?? null, ...waited, ttl: childEnv.CLAUDE_CODE_PROMPT_CACHE_TTL ?? null })
+      } catch (error) { log(`request waits unavailable: ${error.message}\n`) }
+    }
     const finished = collector?.finish({ ok: succeeded, resumed: Boolean(job.resume) })
     if (observed) {
       try {
