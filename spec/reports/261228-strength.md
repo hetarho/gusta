@@ -2,10 +2,13 @@
 gusta-kind: report
 ---
 # REPORT 261228-strength
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-28T05:51:37.152Z | to:2026-12-28T05:55:25.687Z | push:develop
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-28T05:51:37.152Z | to:2026-12-28T12:00:59.543Z | push:develop
 
 ## done
 - session T697: cancelled (stop-file) · claude/sonnet@high → claude (0973fcc77c34)
+- 작업 묶음 strength (T697의 첫 단독 실행을 멈추고 병렬로 바꿈): T689, T697–T714, T718 통합. 묶음 끝 2c8ee077, develop 반영 983c7652
+- develop과의 병합: 겹친 14개 파일을 양쪽 변경을 모두 살려 풀고, 바뀐 서버 설정 이름을 새 테스트에 맞춤
+- T721·T722는 스스로 가리키는 실패가 없어 거둠
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -596,9 +599,11 @@ gusta-kind: report
 - 261228 parked ARCH-18: 호스트 미리보기 gusta web preview list·stop에 serve와 같은 계정 검사를 주는 부분은 주차했다. 확인: 관리되는 서비스 계정이 없으면 previewRoute가 모든 호출자를 통과시키고(src/hyper-cli.mjs:82의 !service) 이어서 프로젝트 폴더에서 Git이 돈다(src/hyper-preview-cli.mjs:184). root, 그리고 계정이 하나만 있거나 남의 계정·손상된 기록인 반쯤 만든 호스트도 통과한다. 같은 검사를 주면 오늘 허용되는 이 호출자들이 거절되어 허용 범위가 좁아진다(보안 정책). T676·T687은 부모 커밋의 답을 그대로 두고 테스트로 고정한다. 정할 것: list·stop을 호스트 없음 조건(root 아님, 두 계정 없음, 문제 없음)으로 좁힐지. 같은 이유로 developmentRun·serveRefusal·첫 실행이 조회 실패 세 경우(getent 실패, 기준 경로 stat 실패, 계정 없는 기록 폴더)에 거절할지도 열려 있다.
 
 ## checks
+- 고정 후보 2c8ee077에서 npm run check 통과: 테스트 3,661건 중 통과 3,654, 실패 0, 건너뜀 7. 스킬 24개 구조와 패키징 검사 포함, 7분 41초
+- 실행하지 않음: CI(main push와 PR에서만 돈다), 실제 순위로 하는 강점 표 갱신, 화면 확인
 - time: 4m — failed 3m/1 (model 3m, task checks 1m), gate 0m, CI 0m, host 1m
 - task checks: 2 runs, 1m
 
 ## next
-- loop stopped: stop-file
-- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- 남은 태스크: T693(리뷰어 규칙과 대기 기록을 다른 안내서와 FORMAT에 적기)은 선행 태스크가 모두 끝나 시작할 수 있다
+- 결정함의 261228 T689, T699, T701, T707, T714, T718 줄을 확인한다
