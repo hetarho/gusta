@@ -1,4 +1,5 @@
 import test from 'node:test'
+import './helpers/hermetic-env.mjs'
 import assert from 'node:assert/strict'
 import { writeFile, readFile, mkdir, chmod } from 'node:fs/promises'
 import path from 'node:path'
