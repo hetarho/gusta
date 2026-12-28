@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T06:39:58.635Z",
-  "sourceCommit": "3b71059962a8ee4ee39d0562b0233625aed78bc9",
+  "snapshotAt": "2026-12-28T06:54:43.063Z",
+  "sourceCommit": "56356b1ebd32a77e78830ade42f94f28ca698410",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -32,7 +32,7 @@
       "T711",
       "T712"
     ],
-    "runner": {
+    "lastRun": {
       "id": "27735033-fbe2-443b-a781-1c658936f88f",
       "adapter": "builtin",
       "providers": {
@@ -55,6 +55,20 @@
         }
       ],
       "startedAt": "2026-12-28T05:58:13.439Z",
+      "stoppedAt": "2026-12-28T06:54:42.220Z",
+      "dispatched": 36,
+      "outcome": "interrupted",
+      "failures": [
+        {
+          "attempt": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+          "error": "worker retry limit"
+        },
+        {
+          "attempt": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+          "role": "reviewer",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+        }
+      ],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -63,8 +77,8 @@
     "total": 17,
     "completed": 9,
     "remaining": 8,
-    "running": 1,
-    "review": 0,
+    "running": 0,
+    "review": 1,
     "blocked": 1,
     "unassigned": 6
   },
@@ -125,7 +139,7 @@
         "T708",
         "T711"
       ],
-      "status": "doing"
+      "status": "ready"
     },
     {
       "id": "T712",
@@ -164,6 +178,7 @@
       "submittedAt": "2026-12-28T06:08:03.802Z",
       "integratedCommit": "e13c4e7318feb87a666c5f46035d6f5817311416",
       "integratedAt": "2026-12-28T06:10:29.599Z",
+      "cleanedAt": "2026-12-28T06:54:37.972Z",
       "risk": null,
       "dispatch": {
         "id": "8e19ed05-ca98-4e42-8061-badbf7ef2c40",
@@ -410,6 +425,7 @@
       "submittedAt": "2026-12-28T06:03:18.984Z",
       "integratedCommit": "ede1ddf18c6a95078d601772db4cec65c0d9b02c",
       "integratedAt": "2026-12-28T06:05:06.162Z",
+      "cleanedAt": "2026-12-28T06:54:38.500Z",
       "risk": null,
       "dispatch": {
         "id": "9a0316ea-bd20-4acd-9feb-cf380baafd85",
@@ -494,6 +510,7 @@
       "submittedAt": "2026-12-28T06:03:10.199Z",
       "integratedCommit": "17fa73c0d889ce6155f32e1d123718c84f832476",
       "integratedAt": "2026-12-28T06:08:24.728Z",
+      "cleanedAt": "2026-12-28T06:54:39.036Z",
       "risk": null,
       "dispatch": {
         "id": "bbf6628e-d933-422d-b77c-3f32cc82bfa9",
@@ -583,6 +600,7 @@
       "submittedAt": "2026-12-28T06:00:18.496Z",
       "integratedCommit": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
       "integratedAt": "2026-12-28T06:02:16.859Z",
+      "cleanedAt": "2026-12-28T06:54:39.574Z",
       "risk": null,
       "dispatch": {
         "id": "0bb7637c-d315-493b-928a-b9b70e4a7c0d",
@@ -663,6 +681,7 @@
       "submittedAt": "2026-12-28T06:32:20.162Z",
       "integratedCommit": "3b71059962a8ee4ee39d0562b0233625aed78bc9",
       "integratedAt": "2026-12-28T06:34:52.143Z",
+      "cleanedAt": "2026-12-28T06:54:40.315Z",
       "risk": null,
       "dispatch": {
         "id": "38f6b594-736b-4545-99fb-78c1f78481ac",
@@ -833,6 +852,7 @@
       "submittedAt": "2026-12-28T06:13:03.317Z",
       "integratedCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
       "integratedAt": "2026-12-28T06:15:02.145Z",
+      "cleanedAt": "2026-12-28T06:54:40.922Z",
       "risk": null,
       "dispatch": {
         "id": "15f5ed09-6220-4f50-ae4b-314f7356e4f6",
@@ -940,6 +960,7 @@
       "submittedAt": "2026-12-28T06:22:54.961Z",
       "integratedCommit": "01b70c8b02a99afbb3393dfe83e4a0f72e8017ab",
       "integratedAt": "2026-12-28T06:25:36.483Z",
+      "cleanedAt": "2026-12-28T06:54:41.536Z",
       "risk": null,
       "dispatch": {
         "id": "332fe0ad-7b7b-4698-bdc6-3416526eedd5",
@@ -1060,6 +1081,9 @@
       "submittedBase": "3b71059962a8ee4ee39d0562b0233625aed78bc9",
       "submissionId": "11841808-9601-4648-8a48-7eed67ee76a0",
       "submittedAt": "2026-12-28T06:38:39.974Z",
+      "integratedCommit": "56356b1ebd32a77e78830ade42f94f28ca698410",
+      "integratedAt": "2026-12-28T06:40:01.526Z",
+      "cleanedAt": "2026-12-28T06:54:42.093Z",
       "risk": null,
       "dispatch": {
         "id": "de1a9a8b-cb91-4d10-9895-87ca103d0113",
@@ -1113,6 +1137,13 @@
           "startedAt": "2026-12-28T06:38:38.947Z",
           "finishedAt": "2026-12-28T06:38:39.587Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+          "startedAt": "2026-12-28T06:39:59.435Z",
+          "finishedAt": "2026-12-28T06:40:00.875Z"
+        }
       ]
     },
     {
@@ -1123,23 +1154,98 @@
         "T710"
       ],
       "lane": null,
-      "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-2",
+      "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-1",
       "contributors": [
-        "27735033-fbe2-443b-a781-1c658936f88f/worker-2"
+        "27735033-fbe2-443b-a781-1c658936f88f/worker-2",
+        "27735033-fbe2-443b-a781-1c658936f88f/worker-1"
       ],
-      "status": "doing",
+      "status": "ready",
+      "reason": null,
       "createdAt": "2026-12-28T06:35:00.118Z",
       "startCommit": "3b71059962a8ee4ee39d0562b0233625aed78bc9",
+      "verifiedCommit": "5d22ef4238cece3ec9986b4e315e79ce5ae7dacd",
+      "submittedBase": "56356b1ebd32a77e78830ade42f94f28ca698410",
+      "submissionId": "c538c1de-599c-40ee-80a3-db08005a8f07",
+      "submittedAt": "2026-12-28T06:53:27.721Z",
+      "risk": null,
       "dispatch": {
-        "id": "cde9acb6-f9d8-4c88-9eb0-72d56da89f18",
+        "id": "976d3403-9766-4bc0-89f9-27a5d7540221",
         "runner": "27735033-fbe2-443b-a781-1c658936f88f",
-        "role": "worker",
-        "slot": 2,
-        "provider": "claude",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
         "model": null,
-        "status": "running",
-        "startedAt": "2026-12-28T06:35:02.854Z"
-      }
+        "status": "finished",
+        "startedAt": "2026-12-28T06:53:31.256Z",
+        "finishedAt": "2026-12-28T06:54:37.271Z",
+        "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+        "summary": null
+      },
+      "reviewHistory": [
+        {
+          "id": "29145dd4-eccf-4f11-9126-0a72f40f887c",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T710 커밋 577360a5의 자동 갱신과 전달 절차를 검토했습니다. 테스트 서버에서 실제 갱신이 시작될 수 있고, 방에서 수동 갱신하면 로비와 다른 표를 사용합니다. 작업자는 관련 테스트 성공과 기존 hyper-lobby 실패 6건을 보고했습니다. 최종 검증은 호스트에 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T710 · src/hyper-server.mjs:483,501",
+              "message": "serveCLI는 dailyUsageRead를 기본으로 켭니다. test/hyper-e2e.test.mjs:289–290에서 실제 CLI로 띄우는 테스트 서버도 이 경로를 타므로, 배포 표 날짜로부터 7일이 지나면 실제 갱신 프로세스를 시작하고 외부 요청을 보낼 수 있습니다. 테스트 환경에서는 이 경로에서도 갱신을 차단하고, 갱신 기한이 지난 조건으로 격리된 검증을 추가해 주세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T710 · src/agent-strengths-cli.mjs:124–125, src/hyper-accounts-view.mjs:302–309",
+              "message": "두 사용자 환경에서 방이 `gusta agents strengths renew`를 실행하면 프로젝트 사용자 파일만 바뀝니다. 서버는 서비스 사용자 파일만 감시하므로 다음 날 다시 전달할 때까지 방과 로비의 브리핑이 달라지고 수동 갱신 결과도 사라집니다. ARCH-45의 기기당 하나의 표를 지키도록 방에서 독립적인 갱신·복원을 막고 로비에서 실행하도록 안내하거나, ARCH-18이 허용하는 방식으로 서버 측에서 처리해 주세요. 수동 갱신 뒤에도 두 브리핑이 일치하는지 확인해 주세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T710 · src/hyper-accounts-view.mjs:294–314, src/strengths-renew.mjs:277–280",
+              "message": "프로세스 생성이 비동기 error 이벤트로 실패하면 startRenewal이 오류를 무시하고 true를 반환합니다. 갱신 결과 파일에도 failure가 남지 않아 서버 로그에 실패가 표시되지 않습니다. 현재 테스트의 동기 예외와 별개로 비동기 시작 실패도 경고로 전달하는 방안을 권합니다."
+            }
+          ],
+          "commit": "577360a5b7a11ab156f9258b8396667b96690d70",
+          "baseCommit": "56356b1ebd32a77e78830ade42f94f28ca698410",
+          "submissionId": "7371d247-89c4-4851-902f-53c44e1ef02c",
+          "createdAt": "2026-12-28T06:46:43.404Z",
+          "finishedAt": "2026-12-28T06:48:27.901Z",
+          "invalidatedAt": "2026-12-28T06:48:28.251Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "3df05dfa-2acd-447c-b327-707c12bc2c23",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "reviewing",
+          "commit": "5d22ef4238cece3ec9986b4e315e79ce5ae7dacd",
+          "baseCommit": "56356b1ebd32a77e78830ade42f94f28ca698410",
+          "submissionId": "c538c1de-599c-40ee-80a3-db08005a8f07",
+          "createdAt": "2026-12-28T06:53:30.585Z",
+          "invalidatedAt": "2026-12-28T06:54:37.167Z",
+          "invalidationReason": "adapter exited 1: codex 실행 실패 (interrupted)"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T710",
+          "commit": "5d22ef4238cece3ec9986b4e315e79ce5ae7dacd",
+          "at": "2026-12-28T06:53:27.654Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T06:53:27.172Z",
+              "finishedAt": "2026-12-28T06:53:27.506Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T06:53:27.172Z",
+          "finishedAt": "2026-12-28T06:53:27.506Z"
+        }
+      ]
     }
   ],
   "history": [
@@ -7217,6 +7323,901 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1596,
+      "at": "2026-12-28T06:40:01.118Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "df26ae48-bb84-40c7-af15-d1bb6e932594",
+      "taskId": "T709",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+            "startedAt": "2026-12-28T06:39:59.435Z",
+            "finishedAt": "2026-12-28T06:40:00.875Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1597,
+      "at": "2026-12-28T06:40:01.526Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "df26ae48-bb84-40c7-af15-d1bb6e932594",
+      "taskId": "T709",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "56356b1ebd32a77e78830ade42f94f28ca698410",
+        "integratedAt": "2026-12-28T06:40:01.526Z"
+      }
+    },
+    {
+      "sequence": 1598,
+      "at": "2026-12-28T06:44:50.837Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1599,
+      "at": "2026-12-28T06:44:51.297Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1600,
+      "at": "2026-12-28T06:44:51.499Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1601,
+      "at": "2026-12-28T06:46:40.346Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "577360a5b7a11ab156f9258b8396667b96690d70",
+        "submittedBase": "56356b1ebd32a77e78830ade42f94f28ca698410",
+        "submissionId": "7371d247-89c4-4851-902f-53c44e1ef02c",
+        "submittedAt": "2026-12-28T06:46:40.346Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T710",
+            "commit": "577360a5b7a11ab156f9258b8396667b96690d70",
+            "at": "2026-12-28T06:46:40.273Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T06:46:39.764Z",
+                "finishedAt": "2026-12-28T06:46:40.131Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T06:46:39.764Z",
+            "finishedAt": "2026-12-28T06:46:40.131Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1602,
+      "at": "2026-12-28T06:46:40.460Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "cde9acb6-f9d8-4c88-9eb0-72d56da89f18",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:35:02.854Z",
+          "finishedAt": "2026-12-28T06:46:40.460Z",
+          "error": null,
+          "summary": "T710 구현을 마쳤습니다. 새 테스트 7개는 모두 통과했습니다. `vibe check --tier task`는 실패(exit 1)로 끝났습니다. `test/hyper-lobby.test.mjs`의 6개가 실패했고, 손대지 않은 기준 커밋에서도 이 기기에서는 같은 6개만 실패합니다.\n\n**동작**\n- **주간 갱신:** 서버가 시작할 때와 10분마다 도는 일일 점검 때 갱신할 때가 됐는지 봅니다. 때가 됐으면 별도 프로세스로 시작하고 기다리지 않습니다. `strengths-renew`는 저장된 현재 값을 읽고, false면 시작하지 않습니다.\n- **표 넘기기:** 사용자가 둘인 서버에서는 `{ schemaVersion, date, entries }`만 프로젝트 사용자에게 넘깁니다. 시점은 서버 시작 때, 표 파일이 바뀐 뒤 몇 초 안, 날이 바뀔 때입니다. 그래서 갱신과 복원은 누가 실행했든 반영됩니다.\n- **받는 쪽 검사:** 도움말에 없는 새 명령 `gusta agents strengths take`가 표를 다시 검사합니다. 잘못된 표면 아무것도 쓰지 않습니다.\n- **실패 처리:** 실패는 서버 로그에 한 줄로 남고 서버, 로비, 방을 멈추지 않습니다. 갱신은 하루 뒤 다시 시도합니다.\n\n**검사**\n- lint와 나머지 테스트 파일 7개는 통과했습니다.\n- 로비 테스트 6개는 이 기기에 설치된 에이전트 도구의 영향을 받습니다. PATH에 Node.js와 시스템 폴더만 두면 이번 변경본에서 6개 모두 통과합니다. 이 파일은 touches 밖이라 고치지 않았습니다. 최종 관문을 이 기기에서 돌리면 같은 실패가 날 수 있습니다.\n\n**한계**\n- 실제 서버에서는 돌려 보지 않았습니다. 테스트에서는 별도 설정 폴더가 둘째 사용자를 대신하므로 sudo로 사용자를 바꾸는 부분은 관찰하지 못했습니다. 실제 갱신도 실행하지 않았습니다.\n- 방에서 `gusta agents strengths renew`를 직접 실행하면 프로젝트 사용자의 표만 바뀝니다. 늦어도 다음 날 서버의 표로 돌아옵니다.\n- 빌드, 통합, 전체 테스트는 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1603,
+      "at": "2026-12-28T06:46:43.404Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "29145dd4-eccf-4f11-9126-0a72f40f887c",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "reviewing",
+          "commit": "577360a5b7a11ab156f9258b8396667b96690d70",
+          "baseCommit": "56356b1ebd32a77e78830ade42f94f28ca698410",
+          "submissionId": "7371d247-89c4-4851-902f-53c44e1ef02c",
+          "createdAt": "2026-12-28T06:46:43.404Z"
+        }
+      }
+    },
+    {
+      "sequence": 1604,
+      "at": "2026-12-28T06:46:44.266Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "08b11cad-53f7-4b65-8192-a2087dc8fc56",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:46:44.266Z"
+        }
+      }
+    },
+    {
+      "sequence": 1605,
+      "at": "2026-12-28T06:46:44.377Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "08b11cad-53f7-4b65-8192-a2087dc8fc56",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:46:44.266Z"
+        }
+      }
+    },
+    {
+      "sequence": 1606,
+      "at": "2026-12-28T06:48:27.901Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T710 커밋 577360a5의 자동 갱신과 전달 절차를 검토했습니다. 테스트 서버에서 실제 갱신이 시작될 수 있고, 방에서 수동 갱신하면 로비와 다른 표를 사용합니다. 작업자는 관련 테스트 성공과 기존 hyper-lobby 실패 6건을 보고했습니다. 최종 검증은 호스트에 맡겼습니다.",
+        "review": {
+          "id": "29145dd4-eccf-4f11-9126-0a72f40f887c",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T710 커밋 577360a5의 자동 갱신과 전달 절차를 검토했습니다. 테스트 서버에서 실제 갱신이 시작될 수 있고, 방에서 수동 갱신하면 로비와 다른 표를 사용합니다. 작업자는 관련 테스트 성공과 기존 hyper-lobby 실패 6건을 보고했습니다. 최종 검증은 호스트에 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T710 · src/hyper-server.mjs:483,501",
+              "message": "serveCLI는 dailyUsageRead를 기본으로 켭니다. test/hyper-e2e.test.mjs:289–290에서 실제 CLI로 띄우는 테스트 서버도 이 경로를 타므로, 배포 표 날짜로부터 7일이 지나면 실제 갱신 프로세스를 시작하고 외부 요청을 보낼 수 있습니다. 테스트 환경에서는 이 경로에서도 갱신을 차단하고, 갱신 기한이 지난 조건으로 격리된 검증을 추가해 주세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T710 · src/agent-strengths-cli.mjs:124–125, src/hyper-accounts-view.mjs:302–309",
+              "message": "두 사용자 환경에서 방이 `gusta agents strengths renew`를 실행하면 프로젝트 사용자 파일만 바뀝니다. 서버는 서비스 사용자 파일만 감시하므로 다음 날 다시 전달할 때까지 방과 로비의 브리핑이 달라지고 수동 갱신 결과도 사라집니다. ARCH-45의 기기당 하나의 표를 지키도록 방에서 독립적인 갱신·복원을 막고 로비에서 실행하도록 안내하거나, ARCH-18이 허용하는 방식으로 서버 측에서 처리해 주세요. 수동 갱신 뒤에도 두 브리핑이 일치하는지 확인해 주세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T710 · src/hyper-accounts-view.mjs:294–314, src/strengths-renew.mjs:277–280",
+              "message": "프로세스 생성이 비동기 error 이벤트로 실패하면 startRenewal이 오류를 무시하고 true를 반환합니다. 갱신 결과 파일에도 failure가 남지 않아 서버 로그에 실패가 표시되지 않습니다. 현재 테스트의 동기 예외와 별개로 비동기 시작 실패도 경고로 전달하는 방안을 권합니다."
+            }
+          ],
+          "commit": "577360a5b7a11ab156f9258b8396667b96690d70",
+          "baseCommit": "56356b1ebd32a77e78830ade42f94f28ca698410",
+          "submissionId": "7371d247-89c4-4851-902f-53c44e1ef02c",
+          "createdAt": "2026-12-28T06:46:43.404Z",
+          "finishedAt": "2026-12-28T06:48:27.901Z"
+        }
+      }
+    },
+    {
+      "sequence": 1607,
+      "at": "2026-12-28T06:48:28.010Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "08b11cad-53f7-4b65-8192-a2087dc8fc56",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:46:44.266Z",
+          "finishedAt": "2026-12-28T06:48:28.010Z",
+          "error": null,
+          "summary": "T710 커밋 577360a5의 자동 갱신과 전달 절차를 검토했습니다. 테스트 서버에서 실제 갱신이 시작될 수 있고, 방에서 수동 갱신하면 로비와 다른 표를 사용합니다. 작업자는 관련 테스트 성공과 기존 hyper-lobby 실패 6건을 보고했습니다. 최종 검증은 호스트에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1608,
+      "at": "2026-12-28T06:48:28.251Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-1",
+        "contributors": [
+          "27735033-fbe2-443b-a781-1c658936f88f/worker-2",
+          "27735033-fbe2-443b-a781-1c658936f88f/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "29145dd4-eccf-4f11-9126-0a72f40f887c",
+            "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T710 커밋 577360a5의 자동 갱신과 전달 절차를 검토했습니다. 테스트 서버에서 실제 갱신이 시작될 수 있고, 방에서 수동 갱신하면 로비와 다른 표를 사용합니다. 작업자는 관련 테스트 성공과 기존 hyper-lobby 실패 6건을 보고했습니다. 최종 검증은 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T710 · src/hyper-server.mjs:483,501",
+                "message": "serveCLI는 dailyUsageRead를 기본으로 켭니다. test/hyper-e2e.test.mjs:289–290에서 실제 CLI로 띄우는 테스트 서버도 이 경로를 타므로, 배포 표 날짜로부터 7일이 지나면 실제 갱신 프로세스를 시작하고 외부 요청을 보낼 수 있습니다. 테스트 환경에서는 이 경로에서도 갱신을 차단하고, 갱신 기한이 지난 조건으로 격리된 검증을 추가해 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T710 · src/agent-strengths-cli.mjs:124–125, src/hyper-accounts-view.mjs:302–309",
+                "message": "두 사용자 환경에서 방이 `gusta agents strengths renew`를 실행하면 프로젝트 사용자 파일만 바뀝니다. 서버는 서비스 사용자 파일만 감시하므로 다음 날 다시 전달할 때까지 방과 로비의 브리핑이 달라지고 수동 갱신 결과도 사라집니다. ARCH-45의 기기당 하나의 표를 지키도록 방에서 독립적인 갱신·복원을 막고 로비에서 실행하도록 안내하거나, ARCH-18이 허용하는 방식으로 서버 측에서 처리해 주세요. 수동 갱신 뒤에도 두 브리핑이 일치하는지 확인해 주세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T710 · src/hyper-accounts-view.mjs:294–314, src/strengths-renew.mjs:277–280",
+                "message": "프로세스 생성이 비동기 error 이벤트로 실패하면 startRenewal이 오류를 무시하고 true를 반환합니다. 갱신 결과 파일에도 failure가 남지 않아 서버 로그에 실패가 표시되지 않습니다. 현재 테스트의 동기 예외와 별개로 비동기 시작 실패도 경고로 전달하는 방안을 권합니다."
+              }
+            ],
+            "commit": "577360a5b7a11ab156f9258b8396667b96690d70",
+            "baseCommit": "56356b1ebd32a77e78830ade42f94f28ca698410",
+            "submissionId": "7371d247-89c4-4851-902f-53c44e1ef02c",
+            "createdAt": "2026-12-28T06:46:43.404Z",
+            "finishedAt": "2026-12-28T06:48:27.901Z",
+            "invalidatedAt": "2026-12-28T06:48:28.251Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1609,
+      "at": "2026-12-28T06:48:28.608Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "28071676-60ed-4fc2-a299-952f08513b9a",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:48:28.608Z"
+        }
+      }
+    },
+    {
+      "sequence": 1610,
+      "at": "2026-12-28T06:48:28.727Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "28071676-60ed-4fc2-a299-952f08513b9a",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:48:28.608Z"
+        }
+      }
+    },
+    {
+      "sequence": 1611,
+      "at": "2026-12-28T06:51:42.330Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1612,
+      "at": "2026-12-28T06:51:42.663Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1613,
+      "at": "2026-12-28T06:51:42.839Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1614,
+      "at": "2026-12-28T06:53:27.721Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "c538c1de-599c-40ee-80a3-db08005a8f07",
+        "submittedAt": "2026-12-28T06:53:27.721Z",
+        "steps": [
+          {
+            "taskId": "T710",
+            "commit": "5d22ef4238cece3ec9986b4e315e79ce5ae7dacd",
+            "at": "2026-12-28T06:53:27.654Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T06:53:27.172Z",
+                "finishedAt": "2026-12-28T06:53:27.506Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T06:53:27.172Z",
+            "finishedAt": "2026-12-28T06:53:27.506Z"
+          }
+        ],
+        "verifiedCommit": "5d22ef4238cece3ec9986b4e315e79ce5ae7dacd"
+      }
+    },
+    {
+      "sequence": 1615,
+      "at": "2026-12-28T06:53:27.836Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "28071676-60ed-4fc2-a299-952f08513b9a",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:48:28.608Z",
+          "finishedAt": "2026-12-28T06:53:27.836Z",
+          "error": null,
+          "summary": "리뷰 지적 3건을 모두 고쳤습니다. `vibe check --tier task`는 통과했습니다(테스트 파일 9개, 112개 테스트와 lint).\n\n**고친 것**\n- **테스트 서버의 실제 갱신(P2):** `GUSTA_HYPER_DEV=1`로 띄운 개발 실행은 이제 갱신을 시작하지 않습니다. `test/hyper-e2e.test.mjs`가 CLI로 띄우는 서버가 이 경우입니다. 갱신 기한이 지난 조건에서 `serveCLI`를 두 가지로 실행하는 테스트를 추가했습니다. 개발 실행은 시작하지 않고, 일반 실행은 시작합니다.\n- **방에서 하는 수동 갱신(P2):** 사용자가 둘인 서버의 방에서는 `gusta agents strengths renew`와 `restore`를 거절하고 로비에서 실행하라고 안내합니다. 로비에서 수동으로 갱신하거나 복원한 뒤, 그리고 방에서 거절된 뒤에도 두 브리핑이 같은지 테스트로 확인했습니다.\n- **늦게 드러나는 시작 실패(P3):** 프로세스 생성이 나중에 `error` 이벤트로 실패해도 서버 로그에 한 줄이 남습니다.\n\n임시 사본에서 세 수정을 하나씩 되돌리면 각각 해당 테스트가 실패합니다. T709가 들어간 기준 커밋 `56356b1e` 위에서도 새 테스트와 브리핑 테스트가 통과했습니다.\n\n**한계**\n- `test/hyper-e2e.test.mjs` 자체는 이 세션에서 실행하지 않았습니다.\n- 개발 실행에서도 하루 한 번 하는 사용량 읽기는 전처럼 시작합니다. 이번 작업 전부터 있던 동작이라 그대로 두었습니다.\n- 실제 서버에서 sudo로 사용자를 바꾸는 부분과 실제 갱신은 관찰하지 못했습니다.\n- `test/hyper-lobby.test.mjs`의 6개 실패는 이 기기에 설치된 에이전트 도구 때문입니다. 작업 전 커밋에서도 같습니다. 이번 수정은 `src/hyper-lobby.mjs`를 바꾸지 않아 다시 돌리지 않았습니다. 최종 관문을 이 기기에서 돌리면 같은 실패가 날 수 있습니다.\n- 빌드, 통합, 전체 테스트는 최종 관문에 남겼습니다.\n\n임시 사본을 지우는 `rm` 명령은 권한 확인에서 막혀 실행하지 않았습니다. 사본은 세션 임시 폴더 `/tmp/claude-2378/s/640070315896/scratchpad`에 남아 있고 저장소에는 영향이 없습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1616,
+      "at": "2026-12-28T06:53:30.585Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "3df05dfa-2acd-447c-b327-707c12bc2c23",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "reviewing",
+          "commit": "5d22ef4238cece3ec9986b4e315e79ce5ae7dacd",
+          "baseCommit": "56356b1ebd32a77e78830ade42f94f28ca698410",
+          "submissionId": "c538c1de-599c-40ee-80a3-db08005a8f07",
+          "createdAt": "2026-12-28T06:53:30.585Z"
+        }
+      }
+    },
+    {
+      "sequence": 1617,
+      "at": "2026-12-28T06:53:31.256Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "976d3403-9766-4bc0-89f9-27a5d7540221",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:53:31.256Z"
+        }
+      }
+    },
+    {
+      "sequence": 1618,
+      "at": "2026-12-28T06:53:31.361Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "976d3403-9766-4bc0-89f9-27a5d7540221",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:53:31.256Z"
+        }
+      }
+    },
+    {
+      "sequence": 1619,
+      "at": "2026-12-28T06:54:37.167Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "reviewing",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "29145dd4-eccf-4f11-9126-0a72f40f887c",
+            "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T710 커밋 577360a5의 자동 갱신과 전달 절차를 검토했습니다. 테스트 서버에서 실제 갱신이 시작될 수 있고, 방에서 수동 갱신하면 로비와 다른 표를 사용합니다. 작업자는 관련 테스트 성공과 기존 hyper-lobby 실패 6건을 보고했습니다. 최종 검증은 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T710 · src/hyper-server.mjs:483,501",
+                "message": "serveCLI는 dailyUsageRead를 기본으로 켭니다. test/hyper-e2e.test.mjs:289–290에서 실제 CLI로 띄우는 테스트 서버도 이 경로를 타므로, 배포 표 날짜로부터 7일이 지나면 실제 갱신 프로세스를 시작하고 외부 요청을 보낼 수 있습니다. 테스트 환경에서는 이 경로에서도 갱신을 차단하고, 갱신 기한이 지난 조건으로 격리된 검증을 추가해 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T710 · src/agent-strengths-cli.mjs:124–125, src/hyper-accounts-view.mjs:302–309",
+                "message": "두 사용자 환경에서 방이 `gusta agents strengths renew`를 실행하면 프로젝트 사용자 파일만 바뀝니다. 서버는 서비스 사용자 파일만 감시하므로 다음 날 다시 전달할 때까지 방과 로비의 브리핑이 달라지고 수동 갱신 결과도 사라집니다. ARCH-45의 기기당 하나의 표를 지키도록 방에서 독립적인 갱신·복원을 막고 로비에서 실행하도록 안내하거나, ARCH-18이 허용하는 방식으로 서버 측에서 처리해 주세요. 수동 갱신 뒤에도 두 브리핑이 일치하는지 확인해 주세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T710 · src/hyper-accounts-view.mjs:294–314, src/strengths-renew.mjs:277–280",
+                "message": "프로세스 생성이 비동기 error 이벤트로 실패하면 startRenewal이 오류를 무시하고 true를 반환합니다. 갱신 결과 파일에도 failure가 남지 않아 서버 로그에 실패가 표시되지 않습니다. 현재 테스트의 동기 예외와 별개로 비동기 시작 실패도 경고로 전달하는 방안을 권합니다."
+              }
+            ],
+            "commit": "577360a5b7a11ab156f9258b8396667b96690d70",
+            "baseCommit": "56356b1ebd32a77e78830ade42f94f28ca698410",
+            "submissionId": "7371d247-89c4-4851-902f-53c44e1ef02c",
+            "createdAt": "2026-12-28T06:46:43.404Z",
+            "finishedAt": "2026-12-28T06:48:27.901Z",
+            "invalidatedAt": "2026-12-28T06:48:28.251Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "3df05dfa-2acd-447c-b327-707c12bc2c23",
+            "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+            "status": "reviewing",
+            "commit": "5d22ef4238cece3ec9986b4e315e79ce5ae7dacd",
+            "baseCommit": "56356b1ebd32a77e78830ade42f94f28ca698410",
+            "submissionId": "c538c1de-599c-40ee-80a3-db08005a8f07",
+            "createdAt": "2026-12-28T06:53:30.585Z",
+            "invalidatedAt": "2026-12-28T06:54:37.167Z",
+            "invalidationReason": "adapter exited 1: codex 실행 실패 (interrupted)"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1620,
+      "at": "2026-12-28T06:54:37.271Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "976d3403-9766-4bc0-89f9-27a5d7540221",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:53:31.256Z",
+          "finishedAt": "2026-12-28T06:54:37.271Z",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+          "summary": null
+        }
+      }
+    },
+    {
+      "sequence": 1621,
+      "at": "2026-12-28T06:54:37.569Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1622,
+      "at": "2026-12-28T06:54:37.972Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T06:54:37.972Z"
+      }
+    },
+    {
+      "sequence": 1623,
+      "at": "2026-12-28T06:54:38.098Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1624,
+      "at": "2026-12-28T06:54:38.501Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T06:54:38.500Z"
+      }
+    },
+    {
+      "sequence": 1625,
+      "at": "2026-12-28T06:54:38.630Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1626,
+      "at": "2026-12-28T06:54:39.036Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T06:54:39.036Z"
+      }
+    },
+    {
+      "sequence": 1627,
+      "at": "2026-12-28T06:54:39.157Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1628,
+      "at": "2026-12-28T06:54:39.574Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T06:54:39.574Z"
+      }
+    },
+    {
+      "sequence": 1629,
+      "at": "2026-12-28T06:54:39.702Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1630,
+      "at": "2026-12-28T06:54:40.315Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T06:54:40.315Z"
+      }
+    },
+    {
+      "sequence": 1631,
+      "at": "2026-12-28T06:54:40.442Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "172f0fe2-e53d-412d-8ad8-479899a216b1",
+      "taskId": "T706",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1632,
+      "at": "2026-12-28T06:54:40.922Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "172f0fe2-e53d-412d-8ad8-479899a216b1",
+      "taskId": "T706",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T06:54:40.922Z"
+      }
+    },
+    {
+      "sequence": 1633,
+      "at": "2026-12-28T06:54:41.043Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1634,
+      "at": "2026-12-28T06:54:41.536Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T06:54:41.536Z"
+      }
+    },
+    {
+      "sequence": 1635,
+      "at": "2026-12-28T06:54:41.659Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "df26ae48-bb84-40c7-af15-d1bb6e932594",
+      "taskId": "T709",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1636,
+      "at": "2026-12-28T06:54:42.093Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "df26ae48-bb84-40c7-af15-d1bb6e932594",
+      "taskId": "T709",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T06:54:42.093Z"
+      }
+    },
+    {
+      "sequence": 1637,
+      "at": "2026-12-28T06:54:42.220Z",
+      "type": "group",
+      "group": "strength",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "27735033-fbe2-443b-a781-1c658936f88f",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-28T05:58:13.439Z",
+          "stoppedAt": "2026-12-28T06:54:42.220Z",
+          "dispatched": 36,
+          "outcome": "interrupted",
+          "failures": [
+            {
+              "attempt": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+              "error": "worker retry limit"
+            },
+            {
+              "attempt": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+              "role": "reviewer",
+              "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
