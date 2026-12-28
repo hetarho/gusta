@@ -1,7 +1,10 @@
+import { text as wholeText } from 'node:stream/consumers'
 import { parseArgs } from 'node:util'
-import { modelKey, readStrengths } from './agent-strengths.mjs'
+import { modelKey, readStrengths, strengthErrors, strengthsFile } from './agent-strengths.mjs'
+import { SHIPPED_STRENGTHS } from './agent-strengths-table.mjs'
 import { printJSON } from './cli-json.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { savePrivate } from './project-registry.mjs'
 import { renewalState, renewStrengths, restoreStrengths } from './strengths-renew.mjs'
 
 const help = `gusta agents strengths [--json]
@@ -39,6 +42,7 @@ function changeLines(models, entries) {
     ...(model.before.figures ? [`    Ranks  ${rankChanges(model.before.figures, table.get(modelKey(model))?.figures ?? [])}`] : [])])
 }
 
+const HANDED_OVER = 'handed-over'
 const ENDED = {
   running: 'runs now',
   unfinished: 'ended without a result',
@@ -48,6 +52,7 @@ const ENDED = {
 function renewalLines(renewal, entries) {
   if (!renewal) return ['No renewal yet']
   const { triedAt, outcome, failure, changes, restoredAt, canRestore } = renewal
+  if (outcome === HANDED_OVER) return ['Handed over by the server of this machine, which renews it']
   return [`Last try · ${time(triedAt)} · ${failure ? `failed: ${failure.reason}` : ENDED[outcome]}`,
     ...(failure ? [`Next try · ${time(failure.retryAt)}`] : []),
     ...(restoredAt ? [`Restored · ${time(restoredAt)} · the table before the last renewal is back in place`] : []),
@@ -73,10 +78,26 @@ function strengthsText({ date, sources, entries, renewal }) {
   return lines.join('\n')
 }
 
-// The table with the state of its renewals.
+// The table with the state of its renewals. A table that `take` stored has no try of its own.
 const readTable = async () => {
   const [table, renewal] = await Promise.all([readStrengths(), renewalState()])
-  return { ...table, renewal }
+  return { ...table, renewal: renewal && !renewal.triedAt ? { ...renewal, outcome: HANDED_OVER } : renewal }
+}
+
+// `gusta agents strengths take`: the entry the hyper server runs as the second user (ARCH-45). Standard input is the
+// table { schemaVersion, date, entries }, which takes the place of this user's whole record.
+const TAKE = 'take'
+async function takeTable(input) {
+  let table = null
+  try { table = JSON.parse(await input()) } catch { /* Refused below. */ }
+  const { schemaVersion, date, entries } = table ?? {}
+  // The date of the table follows the rule for the date of an entry.
+  const valid = schemaVersion === SHIPPED_STRENGTHS.schemaVersion && Array.isArray(entries) && entries.length > 0 &&
+    [...entries, { ...entries[0], date }].every(entry => !strengthErrors(entry).length)
+  if (!valid) throw new SkillPackageError('gusta agents strengths take: standard input is not a valid table { schemaVersion, date, entries }, nothing written.')
+  // With checkedAt an entry of the same day as the shipped one counts, as it does where the table was renewed.
+  await savePrivate(strengthsFile(), { schemaVersion, date, entries, checkedAt: new Date().toISOString() })
+  return { status: 'taken', date }
 }
 
 const RUNNING = 'Another renewal is running. Try again when it has ended.'
@@ -88,11 +109,11 @@ const ACTIONS = {
     : status === 'nothing' ? 'There is no earlier table to bring back.' : 'The table before the last renewal is back. The same figures do not renew it again.',
 }
 
-export async function strengthsCLI(args, { read = readTable, renew = renewStrengths, restore = restoreStrengths, output = process.stdout } = {}) {
+export async function strengthsCLI(args, { read = readTable, renew = renewStrengths, restore = restoreStrengths, input = () => wholeText(process.stdin), output = process.stdout } = {}) {
   let values, positionals
   try {
     ({ values, positionals } = parseArgs({ args, allowPositionals: true, options: { json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } }))
-    if (positionals.length > 1 || (positionals.length && !Object.hasOwn(ACTIONS, positionals[0]))) throw new Error(`Unknown command: ${positionals.join(' ')}`)
+    if (positionals.length > 1 || (positionals.length && positionals[0] !== TAKE && !Object.hasOwn(ACTIONS, positionals[0]))) throw new Error(`Unknown command: ${positionals.join(' ')}`)
   } catch (error) { throw new SkillPackageError(help, [error.message]) }
   if (values.help) return output.write(help + '\n')
   const [action] = positionals
@@ -100,6 +121,7 @@ export async function strengthsCLI(args, { read = readTable, renew = renewStreng
     const table = await read()
     return values.json ? printJSON(table, undefined, output) : output.write(strengthsText(table) + '\n')
   }
+  if (action === TAKE) return printJSON(await takeTable(input), undefined, output)
   const result = await { renew, restore }[action]()
   if (values.json) printJSON(result, undefined, output)
   if (result.status === 'failed') throw new SkillPackageError(`The table was not renewed and stays as it was: ${result.reason}`, [`The next try by itself: ${time(result.retryAt)}`])
