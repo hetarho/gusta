@@ -741,11 +741,6 @@ gusta-kind: sessions
 - 261228 decided T696: CI에서 실패한 테스트를 어디서 고칠까: 테스트의 대역이 프로젝트 사용자의 HOME을 직접 정하게 한다(T696, 제품 코드 변경 없음). 대안: src/의 invoke가 HOME을 넘기게 바꾸기. 이유: 원인은 세션의 전달 변수가 아니라 테스트를 돌리는 계정의 홈 폴더였고, 실제 서버는 sudo -H가 홈을 정하므로 제품은 맞게 동작한다.
 - 261228 decided T696: 반영 커밋의 CI 통과 기준을 이 단위에서 어떻게 닫을까 → 호스트의 반영 뒤 확인(post-land, not-run)으로 넘긴다고 고쳐 쓰고 태스크를 닫는다 (alt: CI가 돌 때까지 열어 둔다). 이유: CI는 반영 뒤에만 돌아 이 세션에서 관찰할 수 없다. 통과로 적지 않았다
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T696 | cifix | gusta-session-start-cifix-d5838f65 | 83d96da3330d | 2026-12-28T05:13Z |
-
 ## log
 - 261228 sketch agent-strengths start
 - 261228 T696 done
