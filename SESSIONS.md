@@ -785,13 +785,6 @@ gusta-kind: sessions
 - 261228 suggest HYPER-57 T668: HYPER-57에 이전 CLI가 실제로 하는 답을 한 줄 적을까? 이전 CLI(0.29.0에서 확인)는 `gusta web`만 치면 `알 수 없는 명령입니다: web`이라고 답하지만, 하위 명령이 붙으면 `알 수 없는 옵션입니다: projects`처럼 `web` 다음 단어를 모르는 옵션으로 답한다. 세션이 쓰는 명령에는 모두 하위 명령이 붙는다. 방 지시문(T656)과 로비 스킬(T668)의 문장에는 이 말이 있고 결정에는 없어서, 나중에 결정에 맞춰 문장을 줄이면 빠질 수 있다. 추천: 한 줄 더하기
 - 261228 decided T723: T723 미리보기·쇼케이스·제품 서버가 쓸 포트를 어디서 찾을까? 선택: 운영체제가 스스로 나눠 주지 않는 20000~29999에서 임의의 번호부터 찾는다. 대안: 포트를 빼앗기면 다른 포트로 다시 시작한다. 이유: 세 곳이 함께 쓰는 함수 하나만 바뀐다. 다시 시작하려면 잠금·기록·시간 한도 감시까지 함께 고쳐야 한다.
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T667 | brandc | gusta-session-start-brandc-bed26a9a | c3625f781f0b | 2026-12-28T16:47Z |
-| T668 | brandc | gusta-session-start-brandc-bed26a9a | 07895d0199d7 | 2026-12-28T16:57Z |
-| T723 | brandc | gusta-session-start-brandc-bed26a9a | d196c664d53d | 2026-12-28T17:16Z |
-
 ## log
 - 261228 T723 done
 - 261228 T668 done
