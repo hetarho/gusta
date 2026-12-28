@@ -792,6 +792,7 @@ gusta-kind: sessions
 | T655 | work | gusta-session-start-brandweb-8fe4f1ff | 06188b99c3ec | 2026-12-28T08:33Z |
 
 ## log
+- 261228 ideation settings-tabs converted
 - 261228 gusta-create-task HYPER r80: T719
 - 261228 gusta-create-task HYPER start
 - 261228 gusta-update-ssot HYPER r80: HYPER-61+ settings in three tabs
@@ -811,4 +812,3 @@ gusta-kind: sessions
 - 261228 T709 integrated
 - 261228 T707 T708 integrated
 - 261228 T697 integrated
-- 261228 T711 integrated
