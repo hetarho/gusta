@@ -1655,8 +1655,8 @@
       "branch": "gusta-session-start-tcgate-1363fea2",
       "head": "532eaca70980603f5a039fbd4398771d18af8fc7",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T02:27:23.222Z",
+      "status": "paused",
+      "at": "2026-12-28T02:27:24.937Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
@@ -1679,7 +1679,54 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "b9ee202f-3037-41d7-ae8e-5488168f61df",
+    "owner": "tcgate",
+    "ownerId": "4ba002a6cd58f94ef017db1f",
+    "via": "merge",
+    "land": "develop",
+    "base": "177868e058cb654f32f5211fef9e5dd8639d65ad",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "532eaca70980603f5a039fbd4398771d18af8fc7"
+    },
+    "at": "2026-12-28T02:27:24.937Z",
+    "deadline": "2026-12-28T10:22:27.703Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1429745
+    },
+    "phase": "preparing",
+    "signal": "2026-12-28T02:27:24.937Z",
+    "cohort": [
+      {
+        "id": "4ba002a6cd58f94ef017db1f",
+        "tag": "tcgate",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-tcgate-1363fea2",
+        "head": "532eaca70980603f5a039fbd4398771d18af8fc7",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "ac55cb7c221b2cc542ea6f05",
+        "tag": "brandweb",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-brandweb-8fe4f1ff",
+        "head": "bd4bf89c6caf5a5c9884aec3d909cbf17be31b99",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "79bbe13a-822e-4d41-8cef-2e5afc40b1cb",
