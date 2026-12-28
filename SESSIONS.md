@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatws | srv2304254 | autopilot | 2026-12-28T23:00Z | 2026-12-28T23:53Z | - | gusta-session-start-chatws-09b8522f | 85b043e5c69c | 8d467ab82acb571ac993d697 |
+| chatws | srv2304254 | autopilot | 2026-12-28T23:00Z | 2026-12-28T23:56Z | T749 | gusta-session-start-chatws-09b8522f | 5bc741f378e5 | 8d467ab82acb571ac993d697 |
 | dc510594 | srv2304254 | autopilot | 2026-12-28T23:49Z | 2026-12-28T23:49Z | T747 | gusta-session-start-dc510594-88398459 | 8ee26bf4bc8e | 826cc2b5d95e2cb388132336 |
 
 ## inbox
