@@ -6,8 +6,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { accountsCLI, RECORD_INPUT_MAX } from '../src/accounts-cli.mjs'
+import { accountUsageReport } from '../src/agent-catalog.mjs'
 import { limitsFile, readLimits, recordLimit, recordUsage } from '../src/provider-limits.mjs'
-import { localDay, readAllUsage, SESSION_READS, shareUsage, startDailyRead } from '../src/usage-read.mjs'
+import { localDay, readAllUsage, refreshUsage, SESSION_READS, shareUsage, startDailyRead } from '../src/usage-read.mjs'
 
 const NOW = Date.parse('2026-03-04T10:00:00.000Z'), AT = new Date(NOW).toISOString()
 const RESET = new Date(NOW + 3 * 3600_000).toISOString()
@@ -35,6 +36,25 @@ test('readAllUsage asks each signed-in account by the tool command, records the 
     ['claude', 'default', 'read', 40, RESET], ['claude', 'team', 'failed', 12, RESET], ['claude', 'away', 'signed-out', null, null], ['claude', 'unsure', 'read', 40, RESET],
     ['codex', 'default', 'failed', null, null], ['agy', 'default', 'none', null, null], ['agy', 'out', 'signed-out', null, null]])
   assert.equal(rows.find(row => row.tool === 'agy').usageReason, 'tool-reports-none')
+})
+
+test('a refresh asks each Antigravity account under its own profile and stores percent, reset, windows and groups only', async t => {
+  const runtime = await mkdtemp(path.join(os.tmpdir(), 'gusta-agy-usage-'))
+  t.after(() => rm(runtime, { recursive: true, force: true }))
+  const reset = new Date(Date.now() + 86_400_000).toISOString(), week = 7 * 86_400_000, calls = []
+  const bucket = (id, remaining_fraction, more = {}) => ({ id, window: 'weekly', remaining_fraction, account_id: 'acct-1', ...more })
+  const answer = JSON.stringify({ status: 'SUCCESS', email: 'owner@example.test', plan: 'plan-max', command: { name: 'usage', data: { account: 'owner@example.test', groups: [
+    { name: 'own', plan: 'plan-max', buckets: [bucket('gemini-weekly', 0.6, { reset_time: reset })] }, { name: 'others', buckets: [bucket('3p-weekly', 1)] }] } } })
+  const report = (name, label) => accountUsageReport(name, label, { env: {}, place: null, entries: [{ tool: 'agy', label: 'team', dir: '/profile/team' }],
+    call: async (command, args) => { calls.push([command, ...args].join(' ')); return { code: 0, stdout: answer, stderr: '' } } })
+  const rows = await refreshUsage({ cwd: '/project', env: {} }, { runtime: async () => runtime, catalog: async () => ({ tools: [tool('agy', [account('default'), account('team'), account('out', false)])] }), read: { report } })
+  assert.deepEqual(rows.map(row => [row.label, row.state, row.usage, row.usageResetAt]), [['default', 'read', 40, reset], ['team', 'read', 40, reset], ['out', 'signed-out', null, null]])
+  assert.deepEqual(calls.sort(), ['agy --gemini_dir=/profile/team usage --output-format json', 'agy usage --output-format json'])
+  const text = await readFile(limitsFile(runtime), 'utf8'), { at, ...kept } = JSON.parse(text).usage['agy/team']
+  assert.ok(Number.isFinite(Date.parse(at)))
+  assert.deepEqual(kept, { percent: 40, resetAt: reset, windows: [{ spanMs: week, percent: 40, resetAt: reset }],
+    groups: [{ id: '3p', families: ['haiku', 'sonnet', 'opus', 'fable'], percent: 0, resetAt: null, windows: [{ spanMs: week, percent: 0, resetAt: null }] }] })
+  assert.doesNotMatch(text, /example\.test|plan|acct-1/)
 })
 
 test('the session read is empty, and where a tool has one it never runs for an account at a limit or excluded by agents', async () => {
