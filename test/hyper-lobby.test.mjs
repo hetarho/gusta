@@ -9,7 +9,7 @@ import { accounts, addAccount } from '../src/accounts.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { openConversation } from '../src/conversations.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
-import { CONTRACT, hyperStateDir } from '../src/hyper-contract.mjs'
+import { CONTRACT, hyperStateDir, serverFile } from '../src/hyper-contract.mjs'
 import { limitsFile, limitsRuntime, readLimits, recordLimit, recordUsage, routingPace } from '../src/provider-limits.mjs'
 import { readSetup } from '../src/chat-setup.mjs'
 import { globalSettingsFile, readSettings } from '../src/settings.mjs'
@@ -33,10 +33,12 @@ const toolStates = (usable, reasons = {}) => ['claude', 'codex', 'agy'].map(tool
   ? { tool, available: true, reason: null } : { tool, available: false, reason: reasons[tool] ?? 'not-installed' })
 const modelState = (tool, model, models, usable = tool ? [tool] : [], reasons) => ({ ...runningState(tool, model, models), tools: toolStates(usable, reasons) })
 
+// No test starts a tool of the machine to read its own setting: the answer would differ by machine.
+const ownModel = async () => null
+
 // The lobby with the conversations service of the same server.
 function create({ services, ...rest }) {
-  // No test starts a real tool to read its own setting.
-  const context = { env: process.env, clock: Date.now, ...rest, deps: { ownModel: async () => null, ...rest.deps }, journal: { subscribe: () => () => {}, ...rest.journal } }
+  const context = { env: process.env, clock: Date.now, ...rest, deps: { ownModel, ...rest.deps }, journal: { subscribe: () => () => {}, ...rest.journal } }
   const conversations = conversationsModule.create({ ...context, services: {} })
   const service = createLobby({ ...context, services: { conversations, ...services } })
   return { ...service, dispose: () => stop(service, conversations) }
@@ -54,8 +56,14 @@ setInterval(() => { try { process.kill(startedBy, 0) } catch { process.exit() } 
 
 async function lobby(t, deps = {}) {
   const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-lobby-')))
-  const saved = ['XDG_CONFIG_HOME', 'XDG_STATE_HOME'].map(key => [key, process.env[key]])
-  for (const [key] of saved) process.env[key] = path.join(temporary, key)
+  const saved = ['XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'PATH'].map(key => [key, process.env[key]])
+  for (const key of ['XDG_CONFIG_HOME', 'XDG_STATE_HOME']) process.env[key] = path.join(temporary, key)
+  // A process that the code under test starts takes no injected answer: it finds these before a tool of the machine.
+  // A tool that a test brings goes before them on PATH.
+  const noTools = path.join(temporary, 'no-tools')
+  await mkdir(noTools)
+  for (const tool of ['claude', 'codex', 'agy']) await writeFile(path.join(noTools, tool), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  process.env.PATH = noTools + path.delimiter + process.env.PATH
   const root = path.join(temporary, 'projects')
   await mkdir(root)
   const frames = [], records = []
@@ -67,7 +75,7 @@ async function lobby(t, deps = {}) {
     const { installed, loggedIn } = (await deps.agentCatalog()).tools.find(entry => entry.tool === tool)
     return installed ? loggedIn : null
   }
-  const context = { root, env: process.env, journal, clock: Date.now, deps: { readSetup: async () => setup, accountSignIn, ...deps } }
+  const context = { root, env: process.env, journal, clock: Date.now, deps: { readSetup: async () => setup, accountSignIn, ownModel, ...deps } }
   // Hooks run in the order they were added. A service still writes until it is disposed, so the folder goes last.
   const stops = []
   t.after(async () => {
@@ -1725,9 +1733,14 @@ test('an answer to an open proposal that waits for the agent tools holds a move 
 })
 
 test('the real engine starts an approved proposal that waited for the agent tools once and a move waits for that, and the command sent after it runs by itself', { skip: process.platform === 'win32' }, async t => {
-  const { root, frames, journal, start } = await lobby(t)
+  const { root, frames, journal, start, stops } = await lobby(t)
   const { env: found } = await fakeCoordinator(root, 'claude')
-  const { env, running } = await runningPlan(t, root, path.dirname(root))
+  // The server of the lobby reads the usage of the accounts each day. Without its record the run of the plan starts that read,
+  // a process that outlives the test and asks the tools of the machine.
+  await mkdir(path.dirname(serverFile(process.env)), { recursive: true })
+  await writeFile(serverFile(process.env), '{}')
+  const { env, running, ended } = await runningPlan(t, root, path.dirname(root))
+  stops.push(ended)
   const owner = { on: false, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
   const { post, service, conversations } = start({ ...env, PATH: found.PATH }, { owner })
   const of = type => frames.filter(({ data }) => data.type === type).map(({ data }) => data)
