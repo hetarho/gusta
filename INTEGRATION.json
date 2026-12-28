@@ -1637,8 +1637,8 @@
       "branch": "gusta-session-start-spu1-1eab5165",
       "head": "3072c82cd060185fa6b440800f0cd714a917cbf0",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T01:21:27.816Z",
+      "status": "paused",
+      "at": "2026-12-28T01:21:29.603Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
