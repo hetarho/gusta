@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T16:28:42.324Z",
-  "sourceCommit": "c30fdfd1e6e913c5605f5a9a5d75372fe85ec1bb",
+  "snapshotAt": "2026-12-28T16:29:26.210Z",
+  "sourceCommit": "fddb33e97d84ab617ae30fc52a191e4db25e01b8",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -13,8 +13,8 @@
       "maxPending": 8
     },
     "ready": {
-      "commit": "c30fdfd1e6e913c5605f5a9a5d75372fe85ec1bb",
-      "at": "2026-12-28T16:28:39.854Z",
+      "commit": "fddb33e97d84ab617ae30fc52a191e4db25e01b8",
+      "at": "2026-12-28T16:29:25.638Z",
       "verified": false,
       "owner": {
         "tag": "brandweb",
@@ -12651,6 +12651,29 @@
           ],
           "autopilot": true,
           "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 473,
+      "at": "2026-12-28T16:29:25.648Z",
+      "type": "group",
+      "group": "onebrand",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "fddb33e97d84ab617ae30fc52a191e4db25e01b8",
+          "at": "2026-12-28T16:29:25.638Z",
+          "verified": false,
+          "owner": {
+            "tag": "brandweb",
+            "branch": "gusta-session-start-brandweb-8fe4f1ff"
+          },
+          "checks": [
+            "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+          ],
+          "agentChecks": []
         }
       }
     }
