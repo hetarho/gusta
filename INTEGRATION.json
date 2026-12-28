@@ -1752,10 +1752,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-strength-07913df8",
-      "head": "90791a843e03af008e39a59e60b2597139da2fd0",
+      "head": "8c5822ace0f12f4f3f7f3ab0fd15dd9180deacd5",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-28T05:57:59.408Z",
+      "at": "2026-12-28T07:32:10.477Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "stop-file"
