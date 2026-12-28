@@ -38,7 +38,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 71 | 71 | - | 0 |
-| HYPER | 78 | 78 | - | 0 |
+| HYPER | 79 | 79 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -144,12 +144,10 @@ gusta-registered: true
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
 - gusta-implement-task T646 (an unsaved sketch preview is told and shown: T646 and T647 are independent, T648 after T647)
 - gusta-implement-task T649 (a failed task check is compared before the merge: T649, T650, T651, T652 in this order, T653 last)
-- gusta-implement-task T662 (one brand and the names web, host and publish: T662 T671 T672 first; T662 then T655 T661 T669; T655 then T663, then T664 and T656, then T658, then T657; T658 then T659 T660; T669 and T672 then T674, then T675; T657 and T674 then T676, then T695, then T687; T675 then T673; T665 after every task on those files, then T685, and T666 after T660 too, then T686 T667, then T668; T667 and T669 run outside a work group; T665 and T670 return blocked while the coordination record or the remote cannot be read; T670 last and alone, blocked while a task that another session is doing, or has finished and not landed, an ended session's too, cites HYPER)
+- gusta-implement-task T662 (one brand and the names web, host and publish: T662 T671 T672 first; T662 then T655 T661 T669; T655 then T663, then T664 and T656, then T658, then T657; T658 then T659 T660; T669 and T672 then T674, then T675; T657 and T674 then T676, then T695, then T687; T675 then T673; T665 after every task on those files, then T685, and T666 after T660 too, then T686 T667, then T668; T667 and T669 run outside a work group; T665 and T670 return blocked while the coordination record or the remote cannot be read; T670 last and alone, in a run after the session that finished the others has landed, blocked while a task that another session is doing, or that any session, its own and an ended one too, has finished and not landed, cites HYPER)
 - gusta-doc-review ARCH WEB (the sentences of live decisions that still spell old names: after T670)
 - gusta-sketch installed-host-names-move (the move of installed names: waits for the first release kept on the hosts and for a person to observe one move)
 - gusta-sketch vps-place-picture (who captures the picture of the vps place: waits for the owner's answer)
 - gusta-sketch local-browser-mode (what `gusta web` starts on a personal computer: waits for the owner's answer)
 - gusta-sketch chat-surfaces-freeze (whether the VS Code chat and the terminal chat are frozen: waits for the owner's answer)
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
-- gusta-implement-task T655 T661 T662
-- gusta-implement-task T696 (the test that failed in the release branch's CI; independent of the others)
