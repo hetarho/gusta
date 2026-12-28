@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T06:01:42.191Z",
-  "sourceCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+  "snapshotAt": "2026-12-28T06:05:03.108Z",
+  "sourceCommit": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -61,10 +61,10 @@
   },
   "summary": {
     "total": 17,
-    "completed": 1,
-    "remaining": 16,
-    "running": 4,
-    "review": 0,
+    "completed": 2,
+    "remaining": 15,
+    "running": 2,
+    "review": 1,
     "blocked": 0,
     "unassigned": 12
   },
@@ -125,12 +125,6 @@
       "status": "todo"
     },
     {
-      "id": "T703",
-      "title": "The package ships a table of what each model is good at, and one module reads it with the machine's own",
-      "dep": [],
-      "status": "doing"
-    },
-    {
       "id": "T704",
       "title": "`gusta agents brief` gives a coordinator the policy, the usage and the strengths in one answer",
       "dep": [
@@ -186,7 +180,7 @@
       "id": "T711",
       "title": "A machine-wide setting turns the weekly renewal of the strengths off",
       "dep": [],
-      "status": "doing"
+      "status": "reviewing"
     },
     {
       "id": "T712",
@@ -267,19 +261,68 @@
       "contributors": [
         "27735033-fbe2-443b-a781-1c658936f88f/worker-3"
       ],
-      "status": "doing",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-28T05:58:25.319Z",
       "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+      "verifiedCommit": "46b8a3084a5dbfb71266cceae85685d3027464f6",
+      "submittedBase": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+      "submissionId": "bf91a003-2c57-4905-8e7d-cc1f67aec126",
+      "submittedAt": "2026-12-28T06:03:18.984Z",
+      "risk": null,
       "dispatch": {
-        "id": "ef6a5c4c-4b58-4811-86bb-a26008c826c9",
+        "id": "9a0316ea-bd20-4acd-9feb-cf380baafd85",
         "runner": "27735033-fbe2-443b-a781-1c658936f88f",
-        "role": "worker",
-        "slot": 3,
-        "provider": "codex",
+        "role": "reviewer",
+        "slot": 2,
+        "provider": "claude",
         "model": null,
-        "status": "running",
-        "startedAt": "2026-12-28T05:58:27.691Z"
-      }
+        "status": "finished",
+        "startedAt": "2026-12-28T06:03:23.722Z",
+        "finishedAt": "2026-12-28T06:05:00.955Z",
+        "error": null,
+        "summary": "T703 at 46b8a308 meets all six acceptance items and ARCH-45. A scripted comparison matched all 59 Arena ranks with their efforts and all good/weak/fits texts to the task notes; the twelve Terminal-Bench scores match on reading. In-memory probes confirmed three things. Lookup handles aliases, dated and [1m] IDs, and agy IDs, and returns null for claude-opus-5-5. Missing, unreadable or malformed machine data falls back to the shipped table. The text checks refuse every form the acceptance names. The command works as text, --json and --help, and an unknown option exits 1. All four source and licence addresses return 200. I re-ran test/agent-strengths.test.mjs (6 of 6 pass), and the worker's task-tier record shows lint plus the same test passing. Not run here: the full suite, build and packaging checks, which are left to the shared final gate. One optional P3."
+      },
+      "review": {
+        "id": "fadda46d-c020-4cb8-a711-332b4302d913",
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-2",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T703 at 46b8a308 meets all six acceptance items and ARCH-45. A scripted comparison matched all 59 Arena ranks with their efforts and all good/weak/fits texts to the task notes; the twelve Terminal-Bench scores match on reading. In-memory probes confirmed three things. Lookup handles aliases, dated and [1m] IDs, and agy IDs, and returns null for claude-opus-5-5. Missing, unreadable or malformed machine data falls back to the shipped table. The text checks refuse every form the acceptance names. The command works as text, --json and --help, and an unknown option exits 1. All four source and licence addresses return 200. I re-ran test/agent-strengths.test.mjs (6 of 6 pass), and the worker's task-tier record shows lint plus the same test passing. Not run here: the full suite, build and packaging checks, which are left to the shared final gate. One optional P3.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/agent-strengths.mjs:58-63",
+            "message": "T703: strengthOf repeats the word split and the agy orchestrator exclusion that modelFamily and PAIRED in src/agent-catalog.mjs:65,110-115 already hold. Results agree today, but a later change to paired models in the catalog would not reach the strengths lookup. Optional: share one small helper for the split and the paired check when T704 brings both modules together. Matching families from the table's own entries can stay as it is."
+          }
+        ],
+        "commit": "46b8a3084a5dbfb71266cceae85685d3027464f6",
+        "baseCommit": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+        "submissionId": "bf91a003-2c57-4905-8e7d-cc1f67aec126",
+        "createdAt": "2026-12-28T06:03:22.526Z",
+        "finishedAt": "2026-12-28T06:05:00.793Z"
+      },
+      "steps": [
+        {
+          "taskId": "T703",
+          "commit": "46b8a3084a5dbfb71266cceae85685d3027464f6",
+          "at": "2026-12-28T06:03:18.880Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T06:03:18.087Z",
+              "finishedAt": "2026-12-28T06:03:18.629Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T06:03:18.087Z",
+          "finishedAt": "2026-12-28T06:03:18.629Z"
+        }
+      ]
     },
     {
       "id": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
@@ -293,19 +336,55 @@
       "contributors": [
         "27735033-fbe2-443b-a781-1c658936f88f/worker-4"
       ],
-      "status": "doing",
+      "status": "reviewing",
+      "reason": null,
       "createdAt": "2026-12-28T05:58:28.339Z",
       "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+      "verifiedCommit": "afae2ed829d6534d60db7873bede6cc66da127ba",
+      "submittedBase": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+      "submissionId": "06df6f10-703b-49e1-b16a-044706b11378",
+      "submittedAt": "2026-12-28T06:03:10.199Z",
+      "risk": null,
       "dispatch": {
-        "id": "1dbfb244-5e77-4bb8-9cce-48145b930e85",
+        "id": "bbf6628e-d933-422d-b77c-3f32cc82bfa9",
         "runner": "27735033-fbe2-443b-a781-1c658936f88f",
-        "role": "worker",
-        "slot": 4,
-        "provider": "codex",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
         "model": null,
         "status": "running",
-        "startedAt": "2026-12-28T05:58:30.947Z"
-      }
+        "startedAt": "2026-12-28T06:03:14.445Z"
+      },
+      "review": {
+        "id": "be3089c5-92f9-43cc-920c-f192cc5d8d27",
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+        "status": "reviewing",
+        "commit": "afae2ed829d6534d60db7873bede6cc66da127ba",
+        "baseCommit": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+        "submissionId": "06df6f10-703b-49e1-b16a-044706b11378",
+        "createdAt": "2026-12-28T06:03:13.172Z"
+      },
+      "steps": [
+        {
+          "taskId": "T711",
+          "commit": "afae2ed829d6534d60db7873bede6cc66da127ba",
+          "at": "2026-12-28T06:03:10.124Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T06:03:09.274Z",
+              "finishedAt": "2026-12-28T06:03:09.844Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T06:03:09.274Z",
+          "finishedAt": "2026-12-28T06:03:09.844Z"
+        }
+      ]
     },
     {
       "id": "db80e082-d097-4bfa-8d16-d87958aedfee",
@@ -327,6 +406,8 @@
       "submittedBase": "90791a843e03af008e39a59e60b2597139da2fd0",
       "submissionId": "c0291c0a-9106-44d9-85d4-447fb6e9be7a",
       "submittedAt": "2026-12-28T06:00:18.496Z",
+      "integratedCommit": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+      "integratedAt": "2026-12-28T06:02:16.859Z",
       "risk": null,
       "dispatch": {
         "id": "0bb7637c-d315-493b-928a-b9b70e4a7c0d",
@@ -373,6 +454,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T06:00:17.556Z",
           "finishedAt": "2026-12-28T06:00:18.143Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+          "startedAt": "2026-12-28T06:01:43.722Z",
+          "finishedAt": "2026-12-28T06:02:15.439Z"
         }
       ]
     }
@@ -1107,6 +1195,450 @@
       "group": "strength",
       "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
       "taskId": "T705",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1380,
+      "at": "2026-12-28T06:02:15.870Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+            "startedAt": "2026-12-28T06:01:43.722Z",
+            "finishedAt": "2026-12-28T06:02:15.439Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1381,
+      "at": "2026-12-28T06:02:16.859Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+        "integratedAt": "2026-12-28T06:02:16.859Z"
+      }
+    },
+    {
+      "sequence": 1382,
+      "at": "2026-12-28T06:03:08.049Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1383,
+      "at": "2026-12-28T06:03:08.685Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1384,
+      "at": "2026-12-28T06:03:09.015Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1385,
+      "at": "2026-12-28T06:03:10.199Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "afae2ed829d6534d60db7873bede6cc66da127ba",
+        "submittedBase": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+        "submissionId": "06df6f10-703b-49e1-b16a-044706b11378",
+        "submittedAt": "2026-12-28T06:03:10.199Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T711",
+            "commit": "afae2ed829d6534d60db7873bede6cc66da127ba",
+            "at": "2026-12-28T06:03:10.124Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T06:03:09.274Z",
+                "finishedAt": "2026-12-28T06:03:09.844Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T06:03:09.274Z",
+            "finishedAt": "2026-12-28T06:03:09.844Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1386,
+      "at": "2026-12-28T06:03:10.349Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "1dbfb244-5e77-4bb8-9cce-48145b930e85",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 4,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T05:58:30.947Z",
+          "finishedAt": "2026-12-28T06:03:10.349Z",
+          "error": null,
+          "summary": "T711 구현을 완료했습니다. strengths-renew는 기본값이 true이며 전역에서만 변경할 수 있습니다. 프로젝트 설정은 --global 안내와 함께 거절합니다. FORMAT과 설치 사본을 동기화했습니다. 태스크 검사 43개가 모두 통과했고, 다른 태스크의 린트 경고 28건과 문서 검토 후보 24건은 결과에 기록했습니다. 전체 검증은 공동 최종 관문에 맡겼으며, 실제 갱신 기능 연결은 후속 태스크 범위입니다."
+        }
+      }
+    },
+    {
+      "sequence": 1387,
+      "at": "2026-12-28T06:03:13.173Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "be3089c5-92f9-43cc-920c-f192cc5d8d27",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "reviewing",
+          "commit": "afae2ed829d6534d60db7873bede6cc66da127ba",
+          "baseCommit": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+          "submissionId": "06df6f10-703b-49e1-b16a-044706b11378",
+          "createdAt": "2026-12-28T06:03:13.172Z"
+        }
+      }
+    },
+    {
+      "sequence": 1388,
+      "at": "2026-12-28T06:03:14.445Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "bbf6628e-d933-422d-b77c-3f32cc82bfa9",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:03:14.445Z"
+        }
+      }
+    },
+    {
+      "sequence": 1389,
+      "at": "2026-12-28T06:03:14.628Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "bbf6628e-d933-422d-b77c-3f32cc82bfa9",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:03:14.445Z"
+        }
+      }
+    },
+    {
+      "sequence": 1390,
+      "at": "2026-12-28T06:03:16.794Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1391,
+      "at": "2026-12-28T06:03:17.487Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1392,
+      "at": "2026-12-28T06:03:17.806Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1393,
+      "at": "2026-12-28T06:03:18.984Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "46b8a3084a5dbfb71266cceae85685d3027464f6",
+        "submittedBase": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+        "submissionId": "bf91a003-2c57-4905-8e7d-cc1f67aec126",
+        "submittedAt": "2026-12-28T06:03:18.984Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T703",
+            "commit": "46b8a3084a5dbfb71266cceae85685d3027464f6",
+            "at": "2026-12-28T06:03:18.880Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T06:03:18.087Z",
+                "finishedAt": "2026-12-28T06:03:18.629Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T06:03:18.087Z",
+            "finishedAt": "2026-12-28T06:03:18.629Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1394,
+      "at": "2026-12-28T06:03:19.128Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "ef6a5c4c-4b58-4811-86bb-a26008c826c9",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T05:58:27.691Z",
+          "finishedAt": "2026-12-28T06:03:19.128Z",
+          "error": null,
+          "summary": "T703 구현을 완료했습니다. 12개 모델의 강점·약점·적합한 작업과 출처를 표에 담고, 기기 파일과 병합하는 조회 모듈 및 `gusta agents strengths [--json]` 명령을 추가했습니다. 날짜가 같으면 패키지 항목을 유지합니다. 태스크 검증에서 단위 테스트 6개와 린트가 통과했습니다. 다른 태스크의 경고 28건과 검토 후보 24건을 결과에 기록했고, 빌드·통합·전체 검사는 공동 최종 관문으로 넘겼습니다. 커밋은 하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1395,
+      "at": "2026-12-28T06:03:22.526Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "fadda46d-c020-4cb8-a711-332b4302d913",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-2",
+          "status": "reviewing",
+          "commit": "46b8a3084a5dbfb71266cceae85685d3027464f6",
+          "baseCommit": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+          "submissionId": "bf91a003-2c57-4905-8e7d-cc1f67aec126",
+          "createdAt": "2026-12-28T06:03:22.526Z"
+        }
+      }
+    },
+    {
+      "sequence": 1396,
+      "at": "2026-12-28T06:03:23.722Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "9a0316ea-bd20-4acd-9feb-cf380baafd85",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:03:23.722Z"
+        }
+      }
+    },
+    {
+      "sequence": 1397,
+      "at": "2026-12-28T06:03:23.924Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "9a0316ea-bd20-4acd-9feb-cf380baafd85",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:03:23.722Z"
+        }
+      }
+    },
+    {
+      "sequence": 1398,
+      "at": "2026-12-28T06:05:00.793Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "fadda46d-c020-4cb8-a711-332b4302d913",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-2",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T703 at 46b8a308 meets all six acceptance items and ARCH-45. A scripted comparison matched all 59 Arena ranks with their efforts and all good/weak/fits texts to the task notes; the twelve Terminal-Bench scores match on reading. In-memory probes confirmed three things. Lookup handles aliases, dated and [1m] IDs, and agy IDs, and returns null for claude-opus-5-5. Missing, unreadable or malformed machine data falls back to the shipped table. The text checks refuse every form the acceptance names. The command works as text, --json and --help, and an unknown option exits 1. All four source and licence addresses return 200. I re-ran test/agent-strengths.test.mjs (6 of 6 pass), and the worker's task-tier record shows lint plus the same test passing. Not run here: the full suite, build and packaging checks, which are left to the shared final gate. One optional P3.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/agent-strengths.mjs:58-63",
+              "message": "T703: strengthOf repeats the word split and the agy orchestrator exclusion that modelFamily and PAIRED in src/agent-catalog.mjs:65,110-115 already hold. Results agree today, but a later change to paired models in the catalog would not reach the strengths lookup. Optional: share one small helper for the split and the paired check when T704 brings both modules together. Matching families from the table's own entries can stay as it is."
+            }
+          ],
+          "commit": "46b8a3084a5dbfb71266cceae85685d3027464f6",
+          "baseCommit": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+          "submissionId": "bf91a003-2c57-4905-8e7d-cc1f67aec126",
+          "createdAt": "2026-12-28T06:03:22.526Z",
+          "finishedAt": "2026-12-28T06:05:00.793Z"
+        }
+      }
+    },
+    {
+      "sequence": 1399,
+      "at": "2026-12-28T06:05:00.955Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "9a0316ea-bd20-4acd-9feb-cf380baafd85",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:03:23.722Z",
+          "finishedAt": "2026-12-28T06:05:00.955Z",
+          "error": null,
+          "summary": "T703 at 46b8a308 meets all six acceptance items and ARCH-45. A scripted comparison matched all 59 Arena ranks with their efforts and all good/weak/fits texts to the task notes; the twelve Terminal-Bench scores match on reading. In-memory probes confirmed three things. Lookup handles aliases, dated and [1m] IDs, and agy IDs, and returns null for claude-opus-5-5. Missing, unreadable or malformed machine data falls back to the shipped table. The text checks refuse every form the acceptance names. The command works as text, --json and --help, and an unknown option exits 1. All four source and licence addresses return 200. I re-ran test/agent-strengths.test.mjs (6 of 6 pass), and the worker's task-tier record shows lint plus the same test passing. Not run here: the full suite, build and packaging checks, which are left to the shared final gate. One optional P3."
+        }
+      }
+    },
+    {
+      "sequence": 1400,
+      "at": "2026-12-28T06:05:01.328Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

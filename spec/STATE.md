@@ -91,7 +91,6 @@ gusta-registered: true
 | T700 | `work scout --prefer` names the tools and models a coordinator would like | ARCH | T699 | todo |
 | T701 | `vibe loop` and `work run` take `--prefer` for their workers | ARCH | T699 | todo |
 | T702 | `vibe ab` takes `--prefer` where its first session fixes the combination | ARCH | T699 | todo |
-| T703 | The package ships a table of what each model is good at, and one module reads it with the machine's own | ARCH | - | todo |
 | T704 | `gusta agents brief` gives a coordinator the policy, the usage and the strengths in one answer | ARCH | T697 T703 | todo |
 | T706 | The skills that plan and delegate read the briefing and name preferences | ARCH | - | todo |
 | T707 | The CLI collects the rankings of the listed models from the Arena dataset | ARCH | T703 | todo |
@@ -111,7 +110,7 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| strength | 8 | 17 | 1 | 16 | 4 | 0 | 0 | 2026-12-28T06:01:42.191Z | [history](work/strength.json) |
+| strength | 8 | 17 | 2 | 15 | 2 | 1 | 0 | 2026-12-28T06:05:03.108Z | [history](work/strength.json) |
 
 ## next
 - inspect work board for remaining tasks
