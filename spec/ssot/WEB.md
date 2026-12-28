@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r81 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r82 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -295,6 +295,7 @@ gusta-first: [1, 2, 5]
   - The accounts view →~WEB-10 and every other place that shows an account's sign-in state use the same mark.
 - WEB-27 [o] The owner starts a new conversation in a room with one press from each of its views, at any time.
   - The button, its sizes and what a press does are those of the lobby →=WEB-24.
+  - One press differs: a trusted device does not go to an open empty conversation that is marked external, but gets one without a mark in its place →=WEB-33.
   - In Chat it stands after the tabs. The other views →~WEB-10 have no tab line: there it stands in the header left of the menu button →~WEB-43, or after the switch in a header of two lines →=WEB-10, and a press shows the Chat view. ← it stands with the tabs it adds to, and no view may need a second press
   - It is there also while a turn or a run of the room works →=ARCH-13. A run belongs to its conversation: its band and its Stop stay with it.
   - Open questions, approvals and waiting messages stay in their own conversation.
@@ -392,6 +393,7 @@ gusta-first: [1, 2, 5]
   - An external session sees a waiting request as waiting for a trusted device. It cannot answer it.
   - The mark is the room's, not a message's. Every session of a project asks through one channel as one user →=ARCH-18, so the server cannot tell whose work a request comes from. Work that a trusted device sent into a marked room is limited the same way.
   - The room's mark ends only when a trusted device starts a new conversation in the room →=WEB-27 while every marked conversation is closed and nothing in one works. Starting one earlier leaves the mark. ← the marked conversations go on beside the new one
+  - An empty marked conversation that is open does not hold the mark. When a trusted device starts a new conversation, an open marked one that is idle, holds no message and has none waiting is closed, and the device gets an empty one without a mark. What it had typed in the empty one it was on goes along. ← a press goes to the open empty conversation and closing the last tab leaves it →=WEB-39, so the mark could never end
   - A conversation keeps its own mark for good. Opening it again as a tab, or a message into it, marks the room again. ← the text typed outside is still in it
   - The end of the external session and a restart of the server keep both marks.
   - On a trusted device the room shows the mark and how to end it, as a resting warning →=WEB-49.
@@ -941,6 +943,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r82 261228 WEB-27✎ WEB-33✎ A new conversation of a trusted device goes to the open empty conversation, also a marked one → an empty marked one is closed and an unmarked one takes its place, so the room's mark can end.
 - r81 261228 WEB-37✎ A sheet that a press outside closes is pushed down by its mark → by its mark, its title or its content, where the content is at its scroll top. A mouse still pushes by the mark only.
 - r80 261228 HYPER-61+ The lobby's Settings is divided into three tabs (Screen, GUSTA, Connection), and each part is on one tab only.
 - r79 261228 HYPER-59✎ The alias spelled by the hand-over and the unit arguments → also by the check command that the first run's installing step gives its agent.
