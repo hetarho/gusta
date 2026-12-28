@@ -4,7 +4,7 @@ gusta-kind: releases
 # RELEASES
 
 ## waiting
-- -
+- - 세션이 자기 작업 공간에서 돌린 작업 묶음이 반영된 뒤에도 열려 있어 같은 세션의 vibe loop가 거절되던 문제를 고쳤다
 
 ## 0.31.0 | 261228
 - T662 서버 설정 9개의 이름이 바뀌었습니다(예: `web-port`, `web-hostnames`, `publish-external-hostname`). 옛 이름도 계속 입력할 수 있고, 저장해 둔 설정은 그대로 쓰입니다.

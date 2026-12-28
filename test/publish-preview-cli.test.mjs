@@ -171,8 +171,9 @@ test('a server that does not answer or ends is stopped, not registered, and anno
     assert.ok(error.message.includes(failed.reason))
     return { error, reason: failed.reason }
   }
-  const late = await failure(compiling, '--ready-timeout-ms', '1500')
-  assert.equal(late.reason, 'The screen did not answer on 127.0.0.1:$PORT within 1500 ms (last status 503).')
+  // Long enough for the command to start and answer once while the whole suite runs beside it.
+  const late = await failure(compiling, '--ready-timeout-ms', '5000')
+  assert.equal(late.reason, 'The screen did not answer on 127.0.0.1:$PORT within 5000 ms (last status 503).')
   assert.ok(late.error.details.includes('still compiling'))
   assert.ok(!late.reason.includes('still compiling'), 'the notice carries no log text')
   assert.equal(processAlive(Number(await readFile(pidFile, 'utf8'))), false)
