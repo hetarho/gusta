@@ -624,6 +624,38 @@ test('work run --prefer waits with every tool at its limit as it does without it
   assert.deepEqual([result.limitHits, await calls('worker')], [undefined, [['T001', 'codex', 'terra'], ['T002', 'codex', 'terra']]])
 })
 
+test('work run keeps the preference of the run whose unfinished units it takes over, and a new run or one with its own choice does not', async (t) => {
+  const { options, deps, calls, runtime } = await preferring(t, 'resumed')
+  let time = Date.now()
+  const reset = time + 60000, prefer = 'codex/terra@low', clocked = { ...deps, now: () => time }
+  for (const tool of ['claude', 'codex']) await recordLimit(runtime, { tool, kind: 'usage-limit', resetAt: new Date(reset).toISOString() })
+  const stopped = await runWork({ ...options, prefer, limitWaitMs: 1000 }, clocked)
+  assert.deepEqual([stopped.outcome, stopped.dispatched, stopped.attempts.some(({ status }) => status === 'doing')], ['usage-limit', 0, true], JSON.stringify(stopped))
+  time = reset
+  const previews = async () => {
+    const seen = []
+    for (const own of [{}, { prefer: 'claude/sonnet@high' }, { provider: 'auto' }, { provider: 'claude' }]) seen.push(await runWork({ ...options, ...own, dryRun: true }, clocked))
+    return seen.map((dry) => [dry.prefer, dry.routing?.map(({ run }) => run)])
+  }
+  const named = ['claude/sonnet@high', ['claude/sonnet@high', 'claude/sonnet@high']], none = [undefined, undefined]
+  assert.deepEqual(await previews(), [[prefer, ['codex/terra@low', 'codex/terra@low']], named, none, none])
+  const result = await runWork(options, clocked)
+  assert.deepEqual([result.outcome, result.prefer], ['completed', prefer], JSON.stringify(result))
+  assert.deepEqual(await calls('worker'), [['T001', 'codex', 'terra'], ['T002', 'codex', 'terra']])
+  // Nothing of it is left: the next run of the group is a new one.
+  assert.equal((await workRunStatus(options)).prefer, prefer)
+  assert.deepEqual((await previews())[0], none)
+})
+
+test('work run --dry-run says that the row of a task speaks for slot 1 when an adapter file gives the workers tools of their own', async (t) => {
+  const { options, deps } = await preferring(t, 'mixed')
+  const adapter = path.join(options.temporary, 'mixed.json')
+  await writeFile(adapter, JSON.stringify({ workers: [{ provider: 'claude' }, { provider: 'codex' }] }))
+  const dry = await runWork({ ...options, adapter, prefer: 'codex/terra@low', dryRun: true }, deps)
+  assert.deepEqual(dry.routing.map(({ task, run, slot, preference }) => [task, run.split('/')[0], slot, preference.passed.map(({ reason }) => reason)]), [['T001', 'claude', 1, ['pinned']], ['T002', 'claude', 1, ['pinned']]])
+  assert.deepEqual(dry.slots.filter(({ role }) => role === 'worker').slice(0, 2).map(({ slot, provider }) => [slot, provider]), [[1, 'claude'], [2, 'codex']])
+})
+
 test('pair mode resumes an answered worker before an unrelated slow sibling finishes', async t => {
   const setup = await fixture(t)
   const { env, log, release } = await fakeProvider(setup, 'claude', { holdTask: 'T002' })

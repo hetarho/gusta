@@ -46,6 +46,8 @@ const { repository, groupOf, attemptOf, now, fail, requireStopped, commands, tie
 // up to this many times in a row; then a fresh one starts. A unit may file this many decisions.
 const MAX_RESUMES = 4
 const MAX_DECISIONS = 3
+// The owner of a unit that a runner's worker holds: <run>/worker-<slot>.
+const RUNNER_OWNER = /^[0-9a-f-]{36}\/worker-\d+$/
 // Directives that continue the unit's own work (a time or usage limit, a lost run checkout), not a planning change.
 const CONTINUED = ['timeout', 'limit', 'restored']
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -189,8 +191,8 @@ async function runGroup(options, deps, taken) {
   for (const key of ['verify', 'taskVerify', 'groupVerify']) if (options[key] !== undefined) commands(options, key, true)
   if (options.effort !== undefined && !EFFORTS.includes(options.effort)) fail(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
   if (options.reviewerEffort !== undefined && !EFFORTS.includes(options.reviewerEffort)) fail(`--reviewer-effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
-  // What the coordinator would like the workers to run on (--prefer), for the whole run. A reviewer gets none.
-  const preferred = preferencesOf(options)
+  // A preference beside a tool or a model that the user named is refused before anything starts.
+  preferencesOf(options)
   const config = await adapterConfig(options)
   // The interactive host can keep an idle runner while a person decides,
   // without turning on unattended edits, retries or provisional decisions.
@@ -225,7 +227,15 @@ async function runGroup(options, deps, taken) {
   const signedOut = [], limitHits = [], overloads = new Map(), paused = new Map()
   let limitHold = null, limitStopped = null
   const limitNow = deps.now ?? Date.now
-  const stored = groupOf(await readRuntime(context.root), options.work)
+  const known = await readRuntime(context.root), stored = groupOf(known, options.work)
+  // What the coordinator would like the workers to run on (--prefer), for the whole run. A reviewer gets none.
+  // A run that takes over units which the last run left unfinished is that run going on, with its preference.
+  // A choice of its own stands over it: another preference, a pin, or `--provider auto` for none.
+  const resumed = ['prefer', 'provider', 'providers', 'model'].every((key) => options[key] === undefined) &&
+    Object.values(known.attempts).some((entry) => entry.group === stored.id && activeAttempt(entry) && RUNNER_OWNER.test(entry.owner ?? ''))
+  const prefer = resumed ? stored.lastRun?.prefer : options.prefer
+  const preferred = preferencesOf({ ...options, prefer })
+  if (resumed && prefer) process.stderr.write(`[work run] 이전 실행의 --prefer ${prefer}를 이어 씁니다. 선호 없이 돌리려면 --provider auto를 붙이세요.\n`)
   const deadline = await yammyDeadline(context.root, stored.branch)
   // The owner's model choices and role efforts (agents-efforts) leave Yammy's sessions alone.
   const models = deadline === null ? modelsFromSettings(read.settings) : {}, warned = new Set()
@@ -251,16 +261,17 @@ async function runGroup(options, deps, taken) {
     if (preferred.length) {
       const spent = routingLimits(await readLimits(context.root), policy.tools, limitNow())
       for (const { id, attempt, mainSession } of (await workBoard(options)).tasks) if (!mainSession) {
-        routing.push(routeRow(id, await routeFor('worker', slotAdapter(config, 'worker', 1), spent, { recommended: await taskRun(attempt?.workspace ?? group.path, id) })))
+        // Workers with tools of their own differ by slot, and the slot of a task is open until it starts: slot 1 is shown.
+        routing.push({ ...routeRow(id, await routeFor('worker', slotAdapter(config, 'worker', 1), spent, { recommended: await taskRun(attempt?.workspace ?? group.path, id) })), ...(config.workers?.length > 1 ? { slot: 1 } : {}) })
       }
     }
-    return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, ...(preferred.length ? { prefer: options.prefer, routing } : {}), agents: policy.tools, ...(policy.warning ? { warning: policy.warning } : {}), verify, taskVerify, groupVerify, autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
+    return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, ...(preferred.length ? { prefer, routing } : {}), agents: policy.tools, ...(policy.warning ? { warning: policy.warning } : {}), verify, taskVerify, groupVerify, autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
   }
   // Another device went on with this group since this one last saw it: its state comes first.
   const twin = await remoteTwin(options, stored.id, stored.remoteCopy?.state ?? null)
   if (twin) fail(`원격 ${twin.remote}의 작업 묶음 ${stored.id}를 다른 기기가 진행했습니다. work pull --work ${stored.id}로 받은 뒤 다시 실행하세요.`)
   const run = { adapter: config.kind, providers: config.roles ? Object.fromEntries(Object.entries(config.roles).map(([role, entry]) => [role, { provider: entry.provider, model: entry.model, version: entry.version }])) : null,
-    workers: config.workers?.map((entry) => ({ provider: entry.provider, model: entry.model, version: entry.version })) ?? null, ...(preferred.length ? { prefer: options.prefer, routes: [] } : {}),
+    workers: config.workers?.map((entry) => ({ provider: entry.provider, model: entry.model, version: entry.version })) ?? null, ...(preferred.length ? { prefer, routes: [] } : {}),
     maxDispatches: config.maxDispatches, id: options.runId ?? randomUUID(), pid: process.pid, host: os.hostname(), startedAt: now(), autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, ...(options.hostLog ? { log: options.hostLog } : {}) }
   const approval = options.expectedLaunch ? {
     commit: await workInternals.head(context.cwd, 'refs/heads/' + stored.branch),
@@ -383,7 +394,7 @@ async function runGroup(options, deps, taken) {
   }, heartbeatMs)
   timer.unref()
 
-  const orphaned = (entry) => /^[0-9a-f-]{36}\/worker-\d+$/.test(entry.owner ?? '') && !entry.owner.startsWith(`${run.id}/`) &&
+  const orphaned = (entry) => RUNNER_OWNER.test(entry.owner ?? '') && !entry.owner.startsWith(`${run.id}/`) &&
     !['starting', 'running'].includes(entry.dispatch?.status)
   const adopt = (entry, owner) => transaction(context.root, (state) => {
     const live = attemptOf(state, entry.id)

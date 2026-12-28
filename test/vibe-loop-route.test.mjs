@@ -311,6 +311,25 @@ test('--prefer: at the limit of the preferred tool a unit starts on the next one
   assert.equal(shown(seen[1]), 'codex/sol@high preference')
 })
 
+test('--prefer: the preview of a request that is not planned yet shows the planning unit, as the run then starts it', async (t) => {
+  const { root, temporary } = await fixture(t, 1)
+  await plan(root, {}, 'claude,codex')
+  const requestFile = path.join(temporary, 'request.md'), now = Date.now(), seen = []
+  await writeFile(requestFile, 'Plan a greeting.\n')
+  const options = { targetRoot: root, tag: 'pref7', requestFile, prefer: 'codex/terra@low' }
+  const base = { catalog: both, preflight: passed }
+  const rows = async (deps) => (await vibeLoop({ ...options, dryRun: true }, { ...base, ...deps })).routing.map(({ task, run, source, preference }) => [task, run, source, preference.passed.map(({ reason }) => reason)])
+  // The task that waits in STATE is outside the request.
+  assert.deepEqual(await rows({}), [['request', 'codex/terra@low', 'preference', []]])
+  const limited = { readLimits: atLimit(['codex'], now) }
+  assert.deepEqual(await rows(limited), [['request', 'claude/opus@high', 'default', ['usage-limit']]])
+  await vibeLoop({ ...options, maxUnits: 1 }, { ...base, ...limited, execute: async (given, job) => {
+    seen.push([job.recovery.reason, shown(job), job.route.preference.passed[0].reason])
+    return { exitCode: 0, result: { kind: 'planning', id: '-', outcome: 'parked', pushed: false, next: '' } }
+  } })
+  assert.deepEqual(seen, [['request', 'claude/opus@high default', 'usage-limit']])
+})
+
 test('--prefer: a stalled task goes to the next preference, recorded as decided', async (t) => {
   const { root } = await fixture(t, 1)
   await plan(root, {}, 'claude,codex')

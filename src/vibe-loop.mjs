@@ -551,13 +551,16 @@ export async function vibeLoop(options = {}, injected = {}) {
     // Use one limit snapshot for the whole preview. A real dispatch always rechecks.
     const selection = selectedIds && new Set(selectedIds)
     const tasks = (state.remaining ?? []).filter(row => !selection || selection.has(row.id))
-    const limits = tasks.length ? await limitsNow() : null
+    // A request that is not planned yet has no tasks. With a preference its planning unit, the first of the run, is shown.
+    const unplanned = Boolean(requestText) && !plannedBefore && preferred.length > 0
+    const limits = tasks.length || unplanned ? await limitsNow() : null
+    const preview = (task, routed) => routing.push({ task, recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, ...(routed.preference ? { preference: routed.preference } : {}), policy: policy.source, ...(policy.warning || routed.warning ? { warning: [policy.warning, routed.warning].filter(Boolean).join(' ') } : {}), ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}) })
+    if (unplanned) preview('request', await routeFor(state, null, true, { limits }))
     const recommendations = new Map()
     for (const task of tasks) {
       // Match runOf's first row even when a damaged STATE repeats an ID.
       if (!recommendations.has(task.id)) recommendations.set(task.id, task.run ?? null)
-      const routed = await routeFor(state, task.id, false, { limits, recommended: recommendations.get(task.id) })
-      routing.push({ task: task.id, recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, ...(routed.preference ? { preference: routed.preference } : {}), policy: policy.source, ...(policy.warning || routed.warning ? { warning: [policy.warning, routed.warning].filter(Boolean).join(' ') } : {}), ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}) })
+      preview(task.id, await routeFor(state, task.id, false, { limits, recommended: recommendations.get(task.id) }))
     }
     return { ...plan, ...(requestText ? { scope: selectedIds, request: { planned: Boolean(plannedBefore) } } : {}), routing, dryRun: true, launch: { command: loopLine(), wait: LAUNCH_WAIT }, modelRequests: 0 }
   }
