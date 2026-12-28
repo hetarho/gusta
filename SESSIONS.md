@@ -808,6 +808,7 @@ gusta-kind: sessions
 | T730 | shclose | gusta-session-start-shclose-0b841446 | 4d5c222925e6 | 2026-12-28T22:39Z |
 
 ## log
+- 261228 gusta-update-ssot WEB-41 ARCH-33 start
 - 261228 sketch chat-without-workspace start
 - 261228 T730 done
 - 261228 T733 done
@@ -827,4 +828,3 @@ gusta-kind: sessions
 - 261228 gusta-create-task WEB r81: T724 T725
 - 261228 gusta-create-task WEB r80..r81 → T726
 - 261228 gusta-update-ssot WEB start
-- 261228 web client: confirmed parked HYPER-61
