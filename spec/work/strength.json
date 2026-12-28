@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T06:59:49.260Z",
-  "sourceCommit": "d486471fe50a0265fb091d87f7ef78951842f2cb",
+  "snapshotAt": "2026-12-28T07:33:33.084Z",
+  "sourceCommit": "8c5822ace0f12f4f3f7f3ab0fd15dd9180deacd5",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -32,7 +32,7 @@
       "T711",
       "T712"
     ],
-    "runner": {
+    "lastRun": {
       "id": "474eb76e-2735-4649-b7ab-c31799651a02",
       "adapter": "builtin",
       "providers": {
@@ -55,44 +55,14 @@
         }
       ],
       "startedAt": "2026-12-28T06:54:47.780Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "27735033-fbe2-443b-a781-1c658936f88f",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        },
-        "reviewer": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      },
-      "workers": [
-        {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      ],
-      "startedAt": "2026-12-28T05:58:13.439Z",
-      "stoppedAt": "2026-12-28T06:54:42.220Z",
-      "dispatched": 36,
-      "outcome": "interrupted",
+      "stoppedAt": "2026-12-28T07:33:32.245Z",
+      "dispatched": 5,
+      "outcome": "needs-attention",
       "failures": [
         {
-          "attempt": "8a123506-bef8-4f06-804c-84018ac2d7ec",
-          "error": "worker retry limit"
-        },
-        {
-          "attempt": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
-          "role": "reviewer",
-          "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+          "attempt": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+          "role": "worker",
+          "error": "T699: 태스크 result에 verified 기록이 필요합니다."
         }
       ],
       "autopilot": true,
@@ -105,8 +75,8 @@
     "remaining": 6,
     "running": 0,
     "review": 0,
-    "blocked": 0,
-    "unassigned": 6
+    "blocked": 2,
+    "unassigned": 4
   },
   "tasks": [
     {
@@ -117,7 +87,7 @@
         "T697"
       ],
       "lane": "routing",
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T699",
@@ -126,7 +96,7 @@
         "T698"
       ],
       "lane": "routing",
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T700",
@@ -275,6 +245,9 @@
       "submittedBase": "9249b28533211aca9dd0c27d72770b35d5f924a5",
       "submissionId": "4134ed84-c1e7-4ecb-9ea5-11cd0d62f4b6",
       "submittedAt": "2026-12-28T06:56:46.673Z",
+      "integratedCommit": "8c5822ace0f12f4f3f7f3ab0fd15dd9180deacd5",
+      "integratedAt": "2026-12-28T07:01:20.088Z",
+      "cleanedAt": "2026-12-28T07:33:31.494Z",
       "risk": null,
       "dispatch": {
         "id": "ba85d8d6-3d91-4ca9-9c11-37d2f16982a1",
@@ -437,6 +410,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T06:56:46.102Z",
           "finishedAt": "2026-12-28T06:56:46.477Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+          "startedAt": "2026-12-28T06:59:49.756Z",
+          "finishedAt": "2026-12-28T07:01:19.653Z"
         }
       ]
     },
@@ -1206,6 +1186,7 @@
       "submittedAt": "2026-12-28T06:53:27.721Z",
       "integratedCommit": "d486471fe50a0265fb091d87f7ef78951842f2cb",
       "integratedAt": "2026-12-28T06:57:03.498Z",
+      "cleanedAt": "2026-12-28T07:33:32.142Z",
       "risk": null,
       "dispatch": {
         "id": "b15f86d3-c94a-4203-81b7-8bbd46a87f5b",
@@ -1309,6 +1290,51 @@
           "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
           "startedAt": "2026-12-28T06:57:00.808Z",
           "finishedAt": "2026-12-28T06:57:03.072Z"
+        }
+      ]
+    },
+    {
+      "id": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "group": "strength",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "lane": "routing",
+      "owner": "474eb76e-2735-4649-b7ab-c31799651a02/worker-1",
+      "contributors": [
+        "474eb76e-2735-4649-b7ab-c31799651a02/worker-1"
+      ],
+      "status": "blocked",
+      "reason": "T699: 태스크 result에 verified 기록이 필요합니다.",
+      "createdAt": "2026-12-28T07:01:22.822Z",
+      "startCommit": "8c5822ace0f12f4f3f7f3ab0fd15dd9180deacd5",
+      "dispatch": {
+        "id": "0dec85e0-f21b-4036-8df4-ee432ddd36af",
+        "runner": "474eb76e-2735-4649-b7ab-c31799651a02",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": null,
+        "status": "finished",
+        "startedAt": "2026-12-28T07:13:11.638Z",
+        "finishedAt": "2026-12-28T07:33:26.535Z",
+        "error": "T699: 태스크 result에 verified 기록이 필요합니다.",
+        "summary": "T699를 마쳤습니다. 이제 조정자가 `--prefer codex,claude/opus@high`처럼 선호를 순서대로 적으면, 라우터가 그중 지금 돌 수 있는 첫 조합을 고릅니다. 못 쓰는 선호는 이유를 남기고 넘어가며, 선호 때문에 실행이 멈추거나 거절되지 않습니다.\n\n**바뀐 것**\n- `routeAgent`는 선호를 태스크 `run:`과 난이도보다 먼저 봅니다. 결과의 `preference`에 요청한 선호와 넘어간 이유가 남습니다.\n- 도구 자체 설정에서도 선호나 워커의 `run:`이 가리키는 도구로 돌면 그 모델과 에포트를 받습니다.\n- `sessionRoute`가 `prefer`를 받습니다. 다섯 명령(`work scout`, `work run`, `vibe loop`, `vibe ab start`, `vibe ab run`)에 옵션과 도움말이 있고, 도구·모델 고정 옵션과 함께 쓰면 시작 전에 거절합니다.\n\n**확인한 것**\n- 태스크 검사를 네 묶음으로 돌렸고, 아래 테스트 1개만 실패로 남았습니다. `vibe-ab`의 2개는 제가 빈 설정 폴더를 빠뜨려 실패했고, 넣고 다시 돌리니 통과했습니다.\n- 선호도 자체 설정 도구도 없는 무작위 요청 48,026건은 이전 라우터와 결과가 모두 같았습니다.\n\n**알아 둘 것**\n- **실패로 남은 테스트:** `test/vibe-loop-route.test.mjs`의 1개가 옛 규칙(자체 설정이면 `run:`이 있어도 모델 없음)을 기대합니다. T701이 맡은 파일이라 고치지 않았습니다. 사본에서 기대값 두 곳을 바꾸니 전부 통과했습니다.\n- **아직 효과가 없는 명령:** T701·T702 전까지 `vibe loop`와 `work run`은 `--prefer`를 받기만 하고 쓰지 않으며, 비교는 선호를 기록에 남기지 않습니다.\n- **리뷰어:** 자체 설정에서는 지금처럼 `run:`의 모델을 받지 않습니다. ARCH-15의 그 줄에는 리뷰어 예외가 없어서, 의도와 다르면 기획에서 정해야 합니다.\n- **옛 설명:** `src/settings.mjs`와 FORMAT의 `agents-models` 설명은 아직 옛 규칙입니다. 이번 수정 범위 밖입니다.\n- **T698 기록 정정:** T698 결과의 무작위 비교 39,629건은 난수 생성기 결함으로 대부분 중복이었습니다. 서로 다른 28,484건으로 다시 비교했고 배정 차이는 없었습니다.\n\n전체 테스트, `npm run check`, 통합은 마지막 관문에 남겼습니다."
+      },
+      "steps": [
+        {
+          "taskId": "T698",
+          "commit": "0a8185a7fc3d483af926ec0f54fe187418ec8df0",
+          "at": "2026-12-28T07:13:10.913Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T07:13:10.357Z",
+              "finishedAt": "2026-12-28T07:13:10.761Z"
+            }
+          ]
         }
       ]
     }
@@ -8809,6 +8835,470 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1662,
+      "at": "2026-12-28T07:01:19.795Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+            "startedAt": "2026-12-28T06:59:49.756Z",
+            "finishedAt": "2026-12-28T07:01:19.653Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1663,
+      "at": "2026-12-28T07:01:20.088Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "8c5822ace0f12f4f3f7f3ab0fd15dd9180deacd5",
+        "integratedAt": "2026-12-28T07:01:20.088Z"
+      }
+    },
+    {
+      "sequence": 1664,
+      "at": "2026-12-28T07:01:22.822Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T698",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+        "group": "strength",
+        "taskId": "T698",
+        "tasks": [
+          "T698",
+          "T699"
+        ],
+        "lane": "routing",
+        "owner": "474eb76e-2735-4649-b7ab-c31799651a02/worker-1",
+        "contributors": [
+          "474eb76e-2735-4649-b7ab-c31799651a02/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T07:01:22.822Z",
+        "startCommit": "8c5822ace0f12f4f3f7f3ab0fd15dd9180deacd5"
+      }
+    },
+    {
+      "sequence": 1665,
+      "at": "2026-12-28T07:01:23.539Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T698",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1666,
+      "at": "2026-12-28T07:01:23.983Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T698",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "da364c27-a524-48ef-abf7-4585788cf3b0",
+          "runner": "474eb76e-2735-4649-b7ab-c31799651a02",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T07:01:23.983Z"
+        }
+      }
+    },
+    {
+      "sequence": 1667,
+      "at": "2026-12-28T07:01:24.106Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T698",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "da364c27-a524-48ef-abf7-4585788cf3b0",
+          "runner": "474eb76e-2735-4649-b7ab-c31799651a02",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T07:01:23.983Z"
+        }
+      }
+    },
+    {
+      "sequence": 1668,
+      "at": "2026-12-28T07:13:09.553Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T698",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1669,
+      "at": "2026-12-28T07:13:09.951Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T698",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1670,
+      "at": "2026-12-28T07:13:10.151Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T698",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1671,
+      "at": "2026-12-28T07:13:10.989Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T699",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T698",
+            "commit": "0a8185a7fc3d483af926ec0f54fe187418ec8df0",
+            "at": "2026-12-28T07:13:10.913Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T07:13:10.357Z",
+                "finishedAt": "2026-12-28T07:13:10.761Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1672,
+      "at": "2026-12-28T07:13:11.107Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "da364c27-a524-48ef-abf7-4585788cf3b0",
+          "runner": "474eb76e-2735-4649-b7ab-c31799651a02",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T07:01:23.983Z",
+          "finishedAt": "2026-12-28T07:13:11.107Z",
+          "error": null,
+          "summary": "T698을 구현했습니다. agy의 한 모델 묶음이 가득 차면 그 묶음의 모델만 멈추고, 다른 묶음의 모델은 계속 배정됩니다.\n\n**바뀐 동작**\n- **가득 찬 창**: 100%이고 아직 리셋되지 않은 창은 어느 도구든 기록된 한도와 같은 형태로 `activeLimits`에 나옵니다. 이유는 `usage-limit`이고 리셋 시각이 붙습니다. 같은 대상에 기록된 한도도 있으면 리셋이 더 늦은 쪽 하나만 남고, 리셋이 지나면 다시 읽지 않아도 풀립니다.\n- **전환 규칙**: 묶음의 모델은 그 묶음의 사용률로, 나머지는 계정 수치로 비교합니다.\n- **세션이 만난 한도**: agy 세션이 만난 한도는 그 모델이 속한 묶음만 막습니다.\n- **가려진 모델**: 카탈로그는 등급과 에포트마다 모델을 하나만 남깁니다. 그래서 막힌 모델이 다른 묶음의 쓸 수 있는 모델을 가릴 수 있어, 라우터가 다른 묶음의 모델도 후보에 넣습니다.\n\n**검증**\n- `vibe check --tier task`를 네 묶음으로 나눠 돌렸고 모두 통과했습니다(115, 119, 20, 158개, spec lint 포함).\n- 다른 묶음의 모델이 없는 무작위 요청 39,629건에서 이전 라우터와 경로, 후보, 건너뛴 이유가 같았습니다. 이유의 나열 순서만 466건에서 달랐습니다.\n- `test/hyper-lobby.test.mjs` 6개와 `test/editor-chat.test.mjs` 1개는 실패합니다. 변경 전 커밋에서도 같은 7개가 실패합니다.\n- 기존 리뷰어 테스트 하나는 새 규칙에 맞게 계정 수치 대신 묶음 사용률을 넘기도록 고쳤습니다.\n- 실제 agy는 실행하지 않았습니다. 전체 스위트, `npm run check`, 통합은 최종 관문에 남겼습니다.\n\n**touches 밖이라 고치지 않은 것**\n- `src/hyper-rooms.mjs`의 `checkChosen`: agy 자체 묶음이 가득 차면, 소유자가 다른 묶음의 모델을 골랐어도 방에서 agy를 거절합니다.\n- `src/vibe-ab.mjs`의 `accountRoute`: 가득 찬 묶음의 모델로 하는 비교를 멈출 때 리셋 시각을 알려 주지 않습니다.\n- 브리핑: 가득 찬 agy 자체 묶음이 계정 줄과 모델 줄에 두 번 나옵니다. 수치 없이 세션이 만난 한도는 모델 줄에만 나옵니다.\n- 호출부: 라우터에 `usage`만 넘기므로 묶음 사용률을 그 객체의 열거되지 않는 `groups` 속성에 실었습니다. `usage`를 복사하는 호출부가 생기면 이 값이 빠집니다."
+        }
+      }
+    },
+    {
+      "sequence": 1673,
+      "at": "2026-12-28T07:13:11.638Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "0dec85e0-f21b-4036-8df4-ee432ddd36af",
+          "runner": "474eb76e-2735-4649-b7ab-c31799651a02",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T07:13:11.638Z"
+        }
+      }
+    },
+    {
+      "sequence": 1674,
+      "at": "2026-12-28T07:13:11.769Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "0dec85e0-f21b-4036-8df4-ee432ddd36af",
+          "runner": "474eb76e-2735-4649-b7ab-c31799651a02",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T07:13:11.638Z"
+        }
+      }
+    },
+    {
+      "sequence": 1675,
+      "at": "2026-12-28T07:33:26.136Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1676,
+      "at": "2026-12-28T07:33:26.311Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T699: 태스크 result에 verified 기록이 필요합니다."
+      }
+    },
+    {
+      "sequence": 1677,
+      "at": "2026-12-28T07:33:26.535Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "0dec85e0-f21b-4036-8df4-ee432ddd36af",
+          "runner": "474eb76e-2735-4649-b7ab-c31799651a02",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T07:13:11.638Z",
+          "finishedAt": "2026-12-28T07:33:26.535Z",
+          "error": "T699: 태스크 result에 verified 기록이 필요합니다.",
+          "summary": "T699를 마쳤습니다. 이제 조정자가 `--prefer codex,claude/opus@high`처럼 선호를 순서대로 적으면, 라우터가 그중 지금 돌 수 있는 첫 조합을 고릅니다. 못 쓰는 선호는 이유를 남기고 넘어가며, 선호 때문에 실행이 멈추거나 거절되지 않습니다.\n\n**바뀐 것**\n- `routeAgent`는 선호를 태스크 `run:`과 난이도보다 먼저 봅니다. 결과의 `preference`에 요청한 선호와 넘어간 이유가 남습니다.\n- 도구 자체 설정에서도 선호나 워커의 `run:`이 가리키는 도구로 돌면 그 모델과 에포트를 받습니다.\n- `sessionRoute`가 `prefer`를 받습니다. 다섯 명령(`work scout`, `work run`, `vibe loop`, `vibe ab start`, `vibe ab run`)에 옵션과 도움말이 있고, 도구·모델 고정 옵션과 함께 쓰면 시작 전에 거절합니다.\n\n**확인한 것**\n- 태스크 검사를 네 묶음으로 돌렸고, 아래 테스트 1개만 실패로 남았습니다. `vibe-ab`의 2개는 제가 빈 설정 폴더를 빠뜨려 실패했고, 넣고 다시 돌리니 통과했습니다.\n- 선호도 자체 설정 도구도 없는 무작위 요청 48,026건은 이전 라우터와 결과가 모두 같았습니다.\n\n**알아 둘 것**\n- **실패로 남은 테스트:** `test/vibe-loop-route.test.mjs`의 1개가 옛 규칙(자체 설정이면 `run:`이 있어도 모델 없음)을 기대합니다. T701이 맡은 파일이라 고치지 않았습니다. 사본에서 기대값 두 곳을 바꾸니 전부 통과했습니다.\n- **아직 효과가 없는 명령:** T701·T702 전까지 `vibe loop`와 `work run`은 `--prefer`를 받기만 하고 쓰지 않으며, 비교는 선호를 기록에 남기지 않습니다.\n- **리뷰어:** 자체 설정에서는 지금처럼 `run:`의 모델을 받지 않습니다. ARCH-15의 그 줄에는 리뷰어 예외가 없어서, 의도와 다르면 기획에서 정해야 합니다.\n- **옛 설명:** `src/settings.mjs`와 FORMAT의 `agents-models` 설명은 아직 옛 규칙입니다. 이번 수정 범위 밖입니다.\n- **T698 기록 정정:** T698 결과의 무작위 비교 39,629건은 난수 생성기 결함으로 대부분 중복이었습니다. 서로 다른 28,484건으로 다시 비교했고 배정 차이는 없었습니다.\n\n전체 테스트, `npm run check`, 통합은 마지막 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1678,
+      "at": "2026-12-28T07:33:30.906Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1679,
+      "at": "2026-12-28T07:33:31.494Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T07:33:31.494Z"
+      }
+    },
+    {
+      "sequence": 1680,
+      "at": "2026-12-28T07:33:31.634Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1681,
+      "at": "2026-12-28T07:33:32.142Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ef30ed13-809a-40b1-abc9-55a4c6f9da1a",
+      "taskId": "T710",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T07:33:32.142Z"
+      }
+    },
+    {
+      "sequence": 1682,
+      "at": "2026-12-28T07:33:32.245Z",
+      "type": "group",
+      "group": "strength",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "474eb76e-2735-4649-b7ab-c31799651a02",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-28T06:54:47.780Z",
+          "stoppedAt": "2026-12-28T07:33:32.245Z",
+          "dispatched": 5,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+              "role": "worker",
+              "error": "T699: 태스크 result에 verified 기록이 필요합니다."
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]

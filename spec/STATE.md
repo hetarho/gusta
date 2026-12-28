@@ -102,7 +102,7 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| strength | 8 | 17 | 11 | 6 | 0 | 0 | 0 | 2026-12-28T06:59:49.260Z | [history](work/strength.json) |
+| strength | 8 | 17 | 11 | 6 | 0 | 0 | 2 | 2026-12-28T07:33:33.084Z | [history](work/strength.json) |
 
 ## next
 - inspect work board for remaining tasks
