@@ -411,9 +411,9 @@ gusta agents strengths restore    # 지난 갱신 전의 표로 되돌림
 ```
 
 - 표는 기기마다 하나입니다. 패키지의 첫 표와 갱신한 표 중 모델마다 날짜가 늦은 항목을 씁니다.
-- 설정 `strengths-renew`(기본 `true`, `gusta config --global`)가 켜져 있으면 일주일마다 저절로 갱신합니다. 하이퍼 서버가 있으면 서버가, 없으면 갱신 때가 지난 뒤 첫 브리핑이 시작하고 기다리지 않습니다. 꺼도 `renew`는 됩니다.
+- 설정 `strengths-renew`(기본 `true`, `gusta config --global`)가 켜져 있으면 일주일마다 저절로 갱신합니다. 상시 서버(`gusta vps`)가 있으면 서버가, 없으면 갱신 때가 지난 뒤 첫 브리핑이 시작하고 기다리지 않습니다. 꺼도 `renew`는 됩니다.
 - 수치가 지난 갱신과 같으면 세션을 띄우지 않습니다. 실패하면 표를 그대로 두고 다음 날 다시 시도합니다. `restore`로 되돌린 수치로는 다시 갱신하지 않습니다.
-- 하이퍼 서버의 프로젝트 세션에서는 `renew`·`restore`를 거절합니다. 로비에 요청하세요.
+- 상시 서버의 프로젝트 세션에서는 `renew`·`restore`를 거절합니다. 로비에 요청하세요.
 - 갱신이 모으는 순위는 Arena 공개 자료(Leaderboard Dataset, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))입니다.
 
 #### 조정자의 선호 — `--prefer`
@@ -472,7 +472,7 @@ gusta agents strengths restore    # 지난 갱신 전의 표로 되돌림
 - `vibe loop --review`가 만든 수정 태스크는 고치는 태스크에 적힌 `run:`을 그대로 싣습니다. 그 태스크에 `run:`이 없으면 수정 태스크에도 없고, 위 표의 loop 단위 조합으로 돕니다.
 - 모델 목록을 읽을 수 없는 도구에는 모델·에포트를 넘기지 않습니다.
 - 기본 정책에서 `agents-models`와 추가 계정 없이 `vibe loop --provider`나 `work run`의 도구 고정을 쓰면, 카탈로그를 읽지 않고 그 도구 자체 설정으로 돌립니다. 고정한 도구는 카탈로그에 로그인 안 됨으로 나와도 그대로 돌립니다.
-- Chat 조정자와 하이퍼 로비에는 난이도를 적용하지 않습니다. 도구의 기본 설정으로 돕니다.
+- Chat 조정자와 상시 서버의 로비에는 난이도를 적용하지 않습니다. 도구의 기본 설정으로 돕니다.
 
 #### 맡김 세션의 모델
 
@@ -508,25 +508,25 @@ gusta agents strengths restore    # 지난 갱신 전의 표로 되돌림
 
 그 밖의 명령은 주제별 문서에 있습니다: `vibe loop`·`vibe brief`는 [오래 맡기기](autopilot.md), `vibe check`·`vibe push`·`vibe ci wait`는 [브랜치·검증](branching.md), `vibe sketch`는 [개발 흐름의 gusta-sketch](workflow.md#기획하기--gusta-sketch), `vibe ab`는 [gusta-sketch 프로토타입](workflow.md#프로토타입--vibe-ab)(`vibe ab bench`는 [gusta-improve](self-improve.md#큰-개선을-측정해-고르기--gusta-improve)), `vibe observe`는 [observe](self-improve.md#평소-작업에서-재료-모으기--settings-observe), `work`는 [병렬 작업](parallel-work.md). 전체 옵션은 `npx @haeram/gusta vibe --help`·`npx @haeram/gusta work --help`로 봅니다.
 
-### hyper 외부 접속
+### 상시 서버의 외부 접속
 
-사설망 밖에서 hyper 서버에 접속할 호스트 이름을 연결합니다. 서버를 실행하는 `gusta` 사용자로 실행합니다. 쓰는 방법과 한계는 [hyper 서버 준비 안내의 외부 접속](hyper-setup.md#외부-접속)에 있습니다.
-
-| 명령 | 용도 |
-| --- | --- |
-| `gusta hyper external connect <host> --token-file <file \| ->` | 호스트 이름 연결. 그 zone의 DNS 편집 토큰을 파일 또는 표준 입력(`-`)으로 받음 |
-| `gusta hyper external disconnect` | 연결 해제. 모든 외부 세션이 끝남 |
-| `gusta hyper external status` | 호스트 이름과 상태(`none`·`connecting`·`connected`·`manual`·`failed`) |
-
-### hyper 에이전트 도구
-
-hyper 서버의 에이전트 도구(Claude Code, Codex, agy) 버전을 보고 뒤처진 도구를 업데이트합니다. 실행 중인 서버에 요청합니다. 언제 서버가 스스로 업데이트하는지는 [hyper 서버 준비 안내의 에이전트 도구 업데이트](hyper-setup.md#에이전트-도구-업데이트)에 있습니다.
+사설망 밖에서 상시 서버에 접속할 호스트 이름을 연결합니다. 서버를 실행하는 `gusta` 사용자로 실행합니다. 쓰는 방법과 한계는 [상시 서버 준비 안내의 외부 접속](vps-setup.md#외부-접속)에 있습니다.
 
 | 명령 | 용도 |
 | --- | --- |
-| `gusta hyper tools status` | 도구별 설치 버전(두 사본), 최신 버전, 뒤처진 시점, 마지막 업데이트 결과와 `hyper-tools-update` 값 |
-| `gusta hyper tools update` | 뒤처진 도구를 지금 모두 업데이트하고 끝난 뒤의 상태를 출력. 작업 중이면 거절하고 무엇이 작업 중인지 알려 줌 |
-| `gusta hyper tools update --after-turn` | 로비 에이전트용. 바로 돌아오고, 요청할 때 열려 있던 로비 턴이 끝나면 업데이트를 시작 |
+| `gusta vps external connect <host> --token-file <file \| ->` | 호스트 이름 연결. 그 zone의 DNS 편집 토큰을 파일 또는 표준 입력(`-`)으로 받음 |
+| `gusta vps external disconnect` | 연결 해제. 모든 외부 세션이 끝남 |
+| `gusta vps external status` | 호스트 이름과 상태(`none`·`connecting`·`connected`·`manual`·`failed`) |
+
+### 상시 서버의 에이전트 도구
+
+상시 서버의 에이전트 도구(Claude Code, Codex, agy) 버전을 보고 뒤처진 도구를 업데이트합니다. 실행 중인 서버에 요청합니다. 언제 서버가 스스로 업데이트하는지는 [상시 서버 준비 안내의 에이전트 도구 업데이트](vps-setup.md#에이전트-도구-업데이트)에 있습니다.
+
+| 명령 | 용도 |
+| --- | --- |
+| `gusta vps tools status` | 도구별 설치 버전(두 사본), 최신 버전, 뒤처진 시점, 마지막 업데이트 결과와 `host-tools-update` 값 |
+| `gusta vps tools update` | 뒤처진 도구를 지금 모두 업데이트하고 끝난 뒤의 상태를 출력. 작업 중이면 거절하고 무엇이 작업 중인지 알려 줌 |
+| `gusta web tools update --after-turn` | 로비 에이전트용. 바로 돌아오고, 요청할 때 열려 있던 로비 턴이 끝나면 업데이트를 시작 |
 
 ## 툴킷
 

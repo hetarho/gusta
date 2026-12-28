@@ -19,7 +19,13 @@ const READERS = {
       'src/hyper-rights.mjs',
     ],
   },
-  owner: { never: ['gusta hyper'], files: [] },
+  owner: {
+    never: ['gusta hyper'],
+    files: [
+      'docs/vps-setup.md',
+      'docs/cli.md',
+    ],
+  },
 }
 
 // The lines that are not counted, by what each one does.
