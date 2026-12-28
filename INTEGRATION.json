@@ -1600,11 +1600,11 @@
       "branch": "gusta-session-start-lrndef1-2090dc68",
       "head": "abaad99530e70ee9a8de20d4a1610f9c15a4cb8d",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T00:42:02.408Z",
+      "status": "paused",
+      "at": "2026-12-28T00:42:04.000Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "gate-failed",
+      "reason": "merged",
       "landed": "6df5c46466bff276c65f349d9421fcdfa7108110"
     },
     "e6a52522271f44e0a8e7ea2e": {
@@ -1625,7 +1625,65 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "db640679-9470-4153-ae72-02e6154b38c7",
+    "owner": "lrndef1",
+    "ownerId": "9186c6c8dcfaae55cbd615dc",
+    "via": "merge",
+    "land": "develop",
+    "base": "dc359b0ec8fde974bca23c4aee9ff9aa50c34ca5",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "abaad99530e70ee9a8de20d4a1610f9c15a4cb8d"
+    },
+    "at": "2026-12-28T00:42:04.000Z",
+    "deadline": "2026-12-28T08:38:38.550Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1674572
+    },
+    "phase": "preparing",
+    "signal": "2026-12-28T00:42:04.000Z",
+    "cohort": [
+      {
+        "id": "1ff888c6efbd0d9f02aaf350",
+        "tag": "t638a",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-t638a-2989a18a",
+        "head": "c8ba2d4b550e777092263ef4ebdc44fee6fca54a",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "9186c6c8dcfaae55cbd615dc",
+        "tag": "lrndef1",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-lrndef1-2090dc68",
+        "head": "abaad99530e70ee9a8de20d4a1610f9c15a4cb8d",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "e6a52522271f44e0a8e7ea2e",
+        "tag": "kitpush",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-kitpush-b67cb147",
+        "head": "937dc1c17e9fc0c4a2c07b9f05768971f0152810",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "463bb2d1-3f3d-42a3-80b1-103ba3b58c4f",
