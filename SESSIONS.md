@@ -740,6 +740,7 @@ gusta-kind: sessions
 - 261228 parked T676 T687: 호스트 미리보기 gusta web preview list·stop에 serve와 같은 계정 검사를 주는 부분은 주차했다. 확인: 관리되는 서비스 계정이 없으면 previewRoute가 모든 호출자를 통과시키고(src/hyper-cli.mjs:82의 !service) 이어서 프로젝트 폴더에서 Git이 돈다(src/hyper-preview-cli.mjs:184). root, 그리고 계정이 하나만 있거나 남의 계정·손상된 기록인 반쯤 만든 호스트도 통과한다. 같은 검사를 주면 오늘 허용되는 이 호출자들이 거절되어 허용 범위가 좁아진다(보안 정책). T676·T687은 부모 커밋의 답을 그대로 두고 테스트로 고정한다. 정할 것: list·stop을 호스트 없음 조건(root 아님, 두 계정 없음, 문제 없음)으로 좁힐지. 같은 이유로 developmentRun·serveRefusal·첫 실행이 조회 실패 세 경우(getent 실패, 기준 경로 stat 실패, 계정 없는 기록 폴더)에 거절할지도 열려 있다.
 
 ## log
+- 261228 gusta-update-ssot ARCH r69 (ARCH-42✎ ARCH-43✎) HYPER r78 (HYPER-57✎ HYPER-59✎): third review round corrections; gusta-create-task T655 T657 T662 T665 T666 T668 T670 T674 T676 T685 T687 T695 revised, 13 more base only, tasked=rev
 - 261228 gusta-update-ssot HYPER r77 ARCH r68 SITE r8; gusta-create-task T655-T676 T685-T687 revised, T695 added (second review round of one brand, hyper renamed)
 - 261228 inbox: lines that named the removed T677-T680 closed or re-entered; Release 2 is ideation/installed-host-names-move, the picture is ideation/vps-place-picture
 - 261228 gusta-sketch review/token-cost-261224: converted, ARCH r67 (ARCH-15 changed, ARCH-29 new), tasks T689 to T693, plan-push develop b1a38b69; reference branches backup/token-cost-261224/*
@@ -759,4 +760,3 @@ gusta-kind: sessions
 - 261228 gusta-update-ssot SITE r6 ARCH r63 HYPER r74 + gusta-create-task T655-T680 (request: one brand, hyper renamed to web, host and publish)
 - 261228 T682 done
 - 261228 T651 done
-- 261228 T681 done
