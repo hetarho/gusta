@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T13:32:27.217Z",
-  "sourceCommit": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
+  "snapshotAt": "2026-12-28T13:39:10.145Z",
+  "sourceCommit": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,12 +113,12 @@
   },
   "summary": {
     "total": 19,
-    "completed": 7,
-    "remaining": 12,
+    "completed": 8,
+    "remaining": 11,
     "running": 1,
     "review": 0,
     "blocked": 0,
-    "unassigned": 11
+    "unassigned": 10
   },
   "tasks": [
     {
@@ -133,16 +133,6 @@
         "T664"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T658",
-      "title": "The host guide is `docs/vps-setup.md`, the old path keeps a stub, and the docs spell `gusta vps`",
-      "dep": [
-        "T655",
-        "T656",
-        "T662"
-      ],
-      "status": "doing"
     },
     {
       "id": "T659",
@@ -197,7 +187,7 @@
         "T672",
         "T675"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T676",
@@ -783,6 +773,8 @@
       "submittedBase": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
       "submissionId": "d4b5e05c-da28-4f53-941f-1587d7b95e4e",
       "submittedAt": "2026-12-28T13:30:59.023Z",
+      "integratedCommit": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
+      "integratedAt": "2026-12-28T13:32:28.087Z",
       "risk": null,
       "dispatch": {
         "id": "ac4a2930-7f22-4b19-ba88-56eda89d3548",
@@ -840,6 +832,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T13:30:58.638Z",
           "finishedAt": "2026-12-28T13:30:58.867Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:32:27.573Z",
+          "finishedAt": "2026-12-28T13:32:27.800Z"
         }
       ]
     },
@@ -1023,18 +1022,87 @@
       "contributors": [
         "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
       ],
-      "status": "doing",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-28T13:29:34.190Z",
       "startCommit": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
+      "verifiedCommit": "3c0eb80b55a0c084a8f9af411b3efa14aabeefe5",
+      "submittedBase": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
+      "submissionId": "3e35a602-4996-4c4c-a31c-80bc07b77321",
+      "submittedAt": "2026-12-28T13:38:23.319Z",
+      "risk": null,
       "dispatch": {
-        "id": "95a94ffd-193f-412b-885a-308b0fc74d5d",
+        "id": "49eb1cd9-0546-4367-8b99-3c1572576782",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-28T13:38:24.105Z",
+        "finishedAt": "2026-12-28T13:39:09.211Z",
+        "error": null,
+        "summary": "T658 at 3c0eb80b meets its acceptance. docs/vps-setup.md carries the guide in both languages, and git log --follow reaches 27 earlier commits. docs/hyper-setup.md is a title and one line linking to the guide. No `gusta hyper`, old settings key, product word Hyper/하이퍼 or link to the old path is left in docs/ outside docs/history. Owner steps spell `gusta vps`; commands quoted for the lobby or a coordinator spell `gusta web`, as in HYPER-57. The nine new settings keys match the registry in src/settings.mjs, and the old-key note is stated once per language. The remaining `hyper` text in the guide is the /opt/gusta-hyper path and the `hyper-` prefix in that note, both allowed. Both documents are on the owner list of test/command-spelling.test.mjs. I ran that test (3 pass), the lint (consistent, 1 warning) and a link and anchor check of the top-level docs/*.md files (all resolve). Not run: guide commands on a real server, and the full suite and packaging, which are left to the final gate. README and site links still use the old path and reach the stub until T659 and T660."
+      },
+      "review": {
+        "id": "4a19f2ae-6484-4bb1-9b4a-7d6b12ecbbd4",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T658 at 3c0eb80b meets its acceptance. docs/vps-setup.md carries the guide in both languages, and git log --follow reaches 27 earlier commits. docs/hyper-setup.md is a title and one line linking to the guide. No `gusta hyper`, old settings key, product word Hyper/하이퍼 or link to the old path is left in docs/ outside docs/history. Owner steps spell `gusta vps`; commands quoted for the lobby or a coordinator spell `gusta web`, as in HYPER-57. The nine new settings keys match the registry in src/settings.mjs, and the old-key note is stated once per language. The remaining `hyper` text in the guide is the /opt/gusta-hyper path and the `hyper-` prefix in that note, both allowed. Both documents are on the owner list of test/command-spelling.test.mjs. I ran that test (3 pass), the lint (consistent, 1 warning) and a link and anchor check of the top-level docs/*.md files (all resolve). Not run: guide commands on a real server, and the full suite and packaging, which are left to the final gate. README and site links still use the old path and reach the stub until T659 and T660.",
+        "findings": [],
+        "commit": "3c0eb80b55a0c084a8f9af411b3efa14aabeefe5",
+        "baseCommit": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
+        "submissionId": "3e35a602-4996-4c4c-a31c-80bc07b77321",
+        "createdAt": "2026-12-28T13:38:23.599Z",
+        "finishedAt": "2026-12-28T13:39:09.203Z"
+      },
+      "steps": [
+        {
+          "taskId": "T658",
+          "commit": "3c0eb80b55a0c084a8f9af411b3efa14aabeefe5",
+          "at": "2026-12-28T13:38:23.310Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T13:38:22.926Z",
+              "finishedAt": "2026-12-28T13:38:23.152Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:38:22.926Z",
+          "finishedAt": "2026-12-28T13:38:23.152Z"
+        }
+      ]
+    },
+    {
+      "id": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "group": "onebrand",
+      "taskId": "T673",
+      "tasks": [
+        "T673"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T13:32:29.912Z",
+      "startCommit": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
+      "dispatch": {
+        "id": "2671cf8e-0963-4c41-89d6-01406b0098d2",
         "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
         "role": "worker",
-        "slot": 2,
+        "slot": 1,
         "provider": "claude",
         "model": "opus",
         "status": "running",
-        "startedAt": "2026-12-28T13:29:35.058Z"
+        "startedAt": "2026-12-28T13:32:30.753Z"
       }
     }
   ],
@@ -7047,6 +7115,357 @@
       "group": "onebrand",
       "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
       "taskId": "T675",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 235,
+      "at": "2026-12-28T13:32:27.930Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:32:27.573Z",
+            "finishedAt": "2026-12-28T13:32:27.800Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 236,
+      "at": "2026-12-28T13:32:28.087Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
+        "integratedAt": "2026-12-28T13:32:28.087Z"
+      }
+    },
+    {
+      "sequence": 237,
+      "at": "2026-12-28T13:32:29.912Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+        "group": "onebrand",
+        "taskId": "T673",
+        "tasks": [
+          "T673"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T13:32:29.912Z",
+        "startCommit": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c"
+      }
+    },
+    {
+      "sequence": 238,
+      "at": "2026-12-28T13:32:30.496Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 239,
+      "at": "2026-12-28T13:32:30.753Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "2671cf8e-0963-4c41-89d6-01406b0098d2",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:32:30.753Z"
+        }
+      }
+    },
+    {
+      "sequence": 240,
+      "at": "2026-12-28T13:32:30.773Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "2671cf8e-0963-4c41-89d6-01406b0098d2",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:32:30.753Z"
+        }
+      }
+    },
+    {
+      "sequence": 241,
+      "at": "2026-12-28T13:38:22.510Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 242,
+      "at": "2026-12-28T13:38:22.738Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 243,
+      "at": "2026-12-28T13:38:22.772Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 244,
+      "at": "2026-12-28T13:38:23.319Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "3c0eb80b55a0c084a8f9af411b3efa14aabeefe5",
+        "submittedBase": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
+        "submissionId": "3e35a602-4996-4c4c-a31c-80bc07b77321",
+        "submittedAt": "2026-12-28T13:38:23.319Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T658",
+            "commit": "3c0eb80b55a0c084a8f9af411b3efa14aabeefe5",
+            "at": "2026-12-28T13:38:23.310Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T13:38:22.926Z",
+                "finishedAt": "2026-12-28T13:38:23.152Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:38:22.926Z",
+            "finishedAt": "2026-12-28T13:38:23.152Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 245,
+      "at": "2026-12-28T13:38:23.328Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "95a94ffd-193f-412b-885a-308b0fc74d5d",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:29:35.058Z",
+          "finishedAt": "2026-12-28T13:38:23.328Z",
+          "error": null,
+          "summary": "T658 is done and all five acceptance items are met. The edits are uncommitted in the workspace for the host runner.\n\n**What changed**\n- The guide moved to `docs/vps-setup.md` with `git mv`. `docs/hyper-setup.md` is now a title and one line that links to the guide and to its Korean half.\n- In both languages, steps the owner types spell `gusta vps`, and commands the lobby or a project's coordinator runs spell `gusta web`. All settings keys use the new names.\n- The guide says once per language that a Linux machine with systemd is needed, a home machine included. It also says once that the settings file keeps the old `hyper-` keys for now.\n- `docs/cli.md`, `docs/design-notes.md` and `docs/workflow.md` say \"the always-on server\" (상시 서버), and their links go to the new path.\n- Both documents are on the owner list of `test/command-spelling.test.mjs`.\n- No line needed the first-copy exception, because no guide command calls that copy by its full path.\n\n**Checks that ran**\n- One `vibe check --tier task` run passed: 46 tests in the changed test file and the two other test files that read these docs, then the spec lint. The lint's one warning (T693) was there before.\n- An old spelling put into the guide made the spelling test fail; I then restored the file.\n- Searches of `docs/` outside `docs/history` found no old command, settings key, product word or link. Every link and anchor inside `docs/` resolves.\n\n**Limits**\n- No command of the guide was run on a server.\n- `git log --follow` follows the guide's history, but plain `git blame` on the new path stops at this commit; `git blame -C` goes past it.\n- I added one sentence per language that the acceptance does not ask for: the server's agent sessions run the same commands as `gusta web`.\n- The READMEs (T659) and the site (T660) still link to the old path and reach the stub.\n- T665 plans a different Korean term (늘 켜진 서버) for `CLAUDE.md` than the 상시 서버 used in the CLI and these docs.\n- No test guards the old settings keys or the product word in `docs/`.\n- The full suite and packaging are left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 246,
+      "at": "2026-12-28T13:38:23.599Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "4a19f2ae-6484-4bb1-9b4a-7d6b12ecbbd4",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "3c0eb80b55a0c084a8f9af411b3efa14aabeefe5",
+          "baseCommit": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
+          "submissionId": "3e35a602-4996-4c4c-a31c-80bc07b77321",
+          "createdAt": "2026-12-28T13:38:23.599Z"
+        }
+      }
+    },
+    {
+      "sequence": 247,
+      "at": "2026-12-28T13:38:24.105Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "49eb1cd9-0546-4367-8b99-3c1572576782",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:38:24.105Z"
+        }
+      }
+    },
+    {
+      "sequence": 248,
+      "at": "2026-12-28T13:38:24.125Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "49eb1cd9-0546-4367-8b99-3c1572576782",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:38:24.105Z"
+        }
+      }
+    },
+    {
+      "sequence": 249,
+      "at": "2026-12-28T13:39:09.203Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "4a19f2ae-6484-4bb1-9b4a-7d6b12ecbbd4",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T658 at 3c0eb80b meets its acceptance. docs/vps-setup.md carries the guide in both languages, and git log --follow reaches 27 earlier commits. docs/hyper-setup.md is a title and one line linking to the guide. No `gusta hyper`, old settings key, product word Hyper/하이퍼 or link to the old path is left in docs/ outside docs/history. Owner steps spell `gusta vps`; commands quoted for the lobby or a coordinator spell `gusta web`, as in HYPER-57. The nine new settings keys match the registry in src/settings.mjs, and the old-key note is stated once per language. The remaining `hyper` text in the guide is the /opt/gusta-hyper path and the `hyper-` prefix in that note, both allowed. Both documents are on the owner list of test/command-spelling.test.mjs. I ran that test (3 pass), the lint (consistent, 1 warning) and a link and anchor check of the top-level docs/*.md files (all resolve). Not run: guide commands on a real server, and the full suite and packaging, which are left to the final gate. README and site links still use the old path and reach the stub until T659 and T660.",
+          "findings": [],
+          "commit": "3c0eb80b55a0c084a8f9af411b3efa14aabeefe5",
+          "baseCommit": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
+          "submissionId": "3e35a602-4996-4c4c-a31c-80bc07b77321",
+          "createdAt": "2026-12-28T13:38:23.599Z",
+          "finishedAt": "2026-12-28T13:39:09.203Z"
+        }
+      }
+    },
+    {
+      "sequence": 250,
+      "at": "2026-12-28T13:39:09.211Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "49eb1cd9-0546-4367-8b99-3c1572576782",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:38:24.105Z",
+          "finishedAt": "2026-12-28T13:39:09.211Z",
+          "error": null,
+          "summary": "T658 at 3c0eb80b meets its acceptance. docs/vps-setup.md carries the guide in both languages, and git log --follow reaches 27 earlier commits. docs/hyper-setup.md is a title and one line linking to the guide. No `gusta hyper`, old settings key, product word Hyper/하이퍼 or link to the old path is left in docs/ outside docs/history. Owner steps spell `gusta vps`; commands quoted for the lobby or a coordinator spell `gusta web`, as in HYPER-57. The nine new settings keys match the registry in src/settings.mjs, and the old-key note is stated once per language. The remaining `hyper` text in the guide is the /opt/gusta-hyper path and the `hyper-` prefix in that note, both allowed. Both documents are on the owner list of test/command-spelling.test.mjs. I ran that test (3 pass), the lint (consistent, 1 warning) and a link and anchor check of the top-level docs/*.md files (all resolve). Not run: guide commands on a real server, and the full suite and packaging, which are left to the final gate. README and site links still use the old path and reach the stub until T659 and T660."
+        }
+      }
+    },
+    {
+      "sequence": 251,
+      "at": "2026-12-28T13:39:09.305Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
