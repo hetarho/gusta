@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 3]
 ---
 # SITE Website
-> r6 | The website is a museum at night. It tells one philosophy first and names the places to use GUSTA only where the visitor starts.
+> r7 | The website is a museum at night. It tells one philosophy first and names the places to use GUSTA only where the visitor starts.
 
 ## decisions
 - SITE-1 [o] The website presents one product with one philosophy, "the user is a curator", and several places to use it. It never presents the places as separate products or services. ← a visitor would have to choose a service before understanding the product
@@ -56,6 +56,7 @@ gusta-first: [1, 2, 3]
   - On a phone all five are in view at once, and the chosen one hangs above the other four.
 - SITE-12 [o] No person stands in any room, exhibit or sharing picture. ← a figure placed in the scene looks artificial and draws the eye away from the works
 - SITE-13 [o] The word Hyper appears nowhere on the website or in the README as the name of a product, a place or a tab.
+  - No picture that shows the old product name is published. The vps place hangs no picture until a capture without that name exists →~SITE-7.
 
 ## flow
 - visit: hero → room 1 philosophy(curating) → room 2 see and choose → room 3 name → room 4 start(agent|browser once it exists|vps) → that place's install guide
@@ -64,6 +65,7 @@ gusta-first: [1, 2, 3]
 - A capture shows no real project, account, host or address.
 
 ## chg
+- r7 261228 SITE-13✎ The vps place kept its picture, which shows the old product name → no picture with the old name is published, and the vps place hangs none until a capture without it exists.
 - r6 261228 SITE-1✎ SITE-3✎ SITE-4✎ SITE-7✎ SITE-8✎ SITE-13+ Four tabs skills → VS Code → terminal → hyper with the numbers 1 to 4 → the main places agent → browser (once it exists) → vps under the labels "GUSTA in your agent", "GUSTA in your browser" and "GUSTA on your VPS", one secondary line "GUSTA for VS Code" and the terminal chat as a link only, one number for each tab. Hyper as a place with its picture → the vps place, a Linux machine with systemd. Places named freely → one brand and no product name of a place.
 - r5 261224 SITE-6✎ SITE-11✎ Room 2: two exhibits of one work made three times → five pencil drawings of one landscape, and the chosen one is painted into the finished work. The chosen music sets the lights of room 2 too.
 - r4 261224 SITE-3✎ SITE-9✎ SITE-10✎ Places open only from the tabs → also from small floating numbers once the tabs have scrolled away. The way out opens onto a wide landscape without a single tree. The page takes clicks while the walls change.
