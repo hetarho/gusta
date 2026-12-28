@@ -85,7 +85,6 @@ gusta-registered: true
 | T692 | A Claude loop unit opens at the 5-minute cache lifetime after three quiet units | ARCH | T691 | todo |
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T695 | The removal stops a served branch past its limit and removes only what its own mark and record name | ARCH | T658 T676 | todo |
-| T697 | Antigravity's usage is read by group of models, and its own group is the account's figure | ARCH | - | todo |
 | T698 | Routing counts the window of a group for the models of that group, and a full window as a limit | ARCH | T689 T697 | todo |
 | T699 | The router takes a coordinator's preference and never fails because of it | ARCH | T698 | todo |
 | T700 | `work scout --prefer` names the tools and models a coordinator would like | ARCH | T699 | todo |
@@ -110,7 +109,7 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| strength | 8 | 17 | 3 | 14 | 3 | 1 | 0 | 2026-12-28T06:08:10.671Z | [history](work/strength.json) |
+| strength | 8 | 17 | 4 | 13 | 4 | 0 | 0 | 2026-12-28T06:10:22.169Z | [history](work/strength.json) |
 
 ## next
 - inspect work board for remaining tasks

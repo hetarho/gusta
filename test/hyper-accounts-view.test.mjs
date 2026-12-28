@@ -4,7 +4,7 @@ import { PassThrough } from 'node:stream'
 import test from 'node:test'
 import { startSignIn } from '../src/account-sign-in.mjs'
 import { accounts, addAccount } from '../src/accounts.mjs'
-import { accountIdentity } from '../src/agent-catalog.mjs'
+import { accountIdentity, accountUsageReport } from '../src/agent-catalog.mjs'
 import { executeAgentAdapter } from '../src/agent-adapter.mjs'
 import { CONTRACT, PROJECT_ENV } from '../src/hyper-contract.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
@@ -283,6 +283,22 @@ test('the figures of the daily read, of a refresh and of the opened view reach t
   assert.deepEqual(warnings, ['The usage figures were not written into the limits record of the project one.'])
   // The failed read of `backup` was asked once per read, and nothing else asked a tool.
   assert.deepEqual(world.asked, ['default', 'backup', 'default', 'backup', 'default', 'backup', 'default', 'backup'])
+})
+
+test('the daily read asks every Antigravity account under its own profile, and its group of other models reaches the projects', async t => {
+  const start = Date.now(), reset_time = new Date(start + 3 * 86400000).toISOString(), calls = [], shared = []
+  const rows = ['default', 'team', 'out'].map(label => ({ label, loggedIn: label !== 'out' }))
+  const bucket = (id, remaining_fraction) => ({ id, window: 'weekly', remaining_fraction, reset_time })
+  const answer = JSON.stringify({ command: { name: 'usage', data: { groups: [{ buckets: [bucket('gemini-weekly', 0.7)] }, { buckets: [bucket('3p-weekly', 0)] }] } } })
+  const world = await usageView(t, { rows, agentCatalog: async () => ({ tools: [{ tool: 'agy', installed: true, accounts: rows }] }), signInPlace: () => null,
+    accountUsageReport: (tool, label) => accountUsageReport(tool, label, { env: {}, place: null, entries: [{ tool: 'agy', label: 'team', dir: '/profile/team' }],
+      call: async (command, args) => { calls.push([command, ...args].join(' ')); return { code: 0, stdout: answer, stderr: '' } } }),
+    shareUsage: async (project, figures) => { shared.push(...figures) },
+    usageRead: { timers: { set: () => ({}), clear() {} }, mark: async () => true } })
+  assert.equal(await world.service.readDaily(), true)
+  assert.deepEqual(calls.sort(), ['agy --gemini_dir=/profile/team usage --output-format json', 'agy usage --output-format json'])
+  assert.deepEqual(shared.map(({ account, percent, resetAt, groups }) => [account, percent, resetAt, groups.map(({ id, percent }) => [id, percent])]),
+    ['default', 'team'].map(label => [label, 30, reset_time, [['3p', 100]]]))
 })
 
 test('an account switch crosses the local route and emits only labels with project identity', async () => {

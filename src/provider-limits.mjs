@@ -104,19 +104,24 @@ const familyIn = (tool, word) => word && Object.hasOwn(TIERS[tool] ?? {}, word.t
 const CLAUDE_WINDOWS = { seven_day_opus: 'opus', seven_day_sonnet: 'sonnet', seven_day_overage_included: null }
 // The whole-tool rows of Claude's /usage report. Its other kinds belong to one model.
 const CLAUDE_USAGE_KINDS = ['session', 'weekly_all']
-// How long each whole-tool window of Claude lasts, by its name in either source.
-const CLAUDE_SESSION_MS = 5 * 3600_000, CLAUDE_WEEK_MS = 7 * 86_400_000
-const CLAUDE_SPANS = { five_hour: CLAUDE_SESSION_MS, session: CLAUDE_SESSION_MS, seven_day: CLAUDE_WEEK_MS, weekly_all: CLAUDE_WEEK_MS }
-const claudeSpan = (name) => Object.hasOwn(CLAUDE_SPANS, name) ? CLAUDE_SPANS[name] : null
-// The windows an event reports, as [percent, reset, spanMs], by tool. A span that is unknown is null. A tool that
-// is missing here reports no whole-tool figure GUSTA can read: agy answers `agy usage` with the windows of each group
-// of models only, and a group's share is not the tool's. The sources: docs/design-notes.md "Usage source exploration".
+// How long a window lasts, by its name in any source: the whole-tool windows of Claude and the windows of agy.
+const FIVE_HOURS_MS = 5 * 3600_000, WEEK_MS = 7 * 86_400_000
+const SPANS = { five_hour: FIVE_HOURS_MS, session: FIVE_HOURS_MS, seven_day: WEEK_MS, weekly_all: WEEK_MS, '5h': FIVE_HOURS_MS, weekly: WEEK_MS }
+const spanOf = (name) => Object.hasOwn(SPANS, name) ? SPANS[name] : null
+const listOf = (value) => Array.isArray(value) ? value : []
+// The windows of one group of models in the answer of `agy usage --output-format json`: the buckets whose id starts
+// with the group's.
+const agyWindows = (answer, id) => answer?.command?.name !== 'usage' ? [] : listOf(answer.command.data?.groups).flatMap((group) => listOf(group?.buckets))
+  .filter((bucket) => typeof bucket?.id === 'string' && bucket.id.startsWith(`${id}-`))
+  .map((bucket) => [Number.isFinite(bucket.remaining_fraction) ? (1 - bucket.remaining_fraction) * 100 : null, bucket.reset_time, spanOf(bucket.window)])
+// The windows that make an account's figure, as [percent, reset, spanMs], by tool. A span that is unknown is null.
+// The sources: docs/design-notes.md "Usage source exploration".
 const USAGE_WINDOWS = {
   claude(event) {
     if (event?.type === 'rate_limit_event') return Object.entries(event.rate_limit_info?.unifiedWindows ?? {})
-      .filter(([name]) => !Object.hasOwn(CLAUDE_WINDOWS, name)).map(([name, window]) => [Number.isFinite(window?.utilization) ? window.utilization * 100 : null, window?.resetsAt, claudeSpan(name)])
+      .filter(([name]) => !Object.hasOwn(CLAUDE_WINDOWS, name)).map(([name, window]) => [Number.isFinite(window?.utilization) ? window.utilization * 100 : null, window?.resetsAt, spanOf(name)])
     const rows = event?.type === 'assistant' ? event.usage_report?.rate_limits?.limits : null
-    return Array.isArray(rows) ? rows.filter((row) => CLAUDE_USAGE_KINDS.includes(row?.kind)).map((row) => [row.percent, row.resets_at, claudeSpan(row.kind)]) : []
+    return Array.isArray(rows) ? rows.filter((row) => CLAUDE_USAGE_KINDS.includes(row?.kind)).map((row) => [row.percent, row.resets_at, spanOf(row.kind)]) : []
   },
   // The reply of `account/rateLimits/read` from `codex app-server`. `rateLimitsByLimitId` holds the windows of
   // single models, and a session event of `codex exec --json` carries token counts only.
@@ -124,16 +129,21 @@ const USAGE_WINDOWS = {
     const limits = event?.result?.rateLimits
     return [limits?.primary, limits?.secondary].filter(Boolean).map((window) => [window.usedPercent, window.resetsAt, window.windowDurationMins > 0 ? window.windowDurationMins * 60_000 : null])
   },
+  // agy has no whole-tool window: those of its own models stand for them.
+  agy: (event) => agyWindows(event, 'gemini'),
 }
+// The groups of other makers' models with windows of their own, by tool and id: the family words of TIERS each one
+// covers. A group that is missing here is not counted.
+const USAGE_GROUPS = { agy: { '3p': ['haiku', 'sonnet', 'opus', 'fable'] } }
 // Tools whose sessions report no figure: one comes only when the tool is asked (accountUsageReport).
-const ASKED_ONLY = ['codex']
+const ASKED_ONLY = ['codex', 'agy']
 
-// The share of its usage windows an event reports, as { percent 0-100, resetAt, windows }: the fullest whole-tool
-// window that still runs, and every window as { spanMs, percent, resetAt } (one past its reset stays the longest).
-export function reportedUsage(tool, event, now = Date.now()) {
+// { percent 0-100, resetAt, windows } of a list of [percent, reset, spanMs]: the fullest window that still runs, and
+// every window as { spanMs, percent, resetAt } (one past its reset stays the longest). null: none runs.
+function fullestWindow(list, now) {
   let fullest = null
   const windows = []
-  for (const [share, resetsAt, spanMs = null] of USAGE_WINDOWS[tool]?.(event) ?? []) {
+  for (const [share, resetsAt, spanMs = null] of list) {
     if (!Number.isFinite(share) || share < 0) continue
     const reset = resetValue(resetsAt)
     const percent = Math.min(100, Math.round(share * 10) / 10), resetAt = reset === null ? null : new Date(reset).toISOString()
@@ -142,6 +152,14 @@ export function reportedUsage(tool, event, now = Date.now()) {
     if (!fullest || percent > fullest.percent) fullest = { percent, resetAt }
   }
   return fullest && { ...fullest, windows }
+}
+// The share of its usage windows an event reports: the fullest window of the account's figure, every window of it, and
+// as `groups` ({ id, families, percent, resetAt, windows }) those of other makers' models. null: no figure.
+export function reportedUsage(tool, event, now = Date.now()) {
+  const figure = fullestWindow(USAGE_WINDOWS[tool]?.(event) ?? [], now)
+  if (!figure) return null
+  const groups = Object.entries(USAGE_GROUPS[tool] ?? {}).map(([id, families]) => ({ id, families, ...fullestWindow(agyWindows(event, id), now) })).filter((group) => group.windows)
+  return { ...figure, ...(groups.length ? { groups } : {}) }
 }
 
 // record: { tool, model?, events: parsed provider events the adapter kept, text: its stderr tail }.
@@ -210,14 +228,16 @@ export function parseFailure(output) {
 // --- the shared block record -------------------------------------------------------------------
 // <git common dir>/gusta/v1/limits.json: { schemaVersion, entries: [{ tool, account, family?, reason, resetAt,
 // since, at, source: reported|estimated, guessMs?, hits, message? }], usage?: { <tool>/<account>: { percent, resetAt,
-// at, windows?: [{ spanMs, percent, resetAt }] } }, readDay?: the local date of the last daily usage read }. Advisory like timings.json: a lost concurrent write costs one entry or observation, and an
-// entry whose reset has passed no longer blocks anything.
+// at, windows?: [{ spanMs, percent, resetAt }], groups?: [{ id, families, percent, resetAt, windows }] } },
+// readDay?: the local date of the last daily usage read }. Advisory like timings.json: a lost concurrent write costs
+// one entry or observation, and an entry whose reset has passed no longer blocks anything.
 export const limitsFile = (runtime) => path.join(runtime, 'limits.json')
 export const accountKey = (tool, account = DEFAULT_ACCOUNT) => `${tool}/${account}`
 export const limitKey = (entry) => `${accountKey(entry.tool, entry.account)}/${entry.family ?? '*'}`
 export const limitTarget = (entry) => [entry.tool, entry.account !== DEFAULT_ACCOUNT && entry.account, entry.family].filter(Boolean).join('/')
 const valid = (entry) => entry && typeof entry.tool === 'string' && BLOCKING.includes(entry.reason) && Number.isFinite(Date.parse(entry.resetAt))
-const validUsage = (seen) => Number.isFinite(seen?.percent) && seen.percent >= 0 && seen.percent <= 100 && Number.isFinite(Date.parse(seen.at))
+const validShare = (seen) => Number.isFinite(seen?.percent) && seen.percent >= 0 && seen.percent <= 100
+const validUsage = (seen) => validShare(seen) && Number.isFinite(Date.parse(seen.at))
 const storeOf = (entries, usage, readDay) => ({ schemaVersion: 1, entries, ...(Object.keys(usage ?? {}).length ? { usage } : {}), ...(typeof readDay === 'string' && readDay ? { readDay } : {}) })
 export function limitStore(text) {
   try {
@@ -256,8 +276,14 @@ export function usageStatement(state, tool, { account = DEFAULT_ACCOUNT, now = D
 }
 // The time unit of a pace: percent of the longest window left unused per day until its reset.
 export const PACE_UNIT_MS = 86_400_000
-const usageWindows = (list) => (Array.isArray(list) ? list : []).filter((window) => Number.isFinite(window?.percent) && window.percent >= 0 && window.percent <= 100)
-  .map(({ spanMs, percent, resetAt }) => ({ spanMs: Number.isFinite(spanMs) && spanMs > 0 ? spanMs : null, percent, resetAt: Number.isFinite(Date.parse(resetAt)) ? resetAt : null }))
+const validReset = (resetAt) => Number.isFinite(Date.parse(resetAt)) ? resetAt : null
+const usageWindows = (list) => listOf(list).filter(validShare)
+  .map(({ spanMs, percent, resetAt }) => ({ spanMs: Number.isFinite(spanMs) && spanMs > 0 ? spanMs : null, percent, resetAt: validReset(resetAt) }))
+// The groups GUSTA knows for the tool, once each, with the families it knows for them.
+const usageGroups = (tool, list) => Object.entries(USAGE_GROUPS[tool] ?? {}).flatMap(([id, families]) => {
+  const group = listOf(list).find((item) => item?.id === id && validShare(item))
+  return group ? [{ id, families, percent: group.percent, resetAt: validReset(group.resetAt), windows: usageWindows(group.windows) }] : []
+})
 // An account's pace as { pace, unused, resetAt }: the unused percent of its longest window per PACE_UNIT_MS left
 // until that window resets. null without a current figure, without stored windows, or when the longest window
 // (a window of unknown span never is) has no reset ahead.
@@ -328,18 +354,18 @@ async function writeStore(runtime, store, fs) {
   await fs.writeFile(temporary, `${JSON.stringify(storeOf(store.entries, usage, store.readDay), null, 2)}\n`)
   try { await fs.rename(temporary, limitsFile(runtime)) } catch (error) { await fs.rm(temporary, { force: true }).catch(() => {}); throw error }
 }
-// A figure as the record keeps it, { key, tool, account, seen }: the used share, the reset time, the read time and the
-// whole-tool windows. Whatever else it carries is dropped. null: not a figure.
+// A figure as the record keeps it, { key, tool, account, seen }: the used share, the reset time, the read time, the
+// windows and the groups of models. Whatever else it carries is dropped. null: not a figure.
 export function usageFigure(figure, now = Date.now()) {
-  const { tool, account = DEFAULT_ACCOUNT, percent, resetAt = null, at = new Date(now).toISOString(), windows = null } = figure ?? {}
-  const kept = usageWindows(windows)
-  const seen = { percent, resetAt: Number.isFinite(Date.parse(resetAt)) ? resetAt : null, at, ...(kept.length ? { windows: kept } : {}) }
+  const { tool, account = DEFAULT_ACCOUNT, percent, resetAt = null, at = new Date(now).toISOString(), windows = null, groups = null } = figure ?? {}
+  const kept = usageWindows(windows), known = usageGroups(tool, groups)
+  const seen = { percent, resetAt: validReset(resetAt), at, ...(kept.length ? { windows: kept } : {}), ...(known.length ? { groups: known } : {}) }
   const named = [tool, account].every((name) => typeof name === 'string' && name && !name.includes('/'))
   return named && validUsage(seen) ? { key: accountKey(tool, account), tool, account, seen } : null
 }
-// One read-modify-write for a list of figures { tool, account, percent, resetAt, at, windows }, read here or elsewhere:
-// of two figures of one account the one with the later `at` stands, in the list as in the record. Returns the
-// figures it wrote as [{ tool, account, ...seen }]. Nothing to write leaves the file untouched.
+// One read-modify-write for a list of figures { tool, account, percent, resetAt, at, windows, groups }, read here or
+// elsewhere: of two figures of one account the one with the later `at` stands, in the list as in the record. Returns
+// the figures it wrote as [{ tool, account, ...seen }]. Nothing to write leaves the file untouched.
 export async function recordUsages(runtime, figures, { fs = io } = {}) {
   const store = await readLimits(runtime, { fs })
   const usage = { ...store.usage }, written = new Map()

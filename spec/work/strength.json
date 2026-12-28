@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T06:08:10.671Z",
-  "sourceCommit": "f96db48d89c1c3374c7a26cf1f9ff46f4d82a222",
+  "snapshotAt": "2026-12-28T06:10:22.169Z",
+  "sourceCommit": "17fa73c0d889ce6155f32e1d123718c84f832476",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -61,12 +61,12 @@
   },
   "summary": {
     "total": 17,
-    "completed": 3,
-    "remaining": 14,
-    "running": 3,
-    "review": 1,
+    "completed": 4,
+    "remaining": 13,
+    "running": 4,
+    "review": 0,
     "blocked": 0,
-    "unassigned": 10
+    "unassigned": 9
   },
   "tasks": [
     {
@@ -74,12 +74,6 @@
       "title": "A reviewer starts at the class of its worker or of its task, with high effort",
       "dep": [],
       "status": "doing"
-    },
-    {
-      "id": "T697",
-      "title": "Antigravity's usage is read by group of models, and its own group is the account's figure",
-      "dep": [],
-      "status": "ready"
     },
     {
       "id": "T698",
@@ -137,7 +131,7 @@
       "id": "T706",
       "title": "The skills that plan and delegate read the briefing and name preferences",
       "dep": [],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T707",
@@ -203,7 +197,7 @@
       "contributors": [
         "27735033-fbe2-443b-a781-1c658936f88f/worker-1"
       ],
-      "status": "ready",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-28T05:58:14.468Z",
       "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
@@ -213,17 +207,36 @@
       "submittedAt": "2026-12-28T06:08:03.802Z",
       "risk": null,
       "dispatch": {
-        "id": "bb28831e-ee37-4bb8-a7a2-1ab03fc068e7",
+        "id": "8e19ed05-ca98-4e42-8061-badbf7ef2c40",
         "runner": "27735033-fbe2-443b-a781-1c658936f88f",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 1,
-        "provider": "claude",
+        "provider": "codex",
         "model": null,
         "status": "finished",
-        "startedAt": "2026-12-28T05:58:21.790Z",
-        "finishedAt": "2026-12-28T06:08:07.859Z",
+        "startedAt": "2026-12-28T06:08:33.384Z",
+        "finishedAt": "2026-12-28T06:10:20.286Z",
         "error": null,
-        "summary": "T697을 구현했고 완료기준 다섯 개를 모두 충족했습니다. `ref:` 브랜치의 변경을 완료기준마다 검토한 뒤 고치지 않고 그대로 가져왔습니다. 커밋은 하지 않았습니다.\n\n**바뀐 동작**\n- agy 계정마다 자기 프로필로 `agy usage --output-format json`을 모델 호출 없이 읽습니다.\n- 도구 자체 모델(`gemini-`)의 창이 계정의 사용률, 리셋 시각, pace가 됩니다.\n- 다른 회사 모델(`3p-`)의 창은 `groups`로 따로 저장되고, 계정 수치와 pace를 바꾸지 않습니다.\n- 모르는 그룹, 비율 없는 버킷, 종료 코드 1, JSON이 아닌 답은 오류 없이 수치 없음으로 처리합니다.\n- 계정 식별자와 요금제는 저장하지 않습니다.\n- 아직 읽지 않은 agy 계정은 Codex처럼 `tool-reports-none`으로 보입니다.\n\n**검사 (`vibe check --tier task`)**\n- 완료기준이 지정한 테스트 파일 4개: 71개 모두 통과.\n- 사용량 수치를 쓰는 코드의 테스트 파일 11개: 287개 통과, 6개 실패. 실패는 모두 `test/hyper-lobby.test.mjs`에 있습니다.\n- 이 6개는 변경 전 커밋의 사본에서도 똑같이 실패합니다. 테스트가 이 기기에 설치된 `claude`에 모델 설정을 물어 `opus` 대신 `opus 5.6`을 받기 때문입니다. 설치된 도구를 `PATH`에서 빼고 이 변경 위에서 다시 돌리면 6개 모두 통과합니다.\n- spec lint: 오류 없음. T697에 대한 경고도 없습니다.\n\n**한계**\n- 실제 agy는 실행하지 않았습니다.\n- `test/hyper-lobby.test.mjs`가 설치된 도구에 의존하는 문제는 touches 밖이라 고치지 않았습니다. 이 기기에서 최종 관문을 돌리면 같은 6개가 실패할 수 있습니다.\n- `src/hyper-lobby.mjs`와 `src/accounts-cli.mjs`의 주석은 수치 필드를 나열하면서 `groups`를 빠뜨리고 있습니다. 역시 touches 밖이며, 값은 그대로 전달됩니다.\n- 그룹 창을 배정에 반영하는 일은 T698입니다.\n- 전체 테스트, `npm run check`, 통합 검사는 돌리지 않았고 최종 관문에 남깁니다."
+        "summary": "T697 커밋 1e1d163e381e의 주요 동작과 개인정보 제외 처리가 ARCH-16 및 acceptance에 부합합니다. 워커의 지정 테스트 71건과 lint 통과를 확인했고, 추가 검사에서 실패한 로비 테스트 6건은 변경 전에도 동일하게 실패했습니다. 실제 agy 실행과 최종 통합 검증은 수행하지 않았습니다."
+      },
+      "review": {
+        "id": "77dc0600-2ce1-48b8-b7be-479f72e8df06",
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T697 커밋 1e1d163e381e의 주요 동작과 개인정보 제외 처리가 ARCH-16 및 acceptance에 부합합니다. 워커의 지정 테스트 71건과 lint 통과를 확인했고, 추가 검사에서 실패한 로비 테스트 6건은 변경 전에도 동일하게 실패했습니다. 실제 agy 실행과 최종 통합 검증은 수행하지 않았습니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T697 · src/provider-limits.mjs:109-116",
+            "message": "agy와 Claude가 SPANS를 공유해 agy가 `weekly_all`이나 `session`을 반환하면 각각 7일과 5시간으로 해석합니다. T697은 `weekly`와 `5h` 외에는 기간 미상으로 처리하도록 명시합니다. 도구별로 허용하는 창 이름을 구분하면 예상하지 못한 응답이 계정의 pace에 영향을 주는 일을 막을 수 있습니다."
+          }
+        ],
+        "commit": "1e1d163e381e34767d89383e7fba874fac2e738a",
+        "baseCommit": "17fa73c0d889ce6155f32e1d123718c84f832476",
+        "submissionId": "a850d5eb-c8e2-4af5-a2ad-32c4b4af0ad8",
+        "createdAt": "2026-12-28T06:08:32.221Z",
+        "finishedAt": "2026-12-28T06:10:20.166Z"
       },
       "steps": [
         {
@@ -377,6 +390,8 @@
       "submittedBase": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
       "submissionId": "06df6f10-703b-49e1-b16a-044706b11378",
       "submittedAt": "2026-12-28T06:03:10.199Z",
+      "integratedCommit": "17fa73c0d889ce6155f32e1d123718c84f832476",
+      "integratedAt": "2026-12-28T06:08:24.728Z",
       "risk": null,
       "dispatch": {
         "id": "bbf6628e-d933-422d-b77c-3f32cc82bfa9",
@@ -434,6 +449,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T06:03:09.274Z",
           "finishedAt": "2026-12-28T06:03:09.844Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+          "startedAt": "2026-12-28T06:08:11.574Z",
+          "finishedAt": "2026-12-28T06:08:23.986Z"
         }
       ]
     },
@@ -518,7 +540,7 @@
     {
       "id": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
       "group": "strength",
-      "taskId": "T707",
+      "taskId": "T708",
       "tasks": [
         "T707",
         "T708"
@@ -529,17 +551,58 @@
         "27735033-fbe2-443b-a781-1c658936f88f/worker-3"
       ],
       "status": "doing",
+      "reason": null,
       "createdAt": "2026-12-28T06:05:09.167Z",
       "startCommit": "ede1ddf18c6a95078d601772db4cec65c0d9b02c",
       "dispatch": {
-        "id": "afea01ba-1180-4eb0-ad18-c85d71b140c1",
+        "id": "015a32d2-adc8-4df1-84f5-10fe995fa242",
         "runner": "27735033-fbe2-443b-a781-1c658936f88f",
         "role": "worker",
         "slot": 3,
-        "provider": "codex",
+        "provider": "claude",
         "model": null,
         "status": "running",
-        "startedAt": "2026-12-28T06:05:11.163Z"
+        "startedAt": "2026-12-28T06:09:35.940Z"
+      },
+      "steps": [
+        {
+          "taskId": "T707",
+          "commit": "74931ae96fe34fda8f1637cec6ddd5f99a62a7ca",
+          "at": "2026-12-28T06:09:35.001Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T06:09:34.089Z",
+              "finishedAt": "2026-12-28T06:09:34.689Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "172f0fe2-e53d-412d-8ad8-479899a216b1",
+      "group": "strength",
+      "taskId": "T706",
+      "tasks": [
+        "T706"
+      ],
+      "lane": null,
+      "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-1",
+      "contributors": [
+        "27735033-fbe2-443b-a781-1c658936f88f/worker-1"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T06:08:27.844Z",
+      "startCommit": "17fa73c0d889ce6155f32e1d123718c84f832476",
+      "dispatch": {
+        "id": "4c21d650-59dc-4f28-ac47-0ae11e6f1778",
+        "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": null,
+        "status": "running",
+        "startedAt": "2026-12-28T06:08:29.483Z"
       }
     }
   ],
@@ -2030,6 +2093,424 @@
       "group": "strength",
       "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
       "taskId": "T711",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1415,
+      "at": "2026-12-28T06:08:24.246Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+            "startedAt": "2026-12-28T06:08:11.574Z",
+            "finishedAt": "2026-12-28T06:08:23.986Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1416,
+      "at": "2026-12-28T06:08:24.728Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "17fa73c0d889ce6155f32e1d123718c84f832476",
+        "integratedAt": "2026-12-28T06:08:24.728Z"
+      }
+    },
+    {
+      "sequence": 1417,
+      "at": "2026-12-28T06:08:27.844Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "172f0fe2-e53d-412d-8ad8-479899a216b1",
+      "taskId": "T706",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "172f0fe2-e53d-412d-8ad8-479899a216b1",
+        "group": "strength",
+        "taskId": "T706",
+        "tasks": [
+          "T706"
+        ],
+        "lane": null,
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-1",
+        "contributors": [
+          "27735033-fbe2-443b-a781-1c658936f88f/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T06:08:27.844Z",
+        "startCommit": "17fa73c0d889ce6155f32e1d123718c84f832476"
+      }
+    },
+    {
+      "sequence": 1418,
+      "at": "2026-12-28T06:08:28.810Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "172f0fe2-e53d-412d-8ad8-479899a216b1",
+      "taskId": "T706",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1419,
+      "at": "2026-12-28T06:08:29.483Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "172f0fe2-e53d-412d-8ad8-479899a216b1",
+      "taskId": "T706",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "4c21d650-59dc-4f28-ac47-0ae11e6f1778",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:08:29.483Z"
+        }
+      }
+    },
+    {
+      "sequence": 1420,
+      "at": "2026-12-28T06:08:29.631Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "172f0fe2-e53d-412d-8ad8-479899a216b1",
+      "taskId": "T706",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "4c21d650-59dc-4f28-ac47-0ae11e6f1778",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:08:29.483Z"
+        }
+      }
+    },
+    {
+      "sequence": 1421,
+      "at": "2026-12-28T06:08:32.221Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "77dc0600-2ce1-48b8-b7be-479f72e8df06",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "reviewing",
+          "commit": "1e1d163e381e34767d89383e7fba874fac2e738a",
+          "baseCommit": "17fa73c0d889ce6155f32e1d123718c84f832476",
+          "submissionId": "a850d5eb-c8e2-4af5-a2ad-32c4b4af0ad8",
+          "createdAt": "2026-12-28T06:08:32.221Z"
+        }
+      }
+    },
+    {
+      "sequence": 1422,
+      "at": "2026-12-28T06:08:33.384Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "8e19ed05-ca98-4e42-8061-badbf7ef2c40",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:08:33.384Z"
+        }
+      }
+    },
+    {
+      "sequence": 1423,
+      "at": "2026-12-28T06:08:33.543Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "8e19ed05-ca98-4e42-8061-badbf7ef2c40",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:08:33.384Z"
+        }
+      }
+    },
+    {
+      "sequence": 1424,
+      "at": "2026-12-28T06:09:32.973Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T707",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1425,
+      "at": "2026-12-28T06:09:33.477Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T707",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1426,
+      "at": "2026-12-28T06:09:33.705Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T707",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1427,
+      "at": "2026-12-28T06:09:35.083Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T708",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T707",
+            "commit": "74931ae96fe34fda8f1637cec6ddd5f99a62a7ca",
+            "at": "2026-12-28T06:09:35.001Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T06:09:34.089Z",
+                "finishedAt": "2026-12-28T06:09:34.689Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1428,
+      "at": "2026-12-28T06:09:35.244Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "afea01ba-1180-4eb0-ad18-c85d71b140c1",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:05:11.163Z",
+          "finishedAt": "2026-12-28T06:09:35.244Z",
+          "error": null,
+          "summary": "T707 구현을 완료했습니다. Arena 9개 보드에서 등록 모델의 순위를 수집하고, 응답 검증·재시도·시간 및 용량 제한·순서에 독립적인 digest를 적용했습니다. 리디렉션은 차단하며 중복 순위는 최신 발표일과 더 높은 순위를 우선합니다. 태스크 검사에서 단위 테스트 8개가 모두 통과했습니다. lint는 다른 태스크의 경고 28건과 문서 검토 후보 24건을 남겼습니다. 실제 네트워크 요청 없이 검증했으며 빌드·통합·전체 검사는 호스트에 인계했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1429,
+      "at": "2026-12-28T06:09:35.940Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "015a32d2-adc8-4df1-84f5-10fe995fa242",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:09:35.940Z"
+        }
+      }
+    },
+    {
+      "sequence": 1430,
+      "at": "2026-12-28T06:09:36.091Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "015a32d2-adc8-4df1-84f5-10fe995fa242",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:09:35.940Z"
+        }
+      }
+    },
+    {
+      "sequence": 1431,
+      "at": "2026-12-28T06:10:20.166Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "77dc0600-2ce1-48b8-b7be-479f72e8df06",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T697 커밋 1e1d163e381e의 주요 동작과 개인정보 제외 처리가 ARCH-16 및 acceptance에 부합합니다. 워커의 지정 테스트 71건과 lint 통과를 확인했고, 추가 검사에서 실패한 로비 테스트 6건은 변경 전에도 동일하게 실패했습니다. 실제 agy 실행과 최종 통합 검증은 수행하지 않았습니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T697 · src/provider-limits.mjs:109-116",
+              "message": "agy와 Claude가 SPANS를 공유해 agy가 `weekly_all`이나 `session`을 반환하면 각각 7일과 5시간으로 해석합니다. T697은 `weekly`와 `5h` 외에는 기간 미상으로 처리하도록 명시합니다. 도구별로 허용하는 창 이름을 구분하면 예상하지 못한 응답이 계정의 pace에 영향을 주는 일을 막을 수 있습니다."
+            }
+          ],
+          "commit": "1e1d163e381e34767d89383e7fba874fac2e738a",
+          "baseCommit": "17fa73c0d889ce6155f32e1d123718c84f832476",
+          "submissionId": "a850d5eb-c8e2-4af5-a2ad-32c4b4af0ad8",
+          "createdAt": "2026-12-28T06:08:32.221Z",
+          "finishedAt": "2026-12-28T06:10:20.166Z"
+        }
+      }
+    },
+    {
+      "sequence": 1432,
+      "at": "2026-12-28T06:10:20.286Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "8e19ed05-ca98-4e42-8061-badbf7ef2c40",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:08:33.384Z",
+          "finishedAt": "2026-12-28T06:10:20.286Z",
+          "error": null,
+          "summary": "T697 커밋 1e1d163e381e의 주요 동작과 개인정보 제외 처리가 ARCH-16 및 acceptance에 부합합니다. 워커의 지정 테스트 71건과 lint 통과를 확인했고, 추가 검사에서 실패한 로비 테스트 6건은 변경 전에도 동일하게 실패했습니다. 실제 agy 실행과 최종 통합 검증은 수행하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1433,
+      "at": "2026-12-28T06:10:20.614Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
