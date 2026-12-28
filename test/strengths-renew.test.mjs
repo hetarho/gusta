@@ -42,6 +42,7 @@ async function machine(t, settings = { orchestrator: 'claude' }) {
     now: () => clock, collect: ranking(), limitsDirectory: async () => root,
     catalog: async (_, { limits }) => buildCatalog(PROBES, null, { limits: await limits(), now: clock }),
     inspect: async () => ({ providers: Object.keys(PROBES).map(provider => ({ provider, compatible: true })) }),
+    isolate: async () => [],
     execute: async call => { sessions.push(call); return { entries: [OPUS, ASTRA] } },
   }
   return { root, deps, sessions, later: ms => { clock += ms }, renew: (extra = {}) => renewStrengths({ cwd: root, env: {} }, { ...deps, ...extra }) }
@@ -114,6 +115,13 @@ test('the session runs on the orchestrator, else on the first tool of the policy
   const old = async () => ({ providers: [{ provider: 'codex', compatible: false }, { provider: 'claude', compatible: true }] })
   assert.deepEqual(await ranOn({ inspect: old }), ['renewed', ['claude']])
 
+  // A tool that cannot keep the owner's servers out starts no session. What it needs for that reaches the one that can.
+  const isolate = async (tool, { cwd }) => tool === 'codex' ? null : ['kept-out', cwd]
+  assert.deepEqual(await ranOn({ isolate }), ['renewed', ['claude']])
+  assert.deepEqual(sessions.at(-1).flags, ['kept-out', sessions.at(-1).job.workspace])
+  assert.deepEqual(await ranOn({ isolate: async () => null }), ['failed', []])
+  assert.match((await readRenewal()).failure.reason, /codex\[default\] lacks an option or keeps its MCP servers, claude\[default\] lacks/)
+
   // A limit that shows only when the session starts: recorded, and the next allowed tool takes over.
   const limited = async call => {
     sessions.push(call)
@@ -125,6 +133,20 @@ test('the session runs on the orchestrator, else on the first tool of the policy
   assert.deepEqual(await ranOn({}), ['renewed', ['claude']])
   // agy could run and is not allowed.
   assert.deepEqual(await ranOn({ catalog: async () => buildCatalog({ agy: PROBES.agy }) }), ['failed', []])
+})
+
+test('a folder for temporary files inside a project starts no session', async t => {
+  const { root, renew, sessions } = await machine(t)
+  const kept = process.env.TMPDIR
+  t.after(() => { kept === undefined ? delete process.env.TMPDIR : process.env.TMPDIR = kept })
+  process.env.TMPDIR = path.join(root, 'app', 'tmp')
+  await mkdir(process.env.TMPDIR, { recursive: true })
+  await writeFile(path.join(root, 'app', 'AGENTS.md'), 'Rules of a project.')
+  const { status, reason } = await renew()
+  assert.deepEqual([status, sessions.length, await readdir(process.env.TMPDIR)], ['failed', 0, []])
+  assert.match(reason, /lies in the project .*app\. Set TMPDIR/)
+  await rm(path.join(root, 'app', 'AGENTS.md'))
+  assert.equal((await renew()).status, 'renewed')
 })
 
 test('an answer with one fault is refused as a whole and leaves a reason and the time of the next try', async t => {
@@ -176,7 +198,7 @@ test('a failed collection, session or check keeps a renewed table and is due aga
 })
 
 test('the command shows the last try, its changes and credit, and restore brings the earlier table back for good', async t => {
-  const { renew, sessions } = await machine(t)
+  const { renew, sessions, deps, later } = await machine(t)
   assert.match(await cli(), /No renewal yet/)
   assert.match(await cli('restore'), /no earlier table/)
   await renew()
@@ -186,12 +208,19 @@ test('the command shows the last try, its changes and credit, and restore brings
   assert.deepEqual([date, renewal.outcome, renewal.canRestore], ['2027-01-10', 'renewed', true])
   assert.deepEqual(renewal.changes.models.map(({ family, before }) => [family, Object.keys(before)]), [['opus', ['good', 'figures']], ['astra', ['figures']]])
 
-  assert.match(await cli('restore'), /is back/)
+  later(DAY)
+  assert.match(await cli('restore', { restore: () => restoreStrengths(deps) }), /is back/)
   assert.deepEqual(await readStrengths(), shipped)
-  assert.match(await cli(), /the table before the last renewal is back/)
-  assert.equal((await restoreStrengths()).status, 'nothing')
+  const restored = /^Restored · 2027-01-11 \d\d:\d\d · the table before the last renewal is back in place$/m
+  for (const part of [/^Last try · 2027-01-10 .* · the table was renewed$/m, restored]) assert.match(await cli(), part)
+  assert.equal((await restoreStrengths(deps)).status, 'nothing')
+  // The last try is told apart from the restore before it.
+  later(DAY)
   assert.equal((await renew()).status, 'same-figures')
   assert.deepEqual([sessions.length, await readStrengths()], [1, shipped])
+  const after = await cli()
+  for (const part of [/^Last try · 2027-01-12 .* · the figures were those of the last renewal$/m, restored]) assert.match(after, part)
+  assert.doesNotMatch(after, /Changed by the last renewal/)
   await assert.rejects(cli('undo'), error => error.details[0].includes('Unknown command'))
 })
 

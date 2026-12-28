@@ -44,14 +44,14 @@ const ENDED = {
   unfinished: 'ended without a result',
   renewed: 'the table was renewed',
   'same-figures': 'the figures were those of the last renewal',
-  restored: 'the table before the last renewal is back in place',
 }
 function renewalLines(renewal, entries) {
   if (!renewal) return ['No renewal yet']
-  const { triedAt, outcome, failure, changes, canRestore } = renewal
+  const { triedAt, outcome, failure, changes, restoredAt, canRestore } = renewal
   return [`Last try · ${time(triedAt)} · ${failure ? `failed: ${failure.reason}` : ENDED[outcome]}`,
     ...(failure ? [`Next try · ${time(failure.retryAt)}`] : []),
-    ...(changes ? ['', `Changed by the last renewal · ${time(changes.at)}`, ...changeLines(changes.models, entries),
+    ...(restoredAt ? [`Restored · ${time(restoredAt)} · the table before the last renewal is back in place`] : []),
+    ...(changes && !restoredAt ? ['', `Changed by the last renewal · ${time(changes.at)}`, ...changeLines(changes.models, entries),
       ...(canRestore ? ['  gusta agents strengths restore brings back the table before it.'] : [])] : [])]
 }
 

@@ -5,12 +5,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
-import { executeAgentAdapter, validateAgentResult } from './agent-adapter.mjs'
+import { executeAgentAdapter, strengthsFlags, validateAgentResult } from './agent-adapter.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { modelKey, readStrengths, strengthErrors, strengthsFile, TEXT_LIMIT } from './agent-strengths.mjs'
 import { SHIPPED_STRENGTHS } from './agent-strengths-table.mjs'
+import { LOCK_FILE } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { controlTransaction, processAlive, readJSON } from './loop-control.mjs'
 import { machineFile, savePrivate } from './project-registry.mjs'
@@ -35,7 +36,8 @@ const REASON_LIMIT = 300
 // date, entries: the renewed table. previous: { date, entries } before it, null when there is none to bring back.
 // digest: the figures of the last renewal. triedAt: the start of the last try. checkedAt: the end of the last one that
 // did not fail. failure: { reason, retryAt }. changes: { at, models: [{ family, version, before }] } of the last
-// renewal, where before holds the values that changed and is null for a new entry.
+// renewal, where before holds the values that changed and is null for a new entry. restoredAt in it: the table before
+// that renewal was brought back, and models is empty.
 const EMPTY = { schemaVersion: SHIPPED_STRENGTHS.schemaVersion, date: null, entries: [], previous: null, digest: null, checkedAt: null, triedAt: null, failure: null, changes: null }
 const iso = at => new Date(at).toISOString()
 
@@ -80,15 +82,15 @@ async function alone(work, { now = Date.now, alive = processAlive }) {
   finally { await controlled(async () => { if ((await readLock())?.id === own.id) await rm(lockFile(), { force: true }) }) }
 }
 
-// What a person sees of the renewals. outcome: how the last try ended (`restored`: the table before the last renewal
-// was brought back since). null: none was tried.
+// What a person sees of the renewals. outcome: how the last try ended. restoredAt: when the table before the last
+// renewal was brought back, null when it was not. null: none was tried.
 export async function renewalState({ now = Date.now, alive = processAlive } = {}) {
   const [record, lock] = await Promise.all([readRenewal(), readLock()])
   if (!record) return null
   const { triedAt, checkedAt, failure, changes, previous } = record
   const outcome = holds(lock, now(), alive) ? 'running' : failure ? 'failed' : !checkedAt || triedAt > checkedAt ? 'unfinished'
-    : !changes ? 'restored' : changes.at === checkedAt ? 'renewed' : 'same-figures'
-  return { triedAt, outcome, failure, changes, canRestore: Boolean(previous) }
+    : changes?.at === checkedAt ? 'renewed' : 'same-figures'
+  return { triedAt, outcome, failure, changes, restoredAt: changes?.restoredAt ?? null, canRestore: Boolean(previous) }
 }
 
 // The settings that hold for the whole machine. A project never decides which tool renews its table.
@@ -105,6 +107,14 @@ async function limitsDirectoryOf(cwd, env) {
   const { serverFile } = await import('./hyper-contract.mjs')
   const served = await access(serverFile(env)).then(() => true, () => false)
   return served ? (await import('./hyper-lobby.mjs')).lobbyDirectory(env) : null
+}
+
+// The files by which a folder is a project for GUSTA or for a tool, which also reads those of the folders above.
+const PROJECT_FILES = ['.git', LOCK_FILE, 'CLAUDE.md', 'AGENTS.md']
+async function projectOf(folder) {
+  const found = await Promise.all(PROJECT_FILES.map(name => access(path.join(folder, name)).then(() => true, () => false)))
+  const above = path.dirname(folder)
+  return found.includes(true) ? folder : above === folder ? null : projectOf(above)
 }
 
 const BOARDS = 'agent: work as an agent; agent_task_outcome: tasks finished; agent_tool_efficiency: economical use of tools; agent_steerability: following directions; webdev: web screens; text, document, vision, search: answers on these'
@@ -166,10 +176,10 @@ export function renewedTable(answer, { rows, entries, date }) {
   return { entries: [...table.values()], models }
 }
 
-// One session on the first tool that can run: { route, answer }. A tool that turns out to be at its limit or signed
-// out gives its place to the next one. Any other failure ends the try.
+// One session on the first tool that can run: { route, answer }. A tool that cannot keep the owner's servers out, or
+// that turns out to be at its limit or signed out, gives its place to the next one. Any other failure ends the try.
 async function ask(prompt, { folder, env, policy, values, catalog, limitsDirectory }, deps) {
-  const { now = Date.now, inspect = inspectProviders, execute = executeAgentAdapter } = deps
+  const { now = Date.now, inspect = inspectProviders, isolate = strengthsFlags, execute = executeAgentAdapter } = deps
   const tools = [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
   const { providers } = await inspect({ targetRoot: folder, env })
   const out = AGENT_TOOLS.filter(tool => !providers.some(entry => entry.provider === tool && entry.compatible)).map(tool => ({ tool, reason: 'incompatible' }))
@@ -179,11 +189,13 @@ async function ask(prompt, { folder, env, policy, values, catalog, limitsDirecto
     // Without a model: the session runs at the setting of the tool.
     const route = candidates.find(({ model }) => !model)
     if (!route) throw new SkillPackageError('No allowed tool can run the session: ' + skipped.map(({ option, reason }) => `${runLabel(option)} ${reason}`).join(', '))
-    const { tool, account } = route
+    const { tool, account } = route, leave = reason => out.push({ tool, account: account ?? DEFAULT_ACCOUNT, reason })
+    const flags = await isolate(tool, { account, env, cwd: folder })
+    if (!flags) { leave('lacks an option or keeps its MCP servers'); continue }
     const measurement = limitsDirectory ? usageRun(values['usage-measurement'], limitsDirectory) : null
     const job = { schemaVersion: 1, role: 'strengths', workspace: folder, prompt, timeoutMs: SESSION_MS,
       ...(account ? { account } : {}), ...(limitsDirectory ? { limitsDirectory } : {}), ...(measurement ? { usageMeasurement: measurement } : {}) }
-    try { return { route, answer: await execute({ provider: tool, job, env, log: () => {} }) } }
+    try { return { route, answer: await execute({ provider: tool, job, env, flags, log: () => {} }) } }
     catch (error) {
       const { failure } = error
       if (!LIMIT_KINDS.includes(failure?.kind)) throw error
@@ -191,7 +203,7 @@ async function ask(prompt, { folder, env, policy, values, catalog, limitsDirecto
         await recordLimit(limitsDirectory, { ...failure, account: failure.account ?? account }, { now: now() })
           .catch(caught => process.stderr.write(`Usage limit not recorded: ${caught.message}\n`))
       }
-      out.push({ tool, account: account ?? DEFAULT_ACCOUNT, reason: failure.kind })
+      leave(failure.kind)
     } finally {
       if (measurement) await finishUsageRun(measurement, 1).catch(error => process.stderr.write(`Usage measurement unavailable: ${error.message}\n`))
     }
@@ -204,6 +216,8 @@ async function renew({ cwd, env }, deps) {
   const limitsDirectory = await (deps.limitsDirectory ?? limitsDirectoryOf)(cwd, env)
   const folder = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-strengths-')))
   try {
+    const project = await projectOf(folder)
+    if (project) throw new SkillPackageError(`The folder for temporary files lies in the project ${project}. Set TMPDIR to a folder outside every project`)
     const catalog = await listModels({ targetRoot: folder, env }, { agents: policy.text, limits: async () => limitsDirectory ? readLimits(limitsDirectory) : null })
     const { rows, digest } = await collect(catalog)
     if (!rows.length) throw new SkillPackageError('No ranking names a model that the tools list')
@@ -224,7 +238,7 @@ async function renew({ cwd, env }, deps) {
 
 // `gusta agents strengths renew`. status: `renewed`, `same-figures` (no session ran), `running` (another one does) or
 // `failed` with the reason and the time of the next try; the table then stays as it was.
-// deps: now, alive, catalog, collect, inspect, execute and limitsDirectory replace the defaults.
+// deps: now, alive, catalog, collect, inspect, isolate, execute and limitsDirectory replace the defaults.
 export async function renewStrengths({ cwd = process.cwd(), env = process.env } = {}, deps = {}) {
   const { now = Date.now } = deps
   return alone(async () => {
@@ -243,7 +257,8 @@ export async function renewStrengths({ cwd = process.cwd(), env = process.env } 
 // `gusta agents strengths restore`: `restored`, `nothing` (no renewal to take back) or `running`. The digest stays, so
 // the figures of the renewal that was taken back do not renew the table again.
 export const restoreStrengths = (deps = {}) => alone(async () => {
-  const restored = await update(record => record?.previous ? { ...record, ...record.previous, previous: null, changes: null } : null)
+  const at = iso((deps.now ?? Date.now)())
+  const restored = await update(record => record?.previous ? { ...record, ...record.previous, previous: null, changes: { ...record.changes, models: [], restoredAt: at } } : null)
   return { status: restored ? 'restored' : 'nothing' }
 }, deps)
 

@@ -9,6 +9,7 @@ import { NO_E2E } from './e2e-policy.mjs'
 import { renderBrief } from './spec-context.mjs'
 import { deliveryBrief } from './brief-delivery.mjs'
 import { PROVIDERS, STRICT_MCP } from './providers.mjs'
+import { runProbe } from './probe-run.mjs'
 import { agyArguments, agyEnvironment, agyInput, agyEvent, agyConversation, agyUsage, cleanAgyConversation, readOnlyNote } from './agy.mjs'
 import { AGENT_CONFIG } from './constants.mjs'
 import { usageCollector, persistUsage } from './usage-measurement.mjs'
@@ -388,13 +389,44 @@ export function providerEnvironment(provider, env, effort = null, role = null, a
 
 // Text from outside reaches the strengths session, so it gets no tool where its CLI can leave them out. Codex: its
 // sandbox refuses what is left, also where it cannot start. agy: no command has an allow rule.
-const CODEX_WITHOUT_TOOLS = ['--skip-git-repo-check', '--ephemeral', '-c', 'web_search="disabled"',
+const CODEX_NO_TOOLS = ['-c', 'web_search="disabled"',
   ...['shell_tool', 'view_image', 'image_generation', 'browser_use', 'computer_use', 'multi_agent', 'apps', 'plugins'].flatMap((name) => ['-c', `features.${name}=false`])]
+// What that session needs beside the options every session needs (PROVIDERS).
+const BARE_OPTIONS = { claude: [STRICT_MCP], codex: ['--skip-git-repo-check'], agy: [] }
+const BARE_PROBE_MS = 15_000
+
+// The flags that keep the owner's MCP servers out of a strengths session on this CLI and account, for
+// providerArguments. null: the CLI lacks an option of that session, or a server would stay, so it must not run there.
+// It asks the CLI and calls no model. The setting of the tool stays: only its servers are switched off.
+export async function strengthsFlags(provider, { account, env = process.env, cwd } = {}) {
+  const ask = (args) => {
+    const probe = runProbe(provider, [...accountArguments(provider, account), ...args], { cwd, env: providerEnvironment(provider, env, null, null, account), timeoutMs: BARE_PROBE_MS })
+    probe.child.stdin.end()
+    return probe
+  }
+  try {
+    const help = await ask(PROVIDERS[provider].help)
+    if (!BARE_OPTIONS[provider].every((option) => (help.stdout + help.stderr).includes(option))) return null
+    if (provider === 'codex') {
+      // A Codex that does not know one of the switched-off features refuses this command too.
+      const servers = async (flags) => JSON.parse((await ask([...CODEX_NO_TOOLS, ...flags, 'mcp', 'list', '--json'])).stdout).filter(({ enabled }) => enabled !== false)
+      const names = (await servers([])).map(({ name }) => name)
+      const flags = names.length ? ['-c', `mcp_servers={${names.map((name) => `${JSON.stringify(name)}={enabled=false}`).join(',')}}`] : []
+      return names.length && (await servers(flags)).length ? null : flags
+    }
+    // agy has no option that leaves its servers out, and a plugin can bring one: none may be switched on.
+    if (provider === 'agy') for (const kind of ['mcp', 'plugin']) {
+      const [first, ...rows] = (await ask([kind, 'list'])).stdout.trim().split('\n')
+      if (rows.length ? !rows.every((row) => /^\S+\s+\S+\s+disabled\b/.test(row)) : !/^No [\w ]+\.$/.test(first)) return null
+    }
+    return []
+  } catch { return null }
+}
 
 // allowTools extends what a worker runs without a prompt: new worktrees are never-trusted
 // folders, so the project's own permission allowlist does not apply to them.
 // flags: optional provider flags the installed CLI was found to support (PROVIDERS);
-// headlessMcp: see claudeOptionalFlags. effort: the routed reasoning effort (null: the CLI's setting).
+// headlessMcp: see claudeOptionalFlags. A strengths session takes the flags of strengthsFlags. effort: the routed reasoning effort (null: the CLI's setting).
 export function providerArguments(provider, role, files, model, { allowTools = [], resume = null, session = null, permissionMode = 'acceptEdits', flags = [], headlessMcp = 'isolate', effort = null } = {}) {
   const writes = WRITES.includes(role), bare = role === 'strengths'
   // Codex's sandbox cannot start where the host forbids user namespaces, and a reader must still read.
@@ -402,7 +434,7 @@ export function providerArguments(provider, role, files, model, { allowTools = [
   if (!['acceptEdits', 'bypass'].includes(permissionMode) || (!writes && permissionMode === 'bypass')) fail('지원하지 않는 permission mode입니다.')
   if (provider === 'codex') {
     // exec resume takes the same overrides, so a resumed session keeps its model and effort.
-    const tail = [...(bare ? CODEX_WITHOUT_TOOLS : []), '--json', '--output-schema', files.schema, '--output-last-message', files.result, ...(model ? ['--model', model] : []), ...(effort ? ['-c', `model_reasoning_effort=${effort}`] : []), '-']
+    const tail = [...(bare ? ['--skip-git-repo-check', ...CODEX_NO_TOOLS, ...flags] : []), '--json', '--output-schema', files.schema, '--output-last-message', files.result, ...(model ? ['--model', model] : []), ...(effort ? ['-c', `model_reasoning_effort=${effort}`] : []), '-']
     // exec resume takes the bypass flag too, so a resumed bypass session keeps its session.
     if (permissionMode === 'bypass') return ['exec', ...(resume ? ['resume', resume] : []), '--dangerously-bypass-approvals-and-sandbox', ...tail]
     return resume ? ['-a', 'never', '--sandbox', sandbox, 'exec', 'resume', resume, ...tail] : ['-a', 'never', 'exec', '--sandbox', sandbox, ...tail]
@@ -416,7 +448,7 @@ export function providerArguments(provider, role, files, model, { allowTools = [
   // stream-json (which print mode allows only with --verbose) lets the log follow the session live.
   if (provider === 'claude') return ['--print', '--output-format', 'stream-json', '--verbose', '--json-schema', JSON.stringify(RESULT_SCHEMAS[role]),
     '--permission-mode', writes ? permissionMode === 'bypass' ? 'bypassPermissions' : 'acceptEdits' : 'plan', '--permission-prompts', 'none',
-    ...(bare ? ['--tools', '', '--no-session-persistence'] : ['--tools', writes ? 'Bash,Read,Edit,Write,Glob,Grep' : 'Bash,Read,Glob,Grep',
+    ...(bare ? ['--tools', ''] : ['--tools', writes ? 'Bash,Read,Edit,Write,Glob,Grep' : 'Bash,Read,Glob,Grep',
       '--allowedTools', writes ? [...WORKER_TOOLS, ...allowTools].join(',') : 'Read,Glob,Grep,Bash(git diff *),Bash(git show *),Bash(git log *),Bash(git status *),Bash(git ls-files *)']),
     ...(resume ? ['--resume', resume] : session ? ['--session-id', session] : []), ...(model ? ['--model', model] : []), ...(effort ? ['--effort', claudeEffort(effort)] : []),
     ...(bare ? [STRICT_MCP] : claudeOptionalFlags(flags, { headlessMcp }))]
@@ -591,7 +623,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
     const run = await launch(prompt, job.resume ?? null, job.timeoutMs)
     try { returned = await read(run) } catch (error) {
       const resume = provider === 'claude' ? session : sessionId
-      // The strengths session has one try, and nothing of it is kept to resume.
+      // The strengths session has one try.
       if (!error.format || !resume || job.role === 'strengths') throw error
       const goOn = error.work || error.denied
       log(`\n[gusta] result rejected: ${error.message} — ${goOn ? 'sending the same session back to the task once' : 'asking the same session once for corrected JSON'}\n`)

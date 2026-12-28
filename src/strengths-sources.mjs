@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { TIERS } from './agent-catalog.mjs'
 import { SHIPPED_STRENGTHS } from './agent-strengths-table.mjs'
-import { strengthOf } from './agent-strengths.mjs'
+import { modelKey, strengthOf } from './agent-strengths.mjs'
 import { requestOptions } from './cli-update.mjs'
 import { EFFORTS } from './spec-format.mjs'
 
@@ -113,7 +113,6 @@ async function collectBoard(source, board, deadline, fetch, now) {
   throw new Error(reason)
 }
 
-const modelKey = ({ family, version }) => family + '@' + version
 export async function collectRankings(catalog, { fetch = globalThis.fetch, now = Date.now } = {}) {
   const deadline = now() + SOURCE_LIMITS.totalMs
   const entries = []
