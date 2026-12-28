@@ -1691,8 +1691,8 @@
       "branch": "gusta-session-start-cifix-d5838f65",
       "head": "b4e8146b68080a8df7a137ae9908f760776e5500",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T05:15:25.986Z",
+      "status": "paused",
+      "at": "2026-12-28T05:15:27.756Z",
       "agentChecks": [
         {
           "id": "T696-ci-landed",
