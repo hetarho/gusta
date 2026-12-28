@@ -2,11 +2,12 @@
 // change them through `/api/rooms/:id/defaults`. A press is applied by the server at once, without a message.
 import contract from '@contract';
 import type { Answer } from './accounts';
+import { readAsked, type AskedDefault } from './asked.ts';
 import type { Transport } from './transport';
 
+export { readAsked, type AskedDefault };
+
 export type LearnedScope = 'project' | 'global';
-/** The candidate an answer asks about: `days` are those of the counted conversations, YYYY-MM-DD. */
-export type AskedDefault = { id: string; line: string; days: string[] };
 /** `at`: the day of the confirmation, YYYY-MM-DD. */
 export type LearnedDefault = { id: string; line: string; scope: LearnedScope; at: string };
 /** `asked`: the conversation whose card waits for the answer. */
@@ -25,12 +26,6 @@ export const defaultsPath = (project: string) => contract.routes.roomDefaults.pa
 
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 const scopes: readonly string[] = contract.learnedScopes;
-
-export function readAsked(data: unknown): AskedDefault | undefined {
-  const { id, line, days } = (data ?? {}) as Record<string, unknown>;
-  if (typeof id !== 'string' || !id || typeof line !== 'string' || !line) return undefined;
-  return { id, line, days: Array.isArray(days) ? days.filter((day): day is string => typeof day === 'string') : [] };
-}
 
 export function readLearnedList(data: unknown): LearnedList | undefined {
   const { defaults, candidates, conversations, told } = (data ?? {}) as Record<string, unknown>;

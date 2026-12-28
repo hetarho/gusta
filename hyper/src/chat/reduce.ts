@@ -1,4 +1,4 @@
-import { readAsked, type AskedDefault } from '../api/defaults';
+import { readAsked, type AskedDefault } from '../api/asked.ts';
 import type { Attachment, ImageLimit } from '../features/attach/image';
 
 /** `choices` are the options of a coordinator's question, `several` says that it takes more than one of them (ARCH-23). */
