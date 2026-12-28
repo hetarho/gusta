@@ -778,7 +778,7 @@ gusta-first: [1, 2, 5]
   - The first run refuses on macOS and Windows under every spelling. The refusal says that `gusta vps` runs on a Linux machine with systemd, and names `gusta web serve` as the way to try the server there.
   - `gusta hyper` is an alias of the whole table. With no subcommand it means `gusta vps`. ← the units and sessions of an installed host keep calling it →=HYPER-59
   - A machine has a host once the first run has created the server's users →=ARCH-18. A development run that its caller declares →=ARCH-18 counts as a host for this table.
-  - A machine with no host has a server of the caller's own while a server that the caller's account started with `serve` runs. Every subcommand answers there as on a host and keeps its own refusals. ← on macOS and Windows that is the only way to run the server, and the same subcommands reach its devices and projects
+  - A machine with no host has a server of the caller's own while a server that the caller's account started with `serve` runs. Every subcommand answers there as it does without this decision. ← on macOS and Windows that is the only way to run the server, and the same subcommands reach its devices and projects
   - On a machine with neither a host nor a server of the caller's own:
     | subcommands | answer |
     |---|---|

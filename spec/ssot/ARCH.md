@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r66 | Development and verification rules for the GUSTA kit.
+> r65 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -558,7 +558,7 @@ gusta-first: [1, 3, 5]
     | `GUSTA_HYPER_INSTANCE` | `GUSTA_HOST_INSTANCE` |
   - While a return to a version that reads the old name is supported →=HYPER-59, a renamed settings key is kept under both names:
     - A write under either name writes both lines with the same value, also in a file that had neither. Removing the setting removes both lines.
-    - Two lines of one setting are no duplicate. When they differ, the old line is read, and every reading of the settings reports the two lines as a warning. ← this version writes both alike, so only a version that knows the old name alone wrote later, or a hand that edited one line
+    - Two lines of one setting are no duplicate. When they differ, the old line is read. ← this version writes both alike, so only a version that knows the old name alone wrote later
     - A file with one of the two lines is read by that line.
     - The settings handed to a project session →=ARCH-18 leave out the host's keys under both names. ← a rename must not widen what a project session reads
     - `vibe settings`, `gusta config` and the settings sheet show the new name alone.
@@ -598,7 +598,6 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
-- r66 261228 ARCH-42✎ Two lines of one setting that differ read by the old line without a word → read by the old line and reported as a warning.
 - r65 261228 ARCH-41✎ A failed check that could not be compared was not ruled: a unit of the loop was merged with a line in the report and a worker of a work group was blocked → it holds the task in both, without a repair turn.
 - r64 261228 ARCH-33✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ The whole removal at the end of a planning conversation → its settled comparisons closed and closed ones past their keep time removed. A renamed key read new first → both lines from the first write, the old line read when they differ, both kept from a project session. A variable under both names for every session → for what got it before. Exceptions named loosely → closed tables and two checks. History without CHANGELOG → with it.
 - r63 261228 ARCH-42+ ARCH-43+ ARCH-44+ ARCH-33✎ Names with the word hyper → one brand, the prefixes `web-`, `host-`, `publish-`, `web/`, `gusta-lobby`, and keys and variables read under both names. No rule on where logic lives → state, choices and lifecycle in the core, a surface reads and requests. No rule for a renamed domain → numbers kept, HYPER → WEB. The removal at the end of a session, a loop or a comparison → also of a planning conversation.

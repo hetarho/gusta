@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 66 | 66 | - | 0 |
+| ARCH | 65 | 65 | - | 0 |
 | HYPER | 76 | 76 | - | 0 |
 | SITE | 7 | 7 | - | 0 |
 
@@ -53,6 +53,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T651 | The loop keeps a task out of the integration branch for a failure it added | ARCH | T650 | todo |
+| T652 | A failure older than the task gets one repair task from the loop | ARCH | T651 | todo |
 | T653 | A work group returns the work of a worker whose task check failure it added | ARCH | T650 T652 | todo |
 | T655 | `gusta web` and `gusta vps` answer one subcommand table, and `gusta hyper` is its alias | HYPER ARCH | - | todo |
 | T656 | Session instructions and answers to a session spell `gusta web`, and a test pins the word of each reader | HYPER ARCH | T655 T663 | todo |
@@ -95,7 +97,6 @@ gusta-registered: true
 ## next
 - gusta-implement-task T694 (a failed check that could not be compared holds the task in the loop too)
 - gusta-implement-task T651
-- gusta-implement-task T653 T655 T661
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
