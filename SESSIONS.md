@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | extmark | srv2304254 | autopilot | 2026-12-28T21:52Z | 2026-12-28T22:05Z | T724 | gusta-session-start-extmark-84fd0eef | 81dd164c7923 | dbd474e556d2a0f8a2620f36 |
-| shswipe | srv2304254 | autopilot | 2026-12-28T22:02Z | 2026-12-28T22:04Z | T726 | gusta-session-start-shswipe-93890ee4 | ef34427cfaab | 7c3bde126877d59049defaca |
+| shswipe | srv2304254 | autopilot | 2026-12-28T22:02Z | 2026-12-28T22:07Z | - | gusta-session-start-shswipe-93890ee4 | 458b9b909892 | 7c3bde126877d59049defaca |
 | shclose | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:06Z | - | gusta-session-start-shclose-0b841446 | 77b5fe3ba91a | 7e1bba74403acb01d4089ccb |
 | chatplus | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:06Z | - | gusta-session-start-chatplus-842fb4f8 | 97a04e1f8b40 | f2107741a7efb0620210579b |
 
@@ -784,7 +784,13 @@ gusta-kind: sessions
 - 261228 decided WEB-37 T726: 시트를 본문에서 밀어 닫을 때의 세부 기준 → 손가락 끌기만 본문에서 닫기로 보고 마우스는 손잡이만 유지, 입력란·선택 상자·슬라이더에서 시작했거나 글자를 고르는 끌기와 가로가 더 큰 끌기는 제외, 끌기를 시작할 때 이미 맨 위였을 때만 닫기, 거리·속도는 손잡이 값 그대로 (alt: 마우스도 본문에서 밀기 — 글자 선택과 겹침 | 스크롤하다 맨 위에 닿으면 이어서 닫기 — 실수로 닫히기 쉬움)
 - 261228 decided WEB-33: 빈 표시 대화만 남은 작업방의 외부 표시를 어떻게 풀까 → 신뢰 기기가 새 대화를 시작하면 비어 있고 쉬는 표시 대화를 닫고 표시 없는 빈 대화를 준다. 입력하던 글은 따라간다 (alt: 빈 표시 대화의 표시를 지운다 | 마지막 빈 탭도 손으로 닫을 수 있게 한다) ← 대화의 표시는 계속 남는다는 규칙을 지키고 버튼 한 번으로 끝난다
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T726 | shswipe | gusta-session-start-shswipe-93890ee4 | 458b9b909892 | 2026-12-28T22:07Z |
+
 ## log
+- 261228 T726 done
 - 261228 gusta-create-task WEB r81: T724 T725
 - 261228 gusta-create-task WEB r80..r81 → T726
 - 261228 gusta-update-ssot WEB start
@@ -804,4 +810,3 @@ gusta-kind: sessions
 - 261228 T666 integrated
 - 261228 T685 integrated
 - 261228 T665 integrated
-- 261228 T687 integrated
