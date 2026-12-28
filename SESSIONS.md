@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| brandc | srv2304254 | autopilot | 2026-12-28T16:39Z | 2026-12-28T16:39Z | T667 | gusta-session-start-brandc-bed26a9a | 627198418b20 | 79c3cf1e3615489dbe6fd869 |
+| brandc | srv2304254 | autopilot | 2026-12-28T16:39Z | 2026-12-28T16:47Z | - | gusta-session-start-brandc-bed26a9a | c3625f781f0b | 79c3cf1e3615489dbe6fd869 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -783,7 +783,13 @@ gusta-kind: sessions
 - 261228 decided T701 ARCH-15: `--prefer`는 끊긴 실행이 남긴 단위·태스크를 이어받을 때만 유지된다. `--max-dispatches`로 끊긴 묶음에 열린 단위가 없으면 다음 실행은 새 실행으로 보고 태스크 `run:`대로 배정한다. 리뷰는 이것도 유지하라고 했으나 정상 배정이고 아무것도 멈추지 않아 T701에 경계로 적고 넘어갔다. `vibe session publish`로 다시 올린 기록에도 선호가 빠진다. 대안: 태그·묶음마다 선호를 저장해 바꿀 때까지 유지한다.
 - 261228 suggest T714 T718: 작업 묶음이 이전부터 있던 실패의 수리 태스크를 잘못 만든다. 이번 실행에서 둘은 거뒀다: T721은 T714와 T718이 이미 고친 실패를 다시 적었고(두 태스크가 닫힌 뒤라 못 찾음), T722는 따옴표로 묶인 명령 셋을 한 명령으로 돌려 난 실패였다. 닫힌 수리 태스크도 대조하고, 실행되지 않는 명령은 실패로 적지 않기를 권한다.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T667 | brandc | gusta-session-start-brandc-bed26a9a | c3625f781f0b | 2026-12-28T16:47Z |
+
 ## log
+- 261228 T667 done
 - 261228 T686 integrated
 - 261228 T666 integrated
 - 261228 T685 integrated
@@ -803,4 +809,3 @@ gusta-kind: sessions
 - 261228 T674 integrated
 - 261228 fix strengths: a renewal over the live Arena rows ends (index_score)
 - 261228 T712 integrated
-- 261228 strength in progress: T712 (branch gusta-session-start-strength-07913df8)
