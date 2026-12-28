@@ -681,13 +681,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T646 | spu1 | gusta-session-start-spu1-1eab5165 | aa6a34b7b9b7 | 2026-12-28T01:00Z |
-| T654 | spu1 | gusta-session-start-spu1-1eab5165 | 74faf3c42256 | 2026-12-28T01:02Z |
-| T647 | spu1 | gusta-session-start-spu1-1eab5165 | 7edb47466607 | 2026-12-28T01:04Z |
-| T648 | spu1 | gusta-session-start-spu1-1eab5165 | 3a081a166213 | 2026-12-28T01:06Z |
-| T649 | tcgate | gusta-session-start-tcgate-1363fea2 | 897b0dde991f | 2026-12-28T01:09Z |
-| T650 | tcgate | gusta-session-start-tcgate-1363fea2 | 0b6867796644 | 2026-12-28T01:12Z |
-| T681 | tcgate | gusta-session-start-tcgate-1363fea2 | 1afb6617e615 | 2026-12-28T01:14Z |
 | T651 | tcgate | gusta-session-start-tcgate-1363fea2 | 06e1835da056 | 2026-12-28T01:24Z |
 
 ## log
