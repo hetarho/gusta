@@ -757,8 +757,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T705 | work | gusta-session-start-strength-07913df8 | c6ab004084bc | 2026-12-28T06:02Z |
 | T703 | work | gusta-session-start-strength-07913df8 | ede1ddf18c6a | 2026-12-28T06:05Z |
+| T711 | work | gusta-session-start-strength-07913df8 | 17fa73c0d889 | 2026-12-28T06:08Z |
 
 ## log
+- 261228 T711 integrated
 - 261228 T703 integrated
 - 261228 T705 integrated
 - 261228 sketch agent-strengths done: ARCH r71, T697-T710
@@ -778,4 +780,3 @@ gusta-kind: sessions
 - 261228 T694: loop도 비교하지 못한 실패를 보류한다
 - 261228 T694 done
 - 261228 gusta-update-ssot ARCH r65 ARCH-41✎; gusta-create-task T694
-- 261228 gusta-update-ssot ARCH start
