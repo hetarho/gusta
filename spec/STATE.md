@@ -90,7 +90,7 @@ gusta-registered: true
 | T701 | `vibe loop` and `work run` take `--prefer` for their workers | ARCH | T699 | todo |
 | T702 | `vibe ab` takes `--prefer` where its first session fixes the combination | ARCH | T699 | todo |
 | T712 | The CLI guide and the design notes describe the preference, the briefing and the strengths table | ARCH | T700 T701 T702 T704 T708 T711 | todo |
-| T713 | Repair a check that failed before T697 | ARCH | - | todo |
+| T713 | Repair a check that failed before T697 | ARCH | T699 | todo |
 | T714 | Repair a check that failed before T699 | ARCH | - | todo |
 | T718 | Repair a check that failed before T699 | ARCH | - | todo |
 
