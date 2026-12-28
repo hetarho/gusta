@@ -16,6 +16,7 @@ import { publishSessionBranch } from '../src/session-publish.mjs'
 import { readSetting, vibeSettings } from '../src/settings.mjs'
 import { registeredProjects, registerProject } from '../src/project-registry.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
+import { vibeWorkFolder } from '../src/work-folder.mjs'
 import { git as runGit } from '../src/workspace.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
 import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
@@ -180,6 +181,23 @@ test('a conversation keeps its workspace after its tab was closed and after a re
     assert.equal(await send(b), folder)
     assert.deepEqual([await git(folder, 'branch', '--show-current'), await git(folder, 'rev-parse', 'HEAD')], [`gusta-chat-${b.slice(0, 8)}`, work])
   }
+})
+
+test('the command gives the workspace a message made, and one of an earlier version with its work', async t => {
+  const { base, root, write, send, another } = await setup(t)
+  await send()
+  const b = await another(), made = await send(b)
+  assert.equal((await vibeWorkFolder({ targetRoot: root, name: b })).folder, made)
+  // Made by hand as a version before this command did.
+  const old = 'abcdef12-1234-4234-8234-123456789abc', folder = path.join(path.dirname(made), 'chat-abcdef12')
+  await git(root, 'worktree', 'add', '-q', '-b', 'gusta-chat-abcdef12', folder)
+  await write('open.txt', 'mine\n', folder)
+  for (const targetRoot of [root, made]) {
+    const answer = await vibeWorkFolder({ targetRoot, env: { GUSTA_HYPER_CONVERSATION: old } })
+    assert.deepEqual([answer.folder, answer.created], [folder, false])
+  }
+  assert.equal(await readFile(path.join(folder, 'open.txt'), 'utf8'), 'mine\n')
+  assert.ok(folder.startsWith(base))
 })
 
 test('a conversation with a workspace stays there when it counts as the first of its room', async t => {

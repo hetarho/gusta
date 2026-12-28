@@ -4,7 +4,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ENV, readEnv } from './env-names.mjs'
+import { ENV } from './env-names.mjs'
 
 /**
  * @typedef {{id: number, at: string, stream: string, kind: string, data: any, conversation?: string}} ServerEvent
@@ -532,12 +532,7 @@ export const PROJECT_TOKEN_HEADER = 'x-gusta-project'
 // What a project session finds in its environment to reach its own project channel. A session of an older version has the
 // former names alone, so read each with readEnv (src/env-names.mjs).
 export const PROJECT_ENV = { token: ENV.token, control: ENV.control, project: ENV.project, conversation: ENV.conversation }
-// The id of the conversation a session works for, or undefined. A project session can set it: it only places something
-// and gives no right (ARCH-18).
-export function conversationOfEnv(env) {
-  const id = readEnv(env, PROJECT_ENV.conversation)
-  return /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id ?? '') ? id : undefined
-}
+export { conversationOfEnv } from './env-names.mjs'
 // Holds one of CONTRACT.instances.
 export const INSTANCE_ENV = ENV.instance
 

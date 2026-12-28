@@ -5,55 +5,17 @@ import { execFile } from 'node:child_process'
 import { realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { takeFiles } from './web-kit.mjs'
 import { landedState, worktreeClean } from './landed.mjs'
-import { branchPlan, carrySettings, defaultBranch, readSetting, readSettings } from './settings.mjs'
-import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
+import { branchPlan, defaultBranch, readSetting, readSettings } from './settings.mjs'
+import { BRANCH, branchOf, commitOf, lookFolder, onOwnBranch, PLACE, roundKey, shortOf } from './work-folder.mjs'
+import { worktreeHome } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
-import { prepareWorkspace } from './workspace-prepare.mjs'
 
-// Below the limit of a call as the project user (`invoke` in src/host-users.mjs), so that a slow command is reported.
-const PREPARE_MS = 8 * 60 * 1000
+// Made and found by the core (ARCH-43). The server calls them here, as the project user when there is one.
+export { findWorkspace, followLand, openWorkspace, takeKit } from './work-folder.mjs'
 
 // A conversation without a message for this long between two turns gives up a workspace whose work has landed (WEB-41).
 export const WORKSPACE_QUIET_MS = 60 * 60 * 1000
-
-const commitOf = async (root, ref) => (await git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], [1, 128]))?.trim() || null
-
-const PLACE = 'chat-', BRANCH = 'gusta-chat-'
-// How many workspaces of the conversation were removed, in the project's Git configuration. The next one gets a branch
-// name that none of them had: a remote can still hold an earlier one.
-const roundKey = short => `${BRANCH.slice(0, -1)}.${short}.round`
-const branchOf = (short, round) => `${BRANCH}${short}${round ? `-${round + 1}` : ''}`
-
-async function look(root, conversation) {
-  const workspace = await inspectWorkspace({ targetRoot: root })
-  if (!workspace.git) return null
-  const short = conversation.slice(0, 8)
-  const branch = branchOf(short, Number((await git(root, ['config', '--get', roundKey(short)], [1]))?.trim()) || 0)
-  const place = path.join(worktreeHome(workspace), `${PLACE}${short}`)
-  return {
-    workspace, branch, place, tip: await commitOf(root, `refs/heads/${branch}`),
-    registered: workspace.git.worktrees.some(tree => tree.path === place),
-    folder: await realpath(place).catch(error => { if (error.code === 'ENOENT') return null; throw error }),
-  }
-}
-
-// What is there for the conversation: null, or its `folder`, null when only that is gone. It changes nothing.
-export async function findWorkspace(root, conversation) {
-  const found = await look(root, conversation)
-  return found && (found.registered || found.tip) ? { folder: found.registered ? found.folder : null } : null
-}
-
-// Where the work of the project lands, as its own folder says.
-async function landCommit(root, worktrees) {
-  const { land } = branchPlan((await readSettings({ root })).values)
-  for (const branch of [land, await defaultBranch(root, worktrees)].filter(Boolean)) {
-    const commit = await commitOf(root, `refs/heads/${branch}`) ?? await commitOf(root, `refs/remotes/origin/${branch}`)
-    if (commit) return commit
-  }
-  return commitOf(root, 'HEAD')
-}
 
 // Where the project's work lands: the land `branch` and its `commits` here and on the remote. Work that either holds has
 // landed. Without a land setting and a remote default, only a branch checked out outside `home` counts: a branch GUSTA
@@ -94,7 +56,7 @@ export async function sweepWorkspaces({ root, conversations = [], remove = true,
     const short = path.basename(tree.path).slice(PLACE.length)
     // Only what `openWorkspace` made: under the home of GUSTA's worktrees, under its name and on its branch.
     if (path.dirname(tree.path) !== home || !path.basename(tree.path).startsWith(PLACE) || tree.prunable) continue
-    const talks = conversations.filter(({ id }) => id.slice(0, 8) === short)
+    const talks = conversations.filter(({ id }) => shortOf(id) === short)
     // The branch `openWorkspace` made last for the conversation, by name: another one there is the owner's.
     const round = Number((await run(root, ['config', '--get', roundKey(short)]).catch(() => ''))?.trim()) || 0
     const named = tree.branch === branchOf(short, round)
@@ -167,10 +129,10 @@ export async function recordPush({ root, remote, branch, commit, report }, deps 
 // The server calls it as the project user when there is one. `deps.git(cwd, args)` rejects when Git fails.
 export async function removeWorkspace({ root, conversation }, deps = {}) {
   const run = deps.git ?? git
-  const found = await look(root, conversation)
+  const found = await lookFolder(root, conversation)
   if (!found?.registered) return { removed: false }
   if (found.folder && !await onOwnBranch(found)) throw Object.assign(new Error('The workspace is not on the branch of its conversation.'), { code: 'NOT_OWN' })
-  const short = conversation.slice(0, 8)
+  const short = shortOf(conversation)
   await run(root, ['worktree', 'remove', '--force', found.place])
   if (!found.tip) return { removed: true }
   const refs = (await run(root, ['for-each-ref', '--format=%(refname) %(objectname) %(objecttype)', 'refs/remotes', 'refs/gusta/pushed'])).split('\n').filter(Boolean).map(line => line.split(' '))
@@ -193,46 +155,4 @@ export async function removeWorkspace({ root, conversation }, deps = {}) {
     } catch (error) { throw Object.assign(new Error(`The remote ${remote} kept the branch.`), { code: 'REMOTE_KEPT', remote, cause: error }) }
   }
   return { removed: true }
-}
-
-// The workspace of the conversation, made when it is missing: { folder, problem }. `problem`: which of the project's
-// `prepare` commands did not finish in a new one. It throws NO_COMMIT without a commit to start at. The server calls it
-// as the project user when there is one.
-export async function openWorkspace(root, conversation) {
-  const found = await look(root, conversation)
-  if (found?.registered && found.folder) return { folder: found.folder, problem: null }
-  const start = found && (found.tip ?? await landCommit(root, found.workspace.git.worktrees))
-  if (!start) throw Object.assign(new Error('The project has no commit.'), { code: 'NO_COMMIT' })
-  const place = await canonicalDestination(found.place)
-  // Git still lists a folder that is gone. Only then is it forced to take the place again.
-  await git(root, ['worktree', 'add', '--quiet', ...(found.registered ? ['--force'] : []), ...(found.tip ? [place, found.branch] : ['-b', found.branch, place, start])])
-  // The settings belong to the project (WEB-41): what is saved in its folder may not be committed.
-  await carrySettings(place, root)
-  // Only the command and its exit are told: the output can hold a secret.
-  const prepared = await prepareWorkspace(place, undefined, { timeoutMs: PREPARE_MS })
-  return { folder: place, problem: prepared.steps.find(step => !step.ok)?.error ?? null }
-}
-
-// The conversation can have switched the folder to another branch.
-const onOwnBranch = async found => Boolean(found?.registered && found.folder && found.tip) &&
-  (await git(found.folder, ['symbolic-ref', '--quiet', '--short', 'HEAD'], [1]))?.trim() === found.branch
-
-// Moves a workspace whose own work has all landed on to the land branch, so that it gets what was committed there since.
-// Answers whether it moved. Nothing else changes it: Git refuses when the branch has work of its own, or when a changed
-// file is in the way.
-export async function followLand(root, conversation) {
-  const found = await look(root, conversation)
-  if (!await onOwnBranch(found)) return false
-  const commit = await landCommit(root, found.workspace.git.worktrees)
-  if (!commit || commit === found.tip) return false
-  return await git(found.folder, ['merge', '--quiet', '--ff-only', commit], [1, 128]) !== null
-}
-
-// For a workspace that did not move: GUSTA's own files of the land branch, in a commit on its branch (WEB-46). It
-// answers as `takeFiles` in src/web-kit.mjs says.
-export async function takeKit(root, conversation) {
-  const found = await look(root, conversation)
-  if (!await onOwnBranch(found)) return false
-  const commit = await landCommit(root, found.workspace.git.worktrees)
-  return commit ? takeFiles(found.folder, commit) : false
 }

@@ -59,7 +59,7 @@ gusta-registered: true
 | T736 | A conversation runs in the project's folder and its coordinator asks for a work folder | WEB ARCH | T739 | todo |
 | T737 | A work folder is removed at the end of the turn in which its work has landed | WEB ARCH | T736 T739 | todo |
 | T738 | The guide and the room say work folder, made when a conversation changes files | WEB | T736 T737 | todo |
-| T739 | A core command makes and names the work folder of a named piece of work | WEB ARCH | - | todo |
+| T739 | A core command makes and names the work folder of a named piece of work | WEB ARCH | - | doing@261228.chatws |
 | T741 | A session worktree whose branch differs from land in reports and STATE alone is removed | ARCH | - | todo |
 
 ## work

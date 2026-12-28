@@ -243,6 +243,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe showcase list [--json]                   지금 돌고 있는 쇼케이스와 끝나는 시각
   vibe showcase stop <branch> [--json]          멈추고 worktree를 지운다. 바뀐 파일이나 추적하지 않는 파일이 있거나 SETTINGS prune-branches가 false면 worktree와 기록을 남기고
                                                 그 경로를 알린다(kept). 다음 serve가 남은 worktree 중 깨끗한 것을 다시 쓴다
+  vibe workfolder [--name <name>] [--json]      파일을 바꿀 작업 폴더의 경로를 출력한다. 없으면 land 브랜치의 최신 커밋에서 새 브랜치와 worktree를 만들고, 있으면 그 폴더를 쓴다.
+                                                --name이 없으면 이 세션의 대화가 이름이다. 작업 폴더에 없는 것과 다음 할 일은 표준 오류로 알린다.
+                                                커밋이 없는 프로젝트에는 작업 폴더가 없으며, 경로 대신 그 사실을 한 문장으로 출력한다(--json은 folder: null)
   vibe preflight [--probe <command> [--provider claude|codex] [--allow-tool <rule> ...]]
                                                 맡김 전 점검: push 권한·조정 브랜치(coord-push)·lint·절전 방지·CI 접근·헤드리스 워커 실측
                                                 (probe는 agents 정책 첫 도구의 가장 싼 조합). agents 행은 막지 않고 정책 출처를 알림(stale이면 warning true).
@@ -258,7 +261,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 batch/group은 production 이전이면 E2E만 하는 명령을 건너뛰고(checks[].status skipped·skipped[],
                                                 전부 건너뛰면 status skipped — 통과 아님), 다른 검사와 섞인 명령은 통째로 실행하며 warnings[]로
                                                 분리를 알린다. production은 실행하고 warnings[]. --heavy E2E 재현은 production에서만
-공통: --target <path>, --remote <name>. 출력은 JSON(brief는 기본 마크다운, sketch·showcase는 --json 없으면 한 줄). check는 요약·실패 이름·마지막 8줄·전체 로그 경로만 출력.
+공통: --target <path>, --remote <name>. 출력은 JSON(brief는 기본 마크다운, sketch·showcase·workfolder는 --json 없으면 한 줄). check는 요약·실패 이름·마지막 8줄·전체 로그 경로만 출력.
 `
 
 const allowed = {
@@ -271,7 +274,7 @@ const allowed = {
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
   awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms', 'remote'],
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'prefer', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
-  sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'],
+  sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
 const flags = { settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // A preference that cannot be read, or that stands beside a pin of the user, is refused before the command starts.
@@ -358,6 +361,7 @@ const actions = {
     if (!Object.hasOwn(SHOWCASE_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe showcase <${Object.keys(SHOWCASE_STEPS).join('|')}>`)
     return SHOWCASE_STEPS[options.step](options, { check })
   },
+  workfolder: async (options) => (await import('./work-folder.mjs')).vibeWorkFolder(options),
 }
 
 // Top-level gusta commands a session may reach for under vibe by mistake.
@@ -447,6 +451,10 @@ export async function runVibeCLI(args, { check } = {}) {
       process.stdout.write((await import('./vibe-sketch.mjs')).renderSketch(options.step, result))
     } else if (action === 'showcase' && !options.json) {
       const { out, note } = await (await import('./branch-serve.mjs')).renderShowcase(options.step, result)
+      process.stdout.write(out)
+      process.stderr.write(note)
+    } else if (action === 'workfolder' && !options.json) {
+      const { out, note } = (await import('./work-folder.mjs')).renderWorkFolder(result)
       process.stdout.write(out)
       process.stderr.write(note)
     } else if (compact) {

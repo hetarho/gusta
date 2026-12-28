@@ -30,3 +30,10 @@ export function readEnv(env, name) {
 // `values`, an object of variables, with each value under both names.
 export const underBothNames = values =>
   Object.fromEntries(Object.entries(values).flatMap(([name, value]) => envNames(name).map(key => [key, value])))
+
+// The id of the conversation a session works for, or undefined. A project session can set it: it only places something
+// and gives no right (ARCH-18).
+export function conversationOfEnv(env) {
+  const id = readEnv(env, ENV.conversation)
+  return /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id ?? '') ? id : undefined
+}
