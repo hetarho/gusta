@@ -5,18 +5,45 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
-import test from 'node:test'
+import test, { after } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { callLocal, hyperCLI } from '../src/hyper-cli.mjs'
 import { CONTRACT, HYPER_COMMANDS, hyperStateDir, loadModule, ownerDir, projectId, SERVICES, serverFile } from '../src/hyper-contract.mjs'
 import { execute } from './helpers/vibe-fixture.mjs'
 
 const pkg = fileURLToPath(new URL('../', import.meta.url))
+// The messages are compared in English, whatever language this machine's owner chose.
+const settings = process.env.XDG_CONFIG_HOME = await mkdtemp(path.join(os.tmpdir(), 'gusta-hyper-'))
+after(() => rm(settings, { recursive: true, force: true }))
 
 async function folder(t) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-hyper-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   return dir
+}
+
+// The table of HYPER-57: the groups of the help, and the commands that answer on a machine with neither a host nor a
+// server of the caller's own.
+const GROUPS = {
+  Screen: ['serve', 'rooms', 'handover', 'memory', 'screens'],
+  Host: ['setup', 'doctor', 'start', 'stop', 'status', 'upgrade', 'owner', 'tools', 'pair', 'devices', 'projects', 'add', 'remove', 'request', 'rights', 'containers'],
+  Publishing: ['preview', 'live', 'domain', 'external'],
+}
+const COMMANDS = Object.values(GROUPS).flat(), ANYWHERE = ['setup', 'doctor', 'serve', 'screens']
+const REFUSING = COMMANDS.filter(command => !ANYWHERE.includes(command))
+const WORDS = ['web', 'vps', 'hyper']
+const RUNNING = { pid: process.pid, startedAt: new Date().toISOString() }
+// Stands in for the build: every export answers with its module, its command and its arguments.
+const build = async file => new Proxy({}, { get: (_, run) => run === 'then' ? undefined : (command, args) => [file, run, command, args] })
+const reached = (command, ...args) => [HYPER_COMMANDS[command].module, HYPER_COMMANDS[command].run, command, args]
+// A machine on which GUSTA created the accounts `names`. Whatever asks systemd fails the test.
+const accounts = (...names) => async (command, args) => {
+  assert.ok(![command, ...args].includes('systemctl'), 'systemd was asked')
+  const name = path.basename(args.at(-1)), id = { gusta: 990, 'gusta-work': 991 }[name]
+  const known = { getent: `${name}:x:${id}:${id}::/home/${name}:/bin/bash`, cat: String(id), id: name }
+  if (command === 'stat') return { code: 0, stdout: '0 41ed', stderr: '' }
+  if (command === 'sudo' && args.slice(-2).join(' ') === 'id -u') return { code: 0, stdout: '991', stderr: '' }
+  return names.includes(name) && known[command] ? { code: 0, stdout: known[command], stderr: '' } : { code: 2, stdout: '', stderr: '' }
 }
 
 test('a command whose module is not in the build says so and exits 1', async t => {
@@ -26,49 +53,150 @@ test('a command whose module is not in the build says so and exits 1', async t =
   await cp(path.join(pkg, 'src'), path.join(copy, 'src'), { recursive: true, filter: file => !absent.has(path.basename(file)) })
   await cp(path.join(pkg, 'bin'), path.join(copy, 'bin'), { recursive: true })
   await cp(path.join(pkg, 'package.json'), path.join(copy, 'package.json'))
-  const run = (...args) => execute(process.execPath, [path.join(copy, 'bin/gusta.mjs'), ...args], { cwd: copy, env: { ...process.env, GUSTA_NATIVE: '0', XDG_CONFIG_HOME: copy } })
+  const env = { ...process.env, GUSTA_NATIVE: '0', XDG_CONFIG_HOME: copy, XDG_STATE_HOME: copy }
+  const run = (...args) => execute(process.execPath, [path.join(copy, 'bin/gusta.mjs'), ...args], { cwd: copy, env })
+  // This process stands in for a server of the caller's own, so the answer is the same on a machine with a host and without.
+  await mkdir(hyperStateDir(env), { recursive: true })
+  await writeFile(serverFile(env), JSON.stringify(RUNNING))
   // One command that shipped and one that a later module brings.
-  for (const command of ['status', 'memory']) {
-    await assert.rejects(run('hyper', command), { code: 1, stdout: '', stderr: `gusta hyper ${command}: not available in this build\n` })
+  for (const command of ['status', 'memory']) for (const word of WORDS) {
+    await assert.rejects(run(word, command), { code: 1, stdout: '', stderr: `gusta ${word} ${command}: not available in this build\n` })
   }
   await assert.rejects(run('agents', 'accounts', 'list'), { code: 1, stderr: 'gusta agents accounts: not available in this build\n' })
   await assert.rejects(run('accounts'), { code: 1, stderr: 'gusta accounts: not available in this build\n' })
-  await assert.rejects(run('hyper', 'constructor'), { code: 1, stderr: /gusta hyper constructor.*serve, pair/ })
+  // An unknown command is answered with the word that was typed.
+  for (const word of WORDS) await assert.rejects(run(word, 'constructor'), { code: 1, stderr: new RegExp(`gusta ${word} constructor.*serve, rooms`) })
 })
 
-test('gusta --help and gusta hyper list the commands in both languages', async t => {
+test('gusta --help names the two words, and both print one help in the four groups, in both languages', async t => {
   const config = await folder(t)
   const run = (...args) => execute(process.execPath, [path.join(pkg, 'bin/gusta.mjs'), ...args], { env: { ...process.env, XDG_CONFIG_HOME: config } })
   await mkdir(path.join(config, 'gusta'))
-  for (const [language, words] of [['en', /Always-on server/], ['ko', /늘 켜 두고/]]) {
+  for (const [language, always, titles, mark] of [['en', /always-on server/, ['No command', ...Object.keys(GROUPS)], '(needs a server)'], ['ko', /늘 켜 두고/, ['명령 없이', '화면', '호스트', '외부 공개'], '(서버 필요)']]) {
     await writeFile(path.join(config, 'gusta/language'), language + '\n')
-    const line = (await run('--help')).stdout.split('\n').find(text => text.startsWith('  gusta hyper '))
-    assert.match(line, words)
-    const { stdout } = await run('hyper', '--help')
-    // `start | stop | status` share one line.
-    const listed = stdout.split('\n').filter(text => text.startsWith('  gusta hyper ')).flatMap(text => text.slice(14).split(/\s{2,}/)[0].split(' | ').map(part => part.split(' ')[0]))
-    assert.deepEqual(listed.sort(), Object.keys(HYPER_COMMANDS).sort())
+    const top = (await run('--help')).stdout
+    assert.match(top, /^ {2}gusta web /m)
+    assert.match(top.split('\n').find(text => text.startsWith('  gusta vps ')), always)
+    const [help, ...others] = (await Promise.all(WORDS.map(word => run(word, '--help')))).map(({ stdout }) => stdout)
+    for (const other of others) assert.equal(other, help)
+    for (const text of [top, help]) assert.doesNotMatch(text, /hyper/i)
+    const [words, ...groups] = help.trimEnd().split('\n\n').slice(-4).map(block => block.split('\n'))
+    assert.deepEqual([words, ...groups].map(([title]) => title), titles)
+    assert.deepEqual(words.slice(1).map(line => line.trim().split(/\s{2,}/)[0]), ['gusta web', 'gusta vps'])
+    assert.deepEqual(groups.map(([, ...lines]) => lines.map(line => line.trim().split(' ')[0])), Object.values(GROUPS))
+    // The line of a command that refuses on a machine without a server says so.
+    assert.deepEqual(groups.flatMap(([, ...lines]) => lines).filter(line => line.endsWith(mark)).map(line => line.trim().split(' ')[0]), REFUSING)
   }
 })
 
-test('each command reaches the export the table names with its name and arguments', async () => {
-  for (const [command, { module, run }] of Object.entries(HYPER_COMMANDS)) {
-    const load = async file => ({ [run]: (...args) => [file, ...args.slice(0, 2)] })
-    assert.deepEqual(await hyperCLI([command, 'x', '--json'], { load, serviceUser: { platform: 'darwin' } }), [module, command, ['x', '--json']])
+test("under each word a command reaches the export the table names, where a server of the caller's own runs", async t => {
+  const { env, save } = await serverState(t)
+  await save(RUNNING)
+  assert.deepEqual(Object.keys(HYPER_COMMANDS), COMMANDS)
+  for (const platform of ['darwin', 'win32', 'linux']) for (const word of WORDS) for (const command of COMMANDS) {
+    // On Linux `serve` keeps its own refusal.
+    if (platform === 'linux' && command === 'serve') continue
+    assert.deepEqual(await hyperCLI([command, 'x', '--json'], { word, env, load: build, serviceUser: { platform, uid: 1000, call: accounts() } }), reached(command, 'x', '--json'))
   }
 })
 
-test('gusta hyper alone leads the first run, and help stays help', async t => {
-  const load = async file => ({ firstRunCLI: (...args) => [file, ...args.slice(0, 2)] })
-  assert.deepEqual(await hyperCLI([], { load }), ['./hyper-first-run.mjs', 'setup', []])
+test('gusta vps and the alias alone lead the first run, and help stays help', async t => {
+  for (const word of ['vps', 'hyper', undefined]) assert.deepEqual(await hyperCLI([], { word, load: build, serviceUser: { call: () => assert.fail('nothing is asked') } }), reached('setup'))
   const printed = []
   t.mock.method(process.stdout, 'write', text => { printed.push(text); return true })
-  try { for (const help of ['help', '-h', '--help']) assert.equal(await hyperCLI([help], { load }), undefined) }
+  try { for (const help of ['help', '-h', '--help']) for (const word of WORDS) assert.equal(await hyperCLI([help], { word, load: build }), undefined) }
   finally { process.stdout.write.mock.restore() }
-  assert.equal(printed.filter(text => /gusta hyper doctor/.test(text)).length, 3)
+  assert.equal(printed.filter(text => /^ {2}doctor /m.test(text)).length, 9)
 })
 
-test('local commands re-run as the service user from any other account', async () => {
+test('without systemd the first run refuses under every spelling', async t => {
+  const before = process.exitCode
+  t.after(() => { process.exitCode = before })
+  for (const platform of ['darwin', 'win32']) for (const [word, ...args] of [['vps'], ['vps', 'setup'], ['web', 'setup'], ['hyper'], ['hyper', 'setup']]) {
+    let text = ''
+    process.exitCode = 0
+    await hyperCLI(args, { word, platform, language: 'en', output: { write: chunk => { text += chunk } }, serviceUser: { platform } })
+    assert.deepEqual([text, process.exitCode], ['gusta vps runs on a Linux machine with systemd. To try the server here, run gusta web serve.\n', 1])
+  }
+})
+
+test('gusta web alone shows the server there is and starts none', async t => {
+  const before = process.exitCode
+  t.after(() => { process.exitCode = before })
+  const { env, save } = await serverState(t)
+  const { port, requests } = await listener(t, '{"devices":[{},{}]}')
+  let text = ''
+  const web = async (serviceUser, more = {}) => {
+    text = ''
+    process.exitCode = 0
+    return hyperCLI([], { word: 'web', env: { ...env, ...more }, load: async file => { assert.equal(file, './hyper-first-run.mjs'); return build(file) }, stdout: { write: chunk => { text += chunk } }, serviceUser: { uid: 1000, call: accounts(), ...serviceUser } })
+  }
+  // On a host the module of the first run shows the status, whatever this account's own folder holds.
+  const status = ['./hyper-first-run.mjs', 'firstRunCLI', 'web', []]
+  assert.deepEqual(await web({ platform: 'linux', call: accounts('gusta', 'gusta-work') }), status)
+  // Everywhere else a declared development run is answered alike, and systemd is never asked.
+  const machines = ['linux', 'darwin', 'win32'].flatMap(platform => [[platform, {}], [platform, { GUSTA_HYPER_DEV: '1' }]])
+  for (const [platform, more] of machines) {
+    assert.equal(await web({ platform }, more), undefined)
+    assert.match(text, /this computer is not ready/)
+    assert.deepEqual([text.match(/gusta \w+(?: serve)?/g), process.exitCode], [[platform === 'linux' ? 'gusta vps' : 'gusta web serve'], 1])
+  }
+  assert.deepEqual(requests, [])
+  await save({ ...RUNNING, control: { host: '127.0.0.1', port }, localToken: 'secret' })
+  for (const [platform, more] of machines) {
+    assert.equal(await web({ platform }, more), undefined)
+    assert.deepEqual([text, process.exitCode], [`Your server runs at http://127.0.0.1:${port}\nPaired devices: 2\n`, 0])
+  }
+  assert.deepEqual(requests, machines.map(() => ['GET', '/local/devices', `127.0.0.1:${port}`, 'secret']))
+  assert.deepEqual(await web({ platform: 'linux', call: accounts('gusta', 'gusta-work') }), status)
+})
+
+test("a machine with neither a host nor a server of the caller's own refuses every command that needs one", async t => {
+  const { env, save } = await serverState(t)
+  const typed = (command, { word = 'vps', platform = 'linux', uid = 1000, more } = {}) =>
+    hyperCLI([command], { word, env: { ...env, ...more }, load: build, serviceUser: { platform, uid, call: accounts() } })
+  const names = { linux: 'gusta vps', darwin: 'gusta web serve', win32: 'gusta web serve' }
+  // A record that a killed server left, one from before the last boot, and one that is damaged are no server.
+  for (const record of [undefined, { ...RUNNING, pid: 2 ** 31 - 2 }, { ...RUNNING, startedAt: new Date(0).toISOString() }, 'damaged']) {
+    if (record) await save(record)
+    for (const platform of Object.keys(names)) for (const command of REFUSING) {
+      const answers = await Promise.all(WORDS.map(word => typed(command, { word, platform }).then(() => assert.fail(`${command} ran`), error => { assert.equal(error.name, 'SkillPackageError'); return error.message })))
+      assert.deepEqual(answers[0].match(/gusta \w+(?: serve)?/g), [names[platform]], `${platform} ${command}`)
+      assert.equal(new Set(answers).size, 1)
+    }
+  }
+  for (const platform of Object.keys(names)) for (const command of ANYWHERE) {
+    if (platform === 'linux' && command === 'serve') await assert.rejects(typed(command), /administrator rights/)
+    else assert.deepEqual(await typed(command, { platform }), reached(command))
+  }
+  // A declared development run counts as a host. Root never has one.
+  for (const platform of Object.keys(names)) for (const command of COMMANDS) assert.deepEqual(await typed(command, { platform, more: { GUSTA_HYPER_DEV: '1' } }), reached(command))
+  await assert.rejects(typed('pair', { uid: 0, more: { GUSTA_HYPER_DEV: '1' } }), /gusta vps/)
+})
+
+test('a preview asks for a server before it asks which account may run it', async t => {
+  const { env, save } = await serverState(t)
+  const callers = { root: { uid: 0, call: accounts() }, 'the project user': { uid: 991, call: accounts('gusta-work') }, another: { uid: 1000, call: accounts() } }
+  const typed = (step, caller) => hyperCLI(['preview', step], { word: 'web', env, load: build, serviceUser: { platform: 'linux', ...callers[caller] } })
+  for (const caller of Object.keys(callers)) for (const step of ['start', 'list', 'stop']) await assert.rejects(typed(step, caller), /^SkillPackageError: preview needs a server, and this machine has none\. Set one up with gusta vps\.$/, `${caller} ${step}`)
+  await save(RUNNING)
+  for (const caller of Object.keys(callers)) {
+    for (const step of ['list', 'stop']) assert.deepEqual(await typed(step, caller), reached('preview', step))
+    if (caller === 'the project user') assert.deepEqual(await typed('start', caller), reached('preview', 'start'))
+    else await assert.rejects(typed('start', caller), /this server has no user of its own for that yet/, caller)
+  }
+})
+
+test('what a unit of an installed host runs still works under the alias', async t => {
+  const { env } = await serverState(t)
+  const serviceUser = { platform: 'linux', uid: 990, call: accounts('gusta', 'gusta-work'), load: async () => ({ projectLauncher() {} }) }
+  // The watcher runs while the server is stopped.
+  for (const [command, ...args] of [['serve'], ['serve', '--instance', 'dev'], ['owner', '_watch']]) {
+    assert.deepEqual(await hyperCLI([command, ...args], { word: 'hyper', env, load: build, serviceUser }), reached(command, ...args))
+  }
+})
+
+test('local commands re-run as the service user from any other account', async t => {
   const before = process.exitCode
   const answers = { 'getent passwd gusta-work': 'gusta-work:x:991:991::/home/gusta-work:/bin/bash\n', 'cat /etc/gusta-hyper/gusta-work': '991\n', 'id -Gn gusta-work': 'gusta-work\n', 'getent passwd gusta': 'gusta:x:990:990::/home/gusta:/bin/bash\n', 'cat /etc/gusta-hyper/gusta': '990\n', 'cat /opt/gusta-hyper/version': 'one\n' }
   const call = async (command, args) => { if (command === 'find' || command === 'stat') return { code: 0, stdout: command === 'stat' ? '0 41ed\n' : '', stderr: '' }; const stdout = answers[[command, ...args].join(' ')]; return { code: stdout ? 0 : 1, stdout: stdout ?? '', stderr: '' } }
@@ -93,8 +221,10 @@ test('local commands re-run as the service user from any other account', async (
       }
       assert.deepEqual(await typed(command, { uid: 990 }), { result: 'direct', handed: [] })
     }
-    const noUser = { uid: 1000, call: async () => ({ code: 2, stdout: '', stderr: '' }) }
-    assert.deepEqual(await typed('pair', noUser), { result: 'direct', handed: [] })
+    // Without that user the command reaches a server of the caller's own.
+    const noUser = { uid: 1000, call: async () => ({ code: 2, stdout: '', stderr: '' }) }, own = await serverState(t)
+    await own.save(RUNNING)
+    assert.deepEqual(await typed('pair', noUser, { env: own.env }), { result: 'direct', handed: [] })
     const direct = { result: 'direct', handed: [] }
     const noCopy = { uid: 1000, call: async (...line) => line[1].at(-1) === '/opt/gusta-hyper' ? { code: 1, stdout: '', stderr: '' } : call(...line) }
     assert.deepEqual(await typed('doctor', noCopy), direct)
@@ -107,12 +237,12 @@ test('local commands re-run as the service user from any other account', async (
     assert.deepEqual(await typed('preview', { uid: 991 }, token), direct)
     for (const step of ['list', 'stop']) for (const uid of [0, 1000]) assert.deepEqual((await typed('preview', { uid }, { ...token, rest: [step] })).handed[0][1].slice(-3), ['hyper', 'preview', step])
     // Without the two users a preview would run with the caller's rights, so only a declared development run starts one.
-    const dev = { rest: ['start'], env: { GUSTA_HYPER_DEV: '1' } }
-    await assert.rejects(typed('preview', noUser, { rest: ['start'] }), /gusta hyper/)
+    const dev = { rest: ['start'], env: { ...own.env, GUSTA_HYPER_DEV: '1' } }
+    await assert.rejects(typed('preview', noUser, { ...dev, env: own.env }), /gusta hyper/)
     assert.deepEqual(await typed('preview', noUser, dev), direct)
     await assert.rejects(typed('preview', { ...noUser, uid: 0 }, dev), /gusta hyper/)
     await assert.rejects(typed('preview', { uid: 1000 }, dev), /project's room|프로젝트 방/)
-    assert.deepEqual(await typed('preview', noUser, { rest: ['list'] }), direct)
+    assert.deepEqual(await typed('preview', noUser, { rest: ['list'], env: own.env }), direct)
   } finally { process.exitCode = before }
 })
 
@@ -243,11 +373,11 @@ test('the token goes only to a recorded IP literal and port', async t => {
   for (const { agent } of sent) assert.notEqual(agent, http.globalAgent)
 })
 
-async function listener(t) {
+async function listener(t, answer = '{"ok":true}') {
   const requests = []
   const server = http.createServer((request, response) => {
     requests.push([request.method, request.url, request.headers.host, request.headers['x-gusta-local']])
-    request.resume().on('end', () => response.end('{"ok":true}'))
+    request.resume().on('end', () => response.end(answer))
   })
   await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
   t.after(() => new Promise(resolve => server.close(resolve)))

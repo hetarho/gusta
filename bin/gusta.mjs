@@ -19,7 +19,8 @@ A kit for product engineers who curate: AI makes the options, you choose.
   gusta taste [show|init]           제품 가치·취향·최근 선택
   gusta new                         현재 폴더 아래에 새 프로젝트 만들기
   gusta projects [list|register|remove|update] [--json]  기기별 프로젝트 관리
-  gusta hyper <command>             늘 켜 두고 휴대폰으로 쓰는 서버 (gusta hyper --help)
+  gusta web                         이 기기의 서버와 화면 주소 보기 (gusta web --help)
+  gusta vps                         늘 켜 두고 휴대폰으로 쓰는 서버 만들기 (gusta vps --help)
   gusta outline [--json]            문서 목록과 SSOT 계층
   gusta language [en|ko]            화면 언어 선택
   gusta choices [list|serve|stop]   스케치·쇼케이스·Yammy 후보 비교와 선택
@@ -83,7 +84,8 @@ Plan with /gusta, compare improvements with /gusta-yammy. In Codex use $gusta an
   gusta taste [show|init]                 Product purpose, preferences and recent choices
   gusta new                               Start a project in a new child folder
   gusta projects [list|register|remove|update] [--json]  Manage projects on this machine
-  gusta hyper <command>                   Always-on server for your phone (gusta hyper --help)
+  gusta web                               Show this machine's server and its address (gusta web --help)
+  gusta vps                               Set up an always-on server for your phone (gusta vps --help)
   gusta outline [--json]                  List documents and the SSOT hierarchy
   gusta language [en|ko]                  Choose English or 한국어
   gusta choices [list|serve|stop]          Compare sketches, prototypes and Yammy improvements
@@ -242,7 +244,8 @@ async function main() {
   const command = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs.shift() : undefined
   await applyIdentity(command, rawArgs)
   if (['new', 'setup', 'projects', 'outline'].includes(command)) return (await import('../src/project-cli.mjs')).projectCLI(command, rawArgs)
-  if (command === 'hyper') return (await import('../src/hyper-cli.mjs')).hyperCLI(rawArgs)
+  // The last word is an alias: the units and sessions of an installed host call it (HYPER-57, HYPER-59).
+  if (['web', 'vps', 'hyper'].includes(command)) return (await import('../src/hyper-cli.mjs')).hyperCLI(rawArgs, { word: command })
   if (command === 'language') return (await import('../src/choice-cli.mjs')).languageCLI(rawArgs)
   if (command === 'taste') return (await import('../src/taste-cli.mjs')).tasteCLI(rawArgs)
   if (command === 'choices') return (await import('../src/choice-cli.mjs')).choiceCLI(rawArgs)
