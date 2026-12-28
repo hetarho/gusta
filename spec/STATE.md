@@ -63,7 +63,6 @@ gusta-registered: true
 | T686 | A test lists the core modules that import a module of the screen, the host or the publishing, and none joins | ARCH | T665 T666 | todo |
 | T687 | The host's preview command serves a branch through the core module, and `list` and `stop` keep their own path | ARCH HYPER | T656 T676 T695 | todo |
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T695 | The removal stops a served branch past its limit and removes only what its own mark and record name | ARCH | T658 T676 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -75,7 +74,7 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| onebrand | 4 | 19 | 13 | 6 | 0 | 0 | 0 | 2026-12-28T14:36:07.171Z | [history](work/onebrand.json) |
+| onebrand | 4 | 19 | 14 | 5 | 0 | 0 | 0 | 2026-12-28T15:03:19.192Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next

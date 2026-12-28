@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T14:36:07.171Z",
-  "sourceCommit": "dafc83b044346a10709ba5cf768605f49cf086f1",
+  "snapshotAt": "2026-12-28T15:03:19.192Z",
+  "sourceCommit": "c9b3a58fb6a7b88d773cc0646e475a9f8672c5a8",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,12 +113,12 @@
   },
   "summary": {
     "total": 19,
-    "completed": 13,
-    "remaining": 6,
+    "completed": 14,
+    "remaining": 5,
     "running": 0,
     "review": 0,
     "blocked": 0,
-    "unassigned": 6
+    "unassigned": 5
   },
   "tasks": [
     {
@@ -176,15 +176,6 @@
         "T656",
         "T676",
         "T695"
-      ],
-      "status": "todo"
-    },
-    {
-      "id": "T695",
-      "title": "The removal stops a served branch past its limit and removes only what its own mark and record name",
-      "dep": [
-        "T658",
-        "T676"
       ],
       "status": "todo"
     }
@@ -1158,6 +1149,7 @@
       "submittedAt": "2026-12-28T13:55:29.090Z",
       "integratedCommit": "445231166f4a36a2459c440e788b9f4afb6e074a",
       "integratedAt": "2026-12-28T13:56:27.911Z",
+      "cleanedAt": "2026-12-28T14:53:32.413Z",
       "risk": null,
       "dispatch": {
         "id": "69e2ebf7-d033-4a3b-8891-5e755cec34ea",
@@ -1319,6 +1311,9 @@
       "submittedBase": "dafc83b044346a10709ba5cf768605f49cf086f1",
       "submissionId": "0603dadb-b0ea-4e7f-b30f-167eccf9146b",
       "submittedAt": "2026-12-28T14:34:25.947Z",
+      "integratedCommit": "c9b3a58fb6a7b88d773cc0646e475a9f8672c5a8",
+      "integratedAt": "2026-12-28T14:36:08.119Z",
+      "cleanedAt": "2026-12-28T14:53:32.782Z",
       "risk": null,
       "dispatch": {
         "id": "3fb48f40-cca7-4bf8-b5d3-dec0452cd6db",
@@ -1372,6 +1367,13 @@
           "startedAt": "2026-12-28T14:34:25.539Z",
           "finishedAt": "2026-12-28T14:34:25.776Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T14:36:07.568Z",
+          "finishedAt": "2026-12-28T14:36:07.816Z"
+        }
       ]
     },
     {
@@ -1396,6 +1398,7 @@
       "submittedAt": "2026-12-28T14:09:13.608Z",
       "integratedCommit": "dafc83b044346a10709ba5cf768605f49cf086f1",
       "integratedAt": "2026-12-28T14:09:50.094Z",
+      "cleanedAt": "2026-12-28T14:53:33.143Z",
       "risk": null,
       "dispatch": {
         "id": "efcd37cf-524a-41c6-b5c8-a4e43ab90c71",
@@ -1449,6 +1452,91 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T14:09:49.522Z",
           "finishedAt": "2026-12-28T14:09:49.774Z"
+        }
+      ]
+    },
+    {
+      "id": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "group": "onebrand",
+      "taskId": "T695",
+      "tasks": [
+        "T695"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-28T14:36:09.978Z",
+      "startCommit": "c9b3a58fb6a7b88d773cc0646e475a9f8672c5a8",
+      "verifiedCommit": "f3f69b40d3d1c5f0d91dbf293719dba6f1636584",
+      "submittedBase": "c9b3a58fb6a7b88d773cc0646e475a9f8672c5a8",
+      "submissionId": "4f1e37b0-c421-40d2-9b24-c4c775d14531",
+      "submittedAt": "2026-12-28T15:02:22.826Z",
+      "risk": null,
+      "dispatch": {
+        "id": "36c49bbf-2d1d-4665-b382-bd8d448c045e",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-28T15:02:23.755Z",
+        "finishedAt": "2026-12-28T15:03:18.451Z",
+        "error": null,
+        "summary": "T695 at f3f69b40 meets all six acceptance items and ARCH-43, ARCH-33 and ARCH-34. `pruneServed` finds a run by its record and mark, re-reads it under the branch lock, and reuses the stop and clear code of `vibe showcase stop`. It runs before the `prune-branches: false` return, so a run past its limit stops under either value of the setting. It leaves KINDS as it is and has no call that deletes, moves or pushes a branch. `--comparisons` returns before it. The recorded task check passed: lint and 382 tests in 20 files, 0 failed, 0 skipped. The tree it ran on differs from the submitted commit only in the T695 task file. I read the code, the tests and that log, and did not rerun any test. The full suite is left to the final gate. The three P3 notes do not block."
+      },
+      "review": {
+        "id": "8cfb2702-f88a-4e6b-b606-af840103de8a",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T695 at f3f69b40 meets all six acceptance items and ARCH-43, ARCH-33 and ARCH-34. `pruneServed` finds a run by its record and mark, re-reads it under the branch lock, and reuses the stop and clear code of `vibe showcase stop`. It runs before the `prune-branches: false` return, so a run past its limit stops under either value of the setting. It leaves KINDS as it is and has no call that deletes, moves or pushes a branch. `--comparisons` returns before it. The recorded task check passed: lint and 382 tests in 20 files, 0 failed, 0 skipped. The tree it ran on differs from the submitted commit only in the T695 task file. I read the code, the tests and that log, and did not rerun any test. The full suite is left to the final gate. The three P3 notes do not block.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/branch-serve.mjs:185 (T695)",
+            "message": "removeTree checks only for changed or untracked files. If someone commits on the detached HEAD of a served worktree, the tree is clean, so the removal takes it and no branch holds that commit. The task result states this limit, and `vibe showcase stop` already behaves the same way, so it is a note at alpha. Optional follow-up: keep the worktree when its HEAD differs from the recorded `commit` and no ref contains it."
+          },
+          {
+            "priority": "P3",
+            "where": "src/hyper-sweep.mjs:47 (T695)",
+            "message": "LABELS has no entry for the new kind, so the hourly line in a room reads `showcase 1`. A run that was stopped while its worktree stayed gives no line there, because sweepLine reads only `removed`. The file is outside this task's touches. Optional follow-up: add a label and carry `stopped` into the line."
+          },
+          {
+            "priority": "P3",
+            "where": "docs/workflow.md, docs/design-notes.md, src/vibe-cli.mjs (T695)",
+            "message": "By the worker's own report, the `vibe prune` help text and the `prune-branches` paragraphs do not yet say that a served branch past its limit is stopped even with `prune-branches: false`. docs/cli.md, which the acceptance names, does say it. Optional follow-up: align these texts in a task that touches them."
+          }
+        ],
+        "commit": "f3f69b40d3d1c5f0d91dbf293719dba6f1636584",
+        "baseCommit": "c9b3a58fb6a7b88d773cc0646e475a9f8672c5a8",
+        "submissionId": "4f1e37b0-c421-40d2-9b24-c4c775d14531",
+        "createdAt": "2026-12-28T15:02:23.222Z",
+        "finishedAt": "2026-12-28T15:03:18.434Z"
+      },
+      "steps": [
+        {
+          "taskId": "T695",
+          "commit": "f3f69b40d3d1c5f0d91dbf293719dba6f1636584",
+          "at": "2026-12-28T15:02:22.814Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T15:02:22.410Z",
+              "finishedAt": "2026-12-28T15:02:22.660Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T15:02:22.410Z",
+          "finishedAt": "2026-12-28T15:02:22.660Z"
         }
       ]
     }
@@ -9724,6 +9812,454 @@
       "group": "onebrand",
       "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
       "taskId": "T676",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 349,
+      "at": "2026-12-28T14:36:07.952Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T14:36:07.568Z",
+            "finishedAt": "2026-12-28T14:36:07.816Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 350,
+      "at": "2026-12-28T14:36:08.119Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "c9b3a58fb6a7b88d773cc0646e475a9f8672c5a8",
+        "integratedAt": "2026-12-28T14:36:08.119Z"
+      }
+    },
+    {
+      "sequence": 351,
+      "at": "2026-12-28T14:36:09.978Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+        "group": "onebrand",
+        "taskId": "T695",
+        "tasks": [
+          "T695"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T14:36:09.978Z",
+        "startCommit": "c9b3a58fb6a7b88d773cc0646e475a9f8672c5a8"
+      }
+    },
+    {
+      "sequence": 352,
+      "at": "2026-12-28T14:36:10.529Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 353,
+      "at": "2026-12-28T14:36:10.799Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "162da6ed-d1c9-4390-a760-816ee9f87818",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T14:36:10.799Z"
+        }
+      }
+    },
+    {
+      "sequence": 354,
+      "at": "2026-12-28T14:36:10.821Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "162da6ed-d1c9-4390-a760-816ee9f87818",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T14:36:10.799Z"
+        }
+      }
+    },
+    {
+      "sequence": 355,
+      "at": "2026-12-28T14:53:32.050Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 356,
+      "at": "2026-12-28T14:53:32.413Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T14:53:32.413Z"
+      }
+    },
+    {
+      "sequence": 357,
+      "at": "2026-12-28T14:53:32.443Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 358,
+      "at": "2026-12-28T14:53:32.782Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T14:53:32.782Z"
+      }
+    },
+    {
+      "sequence": 359,
+      "at": "2026-12-28T14:53:32.810Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 360,
+      "at": "2026-12-28T14:53:33.143Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T14:53:33.143Z"
+      }
+    },
+    {
+      "sequence": 361,
+      "at": "2026-12-28T15:02:22.022Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 362,
+      "at": "2026-12-28T15:02:22.231Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 363,
+      "at": "2026-12-28T15:02:22.270Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 364,
+      "at": "2026-12-28T15:02:22.826Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "f3f69b40d3d1c5f0d91dbf293719dba6f1636584",
+        "submittedBase": "c9b3a58fb6a7b88d773cc0646e475a9f8672c5a8",
+        "submissionId": "4f1e37b0-c421-40d2-9b24-c4c775d14531",
+        "submittedAt": "2026-12-28T15:02:22.826Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T695",
+            "commit": "f3f69b40d3d1c5f0d91dbf293719dba6f1636584",
+            "at": "2026-12-28T15:02:22.814Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T15:02:22.410Z",
+                "finishedAt": "2026-12-28T15:02:22.660Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T15:02:22.410Z",
+            "finishedAt": "2026-12-28T15:02:22.660Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 365,
+      "at": "2026-12-28T15:02:22.840Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "162da6ed-d1c9-4390-a760-816ee9f87818",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T14:36:10.799Z",
+          "finishedAt": "2026-12-28T15:02:22.840Z",
+          "error": null,
+          "summary": "T695 구현을 마쳤습니다. 이제 `vibe prune`이 12시간 한도를 넘긴 쇼케이스를 멈추고, 끝난 쇼케이스의 worktree와 기록을 지웁니다. 커밋은 하지 않았습니다.\n\n**동작**\n- 쇼케이스는 기록과 worktree의 표식으로만 찾습니다. 표식이 없거나 기록이 가리키지 않는 worktree는 건드리지 않습니다.\n- 한도를 넘긴 실행은 감시 프로세스가 없어도, `prune-branches: false`여도 멈춥니다. 한도 안에서 도는 실행은 그대로 둡니다.\n- 바뀐 파일이나 추적하지 않는 파일이 있는 worktree는 기록과 함께 남고, 보존 수에 들어갑니다. `prune-branches: false`면 worktree를 하나도 지우지 않습니다.\n- 다른 계정의 프로세스나 다른 계정이 쓴 기록은 이유와 함께 남깁니다. 새 권한은 더하지 않았습니다.\n- 사용자의 브랜치는 이 기기에서도 원격에서도 지우거나 옮기지 않습니다.\n- 요약 한 줄에는 해당하는 것이 있을 때만 `쇼케이스 N`과 `멈춘 쇼케이스 N`이 붙습니다.\n- `docs/cli.md`에 `vibe showcase serve`·`list`·`stop`과 쓸 수 있는 계정, 끝나는 시점을 적었습니다.\n\n**확인한 것**\n- `vibe check --tier task`(lint와 테스트 파일 20개)를 한 번 돌려 382개가 모두 통과했습니다. 그 뒤에는 태스크 문서만 고쳤고 lint를 다시 통과했습니다.\n- 새 코드의 규칙 30가지를 하나씩 깨 보니 새 테스트가 모두 잡아냈습니다.\n- 쇼케이스가 없는 프로젝트에서는 부모 커밋의 정리와 결과·ref가 같았습니다.\n- 임시 프로젝트에서 실제 CLI로 띄우고, 한도를 넘겨 정리되는 것까지 확인했습니다. 브랜치는 양쪽 모두 그대로였습니다.\n\n**남은 것**\n- 전체 테스트·빌드·패키징은 마감 검사에 맡겼습니다. 실제 두 번째 계정과 macOS·Windows에서는 돌려 보지 않았습니다.\n- 범위 밖이라 고치지 않은 곳이 있습니다. 상시 서버가 방에 남기는 한 줄은 새 종류를 `showcase 1`로 표시합니다. `vibe prune` 도움말과 `docs/workflow.md`·`docs/design-notes.md`에는 아직 쇼케이스 설명이 없습니다."
+        }
+      }
+    },
+    {
+      "sequence": 366,
+      "at": "2026-12-28T15:02:23.222Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "8cfb2702-f88a-4e6b-b606-af840103de8a",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "f3f69b40d3d1c5f0d91dbf293719dba6f1636584",
+          "baseCommit": "c9b3a58fb6a7b88d773cc0646e475a9f8672c5a8",
+          "submissionId": "4f1e37b0-c421-40d2-9b24-c4c775d14531",
+          "createdAt": "2026-12-28T15:02:23.222Z"
+        }
+      }
+    },
+    {
+      "sequence": 367,
+      "at": "2026-12-28T15:02:23.755Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "36c49bbf-2d1d-4665-b382-bd8d448c045e",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T15:02:23.755Z"
+        }
+      }
+    },
+    {
+      "sequence": 368,
+      "at": "2026-12-28T15:02:23.775Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "36c49bbf-2d1d-4665-b382-bd8d448c045e",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T15:02:23.755Z"
+        }
+      }
+    },
+    {
+      "sequence": 369,
+      "at": "2026-12-28T15:03:18.434Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "8cfb2702-f88a-4e6b-b606-af840103de8a",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T695 at f3f69b40 meets all six acceptance items and ARCH-43, ARCH-33 and ARCH-34. `pruneServed` finds a run by its record and mark, re-reads it under the branch lock, and reuses the stop and clear code of `vibe showcase stop`. It runs before the `prune-branches: false` return, so a run past its limit stops under either value of the setting. It leaves KINDS as it is and has no call that deletes, moves or pushes a branch. `--comparisons` returns before it. The recorded task check passed: lint and 382 tests in 20 files, 0 failed, 0 skipped. The tree it ran on differs from the submitted commit only in the T695 task file. I read the code, the tests and that log, and did not rerun any test. The full suite is left to the final gate. The three P3 notes do not block.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/branch-serve.mjs:185 (T695)",
+              "message": "removeTree checks only for changed or untracked files. If someone commits on the detached HEAD of a served worktree, the tree is clean, so the removal takes it and no branch holds that commit. The task result states this limit, and `vibe showcase stop` already behaves the same way, so it is a note at alpha. Optional follow-up: keep the worktree when its HEAD differs from the recorded `commit` and no ref contains it."
+            },
+            {
+              "priority": "P3",
+              "where": "src/hyper-sweep.mjs:47 (T695)",
+              "message": "LABELS has no entry for the new kind, so the hourly line in a room reads `showcase 1`. A run that was stopped while its worktree stayed gives no line there, because sweepLine reads only `removed`. The file is outside this task's touches. Optional follow-up: add a label and carry `stopped` into the line."
+            },
+            {
+              "priority": "P3",
+              "where": "docs/workflow.md, docs/design-notes.md, src/vibe-cli.mjs (T695)",
+              "message": "By the worker's own report, the `vibe prune` help text and the `prune-branches` paragraphs do not yet say that a served branch past its limit is stopped even with `prune-branches: false`. docs/cli.md, which the acceptance names, does say it. Optional follow-up: align these texts in a task that touches them."
+            }
+          ],
+          "commit": "f3f69b40d3d1c5f0d91dbf293719dba6f1636584",
+          "baseCommit": "c9b3a58fb6a7b88d773cc0646e475a9f8672c5a8",
+          "submissionId": "4f1e37b0-c421-40d2-9b24-c4c775d14531",
+          "createdAt": "2026-12-28T15:02:23.222Z",
+          "finishedAt": "2026-12-28T15:03:18.434Z"
+        }
+      }
+    },
+    {
+      "sequence": 370,
+      "at": "2026-12-28T15:03:18.451Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "36c49bbf-2d1d-4665-b382-bd8d448c045e",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T15:02:23.755Z",
+          "finishedAt": "2026-12-28T15:03:18.451Z",
+          "error": null,
+          "summary": "T695 at f3f69b40 meets all six acceptance items and ARCH-43, ARCH-33 and ARCH-34. `pruneServed` finds a run by its record and mark, re-reads it under the branch lock, and reuses the stop and clear code of `vibe showcase stop`. It runs before the `prune-branches: false` return, so a run past its limit stops under either value of the setting. It leaves KINDS as it is and has no call that deletes, moves or pushes a branch. `--comparisons` returns before it. The recorded task check passed: lint and 382 tests in 20 files, 0 failed, 0 skipped. The tree it ran on differs from the submitted commit only in the T695 task file. I read the code, the tests and that log, and did not rerun any test. The full suite is left to the final gate. The three P3 notes do not block."
+        }
+      }
+    },
+    {
+      "sequence": 371,
+      "at": "2026-12-28T15:03:18.541Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

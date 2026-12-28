@@ -2,7 +2,7 @@
 // user's: its tip is shown from a detached worktree made for it, and nothing here creates, moves or deletes a branch.
 import { execFile, spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { access, mkdir, open, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { access, lstat, mkdir, open, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import net from 'node:net'
 import { uptime } from 'node:os'
 import path from 'node:path'
@@ -37,14 +37,14 @@ function permitted(check) {
 async function context({ targetRoot }) {
   const t = await language(), workspace = await inspectWorkspace({ targetRoot })
   if (!workspace.git?.head) fail(t('Run this in a project folder with a commit.', '커밋이 있는 프로젝트 폴더에서 실행하세요.'))
-  return {
-    t,
-    root: workspace.git.worktrees.find(tree => !tree.bare)?.path ?? workspace.git.root,
-    records: path.join(runtimeRoot(workspace), 'showcases'),
-    // Vite and others refuse files under .git, so the worktrees are not beside the records.
-    home: worktreeHome(workspace),
-  }
+  return { t, ...placesOf(workspace) }
 }
+const placesOf = workspace => ({
+  root: workspace.git.worktrees.find(tree => !tree.bare)?.path ?? workspace.git.root,
+  records: path.join(runtimeRoot(workspace), 'showcases'),
+  // Vite and others refuse files under .git, so the worktrees are not beside the records.
+  home: worktreeHome(workspace),
+})
 
 // ---- The process ----
 
@@ -129,13 +129,17 @@ const locked = (ctx, branch, run) => controlTransaction(path.join(ctx.records, `
 const logOf = ({ file }) => file.replace(/json$/, 'log')
 const save = ({ file, ...run }) => atomicJSON(file, run)
 
-// The recorded runs of one branch, or of all, each with its `file`. A worktree has one record, under its own name.
-async function runsOf(ctx, branch) {
+// A worktree has one record, under its own name.
+async function filesOf(ctx) {
   const names = await readdir(ctx.records).catch(error => { if (error.code === 'ENOENT') return []; throw error })
-  const runs = await Promise.all(names.filter(name => name.endsWith('.json')).map(name => name.slice(0, -'.json'.length)).sort().map(async name => {
-    const file = path.join(ctx.records, `${name}.json`)
-    return { ...await readJSON(file).catch(() => null), file }
-  }))
+  return names.filter(name => name.endsWith('.json')).map(name => name.slice(0, -'.json'.length)).sort().map(name => path.join(ctx.records, `${name}.json`))
+}
+// The run a record holds, with its `file`. One that is gone or cannot be read names no branch.
+const runIn = async file => ({ ...await readJSON(file).catch(() => null), file })
+
+// The recorded runs of one branch, or of all.
+async function runsOf(ctx, branch) {
+  const runs = await Promise.all((await filesOf(ctx)).map(runIn))
   return runs.filter(run => run.branch && (branch === undefined || run.branch === branch))
 }
 
@@ -176,36 +180,41 @@ async function checkOut(ctx, branch, tip, last) {
   return { tree, kept }
 }
 
-// Removes the worktree of a run that is over, unless it has to stay. Returns why it does.
+// Removes the worktree of a run that is over, unless it has to stay. Returns {why} for one that does, else its size in
+// {bytes}. `here`, `prunes` and `measure` of the context are the removal's (pruneServed).
 async function removeTree(ctx, tree) {
-  if (!await there(tree)) return
-  if (!await marked(tree)) return ctx.t('it is not the worktree of a served branch', '띄운 브랜치의 worktree가 아닙니다')
-  if (!await readSetting({ root: ctx.root }, 'prune-branches')) return 'SETTINGS prune-branches: false'
-  if (!await worktreeClean({ cwd: tree, git })) return withFiles(ctx.t)
+  if (!await there(tree)) return { bytes: 0 }
+  if (!await marked(tree)) return { why: ctx.t('it is not the worktree of a served branch', '띄운 브랜치의 worktree가 아닙니다') }
+  if (path.resolve(tree) === ctx.here) return { why: ctx.t('this command runs in it', '지금 이 worktree에서 실행 중입니다') }
+  if (!(ctx.prunes ?? await readSetting({ root: ctx.root }, 'prune-branches'))) return { why: 'SETTINGS prune-branches: false' }
+  if (!await worktreeClean({ cwd: tree, git })) return { why: withFiles(ctx.t) }
+  const bytes = await ctx.measure?.(tree).catch(() => 0) ?? 0
   // Not forced: Git refuses when a file was written there meanwhile.
   await git(ctx.root, ['worktree', 'remove', tree])
+  return { bytes }
 }
 
 // What a run leaves once its process is over goes: the worktree, then the record with its log. A worktree that stays keeps its
-// record, which names no process any more. Returns {path, why} for it. The caller holds the branch's lock.
+// record, which names no process any more, and is `kept`: {path, why}. The caller holds the branch's lock.
 async function clear(ctx, run) {
-  const why = await removeTree(ctx, run.path).catch(reasonOf)
+  const { why, bytes } = await removeTree(ctx, run.path).catch(error => ({ why: reasonOf(error) }))
   if (why) {
     await save({ ...run, pid: null })
-    return { path: run.path, why }
+    return { kept: { path: run.path, why } }
   }
   await rm(run.file, { force: true })
   await rm(logOf(run), { force: true })
+  return { bytes }
 }
 
 const refuseForeign = ({ t }, { branch, pid }) => fail(t(
   `The server of ${branch} still runs: process ${pid} belongs to another account.`, `${branch}의 서버가 계속 돌고 있습니다: 프로세스 ${pid}는 다른 계정의 것입니다.`))
 
-// Ends a run under its branch's lock: the process first, then what it leaves. Returns whether it ran, and what stays.
+// Ends a run under its branch's lock: the process first, then what it leaves. Returns whether it ran, and what clear() does.
 async function end(ctx, run) {
   const ran = await running(run)
   if (ran && !await stopGroup(run.pid)) refuseForeign(ctx, run)
-  return { ran, kept: await clear(ctx, run) }
+  return { ran, ...await clear(ctx, run) }
 }
 
 // ---- The end that nobody types ----
@@ -228,6 +237,38 @@ export async function watchBranch({ targetRoot, run }, { check, now = Date.now, 
   const ctx = await context({ targetRoot })
   // A serve or a stop that came meanwhile holds the lock and may have taken the record.
   await locked(ctx, run.branch, async () => { if (await recorded(ctx, run)) await clear(ctx, run) })
+}
+
+// The part of `vibe prune` (ARCH-33) that is for served branches: a run past its limit ends, though its watcher is gone, and
+// what a run left that is over goes. A run is found by its record and its worktree by the mark: one without the mark, or
+// that no record names, is not touched. Who may run project code is not asked again. An account was asked when it served,
+// and this goes only by the records of the caller's own (`uid`, none on Windows): who wrote a record chose the process in it.
+// `root` is the checkout the removal runs in, which stays, and `prunes` what it read there of SETTINGS prune-branches.
+// Returns the worktrees that went (`pruned`), how many runs had only their record left (`records`), the branches whose
+// process was `stopped`, and what is `kept` with its reason, `unlanded` where the line of the removal counts it.
+export async function pruneServed({ workspace, root, prunes, uid, measure, now = Date.now }) {
+  const ctx = { ...placesOf(workspace), t: translator('ko'), here: path.resolve(root), prunes, measure }
+  const result = { pruned: [], records: 0, stopped: [], kept: [], freedBytes: 0 }
+  const keep = ({ branch, path }, reason, unlanded) => result.kept.push({ ...(branch ? { showcase: branch } : {}), path, reason, ...(unlanded ? { unlanded } : {}) })
+  for (const file of await filesOf(ctx)) {
+    const owner = await lstat(file).catch(() => null)
+    if (uid !== undefined && owner && owner.uid !== uid) { keep({ path: file }, '다른 계정이 띄운 브랜치의 기록입니다', true); continue }
+    const found = await runIn(file)
+    if (!found.branch) continue
+    await locked(ctx, found.branch, async () => {
+      // Read again: a serve or a stop that held the lock may have changed the record.
+      const run = await runIn(file), stood = await there(run.path)
+      if (!run.branch || (stood && !await marked(run.path))) return
+      if (await running(run) && !(Date.parse(run.endsAt) <= now())) return keep(run, '시간 한도 안에서 돌고 있습니다', false)
+      const { ran, kept, bytes } = await end(ctx, run)
+      if (ran) result.stopped.push(run.branch)
+      if (kept) return keep(run, kept.why, prunes)
+      result.freedBytes += bytes
+      if (stood) result.pruned.push(run.path)
+      else result.records++
+    }).catch(error => keep(found, reasonOf(error), true))
+  }
+  return result
 }
 
 // ---- The steps ----
