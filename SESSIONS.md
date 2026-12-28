@@ -790,6 +790,7 @@ gusta-kind: sessions
 | T689 | work | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | 2026-12-28T07:01Z |
 
 ## log
+- 261228 gusta-improve review/token-cost-261224: gap reading measured (F8 adopted, ARCH r72 + T715-T717 held on backup/token-cost-261228/gap-reading until work group strength ends), test exchange rejected, F9 open; record on develop 5b740928
 - 261228 gusta-update-ssot ARCH start (review/token-cost-261224: gap reading before implementation)
 - 261228 T662 done
 - 261228 T672 done
@@ -809,4 +810,3 @@ gusta-kind: sessions
 - 261228 gusta-create-task ARCH start
 - 261228 gusta-update-ssot ARCH r71: ARCH-15 ARCH-16 ARCH-45
 - 261228 ideation agent-strengths converted
-- 261228 gusta-update-ssot ARCH start
