@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| tcgate | srv2304254 | autopilot | 2026-12-28T01:04Z | 2026-12-28T01:09Z | - | gusta-session-start-tcgate-1363fea2 | 897b0dde991f | 4ba002a6cd58f94ef017db1f |
+| tcgate | srv2304254 | autopilot | 2026-12-28T01:04Z | 2026-12-28T01:09Z | T650 | gusta-session-start-tcgate-1363fea2 | 68d0d63849ab | 4ba002a6cd58f94ef017db1f |
 | brandweb | srv2304254 | autopilot | 2026-12-28T01:06Z | 2026-12-28T01:06Z | - | gusta-session-start-brandweb-8fe4f1ff | ca142bce6186 | ac55cb7c221b2cc542ea6f05 |
 
 ## inbox
