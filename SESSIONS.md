@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| spu1 | srv2304254 | autopilot | 2026-12-28T00:57Z | 2026-12-28T01:05Z | T648 | gusta-session-start-spu1-1eab5165 | 86d60b7a1bff | 2a27869b70d6fe39a4fa0d08 |
+| spu1 | srv2304254 | autopilot | 2026-12-28T00:57Z | 2026-12-28T01:06Z | - | gusta-session-start-spu1-1eab5165 | 3a081a166213 | 2a27869b70d6fe39a4fa0d08 |
 | tcgate | srv2304254 | autopilot | 2026-12-28T01:04Z | 2026-12-28T01:04Z | T649 | gusta-session-start-tcgate-1363fea2 | 504b0c7b3d3b | 4ba002a6cd58f94ef017db1f |
 | brandweb | srv2304254 | autopilot | 2026-12-28T01:06Z | 2026-12-28T01:06Z | - | gusta-session-start-brandweb-8fe4f1ff | ca142bce6186 | ac55cb7c221b2cc542ea6f05 |
 
@@ -682,8 +682,10 @@ gusta-kind: sessions
 | T646 | spu1 | gusta-session-start-spu1-1eab5165 | aa6a34b7b9b7 | 2026-12-28T01:00Z |
 | T654 | spu1 | gusta-session-start-spu1-1eab5165 | 74faf3c42256 | 2026-12-28T01:02Z |
 | T647 | spu1 | gusta-session-start-spu1-1eab5165 | 7edb47466607 | 2026-12-28T01:04Z |
+| T648 | spu1 | gusta-session-start-spu1-1eab5165 | 3a081a166213 | 2026-12-28T01:06Z |
 
 ## log
+- 261228 T648 done
 - 261228 T647 done
 - 261228 T654 done
 - 261228 sketch one-brand-web-and-vps start
@@ -703,4 +705,3 @@ gusta-kind: sessions
 - 261228 sketch kit-update-always-published: HYPER r72 HYPER-46, T643 T644; ideation converted, the update without a press deferred to project-kit-auto-update
 - 261228 gusta-create-task HYPER start
 - 261228 gusta-update-ssot HYPER start
-- 261227 sketch kit-update-always-published start
