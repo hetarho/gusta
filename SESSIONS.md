@@ -794,6 +794,7 @@ gusta-kind: sessions
 - 261228 decided T732 WEB-40 WEB-33: 외부 세션이 쓴 지난 대화를 믿는 기기에서 누르면 탭이 열리므로 그 방에 외부 표시가 다시 붙는다(WEB-33의 기존 규칙). 전에는 읽기만 하면 붙지 않았다. 대안: 메시지를 보낼 때만 표시하기. 이유: 보안 규칙을 느슨하게 바꾸지 않는다. 탭을 닫고 새 대화를 시작하면 표시가 끝난다.
 - 261228 suggest ARCH-38: vibe sketch save는 같은 이름의 비교만 바로 닫는다(src/vibe-sketch-save.mjs closeShowcase). 기획 기록이 브랜치 이름으로 가리킨 다른 이름의 비교는 vibe prune과 hyper 서버 시작 때 닫힌다. 저장 때도 닫게 하는 태스크를 만들지 정한다
 - 261228 decided T730: 반영으로 끝난 비교를 다시 여는 기준 → 기록할 때의 변형 커밋을 선택 기록에 함께 저장하고, 그 뒤에 생긴 커밋이 반영되지 않았을 때만 다시 연다 (대안: 볼 때마다 land와 새로 비교). 이유: squash로 반영한 뒤 land에서 같은 줄을 고치면 반영 전으로 잘못 읽힌다. 파일을 바꾸지 않은 커밋은 시작한 일로 세지 않는다
+- 261228 suggest ARCH-5: move task check `node --import ./test/helpers/hermetic-env.mjs --test test/prune-comparisons.test.mjs` to the final gate (ARCH batch): it averaged 174s over 2 runs
 
 ## unlanded
 | id | tag | branch | commit | at |
