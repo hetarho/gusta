@@ -1971,8 +1971,8 @@
       "host": "srv2304254",
       "pid": 1066769
     },
-    "phase": "checking",
-    "signal": "2026-12-28T22:08:18.011Z",
+    "phase": "failed",
+    "signal": "2026-12-28T22:18:17.251Z",
     "cohort": [
       {
         "id": "b0ec4c78d06932174652aa9b",
@@ -1995,9 +1995,9 @@
         "exitCode": 1,
         "cached": false,
         "timedOut": false,
-        "cancelled": false,
+        "cancelled": true,
         "stale": false,
-        "ms": 519700,
+        "ms": 596806,
         "scope": {
           "TIER": "batch",
           "DIFF_BASE": "09de7390ea4e6457c03ac580e635995482004d6f",
@@ -2005,27 +2005,26 @@
           "TASKS": ""
         },
         "stage": "alpha",
-        "commit": "bfdc3b2c9c7f3514a46f019abfde9bb16a3e2d21",
-        "tree": "3b2c6482d57c098d4b2401c8a31ad5d89917b807",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-3397812b-255a-462a-82c4-c16753ba5937.log",
+        "commit": "babf2e5c7043e99f9964cab6db3c85eafd43c9fb",
+        "tree": "8671808df361c2be6f9992f71e300c6bce57f28e",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-a6b08496-fc13-4b19-b07e-90981e62ba93.log",
         "tail": [
-          "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
-          "    generatedMessage: true,",
-          "    code: 'ERR_ASSERTION',",
-          "    actual: 'The screen did not answer on 127.0.0.1:$PORT within 1500 ms.',",
-          "    expected: 'The screen did not answer on 127.0.0.1:$PORT within 1500 ms (last status 503).',",
-          "    operator: 'strictEqual',",
-          "    diff: 'simple'",
-          "  }"
+          "ℹ todo 0",
+          "ℹ duration_ms 572946.368579",
+          "",
+          "✖ failing tests:",
+          "",
+          "test at test/work-autopilot.test.mjs:1:1",
+          "✖ test/work-autopilot.test.mjs (123755.159631ms)",
+          "  'Promise resolution is still pending but the event loop has already resolved'"
         ],
         "failedTests": [
-          "✖ a server that does not answer or ends is stopped, not registered, and announced with the reason (1742.866413ms)"
+          "✖ test/work-autopilot.test.mjs (123755.159631ms)"
         ],
-        "failure": "assertion",
         "cleanup": {
           "scope": "process-group",
-          "signalled": false,
-          "escalated": false
+          "signalled": true,
+          "escalated": true
         }
       }
     ],
@@ -2076,6 +2075,51 @@
           }
         ],
         "at": "2026-12-28T22:07:37.789Z"
+      },
+      {
+        "candidate": "babf2e5c7043e99f9964cab6db3c85eafd43c9fb",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": true,
+            "stale": false,
+            "ms": 596806,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "09de7390ea4e6457c03ac580e635995482004d6f",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "babf2e5c7043e99f9964cab6db3c85eafd43c9fb",
+            "tree": "8671808df361c2be6f9992f71e300c6bce57f28e",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-a6b08496-fc13-4b19-b07e-90981e62ba93.log",
+            "tail": [
+              "ℹ todo 0",
+              "ℹ duration_ms 572946.368579",
+              "",
+              "✖ failing tests:",
+              "",
+              "test at test/work-autopilot.test.mjs:1:1",
+              "✖ test/work-autopilot.test.mjs (123755.159631ms)",
+              "  'Promise resolution is still pending but the event loop has already resolved'"
+            ],
+            "failedTests": [
+              "✖ test/work-autopilot.test.mjs (123755.159631ms)"
+            ],
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": true,
+              "escalated": true
+            }
+          }
+        ],
+        "at": "2026-12-28T22:18:17.252Z"
       }
     ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-f6a981e4-b5ba-406b-92c6-5404b4df0926",
