@@ -38,7 +38,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 72 | 72 | - | 0 |
-| WEB | 80 | 80 | - | 0 |
+| WEB | 81 | 81 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -55,6 +55,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
+| T726 | A sheet is pushed down from anywhere on it | WEB ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -70,6 +71,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
+- gusta-implement-task T726
 - gusta-implement-task T693
 - inspect work board for remaining tasks
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)

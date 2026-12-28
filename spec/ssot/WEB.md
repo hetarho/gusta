@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r80 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r81 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -433,7 +433,12 @@ gusta-first: [1, 2, 5]
   - The answers of one turn →=ARCH-13 are separate answers in the conversation, each with the time of day it was written. Only the last has choice buttons.
   - A length of time is written in hours, minutes and seconds in the interface language, as "1시간 2분 5초" or "1h 2m 5s". Units before the first one that counts are left out. It applies to the time a turn has worked, the time since its last output and the plan's verification times.
 - WEB-37 [o] The web client's surfaces share one finish. ← parts that appear abruptly or sit unstyled make the client look unfinished
-  - A sheet rises from the bottom and the notice panel →=WEB-29 comes down from the top, each with its scrim fading in, and each leaves the way it came. A sheet that a press outside closes can also be pushed down. It takes 0.2 to 0.35 seconds and slows down towards its end.
+  - A sheet rises from the bottom and the notice panel →=WEB-29 comes down from the top, each with its scrim fading in, and each leaves the way it came. It takes 0.2 to 0.35 seconds and slows down towards its end.
+  - A sheet that a press outside closes can also be pushed down to close it: by its mark, its title or anywhere in its content. A sheet that a press outside does not close cannot be pushed.
+    - The sheet follows the finger. The mark and the rest of the sheet close at the same distance and speed, and a shorter push springs back.
+    - Content that scrolls is pushed only when the drag starts with every scrolling part under the finger at its top. Any other drag scrolls as usual, also when it reaches the top on its way.
+    - A drag that goes more sideways than down is not a push. Neither is one that starts on a text field, a selection box or a slider, or one that selects text. ← those drags already have a meaning of their own
+    - A mouse pushes by the mark only. ← a mouse drag over the content selects text
   - A card that can be swiped follows the finger, tilts slightly and goes on in the direction of the swipe when released. Released short of the threshold it springs back. The cards behind it move up into its place.
   - A line, a mark or a number that comes or goes fades or slides within 0.2 seconds and does not make the conversation jump.
   - A pressed control answers visibly while it is pressed.
@@ -936,6 +941,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r81 261228 WEB-37✎ A sheet that a press outside closes is pushed down by its mark → by its mark, its title or its content, where the content is at its scroll top. A mouse still pushes by the mark only.
 - r80 261228 HYPER-61+ The lobby's Settings is divided into three tabs (Screen, GUSTA, Connection), and each part is on one tab only.
 - r79 261228 HYPER-59✎ The alias spelled by the hand-over and the unit arguments → also by the check command that the first run's installing step gives its agent.
 - r78 261228 HYPER-57✎ HYPER-59✎ A declared development run a host for the whole table → for every subcommand, and `gusta web` alone answers there as on a machine with no host. One limit of a return → three: also a lobby outside bypass mode, and a hand-written settings line under a new name.
