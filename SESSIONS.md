@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | strength | hq-dev1-pve2-vm2 | autopilot | 2026-12-28T05:58Z | 2026-12-28T07:32Z | T699 | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | eaca9eb304bdc799e7a2a321 |
 | brandweb | srv2304254 | autopilot | 2026-12-28T08:15Z | 2026-12-28T08:15Z | - | gusta-session-start-brandweb-8fe4f1ff | b3a8994e80d3 | ac55cb7c221b2cc542ea6f05 |
-| tokcost | srv2304254 | autopilot | 2026-12-28T08:44Z | 2026-12-28T08:56Z | T692 | gusta-session-start-tokcost-71c663e7 | 3857746677e2 | 3d06923682e17b8a330a329d |
+| tokcost | srv2304254 | autopilot | 2026-12-28T08:44Z | 2026-12-28T08:58Z | - | gusta-session-start-tokcost-71c663e7 | 67f1411f9b12 | 3d06923682e17b8a330a329d |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -795,8 +795,10 @@ gusta-kind: sessions
 | T690 | tokcost | gusta-session-start-tokcost-71c663e7 | d7ac40eba841 | 2026-12-28T08:52Z |
 | T719 | st719 | gusta-session-start-st719-7850bd40 | b26a868ed655 | 2026-12-28T08:52Z |
 | T691 | tokcost | gusta-session-start-tokcost-71c663e7 | 848b16c2c714 | 2026-12-28T08:55Z |
+| T692 | tokcost | gusta-session-start-tokcost-71c663e7 | 67f1411f9b12 | 2026-12-28T08:58Z |
 
 ## log
+- 261228 T692 done
 - 261228 T691 done
 - 261228 T719 done
 - 261228 T690 done
@@ -816,4 +818,3 @@ gusta-kind: sessions
 - 261228 T671 done
 - 261228 owner: preview list·stop keep today's answers, no account check added
 - 261228 T689 integrated
-- 261228 T710 integrated
