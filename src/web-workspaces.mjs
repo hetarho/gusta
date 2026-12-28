@@ -12,7 +12,7 @@ import { worktreeHome } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 
 // Made and found by the core (ARCH-43). The server calls them here, as the project user when there is one.
-export { findWorkspace, followLand, openWorkspace, takeKit } from './work-folder.mjs'
+export { findWorkspace, followLand, hasStart, openWorkspace, takeKit, workFolderHome } from './work-folder.mjs'
 
 // A conversation without a message for this long between two turns gives up a workspace whose work has landed (WEB-41).
 export const WORKSPACE_QUIET_MS = 60 * 60 * 1000

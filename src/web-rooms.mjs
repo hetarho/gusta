@@ -21,17 +21,18 @@ import { ownSetting } from './own-model.mjs'
 import { endCutTurns, goingOn, openFrames, saveCutTurn } from './web-turns.mjs'
 import { projectAccess } from './host-users.mjs'
 import { heldDecision, heldFrames, keptMessages, proposalGone } from './web-waiting.mjs'
-import { findWorkspace, followLand, openWorkspace, removeWorkspace, sweepWorkspaces, takeKit } from './web-workspaces.mjs'
+import { findWorkspace, followLand, hasStart, removeWorkspace, sweepWorkspaces, takeKit, workFolderHome } from './web-workspaces.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { registeredProjects } from './project-registry.mjs'
 import { activeLimits, limitHolds, limitsRuntime, limitTimes, readLimits } from './provider-limits.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { readSettings, vibeSettings } from './settings.mjs'
+import { RESUMES_ANYWHERE } from './tui-coordinator.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'dismissRun', 'withdraw', 'language', 'setup', 'saveSetup', 'models'])
-// The parts of a message. Its conversation needs its own place to work before the engine takes one (WEB-41).
+// The parts of a message.
 const MESSAGE_FRAMES = ['attach', 'send']
 // What puts something into the conversation.
 const COMMAND_FRAMES = [...MESSAGE_FRAMES, 'decision']
@@ -111,7 +112,8 @@ export function create(context) {
   const { conversations } = context.services
   const openChat = deps.editorChat ?? editorChat
   const fs = deps.fs ?? nodeFs
-  const workspaces = { findWorkspace, followLand, openWorkspace, removeWorkspace, sweepWorkspaces, takeKit, ...deps.workspaces }
+  const resumesAnywhere = deps.resumesAnywhere ?? RESUMES_ANYWHERE
+  const workspaces = { findWorkspace, followLand, hasStart, removeWorkspace, sweepWorkspaces, takeKit, workFolderHome, ...deps.workspaces }
   // On a server with the two users a project's sessions, Git and private files are the project user's (ARCH-18).
   const access = () => (deps.projectAccess ?? projectAccess)({ env })
   const rooms = new Map()
@@ -844,39 +846,29 @@ export function create(context) {
     return open(room, talk, true, true)
   }
 
-  // Whether the conversation may work in the project folder: the one that was first there (WEB-41).
+  // Whether the conversation was the first of its room (WEB-41).
   const first = (room, talk) => conversations.folder(room.place) === talk.id
 
-  // Sets `session.folder`, where the engine opens. `works`: a message is there, so a further conversation gets its
-  // workspace. Without one the engine only looks into the project folder.
-  async function place(room, talk, session, users, works) {
-    const { root } = room.project
-    // One that worked in a workspace stays there, also when it is the first now.
-    const found = await workspaces.findWorkspace(root, talk.id)
-    session.folder = found?.folder ?? root
-    if (found ? found.folder : first(room, talk)) return
-    session.looks = !works
-    if (session.looks) return
-    const t = translator(await readUiLanguage())
-    try {
-      const { folder, problem } = await (users ? users.invoke('./web-workspaces.mjs', 'openWorkspace', root, talk.id) : workspaces.openWorkspace(root, talk.id))
-      session.folder = folder
-      if (problem && owns(talk, session)) journal.append(room.place, 'frame', { type: 'notice', text: t(`The workspace of this conversation is ready, but its preparation did not finish. ${problem}`,
-        `이 대화의 작업 공간은 만들었지만 준비 명령이 끝나지 않았습니다. ${problem}`) }, talk.id)
-    } catch (error) {
-      if (error.code !== 'NO_COMMIT') throw error
-      // The conversation stays as it was: the message returns to its writer with the reason (WEB-35).
-      session.refused = true
-      throw new Error(t('This project has no commit yet, so a further conversation cannot have a workspace of its own. Make the first commit in the first conversation, then send the message again.',
-        '이 프로젝트에는 아직 커밋이 없어 새 대화에 따로 쓸 작업 공간을 만들 수 없습니다. 첫 대화에서 첫 커밋을 만든 뒤 다시 보내세요.'))
-    }
+  // Sets `session.folder`, where the engine opens: the project's folder. A cut turn goes on in the workspace where an
+  // earlier version started its native session, while that is there and the tool goes on nowhere else.
+  async function place(room, talk, session) {
+    const { root } = room.project, native = goesOn.get(talk.key)?.session
+    const stays = native && !native.folder && native.tool === session.provider && !resumesAnywhere.includes(native.tool)
+    session.folder = stays && (await workspaces.findWorkspace(root, talk.id))?.folder || root
   }
 
-  // Whether an open engine stands where its conversation must not work: in the project folder of another one, or in a
-  // workspace that is gone.
-  async function misplaced(room, talk, { folder, looks }) {
-    if (folder === room.project.root) return looks || !first(room, talk)
-    return fs.promises.stat(folder).then(() => false, error => error.code === 'ENOENT')
+  // Whether an open engine stands in a workspace that is gone, or whose native session has ended: a new one is the
+  // project's folder's.
+  async function misplaced(room, { folder, moved }) {
+    if (folder === room.project.root) return false
+    return moved || fs.promises.stat(folder).then(() => false, error => error.code === 'ENOENT')
+  }
+
+  // Without a commit there is no work folder, so the project's folder has one conversation that may change it.
+  async function mayWork(room, talk) {
+    if (first(room, talk) || await workspaces.hasStart(room.project.root)) return
+    throw new Error(translator(await readUiLanguage())('This project has no commit yet, and only one conversation can work until the first commit. Make it in the first conversation, then send the message again.',
+      '이 프로젝트에는 아직 커밋이 없어 첫 커밋까지는 대화 하나만 작업할 수 있습니다. 첫 대화에서 첫 커밋을 만든 뒤 다시 보내세요.'))
   }
 
   const hasSkill = async ({ folder, provider }) => Boolean((await coordinatorSkill(folder, provider)).skill)
@@ -894,11 +886,12 @@ export function create(context) {
     return bringing.get(talk.id)
   }
 
-  // Throws unless the folder of the conversation has GUSTA for its tool, and one that is not older than the server's
-  // (WEB-46). The project's folder can be current while a workspace holds the files of an earlier commit. The server
+  // Throws unless the conversation may work, and the folder its turns run in has GUSTA for its tool, and one that is not
+  // older than the server's (WEB-46). A workspace of an earlier version can hold the files of an earlier commit. The server
   // installs nothing: a workspace gets them from the land branch, or the message returns to its writer.
   // `outside` of the error is what an external session reads: it names no tool and no command.
   async function fit(room, talk, session, users) {
+    await mayWork(room, talk)
     const { folder, provider } = session, { root } = room.project, shared = folder === root
     // The state of the project's folder was read just before.
     const look = async () => {
@@ -931,13 +924,13 @@ export function create(context) {
     // It would stop this conversation's first turn too.
     await swept
     const { provider, users, values } = await toolOf(root, session.chosen)
-    await place(room, talk, session, users, works)
     session.provider = provider
+    await place(room, talk, session)
     // With another choice since, the devices already know the tool of the next turn.
     if (owns(talk, session) && session.chosen === ownerModels.chosen(talk.key)) ownerModels.ran(talk.key, provider)
     if (works) {
       try { await fit(room, talk, session, users) } catch (error) {
-        // As without a commit: the conversation stays as it was.
+        // The conversation stays as it was: the message returns to its writer with the reason (WEB-35).
         session.refused = true
         throw error
       }
@@ -953,6 +946,11 @@ export function create(context) {
     const roomEnv = { ...rest, ...underBothNames({ [ENV.mark]: '1', ...channel }) }
     const launcher = launcherOf(users, roomEnv)
     await launcher?.ensure(provider)
+    // Where the tool may write besides (WEB-41). With Bypass access it needs no such place.
+    if (values['permission-mode'] === 'acceptEdits') {
+      await Promise.resolve(users ? users.invoke('./web-workspaces.mjs', 'workFolderHome', root) : workspaces.workFolderHome(root))
+        .catch(error => process.emitWarning(`The folder for the work folders of ${root} could not be made: ${error.message}`))
+    }
     // The records and processes of a run are the project user's. Its environment holds the token and stays here.
     const run = name => ({ env: _, ...options }) => users.invoke('./chat-yammy.mjs', name, options)
     // So are its files. The settings for every project are the server's own.
@@ -962,10 +960,16 @@ export function create(context) {
       // The web client shows option buttons and ticks several of them (ARCH-23), passed messages (ARCH-13) and the model of a turn (WEB-38).
       // The room places the questions of work runs (WEB-39).
       language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'several', 'passed', 'model', 'runs'],
+      // Its work folder can hold a kit that the project's folder lacks (WEB-41).
+      guarded: () => foldersOf(room.project, talk.id),
       learned: () => askedCard({ root, conversation: talk.id, users }),
       modelChoice: () => ownerModels.turn(talk.key), mayDeliver: () => mayDeliver(room, talk, session), paused, emit: frame => onFrame(room, talk, session, frame),
       // The journal keeps the native session for the server after this one (WEB-9). A stop of this server clears none.
-      onSession: named => { if (!disposed) journal.append(room.place, 'session', named, talk.id) },
+      // A session it names is a new one, and that starts in the project's folder.
+      onSession: named => {
+        session.moved = true
+        if (!disposed) journal.append(room.place, 'session', { ...named, ...(named.id && { folder: root }) }, talk.id)
+      },
       ...(users && {
         launcher,
         deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary'), saveSettings },
@@ -1009,7 +1013,7 @@ export function create(context) {
       const { session } = talk
       try { await session.ready } catch (error) { throw refused(room, talk, error) }
       if (works && !opened) {
-        let ends = !talk.turn && await misplaced(room, talk, session) || follows && await leaves(room, talk, session)
+        let ends = !talk.turn && await misplaced(room, session) || follows && await leaves(room, talk, session)
         // Without `fits` it opened without a message, so nobody has looked yet. A turn that works takes the message as it is.
         if (!ends && (!session.fits || follows && !talk.turn)) {
           await refit(room, talk, session)

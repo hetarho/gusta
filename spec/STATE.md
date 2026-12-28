@@ -56,7 +56,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T740 | Repair a check that failed before T734 | ARCH | - | todo |
-| T736 | A conversation runs in the project's folder and its coordinator asks for a work folder | WEB ARCH | T739 | todo |
+| T736 | A conversation runs in the project's folder and its coordinator asks for a work folder | WEB ARCH | T739 | doing@261228.chatws |
 | T737 | A work folder is removed at the end of the turn in which its work has landed | WEB ARCH | T736 T739 | todo |
 | T738 | The guide and the room say work folder, made when a conversation changes files | WEB | T736 T737 | todo |
 | T741 | A session worktree whose branch differs from land in reports and STATE alone is removed | ARCH | - | todo |

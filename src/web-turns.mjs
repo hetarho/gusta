@@ -24,13 +24,14 @@ export function translatorNow() {
 // command. `parts`: as `keptTurn` takes them, from the text of each read and the last progress text after it. That one ends
 // where the engine cuts a progress frame. `written`: those texts joined. `times`: when each message after the first was passed.
 // `again`: the turn itself went on after a restart. `session`: the last native session of its conversation that the
-// journal names in an event of the kind `session`, as { tool, id }, or undefined.
+// journal names in an event of the kind `session`, as { tool, id, folder }, or undefined. `folder`: where it started. An
+// earlier version did not write it.
 export function openTurns(journal, belongs) {
   const open = new Map(), sessions = new Map()
   for (const { stream, kind, at, data, conversation } of journal.since(0)) {
     if (!belongs(stream)) continue
     const key = JSON.stringify([stream, conversation])
-    if (kind === 'session') data?.id ? sessions.set(key, { tool: data.tool, id: data.id }) : sessions.delete(key)
+    if (kind === 'session') data?.id ? sessions.set(key, { tool: data.tool, id: data.id, ...(data.folder && { folder: data.folder }) }) : sessions.delete(key)
     if (kind !== 'frame') continue
     if (data?.type === 'start') open.set(key, { stream, conversation, at, passed: new Map(), speaker: data.speaker, again: data.again === true, messages: [data.text], times: [], parts: [{ messages: 1, text: '' }] })
     else if (['answer', 'fatal'].includes(data?.type)) open.delete(key)

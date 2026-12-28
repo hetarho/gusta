@@ -2248,7 +2248,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
   }
 })
 
-test('a conversation of a project runs its coordinator in another folder', async t => {
+test('a conversation of a project that opens in another folder keeps the history, run and settings of the project, where a new session starts', async t => {
   const { root, events, run, open, until, prompts } = await reportingChat(t)
   await vibeSettings({ root, set: ['yammy-level=quality'] })
   await execute('git', ['worktree', 'add', '-q', '-b', 'side', path.join(root, '../side')], { cwd: root })
@@ -2267,7 +2267,7 @@ test('a conversation of a project runs its coordinator in another folder', async
   assert.deepEqual([ready.conversation, ready.name], [conversation, name])
   assert.deepEqual(saved(events), ['in the project'])
   await session.send('open a run')
-  assert.equal(await readFile(cwd, 'utf8'), side)
+  assert.equal(await readFile(cwd, 'utf8'), root)
   assert.match((await prompts()).at(-1), /Prior conversation.*in the project/)
   await until(() => events.some(event => event.type === 'run'))
   assert.deepEqual((await turnsOf(root, conversation)).map(turn => turn.request), ['in the project', 'open a run'])

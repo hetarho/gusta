@@ -150,8 +150,9 @@ function runningNote({ tag, works, status, unreadable }, guard) {
 }
 
 // `project`: the folder whose settings and saved history these are, when the coordinator works in another one.
+// `guarded()`: further folders whose kits can hold a secret.
 // `whole`: an answer is shown at its full length too.
-export function createChat({ root, project = root, whole = false, provider, env, coordinator, coordinatorForTurn, currentRoute, inlinePreview = true, language = 'en', conversation }) {
+export function createChat({ root, project = root, guarded, whole = false, provider, env, coordinator, coordinatorForTurn, currentRoute, inlinePreview = true, language = 'en', conversation }) {
   let pending, last, exchange, cachedTurn, evidence
   // The ordinary turn that works, if any: `guard` once its session takes messages, and those the session has read.
   let taking
@@ -173,7 +174,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
   }
   async function ask(request, shared, signal, yammy = false, images = [], running, onReady) {
     // First of all: a message that holds a secret is never kept, also when no tool can take it.
-    const guard = checked = await agentGuard([project, root], env)
+    const guard = checked = await agentGuard([project, root, ...await guarded?.() ?? []], env)
     guardText(request, guard)
     if (shared) guard(shared)
     else unanswered = { request, read: taking?.read ?? [] }

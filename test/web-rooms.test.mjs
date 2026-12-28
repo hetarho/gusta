@@ -40,10 +40,13 @@ const modelState = (tool, model, models, reasons, kits) => ({ ...runningState(to
 
 const { create, REPORT, routes } = roomsModule
 
-// Stands for the worktrees of test/web-workspaces.test.mjs: a plain folder for each further conversation.
+// Stands for the worktrees of test/web-workspaces.test.mjs: a plain folder for a conversation, made by `openWorkspace`.
+// The project has a commit, also without Git.
 const plainFolders = {
   at: (root, conversation) => path.join(path.dirname(root), 'workspaces', conversation),
   findWorkspace: async (root, conversation) => existsSync(plainFolders.at(root, conversation)) ? { folder: plainFolders.at(root, conversation) } : null,
+  hasStart: async () => true,
+  workFolderHome: async () => null,
   async openWorkspace(root, conversation) {
     const folder = plainFolders.at(root, conversation)
     for (const name of ['.claude', '.agents', '.gusta-lock.json']) if (existsSync(path.join(root, name))) cpSync(path.join(root, name), path.join(folder, name), { recursive: true })
@@ -1525,7 +1528,7 @@ test('a cut turn is checked for the kit secrets of its project and of its worksp
   await rooms.receive(id, { type: 'send', text: 'first' })
   await startOver(context, rooms, id)
   await rooms.receive(id, { type: 'send', text: 'further' })
-  const conversation = last(), workspace = plainFolders.at(root, conversation)
+  const conversation = last(), { folder: workspace } = await plainFolders.openWorkspace(root, conversation)
   const values = { 'project-kit': 'project-value-0123456789', 'branch-kit': 'branch-value-0123456789' }
   for (const [folder, name] of [[root, 'project-kit'], [workspace, 'branch-kit']]) {
     mkdirSync(path.join(folder, 'spec/kits', name), { recursive: true })
@@ -2041,7 +2044,7 @@ test('the next turn opens the engine of the chosen tool in the same conversation
   assert.equal(engines[1].disposed, false, 'the choice alone ends no engine')
   await say('three', second)
   assert.deepEqual(opened().map(({ provider, conversation, targetRoot }) => [provider, conversation, targetRoot]),
-    [['claude', first, root], ['claude', second, plainFolders.at(root, second)], ['codex', second, plainFolders.at(root, second)]])
+    [['claude', first, root], ['claude', second, root], ['codex', second, root]])
   assert.deepEqual(engines.map(({ disposed }) => disposed), [false, true, false])
   emit({ type: 'answer', text: 'done' })
   await say('four', first)
@@ -2398,13 +2401,14 @@ test('a workspace that does not fit takes GUSTA after it did not move, and a ref
       if (answer.commit) lockKit(folder)
       return answer
     } }
-  const { id, root, context, emit } = setup(t)
-  context.deps.workspaces = workspaces
-  const service = create(context)
-  t.after(() => service.dispose())
-  await service.receive(id, { type: 'send', text: 'one' })
-  const b = (await service.newConversation(id)).id, say = external => service.receive(id, { type: 'send', text: 'hi', conversation: b }, { external })
-  folder = plainFolders.at(root, b)
+  const { id, root, context, rooms, restart, emit } = setup(t)
+  Object.assign(context.deps, { workspaces, resumesAnywhere: [] })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const { id: b } = await startOver(context, rooms, id)
+  ;({ folder } = await plainFolders.openWorkspace(root, b))
+  await rooms.dispose()
+  cutIn(context, id, b, { tool: 'claude', id: 'earlier' })
+  const service = await restart(), say = external => service.receive(id, { type: 'send', text: 'hi', conversation: b }, { external })
   await say()
   emit({ type: 'answer', text: 'done' })
   lockKit(folder, '0.0.1')
@@ -2711,6 +2715,91 @@ test('a cut room turn with a session is told of the restart, the message it answ
   // The conversation shows the owner's message, not what the agent is told.
   assert.deepEqual(context.journal.since(0, [place]).findLast(({ kind }) => kind === 'frame').data, { type: 'start', text: 'build "it"', speaker: 'claude', again: true })
   await again.receive(id, { type: 'interrupt' })
+})
+
+// A turn of the conversation that no frame ends, in the native session `session`.
+function cutIn({ journal }, id, conversation, session) {
+  journal.append(`room:${id}`, 'session', session, conversation)
+  journal.append(`room:${id}`, 'frame', { type: 'start', text: 'cut', speaker: session.tool }, conversation)
+}
+
+// WEB-41
+test('every conversation starts its turns in the project folder, and a message alone makes no worktree', async t => {
+  const { id, root, context, rooms, log, last } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const first = last(), { id: second } = await startOver(context, rooms, id)
+  await rooms.receive(id, { type: 'send', text: 'two', conversation: second })
+  assert.deepEqual(log.map(([, { conversation, targetRoot, project }]) => [conversation, targetRoot, project]), [[first, root, root], [second, root, root]])
+  assert.equal(existsSync(path.join(path.dirname(root), 'workspaces')), false)
+})
+
+test('a cut turn goes on in the workspace its session started in for a tool that needs it, and a new session starts in the project folder', async t => {
+  // The orchestrator, the session of the cut turn, whether the workspace is there, and where the turn goes on.
+  for (const [tool, session, there, expected] of [
+    ['agy', { tool: 'agy', id: 's' }, true, 'workspace'], ['agy', { tool: 'agy', id: 's' }, false, 'project'],
+    ['agy', { tool: 'claude', id: 's' }, true, 'project'], ['claude', { tool: 'claude', id: 's' }, true, 'project'],
+    ['agy', { tool: 'agy', id: 's', folder: 'project' }, true, 'project'],
+  ]) {
+    const name = JSON.stringify([tool, session, there])
+    const { id, root, context, rooms, restart, log, last, emit } = setup(t, { orchestrator: tool, accountSignIn: async () => true })
+    mkdirSync(path.join(root, '.agents/skills/gusta'), { recursive: true })
+    writeFileSync(path.join(root, '.agents/skills/gusta/SKILL.md'), '')
+    await rooms.receive(id, { type: 'send', text: 'one' })
+    const conversation = last(), workspace = plainFolders.at(root, conversation)
+    if (there) await plainFolders.openWorkspace(root, conversation)
+    await rooms.dispose()
+    cutIn(context, id, conversation, { ...session, ...(session.folder && { folder: root }) })
+    const again = await restart(), opened = () => log.at(-1)[1]
+    await again.deliverKept()
+    assert.deepEqual([log.length, opened().targetRoot], [2, expected === 'workspace' ? workspace : root], name)
+    if (expected !== 'workspace') continue
+
+    const say = async text => {
+      emit({ type: 'answer', text: 'done' })
+      await again.receive(id, { type: 'send', text, conversation })
+      return [log.length, opened().targetRoot]
+    }
+    assert.deepEqual(await say('next'), [2, workspace], 'the session goes on there')
+    // The engine cleared the session: what it names next started in the project's folder.
+    opened().onSession({ tool, id: undefined })
+    assert.deepEqual(await say('anew'), [3, root])
+    opened().onSession({ tool, id: 'new' })
+    assert.deepEqual(context.journal.since(0, [`room:${id}`]).findLast(({ kind }) => kind === 'session').data, { tool, id: 'new', folder: root })
+  }
+})
+
+test('without a commit only the first conversation takes a message, and a refused one starts no turn', async t => {
+  const { id, context, log, received, last } = setup(t)
+  let commit = false
+  context.deps.workspaces = { ...plainFolders, hasStart: async () => commit }
+  const service = create(context)
+  t.after(() => service.dispose())
+  const say = (text, conversation) => service.receive(id, { type: 'send', text, conversation })
+  await say('one')
+  const first = last(), { id: second } = await service.newConversation(id)
+  const refused = { statusCode: 409, data: { state: 'idle', status: '' }, message: /^This project has no commit yet, and only one conversation can work until the first commit\./ }
+  await assert.rejects(say('two', second), refused)
+  // An engine that only looks starts nothing either.
+  await service.receive(id, { type: 'models', conversation: second })
+  await assert.rejects(say('two', second), refused)
+  await say('more', first)
+  assert.deepEqual(received.filter(({ type }) => type === 'send').map(({ text }) => text), ['one', 'more'])
+  commit = true
+  await say('two', second)
+  assert.equal(received.at(-1).text, 'two')
+  assert.equal(log.length, 2)
+})
+
+test('with edit access alone the home of the work folders is made before the engine opens', async t => {
+  for (const [access, expected] of [['acceptEdits', 1], ['bypass', 0]]) {
+    const made = [], { id, root, context, log } = setup(t)
+    writeFileSync(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n\n- orchestrator: claude\n- agents: claude\n- permission-mode: ${access}\n`)
+    context.deps.workspaces = { ...plainFolders, workFolderHome: async folder => { made.push([folder, log.length]) } }
+    const service = create(context)
+    t.after(() => service.dispose())
+    await service.receive(id, { type: 'send', text: 'one' })
+    assert.deepEqual(made, Array(expected).fill([root, 0]), access)
+  }
 })
 
 test('a cut turn of a project that is gone does not go on', async t => {

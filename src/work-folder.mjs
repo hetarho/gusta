@@ -60,6 +60,19 @@ async function landCommit(root, worktrees) {
   return commitOf(root, 'HEAD')
 }
 
+// Whether a work folder has a commit to start at.
+export async function hasStart(root) {
+  const { git: repository } = await inspectWorkspace({ targetRoot: root })
+  return Boolean(repository && await landCommit(root, repository.worktrees))
+}
+
+// Makes the folder that holds every work folder of the project: a tool may write only below a folder that is there when
+// its session starts. It answers the path, or null without Git. The server calls it as the project user when there is one.
+export async function workFolderHome(root) {
+  const workspace = await inspectWorkspace({ targetRoot: root })
+  return workspace.git && path.dirname(await canonicalDestination(path.join(worktreeHome(workspace), PLACE)))
+}
+
 // The folder another run made meanwhile, or null. Git writes its branch before its folder.
 async function lookAgain(root, name) {
   for (const end = Date.now() + LOOK_AGAIN_MS; ; await new Promise(resolve => setTimeout(resolve, 100))) {
