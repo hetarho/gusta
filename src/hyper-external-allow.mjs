@@ -108,14 +108,15 @@ const rightsRequest = value => pick(value, ['id', 'project', 'kind', 'reason', '
 // Without the build and serve commands, which only a trusted device reads.
 const liveRequest = value => pick(value, ['id', 'project', 'conversation', 'commit', 'subject', 'ahead', 'at', 'state', 'reason'])
 const conversation = value => pick(value, ['id', 'title', 'state', 'status', 'open', 'at', 'result', 'removed'])
-// Only the named fields of a topic and of an option.
+// Only the named fields of a topic, of an option and of an unsaved sketch. An older production server lists no unsaved one.
 function roomExhibits(value) {
   const view = ({ waiting, past }) => ({
     waiting: waiting.map(topic => ({ ...pick(topic, ['slug', 'title', 'day', 'conversation', 'single']),
       options: topic.options.map(option => pick(option, ['name', 'address', 'title', 'approach', 'strengths', 'weaknesses', 'recommended'])) })),
     past: past.map(topic => pick(topic, ['slug', 'title', 'day', 'chosen', 'dropped', 'showcase'])),
   })
-  return { sketch: view(value.sketch), showcase: view(value.showcase) }
+  const unsaved = value.sketch.unsaved?.map(sketch => pick(sketch, ['slug', 'address', 'day', 'conversation']))
+  return { sketch: { ...view(value.sketch), ...(unsaved && { unsaved }) }, showcase: view(value.showcase) }
 }
 
 // Only the named fields of the line, of a release and of an entry (HYPER-55).

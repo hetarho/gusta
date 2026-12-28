@@ -49,8 +49,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T647 | The exhibits of a room name the sketch previews that have no saved record | HYPER ARCH | - | todo |
-| T648 | The Sketch view shows a notice for a sketch preview that is not saved | HYPER | T647 | todo |
 | T650 | A failed task check is compared with a run on the commit before the task | ARCH | T649 | todo |
 | T651 | The loop keeps a task out of the integration branch for a failure it added | ARCH | T650 | todo |
 | T652 | A failure older than the task gets one repair task from the loop | ARCH | T651 | todo |
@@ -69,7 +67,6 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T650
-- gusta-implement-task T647
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
