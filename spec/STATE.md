@@ -37,9 +37,9 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 67 | 67 | - | 0 |
-| HYPER | 76 | 76 | - | 0 |
-| SITE | 7 | 7 | - | 0 |
+| ARCH | 68 | 68 | - | 0 |
+| HYPER | 77 | 77 | - | 0 |
+| SITE | 8 | 8 | - | 0 |
 
 ## review
 | id | st |
@@ -56,34 +56,35 @@ gusta-registered: true
 |---|---|---|---|---|
 | T655 | `gusta web` and `gusta vps` answer one subcommand table, and `gusta hyper` is its alias | HYPER ARCH | - | todo |
 | T656 | Session instructions and answers to a session spell `gusta web`, and a test pins the word of each reader | HYPER ARCH | T655 T663 | todo |
-| T657 | The CLI's answers to a person spell `gusta vps`, and no visible string says hyper | HYPER ARCH | T655 T656 T662 T663 T664 | todo |
-| T658 | The host guide is `docs/vps-setup.md`, the old path keeps a stub, and the docs spell `gusta vps` | HYPER ARCH SITE | T655 T662 | todo |
+| T657 | The CLI's answers to a person spell `gusta vps`, and no visible string says hyper | HYPER ARCH | T655 T656 T658 T662 T663 T664 | todo |
+| T658 | The host guide is `docs/vps-setup.md`, the old path keeps a stub, and the docs spell `gusta vps` | HYPER ARCH SITE | T655 T656 T662 | todo |
 | T659 | README and README.ko name the places to use GUSTA, and the host install block ends with `gusta vps` | SITE HYPER | T658 | todo |
 | T660 | The site's start room shows the places agent and vps as tabs, with VS Code as a secondary line | SITE | T658 T659 | todo |
 | T661 | The web client's visible product name is GUSTA | HYPER ARCH | - | todo |
-| T662 | The nine server settings take their new keys and are kept under both names | ARCH HYPER | - | todo |
+| T662 | The nine server settings take their new names as input and in every output, and the settings file keeps the old keys | ARCH HYPER | - | todo |
 | T663 | The seven environment variables take their new names, and each is set, stripped and looked for under both | ARCH HYPER | T655 T662 | todo |
 | T664 | The device cookie is set under both names and accepted under either, and the two external cookies take their new names | HYPER ARCH | T662 | todo |
-| T665 | The `src/hyper-*` files and their tests take the prefixes `web-`, `host-` and `publish-`, with the five files and two reads that another version still needs | ARCH HYPER | T653 T655 T656 T657 T661 T662 T663 T664 T673 T675 T676 T687 | todo |
-| T666 | Identifiers and comments in the renamed modules lose the word hyper, and a test keeps it out | ARCH HYPER | T665 | todo |
+| T665 | The `src/hyper-*` files and their tests take the prefixes `web-`, `host-` and `publish-`, with the five files and three reads that another version still needs | ARCH HYPER | T653 T655 T656 T657 T661 T662 T663 T664 T673 T675 T676 T687 | todo |
+| T666 | Identifiers and comments in the renamed modules lose the word hyper, and a test keeps it out | ARCH HYPER | T660 T665 | todo |
 | T667 | The client package folder `hyper/` becomes `web/` | ARCH HYPER | T661 T662 T665 T666 T685 | todo |
-| T668 | The assigning skill `gusta-hyper` becomes `gusta-lobby` and spells `gusta web` | ARCH HYPER | T655 T666 T673 | todo |
+| T668 | The assigning skill `gusta-hyper` becomes `gusta-lobby` and spells `gusta web` | ARCH HYPER | T655 T666 T667 T673 | todo |
 | T669 | FORMAT carries the rule for a renamed SSOT domain, and lint and brief read a renamed document | ARCH | T662 | todo |
-| T670 | This repository's live documents cite `WEB-n`: `spec/ssot/HYPER.md` becomes `WEB.md` | ARCH HYPER | T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T671 T672 T673 T674 T675 T676 T685 T686 T687 | todo |
+| T670 | This repository's live documents cite `WEB-n`: `spec/ssot/HYPER.md` becomes `WEB.md` | ARCH | T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 | todo |
 | T671 | CLAUDE.md's skill design principles say where project state and lifecycle live | ARCH | - | todo |
 | T672 | `vibe status` gives the stage each open plan has reached, in its full output and in its summary section | ARCH | - | todo |
 | T673 | The entry skill called with no request names the open plans when no task remains | ARCH | T672 T675 | todo |
 | T674 | The end of a planning conversation closes its settled comparisons and removes the closed ones past their keep time | ARCH | T669 | todo |
 | T675 | The reading of waiting comparisons moves to a core module that `gusta choices` and the web backend share | ARCH HYPER | T674 | todo |
-| T676 | Serving one branch as a showcase is a core command with a user check, an end and a removal | ARCH HYPER | T658 T674 | todo |
+| T676 | Serving one branch as a showcase is a core command with a user check before any Git and an end of its own | ARCH HYPER | T674 | todo |
 | T685 | The web client's own identifiers and package name lose the word hyper, and its browser keys stay | ARCH HYPER | T661 T662 T665 | todo |
-| T686 | A test lists the core modules that import a module of the screen, the host or the publishing, and none joins | ARCH | T665 | todo |
-| T687 | The host's preview command starts, lists and stops through the core module | ARCH HYPER | T656 T676 | todo |
+| T686 | A test lists the core modules that import a module of the screen, the host or the publishing, and none joins | ARCH | T665 T666 | todo |
+| T687 | The host's preview command starts, lists and stops through the core module | ARCH HYPER | T656 T676 T695 | todo |
 | T689 | A reviewer starts at the class of its worker or of its task, with high effort | ARCH | - | todo |
 | T690 | A review fix task carries the `run:` of the task it fixes | ARCH | - | todo |
 | T691 | The CLI records how long a Claude loop unit waits between requests | ARCH | - | todo |
 | T692 | A Claude loop unit opens at the 5-minute cache lifetime after three quiet units | ARCH | T691 | todo |
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
+| T695 | The removal stops a served branch past its limit and removes only what its own mark and record name | ARCH | T658 T676 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -126,12 +127,10 @@ gusta-registered: true
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
 - gusta-implement-task T646 (an unsaved sketch preview is told and shown: T646 and T647 are independent, T648 after T647)
 - gusta-implement-task T649 (a failed task check is compared before the merge: T649, T650, T651, T652 in this order, T653 last)
-- gusta-implement-task T655 (one brand and the names web, host and publish: T655 T661 T662 T671 T672 first; T662 then T663 T664 T658 T669; T663 then T656, then T657; T658 then T659 T660; T669 then T674, then T675 T676, then T673 T687; T665 after every task on those files, then T666 T685 T686, then T667 T668; T670 last and alone)
+- gusta-implement-task T655 (one brand and the names web, host and publish: T655 T661 T662 T671 T672 first; T662 then T663 T664 T669; T663 then T656, then T658, then T657; T658 then T659 T660; T669 then T674, then T675 T676; T676 then T695, then T687; T675 then T673; T665 after every task on those files, then T685, and T666 after T660 too, then T686 T667, then T668; T670 last and alone, blocked while a doing task of another session cites HYPER)
 - gusta-doc-review ARCH WEB (the sentences of live decisions that still spell old names: after T670)
 - gusta-sketch installed-host-names-move (the move of installed names: waits for the first release kept on the hosts and for a person to observe one move)
 - gusta-sketch vps-place-picture (who captures the picture of the vps place: waits for the owner's answer)
 - gusta-sketch local-browser-mode (what `gusta web` starts on a personal computer: waits for the owner's answer)
 - gusta-sketch chat-surfaces-freeze (whether the VS Code chat and the terminal chat are frozen: waits for the owner's answer)
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
-- gusta-implement-task T662
-- gusta-implement-task T655 T661

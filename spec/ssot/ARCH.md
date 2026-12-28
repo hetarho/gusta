@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r67 | Development and verification rules for the GUSTA kit.
+> r68 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -423,6 +423,8 @@ gusta-first: [1, 3, 5]
     - a remote branch whose tip moved since GUSTA pushed it
   - One removal covers every kind. It runs when a session, a loop or a comparison ends, whether it ended well or with an error, and for every project of a hyper server at its start and once an hour. ← measured 261226: `vibe prune` skipped loops that ended with an error and knew three of the seven kinds
   - The end of a planning conversation removes less: it closes the comparisons that its record settled →=ARCH-38, and removes a closed comparison that is past the time it is kept. It removes nothing of a session, a conversation, a candidate, a preview or a sketch. ← another session or clone may work in those, and this clone's record of them can be old
+    - It changes comparisons alone. It may read whether a path is in use: a running process, a changed file, the workspace of an active work group.
+    - A comparison is left whole when one of its variants runs, is in use or holds a changed or untracked file, or when its record or its choice cannot be read. ← closing part of a comparison stops every screen it serves
   - What was removed is reported in one line: counts by kind and the space freed. What was kept because it holds work not landed is counted in the same line.
   - SETTINGS `prune-branches: false` keeps every branch and worktree. Removal of run records and temporary folders does not depend on it.
   - Run records under the project's Git directory (loop folders, check logs, run logs, preview logs) are removed 14 days after their work landed or, without a branch of their own, 14 days after they were written. Records of work not landed stay.
@@ -538,7 +540,9 @@ gusta-first: [1, 3, 5]
   - The exceptions are these and no other:
     | kept | until |
     |---|---|
-    | what an installed host and its browsers hold under old names →=HYPER-59: the alias word, the old settings keys, variables and device cookie, the five module files, the browser keys, and the unit, folder and file names with the text of a unit file | the later release of →=HYPER-59 |
+    | what an installed host and its browsers hold under old names →=HYPER-59: the alias word with the one clause that sends a session to it →=HYPER-57, the old settings keys, which are the keys the settings file holds, the old variables and device cookie, the five module files, the browser keys, the mark of the server's DNS records, and the unit, folder and file names with the text of a unit file | the later release of →=HYPER-59 |
+    | the guide path `docs/hyper-setup.md`, as a stub that links to the guide | the later release of →=HYPER-59 ← the README of a published version links to it |
+    | the test that keeps the old names out, which holds them as what it looks for and in its file name | always |
     | history →=ARCH-44 | always |
     | the ids of a record: the slug of an ideation document and the name of a saved work group | always ← inbox lines and reports cite them |
   - A module of the always-on host, its screen and its publishing takes the prefix of its responsibility:
@@ -551,7 +555,7 @@ gusta-first: [1, 3, 5]
   - In a name the word `host` means the always-on host alone. A host name is spelled `hostname`.
   - The prefix `publish-` means reaching the outside from a host. A session's push of its branch and the release of the package to npm are not that: `src/session-publish.mjs` and `scripts/prepare-publish.mjs` keep their names, and the test of the release scripts is named for the script it tests.
   - The client package folder is `web/` and its package is named `gusta-web`. The assigning skill is `gusta-lobby`. Commands →=HYPER-57. Names on an installed host →=HYPER-58.
-  - Settings keys and environment variables:
+  - Settings keys and environment variables. For a settings key the new name is what a person types and sees, and the old one is the key the settings file holds:
     | old | new |
     |---|---|
     | `hyper-bind` | `web-bind` |
@@ -570,12 +574,13 @@ gusta-first: [1, 3, 5]
     | `GUSTA_HYPER_CONTROL` | `GUSTA_WEB_CONTROL` |
     | `GUSTA_HYPER_DEV` | `GUSTA_HOST_DEV` |
     | `GUSTA_HYPER_INSTANCE` | `GUSTA_HOST_INSTANCE` |
-  - While a return to a version that reads the old name is supported →=HYPER-59, a renamed settings key is kept under both names:
-    - A write under either name writes both lines with the same value, also in a file that had neither. Removing the setting removes both lines.
-    - Two lines of one setting are no duplicate. When they differ, the old line is read, and every reading of the settings reports the two lines as a warning. ← this version writes both alike, so only a version that knows the old name alone wrote later, or a hand that edited one line
-    - A file with one of the two lines is read by that line.
+  - While a return to a version that reads the old name is supported →=HYPER-59, the settings file holds a renamed setting under its old key alone. The file keeps the old key names until the later release of →=HYPER-59. ← an older version reads, removes and keeps from a project session only the key it knows: a line under a name it does not know would bring back a value its owner removed, and would pass to a project session
+    - The new name is what a person types and sees. A command and the settings sheet take it as input, and `vibe settings`, `gusta config`, the settings sheet and every help text show it alone. The old key is taken as input too.
+    - A write under either name writes one line under the old key, also in a file that had none, and removes a line of the same setting under the new name. Removing the setting removes its line under either name.
+    - A line under the new name gets into a file by hand only. Alone, it is read, with a warning that names the line and the key the file keeps. Beside a line under the old key it is not read, and the warning says so. ← the old line is the one every version reads
+    - The warning is shown by `gusta config`, by `vibe settings` and by the doctor of the host. It never stops a reading.
+    - One command keeps the old key in what it prints: the one the doctor gives for the server's first copy. ← that copy can be of an older version, and every version takes the old key
     - The settings handed to a project session →=ARCH-18 leave out the host's keys under both names. ← a rename must not widen what a project session reads
-    - `vibe settings`, `gusta config` and the settings sheet show the new name alone.
   - A renamed environment variable is kept under both names for as long:
     - A read takes the new name first and then the old one.
     - Whatever sets a variable sets both names with the same value. Nothing else gets one: no unit file, no project session and no unit that stays gets a variable it did not get under the old name.
@@ -587,31 +592,39 @@ gusta-first: [1, 3, 5]
     | stays with | what |
     |---|---|
     | the always-on host | public addresses, Live, domains and external access |
-    | the always-on host | pairing of devices and the notifications pushed to them |
+    | the screen | pairing of devices and the notifications pushed to them |
     | the always-on host | the server's users, requests for rights and containers →=ARCH-18 |
     | the always-on host | the server's own upgrade and promotion, with the owner's added screens and theme |
     | the always-on host | the update of an agent tool that stayed behind |
-    | the always-on host | the lobby, its assignment of projects and its memory |
+    | the screen | the lobby, its assignment of projects and its memory |
     | the always-on host | the hourly removal as a timer →=ARCH-33 |
     | the screen | progress plans, confirmation cards and settings cards: how a thing is shown, never a state the core lacks |
   - Without a host the core alone gives:
     - the removal at the end of a planning conversation →=ARCH-33
     - the open plans with the stage each has reached, in the full output of `vibe status` and in its summary section. The entry skill called with no request names them and their next stage when a plan is open and no task remains, instead of starting execution.
     - the waiting comparisons with what each option says, from `gusta choices`: one reading, which the web backend uses too →~HYPER-53. `gusta choices list` keeps the groups and the fields it gives.
-    - one branch served as a showcase on this machine, with an end →=ARCH-34. On a machine with a host only the account that may run project code →=ARCH-18 starts one, and the entry gives the core that check. Its public address stays with publishing →~HYPER-6.
+    - one branch served as a showcase on this machine, with an end →=ARCH-34. Its public address stays with publishing →~HYPER-6.
+  - A branch that the core serves as a showcase:
+    - On a machine with a host only the account that may run project code →=ARCH-18 starts, lists or stops one. The entry gives the core that check, and the check comes before the command reads or runs anything of the project, Git included. ← Git runs what a project's configuration names
+    - On Linux a machine has no host for this command only when the caller is not root, neither of the server's accounts exists and their records raise no problem. A record that is partial, damaged or unreadable refuses. On macOS and Windows no machine has a host.
+    - The removal →=ARCH-33 finds a served branch by its own mark and record, never by a branch name. It stops one that is past its time limit, whatever `prune-branches` says, and removes the worktree and the record of one that no longer runs.
+    - Stopping a process and removing files are separate steps. A worktree with a changed or untracked file stays, and with `prune-branches: false` every worktree stays.
+    - The served branch is the user's. It is never deleted or moved, here or on the remote.
   - It is checked in two places:
     - A test lists the core modules that import a module of the screen, the host or the publishing. No module joins the list.
     - A task that gives a screen a feature names the command or the skill step that gives it without the screen, or the row of the table above that it falls under.
 - ARCH-44 [o] A renamed SSOT domain keeps its decision numbers, and history is not rewritten.
   - A decision keeps its number under the new domain ID, and the document stays one document.
   - Live documents are rewritten to the new ID: SSOT, STATE, active tasks and ideation, code and test comments, design notes and the agent instruction files.
-  - `tasks/done/`, `ideation/done/`, `reports/`, RELEASES entries, the entries of `CHANGELOG.md` for released versions, `docs/history/`, the chg lines written before the rename and commit messages keep the old ID and the old names. ← they record what was true when written
-  - The head of the renamed document names the old ID and the rev up to which it was used.
+  - `tasks/done/`, `ideation/done/`, `reports/`, the saved history of a work group under `work/`, RELEASES entries, the entries of `CHANGELOG.md` for released versions, `docs/history/`, the chg lines written before the rename and commit messages keep the old ID and the old names. ← they record what was true when written
+  - The head of the renamed document names the old ID and the rev up to which it was used. That note cites no decision: lint and a search for old IDs allow it.
+  - The rename waits while a task that another session is doing, or has finished and not landed, cites the domain. No doing task is rewritten. ← a doing task is its implementer's alone, and a session that still works would cite a document that is gone
   - This repository's rename of a domain adds no entry to `src/migrate.mjs`. ← a target project has no such domain
   - HYPER is renamed WEB: a decision `WEB-n` is the decision `HYPER-n`.
 
 
 ## chg
+- r68 261228 ARCH-33✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ A renamed settings key written under both names → the file holds the old key alone, the new name is input and output, and a hand-written new line is read with a warning only when alone. Exceptions → also the DNS mark, the guide stub, the alias clause and the test of old names. Pairing and the lobby with the always-on host → with the screen. A served branch checked at its start → at start, list and stop before any Git, and removed by its own mark with no branch deleted. The planning end → a comparison that is active or unclear is left whole. A domain rename → waits for doing tasks, and `work/` is history.
 - r67 261228 ARCH-15✎ ARCH-29+ A reviewer at the capability of its worker or of its task `run:`, effort included → at their class, at least balanced, with high effort. A review fix task without `run:` → with the `run:` of the task it fixes. A Claude loop unit at the tool's own cache lifetime → at the 5-minute one after three recorded units without a wait over five minutes.
 - r66 261228 ARCH-42✎ Two lines of one setting that differ read by the old line without a word → read by the old line and reported as a warning.
 - r65 261228 ARCH-41✎ A failed check that could not be compared was not ruled: a unit of the loop was merged with a line in the report and a worker of a work group was blocked → it holds the task in both, without a repair turn.
