@@ -18,8 +18,7 @@ Owner's request (261228): the settings screen is only long vertically and reachi
 - v1: regrouping of the existing sections / not: new settings, changes inside a section, the project settings sheet in a room
 
 ## views
-- [?] a-tabs: three tabs (Screen · GUSTA · Connection), each holding today's cards → settings-tabs/a-tabs.html
-- [?] b-index: an index page with each section's present state on its row; a row opens that section alone with a back button → settings-tabs/b-index.html
+- -
 
 ## prototype
 - -
