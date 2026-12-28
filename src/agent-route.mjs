@@ -71,13 +71,16 @@ const fitEffort = (efforts, wanted) => {
   const known = EFFORTS.filter((effort) => efforts.includes(effort))
   return known.filter((effort) => EFFORTS.indexOf(effort) <= EFFORTS.indexOf(wanted)).at(-1) ?? known[0] ?? null
 }
-// The model of a tool's list that a named one is: itself, else (a full model ID) one of its family.
+// The model of a tool's list that a named one takes its efforts from: itself, else one of its family. The family tells
+// how the model runs, not that the tool has it.
 const modelEntry = (entry, model) => {
   const models = entry?.models ?? [], family = modelFamily(entry?.tool, model)
   return models.find((item) => item.model === model) ?? (family ? models.find((item) => modelFamily(entry.tool, item.model) === family) : null) ?? null
 }
-// Whether a tool can take a named model as far as its list tells. An unread list tells nothing.
-const mayTake = (entry, model) => !entry?.models?.length || Boolean(modelEntry(entry, model))
+// Whether a tool can take a named model as far as its list tells: it lists that model, or it is Claude Code with the
+// alias of the family, which stands for its full model IDs. An unread list tells nothing.
+const mayTake = (entry, model) => !entry?.models?.length ||
+  entry.models.some((item) => item.model === model || (entry.tool === 'claude' && item.model === modelFamily('claude', model)))
 // Whether delegated sessions on a tool run at its own setting: models carries the mode and does not name it.
 const atOwnSetting = (models, tool) => Boolean(models[OWN_SETTING]) && !Object.hasOwn(models, tool)
 const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'model', 'effort'].filter((key) => pattern[key]).map((key) => [key, pattern[key]]))
@@ -229,11 +232,28 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   scope = scope.filter((tool) => !lacking.includes(tool))
   const skipped = [...refused, ...lacking.map((tool) => ({ option: { tool, model: pin.model }, reason: 'model-unavailable' })), ...scope.filter(stateOf).map((tool) => ({ option: { tool }, reason: stateOf(tool) }))]
   const ready = scope.filter((tool) => !stateOf(tool))
-  // A reviewer has one option per model: at its start's effort, or the nearest that model takes. A pinned effort and
-  // the owner's one for the role replace it later.
-  const standing = (option) => !reviewing || option.effort === fitEffort(listed(option.tool, option.model)?.efforts, start.effort)
+  // The effort of the start as the pinned model takes it on a tool. null = the tool lists no model of its family.
+  const pinnedEffort = (tool) => {
+    const entry = modelEntry(tools.get(tool), pin.model)
+    return entry ? fitEffort(entry.efforts, start.effort) : null
+  }
+  // A reviewer has one option per model: at the start's effort, or the nearest that model takes. A pinned effort and the
+  // owner's one for the role replace it later. The options come from the models themselves: of two with the same class
+  // and effort the catalog keeps one, and that one may be blocked. rank: the one it keeps goes first. near: the score of
+  // the option of its class whose effort is nearest the start's. A class stands where that one does, and it goes first.
+  const reviewOptions = (tool) => {
+    const models = (tools.get(tool)?.models ?? []).filter((entry) => !entry.superseded)
+      .sort((a, b) => Number(b.known) - Number(a.known) || (a.priority ?? Infinity) - (b.priority ?? Infinity) || 0)
+    const routes = pin.model ? [{ tool, model: pin.model, effort: pinnedEffort(tool) }]
+      : models.map(({ model, efforts }) => ({ tool, model, effort: fitEffort(efforts, start.effort) })).filter(({ effort }) => effort)
+    const tierOf = ({ model }) => familyTier(tool, model).tier
+    const free = routes.filter((route) => !isBlocked({ ...route, effort: pin.effort ?? route.effort }))
+    return routes.map((route, rank) => ({ ...route, score: scoreOf(route), cost: costOf(route), rank,
+      near: capability(tierOf(route), fitEffort(free.filter((peer) => tierOf(peer) === tierOf(route)).map(({ effort }) => effort), start.effort)) }))
+  }
   // A tool at its own setting has that one option, of unknown capability.
-  const usable = [...(catalog.options ?? []).filter((option) => ready.includes(option.tool) && !own(option.tool) && standing(option)),
+  const usable = [...(reviewing ? ready.filter((tool) => !own(tool)).flatMap(reviewOptions)
+    : (catalog.options ?? []).filter((option) => ready.includes(option.tool) && !own(option.tool))),
     ...ready.filter(own).map((tool) => ({ ...withPin(tool), score: null, cost: 0 }))]
   for (const pattern of blocked) if (usable.some((option) => matches(pattern, settle(option))) || ready.some((tool) => matches(pattern, settle(withPin(tool))))) skipped.push({ option: named(pattern), reason: pattern.reason ?? 'blocked' })
   const open = usable.filter((option) => !isBlocked(option))
@@ -268,23 +288,19 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const key = (option) => role === 'probe'
     ? [order(option.tool), option.cost, -option.score]
     : [lack(option), over(option.tool) ? 1 : 0, other(option) ? 0 : 1, preferred(option) ? 0 : 1,
-        known(option) ? Math.abs(option.score - (target ?? option.score)) : 0,
-        wanted && option.model && familyTier(option.tool, option.model).tier !== wanted.tier ? 1 : 0, option.cost, order(option.tool)]
+        known(option) ? Math.abs((option.near ?? option.score) - (target ?? option.score)) : 0,
+        wanted && option.model && familyTier(option.tool, option.model).tier !== wanted.tier ? 1 : 0,
+        known(option) ? Math.abs(option.score - (option.near ?? option.score)) : 0, option.cost, order(option.tool), option.rank ?? 0]
   const compare = (a, b) => {
     const [x, y] = [key(a), key(b)]
     for (let index = 0; index < x.length; index++) if (x[index] !== y[index]) return x[index] - y[index]
     return a.tool.localeCompare(b.tool) || (a.model ?? '').localeCompare(b.model ?? '')
   }
   // The recommended model may be one the catalog folded into another of its tier: it still runs as written. It is no
-  // option of a reviewer.
-  const pool = !reviewing && available && !open.some((option) => same(option, available)) ? [...open, { ...available, cost: costOf(available) }] : open
+  // option of a reviewer, whose blocked ones are left out below, at the effort they would run at.
+  const pool = reviewing ? usable : available && !open.some((option) => same(option, available)) ? [...open, { ...available, cost: costOf(available) }] : open
   const ordered = [...pool].sort(compare)
   const candidates = []
-  // The wanted effort as the pinned model takes it on a tool. null = the tool does not list the model.
-  const pinnedEffort = (tool) => {
-    const entry = modelEntry(tools.get(tool), pin.model)
-    return entry ? fitEffort(entry.efforts, wanted.effort) : null
-  }
   // One tool's first route: a pinned model at the effort its list (or its family's) takes, else the
   // combination nearest the start, else (nothing listed) the tool's own setting. A blocked one is left
   // out, so the next tool's start comes before another combination of this tool.
@@ -307,11 +323,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     candidates.push(candidate)
   }
   if (defaulted) [...ready].sort((a, b) => (other({ tool: a }) ? 0 : 1) - (other({ tool: b }) ? 0 : 1)).forEach((tool) => add(first(tool)))
-  for (const option of ordered) {
-    // A reviewer's named model runs at the start's effort, not at that of the option it replaces.
-    const effort = reviewing && pin.model ? pinnedEffort(option.tool) : option.effort
-    add(option, { tool: option.tool, model: pin.model ?? option.model, effort: pin.effort ?? effort })
-  }
+  for (const option of ordered) add(option, { tool: option.tool, model: pin.model ?? option.model, effort: pin.effort ?? option.effort })
   // First routes precede the explicit combinations, so the floor, usage and the other tool order the two groups
   // together (stable sorts, the last rule first).
   if (defaulted) candidates.sort((a, b) => Number(other(b)) - Number(other(a)))
