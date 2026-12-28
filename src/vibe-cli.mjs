@@ -235,6 +235,14 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 ideation 문서·그 폴더·STATE만 커밋해 기획 브랜치에 올린다(plan-push). 결과의 remote가 올라간 곳, 없으면 reason
   vibe sketch stop <slug> | --all [--json]      기록된 스케치 서버 정지·기록 삭제
   vibe sketch status [--json]                   기록된 스케치 서버와 alive
+  vibe showcase serve --branch <name> --command '<dev server using $PORT>' [--ready-timeout-ms 120000] [--json]
+                                                브랜치 하나를 이 기기에서 띄우고 http://127.0.0.1:<port>를 출력한다. 상시 서버는 필요 없다.
+                                                명령은 브랜치 끝을 받은 별도 worktree에서 돈다. 추적 파일만 있으므로 설치와 환경 값은 명령이 마련하고(예: 'npm ci && npm run dev') 127.0.0.1의 $PORT에만 바인드한다.
+                                                시간 한도(endsAt)가 되면 스스로 멈춘다. 같은 브랜치를 다시 띄우면 돌던 것을 멈추고 브랜치 끝에서 새로 시작한다. 브랜치는 만들거나 옮기거나 지우지 않는다.
+                                                상시 서버가 있는 기기에서는 serve·list·stop 모두 프로젝트 사용자만 쓸 수 있다
+  vibe showcase list [--json]                   지금 돌고 있는 쇼케이스와 끝나는 시각
+  vibe showcase stop <branch> [--json]          멈추고 worktree를 지운다. 바뀐 파일이나 추적하지 않는 파일이 있거나 SETTINGS prune-branches가 false면 worktree와 기록을 남기고
+                                                그 경로를 알린다(kept). 다음 serve가 남은 worktree 중 깨끗한 것을 다시 쓴다
   vibe preflight [--probe <command> [--provider claude|codex] [--allow-tool <rule> ...]]
                                                 맡김 전 점검: push 권한·조정 브랜치(coord-push)·lint·절전 방지·CI 접근·헤드리스 워커 실측
                                                 (probe는 agents 정책 첫 도구의 가장 싼 조합). agents 행은 막지 않고 정책 출처를 알림(stale이면 warning true).
@@ -250,7 +258,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 batch/group은 production 이전이면 E2E만 하는 명령을 건너뛰고(checks[].status skipped·skipped[],
                                                 전부 건너뛰면 status skipped — 통과 아님), 다른 검사와 섞인 명령은 통째로 실행하며 warnings[]로
                                                 분리를 알린다. production은 실행하고 warnings[]. --heavy E2E 재현은 production에서만
-공통: --target <path>, --remote <name>. 출력은 JSON(brief는 기본 마크다운, sketch는 --json 없으면 한 줄). check는 요약·실패 이름·마지막 8줄·전체 로그 경로만 출력.
+공통: --target <path>, --remote <name>. 출력은 JSON(brief는 기본 마크다운, sketch·showcase는 --json 없으면 한 줄). check는 요약·실패 이름·마지막 8줄·전체 로그 경로만 출력.
 `
 
 const allowed = {
@@ -263,7 +271,7 @@ const allowed = {
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
   awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms', 'remote'],
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'prefer', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
-  sketch: ['port', 'ttl-ms', 'remote'],
+  sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'],
 }
 const flags = { settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // A preference that cannot be read, or that stands beside a pin of the user, is refused before the command starts.
@@ -344,6 +352,12 @@ const actions = {
     if (!Object.hasOwn(SKETCH_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe sketch <${Object.keys(SKETCH_STEPS).join('|')}>`)
     return SKETCH_STEPS[options.step](options)
   },
+  // `check`: who may run project code on this machine, as bin/gusta.mjs asked before it reached the project (ARCH-43).
+  showcase: async (options, { check }) => {
+    const { SHOWCASE_STEPS } = await import('./branch-serve.mjs')
+    if (!Object.hasOwn(SHOWCASE_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe showcase <${Object.keys(SHOWCASE_STEPS).join('|')}>`)
+    return SHOWCASE_STEPS[options.step](options, { check })
+  },
 }
 
 // Top-level gusta commands a session may reach for under vibe by mistake.
@@ -363,7 +377,7 @@ export function commandHelp(command) {
   return own.length ? `${own.map((block) => block.join('\n')).join('\n')}\n${lines.find((line) => line.startsWith('공통:'))}\n` : HELP
 }
 
-export async function runVibeCLI(args) {
+export async function runVibeCLI(args, { check } = {}) {
   // Words after `--` belong to the checked command (vibe check -- tool --help).
   const own = args.includes('--') ? args.slice(0, args.indexOf('--')) : args, asked = own.includes('--help') || own.includes('-h')
   if (!args.length || (asked && (args[0].startsWith('-') || !Object.hasOwn(allowed, args[0])))) { process.stdout.write(HELP); return }
@@ -388,7 +402,7 @@ export async function runVibeCLI(args) {
     if (options.step === 'gaps') while (args[0] && !args[0].startsWith('--')) (options.tasks ??= []).push(args.shift())
     else if (args[0] && !args[0].startsWith('--')) options.task = args.shift()
   }
-  if (action === 'ab' || action === 'sketch') { options.step = args.shift(); if (args[0] && !args[0].startsWith('--')) options.slug = args.shift() }
+  if (['ab', 'sketch', 'showcase'].includes(action)) { options.step = args.shift(); if (args[0] && !args[0].startsWith('--')) options[action === 'showcase' ? 'branch' : 'slug'] = args.shift() }
   let command = null
   while (args.length) {
     const argument = args.shift()
@@ -424,13 +438,17 @@ export async function runVibeCLI(args) {
     const { compact, ...input } = options
     if (compact && action === 'loop' && !input.dryRun) throw new SkillPackageError('loop --compact는 --dry-run과 함께 쓰세요.')
     if (compact && input.section) throw new SkillPackageError('status --compact와 --section은 함께 쓸 수 없습니다.')
-    const result = await actions[action](input)
+    const result = await actions[action](input, { check })
     // A brief is read by a model: markdown with an end line unless JSON is asked for.
     if (action === 'brief' && !options.json) {
       process.stdout.write(result.view ? (await import('./vibe-brief.mjs')).renderBriefView(result)
         : (await import('./spec-context.mjs')).renderBrief(options.full || options.deep ? result : (await import('./brief-delivery.mjs')).deliveryBrief(result)))
     } else if (action === 'sketch' && !options.json) {
       process.stdout.write((await import('./vibe-sketch.mjs')).renderSketch(options.step, result))
+    } else if (action === 'showcase' && !options.json) {
+      const { out, note } = await (await import('./branch-serve.mjs')).renderShowcase(options.step, result)
+      process.stdout.write(out)
+      process.stderr.write(note)
     } else if (compact) {
       const { compactStatus, compactPlan } = await import('./start-preview.mjs')
       printJSON(action === 'status' ? compactStatus(result) : compactPlan(result))

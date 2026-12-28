@@ -5,7 +5,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { HYPER_USERS, asProjectUser, asServiceUser, ensureProfiles, ensureUsers, handToServiceUser, profilesProblem, projectAccess, renewRuntime, run, servicePath, serveRefusal } from '../src/hyper-users.mjs'
+import { HYPER_USERS, PROJECT_CODE, asProjectUser, asServiceUser, developmentRun, ensureProfiles, ensureUsers, handToServiceUser, inspectUsers, profilesProblem, projectAccess, projectCodeRefusal, renewRuntime, run, servicePath, serveRefusal } from '../src/hyper-users.mjs'
 import { projectId } from '../src/hyper-contract.mjs'
 import { projectLauncher } from '../src/hyper-launch.mjs'
 
@@ -255,6 +255,72 @@ test('the server runs only as the service user and only with project sessions of
   assert.match(await refusal(990, { users: ['gusta'] }), /Project sessions cannot run as gusta-work/)
   assert.match(await refusal(990, { sudo: false }), /cannot run as gusta-work: sudo: a password is required/)
   assert.match(await refusal(990, { groups: 'gusta-work docker' }), /Remove it from: docker/)
+})
+
+// Who may run project code, by machine. Each row: the machine, the answers of single commands on it that differ, the first line
+// of the refusal for the project user, the service user, an owner's account and root (null: it may), and the lines below it.
+const { noUser: { en: NO_USER }, notIts: { en: NOT_ITS } } = PROJECT_CODE
+const both = ['gusta', 'gusta-work'], records = '/etc/gusta-hyper', onlyProject = [null, NOT_ITS, NOT_ITS, NOT_ITS], none = Array(4).fill(NO_USER)
+const denied = what => no(`cannot read ${what}: Permission denied`)
+const HOSTS = [
+  ['both accounts', { users: both }, {}, onlyProject],
+  // The project user is told the problem alone: the project's own session is what it is.
+  ["both accounts, the project account's groups not read", { users: both }, { 'id -Gn gusta-work': no() }, ['', NOT_ITS, NOT_ITS, NOT_ITS], /^gusta-work must be in no group but its own, and its groups could not be read\.$/],
+  ['both accounts, the project account in another group', { users: both, groups: 'gusta-work docker' }, {}, ['', NOT_ITS, NOT_ITS, NOT_ITS], /Remove it from: docker/],
+  ['both accounts with one id', { users: both, projectId: 990 }, {}, ['', '', NOT_ITS, NOT_ITS], /user ids of their own, other than 0/],
+  ['both accounts, the project account with the id 0', { users: both, projectId: 0 }, {}, Array(4).fill(NOT_ITS), /user ids of their own, other than 0/],
+  ['the service account alone', { users: ['gusta'] }, {}, Array(4).fill(NOT_ITS)],
+  ['the project account alone', { users: ['gusta-work'] }, {}, none],
+  ['both accounts, GUSTA created neither', { users: both, records: [] }, {}, none, /The account gusta exists and GUSTA did not create it.*\n.*The account gusta-work exists and GUSTA did not create it/],
+  ['both accounts, GUSTA did not create the service account', { users: both, records: ['gusta-work'] }, {}, none, /^The account gusta exists and GUSTA did not create it/],
+  ['both accounts, GUSTA did not create the project account', { users: both, records: ['gusta'] }, {}, Array(4).fill(NOT_ITS), /^The account gusta-work exists and GUSTA did not create it/],
+  ['both accounts, others than root can change the records folder', { users: both, paths: { [records]: '0 41ff' } }, {}, none, /^Others than root can change \/etc\/gusta-hyper/],
+  ['neither account, others than root can change the records folder', { paths: { [records]: '1000 41ed' } }, {}, none, /^Others than root can change \/etc\/gusta-hyper/],
+  ["a service account's record that does not hold its id", { users: both }, { 'cat /etc/gusta-hyper/gusta': ok('12\n') }, none, /^The account gusta exists/],
+  ["a project account's record that does not hold its id", { users: both }, { 'cat /etc/gusta-hyper/gusta-work': ok('\n') }, Array(4).fill(NOT_ITS), /^The account gusta-work exists/],
+  ["a service account's record that cannot be read", { users: both }, { 'cat /etc/gusta-hyper/gusta': denied('the record') }, none, /^The account gusta exists/],
+  ["a project account's record that cannot be read", { users: both }, { 'cat /etc/gusta-hyper/gusta-work': denied('the record') }, Array(4).fill(NOT_ITS), /^The account gusta-work exists/],
+]
+// Machines that the inspection takes for one without a server, with nothing it reports as a problem.
+const UNESTABLISHED = [
+  ['getent is missing', {}, Object.fromEntries(both.map(name => [`getent passwd ${name}`, { ...no('spawn getent ENOENT'), missing: true }])), /the lookup of the account gusta failed \(spawn getent ENOENT\)/],
+  ['an account lookup that ended with another code', {}, { 'getent passwd gusta-work': no('', 3) }, /the lookup of the account gusta-work failed \(exit code 3\)/],
+  ['an account lookup answered with another name', {}, { 'getent passwd gusta': ok('someone:x:990:990::/home/someone:/bin/sh\n') }, /answered for the account gusta, but not with that account/],
+  ['an account lookup answered without a numeric id', {}, { 'getent passwd gusta-work': ok('gusta-work:x:::/home/gusta-work:/bin/sh\n') }, /answered for the account gusta-work, but not with that account/],
+  ['/ cannot be read', { paths: { '/': undefined } }, {}, /\/ or \/etc could not be read/],
+  ['/etc cannot be read', { paths: { '/etc': undefined } }, {}, /\/ or \/etc could not be read/],
+  ['the records folder cannot be read', {}, { [`stat -c %u %f ${records}`]: denied(records) }, /\/etc\/gusta-hyper could not be read \(cannot read \/etc\/gusta-hyper: Permission denied\)/],
+  ['a records folder while neither account exists', { records: ['gusta'] }, {}, /\/etc\/gusta-hyper exists, but neither gusta nor gusta-work does/],
+]
+const answering = (options, answers) => { const { call } = machine(options); return async (command, args, more) => answers[[command, ...args].join(' ')] ?? call(command, args, more) }
+
+test('project code runs as the project user of a host, and where there is no host as anyone but root', async () => {
+  const asked = async (name, call, { projectId = 991 }, expected, below = /^$/) => {
+    for (const [index, uid] of [projectId, 990, 1000, 0].entries()) {
+      const refusal = await projectCodeRefusal({ call, uid, platform: 'linux' }), first = expected[index], text = `${name}, user id ${uid}`
+      if (first === null) { assert.equal(refusal, null, text); continue }
+      const lines = refusal.en.split('\n')
+      if (first) assert.equal(lines.shift(), first, text)
+      assert.match(lines.join('\n'), below, text)
+      assert.equal(refusal.ko.split('\n').length, refusal.en.split('\n').length, text)
+    }
+  }
+  for (const [name, options, answers, expected, below] of HOSTS) await asked(name, answering(options, answers), options, expected, below)
+  for (const [name, options, answers, below] of UNESTABLISHED) await asked(name, answering(options, answers), options, none, below)
+  await asked('an inspection that fails', async () => no('no such program'), {}, none, /the lookup of the account gusta failed \(no such program\)/)
+  await asked('neither account and no records folder', answering({}, {}), {}, [null, null, null, NO_USER])
+  // No account is inspected where no machine has a host.
+  for (const platform of ['darwin', 'win32']) for (const uid of [undefined, 0, 990, 991, 1000]) {
+    assert.equal(await projectCodeRefusal({ call: () => assert.fail('an account was inspected'), uid, platform }), null)
+  }
+})
+
+test('what the inspection could not establish stays no problem for a server start, a development run and the first run', async () => {
+  for (const [name, options, answers] of UNESTABLISHED) {
+    const accounts = await inspectUsers({ call: answering(options, answers) })
+    assert.deepEqual(accounts, { service: null, project: null, problems: [], absent: true }, name)
+    assert.equal(developmentRun({ dev: true, uid: 1000, accounts }), true, name)
+  }
 })
 
 test('only the service user of a complete server reaches projects as the project user', async () => {

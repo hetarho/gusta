@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util'
 import { ENV, readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { COMMAND_GROUPS, HYPER_COMMANDS, LOCAL_TOKEN_HEADER, loadModule, serverFile } from './hyper-contract.mjs'
-import { HYPER_USERS, developmentRun, handToServiceUser, inspectUsers, serveRefusal } from './hyper-users.mjs'
+import { HYPER_USERS, PROJECT_CODE, developmentRun, handToServiceUser, inspectUsers, projectCodeRefusal, serveRefusal } from './hyper-users.mjs'
 import { processAlive } from './loop-control.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -84,10 +84,16 @@ const LOCAL_COMMANDS = {
 // Who runs this counts, not what the environment holds: anyone can set a project token there.
 async function previewRoute(step, { t, dev, call, uid = process.getuid?.(), platform = process.platform }) {
   if (platform !== 'linux' || !['start', 'list', 'stop'].includes(step)) return {}
-  const accounts = await inspectUsers({ call }), { service, project } = accounts
+  const accounts = await inspectUsers({ call }), { service, project, problems } = accounts
+  const refused = ({ en, ko }) => ({ refused: t(en, ko) })
+  // On a sound host one rule says who runs project code, here and for `vibe showcase` (ARCH-43). Any other machine keeps the
+  // answers below, which let through callers that the rule refuses.
+  if (step === 'start' && service && project && !problems.length) {
+    const refusal = await projectCodeRefusal({ call, uid, platform, accounts })
+    return refusal ? refused(refusal) : {}
+  }
   if (uid !== 0 && uid === project?.uid || (step === 'start' ? developmentRun({ dev, uid, accounts }) : !service)) return {}
-  if (step === 'start' && !service) return { refused: t('A preview runs the project\'s code, and this server has no user of its own for that yet. Run gusta vps first.', '미리보기는 프로젝트의 코드를 실행하는데, 이 서버에는 아직 그 일을 맡을 전용 사용자가 없습니다. 먼저 gusta vps를 실행하세요.') }
-  if (step === 'start') return { refused: t('A preview runs the project\'s code, so only the project\'s own session starts it. Ask for it in the project\'s room.', '미리보기는 프로젝트의 코드를 실행하므로 프로젝트 자신의 세션만 시작합니다. 프로젝트 방에서 요청하세요.') }
+  if (step === 'start') return refused(service ? PROJECT_CODE.notIts : PROJECT_CODE.noUser)
   return uid === service.uid ? { ownServer: true } : { handOver: true }
 }
 

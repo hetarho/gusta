@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T14:09:49.115Z",
-  "sourceCommit": "445231166f4a36a2459c440e788b9f4afb6e074a",
+  "snapshotAt": "2026-12-28T14:36:07.171Z",
+  "sourceCommit": "dafc83b044346a10709ba5cf768605f49cf086f1",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,9 +113,9 @@
   },
   "summary": {
     "total": 19,
-    "completed": 12,
-    "remaining": 7,
-    "running": 1,
+    "completed": 13,
+    "remaining": 6,
+    "running": 0,
     "review": 0,
     "blocked": 0,
     "unassigned": 6
@@ -149,15 +149,6 @@
         "T665"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T676",
-      "title": "Serving one branch as a showcase is a core command with a user check before any Git and an end of its own",
-      "dep": [
-        "T657",
-        "T674"
-      ],
-      "status": "doing"
     },
     {
       "id": "T685",
@@ -1320,19 +1311,68 @@
       "contributors": [
         "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
       ],
-      "status": "doing",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-28T13:56:29.753Z",
       "startCommit": "445231166f4a36a2459c440e788b9f4afb6e074a",
+      "verifiedCommit": "f37553bd8939108a3716eaa184949bb0f2b842c9",
+      "submittedBase": "dafc83b044346a10709ba5cf768605f49cf086f1",
+      "submissionId": "0603dadb-b0ea-4e7f-b30f-167eccf9146b",
+      "submittedAt": "2026-12-28T14:34:25.947Z",
+      "risk": null,
       "dispatch": {
-        "id": "f6c496cb-a620-43cc-9a30-b129d726ec66",
+        "id": "3fb48f40-cca7-4bf8-b5d3-dec0452cd6db",
         "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 1,
         "provider": "claude",
         "model": "opus",
-        "status": "running",
-        "startedAt": "2026-12-28T13:56:30.458Z"
-      }
+        "status": "finished",
+        "startedAt": "2026-12-28T14:34:26.896Z",
+        "finishedAt": "2026-12-28T14:36:06.289Z",
+        "error": null,
+        "summary": "T676 at f37553bd meets its acceptance and ARCH-43/34/33/18; no P1 or P2 found.\n- Check order: the entry calls projectCodeRefusal before the global-install maintenance and before applyIdentity, and a refused caller skips both. The core refuses serve, list, stop and the watcher without {refused: null}.\n- Fail closed: the five unestablished cases and the damaged records refuse, while inspectUsers' problems and absent values stay unchanged.\n- Preview route: previewRoute uses the shared function only for start on a sound host. I compared it with the base source, and the answers are the same there and unchanged elsewhere.\n- Lifecycle: the process stops before any file is looked at. Mark, record, changed files and prune-branches are honoured, removal is unforced, and no branch is created, moved or deleted. The existing prune ignores these detached worktrees.\n- Evidence: I read the three changed test files and the recorded task-tier run (510 pass), but did not rerun the tests. I ran lint (consistent, with one unrelated T693 warning), a merge-tree with the base (clean), the showcase help text, and the refusal function on this host (project user allowed, another account refused).\n- Not run by the worker: the Windows stop, and process identity by boot time on macOS and Windows. The full suite is left to the final gate."
+      },
+      "review": {
+        "id": "f050c283-54f4-4f08-8443-9e2bf4680ee4",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T676 at f37553bd meets its acceptance and ARCH-43/34/33/18; no P1 or P2 found.\n- Check order: the entry calls projectCodeRefusal before the global-install maintenance and before applyIdentity, and a refused caller skips both. The core refuses serve, list, stop and the watcher without {refused: null}.\n- Fail closed: the five unestablished cases and the damaged records refuse, while inspectUsers' problems and absent values stay unchanged.\n- Preview route: previewRoute uses the shared function only for start on a sound host. I compared it with the base source, and the answers are the same there and unchanged elsewhere.\n- Lifecycle: the process stops before any file is looked at. Mark, record, changed files and prune-branches are honoured, removal is unforced, and no branch is created, moved or deleted. The existing prune ignores these detached worktrees.\n- Evidence: I read the three changed test files and the recorded task-tier run (510 pass), but did not rerun the tests. I ran lint (consistent, with one unrelated T693 warning), a merge-tree with the base (clean), the showcase help text, and the refusal function on this host (project user allowed, another account refused).\n- Not run by the worker: the Windows stop, and process identity by boot time on macOS and Windows. The full suite is left to the final gate.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/branch-serve.mjs:84-90",
+            "message": "T676, optional: on Linux, running() accepts a live group whose leader is gone (bornAt null) without checking that the record is from this boot. If the machine restarts before the limit and the recorded number is reused by a leaderless process group of the same account, list shows it as the showcase, and stop or the next serve signals that unrelated group. This is rare. Applying the existing startedAt-against-uptime check to every record, not only those without `born`, would close the restart case. T695 reads the same records, so it can be fixed there."
+          }
+        ],
+        "commit": "f37553bd8939108a3716eaa184949bb0f2b842c9",
+        "baseCommit": "dafc83b044346a10709ba5cf768605f49cf086f1",
+        "submissionId": "0603dadb-b0ea-4e7f-b30f-167eccf9146b",
+        "createdAt": "2026-12-28T14:34:26.334Z",
+        "finishedAt": "2026-12-28T14:36:06.273Z"
+      },
+      "steps": [
+        {
+          "taskId": "T676",
+          "commit": "f37553bd8939108a3716eaa184949bb0f2b842c9",
+          "at": "2026-12-28T14:34:25.936Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T14:34:25.539Z",
+              "finishedAt": "2026-12-28T14:34:25.776Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T14:34:25.539Z",
+          "finishedAt": "2026-12-28T14:34:25.776Z"
+        }
+      ]
     },
     {
       "id": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
@@ -1354,6 +1394,8 @@
       "submittedBase": "445231166f4a36a2459c440e788b9f4afb6e074a",
       "submissionId": "5d0e10bf-3464-4177-bba3-7b114b64f023",
       "submittedAt": "2026-12-28T14:09:13.608Z",
+      "integratedCommit": "dafc83b044346a10709ba5cf768605f49cf086f1",
+      "integratedAt": "2026-12-28T14:09:50.094Z",
       "risk": null,
       "dispatch": {
         "id": "efcd37cf-524a-41c6-b5c8-a4e43ab90c71",
@@ -1400,6 +1442,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T14:09:13.233Z",
           "finishedAt": "2026-12-28T14:09:13.464Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T14:09:49.522Z",
+          "finishedAt": "2026-12-28T14:09:49.774Z"
         }
       ]
     }
@@ -9401,6 +9450,280 @@
       "group": "onebrand",
       "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
       "taskId": "T660",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 336,
+      "at": "2026-12-28T14:09:49.920Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T14:09:49.522Z",
+            "finishedAt": "2026-12-28T14:09:49.774Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 337,
+      "at": "2026-12-28T14:09:50.094Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "dafc83b044346a10709ba5cf768605f49cf086f1",
+        "integratedAt": "2026-12-28T14:09:50.094Z"
+      }
+    },
+    {
+      "sequence": 338,
+      "at": "2026-12-28T14:34:25.152Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 339,
+      "at": "2026-12-28T14:34:25.358Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 340,
+      "at": "2026-12-28T14:34:25.393Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 341,
+      "at": "2026-12-28T14:34:25.947Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "f37553bd8939108a3716eaa184949bb0f2b842c9",
+        "submittedBase": "dafc83b044346a10709ba5cf768605f49cf086f1",
+        "submissionId": "0603dadb-b0ea-4e7f-b30f-167eccf9146b",
+        "submittedAt": "2026-12-28T14:34:25.947Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T676",
+            "commit": "f37553bd8939108a3716eaa184949bb0f2b842c9",
+            "at": "2026-12-28T14:34:25.936Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T14:34:25.539Z",
+                "finishedAt": "2026-12-28T14:34:25.776Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T14:34:25.539Z",
+            "finishedAt": "2026-12-28T14:34:25.776Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 342,
+      "at": "2026-12-28T14:34:25.963Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "f6c496cb-a620-43cc-9a30-b129d726ec66",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:56:30.458Z",
+          "finishedAt": "2026-12-28T14:34:25.963Z",
+          "error": null,
+          "summary": "T676 is done. `vibe showcase serve`, `list` and `stop` serve one branch on this machine with no running server, from the new core module `src/branch-serve.mjs`. All 10 acceptance items are ticked, and the task's result names every account and machine case with its answer.\n\nWhat holds now:\n- **Check before Git:** the entry asks `projectCodeRefusal` in `src/hyper-users.mjs` before any Git. A new global install runs Git in every registered project even before `applyIdentity`, so the check sits above that step too. A refused caller skips both.\n- **Preview unchanged:** `gusta web preview start`, `list` and `stop` answer as at the parent commit on 16 machine cases. The same test also passed against the parent's own source.\n- **End of a run:** `stop` or a detached watcher at 12 hours ends the process first and removes files after. Worktrees with changed or untracked files stay with their record, and so does every worktree under `prune-branches: false`.\n\nVerified through one `vibe check --tier task` run: lint and 510 tests in 30 files, 0 failures. Only the result text in the task file changed after it, and lint passed again. The full suite, builds and packaging are left to the final gate. `test/hyper-e2e.test.mjs` was not run (CI only).\n\nFor the planner:\n- **Host with a reported problem:** where both accounts are managed but the inspection reports a problem, `vibe showcase` refuses the project user and names the problem. The acceptance left this open, so I took the closed answer. `gusta web preview start` still passes there.\n- **Command that ends by itself:** its worktree and record stay until the next `serve` or `stop`, or T695's removal.\n- **Not run here:** the Windows stop (`taskkill`), and recognising a run by boot time on macOS and Windows.\n- **Not documented yet:** `CLAUDE.md` and `docs/design-notes.md` do not name the new module, because both are outside this task's touches.\n\nNothing was committed or staged. One of my cleanup commands was denied because its `rm` used a command substitution, so I removed my scratch folder by its literal path instead."
+        }
+      }
+    },
+    {
+      "sequence": 343,
+      "at": "2026-12-28T14:34:26.334Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "f050c283-54f4-4f08-8443-9e2bf4680ee4",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "f37553bd8939108a3716eaa184949bb0f2b842c9",
+          "baseCommit": "dafc83b044346a10709ba5cf768605f49cf086f1",
+          "submissionId": "0603dadb-b0ea-4e7f-b30f-167eccf9146b",
+          "createdAt": "2026-12-28T14:34:26.334Z"
+        }
+      }
+    },
+    {
+      "sequence": 344,
+      "at": "2026-12-28T14:34:26.896Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "3fb48f40-cca7-4bf8-b5d3-dec0452cd6db",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T14:34:26.896Z"
+        }
+      }
+    },
+    {
+      "sequence": 345,
+      "at": "2026-12-28T14:34:26.912Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "3fb48f40-cca7-4bf8-b5d3-dec0452cd6db",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T14:34:26.896Z"
+        }
+      }
+    },
+    {
+      "sequence": 346,
+      "at": "2026-12-28T14:36:06.273Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "f050c283-54f4-4f08-8443-9e2bf4680ee4",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T676 at f37553bd meets its acceptance and ARCH-43/34/33/18; no P1 or P2 found.\n- Check order: the entry calls projectCodeRefusal before the global-install maintenance and before applyIdentity, and a refused caller skips both. The core refuses serve, list, stop and the watcher without {refused: null}.\n- Fail closed: the five unestablished cases and the damaged records refuse, while inspectUsers' problems and absent values stay unchanged.\n- Preview route: previewRoute uses the shared function only for start on a sound host. I compared it with the base source, and the answers are the same there and unchanged elsewhere.\n- Lifecycle: the process stops before any file is looked at. Mark, record, changed files and prune-branches are honoured, removal is unforced, and no branch is created, moved or deleted. The existing prune ignores these detached worktrees.\n- Evidence: I read the three changed test files and the recorded task-tier run (510 pass), but did not rerun the tests. I ran lint (consistent, with one unrelated T693 warning), a merge-tree with the base (clean), the showcase help text, and the refusal function on this host (project user allowed, another account refused).\n- Not run by the worker: the Windows stop, and process identity by boot time on macOS and Windows. The full suite is left to the final gate.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/branch-serve.mjs:84-90",
+              "message": "T676, optional: on Linux, running() accepts a live group whose leader is gone (bornAt null) without checking that the record is from this boot. If the machine restarts before the limit and the recorded number is reused by a leaderless process group of the same account, list shows it as the showcase, and stop or the next serve signals that unrelated group. This is rare. Applying the existing startedAt-against-uptime check to every record, not only those without `born`, would close the restart case. T695 reads the same records, so it can be fixed there."
+            }
+          ],
+          "commit": "f37553bd8939108a3716eaa184949bb0f2b842c9",
+          "baseCommit": "dafc83b044346a10709ba5cf768605f49cf086f1",
+          "submissionId": "0603dadb-b0ea-4e7f-b30f-167eccf9146b",
+          "createdAt": "2026-12-28T14:34:26.334Z",
+          "finishedAt": "2026-12-28T14:36:06.273Z"
+        }
+      }
+    },
+    {
+      "sequence": 347,
+      "at": "2026-12-28T14:36:06.289Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "3fb48f40-cca7-4bf8-b5d3-dec0452cd6db",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T14:34:26.896Z",
+          "finishedAt": "2026-12-28T14:36:06.289Z",
+          "error": null,
+          "summary": "T676 at f37553bd meets its acceptance and ARCH-43/34/33/18; no P1 or P2 found.\n- Check order: the entry calls projectCodeRefusal before the global-install maintenance and before applyIdentity, and a refused caller skips both. The core refuses serve, list, stop and the watcher without {refused: null}.\n- Fail closed: the five unestablished cases and the damaged records refuse, while inspectUsers' problems and absent values stay unchanged.\n- Preview route: previewRoute uses the shared function only for start on a sound host. I compared it with the base source, and the answers are the same there and unchanged elsewhere.\n- Lifecycle: the process stops before any file is looked at. Mark, record, changed files and prune-branches are honoured, removal is unforced, and no branch is created, moved or deleted. The existing prune ignores these detached worktrees.\n- Evidence: I read the three changed test files and the recorded task-tier run (510 pass), but did not rerun the tests. I ran lint (consistent, with one unrelated T693 warning), a merge-tree with the base (clean), the showcase help text, and the refusal function on this host (project user allowed, another account refused).\n- Not run by the worker: the Windows stop, and process identity by boot time on macOS and Windows. The full suite is left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 348,
+      "at": "2026-12-28T14:36:06.404Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
