@@ -9,14 +9,17 @@ gusta-kind: review
 - Biggest risk: the reviewer rule turns a lower worker effort into a max-effort review. With gpt-6.1-terra that review read over ten times the tokens and left two of three sonnet@medium loops unfinished; 10 of its 13 requests for changes on T135 named no defect that deserved one.
 - With gpt-6-luna, the model the route picks for a sonnet@medium worker, the max-effort review read 3.4 times the tokens and missed a defect that landed in one of three loops.
 - Since the measurement a delegated session runs at its tool's own setting by default (ARCH r39). F2, F3 and F4 concern tools routed by difficulty or with one model; F1 concerns every Claude loop unit; F6 is fixed.
+- Re-measured 261228 on 0.29.0 with 27 loops. F1, F2 and the cost side of F3 held. F4 landed a failing result in one of three T135 runs. On this machine the tool's own setting cost 2.2 times the planned route on the first unit and 4.8 times to closure.
+- Of a unit's dollars 59% are cache writes. Sessions of one model share what they read only where their first tokens are the same, and a reviewer reads again most of what its worker read.
 
 ## findings
 - F1 [o] P2 src/agent-adapter.mjs:352: loop units write their prompt cache in the 1-hour class ← units whose waits stay under five minutes cost 18% to 24% less in the 5-minute class, for the same result →ARCH-29 →T691 →T692 →T693
 - F2 [o] P2 src/vibe-loop.mjs:916: a review fix task is written without `run:` ← a fix unit without a route ran on the tool's own setting at $0.47 to $2.05, against $0.31 to $0.33 on its task's route →ARCH-15 →T690
 - F3 [o] P2 src/agent-route.mjs:162: a reviewer's effort follows its worker's score up to max ← a sonnet@medium or opus@medium worker gets a max review; with gpt-6.1-terra at max on sonnet@medium work 2 of 3 loops ended parked →ARCH-15 →T689 →T693
-- F4 [?] P2 skills/gusta-create-task/SKILL.md:39: the planner's `run:` sits one step above what finished the task ← with the reviewer at high, on four past tasks the step below kept every check and cost 17% to 44% less
+- F4 [?] P2 skills/gusta-create-task/SKILL.md:39: the planner's `run:` sits one step above what finished the task ← with the reviewer at high the step below cost 17% to 44% less on four past tasks; re-measured 261228, one of three such T135 runs landed a result that fails its probe
 - F5 [?] P3 src/agent-adapter.mjs:385: read-only roles start in plan mode, where the tool runs the balanced class for the smallest ← a `simple` scout or a small reviewer is billed as balanced
 - F6 [o] P2 src/vibe-check.mjs:267: bug: the failed-test pattern lacks the mark `node --test` prints (✖) ← `failedTests` stayed empty in 9 of 9 failed checks, so each repair searches the log →T649
+- F7 [?] P3 src/agent-adapter.mjs:297: the unit contract and the task skill ride in each unit's user message, written to the cache again by every unit ← placed before the message, the next unit of that model read those 4.9k tokens from the cache: about 3% of a unit, under the spread between runs
 
 ## notes
 
@@ -99,7 +102,7 @@ gusta-kind: review
 - A fix unit for a sonnet@high task on the tool's own setting (fable): $2.049. Three with that task's route given on the command line: $0.322, $0.313, $0.306. All four landed with the probe passed and were approved.
 - Fixture of these four: the second baseline run's first commit with its review fix task open.
 - The variant that carries the route in the fix task ran once, in the second fnc run ($0.247 billed).
-- These ran before a session without `run:` got a model by difficulty. Under that rule such a fix unit starts at opus@high, which no run here priced.
+- These ran before a session without `run:` got a model by difficulty. Under that rule such a fix unit starts at opus@high, priced in the 261228 runs below.
 
 ### reviewers alone
 - The same reviewer job the loop saves, run stand-alone on fixed commit ranges of T135: five with one known defect each (three seeded, two real) and one clean.
@@ -180,11 +183,95 @@ gusta-kind: review
 ### state on 261228
 - The decisions and tasks were written against develop at 9f650a5 (0.29.0, ARCH r66). The findings keep their line numbers of 6196b8b; the tasks name today's places.
 - ARCH r39 made the tool's own setting the default of a delegated session, with `agents-models` naming the tools routed by difficulty or with one model. F2, F3 and F4 concern those tools.
-- No run measured the tool's own setting as that default. The nearest figures are the fix units: $0.47 to $2.05 on the tool's own setting against $0.31 to $0.33 on the task's route.
+- The tool's own setting as that default is priced in the 261228 runs below.
 - ARCH r57 lets the owner set a reviewer's effort (`agents-efforts`, `--reviewer-effort`). The setting changes the effort alone: by difficulty and with a list whose efforts reach max, reviewer effort high gives a sonnet@medium worker the smallest class at high and an opus@medium worker the balanced class.
 - F3 still holds on develop for tools routed by difficulty: a sonnet@medium worker gets the smallest class at max and an opus@medium worker the balanced class at max (read from the router with a four-class list per tool whose efforts reach max, no model call).
 - F6 was fixed on 261228 by T649, planned apart from this review: a failed `node --test` run names its failed tests.
 - F1 and F2 are unchanged on develop: reviewers alone open at the 5-minute lifetime, and a review fix task is written with `run:-`, no route.
+
+### re-measured 261228 on 0.29.0
+- Kit b22e0d7 (0.29.0). Machine, fixtures, oracles, quality line and prices are those of the method above. The tools are Claude Code 2.1.358 and codex-cli 0.179.0. F7 names its line at b22e0d7.
+- 27 loops and 7 one-line sessions in 1 h 51 min, against 26 loops and 3 hours written down at the start. Each arm and its rule were written down before the arm ran.
+- "Own" leaves `agents-models` unset, so every session runs at its tool's own setting: on this machine opus for Claude and gpt-6.3-astra@xhigh for Codex.
+- "By difficulty" names both tools in `agents-models`, so the task `run:` and the router apply.
+- The lower routes of nr, nh and ks are written in the fixture's task document. An effort named on the command holds for the reviewer of that run too.
+
+T135, planned claude/sonnet@high:
+
+| arm | what differs | quality | first commit | changes asked | first unit | closure | reviewer | Codex input |
+|---|---|---|---|---|---|---|---|---|
+| no | own setting | 2/3 | 2/3 | 3 | $1.438 ($1.410–$1.573) | $3.190 | codex at its own setting | 1,669k |
+| nd | by difficulty | 3/3 | 3/3 | 0 | $0.663 ($0.607–$0.729) | $0.666 | gpt-6.1-terra@high | 178k |
+| nr | by difficulty, task planned sonnet@medium | 2/2 | 2/2 | 1 | $0.420, $0.475 | $0.882 | gpt-6-luna@max | 453k, 515k |
+| nh | the same, reviewer named | 2/3 | 2/3 | 1 | $0.520 ($0.487–$0.633) | $0.673 | gpt-6.1-terra@high | 150k |
+| nt | by difficulty, units in the 5-minute cache class | 2/2 | 2/2 | 2 | $0.653, $0.566 billed | $1.156 billed | gpt-6.1-terra@high | 326k, 339k |
+| np | by difficulty, unit contract and task skill before the message | 3/3 | 2/3 | 1 | $0.736 ($0.609–$0.756) | $0.965 | gpt-6.1-terra@high | 198k |
+
+- no against nd. The first unit costs 2.2 times, the closure 4.8 times, and the reviewer reads 9.4 times the tokens. Wall time is 1,161 s against 679 s, median per run.
+- no. The reviewer asked for changes on a first commit that passes the probe (one fix unit, $1.912) and on one that fails one check. That second run spent two fix units ($3.237), failed the gate on a test those units added outside the task, and did not land.
+- nd against 0.25.4. The planned route costs the same on both kits: $0.663 here, $0.740 for cvp.
+- nh. One run landed a result that fails two probe checks (a save for one tool drops the other tool's choice), and its reviewer approved it.
+- np. The first commit of one run failed one check; the reviewer reported it as P1 and the fix landed with the probe passed.
+- nt. Every cache write was in the 5-minute class and no entry expired; the longest gaps were 108 s and 100 s. The same tokens cost $0.807 and $0.714 in the 1-hour class (−19.1% and −20.7%), to closure −22.7% and −22.6%.
+- First commits pass the probe in 7 of 8 runs on the planned route (nd, nt, np) and in 4 of 5 at sonnet@medium (nr, nh).
+
+T115, planned claude/opus@medium:
+
+| arm | what differs | result, of 22 | changes asked | first unit | reviewer | Codex input |
+|---|---|---|---|---|---|---|
+| ko | own setting | 20, 21 | 0 | $1.351, $1.513 | codex at its own setting | 709k, 843k |
+| kd | by difficulty | 21, 21 | 0 | $0.958, $1.116 | gpt-6.1-terra@max | 1,717k, 2,616k |
+| kr | by difficulty, reviewer named | 21, 22 | 0 | $1.051, $0.954 | gpt-6.2-sol@high | 629k, 907k |
+| ks | by difficulty, task planned sonnet@high, reviewer named | 21, 21 | 0 | $0.684, $0.731 | gpt-6.1-terra@high | 231k, 312k |
+
+- Every run had one unit. The test every arm misses is the wording one named above.
+- ko. The first run misses a second test through a real defect (a message sent together with a new conversation can be lost), and its reviewer approved it. The first unit costs 1.4 times kd's.
+- kd against 0.25.4: $0.958 and $1.116 here, $1.016 and $0.944 for fna.
+- kr is the reviewer of ARCH r67 for an opus worker: its class at high effort. The reviewer as routed (kd) read 2.8 times its tokens, for the same or a worse result.
+- ks is 32% under kd on the first unit with the same result. Its first run did not land: the shared gate failed on an unrelated timing test that passes alone 3 of 3. Its commit is scored.
+
+Findings against these runs:
+- F1 held (nt). Replay of the 25 real units this machine ran between the two measurements, all opus, median $1.29: of 296 gaps between requests none passed 240 s.
+- F1. In that replay every write in the 5-minute class is −22.4%. The rule of ARCH-29 is −19.1%: it opens 22 of the 25 at five minutes, none of them with a long wait.
+- F2 held. A review fix task still has no route. By difficulty its unit ran at opus@high in five runs, $0.377 to $0.870 in the 1-hour class, and its review at gpt-6.1-terra@ultra wherever the reviewer was routed.
+- F2. The same fix on its task's route, two runs on the np state with its fix task open: $0.324 and $0.343, against $0.794 as written. Both commits pass the probe and were approved. One did not land through a timing test that passes alone 3 of 3.
+- F3, cost. As routed a sonnet@medium worker's reviewer read 3.2 times and an opus@medium worker's 2.8 times the tokens of the reviewer of ARCH r67. Codex efforts now reach ultra, and an opus@high worker's reviewer is routed to gpt-6.1-terra@ultra.
+- F3, quality: undecided by the rule written in advance. On T135 both first commits of nr pass the probe, so its max-effort reviewer had no defect to find, and the reviewer at high approved the one failing result of nh. On T115 kr has the same or a better result than kd.
+- F4 did not hold on T135 by the rule written in advance: nh is 21.6% under nd on the first unit and one of its three runs landed a failing result. First commits fail as often on either route; review caught the one of np and approved the one of nh.
+- F4 held on T115 (ks), with one run scored by its commit.
+- F5 reproduced on Claude Code 2.1.358. A one-line session that asks for the smallest class in plan mode was answered by the balanced class ($0.052), and outside plan mode by the smallest ($0.0025). Read-only roles still start in plan mode.
+- ARCH r71 gives a session at the tool's own setting the model and the effort of its task `run:` when it runs on the tool that the `run:` names. For the worker that is the difference between no and nd, and between ko and kd.
+- As that decision reads, a Codex reviewer of a Claude task still runs at its tool's own setting, as in no and ko.
+- Not run on 261228: T110 and T151, stand-alone reviews, a review package, a continued fix session, and this repository's own full check.
+- Harness fault. A queue script edited while it ran started its last line again with default settings, as a 27th loop that is used in no verdict, and replaced the folder of the second ks run.
+- That run's exit, times, probe results and the tokens of both sessions were recovered from the queue log and the session logs. Its loop record is lost.
+
+### repeated reading across sessions
+- Measured 261228 on the runs above. A cache entry serves sessions of one tool and one model whose first tokens are the same. A Claude worker and a Codex reviewer share none.
+- Of the dollars of the 31 units in the 1-hour class, 59% are cache writes (52% to 69% per unit), 13% cache reads and 28% output.
+- The tool alone, five one-line sonnet sessions with the kit's options: a fresh session starts with 8.7k tokens, 6.7k read from the cache and 2.0k written.
+- With the unit contract and the task skill (5.0k tokens) appended to the system prompt, the next session in another folder read 11.7k and wrote 2.0k. The whole block came from the cache.
+- np, a harness-only copy of the kit with that block. The first request of a later unit reads 12,415 tokens and writes 8,146, against 7,481 and 13,049: 4.9k tokens move from written to read.
+- That is $0.019 of a sonnet unit and $0.038 of an opus unit in the 1-hour class, about 3%. The arm's first unit median is $0.736 against $0.663 for nd, so the saving is smaller than the spread between runs.
+- The first unit of a model with the block reads nothing and writes the tool's own 7k tokens too. An opus fix unit after sonnet units started that way.
+- The rule written in advance for this step, 6k tokens fewer written, was not met.
+- Reviewers. In 16 first reviews, 28% to 86% of the characters the reviewer's commands returned came from files its worker had read, and 55% or more in 15 of them.
+- A high-effort review ran 5 to 16 commands on 102k to 215k input tokens. A max-effort one ran 69 to 90 commands on 1.7M to 2.6M.
+- Fix units start fresh. Four of them touched 13 of 34, 15 of 41, 19 of 22 and 7 of 10 files that an earlier unit of their run had read.
+
+### outside methods read, not run
+- Read before the 261224 runs (70 published skills, kits and measurements) and once more on 261228. Those that match a measured arm are in the sections above; those below had no run here.
+- A skill that makes the agent look for existing code and the smallest change before it writes. Published: 15% less code and 10% lower cost over 80 paired tasks in an independent test, more in its author's, and a rise in one other.
+- Checked here without a model: units do not write more than the accepted work. Under src the accepted T135 adds 46 lines and the runs 36 to 57; T115 adds 63 and the runs 52 to 89. The lever would sit in what a task asks for.
+- Scouts as typed fresh sessions on a settings tier instead of copies of the coordinator's conversation.
+- The cheaper route read from the task document: a fixed data shape and rule held the smallest class in hkS and x0h.
+- Chores moved off the coordinator's conversation, and one merged return from its sub-agents.
+- A reviewer's class by the risk of the diff, with one pass of the largest class at landing.
+- The cache class per kind of session, by its share of long gaps: the rule of ARCH-29 for units, not yet for the coordinator's conversation.
+- A fresh fix session when its worker's cache has gone, a continued one while it holds.
+- Repository facts that every unit looks up, mined into the source of the brief.
+- A fix task that reproduces its finding before it changes code, and review findings by class so that a fix round ends them.
+- A floor on task size at planning, and a cap on what one tool call returns in Codex sessions.
 
 ### rejected
 - Closing a unit in one call instead of two: +1.4% on the first unit (clb), no saving.
@@ -200,7 +287,8 @@ gusta-kind: review
 - Two of those three name machine load as the cause ($8.98); the third ($3.81) fixed a real lock race and three deterministic failures.
 - Arithmetic only: kit CLI refusals, help lookups and a long launcher ($2.39 a window), worktree paths 30 characters shorter ($0.65), memory loaded by headless sessions (about $4), unused tool definitions ($0.6 to $0.7).
 - The conversation that coordinates, the largest kind of session in the window. No controlled comparison of a coordinator conversation exists here or in what was read.
-- The tool's own setting as the default of every delegated session, which came after these runs.
+- A review package built by the CLI from the commit, the task and the files its worker read, in place of the reviewer's own search. Evidence is the repeated reading below; no review ran with one.
+- A fix unit that continues its worker's session, or that runs on its worker's model, against a fresh one. Evidence is the repeated reading below.
 
 ### outside this review
 - Seen at 6196b8b and not checked again on 261228: `size-target` in src/hyper-catalog.json has a floor of 1.6875rem (27 px), where HYPER-10 asked for touch targets of at least 36 CSS px.

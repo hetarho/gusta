@@ -2,13 +2,14 @@
 gusta-kind: report
 ---
 # REPORT 261228-brandweb
-> mode:autopilot | host:srv2304254 | from:2026-12-28T01:06:18.916Z | to:2026-12-28T03:52:29.132Z | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-28T01:06:18.916Z | to:2026-12-28T05:28:26.605Z | push:develop
 
 ## done
 - planning T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T677 T678 T679 T680: completed · claude[claude2]/fable@max (65b96c40e714)
 - planning T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687: completed · claude[claude2]/fable@max (62bcb3c321eb)
 - planning T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695: completed · claude[claude2]/fable@max (66f6d902800c)
 - planning T655 T656 T657 T658 T659 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695: completed · claude[claude2]/fable@max (e0bd1c3fe56f)
+- planning T655 T656 T657 T658 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695: completed · claude[claude2]/fable@max (f0265b4277ff)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -538,6 +539,19 @@ gusta-kind: report
 - 261228 decided ARCH-42 T662: ARCH-42 새 이름 설정 줄 경고와 위임된 doctor: 경고는 doctor를 실행하는 사본이 낸다고 적었다. 소유자의 doctor는 서버의 첫 사본으로 넘어가므로(src/hyper-cli.mjs:72, src/hyper-users.mjs:360) 그 사본이 이 버전이면 보이고 옛 버전이면 보이지 않는다 (대안: 넘기기 전에 호출한 쪽 CLI가 먼저 경고한다). 이유: 전역 설정 파일은 서비스 사용자의 0600 파일이라(src/settings.mjs:524-528) 호출한 계정이 읽지 못하고, 옛 사본의 코드에는 경고가 없다.
 - 261228 decided T674: T674 vibe prune --comparisons: 확인 결과 손상된 선택이 선택 없음으로 읽힌다. read가 selection.json 파싱 실패를 삼키고(src/choices.mjs:32-36) 기록이 정한 비교로 읽혀(:46-50) settleByRecord가 기록의 선택을 저장한다(:224-225). 플래그 경로는 무엇이든 정하기 전에 비교 전체를 판정하고, 읽지 못한 선택을 없는 선택과 구분해 그 비교를 통째로 남긴다 (대안: 플래그 없는 전체 제거도 함께 고친다). 이유: 이번은 좁은 수정이고 T674는 플래그 없는 동작을 부모 커밋 그대로 둔다. 전체 제거의 같은 읽기는 그대로 남아 있다.
 - 261228 decided T670 T665: T670·T665 선행 조건: 확인 결과 끝난 세션의 미반영 태스크는 살아 있는 세션 목록에 없다(others는 active 행뿐, src/vibe-coord.mjs:359-365). 두 태스크가 vibe status --json의 unlanded 각 행(src/vibe.mjs:751)의 commit을 그 행의 branch에서 가져와 검사하고, 읽지 못하면 blocked로 돌아가게 했다 (대안: 조정 문서 SESSIONS.md를 직접 읽는다). 이유: unlanded는 status가 이미 주는 필드이고 SESSIONS.md는 CLI만 다룬다.
+- 261228 decided T696: CI에서 실패한 테스트를 어디서 고칠까: 테스트의 대역이 프로젝트 사용자의 HOME을 직접 정하게 한다(T696, 제품 코드 변경 없음). 대안: src/의 invoke가 HOME을 넘기게 바꾸기. 이유: 원인은 세션의 전달 변수가 아니라 테스트를 돌리는 계정의 홈 폴더였고, 실제 서버는 sudo -H가 홈을 정하므로 제품은 맞게 동작한다.
+- 261228 decided T696: 반영 커밋의 CI 통과 기준을 이 단위에서 어떻게 닫을까 → 호스트의 반영 뒤 확인(post-land, not-run)으로 넘긴다고 고쳐 쓰고 태스크를 닫는다 (alt: CI가 돌 때까지 열어 둔다). 이유: CI는 반영 뒤에만 돌아 이 세션에서 관찰할 수 없다. 통과로 적지 않았다
+- 261228 decided T665 T670: 조정 기록·원격을 못 읽었다고 볼 조건 → `vibe status --json --tag <세션 태그>`의 `coordination.error`, `coordination.sync.reason`이 `error` 또는 `backoff`, `git.fetchError` 중 하나면 blocked. `disabled`·`no-remote`·`remote-branch-missing`은 이 clone의 기록이 전부라 막지 않음 (alt: `error`만 막기 | 동기화하지 못한 모든 이유에서 막기)
+- 261228 decided T674: 읽지 못하는 선택이 앞선 `vibe ab stop <slug> --remove`를 멈추는 자리 → CLI가 거절(`abStop`이 화면을 멈추기 전에 거절하고 선택을 지목). 그래서 touches에 `src/choices.mjs`와 함께 `src/vibe-ab.mjs`와 두 테스트 추가. 플래그의 저장 단계는 공유 선택을 못 읽으면 이 기기 목록으로 대체하지 않고 그 비교를 통째로 남김 (alt: 스킬 8절이 `gusta choices`를 읽어 판단 | `settleChoice`만 거절하고 `abStop`은 그대로)
+- 261228 decided T674: 브랜치의 보존 기간이 적용되는 비교 → 기획 기록이 버린 showcase의 브랜치 전부와 고른 변형의 브랜치만 남고, 고르지 않은 변형의 브랜치는 기간과 무관하게 변형과 함께 지움(`src/prune.mjs:395`의 `keepBranches`와 같음) (alt: 닫힌 비교의 모든 브랜치를 기간 동안 보존)
+- 261228 decided T655 T676 T687: `previewRoute`가 공용 함수의 답을 쓰는 범위 → 서버 계정 둘이 모두 관리될 때만 쓰고, 그 밖은 부모 커밋의 조건(`src/hyper-cli.mjs:82-84`)을 그대로 둠. 순서는 T655의 라우팅 먼저, 계정 검사 다음. 호출자×기기 표 하나로 세 단계의 답이 부모 커밋과 같음을 테스트로 고정. `list`·`stop`은 core를 부르지 않으므로 T687 제목도 그에 맞게 고침 (alt: 함수에 `preview start`용 규칙을 따로 둠 | `previewRoute`가 함수를 쓰지 않음)
+- 261228 decided T687: route의 답을 미리보기 명령에 넘기는 일의 소유 → T687(touches에 `src/hyper-cli.mjs`·`test/hyper-cli.test.mjs` 추가). 명령이 core를 부르기 전에는 그 답을 읽는 코드가 없어 T676에서는 테스트로 고정할 수 없음 (alt: T676이 넘기고 T687이 받음)
+- 261228 decided ARCH-44 T669 T670: 옛 ID를 인용한 `spec/review/` 문서 → ARCH-44에 역사로 명시(r70): st converted 리뷰는 옛 ID 유지, open·ready 리뷰는 살아 있는 문서로 고쳐 씀. FORMAT에 리뷰 보관 폴더가 없고 converted 리뷰는 `at:` 커밋에 고정된 기록이라서. 해당은 `spec/review/token-cost-261224.md` 세 줄뿐 (alt: T670의 수정 범위에 넣어 WEB ID로 고침)
+- 261228 decided T666 T667 T668 T685: 옛 이름 예외의 범위 → 클라이언트 fixture의 옛 설정 키·변수·쿠키 허용은 삭제(실측: T662 뒤 옛 키 0, 변수 0, 쿠키 0). 테스트 파일 통째 허용 대신 자기 검색식·목록 줄만 허용. `/opt/gusta-hyper-running`과 경로 표기 `gusta/hyper`·`gusta/hyper/owner`는 예외에 추가. 리뷰가 든 메모리 fixture는 남길 옛 이름을 확인하지 못해 추가하지 않음(`test/hyper-memory.test.mjs:26`, `:31`은 T662·T663이 새 이름으로 바꿈). spec 제목의 결정 ID는 7개 (alt: 파일 통째 허용 유지 | 메모리 테스트를 예외에 추가)
+- 261228 decided T657 T662: 소문자 메시지와 준비 프롬프트의 명령 → `hyper`가 독립 단어인 메시지는 대소문자 모두 검사하고 `the built web client`·`Unknown server instance`로 바꿈. `${HYPER_RUNTIME.gusta} hyper doctor --json`(`src/hyper-prepare.mjs:43`)은 옛 버전일 수 있는 첫 복사본을 부르므로 예외로 유지. doctor의 명령은 첫 복사본 형태만 옛 키, 서비스 계정이 없을 때의 `gusta config set --global` 형태는 `web-hostnames` (alt: 준비 명령도 `gusta web`으로 | doctor 두 형태 모두 옛 키)
+- 261228 decided T662: 값이 바뀌지 않으면 전역 파일을 쓰지 않는다는 문장 → 유지. 부모 커밋의 동작(`src/settings.mjs:515`, `:523`)이고, 이 문장이 없으면 모든 쓰기가 새 이름 줄을 옮긴다는 규칙이 모든 명령이 파일을 다시 쓴다는 뜻으로 읽힘. 값 보존은 쓰기가 지목하지 않은 설정에만 적용 (alt: 문장 삭제)
+- 261228 decided T655 T661 T664: 같은 파일을 고치는 세 쌍의 순서 → dep 추가: T655와 T661은 T662 뒤, T664는 T663 뒤(순환 없음). 이 방향이면 세 태스크 말고는 지금보다 더 기다리는 태스크가 없음. 뒤 태스크에 앞 태스크가 먼저 바꿨다는 한 줄 (alt: dep 없이 메모만 | 반대 방향으로 T662가 T655·T661 뒤)
+- 261228 decided T676: `prune-branches: false`에서 남긴 worktree → 규칙 유지(ARCH-33, `src/hyper-previews.mjs:91`과 같음). 같은 브랜치의 다음 `serve`는 표식 있고 변경 없는 worktree를 브랜치 끝으로 다시 쓰고 기록을 새 실행 것으로 바꿈. 변경 파일이 있으면 그대로 두고 옆의 다음 이름에서 자기 기록으로 실행. `list`는 프로세스가 살아 있는 실행만 (alt: 항상 새 worktree | 기록이 지목한 worktree에 강제 checkout)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -592,12 +606,13 @@ gusta-kind: report
 
 ## checks
 - CI 1f4b9187d2596989e3305cef4029ef5f86380af6: unchecked (actions-not-run) https://github.com/hetarho/gusta/commit/1f4b9187d2596989e3305cef4029ef5f86380af6
-- shared integration: landed (1f4b9187d2596989e3305cef4029ef5f86380af6); full verification is not repeated automatically.
-- usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 6977529, output 125296, cache read 6699240, cache creation 278223; cache read / processed input 96.0%; USD 10.803783999999998 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/55c25245-1075-404b-80ca-4fdb46342301/report.md>)
-- time: 15m — planning 14m/1 (model 14m, task checks 0m), gate 0m, CI 0m, host 0m; slowest T655 T656 T657 T658 T659 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 14m; input 7.1M tokens, cache read 97%
+- CI bb75e169008132a4cc0ba49e3446495fd8b5a717: unchecked (actions-not-run) https://github.com/hetarho/gusta/commit/bb75e169008132a4cc0ba49e3446495fd8b5a717
+- shared integration: landed (bb75e169008132a4cc0ba49e3446495fd8b5a717); full verification is not repeated automatically.
+- usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 7066280, output 86062, cache read 6850434, cache creation 215748; cache read / processed input 96.9%; USD 8.265318800000001 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/84a54675-b246-4535-a175-0d8ce8f551b6/report.md>)
+- time: 21m — planning 20m/1 (model 20m, task checks 0m), gate 0m, CI 0m, host 0m; slowest T655 T656 T657 T658 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 20m; input 6.1M tokens, cache read 96%
 - task checks: 1 runs, 0m
 
 ## next
 - loop stopped: max-units
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at 51ee2478f2e478c4b96bb5e683236dddf03e6e89
+- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at daf348c8e4a4e64797e7a775e9f72e5aaf50165a

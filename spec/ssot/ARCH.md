@@ -659,7 +659,8 @@ gusta-first: [1, 3, 5]
     - Only a source whose terms allow automated reading and this use is collected, and the table credits it. The first source is the leaderboard dataset that Arena publishes under CC BY 4.0.
     - When the collected figures of the listed models are those of the last renewal, no session runs.
     - Else one session writes the entries. It runs on the machine's default agent: the `orchestrator` tool, and without one the first tool of the policy. When that one cannot run, the next allowed tool takes its place.
-    - The session gets the collected figures and the table before it, and no tools, no files and no project. The CLI takes its answer only in the fixed form, for listed models, with figures that stand in the collected data. ← text from outside must not become an instruction
+    - The session gets the collected figures and the table before it. It runs read-only in an empty folder outside every project, and without tools where its tool allows that.
+    - The CLI takes the answer only in the fixed form, for listed models, with figures that stand in the collected data. ← text from outside must not become an instruction
     - A failed collection, session or check keeps the table before it and is tried again the next day. No work waits for a renewal.
     - The CLI shows the date of the table and what the last renewal changed, and can bring back the table before it.
   - No screen is added for the briefing or the table.

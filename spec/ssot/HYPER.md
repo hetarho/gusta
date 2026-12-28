@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r78 | One always-on server commands every project and administers itself from the owner's phone.
+> r79 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -830,7 +830,7 @@ gusta-first: [1, 2, 5]
   - Release 1, by what is named:
     | named | rule |
     |---|---|
-    | command word | The alias `gusta hyper` →=HYPER-57. The hand-over to the service user and the arguments in a unit file keep spelling it. ← the server's first copy and a unit file can be of an older version |
+    | command word | The alias `gusta hyper` →=HYPER-57. The hand-over to the service user, the arguments in a unit file and the check command that the first run's installing step gives its agent →~HYPER-8 keep spelling it. ← the server's first copy and a unit file can be of an older version |
     | settings key | The settings file holds the old key alone. The new name is taken as input and shown →=ARCH-42. |
     | environment variable | →=ARCH-42 |
     | device cookie | Pairing and renewal set both names with the same token and the same attributes. A request is accepted when either name holds a valid token. No request that an older version accepts is refused. |
@@ -924,6 +924,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r79 261228 HYPER-59✎ The alias spelled by the hand-over and the unit arguments → also by the check command that the first run's installing step gives its agent.
 - r78 261228 HYPER-57✎ HYPER-59✎ A declared development run a host for the whole table → for every subcommand, and `gusta web` alone answers there as on a machine with no host. One limit of a return → three: also a lobby outside bypass mode, and a hand-written settings line under a new name.
 - r77 261228 HYPER-57✎ HYPER-58✎ HYPER-59✎ `gusta web` alone named `gusta vps` everywhere and printed the service's status → names `gusta web serve` on macOS and Windows and prints a server of the caller's own without systemd. Answers to a session → also what the server tells one, with one clause that sends a session to the alias when `web` is unknown. The fourth unit description and the DNS mark → in the table, unchanged in Release 1. A settings key under both names → the file holds the old key alone. `gusta web` lost for sessions started after a return → for a conversation that goes on after it.
 - r76 261228 HYPER-57✎ HYPER-58✎ HYPER-59✎ 22 subcommands refused on a machine with no host → 21 refused only with neither a host nor a server of the caller's own. An old device cookie answered with the new name → both names set and either accepted. Two kept module files → five, with two reads for a return. Browser keys unnamed → kept. Release 2 as tasks → requirements for a later plan.
