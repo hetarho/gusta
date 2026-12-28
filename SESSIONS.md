@@ -747,6 +747,7 @@ gusta-kind: sessions
 - 261228 decided T687: route의 답을 미리보기 명령에 넘기는 일의 소유 → T687(touches에 `src/hyper-cli.mjs`·`test/hyper-cli.test.mjs` 추가). 명령이 core를 부르기 전에는 그 답을 읽는 코드가 없어 T676에서는 테스트로 고정할 수 없음 (alt: T676이 넘기고 T687이 받음)
 - 261228 decided ARCH-44 T669 T670: 옛 ID를 인용한 `spec/review/` 문서 → ARCH-44에 역사로 명시(r70): st converted 리뷰는 옛 ID 유지, open·ready 리뷰는 살아 있는 문서로 고쳐 씀. FORMAT에 리뷰 보관 폴더가 없고 converted 리뷰는 `at:` 커밋에 고정된 기록이라서. 해당은 `spec/review/token-cost-261224.md` 세 줄뿐 (alt: T670의 수정 범위에 넣어 WEB ID로 고침)
 - 261228 decided T666 T667 T668 T685: 옛 이름 예외의 범위 → 클라이언트 fixture의 옛 설정 키·변수·쿠키 허용은 삭제(실측: T662 뒤 옛 키 0, 변수 0, 쿠키 0). 테스트 파일 통째 허용 대신 자기 검색식·목록 줄만 허용. `/opt/gusta-hyper-running`과 경로 표기 `gusta/hyper`·`gusta/hyper/owner`는 예외에 추가. 리뷰가 든 메모리 fixture는 남길 옛 이름을 확인하지 못해 추가하지 않음(`test/hyper-memory.test.mjs:26`, `:31`은 T662·T663이 새 이름으로 바꿈). spec 제목의 결정 ID는 7개 (alt: 파일 통째 허용 유지 | 메모리 테스트를 예외에 추가)
+- 261228 decided T657 T662: 소문자 메시지와 준비 프롬프트의 명령 → `hyper`가 독립 단어인 메시지는 대소문자 모두 검사하고 `the built web client`·`Unknown server instance`로 바꿈. `${HYPER_RUNTIME.gusta} hyper doctor --json`(`src/hyper-prepare.mjs:43`)은 옛 버전일 수 있는 첫 복사본을 부르므로 예외로 유지. doctor의 명령은 첫 복사본 형태만 옛 키, 서비스 계정이 없을 때의 `gusta config set --global` 형태는 `web-hostnames` (alt: 준비 명령도 `gusta web`으로 | doctor 두 형태 모두 옛 키)
 
 ## log
 - 261228 sketch agent-strengths start
