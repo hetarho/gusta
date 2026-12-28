@@ -686,6 +686,7 @@ gusta-kind: sessions
 - 261228 decided ARCH-42 HYPER-59 T665: `src/hyper-*` 69개의 분류와 다리 파일 → `web-` 33·`host-` 17·`publish-` 19(전체 표와 책임이 섞인 파일 목록은 T665). 접두어 밖에서 바뀌는 이름 셋: `web-push-devices`(`src/web-push.mjs`와 충돌), `publish-external-hostname`, `publish-live-hostnames`. 다리 파일은 요청이 짚은 둘 외에 11개 더 — 옛 버전 서버가 프로젝트 사용자의 사본에서 이름으로 불러오는 모듈(`users.invoke`, `/opt/gusta-hyper-running`을 prod와 dev가 함께 씀). 이름과 경로만 바꾸고 식별자·주석은 T666 (alt: `web-notify` | 다리 파일을 둘만 — 업그레이드 중 옛 prod의 호출이 깨질 수 있다 | 파일 이름과 식별자를 한 태스크에)
 - 261228 decided T658 T657: 문서 이름과 보이는 낱말 → `docs/hyper-setup.md`는 `docs/vps-setup.md`로 옮기고 옛 경로에는 새 문서로 가는 한 줄짜리 stub를 둔다(게시된 옛 README가 그 경로를 가리킨다, T679에서 제거). 사람에게 보이는 "hyper orchestrator"·"hyper server"는 보통명사 "the server"/"서버"로 쓴다 (alt: `docs/host-setup.md` | stub 없이 삭제 | "the host" | "GUSTA")
 - 261228 decided SITE-3 T660 T659: 사이트의 장소 id와 한국어 라벨 → 패널 `agent`·`vps`(나중에 `browser`), 라디오 `place-agent`·`place-vps`, VS Code 줄 id `vscode`, 그림 파일 `gusta-vps.png`. 한국어 라벨은 "에이전트에서 쓰는 GUSTA"·"브라우저에서 쓰는 GUSTA"·"VPS에서 쓰는 GUSTA"·"VS Code용 GUSTA". 떠 있는 숫자는 탭마다 하나 (alt: 옛 id `cli-skills` 유지 | 한국어 페이지도 영어 라벨)
+- 261228 decided ARCH-44 T669 T670: 이름이 바뀐 도메인을 문서에 적는 방식 → 인용줄의 선택 필드 `was:<OLD>@<rev>`(frontmatter 새 필드 없음, FORMAT에 먼저 정의 — T669). 이름을 바꾸기 전에 쓴 chg 줄은 옛 ID를 그대로 둔다. 기록의 id인 ideation slug `hyper-own-cloud-later`·`hyper-look-menu-and-kit-gate`와 저장된 작업 묶음 `hyper`는 이름을 유지하고 본문만 고친다. T670은 spec만 담은 커밋을 먼저 plan-push한다 (alt: frontmatter 필드 | chg 줄의 표기도 새 ID로 | slug도 개명)
 
 ## unlanded
 | id | tag | branch | commit | at |
