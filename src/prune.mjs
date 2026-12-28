@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process'
-import { access, rm, readFile, readdir } from 'node:fs/promises'
+import { access, rm, readFile, readdir, realpath } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { isDeepStrictEqual, promisify } from 'node:util'
-import { git } from './workspace.mjs'
+import { git, inspectWorkspace } from './workspace.mjs'
 import { quoteLine, quoteFields, refValue, SKETCH_BRANCH } from './spec-format.mjs'
 import { readRuntime, transaction, runtimeRoot, worktreeHome } from './work-runtime.mjs'
 import { landedState, worktreeClean } from './landed.mjs'
@@ -32,6 +32,7 @@ const { repository, requireClean, now } = workInternals
 const commitOf = async (root, name) => (await git(root, ['rev-parse', '--verify', '--quiet', `${name}^{commit}`], [1]))?.trim() || null
 const contains = async (root, older, newer) => (await git(root, ['merge-base', '--is-ancestor', older, newer], [1])) !== null
 const exists = (file) => access(file).then(() => true, () => false)
+const realPath = (file) => realpath(file).catch(() => path.resolve(file))
 // work run writes each dispatch's live log under its unit, so a unit's logs go as one folder.
 export const dispatchLogDir = (root, attemptId) => path.join(root, 'logs', attemptId)
 
@@ -397,8 +398,8 @@ async function pruneCreated(context, held, { activity, gate, now = Date.now }, m
   return result
 }
 
-// Closes the variants named by `trees` ([{ tree, name }]) of a comparison whose `choice` left them out, and adds what
-// went to `result`. Only those: this checkout and a path the caller did not examine stay.
+// Closes the variants named by `trees` ([{ tree, name }]; `base` names the scaffold) of a comparison whose `choice` left
+// them out, and adds what went to `result`. Only those: this checkout and a path the caller did not examine stay.
 async function closeVariants({ root }, slug, { trees, choice }, { now, measure }, result) {
   const keepBranches = droppedByRecord(choice) && now() - choice.at < CLOSED_COMPARISON_KEEP_MS
   const sizes = new Map()
@@ -420,13 +421,11 @@ export const CLOSED_COMPARISON_KEEP_MS = 14 * 24 * 60 * 60 * 1000
 const droppedByRecord = (choice) => Boolean(choice?.discarded && choice.by === 'record')
 // A cleared selection and an archive without one decide nothing.
 const decided = (choice) => Boolean(choice && (choice.discarded || choice.selected.length))
-// `skip` names the comparisons to leave as they are.
-async function pruneComparisons(context, now = Date.now, skip = () => false) {
+async function pruneComparisons(context, now = Date.now) {
   const pruned = []
   for (const file of await readdir(path.join(context.runtime, 'ab')).catch(() => [])) {
     if (!file.endsWith('.json')) continue
     const slug = file.slice(0, -5)
-    if (skip(slug)) continue
     const choice = await (await import('./choices.mjs')).recordedChoice(context.root, 'showcase', slug).catch(() => null)
     if (!decided(choice) || now() - choice.at < CLOSED_COMPARISON_KEEP_MS) continue
     if (droppedByRecord(choice)) {
@@ -518,62 +517,90 @@ async function heldByWork(context) {
   return held
 }
 
-// Why --comparisons leaves a comparison of this device whole ('' for no reason), with its record as it reads now. One
-// variant in use answers for all of them, the chosen one too.
+// Why --comparisons leaves a comparison of this device whole ('' for no reason), with its record as it reads now. What
+// uses one variant answers for all of them, the chosen one too, and so does what uses the scaffold the comparison made.
 async function comparisonInUse(context, slug, held) {
+  const { made } = await import('./vibe-ab.mjs')
   const record = await readFile(path.join(context.runtime, 'ab', `${slug}.json`), 'utf8').then(JSON.parse).catch(() => null)
-  const variants = Object.entries(record?.variants ?? {})
-  if (record?.slug !== slug || !record.variants || variants.some(([name, variant]) => variant?.branch !== `ab/${slug}/${name}`)) return { record: null, reason: '비교 기록을 읽지 못했습니다.' }
-  for (const [name, { active, path: where, branch }] of variants) {
-    if (pidAlive(active)) return { record, reason: `변형 ${name}의 실행이 진행 중입니다.` }
+  if (record?.slug !== slug || !record.variants || made(record).some(([name, tree]) => tree?.branch !== `ab/${slug}/${name}`)) return { record: null, reason: '비교 기록을 읽지 못했습니다.' }
+  const { worktrees } = (await inspectWorkspace({ targetRoot: context.root })).git
+  for (const [name, { active, working, path: where, branch }] of made(record)) {
+    const label = record.variants[name] ? `변형 ${name}` : 'scaffold'
+    if ([active, ...(working ?? [])].some(pidAlive)) return { record, reason: `${label}의 실행이 진행 중입니다.` }
+    // The record names only the worktree the comparison made. Once that one went, a person can have the branch in another.
+    for (const tree of worktrees) {
+      if (tree.branch !== branch || (where && await realPath(tree.path) === await realPath(where))) continue
+      return { record, reason: `${label}의 브랜치를 다른 작업 공간이 쓰고 있습니다: ${tree.path}` }
+    }
     if (!where) continue
-    if (path.resolve(where) === path.resolve(context.root)) return { record, reason: `변형 ${name}의 작업 공간에서 실행 중입니다.` }
+    if (path.resolve(where) === path.resolve(context.root)) return { record, reason: `${label}의 작업 공간에서 실행 중입니다.` }
     if (held.has(path.resolve(where))) return { record, reason: held.get(path.resolve(where)) }
-    if (await assertVariantBranch({ path: where, branch }).then(() => false, () => true)) return { record, reason: `변형 ${name}의 작업 공간이 비교 기록과 다릅니다.` }
-    if (!(await worktreeClean({ cwd: where, git }))) return { record, reason: `변형 ${name}에 미커밋 변경이 있습니다.` }
+    if (await assertVariantBranch({ path: where, branch }).then(() => false, () => true)) return { record, reason: `${label}의 작업 공간이 비교 기록과 다릅니다.` }
+    if (!(await worktreeClean({ cwd: where, git }))) return { record, reason: `${label}에 미커밋 변경이 있습니다.` }
   }
   return { record, reason: '' }
+}
+
+// Why the choice the catalog reads for a comparison does not decide over it ('' for no reason). `record` is this device's
+// own, null without one. Another device can have published a comparison it started apart under the same name: the catalog
+// reads that one, and its choice names other variants (src/choices.mjs).
+function choiceInDoubt({ unreadable = [], unsynced, published }, record) {
+  if (unreadable.length) return `선택이 있지만 읽지 못했습니다: ${unreadable.join(', ')}`
+  if (unsynced) return '원격의 선택을 읽지 못했습니다.'
+  return record && published && (published.base !== record.base || published.createdAt !== record.createdAt) ? '원격의 같은 이름 비교는 이 기기의 것과 따로 시작한 다른 비교입니다.' : ''
 }
 
 // vibe prune --comparisons, for the end of a planning conversation (ARCH-33): what the removal does to comparisons, and
 // nothing to any other kind. Other sessions may work beside it that this clone has not heard of, so it reads no more
 // than the comparisons, their choices and what uses their paths. It takes a comparison whole or not at all, and judges
-// that before it settles anything of it. One that is in use, or whose record or choice cannot be read, gets no choice
-// stored and keeps its variants, servers, branches and record.
+// that before it settles anything of it. One that is in use, or whose record or choice cannot be read or is of another
+// comparison, gets no choice stored and keeps its variants, servers, branches and record.
 async function sweepComparisons(context, { now = Date.now, measure = folderBytes }) {
-  if (!(await readSetting({ root: context.root }, 'prune-branches'))) return { schemaVersion: 1, ok: true, skipped: 'prune-branches: false' }
+  const skipped = 'prune-branches: false'
+  if (!(await readSetting({ root: context.root }, 'prune-branches'))) return { schemaVersion: 1, ok: true, skipped, summary: `정리: 비교를 그대로 두었습니다 · SETTINGS ${skipped}` }
   const held = await heldByWork(context)
   const files = await readdir(path.join(context.runtime, 'ab')).catch((error) => { if (error.code === 'ENOENT') return []; throw error })
-  const here = new Set(files.filter((file) => file.endsWith('.json')).map((file) => file.slice(0, -5)))
-  // whole: why a comparison stays as it is. listed: those the catalog of choices named.
-  const whole = new Map(), listed = new Set()
-  const { settleByRecord, recordedChoice } = await import('./choices.mjs')
-  const failure = await settleByRecord({ targetRoot: context.root, judge: async (slug, { due, unreadable, unsynced }) => {
-    listed.add(slug)
+  const here = new Set(files.filter((file) => file.endsWith('.json')).map((file) => file.slice(0, -5)).sort())
+  // whole: why a comparison stays as it is. listed: what the catalog of choices says of each it names.
+  const whole = new Map(), listed = new Map()
+  const { settleByRecord, showcaseChoice } = await import('./choices.mjs')
+  const failure = await settleByRecord({ targetRoot: context.root, judge: async (slug, heard) => {
+    listed.set(slug, heard)
+    if (!heard.due) return false
     // One that only another device holds has nothing here but the choice that is due.
-    if (!due && !here.has(slug)) return false
-    const reason = unreadable.length ? `선택이 있지만 읽지 못했습니다: ${unreadable.join(', ')}`
-      : unsynced ? '원격의 선택을 읽지 못했습니다.' : due && here.has(slug) ? (await comparisonInUse(context, slug, held)).reason : ''
-    if (reason) whole.set(slug, reason)
-    return !reason
+    const { record, reason } = here.has(slug) ? await comparisonInUse(context, slug, held) : { record: null, reason: '' }
+    const why = reason || choiceInDoubt(heard, record)
+    if (why) whole.set(slug, why)
+    return !why
   } }).then(() => null, (error) => error)
   const result = { pruned: [], removed: { variant: 0 }, freedBytes: 0 }
-  for (const slug of here) {
-    if (whole.has(slug)) continue
-    // Read again where a choice was stored above: that and closing the others took time.
-    const { record, reason } = await comparisonInUse(context, slug, held)
-    if (reason) { whole.set(slug, reason); continue }
-    if (failure && !listed.has(slug)) { whole.set(slug, `선택을 읽지 못했습니다: ${failure.message}`); continue }
-    const standing = Object.entries(record.variants).filter(([, variant]) => !variant.tip)
-    const choice = listed.has(slug) ? await recordedChoice(context.root, 'showcase', slug).catch(() => null) : null
-    if (!decided(choice)) { if (standing.length) whole.set(slug, '소유자가 아직 고르지 않은 비교입니다.'); continue }
+  // Closes and forgets what the choice of one comparison lets go, or answers why all of it stays. It judges again and
+  // reads the choice again: one may have been stored above, and closing the others took time.
+  const settle = async (slug) => {
+    const { record, reason } = await comparisonInUse(context, slug, held), heard = listed.get(slug)
+    if (reason) return reason
+    if (failure && !heard) return `선택을 읽지 못했습니다: ${failure.message}`
+    const { choice, ...doubts } = (heard && await showcaseChoice({ targetRoot: context.root, slug })) || {}
+    const why = choiceInDoubt({ ...heard, ...doubts }, record)
+    if (why) return why
+    const standing = Object.entries(record.variants).filter(([, tree]) => !tree.tip)
+    if (!decided(choice)) return standing.length ? '소유자가 아직 고르지 않은 비교입니다.' : ''
+    const past = now() - choice.at >= CLOSED_COMPARISON_KEEP_MS, { scaffoldTree } = record
     const trees = standing.filter(([name]) => !choice.selected.includes(name)).map(([name, tree]) => ({ tree, name }))
-    if (trees.length) await closeVariants(context, slug, { trees, choice }, { now, measure }, result).catch((error) => whole.set(slug, error.message))
+    // The scaffold the comparison made is no option. It stays for `vibe ab keep`, and where every variant was dropped it
+    // stays as long as the record does.
+    if (past && choice.discarded && scaffoldTree && !scaffoldTree.tip) trees.push({ tree: scaffoldTree, name: 'base' })
+    if (trees.length) await closeVariants(context, slug, { trees, choice }, { now, measure }, result)
+    if (past && await (await import('./vibe-ab.mjs')).abForget({ targetRoot: context.root, slug })) result.pruned.push(`ab/${slug}/record`)
+    return ''
   }
-  const past = await pruneComparisons(context, now, (slug) => whole.has(slug) || !listed.has(slug))
-  const kept = [...whole].map(([comparison, reason]) => ({ comparison, reason, unlanded: true }))
+  for (const slug of here) {
+    const why = whole.get(slug) ?? await settle(slug).catch((error) => error.message)
+    if (why) whole.set(slug, why)
+  }
+  const kept = [...whole].sort().map(([comparison, reason]) => ({ comparison, reason, unlanded: true }))
   const counts = { removed: result.removed, freedBytes: result.freedBytes, keptUnlanded: kept.length }
-  return { schemaVersion: 1, ok: true, summary: pruneSummary(counts), ...counts, pruned: [...result.pruned, ...past.pruned], kept: kept.slice(0, 20), keptCount: kept.length }
+  return { schemaVersion: 1, ok: true, summary: pruneSummary(counts), ...counts, pruned: result.pruned, kept: kept.slice(0, 20), keptCount: kept.length }
 }
 
 // What only the clone knows about a run record (prune-records.mjs). A session branch is read here and as the

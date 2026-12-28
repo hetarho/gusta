@@ -548,7 +548,8 @@ export async function abStart(options = {}, injected = {}) {
   }
   // Dependencies go into every worktree at once; a failure keeps the worktrees for a retry.
   const blockers = await reuseBlockers(ctx.root, reuse, record.base)
-  const installed = depsReport(Object.fromEntries(await Promise.all(Object.entries(record.variants).map(async ([name, variant]) => [name, await prepare(ctx, slug, prep, { name, ...variant }, blockers)]))))
+  const installed = depsReport(Object.fromEntries(await working(ctx, slug, Object.keys(record.variants), () =>
+    Promise.all(Object.entries(record.variants).map(async ([name, variant]) => [name, await prepare(ctx, slug, prep, { name, ...variant }, blockers)])))))
   const run = record.scaffoldRun
   const files = await scaffoldFiles(ctx.root, record), warnings = scaffoldWarnings(files.modified)
   return sent(ctx, slug, { schemaVersion: 1, ok: installed.ok, slug, ...priority(record), base: record.base, ...(scaffold ? { origin, scaffold, scaffoldFiles: { added: files.added, modified: files.modified } } : {}),
@@ -779,12 +780,14 @@ export async function abExec(options = {}) {
   const names = pick(record, options), repeat = Number(options.repeat ?? 1), timeoutMs = Number(options.timeoutMs ?? 1800000)
   if (!Number.isInteger(repeat) || repeat < 1 || repeat > 20) fail('repeat는 1~20입니다.')
   const runs = Object.fromEntries(names.map((name) => [name, []]))
-  for (let round = 0; round < repeat; round++) {
-    for (const name of names) {
-      const variant = record.variants[name]
-      runs[name].push(await shell(options.command, variant.path, { PORT: String(variant.port), GUSTA_AB_VARIANT: name }, path.join(ctx.runtime, 'ab', slug, `${name}-exec-${round + 1}.log`), timeoutMs))
+  await working(ctx, slug, names, async () => {
+    for (let round = 0; round < repeat; round++) {
+      for (const name of names) {
+        const variant = record.variants[name]
+        runs[name].push(await shell(options.command, variant.path, { PORT: String(variant.port), GUSTA_AB_VARIANT: name }, path.join(ctx.runtime, 'ab', slug, `${name}-exec-${round + 1}.log`), timeoutMs))
+      }
     }
-  }
+  })
   const variants = names.map((name) => {
     const times = runs[name].map((entry) => entry.ms).sort((a, b) => a - b)
     const last = runs[name].at(-1)
@@ -928,6 +931,22 @@ async function busy(ctx, slug, names, run) {
     await update(ctx, slug, (live) => { for (const name of names) if (live.variants[name]?.active === process.pid) delete live.variants[name].active }).catch(() => {})
   }
 }
+// A command works in the worktrees of variants: a measurement, or the setup of start and resume. The record names its
+// process meanwhile (`working`), so that vibe prune --comparisons leaves the comparison whole. Unlike `busy` it keeps
+// nothing out: a session or another measurement may work beside it.
+async function working(ctx, slug, names, run) {
+  const mark = (change) => update(ctx, slug, (live) => {
+    for (const variant of names.map((name) => live.variants[name]).filter(Boolean)) {
+      const pids = change((variant.working ?? []).filter(processAlive))
+      variant.working = pids.length ? pids : undefined
+    }
+  })
+  await mark((pids) => [...pids, process.pid])
+  try { return await run() } finally {
+    // One entry of its own goes: the same process may run a second measurement.
+    await mark((pids) => pids.filter((pid, index) => pid !== process.pid || index !== pids.indexOf(pid))).catch(() => {})
+  }
+}
 
 // publish by hand: after sessions this host did not run (native sub-sessions) or a push that failed.
 // Edits left in a variant's worktree are committed first, except where a host session is at work.
@@ -1003,7 +1022,8 @@ export async function abResume(options = {}, injected = {}) {
   await atomicJSON(fileOf(ctx, slug, 'feedback.json'), feedback)
   const prep = { setup: options.setup ?? record.prep?.setup, timeoutMs: options.timeoutMs, copy: deps.copy }
   const blockers = await reuseBlockers(ctx.root, reuse, record.base)
-  const installed = depsReport(Object.fromEntries(await Promise.all(resumed.map(async (name) => [name, await prepare(ctx, slug, prep, { name, ...record.variants[name] }, blockers)]))))
+  const installed = depsReport(Object.fromEntries(await working(ctx, slug, resumed, () =>
+    Promise.all(resumed.map(async (name) => [name, await prepare(ctx, slug, prep, { name, ...record.variants[name] }, blockers)])))))
   const missing = []
   for (const file of resumed.length ? copies : []) if (!(await exists(path.join(ctx.root, file)))) missing.push(file)
   const result = { schemaVersion: 1, ok: installed.ok, slug, ...priority(record), base: record.base, ...(record.scaffold ? { origin: record.origin, scaffold: record.scaffold } : {}), resumed, feedback,
@@ -1042,7 +1062,8 @@ async function takeClosed(ctx, record, theirs) {
 
 // Every worktree and branch the comparison made: the variants and the branch its scaffold session
 // made (a reused --scaffold ref belongs to the caller and stays). A removed worktree has no path.
-const made = (record) => [...Object.entries(record.variants), ...(record.scaffoldTree ? [[BASE, record.scaffoldTree]] : [])]
+export const made = (record) => [...Object.entries(record.variants), ...(record.scaffoldTree ? [[BASE, record.scaffoldTree]] : [])]
+const treeOf = (record, name) => name === BASE ? record.scaffoldTree : record.variants[name]
 // A variant a recorded choice closed (abClose) has no branch or worktree any more: only its last tip is in the record.
 const standing = (record) => made(record).filter(([, tree]) => !tree.tip)
 // Keep or stop --remove ended it: nothing it made stands, and its closed record names the choice (ARCH-38).
@@ -1110,7 +1131,7 @@ async function settle(ctx, slug, record, { selected, why, prune, remote = true }
   const live = await update(ctx, slug, (live) => {
     if (live.published?.state) live.closed ??= { state: live.published.state, ...(live.published.state === record.published?.state && Object.keys(last).length ? { tips: last } : {}) }
     if (live.closed) live.closed.source = choice.source
-    for (const [name, tree] of trees) Object.assign(name === BASE ? live.scaffoldTree : live.variants[name], { path: null, tip: tips[tree.branch] })
+    for (const [name, tree] of trees) Object.assign(treeOf(live, name), { path: null, tip: tips[tree.branch] })
   })
   await tidy(ctx, slug, trees, prune, true)
   // A record that never went up is read from this machine, where the choice names it: publishing it now would rename it.
@@ -1320,7 +1341,8 @@ async function commitPending(variant, message) {
 // their worktrees and branches, here and on the remote where their tip has not moved since it was last published. The
 // chosen variants, the scaffold and the record stay for `vibe ab keep`: the record goes up first, naming the closed
 // variants, so another device resumes the ones left. A record that does not go up leaves the remote branches too. SETTINGS prune-branches false only stops the servers. A variant with
-// uncommitted work refuses the removal and nothing is removed. `only` narrows the removal to the variants it names.
+// uncommitted work refuses the removal and nothing is removed. `only` narrows the removal to the names it lists, and takes
+// the scaffold the comparison made when `base` is one of them.
 // `keepBranches`: only the worktrees go, whatever prune-branches says, and the variants stand as branches without a
 // worktree (a showcase its planning record dropped keeps them for a while, ARCH-38). Returns the names removed.
 export async function abClose(options = {}) {
@@ -1328,14 +1350,14 @@ export async function abClose(options = {}) {
   const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
   if (!record) return []
   const chosen = new Set(options.chosen ?? [])
-  const trees = Object.entries(record.variants).filter(([name]) => !chosen.has(name) && (!options.only || options.only.includes(name)))
+  const trees = made(record).filter(([name]) => !chosen.has(name) && (options.only ? options.only.includes(name) : name !== BASE))
   // Closing again after keep or an earlier closing changes nothing.
   if (!trees.some(([, tree]) => !tree.tip && (!options.keepBranches || tree.path))) return []
   await update(ctx, slug, stopAll)
   if (options.keepBranches) {
     const standing = trees.filter(([, tree]) => tree.path)
     await removeWorktrees(ctx, standing)
-    await update(ctx, slug, (live) => { for (const [name] of standing) if (live.variants[name]) live.variants[name].path = null })
+    await update(ctx, slug, (live) => { for (const [name] of standing) if (treeOf(live, name)) treeOf(live, name).path = null })
     await tidy(ctx, slug, standing, false)
     return standing.map(([name]) => name)
   }
@@ -1348,7 +1370,7 @@ export async function abClose(options = {}) {
   // commit names the choice only while the variants left stand at the tips it published (closed.tips).
   const live = await update(ctx, slug, (live) => {
     if (live.published?.state) live.closed ??= { state: live.published.state, ...(live.published.state === record.published?.state && Object.keys(last).length ? { tips: last } : {}) }
-    for (const [name, tree] of trees) if (live.variants[name]) Object.assign(live.variants[name], { path: null, ...(tips[tree.branch] ? { tip: tips[tree.branch] } : {}) })
+    for (const [name, tree] of trees) if (treeOf(live, name)) Object.assign(treeOf(live, name), { path: null, ...(tips[tree.branch] ? { tip: tips[tree.branch] } : {}) })
   })
   await pruneBranches(ctx, trees)
   // A record that never went up is read from this machine, where the choice names it: publishing it now would rename it.

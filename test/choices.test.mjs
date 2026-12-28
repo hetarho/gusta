@@ -295,6 +295,12 @@ test('planning without a wireframe is no sketch, and the planning record settles
   assert.deepEqual([stored.selected, stored.archived, stored.settledBy], [['a'], undefined, undefined])
 })
 
+// A commit that holds `text` as a choice.
+async function holding(root, text) {
+  const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], text)).trim()
+  return git(root, 'commit-tree', String(await gitInput(root, ['mktree'], `100644 blob ${blob}\tselection.json\n`)).trim(), '-m', 'x')
+}
+
 test('a choice that is there and cannot be read is told apart from an absent one, and no drop is recorded over it', async t => {
   const { root, other, origin } = await setup(t)
   const started = await abStart({ targetRoot: root, slug: 'compare', variants: 2 })
@@ -302,15 +308,11 @@ test('a choice that is there and cannot be read is told apart from an absent one
   // A list reads the remote first. What it then says of the choice: the refs that cannot be read, and the choice.
   const read = async () => { await act(root); return [await unreadableChoice({ targetRoot: root, kind: 'showcase', slug: 'compare' }), (await recordedChoice(root, 'showcase', 'compare'))?.selected] }
   const drop = () => abStop({ targetRoot: root, slug: 'compare', remove: true })
-  const holding = async text => {
-    const blob = String(await gitInput(other, ['hash-object', '-w', '--stdin'], text)).trim()
-    return git(other, 'commit-tree', String(await gitInput(other, ['mktree'], `100644 blob ${blob}\tselection.json\n`)).trim(), '-m', 'x')
-  }
   assert.deepEqual(await read(), [[], undefined])
 
   // Another device shared one that is cut off, then one of a version this one does not know.
   for (const text of ['{"schemaVersion":1,', '{"schemaVersion":2,"id":"showcase:compare","source":"s","selected":["b"]}']) {
-    const commit = await holding(text)
+    const commit = await holding(other, text)
     await git(other, 'push', '-qf', 'origin', commit + ':' + own)
     const [refs, selected] = await read()
     assert.deepEqual([refs.length, selected], [1, undefined]); assert.match(refs[0], shared)
@@ -332,4 +334,37 @@ test('a choice that is there and cannot be read is told apart from an absent one
   await act(other, 'select', (await act(other)).groups.find(g => g.kind === 'showcase'), ['b'])
   assert.deepEqual(await read(), [[], ['b']])
   assert.equal((await drop()).removed, true)
+})
+
+test('a shared choice that cannot be read stands in the way of a drop, whatever the project shares by now', async t => {
+  const { root, other } = await setup(t)
+  const started = await abStart({ targetRoot: root, slug: 'compare', variants: 2 })
+  const own = 'refs/gusta/choices/showcase/compare', read = () => unreadableChoice({ targetRoot: root, kind: 'showcase', slug: 'compare' })
+  const drop = () => abStop({ targetRoot: root, slug: 'compare', remove: true })
+  await git(other, 'push', '-q', 'origin', await holding(other, '{"schemaVersion":1,') + ':' + own)
+  await act(root)
+  const [copy] = await read(), file = path.join(root, '.git', copy)
+  const refused = async () => {
+    assert.deepEqual(await read(), [copy])
+    await assert.rejects(drop(), error => error.message.includes(copy))
+    assert.equal(await git(root, 'for-each-ref', own), '')
+    for (const variant of started.variants) assert.ok(await readFile(path.join(variant.path, 'spec/STATE.md')))
+  }
+  // Nothing refreshes the copy any more: the project stops sharing, then the remote it came from goes.
+  await vibeSettings({ targetRoot: root, set: ['session-push=false'] })
+  assert.deepEqual((await act(root)).groups.map(group => [group.id, group.shared]), [['showcase:compare', false], ['sketch:sample', false]])
+  await refused()
+  await git(root, 'remote', 'remove', 'origin')
+  await refused()
+  // Git keeps it as a packed ref, and lists it no more once it does not open.
+  await git(root, 'pack-refs', '--all', '--prune')
+  await assert.rejects(readFile(file)); await refused()
+  await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, 'not a commit\n')
+  assert.equal(await git(root, 'for-each-ref', copy), '')
+  await refused()
+
+  // Without it the drop goes on, and is recorded on this machine.
+  await rm(file); await git(root, 'update-ref', '-d', copy)
+  assert.deepEqual([await read(), (await drop()).removed], [[], true])
+  assert.deepEqual([(await recordedChoice(root, 'showcase', 'compare')).discarded, (await git(root, 'for-each-ref', '--format=%(refname)', own))], [true, own])
 })
