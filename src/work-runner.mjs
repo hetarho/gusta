@@ -19,14 +19,14 @@ import { launchKey } from './work-launch.mjs'
 import { workerHandoffs } from './work-handoff.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
 import { turnReporter, reportWorkRun } from './chat-progress.mjs'
-import { workLimits, activeAttempt, archivedTasks, unitTasks } from './work-policy.mjs'
+import { workLimits, activeAttempt, archivedTasks, pendingReview, unitTasks } from './work-policy.mjs'
 import { mergeCheckout } from './git-merge.mjs'
 import { git } from './workspace.mjs'
 import { pruneWork, dispatchLogDir } from './prune.mjs'
 import { publishWork, publishedLine, snapshotWorkspace, pushSnapshot, remoteLink, remoteTwin } from './work-remote.mjs'
 import { processAlive, atomicJSON, readJSON } from './loop-control.mjs'
 import { keepRunSettings, permissionMode, readSettings, runSettings, AGENT_TOOLS } from './settings.mjs'
-import { effortsFromSettings, modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { effortsFromSettings, modelsFromSettings, policyFromSettings, preferencesOf } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { startDailyRead } from './usage-read.mjs'
@@ -46,6 +46,8 @@ const { repository, groupOf, attemptOf, now, fail, requireStopped, commands, tie
 // up to this many times in a row; then a fresh one starts. A unit may file this many decisions.
 const MAX_RESUMES = 4
 const MAX_DECISIONS = 3
+// The owner of a unit that a runner's worker holds: <run>/worker-<slot>.
+const RUNNER_OWNER = /^[0-9a-f-]{36}\/worker-\d+$/
 // Directives that continue the unit's own work (a time or usage limit, a lost run checkout), not a planning change.
 const CONTINUED = ['timeout', 'limit', 'restored']
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -93,7 +95,7 @@ export async function recoverRunner(options) {
       if (entry.status === 'doing') { entry.status = 'blocked'; entry.reason = 'runner interrupted; inspect worker before resuming' }
       // A review claim remains explicit: review-release after confirming the reviewer stopped.
     }
-    group.lastRun = { ...group.runner, stoppedAt: now(), outcome: 'recovered' }
+    group.lastRun = { ...endedRun(group.runner), stoppedAt: now(), outcome: 'recovered' }
     delete group.runner
     return group.lastRun
   })
@@ -189,6 +191,8 @@ async function runGroup(options, deps, taken) {
   for (const key of ['verify', 'taskVerify', 'groupVerify']) if (options[key] !== undefined) commands(options, key, true)
   if (options.effort !== undefined && !EFFORTS.includes(options.effort)) fail(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
   if (options.reviewerEffort !== undefined && !EFFORTS.includes(options.reviewerEffort)) fail(`--reviewer-effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
+  // A preference beside a tool or a model that the user named is refused before anything starts.
+  preferencesOf(options)
   const config = await adapterConfig(options)
   // The interactive host can keep an idle runner while a person decides,
   // without turning on unattended edits, retries or provisional decisions.
@@ -208,26 +212,41 @@ async function runGroup(options, deps, taken) {
   // Every dispatch's tool·model·effort comes from agent-route: the task's run: within the resolved
   // agents policy, a pinned tool (--provider, --providers, --reviewer-provider) narrowed to that tool.
   // The catalog is read once. Under the default policy, with no model chosen in SETTINGS, a command
-  // adapter needs none, and a run with every tool pinned reads it for a task without a run: and for a
-  // reviewer (routeNamed).
+  // adapter needs none without a preference, and a run with every tool pinned reads it for a task without a
+  // run: and for a reviewer (routeNamed).
   const policy = policyFromSettings(read.settings)
   if (policy.warning) process.stderr.write(`[work run] ${policy.warning}\n`)
   let catalogRead = null
   const asWritten = () => !routedConfig(config) && !accounts().length && policy.source === 'default' && !Object.keys(models).length
-  const loadCatalog = () => catalogRead ??= Promise.resolve(config.kind !== 'builtin' && asWritten() ? null
-    : (deps.catalog ?? (() => agentCatalog({ targetRoot: context.cwd, env: options.env ?? process.env }, { agents: policy.tools.join(',') })))())
-  const routeDispatch = async (request) => config.kind === 'builtin' && asWritten() ? routeNamed(request, loadCatalog) : routeAgent({ ...request, catalog: await loadCatalog() })
+  const loadCatalog = () => catalogRead ??= Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: context.cwd, env: options.env ?? process.env }, { agents: policy.tools.join(',') })))())
+  const routeDispatch = async (request) => config.kind === 'builtin' && asWritten() ? routeNamed(request, loadCatalog)
+    : routeAgent({ ...request, catalog: config.kind !== 'builtin' && asWritten() && !request.preferred.length ? null : await loadCatalog() })
   const incompatible = config.kind === 'builtin' ? AGENT_TOOLS.filter((tool) => !config.compatible.includes(tool)).map((tool) => ({ tool, reason: 'incompatible' })) : []
   // A usage or rate limit, an overload or a failed sign-in is not a run of the task (maxTaskRuns): the clone's
   // limits.json and this run's signed-out tools steer the next dispatch to another allowed combination.
   const signedOut = [], limitHits = [], overloads = new Map(), paused = new Map()
   let limitHold = null, limitStopped = null
   const limitNow = deps.now ?? Date.now
-  const stored = groupOf(await readRuntime(context.root), options.work)
+  const known = await readRuntime(context.root), stored = groupOf(known, options.work)
+  // What the coordinator would like the workers to run on (--prefer), for the whole run. A reviewer gets none.
+  // A run that takes over units which the last run left unfinished is that run going on, with its preference.
+  // A choice of its own stands over it: another preference, a pin, or `--provider auto` for none.
+  const resumed = ['prefer', 'provider', 'providers', 'model'].every((key) => options[key] === undefined) &&
+    Object.values(known.attempts).some((entry) => entry.group === stored.id && activeAttempt(entry) && RUNNER_OWNER.test(entry.owner ?? ''))
+  const prefer = resumed ? preferOf(stored.lastRun) : options.prefer
+  const preferred = preferencesOf({ ...options, prefer })
+  if (resumed && prefer) process.stderr.write(`[work run] 이전 실행의 --prefer ${prefer}를 이어 씁니다. 선호 없이 돌리려면 --provider auto를 붙이세요.\n`)
   const deadline = await yammyDeadline(context.root, stored.branch)
   // The owner's model choices and role efforts (agents-efforts) leave Yammy's sessions alone.
   const models = deadline === null ? modelsFromSettings(read.settings) : {}, warned = new Set()
   const efforts = deadline === null ? effortsFromSettings(read.settings) : {}
+  // --effort holds for both roles, and --reviewer-effort wins for a reviewer.
+  const pinOf = (role, adapter) => {
+    const effort = (role === 'reviewer' ? options.reviewerEffort : undefined) ?? options.effort ?? null
+    return config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort } : { effort }
+  }
+  const routeFor = (role, adapter, { held, usage, pace }, { blocked = [], ...task }) => routeDispatch({ role, preferred: role === 'worker' ? preferred : [], policy, usage, pace, models, efforts,
+    explicit: pinOf(role, adapter), blocked: [...incompatible, ...limitBlocks(held), ...blocked], ...task })
   const verify = tierChecks(options, stored, 'unit')
   const taskVerify = options.taskVerify ?? stored.verify?.task ?? []
   const groupVerify = options.groupVerify ?? stored.verify?.group ?? []
@@ -236,13 +255,26 @@ async function runGroup(options, deps, taken) {
   if (options.dryRun) {
     const group = groupOf(await readRuntime(context.root), options.work)
     const limits = workLimits(group.limits)
-    return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, agents: policy.tools, ...(policy.warning ? { warning: policy.warning } : {}), verify, taskVerify, groupVerify, autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
+    const routing = []
+    if (preferred.length) {
+      const spent = routingLimits(await readLimits(context.root), policy.tools, limitNow())
+      // A task that its unit has submitted already, a finished step of a lane included, has no worker ahead.
+      const submitted = (id, attempt) => pendingReview(attempt) || unitTasks(attempt).indexOf(id) < unitTasks(attempt).indexOf(attempt.taskId)
+      for (const { id, attempt, mainSession } of (await workBoard(options)).tasks) if (!mainSession && !(attempt && submitted(id, attempt))) {
+        // Workers with tools of their own differ by slot, and the slot of a task is open until it starts: slot 1 is shown.
+        routing.push({ ...routeRow(id, await routeFor('worker', slotAdapter(config, 'worker', 1), spent, { recommended: await taskRun(attempt?.workspace ?? group.path, id), recovery: Boolean(attempt?.correction) || attempt?.status === 'changes_requested' })), ...(config.workers?.length > 1 ? { slot: 1 } : {}) })
+      }
+    }
+    return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, ...(preferred.length ? { prefer, routing } : {}), agents: policy.tools, ...(policy.warning ? { warning: policy.warning } : {}), verify, taskVerify, groupVerify, autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
   }
   // Another device went on with this group since this one last saw it: its state comes first.
   const twin = await remoteTwin(options, stored.id, stored.remoteCopy?.state ?? null)
   if (twin) fail(`원격 ${twin.remote}의 작업 묶음 ${stored.id}를 다른 기기가 진행했습니다. work pull --work ${stored.id}로 받은 뒤 다시 실행하세요.`)
-  const run = { adapter: config.kind, providers: config.roles ? Object.fromEntries(Object.entries(config.roles).map(([role, entry]) => [role, { provider: entry.provider, model: entry.model, version: entry.version }])) : null,
-    workers: config.workers?.map((entry) => ({ provider: entry.provider, model: entry.model, version: entry.version })) ?? null,
+  // The preference stands beside the worker's tool and model, which go with the group to another device.
+  const roles = Object.fromEntries(Object.entries(config.roles ?? {}).map(([role, entry]) => [role, { provider: entry.provider, model: entry.model, version: entry.version }]))
+  if (preferred.length) roles.worker = { ...roles.worker, prefer }
+  const run = { adapter: config.kind, providers: Object.keys(roles).length ? roles : null,
+    workers: config.workers?.map((entry) => ({ provider: entry.provider, model: entry.model, version: entry.version })) ?? null, ...(preferred.length ? { routes: [] } : {}),
     maxDispatches: config.maxDispatches, id: options.runId ?? randomUUID(), pid: process.pid, host: os.hostname(), startedAt: now(), autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, ...(options.hostLog ? { log: options.hostLog } : {}) }
   const approval = options.expectedLaunch ? {
     commit: await workInternals.head(context.cwd, 'refs/heads/' + stored.branch),
@@ -365,7 +397,7 @@ async function runGroup(options, deps, taken) {
   }, heartbeatMs)
   timer.unref()
 
-  const orphaned = (entry) => /^[0-9a-f-]{36}\/worker-\d+$/.test(entry.owner ?? '') && !entry.owner.startsWith(`${run.id}/`) &&
+  const orphaned = (entry) => RUNNER_OWNER.test(entry.owner ?? '') && !entry.owner.startsWith(`${run.id}/`) &&
     !['starting', 'running'].includes(entry.dispatch?.status)
   const adopt = (entry, owner) => transaction(context.root, (state) => {
     const live = attemptOf(state, entry.id)
@@ -409,17 +441,15 @@ async function runGroup(options, deps, taken) {
     await mkdir(path.dirname(log), { recursive: true })
     const adapter = slotAdapter(config, role, slot)
     const key = role === 'worker' ? `worker:${attempt.id}:${attempt.taskId}` : `reviewer:${attempt.id}`
-    // The dispatch's route: its task's run:, a correction or retry never below it, a reviewer in the model
-    // class of its worker with its own effort, on another tool first. A command adapter gets the route in its job.
-    // --effort holds for both roles, and --reviewer-effort wins for a reviewer.
-    const effort = (role === 'reviewer' ? options.reviewerEffort : undefined) ?? options.effort ?? null
-    const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort } : { effort }
+    // The dispatch's route: the preference, else its task's run:, a correction or retry never below it, a reviewer in
+    // the model class of its worker with its own effort, on another tool first. A command adapter gets the route in its job.
+    const pin = pinOf(role, adapter)
     const store = await readLimits(context.root), at = limitNow()
     // The CLI entry hands in the day check of the daily usage read. It starts at most one detached read and is not waited for.
     await deps.dailyRead?.({ runtime: context.root, store, now: at, cwd: context.cwd, env: options.env ?? process.env })
-    const { held, usage, pace } = routingLimits(store, policy.tools, at)
-    const routed = await routeDispatch({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, policy, usage, pace, models, efforts, explicit: pin,
-      blocked: [...incompatible, ...limitBlocks(held), ...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
+    const spent = routingLimits(store, policy.tools, at), { held } = spent
+    const routed = await routeFor(role, adapter, spent, { recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0,
+      blocked: [...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
     if (routed.warning && !warned.has(routed.warning)) {
       warned.add(routed.warning)
       process.stderr.write(`[work run] ${routed.warning}\n`)
@@ -466,6 +496,12 @@ async function runGroup(options, deps, taken) {
         delete entry.directive
         // The reviewer of this attempt takes the model class it ran on.
         if (route) entry.workerRoute = route
+        // One row a task: what its last worker ran on.
+        if (preferred.length) {
+          run.routes = [...run.routes.filter(({ task }) => task !== attempt.taskId), routeRow(attempt.taskId, routed)]
+          const runner = groupOf(state, group.id).runner
+          if (runner?.id === run.id) runner.routes = run.routes
+        }
       }
       return true
     })
@@ -944,7 +980,7 @@ async function runGroup(options, deps, taken) {
     recorded = true
     await transaction(context.root, (state) => {
       const current = groupOf(state, group.id)
-      if (current.runner?.id === run.id) { current.lastRun = { ...run, stoppedAt: now(), dispatched, failures, ...(taskNotes.length ? { taskChecks: taskNotes } : {}), ...(limitHits.length ? { limitHits } : {}), outcome: targetLost ? 'target-lost' : finalBoard ? outcomeFor(finalBoard) : 'needs-attention' }; delete current.runner }
+      if (current.runner?.id === run.id) { current.lastRun = { ...endedRun(run), stoppedAt: now(), dispatched, failures, ...(taskNotes.length ? { taskChecks: taskNotes } : {}), ...(limitHits.length ? { limitHits } : {}), outcome: targetLost ? 'target-lost' : finalBoard ? outcomeFor(finalBoard) : 'needs-attention' }; delete current.runner }
     })
   }
   if (targetLost) {
@@ -957,7 +993,7 @@ async function runGroup(options, deps, taken) {
   const attempts = status.attempts.filter((entry) => entry.group === group.id)
   const archived = attempts.filter((entry) => activeAttempt(entry) && entry.reason && archivedTasks(board, unitTasks(entry)).length)
   return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, snapshot, snapshotError, finish, finishError, pruned, pruneError, published, summary: board.summary,
-    ...(taskNotes.length ? { taskChecks: taskNotes } : {}), ...(measurement ? { measurement } : {}), ...(limitHits.length ? { limitHits } : {}), ...(run.limit ? { limit: run.limit } : {}),
+    ...preferenceView(run), ...(taskNotes.length ? { taskChecks: taskNotes } : {}), ...(measurement ? { measurement } : {}), ...(limitHits.length ? { limitHits } : {}), ...(run.limit ? { limit: run.limit } : {}),
     ...(limitStopped === 'usage-limit' && run.limit ? { hint: `${run.limit.limits.map((entry) => `${limitTarget(entry)} ${entry.resetAt}`).join(', ')}까지 사용량 한도 — 그 뒤 work run을 다시 실행하세요` } : limitStopped ? { hint: loopHint(limitStopped) }
       : archived.length ? { hint: archived.map((entry) => entry.reason).join('\n') } : {}),
     outcome: outcomeFor(board), ...(deadline === null ? {} : { yammyDeadline: run.yammyDeadline, yammyExpired: Boolean(run.yammyExpired) }),
@@ -978,6 +1014,14 @@ const outcomeOf = (result) => result.ok === false ? { ok: false, error: brief(re
   ...(result.measurement ? { measurement: result.measurement } : {}), ...(result.published ? { published: result.published } : {}),
   ...(result.taskChecks ? { taskChecks: result.taskChecks } : {}), decisions: result.decisions ?? [], failures: result.failures?.length ?? 0, remaining: result.remaining?.length ?? 0,
   errors: Object.fromEntries(['heartbeatError', 'finishError', 'pruneError', 'snapshotError'].filter((key) => result[key]).map((key) => [key, brief(result[key])])) }
+const preferOf = (run) => run?.providers?.worker?.prefer
+// What a task runs on beside the preference, in the preview and in the status of the run.
+const routeRow = (task, { recommended, chosen, source, preference }) => ({ task, recommended, run: chosen ? runLabel(chosen) : null, source, preference })
+// A run that ended keeps its rows beside its preference, which go with the group to another device. While it runs they
+// stand apart: the history of the group records each change of `providers`.
+const endedRun = ({ routes, ...run }) => routes ? { ...run, providers: { ...run.providers, worker: { ...run.providers.worker, routes } } } : run
+// The preference of a run and what each of its tasks ran on, from the runner or the last-run record.
+const preferenceView = (run) => preferOf(run) ? { prefer: preferOf(run), routes: run.routes ?? run.providers.worker.routes } : {}
 const runnerExists = (runner) => fail('작업 묶음에 runner가 이미 있습니다. 종료 후 runner-recover로 확인하세요.', [JSON.stringify(runner)])
 
 export async function workRunStatus(options, deps = {}) {
@@ -992,7 +1036,7 @@ export async function workRunStatus(options, deps = {}) {
     const dispatches = Object.values(state.attempts).filter((entry) => entry.dispatch?.runner === runner.id && ['starting', 'running'].includes(entry.dispatch.status))
       .map(({ id, taskId, dispatch }) => ({ id: dispatch.id, attempt: id, taskId, role: dispatch.role, slot: dispatch.slot, provider: dispatch.provider, model: dispatch.model ?? null, startedAt: dispatch.startedAt, status: dispatch.status, log: dispatch.log ?? null }))
     return { schemaVersion: 1, work: group.id, state: health, running: health === 'running', runId: runner.id, pid: runner.pid, host: runner.host, log: runner.log ?? null,
-      startedAt: runner.startedAt, heartbeatAt: runner.heartbeatAt ?? null, ...(runner.decisionWait ? { decisionWait: runner.decisionWait } : {}), ...(runner.limitWait ? { limitWait: runner.limitWait } : {}), dispatches,
+      startedAt: runner.startedAt, heartbeatAt: runner.heartbeatAt ?? null, ...(runner.decisionWait ? { decisionWait: runner.decisionWait } : {}), ...(runner.limitWait ? { limitWait: runner.limitWait } : {}), ...preferenceView(runner), dispatches,
       ...(health === 'host-lost' ? { next: `work runner-recover --work ${group.id}` } : {}) }
   }
   const last = group.lastRun
@@ -1000,7 +1044,7 @@ export async function workRunStatus(options, deps = {}) {
   const file = runFiles(context.root, last.id).result
   const result = await readJSON(file).catch(() => null)
   return { schemaVersion: 1, work: group.id, state: 'stopped', running: false, runId: last.id, log: last.log ?? null, startedAt: last.startedAt, stoppedAt: last.stoppedAt ?? null,
-    outcome: last.outcome, dispatches: [], result: result ? { ...outcomeOf(result), file } : null,
+    outcome: last.outcome, ...preferenceView(last), dispatches: [], result: result ? { ...outcomeOf(result), file } : null,
     ...((result?.measurement ?? last.measurement) ? { measurement: result?.measurement ?? last.measurement } : {}) }
 }
 

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import { EventEmitter } from 'node:events'
+import { readFileSync } from 'node:fs'
 import { mkdtemp, mkdir, readFile, writeFile, rm, realpath } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -8,14 +10,16 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { startWork, updateWork, submitWork, workBoard } from '../src/work-groups.mjs'
 import { nextWork } from '../src/work-wait.mjs'
-import { runWork } from '../src/work-runner.mjs'
+import { detachWork, runWork, workRunStatus } from '../src/work-runner.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
-import { runtimeRoot, readRuntime } from '../src/work-runtime.mjs'
+import { runtimeRoot, readRuntime, transaction } from '../src/work-runtime.mjs'
+import { portable } from '../src/work-remote.mjs'
+import { mergePlan } from '../src/work-pull.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { recordLimit } from '../src/provider-limits.mjs'
+import { recordLimit, recordUsage } from '../src/provider-limits.mjs'
 
 const execute = promisify(execFile)
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -551,6 +555,167 @@ test('work run: 배정 도중 사용량 한도가 풀리면 대기할 작업을 
   const result = await runWork({ ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, limitWaitMs: 1000 }, { catalog, now: () => time })
   assert.equal(result.outcome, 'completed', JSON.stringify(result))
   assert.equal(reads, 2)
+})
+
+// --prefer: what the coordinator would like the workers to run on, for the whole run.
+async function preferring(t, name, provider = {}) {
+  const setup = await fixture(t)
+  const { env, log } = await fakeProvider(setup, ['claude', 'codex'], { askDecision: false, ...provider })
+  const group = await startWork({ ...setup, name, verify: ['node -e "0"'], review: 'all' })
+  const file = path.join(group.path, 'spec/tasks/T001.limits.md')
+  await writeFile(file, (await readFile(file, 'utf8')).replace('lane:-', 'lane:- | run:claude/opus@low'))
+  await writeFile(path.join(group.path, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n- agents-models: claude:difficulty,codex:difficulty\n')
+  await commit(group.path, 'plan runs')
+  const deps = { catalog: () => buildCatalog({ claude: LIMIT_CLAUDE, codex: LIMIT_CODEX }, ['claude', 'codex']) }
+  const calls = async (role) => (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((call) => call.role === role)
+    .map(({ taskId, tool, model }) => [taskId, tool, model]).sort((a, b) => a[0].localeCompare(b[0]))
+  return { setup, options: { ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, pollMs: 20 }, deps, calls, runtime: runtimeRoot(await inspectWorkspace(setup)) }
+}
+
+test('work run --prefer routes every worker before its run:, never a reviewer, and the dry-run and the status name it, also from a detached host', async (t) => {
+  const { options, deps, calls } = await preferring(t, 'preferred')
+  const prefer = 'codex/retired@high,codex/terra@low', asked = [{ tool: 'codex', model: 'retired', effort: 'high' }, { tool: 'codex', model: 'terra', effort: 'low' }]
+  const rows = [['T001', 'claude/opus@low'], ['T002', null]].map(([task, recommended]) => ({ task, recommended, run: 'codex/terra@low', source: 'preference', preference: { asked, passed: [{ option: asked[0], reason: 'model-unavailable' }] } }))
+  const dry = await runWork({ ...options, prefer, dryRun: true }, deps)
+  assert.deepEqual([dry.prefer, dry.routing, dry.modelRequests], [prefer, rows, 0])
+  // Stands in for the detached host: it takes the config and ends without a runner.
+  let handed = null
+  const spawn = (command, args) => {
+    handed = JSON.parse(readFileSync(args[1], 'utf8')).options
+    const child = Object.assign(new EventEmitter(), { pid: 0, unref: () => {} })
+    setImmediate(() => { child.emit('spawn'); setTimeout(() => child.emit('exit', 0), 20) })
+    return child
+  }
+  await assert.rejects(detachWork({ ...options, prefer, detach: true }, { spawn }), /runner를 등록하기 전에 종료/)
+  const result = await runWork({ ...handed, env: options.env }, deps)
+  assert.equal(result.outcome, 'completed', JSON.stringify(result))
+  assert.deepEqual(await calls('worker'), [['T001', 'codex', 'terra'], ['T002', 'codex', 'terra']])
+  assert.deepEqual(await calls('reviewer'), [['T001', 'claude', 'sonnet'], ['T002', 'claude', 'sonnet']])
+  const status = await workRunStatus(options), ordered = (routes) => [...routes].sort((a, b) => a.task.localeCompare(b.task))
+  assert.deepEqual([status.state, status.prefer, ordered(status.routes), ordered(result.routes)], ['stopped', prefer, rows, rows])
+})
+
+test('work run --prefer: at the limit of the preferred tool its worker goes on with the next one at once, and the status of the running run says why', async (t) => {
+  const { options, deps, calls } = await preferring(t, 'moved', { limitTask: 'T001', holdTask: 'T002' })
+  const release = path.join(options.temporary, 'release-worker')
+  const running = runWork({ ...options, prefer: 'claude/sonnet@high', limitWaitMs: 1000 }, deps)
+  let status
+  for (let i = 0; i < 1000 && !status?.routes?.some(({ run }) => run?.startsWith('codex')); i++) { await sleep(20); status = await workRunStatus(options) }
+  await writeFile(release, 'go')
+  const result = await running
+  assert.equal(result.outcome, 'completed', JSON.stringify(result))
+  assert.equal(status.running, true)
+  const row = status.routes.find(({ task }) => task === 'T001')
+  assert.deepEqual([row.run.split('/')[0], row.source === 'preference', row.preference.passed.map(({ reason }) => reason)], ['codex', false, ['usage-limit']])
+  assert.deepEqual((await calls('worker')).filter(([task]) => task === 'T001').map(([, tool]) => tool), ['claude', 'codex'])
+})
+
+test('work run --prefer waits with every tool at its limit as it does without it, and is refused beside --provider or --model', async (t) => {
+  const { options, deps, calls, runtime } = await preferring(t, 'waiting')
+  for (const pin of [{ provider: 'claude' }, { model: 'opus' }, { providers: 'claude,codex' }]) await assert.rejects(runWork({ ...options, prefer: 'codex', ...pin }, { catalog: () => assert.fail('refused before the run') }), /--prefer는 --(provider|providers|model)과 함께/)
+  // The clock stands still until the run says that it waits, then the reset has come.
+  let time = Date.now(), waited = null
+  const reset = time + 60000
+  for (const tool of ['claude', 'codex']) await recordLimit(runtime, { tool, kind: 'usage-limit', resetAt: new Date(reset).toISOString() })
+  const running = runWork({ ...options, prefer: 'codex/terra@low' }, { ...deps, now: () => time })
+  for (let i = 0; i < 1500 && !waited?.limitWait; i++) { await sleep(20); waited = await workRunStatus(options) }
+  time = reset
+  const result = await running
+  assert.equal(result.outcome, 'completed', JSON.stringify(result))
+  assert.deepEqual([waited.limitWait.until, waited.prefer, waited.routes], [new Date(reset).toISOString(), 'codex/terra@low', []])
+  assert.deepEqual([result.limitHits, await calls('worker')], [undefined, [['T001', 'codex', 'terra'], ['T002', 'codex', 'terra']]])
+})
+
+// The last run as `work pull` brings it to another device: through the group's record on the remote.
+const pulledRun = (runtime, work) => transaction(runtime, (state) => {
+  const record = JSON.parse(JSON.stringify(portable(state, work)))
+  state.groups[work].lastRun = mergePlan(null, null, record).group.lastRun
+})
+
+test('work run keeps the preference of the run whose unfinished units it takes over, also on another device, and a new run or one with its own choice does not', async (t) => {
+  const { options, deps, calls, runtime } = await preferring(t, 'resumed')
+  let time = Date.now()
+  const reset = time + 60000, prefer = 'codex/terra@low', clocked = { ...deps, now: () => time }
+  for (const tool of ['claude', 'codex']) await recordLimit(runtime, { tool, kind: 'usage-limit', resetAt: new Date(reset).toISOString() })
+  const stopped = await runWork({ ...options, prefer, limitWaitMs: 1000 }, clocked)
+  assert.deepEqual([stopped.outcome, stopped.dispatched, stopped.attempts.some(({ status }) => status === 'doing')], ['usage-limit', 0, true], JSON.stringify(stopped))
+  time = reset
+  const previews = async () => {
+    const seen = []
+    for (const own of [{}, { prefer: 'claude/sonnet@high' }, { provider: 'auto' }, { provider: 'claude' }]) seen.push(await runWork({ ...options, ...own, dryRun: true }, clocked))
+    return seen.map((dry) => [dry.prefer, dry.routing?.map(({ run }) => run)])
+  }
+  const named = ['claude/sonnet@high', ['claude/sonnet@high', 'claude/sonnet@high']], none = [undefined, undefined]
+  assert.deepEqual(await previews(), [[prefer, ['codex/terra@low', 'codex/terra@low']], named, none, none])
+  await pulledRun(runtime, options.work)
+  assert.deepEqual((await previews())[0], [prefer, ['codex/terra@low', 'codex/terra@low']])
+  const result = await runWork(options, clocked)
+  assert.deepEqual([result.outcome, result.prefer], ['completed', prefer], JSON.stringify(result))
+  assert.deepEqual(await calls('worker'), [['T001', 'codex', 'terra'], ['T002', 'codex', 'terra']])
+  const told = async () => { const { prefer, routes } = await workRunStatus(options); return { prefer, routes: [...routes].sort((a, b) => a.task.localeCompare(b.task)) } }
+  const here = await told()
+  assert.deepEqual([here.prefer, here.routes.map(({ task, run, source }) => [task, run, source])], [prefer, [['T001', 'codex/terra@low', 'preference'], ['T002', 'codex/terra@low', 'preference']]])
+  await pulledRun(runtime, options.work)
+  assert.deepEqual(await told(), here)
+  // Nothing of it is left: the next run of the group is a new one.
+  assert.deepEqual((await previews())[0], none)
+})
+
+test('work run --status names the tasks of a lane that ran, also on another device: of a run that stopped inside the lane and of the one that finished it', async (t) => {
+  const { options, deps, runtime } = await preferring(t, 'lane')
+  for (const name of ['T001.limits.md', 'T002.runtime.md']) {
+    const file = path.join(options.targetRoot, 'spec/tasks', name)
+    await writeFile(file, (await readFile(file, 'utf8')).replace('lane:-', 'lane:a'))
+  }
+  await commit(options.targetRoot, 'one lane')
+  const prefer = 'codex/terra@low'
+  const ran = async () => { const { outcome, prefer, routes } = await workRunStatus(options); return [outcome, prefer, routes.map(({ task, run }) => [task, run])] }
+  const ahead = async (own) => (await runWork({ ...options, ...own, dryRun: true }, deps)).routing.map(({ task }) => task)
+  assert.deepEqual(await ahead({ prefer }), ['T001', 'T002'])
+  await runWork({ ...options, prefer, maxDispatches: 1 }, deps)
+  // The preview shows what is ahead: T001 is submitted.
+  assert.deepEqual(await ahead(), ['T002'])
+  // The unit stands on its next task already.
+  assert.deepEqual(Object.values((await readRuntime(runtime)).attempts).map(({ tasks, taskId }) => [tasks, taskId]), [[['T001', 'T002'], 'T002']])
+  const stopped = ['dispatch-limit', prefer, [['T001', prefer]]]
+  assert.deepEqual(await ran(), stopped)
+  await pulledRun(runtime, options.work)
+  assert.deepEqual(await ran(), stopped)
+  const result = await runWork(options, deps)
+  assert.equal(result.outcome, 'completed', JSON.stringify(result))
+  const finished = ['completed', prefer, [['T002', prefer]]]
+  assert.deepEqual(await ran(), finished)
+  await pulledRun(runtime, options.work)
+  assert.deepEqual(await ran(), finished)
+})
+
+test('work run --dry-run routes a unit with a correction as the recovery that its run starts', async (t) => {
+  const { options, runtime } = await preferring(t, 'corrected')
+  const efforts = ['low', 'medium', 'high', 'xhigh', 'max'], models = (names, takes) => ({ installed: true, loggedIn: true, models: names.map((model, priority) => ({ model, efforts: takes, context: null, priority })) })
+  const deps = { catalog: () => buildCatalog({ claude: models(['sonnet', 'opus', 'fable'], efforts), codex: models(['terra', 'sol', 'astra'], efforts.slice(0, 4)) }, ['claude', 'codex']) }
+  const file = path.join(options.targetRoot, 'spec/tasks/T001.limits.md')
+  await writeFile(file, (await readFile(file, 'utf8')).replace('run:claude/opus@low', 'run:claude/fable@max'))
+  // The default policy: past its switch the preferred tool yields to another one, unless that one is below what a recovery may run on.
+  await writeFile(path.join(options.targetRoot, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: ?\n- agents-models: claude:difficulty,codex:difficulty\n')
+  await commit(options.targetRoot, 'plan a stronger run')
+  for (const [tool, percent] of [['claude', 95], ['codex', 20]]) await recordUsage(runtime, { tool, percent })
+  const first = async () => (await runWork({ ...options, prefer: 'claude/fable@max', dryRun: true }, deps)).routing[0].run
+  const { attempt } = await nextWork({ ...options, owner: 'worker' })
+  assert.deepEqual([attempt.taskId, await first()], ['T001', 'codex/astra@xhigh'])
+  // A review that asks for changes waits for its worker, and then the correction is assigned.
+  await transaction(runtime, (state) => { state.attempts[attempt.id].status = 'changes_requested' })
+  assert.equal(await first(), 'claude/fable@max')
+  await transaction(runtime, (state) => { Object.assign(state.attempts[attempt.id], { status: 'doing', correction: { id: 'review', findings: [] } }) })
+  assert.equal(await first(), 'claude/fable@max')
+})
+
+test('work run --dry-run says that the row of a task speaks for slot 1 when an adapter file gives the workers tools of their own', async (t) => {
+  const { options, deps } = await preferring(t, 'mixed')
+  const adapter = path.join(options.temporary, 'mixed.json')
+  await writeFile(adapter, JSON.stringify({ workers: [{ provider: 'claude' }, { provider: 'codex' }] }))
+  const dry = await runWork({ ...options, adapter, prefer: 'codex/terra@low', dryRun: true }, deps)
+  assert.deepEqual(dry.routing.map(({ task, run, slot, preference }) => [task, run.split('/')[0], slot, preference.passed.map(({ reason }) => reason)]), [['T001', 'claude', 1, ['pinned']], ['T002', 'claude', 1, ['pinned']]])
+  assert.deepEqual(dry.slots.filter(({ role }) => role === 'worker').slice(0, 2).map(({ slot, provider }) => [slot, provider]), [[1, 'claude'], [2, 'codex']])
 })
 
 test('pair mode resumes an answered worker before an unrelated slow sibling finishes', async t => {
