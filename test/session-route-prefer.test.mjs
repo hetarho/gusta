@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { limitTimes, recordLimit } from '../src/provider-limits.mjs'
+import { limitTimes, recordLimit, recordUsage } from '../src/provider-limits.mjs'
 import { commandHelp, runVibeCLI } from '../src/vibe-cli.mjs'
 import { runWorkCLI } from '../src/work-cli.mjs'
 import { sessionRoute } from '../src/work-providers.mjs'
@@ -70,6 +70,37 @@ test('with every account at its limit a scout and a variant say when the first o
   }
   // What no reset helps is refused with its own reason.
   await assert.rejects(route({ effort: 'ultra' }, 'scout', { runtime, now: () => now }), /--effort ultra로 탐색할 수 없습니다/)
+})
+
+test('with one sign-in a full window holds a tool that the caller names until its reset, and a recorded limit does not', async (t) => {
+  const { root, route } = await setup(t)
+  const runtime = runtimeRoot({ git: { commonDir: path.join(root, '.git') } }), now = Date.now(), hours = (count) => new Date(now + count * 3600000).toISOString()
+  const inspect = async () => ({ providers: ['claude', 'agy'].map((provider) => ({ provider, compatible: true })) })
+  const agy = tool(['gemini-neon', 'claude-opus-5-5'], ['low', 'medium', 'high'])
+  const run = (options, role = 'scout') => route({ provider: 'agy', ...options }, role, { runtime, inspect, probes: { agy }, now: () => now })
+  const full = (own, group) => recordUsage(runtime, { tool: 'agy', percent: own, resetAt: hours(2), groups: [{ id: '3p', percent: group, resetAt: hours(1) }] })
+  const held = (options, role, family, count) => assert.rejects(run(options, role), (error) => error.message.startsWith(`agy가 사용량 한도라 지금 실행할 수 없습니다 — ${limitTimes([{ tool: 'agy', account: 'default', family, resetAt: hours(count) }], now)}에`))
+  const group = 'haiku+sonnet+opus+fable', other = 'claude-opus-5-5'
+  for (const models of ['agy:difficulty', '-']) {
+    await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: claude,agy\n- agents-models: ${models}\n`)
+    for (const [role, more] of [['scout', {}], ['scout', { effort: 'high' }], ['variant', {}], ['reviewer', { effort: 'high' }]]) {
+      await full(0, 100)
+      await held({ model: other, ...more }, role, group, 1)
+      for (const model of ['gemini-neon', undefined]) assert.equal((await run({ model, ...more }, role)).tool, 'agy')
+      await full(100, 0)
+      await held({ model: 'gemini-neon', ...more }, role, undefined, 2)
+      assert.equal((await run({ model: other, ...more }, role)).model, other)
+    }
+    // Without a model: another one that the tool can choose by difficulty, else the tool's own setting is held.
+    if (models === '-') await held({}, 'scout', undefined, 2)
+    else assert.equal((await run({})).model, other)
+    await full(0, 0)
+  }
+  await recordLimit(runtime, { kind: 'usage-limit', tool: 'agy', family: group, families: group.split('+'), resetAt: hours(3) })
+  await recordLimit(runtime, { kind: 'usage-limit', tool: 'claude', resetAt: hours(3) })
+  assert.deepEqual([(await run({ model: other })).model, (await run({ provider: 'claude' })).tool], [other, 'claude'])
+  await recordUsage(runtime, { tool: 'claude', percent: 100, resetAt: hours(4) })
+  await assert.rejects(run({ provider: 'claude' }), /^SkillPackageError: claude가 사용량 한도라/)
 })
 
 test('a pinned effort and a difficulty go with a preference, and neither is refused because of it', async (t) => {

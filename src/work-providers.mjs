@@ -1,4 +1,4 @@
-import { accounts } from './accounts.mjs'
+import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import os from 'node:os'
@@ -13,7 +13,7 @@ import { agyEffort } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { git } from './workspace.mjs'
-import { readLimits, activeLimits, firstRelease, limitBlocks, limitTimes, routingUsage } from './provider-limits.mjs'
+import { readLimits, activeLimits, firstRelease, limitBlocks, limitHolds, limitTimes, routingUsage } from './provider-limits.mjs'
 import { runProbe } from './probe-run.mjs'
 
 const PROBE_TIMEOUT_MS = 5000
@@ -155,17 +155,20 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   const inspection = await inspect(options)
   const effort = ['scout', 'variant'].includes(role) ? options.effort ?? null : null
   const given = (route) => effort ? { ...route, effort: RUNS_AS[route.tool]?.(route.effort) ?? route.effort } : route
-  // A named tool runs whatever its limit or sign-in record says: routing only fills in its model and effort.
+  // A named tool runs whatever its limit or sign-in record says: routing only fills in its model and effort. A window that
+  // is full holds it until the reset.
   const asNamed = fixed && !accounts().length && !policy.excludedAccounts?.length && (options.model || !models[fixed] || models[fixed] === BY_DIFFICULTY)
     ? { tool: fixed, model: options.model ?? null, effort: options.effort ?? null, source: 'explicit' } : null
   if (asNamed) {
     const tool = await availableProvider(options, async () => inspection)
     if (!policy.tools.includes(tool)) throw new SkillPackageError(`${tool}: SETTINGS agents 정책에서 제외된 도구입니다 (허용: ${policy.tools.join(',')}).`)
-    if (options.model && options.effort && !effort) return asNamed
   }
-  const incompatible = AGENT_TOOLS.filter((tool) => !inspection.providers.some((entry) => entry.provider === tool && entry.compatible)).map((tool) => ({ tool, reason: 'incompatible' }))
   const limits = runtime ? await readLimits(runtime) : null
-  const held = limits ? activeLimits(limits, now()) : []
+  const active = (part) => limits ? activeLimits({ ...limits, ...part }, now()) : []
+  const held = active(asNamed ? { entries: [] } : {})
+  const asGiven = (limits) => asNamed && !limits.some((limit) => (limit.account ?? DEFAULT_ACCOUNT) === DEFAULT_ACCOUNT && limitHolds(limit, asNamed)) ? asNamed : null
+  if (options.model && options.effort && !effort && asGiven(held)) return asNamed
+  const incompatible = AGENT_TOOLS.filter((tool) => !inspection.providers.some((entry) => entry.provider === tool && entry.compatible)).map((tool) => ({ tool, reason: 'incompatible' }))
   const usage = routingUsage(limits, policy.tools, now())
   const read = catalog ?? (() => agentCatalog({ targetRoot: root, env: options.env ?? process.env }))
   let offered = await read()
@@ -187,13 +190,16 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
     offered = { ...offered, options: offered.options.filter((option) => option.effort === effort &&
       (!classes.has(option.tool) || familyTier(option.tool, option.model).tier === classes.get(option.tool))) }
   }
-  const outside = [...incompatible, ...unfit.map(({ tool }) => ({ tool, reason: 'effort-unsupported' }))]
+  // A recorded limit on some models of a tool that runs as named leaves the others: it only counts for the model.
+  const narrow = asNamed ? active({ usage: {} }).filter((limit) => limit.family || limit.families) : []
+  const outside = [...incompatible, ...unfit.map(({ tool }) => ({ tool, reason: 'effort-unsupported' })), ...limitBlocks(narrow)]
   const during = (limits) => routeAgent({ role, difficulty: options.difficulty, preferred, avoid, policy, usage, catalog: offered, models, efforts, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null },
-    blocked: [...outside, ...limitBlocks(limits).filter((block) => !asNamed || block.family || block.families)] })
+    blocked: [...outside, ...limitBlocks(limits)] })
   const routed = during(held), refusals = () => routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`)
   // Stopped by limits alone: when the first of them ends.
-  const release = routed.chosen || asNamed ? [] : firstRelease(held, (limits) => during(limits).chosen)
-  if (release.length) throw new SkillPackageError(`SETTINGS agents의 도구가 사용량 한도라 지금 실행할 수 없습니다 — ${limitTimes(release, now())}에 한도가 풀리면 실행할 수 있습니다.`, refusals())
+  const unrouted = (limits) => unfit.length ? null : asGiven(limits)
+  const release = routed.chosen ?? unrouted(held) ? [] : firstRelease(held, (limits) => during(limits).chosen ?? unrouted(limits))
+  if (release.length) throw new SkillPackageError(`${asNamed ? asNamed.tool : 'SETTINGS agents의 도구'}가 사용량 한도라 지금 실행할 수 없습니다 — ${limitTimes(release, now())}에 한도가 풀리면 실행할 수 있습니다.`, refusals())
   if (!routed.chosen && unfit.length) {
     const takes = unfit.map(({ tool, model, efforts }) => `${runLabel({ tool, model })}의 effort는 ${efforts.join('|') || '없음'}`)
     throw new SkillPackageError(`--effort ${effort}로 ${role === 'scout' ? '탐색' : '실행'}할 수 없습니다 — ${takes.join(', ')}.`, refusals())
@@ -204,7 +210,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
     if (offered.tools.find((entry) => entry.tool === tool)?.status !== 'ok') return
     throw new SkillPackageError(`${tool}는 도구 자체 설정으로 돌아서 난이도 ${options.difficulty}를 적용할 수 없습니다 — 난이도로 모델을 고르려면 agents-models에 ${tool}:${BY_DIFFICULTY}를 저장하세요.`)
   }
-  if (!routed.chosen && asNamed) { refuseUnapplied(asNamed); return given(asNamed) }
+  if (!routed.chosen && unrouted(held)) { refuseUnapplied(asNamed); return given(asNamed) }
   if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요.', refusals())
   if (routed.warning) process.stderr.write(`경고: ${routed.warning}\n`)
   if (routed.source !== 'preference' || !routed.chosen.model) refuseUnapplied(routed.chosen)

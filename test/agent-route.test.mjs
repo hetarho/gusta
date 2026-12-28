@@ -956,6 +956,36 @@ test('after a session with nothing to show its preference is passed over while a
   assert.deepEqual([label(again), passed(again)], ['codex/terra@medium', []])
 })
 
+test('the switch rule compares only what may follow a session with nothing to show', () => {
+  // Claude is under the switch, but its run: just ended with nothing to show. agy can run with its other group alone, past the switch.
+  const usage = routingUsage({ entries: [], usage: { 'claude/default': figure(10), 'agy/default': figure(100, 95) } }, ALL, NOW)
+  const blocked = limitBlocks(activeLimits({ entries: [], usage: { 'agy/default': figure(100, 95) } }, NOW))
+  const run = 'claude/opus@high', next = 'agy/claude-opus-5-5@high'
+  const route = (input) => routeAgent({ policy: policy(['claude', 'agy']), catalog: catalog(['claude', 'agy'], { agy: GROUPED }), models: chosen('-'), recommended: run, usage, blocked, ...input })
+  const got = route({ avoid: prefer(run), preferred: prefer(`${run},${next}`) })
+  assert.deepEqual([label(got), got.source, passed(got)], [next, 'preference', [[run, 'avoided']]])
+  assert.deepEqual([label(route({ avoid: prefer(run) })), passed(route({ preferred: prefer(next) }))], [run, [[next, 'over-switch']]])
+})
+
+test('the switch rule reads an option on the account that can run its model', () => {
+  const accounts = ['default', 'team'].map((name) => ({ label: name, loggedIn: true }))
+  const usage = { 'claude/default': 10, 'claude/team': 95, codex: 20 }, run = 'claude/opus@high'
+  const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH, { claude: { ...CLAUDE, accounts } }), usage, blocked: [{ tool: 'claude', account: 'default', family: 'opus', reason: 'usage-limit' }], ...input })
+  for (const models of ['claude:difficulty,codex:difficulty', '-'].map(chosen)) {
+    const got = route({ models, recommended: run, preferred: prefer(run) })
+    assert.deepEqual([got.chosen.tool, passed(got)], ['codex', [[run, 'over-switch']]])
+    assert.equal(route({ models, recommended: run }).chosen.tool, 'codex')
+    // Another model of the tool has the account under the switch.
+    assert.deepEqual([route({ models, recommended: 'claude/sonnet@high' }).chosen].map(({ tool, model, account }) => [tool, model, account]), [['claude', 'sonnet', 'default']])
+    // Nothing under the switch: it runs there, and is not named as passed over.
+    const only = route({ models, recommended: run, preferred: prefer(run), usage: { ...usage, 'claude/default': 95, codex: 95 } })
+    assert.deepEqual([runLabel(only.chosen), passed(only)], ['claude[team]/opus@high', []])
+  }
+  // A recovery keeps the level of its run:, also past the switch: what runs is not named as passed over.
+  const kept = route({ recovery: true, recommended: 'claude/fable@max', usage: { claude: 95, 'claude/team': 95, codex: 20 }, blocked: [], preferred: prefer('claude/fable@max') })
+  assert.deepEqual([kept.chosen.model, passed(kept)], ['fable', []])
+})
+
 test('with nothing left but preferences the one that ended with nothing to show is passed over for the next', () => {
   // Both tools at their own setting, and a limit holds each of them there.
   const blocked = [...limitBlocks(activeLimits({ entries: [], usage: { 'agy/default': figure(100, 0) } }, NOW)), { tool: 'claude', family: 'sonnet', reason: 'usage-limit' }]

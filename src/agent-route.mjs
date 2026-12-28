@@ -191,9 +191,11 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     return eligible.filter(account => !atSwitch(route, account)).sort((a, b) => rank(b) - rank(a) || 0)[0] ?? eligible[0]
   }
   const pick = option => accountFor(settle(option))
-  // Whether an option is past the switch: on every account its share is, or a limit holds all that counts with it.
+  // Whether an option is past the switch, read on the account that would run it. Where none can: on every account its share
+  // is, or a limit holds all that counts with it.
   const over = (option) => {
-    const route = settle(option)
+    const route = settle(option), runs = accountFor(route)
+    if (runs) return atSwitch(route, runs)
     return choices(route.tool).every(account => atSwitch(route, account) ||
       blocked.some(pattern => (pattern.families || !pattern.family) && !pattern.model && !pattern.effort && (!pattern.account || pattern.account === account.label) && limitHolds(pattern, route)))
   }
@@ -202,11 +204,11 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const excluded = (tool) => Boolean(policy) && !policy.tools.includes(tool)
   const refused = pin.tool && excluded(pin.tool) ? [{ option: { tool: pin.tool }, reason: 'not-in-policy' }] : []
   const escalate = (candidates, source) => pinned ? [candidates, source] : raise(candidates, source)
+  const higher = avoid.length ? above(avoid) : () => true
+  // A tool at its own setting is not raised by the model of its run:.
+  const up = (option) => higher(option) && !(own(option.tool) && avoid.some(({ tool }) => tool === option.tool))
   const raise = (candidates, source) => {
     if (!avoid.length || !candidates.length) return [candidates, source]
-    const higher = above(avoid)
-    // A tool at its own setting is not raised by the model of its run:.
-    const up = (option) => higher(option) && !(own(option.tool) && avoid.some(({ tool }) => tool === option.tool))
     // Nothing above them: the same route again rather than a lower one. A caller that must not repeat it checks above().
     const ordered = [...candidates.filter(up), ...candidates.filter((option) => !up(option))]
     return [ordered, same(ordered[0], candidates[0]) ? source : 'escalated']
@@ -265,23 +267,24 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     return { route, account, changed }
   }
   // The routes of the preferences that can run, in order, as { wishes, preference, chain, source }. base, why: the order
-  // without one and its source. One past the switch is passed over while another option is not. One that does not follow the
-  // avoided routes is passed over too, and then the order behind it follows them as well, whatever effort is pinned.
+  // without one and its source. One that does not follow the avoided routes is passed over, and then the order behind it
+  // follows them as well, whatever effort is pinned. One past the switch is passed over while another that follows is not.
   const prefer = (base, why) => {
     if (!preferred.length || ['probe', 'coordinator'].includes(role)) return { wishes: [], chain: base, source: why }
     const read = preferred.map((option) => ({ option, ...wishRoute(option, base) }))
     const able = read.filter(({ reason }) => !reason)
     // With no order behind them the next preference is the only other option: one that differs, else the same again.
-    const rules = !avoid.length ? [] : base.length ? [above(avoid)] : [above(avoid), (route) => !avoid.some((tried) => same(tried, route))]
+    const rules = base.length ? [higher] : [higher, (route) => !avoid.some((tried) => same(tried, route))]
     const follows = rules.find((rule) => base.length || able.some(({ route }) => rule(route))) ?? (() => true)
     // Read on the account that would run it: an account under the switch comes first, so one past it says that none is left.
     const past = ({ route, account }) => atSwitch(route, account)
-    const under = [...base.map((route) => ({ route, account: accountFor(route) })), ...able.filter(({ route }) => base.length || follows(route))].some((next) => next.account && !past(next))
-    const judged = read.map((wish) => ({ ...wish, reason: wish.reason ?? (under && past(wish) ? 'over-switch' : follows(wish.route) ? null : 'avoided') }))
+    const under = [...base.filter(up).map((route) => ({ route, account: accountFor(route) })), ...able.filter(({ route }) => follows(route))].some((next) => next.account && !past(next))
+    const judged = read.map((wish) => ({ ...wish, reason: wish.reason ?? (!follows(wish.route) ? 'avoided' : under && past(wish) ? 'over-switch' : null) }))
     const [chain, source] = judged.some(({ reason }) => reason === 'avoided') ? raise(base, why) : [base, why]
     const at = judged.findIndex(({ reason }) => !reason)
-    // What the order without a preference runs again is not passed over.
-    const passed = judged.slice(0, at < 0 ? judged.length : at + 1).filter(({ reason, route, changed }) => reason ? at >= 0 || reason !== 'avoided' || !same(route, chain[0]) : changed)
+    // With no wish left, one that the order behind them runs after all is not passed over.
+    const ran = at < 0 && chain.length ? judged.findIndex(({ route }) => route && same(route, chain[0])) : at
+    const passed = judged.slice(0, ran < 0 ? judged.length : ran + 1).map((wish, index) => index === ran ? { ...wish, reason: null } : wish).filter(({ reason, changed }) => reason ?? changed)
     return { chain, source, wishes: judged.filter(({ reason }) => !reason).map(({ route, account }) => onAccount(route, account.label)),
       preference: { asked: preferred, passed: passed.map(({ option, reason, changed }) => ({ option, reason: reason ?? changed })) } }
   }
