@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T16:28:34.092Z",
-  "sourceCommit": "5c2c45c3edb997b0206abd1e511da9958d1e4eec",
+  "snapshotAt": "2026-12-28T16:28:42.324Z",
+  "sourceCommit": "c30fdfd1e6e913c5605f5a9a5d75372fe85ec1bb",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -11,6 +11,25 @@
       "workers": 4,
       "reviewers": 1,
       "maxPending": 8
+    },
+    "ready": {
+      "commit": "c30fdfd1e6e913c5605f5a9a5d75372fe85ec1bb",
+      "at": "2026-12-28T16:28:39.854Z",
+      "verified": false,
+      "owner": {
+        "tag": "brandweb",
+        "branch": "gusta-session-start-brandweb-8fe4f1ff"
+      },
+      "checks": [
+        "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+      ],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "owning-session-working",
+      "candidate": null,
+      "verified": false,
+      "scope": null
     },
     "review": "all",
     "taskScope": [
@@ -34,7 +53,7 @@
       "T687",
       "T695"
     ],
-    "runner": {
+    "lastRun": {
       "id": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
       "adapter": "builtin",
       "providers": {
@@ -57,54 +76,14 @@
         }
       ],
       "startedAt": "2026-12-28T13:04:01.386Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "ef693d88-30f9-4932-bce4-1b1f24936695",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "claude",
-          "model": "opus",
-          "version": "2.1.358 (Claude Code)"
-        },
-        "reviewer": {
-          "provider": "claude",
-          "model": "opus",
-          "version": "2.1.358 (Claude Code)"
-        }
-      },
-      "workers": [
-        {
-          "provider": "claude",
-          "model": "opus",
-          "version": "2.1.358 (Claude Code)"
-        }
-      ],
-      "startedAt": "2026-12-28T12:37:43.329Z",
-      "stoppedAt": "2026-12-28T13:01:37.655Z",
-      "dispatched": 3,
-      "outcome": "needs-attention",
+      "stoppedAt": "2026-12-28T16:28:41.815Z",
+      "dispatched": 34,
+      "outcome": "completed",
       "failures": [
-        {
-          "attempt": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
-          "role": "reviewer",
-          "error": "T674: ARCH@71가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
-        },
-        {
-          "role": "reviewer",
-          "error": "T674: ARCH@71가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
-        },
         {
           "attempt": "1c4a5b70-b989-4947-892d-707c1d16767a",
           "role": "worker",
-          "error": "T663: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
-        },
-        {
-          "attempt": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
-          "role": "worker",
-          "error": "기획 브랜치를 워커 공간에 합치지 못했습니다:  -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/onebrand-T674-4083b339 -c core.attributesFile=/srv/gusta/gusta/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/opt/gusta-hyper-running/bin/node\" \"/opt/gusta-hyper-running/gusta/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/gusta-session-start-brandweb-8fe4f1ff"
+          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
         }
       ],
       "autopilot": true,
@@ -1677,6 +1656,7 @@
       "submittedAt": "2026-12-28T16:16:31.955Z",
       "integratedCommit": "5c2c45c3edb997b0206abd1e511da9958d1e4eec",
       "integratedAt": "2026-12-28T16:17:58.315Z",
+      "cleanedAt": "2026-12-28T16:28:40.560Z",
       "risk": null,
       "dispatch": {
         "id": "6dc9067f-c80a-45ef-b2dc-cc958fec3e03",
@@ -1761,6 +1741,7 @@
       "submittedAt": "2026-12-28T16:00:22.347Z",
       "integratedCommit": "5dd4ef70fb73e825a3271d2d48aa34e92a80a613",
       "integratedAt": "2026-12-28T16:01:57.963Z",
+      "cleanedAt": "2026-12-28T16:28:41.351Z",
       "risk": null,
       "dispatch": {
         "id": "5c781e00-496e-4cb8-975f-211ba0e431c2",
@@ -1837,6 +1818,9 @@
       "submittedBase": "5c2c45c3edb997b0206abd1e511da9958d1e4eec",
       "submissionId": "da755370-52af-4425-8679-928a6f4304c5",
       "submittedAt": "2026-12-28T16:27:59.146Z",
+      "integratedCommit": "c30fdfd1e6e913c5605f5a9a5d75372fe85ec1bb",
+      "integratedAt": "2026-12-28T16:28:35.059Z",
+      "cleanedAt": "2026-12-28T16:28:41.787Z",
       "risk": null,
       "dispatch": {
         "id": "19248eb0-ad92-4ad3-9e84-6cb9d37dbd8b",
@@ -1889,6 +1873,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T16:27:58.719Z",
           "finishedAt": "2026-12-28T16:27:58.960Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T16:28:34.474Z",
+          "finishedAt": "2026-12-28T16:28:34.728Z"
         }
       ]
     }
@@ -12470,6 +12461,197 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 463,
+      "at": "2026-12-28T16:28:34.875Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T16:28:34.474Z",
+            "finishedAt": "2026-12-28T16:28:34.728Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 464,
+      "at": "2026-12-28T16:28:35.059Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "c30fdfd1e6e913c5605f5a9a5d75372fe85ec1bb",
+        "integratedAt": "2026-12-28T16:28:35.059Z"
+      }
+    },
+    {
+      "sequence": 465,
+      "at": "2026-12-28T16:28:39.866Z",
+      "type": "group",
+      "group": "onebrand",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "c30fdfd1e6e913c5605f5a9a5d75372fe85ec1bb",
+          "at": "2026-12-28T16:28:39.854Z",
+          "verified": false,
+          "owner": {
+            "tag": "brandweb",
+            "branch": "gusta-session-start-brandweb-8fe4f1ff"
+          },
+          "checks": [
+            "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+          ],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "owning-session-working",
+          "candidate": null,
+          "verified": false,
+          "scope": null
+        }
+      }
+    },
+    {
+      "sequence": 466,
+      "at": "2026-12-28T16:28:40.137Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f73b4b9-1382-4778-9b9c-910a2fe5d2ff",
+      "taskId": "T666",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 467,
+      "at": "2026-12-28T16:28:40.560Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f73b4b9-1382-4778-9b9c-910a2fe5d2ff",
+      "taskId": "T666",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T16:28:40.560Z"
+      }
+    },
+    {
+      "sequence": 468,
+      "at": "2026-12-28T16:28:40.605Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 469,
+      "at": "2026-12-28T16:28:41.351Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T16:28:41.351Z"
+      }
+    },
+    {
+      "sequence": 470,
+      "at": "2026-12-28T16:28:41.397Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 471,
+      "at": "2026-12-28T16:28:41.787Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "d0d928c7-6af8-4e3a-ad6d-30b67552b388",
+      "taskId": "T686",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T16:28:41.787Z"
+      }
+    },
+    {
+      "sequence": 472,
+      "at": "2026-12-28T16:28:41.815Z",
+      "type": "group",
+      "group": "onebrand",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "claude",
+              "model": "opus",
+              "version": "2.1.358 (Claude Code)"
+            },
+            "reviewer": {
+              "provider": "claude",
+              "model": "opus",
+              "version": "2.1.358 (Claude Code)"
+            }
+          },
+          "workers": [
+            {
+              "provider": "claude",
+              "model": "opus",
+              "version": "2.1.358 (Claude Code)"
+            }
+          ],
+          "startedAt": "2026-12-28T13:04:01.386Z",
+          "stoppedAt": "2026-12-28T16:28:41.815Z",
+          "dispatched": 34,
+          "outcome": "completed",
+          "failures": [
+            {
+              "attempt": "1c4a5b70-b989-4947-892d-707c1d16767a",
+              "role": "worker",
+              "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
