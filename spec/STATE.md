@@ -70,7 +70,7 @@ gusta-registered: true
 | T668 | The assigning skill `gusta-hyper` becomes `gusta-lobby` and spells `gusta web` | ARCH HYPER | T655 T666 T667 T673 | todo |
 | T669 | FORMAT carries the rule for a renamed SSOT domain, and lint and brief read a renamed document | ARCH | T662 | todo |
 | T670 | This repository's live documents cite `WEB-n`: `spec/ssot/HYPER.md` becomes `WEB.md` | ARCH | T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 | todo |
-| T671 | CLAUDE.md's skill design principles say where project state and lifecycle live | ARCH | - | todo |
+| T671 | CLAUDE.md's skill design principles say where project state and lifecycle live | ARCH | - | doing@261228.brandb |
 | T672 | `vibe status` gives the stage each open plan has reached, in its full output and in its summary section | ARCH | - | todo |
 | T673 | The entry skill called with no request names the open plans when no task remains | ARCH | T672 T675 | todo |
 | T674 | The end of a planning conversation closes its settled comparisons and removes the closed ones past their keep time | ARCH | T669 T672 | todo |
