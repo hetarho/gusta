@@ -10,7 +10,7 @@ gusta-kind: sessions
 | extmark | srv2304254 | autopilot | 2026-12-28T21:52Z | 2026-12-28T22:08Z | T725 | gusta-session-start-extmark-84fd0eef | 98bb1200d71e | dbd474e556d2a0f8a2620f36 |
 | shclose | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:06Z | - | gusta-session-start-shclose-0b841446 | 77b5fe3ba91a | 7e1bba74403acb01d4089ccb |
 | chatplus | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:10Z | - | gusta-session-start-chatplus-842fb4f8 | 9ce99154ef5c | f2107741a7efb0620210579b |
-| pasttab | srv2304254 | autopilot | 2026-12-28T22:07Z | 2026-12-28T22:07Z | - | gusta-session-start-pasttab-84f8cd9b | 48e62a853426 | 834fdede29e2213d5250006b |
+| pasttab | srv2304254 | autopilot | 2026-12-28T22:07Z | 2026-12-28T22:10Z | T732 | gusta-session-start-pasttab-84f8cd9b | a2d7ad9a881c | 834fdede29e2213d5250006b |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
