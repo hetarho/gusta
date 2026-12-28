@@ -1670,10 +1670,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-brandweb-8fe4f1ff",
-      "head": "290234d13b28bb3960073517c634dc0c22f2b101",
+      "head": "bd4bf89c6caf5a5c9884aec3d909cbf17be31b99",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-28T02:26:30.758Z",
+      "at": "2026-12-28T02:26:39.802Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
