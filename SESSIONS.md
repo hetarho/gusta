@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| shclose | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:52Z | T731 | gusta-session-start-shclose-0b841446 | 3c10e71f8342 | 7e1bba74403acb01d4089ccb |
+| shclose | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T23:11Z | - | gusta-session-start-shclose-0b841446 | 6634bc37a09d | 7e1bba74403acb01d4089ccb |
 | chatws | srv2304254 | autopilot | 2026-12-28T23:00Z | 2026-12-28T23:00Z | T735 | gusta-session-start-chatws-09b8522f | fe84ad1408ab | 8d467ab82acb571ac993d697 |
 
 ## inbox
@@ -800,8 +800,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T730 | shclose | gusta-session-start-shclose-0b841446 | 4d5c222925e6 | 2026-12-28T22:39Z |
 | T734 | shclose | gusta-session-start-shclose-0b841446 | 1279bbfb4c24 | 2026-12-28T22:49Z |
+| T731 | shclose | gusta-session-start-shclose-0b841446 | 6634bc37a09d | 2026-12-28T23:11Z |
 
 ## log
+- 261228 T731 done
 - 261228 ideation chat-without-workspace converted
 - 261228 sketch chat-without-workspace: WEB-41@86 ARCH-33@74 → T735 T736 T737 T738 T739; open: session worktrees kept by a report commit
 - 261228 T734 done
@@ -821,4 +823,3 @@ gusta-kind: sessions
 - 261228 T724 done
 - 261228 gusta-create-task WEB done: T727 (WEB r83)
 - 261228 gusta-update-ssot ARCH WEB start
-- 261228 T726 done
