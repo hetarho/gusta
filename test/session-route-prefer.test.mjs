@@ -122,6 +122,20 @@ test('a pinned effort and a difficulty go with a preference, and neither is refu
   assert.equal(label(await route({ prefer: 'codex', difficulty: 'hard' })), 'claude/opus@high')
 })
 
+test('by the default policy a preference past the switch runs beside a difficulty that the other tool cannot apply', async (t) => {
+  const { root, route } = await setup(t)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n')
+  const runtime = runtimeRoot({ git: { commonDir: path.join(root, '.git') } }), resetAt = new Date(Date.now() + 3600000).toISOString()
+  for (const [tool, percent] of [['claude', 95], ['codex', 10]]) await recordUsage(runtime, { tool, percent, resetAt })
+  for (const role of ['scout', 'variant']) {
+    const got = await route({ prefer: 'claude/opus@high', difficulty: 'hard' }, role, { runtime })
+    assert.deepEqual([label(got), got.source, got.preference.passed], ['claude/opus@high', 'preference', []])
+    // Without a difficulty codex can run, and the switch rule holds.
+    const other = await route({ prefer: 'claude/opus@high' }, role, { runtime })
+    assert.deepEqual([label(other), other.preference.passed.map(({ reason }) => reason)], ['codex', ['over-switch']])
+  }
+})
+
 test('another form is refused before the tools are looked at, and a tool that the caller names stands over the preference', async (t) => {
   const { settings, route } = await setup(t)
   await settings('claude:difficulty,codex:difficulty')

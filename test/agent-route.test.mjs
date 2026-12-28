@@ -956,6 +956,37 @@ test('after a session with nothing to show its preference is passed over while a
   assert.deepEqual([label(again), passed(again)], ['codex/terra@medium', []])
 })
 
+test('beside a named difficulty a tool that would run without a model is no option: a preference past the switch runs', () => {
+  const usage = { claude: 95, codex: 10 }, run = 'claude/opus@high'
+  for (const role of ['scout', 'variant']) {
+    const route = (input) => routeAgent({ role, policy: policy(BOTH), catalog: catalog(BOTH), models: chosen('-'), usage, preferred: prefer(run), ...input })
+    const got = route({ difficulty: 'hard' })
+    assert.deepEqual([label(got), got.source, passed(got)], [run, 'preference', []])
+    // Without one codex can run, and by difficulty it takes a named one.
+    for (const input of [{}, { difficulty: 'hard', models: chosen('codex:difficulty') }]) assert.deepEqual([route(input).chosen.tool, passed(route(input))], ['codex', [[run, 'over-switch']]])
+  }
+})
+
+test('a named tool at its own setting leaves the model of a run: that is at a limit or not listed', async () => {
+  const listing = catalog(ALL, { agy: GROUPED })
+  const named = (tool, recommended, input) => routeNamed({ policy: policy(ALL), models: chosen('-'), explicit: { tool }, recommended, ...input }, async () => listing)
+  const group = dispatch({ 'agy/default': figure(10, 100) }), run = 'agy/claude-opus-5-5@high'
+  for (const [efforts, effort] of [[{}, ''], [set('worker:low'), '@low']]) {
+    assert.equal(label(await named('agy', run, { ...group, efforts })), `agy${effort}`)
+    assert.equal(label(await named('agy', run, { efforts })), `agy/claude-opus-5-5${effort || '@high'}`)
+  }
+  assert.equal(label(await named('codex', 'codex/retired@high', { efforts: set('worker:low') })), 'codex@low')
+  // Its own group is full: the run: goes on, and one that is not listed leaves nothing. A model that the user named stays.
+  const own = dispatch({ 'agy/default': figure(100, 10) })
+  assert.equal(label(await named('agy', run, own)), run)
+  assert.equal((await named('agy', 'agy/retired@high', { ...own, efforts: set('worker:low') })).chosen, null)
+  assert.equal((await named('agy', run, { ...group, explicit: { tool: 'agy', model: 'claude-opus-5-5' } })).chosen, null)
+  // A run: that can run reads no list, and a tool that the list says nothing of runs as written.
+  const codex = (input, read) => routeNamed({ policy: policy(ALL), models: chosen('-'), explicit: { tool: 'codex' }, recommended: 'codex/sol@high', ...input }, read)
+  assert.equal(label(await codex({}, () => assert.fail('no catalog read'))), 'codex/sol@high')
+  assert.equal(label(await codex({ efforts: set('worker:low') }, async () => catalog(ALL, { codex: { ...CODEX, loggedIn: false } }))), 'codex/sol@low')
+})
+
 test('the switch rule compares only what may follow a session with nothing to show', () => {
   // Claude is under the switch, but its run: just ended with nothing to show. agy can run with its other group alone, past the switch.
   const usage = routingUsage({ entries: [], usage: { 'claude/default': figure(10), 'agy/default': figure(100, 95) } }, ALL, NOW)
