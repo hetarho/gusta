@@ -49,7 +49,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T651 | The loop keeps a task out of the integration branch for a failure it added | ARCH | T650 | todo |
+| T651 | The loop keeps a task out of the integration branch for a failure it added | ARCH | T650 | doing@261228.tcgate |
 | T652 | A failure older than the task gets one repair task from the loop | ARCH | T651 | todo |
 | T653 | A work group returns the work of a worker whose task check failure it added | ARCH | T650 T652 | todo |
 
