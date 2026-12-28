@@ -8,7 +8,7 @@ import { SkillPackageError } from './errors.mjs'
 import { accountKey, activeLimits, limitsRuntime, readLimits, resetLabel } from './provider-limits.mjs'
 import { readSetting } from './settings.mjs'
 import { readRenewal, renewalDue, startRenewal } from './strengths-renew.mjs'
-import { accountStatement, hyperServes, localDay, refreshUsage } from './usage-read.mjs'
+import { accountStatement, localDay, refreshUsage, webServes } from './usage-read.mjs'
 
 // What every coordinator reads before it assigns work (ARCH-45): the `agents` policy, the usage of each allowed
 // account and the strengths of each listed model. The briefing itself calls no model.
@@ -53,7 +53,7 @@ function accountOf(tool, { label, loggedIn }, row, limits, switchAt) {
 }
 
 // Skip the write lock on ordinary briefings. The starter checks again under lock and returns as soon as it detaches.
-async function startDueRenewal({ cwd, env, now }, { served = hyperServes, start = startRenewal }) {
+async function startDueRenewal({ cwd, env, now }, { served = webServes, start = startRenewal }) {
   try {
     if (await served({ env }) || !renewalDue(await readRenewal(), now())) return
     if (await readSetting({ root: cwd }, 'strengths-renew')) await start({ env }, { now })
@@ -65,7 +65,7 @@ async function startDueRenewal({ cwd, env, now }, { served = hyperServes, start 
 // order; state is that of readAllUsage. blocked: it cannot run now. behind: it can, but it is past the switch.
 // behind.othersFirst: another one that can run is under the switch and goes first.
 // models: { tool, model, strength: the table's entry or null }. unread: the tools whose models could not be read.
-// deps: catalog, usage (refreshUsage), limits(), table (readStrengths), now(), served (hyperServes) and start (startRenewal).
+// deps: catalog, usage (refreshUsage), limits(), table (readStrengths), now(), served (webServes) and start (startRenewal).
 export async function agentBriefing({ cwd = process.cwd(), env = process.env } = {}, deps = {}) {
   const { now = Date.now, catalog: readCatalog = agentCatalog, usage = refreshUsage, table: readTable = readStrengths,
     limits = async () => { const runtime = await limitsRuntime(cwd); return runtime ? readLimits(runtime) : null } } = deps

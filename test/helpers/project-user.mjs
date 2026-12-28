@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-// Loading the hyper users registers the project user as the owner Git falls back to (src/workspace.mjs).
+// Loading the host's users registers the project user as the owner Git falls back to (src/workspace.mjs).
 import '../../src/host-users.mjs'
 
 // Git run as this process refuses every project as another user's. `sudo` to the project user, played on PATH, may run

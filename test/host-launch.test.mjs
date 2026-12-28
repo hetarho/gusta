@@ -12,7 +12,7 @@ import { CONTRACT, conversationOfEnv } from '../src/web-contract.mjs'
 import { closedToProjects, projectLauncher } from '../src/host-launch.mjs'
 import { announce } from '../src/publish-preview-sources.mjs'
 import { callProject } from '../src/web-project-channel.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 import { projectAccess } from '../src/host-users.mjs'
 import { announceSignIn } from '../src/loop-control.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
@@ -143,7 +143,7 @@ test('an environment with the former names alone is read as before, for each of 
   assert.equal(await access({ GUSTA_HYPER_DEV: '1' }), null)
   await assert.rejects(access({}), /No project session starts/)
   // The instance.
-  await assert.rejects(createHyperServer({ env: { GUSTA_HYPER_INSTANCE: 'other' }, root: base, settings: {} }), /Unknown server instance: other/)
+  await assert.rejects(createWebServer({ env: { GUSTA_HYPER_INSTANCE: 'other' }, root: base, settings: {} }), /Unknown server instance: other/)
 })
 
 test('the preferences of a project are read by the project user', linux, async t => {

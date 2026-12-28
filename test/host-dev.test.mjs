@@ -5,10 +5,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import test from 'node:test'
-import { CONTRACT, hyperStateDir, ownerDir, serverFile, SERVICES } from '../src/web-contract.mjs'
+import { CONTRACT, ownerDir, serverFile, SERVICES, webStateDir } from '../src/web-contract.mjs'
 import { DEV_ROUTES, DEV_SERVICES, forwardDevRead, PROTOCOL, SUPPORTED_PROTOCOLS } from '../src/host-dev.mjs'
 import { CATALOG } from '../src/web-screens.mjs'
-import { createHyperServer, serveCLI } from '../src/web-server.mjs'
+import { createWebServer, serveCLI } from '../src/web-server.mjs'
 import * as themeModule from '../src/web-theme.mjs'
 
 // These listeners exercise the request handler in process; they never open a socket.
@@ -69,7 +69,7 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
     return dir
   }
   const data = { rooms: [{ id: 'one', name: 'One', state: 'idle' }], report: { name: 'note', text: 'history' }, model: { tool: 'claude', model: 'opus', models: ['opus'] } }
-  const prod = await createHyperServer({ ...f, deps: { clientDist: await dist('prod'), createServer: prodListeners.createServer, loadModule: async specifier => specifier === SERVICES.theme ? themeModule : specifier === SERVICES.rooms ? {
+  const prod = await createWebServer({ ...f, deps: { clientDist: await dist('prod'), createServer: prodListeners.createServer, loadModule: async specifier => specifier === SERVICES.theme ? themeModule : specifier === SERVICES.rooms ? {
     create: () => ({}), routes: () => [
       { ...CONTRACT.routes.rooms, handler: () => data.rooms },
       { ...CONTRACT.routes.report, handler: () => data.report },
@@ -86,7 +86,7 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
   const code = (await prodCall('POST', CONTRACT.localRoutes.pairCode, { headers: { 'x-gusta-local': record.localToken }, body: {} })).json().code
   const pair = await prodCall('POST', CONTRACT.routes.pair.path, { body: { code } })
   const cookie = pair.headers['set-cookie'].map(text => text.split(';')[0]).join('; ')
-  const beforeDevices = await readFile(path.join(hyperStateDir(f.env), 'devices.json'), 'utf8')
+  const beforeDevices = await readFile(path.join(webStateDir(f.env), 'devices.json'), 'utf8')
   const forwarded = []
   const prodRequest = (options, callback) => {
     const request = new EventEmitter()
@@ -101,12 +101,12 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
     }
     return request
   }
-  const dev = await createHyperServer({ ...f, env: { ...f.env, GUSTA_HOST_INSTANCE: 'dev' }, deps: {
+  const dev = await createWebServer({ ...f, env: { ...f.env, GUSTA_HOST_INSTANCE: 'dev' }, deps: {
     clientDist: await dist('dev'), createServer: devListeners.createServer, prodRequest, loadModule: async () => assert.fail('dev must not create a service'),
   } })
   t.after(() => dev.close())
   const call = devListeners.made[0].call
-  assert.equal(JSON.parse(await readFile(path.join(hyperStateDir(f.env), 'server-dev.json'), 'utf8')).protocol, PROTOCOL)
+  assert.equal(JSON.parse(await readFile(path.join(webStateDir(f.env), 'server-dev.json'), 'utf8')).protocol, PROTOCOL)
   assert.deepEqual(dev.control, { host: '127.0.0.1', port: 4602 })
   assert.equal(dev.context.instance, 'dev')
   assert.equal(dev.context.journal, undefined)
@@ -169,13 +169,13 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
   assert.equal((await call('GET', '/api/rooms/one/live')).statusCode, 401)
   assert.equal(forwarded.length, before, 'prod is not asked')
   for (const name of ['push', 'subscribePush', 'unsubscribePush']) assert.ok(CONTRACT.routes[name] && !DEV_ROUTES[name], name)
-  await assert.rejects(readFile(path.join(hyperStateDir(f.env), 'push.json')), { code: 'ENOENT' })
+  await assert.rejects(readFile(path.join(webStateDir(f.env), 'push.json')), { code: 'ENOENT' })
   for (const url of ['/local/status', '/project/rights', '/api/unknown']) assert.equal((await call('GET', url, { headers: { cookie } })).statusCode, 409)
   assert.equal((await call('GET', '/api/rooms')).statusCode, 401)
   assert.equal((await call('GET', '/api/session', { headers: { host: 'other.example' } })).statusCode, 403)
   assert.equal((await call('POST', '/api/rooms/one/frame', { headers: { cookie, origin: 'https://other.example' }, body: {} })).statusCode, 403)
-  assert.equal(await readFile(path.join(hyperStateDir(f.env), 'devices.json'), 'utf8'), beforeDevices)
-  await assert.rejects(readFile(path.join(hyperStateDir(f.env), 'owner-skipped.json')), { code: 'ENOENT' })
+  assert.equal(await readFile(path.join(webStateDir(f.env), 'devices.json'), 'utf8'), beforeDevices)
+  await assert.rejects(readFile(path.join(webStateDir(f.env), 'owner-skipped.json')), { code: 'ENOENT' })
   assert.deepEqual(prod.context.journal.since(0).map(({ kind, data }) => ({ kind, data })), [{ kind: 'theme', data: { theme: 'forest' } }], 'dev adds no event')
   assert.deepEqual(JSON.parse(await readFile(serverFile(f.env), 'utf8')), record)
   await dev.close()
@@ -207,7 +207,7 @@ test('the event relay preserves reconnect information and disconnects its upstre
 
 test('a non-loopback dev bind also has a loopback target for private HTTPS', async t => {
   const f = await fixture(t), fake = listeners()
-  const server = await createHyperServer({ ...f, instance: 'dev', settings: { ...f.settings, 'web-bind': '192.0.2.1' }, deps: { createServer: fake.createServer } })
+  const server = await createWebServer({ ...f, instance: 'dev', settings: { ...f.settings, 'web-bind': '192.0.2.1' }, deps: { createServer: fake.createServer } })
   t.after(() => server.close())
   assert.deepEqual(fake.made.map(listener => listener.bound), [{ host: '192.0.2.1', port: 4602 }, { host: '127.0.0.1', port: 4602 }])
 })

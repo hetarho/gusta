@@ -66,7 +66,7 @@ export async function checkChatFolder(requested, cwd) {
 
 // `instructions`: the coordinator's whole role as text. It replaces the GUSTA entry skill and the project rules, and
 // the conversation runs in `targetRoot` itself: a plain folder, whatever repository surrounds it.
-// `launcher` starts the coordinator as the project user of a hyper server (src/host-launch.mjs).
+// `launcher` starts the coordinator as the project user of a host (src/host-launch.mjs).
 // `accepts`: what the client can show beyond text. `choices`: buttons for the options of a question (ARCH-23).
 // `several`: ticking and one Send for a question that takes several options. It counts only beside `choices`.
 // `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
@@ -161,7 +161,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   }
   // A new activity is sent at once. Text alone waits out the throttle: the latest is sent when the window ends, also when
   // nothing follows it (ARCH-13). The text passes the check of a whole answer first, at the time it is sent:
-  // a hyper server also writes this frame to its journal.
+  // the always-on server also writes this frame to its journal.
   // `open`: the text after the last read message.
   const clock = { now: Date.now, setTimeout, clearTimeout, ...deps.clock }
   let held = null, trailing

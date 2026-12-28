@@ -72,7 +72,7 @@ function removals({ services, users }) {
   }
 }
 
-/** @param {import('./web-contract.mjs').HyperContext} context */
+/** @param {import('./web-contract.mjs').WebContext} context */
 export async function create({ env, services, deps: injected, log = text => process.stderr.write(text) }) {
   const given = injected?.sweep ?? {}
   const users = () => (injected?.projectAccess ?? projectAccess)({ env })

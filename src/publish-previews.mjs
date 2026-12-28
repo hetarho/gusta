@@ -18,7 +18,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { isMarked } from './branch-serve.mjs'
 import { envNames } from './env-names.mjs'
-import { CONTRACT, hyperStateDir, PROJECT_ENV } from './web-contract.mjs'
+import { CONTRACT, PROJECT_ENV, webStateDir } from './web-contract.mjs'
 import { landedState, worktreeClean } from './landed.mjs'
 import { createPreviewServer, previewAddress, productAddress, PRODUCT_LABEL } from './publish-preview-server.mjs'
 import { projectAccess } from './host-users.mjs'
@@ -97,7 +97,7 @@ export async function dropTree(root, { file, tree }, workspace) {
   return kept ? { kept } : {}
 }
 
-// Removes the worktree `gusta hyper preview start` made for this preview, found by the record it keeps there.
+// Removes the worktree `gusta web preview start` made for this preview, found by the record it keeps there.
 // Returns [{ path, why }] of the worktrees that stay.
 export async function removeTree(root, { name, port }) {
   const workspace = await inspectWorkspace({ targetRoot: root })
@@ -196,7 +196,7 @@ function checkInput({ project, kind, name, port, stop } = {}) {
   throw refusal(400, 'A preview stops by {pid} or {command}.')
 }
 
-/** @param {import('./web-contract.mjs').HyperContext} context */
+/** @param {import('./web-contract.mjs').WebContext} context */
 export async function create({ env, root, settings: initial, journal, services, clock, deps: injected }) {
   // Other services share `deps`, so the overrides of this one sit under its own name.
   const deps = { ...DEFAULTS, ...injected?.previews }
@@ -212,7 +212,7 @@ export async function create({ env, root, settings: initial, journal, services, 
   }
   let base = initial['publish-preview-base']
   const settings = { ...initial, get 'publish-preview-base'() { return base } }
-  const file = path.join(hyperStateDir(env), 'previews.json')
+  const file = path.join(webStateDir(env), 'previews.json')
   const entries = new Map((await readJSON(file) ?? []).map(entry => [entry.id, entry]))
   const now = () => new Date(clock()).toISOString()
   let listenPort
@@ -560,7 +560,7 @@ export async function create({ env, root, settings: initial, journal, services, 
   return service
 }
 
-/** @returns {import('./web-contract.mjs').HyperRoute[]} */
+/** @returns {import('./web-contract.mjs').WebRoute[]} */
 export function routes(context, service) {
   const { previews, openPreview, closePreview } = CONTRACT.routes
   const list = ({ query }) => service.list(query.get('project') ?? undefined)

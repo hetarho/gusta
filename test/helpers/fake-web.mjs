@@ -1,4 +1,4 @@
-// Stands in for a running hyper orchestrator: a loopback server with the local preview route and the
+// Stands in for the running always-on server: a loopback server with the local preview route and the
 // server file that callLocal reads. `open` holds the registered previews by kind and name.
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
@@ -6,8 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { LOCAL_TOKEN_HEADER, serverFile } from '../../src/web-contract.mjs'
 
-export async function fakeHyper(t) {
-  const state = await mkdtemp(path.join(os.tmpdir(), 'gusta-fake-hyper-'))
+export async function fakeWeb(t) {
+  const state = await mkdtemp(path.join(os.tmpdir(), 'gusta-fake-web-'))
   const env = { ...process.env, XDG_STATE_HOME: state }
   const open = new Map(), bodies = []
   let refusal = null

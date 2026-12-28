@@ -4,9 +4,9 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { CONTRACT, SERVICES } from '../src/web-contract.mjs'
-import { DEV_ROUTES, DEV_SERVICES, validateHyperPorts } from '../src/host-dev.mjs'
+import { DEV_ROUTES, DEV_SERVICES, validateHostPorts } from '../src/host-dev.mjs'
 import * as externalModule from '../src/publish-external.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 
 const { create, EXTERNAL, routes } = externalModule
 const PHONE = { 'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36' }
@@ -279,7 +279,7 @@ test('the trusted routes serve paired devices only, and dev has none of them', a
 
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-external-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env: { XDG_STATE_HOME: dir }, root: dir,
     settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601', 'publish-external-hostname': 'remote.example.com', 'publish-external-port': '0' },
     deps: {
@@ -370,10 +370,10 @@ test('the session and the mark are set, read and cleared under one name each', a
   assert.deepEqual((await call('session', browser))['set-cookie'], cookies('', '', 0, 0))
 })
 
-test('the external port differs from the other hyper ports', () => {
-  assert.doesNotThrow(() => validateHyperPorts({}))
+test('the external port differs from the other ports of the server', () => {
+  assert.doesNotThrow(() => validateHostPorts({}))
   for (const key of ['web-port', 'host-dev-port', 'publish-preview-port']) {
-    assert.throws(() => validateHyperPorts({ [key]: '4700', 'publish-external-port': '4700' }), /publish-external-port and .* must differ/)
+    assert.throws(() => validateHostPorts({ [key]: '4700', 'publish-external-port': '4700' }), /publish-external-port and .* must differ/)
   }
 })
 

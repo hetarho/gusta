@@ -7,7 +7,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { openConversation } from '../src/conversations.mjs'
-import { CONTRACT, hyperStateDir } from '../src/web-contract.mjs'
+import { CONTRACT, webStateDir } from '../src/web-contract.mjs'
 import { create, routes } from '../src/web-conversations.mjs'
 import { createJournal } from '../src/web-journal.mjs'
 import { endCutTurns } from '../src/web-turns.mjs'
@@ -25,7 +25,7 @@ async function server(t) {
   })
   const root = path.join(base, 'projects'), project = path.join(root, 'shop')
   mkdirSync(project, { recursive: true })
-  const dir = hyperStateDir(process.env)
+  const dir = webStateDir(process.env)
   const services = { projects: { find: async id => ['a', 'shop'].includes(id) ? { id: 'a', name: 'shop', root: project } : undefined } }
   const write = (name, text) => {
     mkdirSync(path.dirname(path.join(dir, name)), { recursive: true })
@@ -352,7 +352,7 @@ test('an id that is no conversation of the place is refused with 404 and reads n
   const folder = path.join(process.env.XDG_STATE_HOME, 'gusta', 'conversations')
   const files = () => readdirSync(folder, { recursive: true }).sort()
   const before = files()
-  for (const bad of ['', 'x', '../outside', '../../hyper/outside', `${id}/`, id.toUpperCase(), '__proto__', undefined, id, randomUUID()]) {
+  for (const bad of ['', 'x', '../outside', `../../${path.basename(dir)}/outside`, `${id}/`, id.toUpperCase(), '__proto__', undefined, id, randomUUID()]) {
     await assert.rejects(call('roomConversation', { params: { id: 'a', conversation: bad } }), notFound, String(bad))
     await assert.rejects(call('openRoomConversation', { params: { id: 'a', conversation: bad }, body: { open: true } }), notFound)
     if (bad !== undefined) await assert.rejects(service.resolve(ROOM, bad), notFound)

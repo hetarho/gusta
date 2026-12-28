@@ -11,7 +11,7 @@ import { networkStatus } from './host-network.mjs'
 import { containerStatus } from './host-containers.mjs'
 import { portListing } from './publish-live-units.mjs'
 import { connectedSites } from './publish-sites.mjs'
-import { HYPER_RUNTIME, HYPER_USERS } from './host-users.mjs'
+import { HOST_RUNTIME, HOST_USERS } from './host-users.mjs'
 import { effectiveSettings, globalSettingsFile, handWrittenLines, lineWarning, readGlobalSettings, SETTINGS } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -40,10 +40,10 @@ async function run(command, args, { env, cwd }) {
 // Calls the package version reader of the version that `executable` starts (null: the server's first copy) as the
 // project user, through `access` (projectAccess). Throws why it cannot. Without the two users nothing is checked.
 export async function checkProjectRuntime({ access, executable, version, ...options }) {
-  const from = executable ? path.dirname(path.dirname(executable)) : path.join(path.dirname(HYPER_RUNTIME.bin), 'gusta')
+  const from = executable ? path.dirname(path.dirname(executable)) : path.join(path.dirname(HOST_RUNTIME.bin), 'gusta')
   const users = await access({ ...options, from })
   if (!users) return false
-  const refuse = why => { throw new Error(`${HYPER_USERS.project} cannot load the running version from ${users.copy}: ${why.replaceAll(/\s+/g, ' ').slice(0, 300)}`) }
+  const refuse = why => { throw new Error(`${HOST_USERS.project} cannot load the running version from ${users.copy}: ${why.replaceAll(/\s+/g, ' ').slice(0, 300)}`) }
   let found
   try { found = (await users.invoke('./package-info.mjs', 'getPackageInfo'))?.version }
   catch (error) { refuse(error.message) }
@@ -99,14 +99,14 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   if (accounts?.service && accounts.project && !accounts.problems.length) {
     const problem = await users.profilesProblem({ call, uid })
     row('account-profiles', problem ? 'missing' : 'ready', problem?.en ?? 'Project sessions can use the signed-in accounts.', problem?.ko ?? '프로젝트 세션이 로그인된 계정을 쓸 수 있습니다.')
-    // Only the service user reaches the project user as the server does; `gusta hyper doctor` is handed to it.
+    // Only the service user reaches the project user as the server does; `gusta vps doctor` is handed to it.
     if (uid === accounts.service.uid) await runtimeRow({ env, deps, call, uid, platform, users, row })
   }
   const hosts = settings['web-hostnames'] && settings['web-hostnames'] !== '-' ? settings['web-hostnames'].split(',').map(name => name.trim()).filter(Boolean) : null
   // The server reads the settings of the service user, not those of the owner who types this. The server's first copy can
   // be of a version that knows the former key alone (ARCH-42).
   const setHosts = accounts?.service
-    ? `sudo -H -u ${users.HYPER_USERS.service} -- ${users.HYPER_RUNTIME.gusta} config set --global ${SETTINGS['web-hostnames'].stored} <name>`
+    ? `sudo -H -u ${users.HOST_USERS.service} -- ${users.HOST_RUNTIME.gusta} config set --global ${SETTINGS['web-hostnames'].stored} <name>`
     : 'gusta config set --global web-hostnames <name>'
   await networkRow({ call, hosts, row, resolve: deps.resolve ?? (name => lookup(name, { all: true })), interfaces: deps.interfaces ?? networkInterfaces })
   // The first run installs the packages. Preparing them for the project user waits for an allowed request.
@@ -151,7 +151,7 @@ function userRows({ found, users, row }) {
     for (const id of ['service-user', 'project-user']) row(id, 'missing', found.problems.map(problem => problem.en).join(' '), found.problems.map(problem => problem.ko).join(' '))
     return
   }
-  const absent = found ? ['service', 'project'].filter(role => !found[role]).map(role => users.HYPER_USERS[role]) : []
+  const absent = found ? ['service', 'project'].filter(role => !found[role]).map(role => users.HOST_USERS[role]) : []
   const ready = Boolean(found) && !absent.length
   const which = absent.length ? ` (${absent.join(', ')})` : ''
   for (const id of ['service-user', 'project-user']) row(id, ready ? 'ready' : 'missing', ready ? 'Both users of the server exist.' : `Run gusta vps to create the users of the server${which}.`, ready ? '서버의 두 사용자가 있습니다.' : `gusta vps를 실행해 서버 사용자를 만드세요${which}.`)
@@ -198,7 +198,7 @@ async function gitRows({ call, platform, users, uid, row }) {
   else if (signedIn) row('git-client', 'ready', 'Not needed: the project user has an SSH key.', '필요하지 않습니다. 프로젝트 사용자에게 SSH 키가 있습니다.')
   else row('git-client', 'missing', "Install the GitHub client gh from the system package, or from GitHub's official package source when the system has none.", 'GitHub 클라이언트 gh를 시스템 패키지로 설치하세요. 시스템에 패키지가 없으면 GitHub 공식 패키지 저장소에서 설치하세요.')
   if (signedIn) return row('git-auth', 'ready', 'The Git host sign-in for project work is ready.', '프로젝트 작업용 Git 호스트 로그인이 준비되었습니다.')
-  const project = users?.HYPER_USERS?.project
+  const project = users?.HOST_USERS?.project
   if (!client) {
     const [en, ko] = !linux ? ['this user', '이 사용자'] : project ? [`the user ${project}`, `${project} 사용자`] : ['the project user', '프로젝트 사용자']
     return row('git-auth', 'owner-only', `Owner: install the GitHub client (gh), then run gusta vps doctor again for the sign-in command, or give ${en} an SSH key.`, `소유자: GitHub 클라이언트(gh)를 설치한 뒤 gusta vps doctor를 다시 실행해 로그인 명령을 확인하거나 ${ko}에게 SSH 키를 만드세요.`)

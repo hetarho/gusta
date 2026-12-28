@@ -6,11 +6,11 @@ import nodeFs from 'node:fs'
 import path from 'node:path'
 import { typedText } from './chat.mjs'
 import { IMAGE_LIMIT, MESSAGE_LIMIT, readImage, waitingFrame } from './editor-chat.mjs'
-import { hyperStateDir } from './web-contract.mjs'
+import { webStateDir } from './web-contract.mjs'
 import { createJournal } from './web-journal.mjs'
 import { openTurns, translatorNow } from './web-turns.mjs'
 
-export const waitingFile = (env, name) => path.join(hyperStateDir(env), `waiting-${name}.json`)
+export const waitingFile = (env, name) => path.join(webStateDir(env), `waiting-${name}.json`)
 
 // What a file of waiting things holds, null without one.
 function readKept(fs, file) {
@@ -121,7 +121,7 @@ export function keptMessages({ env, name, fs = nodeFs }) {
   }
 }
 
-export const heldFile = (env, name) => path.join(hyperStateDir(env), `held-${name}.json`)
+export const heldFile = (env, name) => path.join(webStateDir(env), `held-${name}.json`)
 
 /**
  * The commands and approvals that wait outside every engine for the end of an update of the agent tools (HYPER-51), in
@@ -167,7 +167,7 @@ export function leaveAsCut({ env, fs = nodeFs, messages = true }) {
   const found = !messages ? [] : ['rooms', 'lobby'].map(name => ({ name, kept: keptMessages({ env, name, fs }) })).filter(({ kept }) => kept.keys().some(key => kept.due(key).length))
   const held = ['rooms', 'lobby'].map(name => ({ name, frames: heldFrames({ env, name, fs }) })).filter(({ frames }) => frames.keys().length)
   if (!found.length && !held.length) return
-  const journal = createJournal({ dir: path.join(hyperStateDir(env), 'events'), fs })
+  const journal = createJournal({ dir: path.join(webStateDir(env), 'events'), fs })
   const cut = openTurns(journal, () => true)
   for (const { name, kept } of found) {
     for (const key of kept.keys().filter(key => kept.due(key).length)) {

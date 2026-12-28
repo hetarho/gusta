@@ -5,7 +5,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { HYPER_USERS, PROJECT_CODE, asProjectUser, asServiceUser, developmentRun, ensureProfiles, ensureUsers, handToServiceUser, inspectUsers, profilesProblem, projectAccess, projectCodeRefusal, renewRuntime, run, servicePath, serveRefusal } from '../src/host-users.mjs'
+import { HOST_USERS, PROJECT_CODE, asProjectUser, asServiceUser, developmentRun, ensureProfiles, ensureUsers, handToServiceUser, inspectUsers, profilesProblem, projectAccess, projectCodeRefusal, renewRuntime, run, servicePath, serveRefusal } from '../src/host-users.mjs'
 import { projectId } from '../src/web-contract.mjs'
 import { projectLauncher } from '../src/host-launch.mjs'
 
@@ -29,7 +29,7 @@ function machine({ users = [], sudo = true, badSudoers = false, records = users,
     if (file === '/opt/gusta-hyper') return state.copy ? '0 41ed' : undefined
     if (file === '/opt/gusta-hyper-running') return state.running ? '0 41ed' : undefined
     if (file.startsWith('/var/lib/gusta-accounts')) return state.shared ? { 'gusta-accounts': '0 41ed', profiles: '990 41c0', work: '991 41c0' }[name] : undefined
-    if (file === HYPER_USERS.root) return state.root ?? undefined
+    if (file === HOST_USERS.root) return state.root ?? undefined
     return state.users.has(name) ? `${ids[name]} ${state.modes[file] ?? '41ed'}` : undefined
   }
   const call = async (command, args) => {
@@ -63,7 +63,7 @@ function machine({ users = [], sudo = true, badSudoers = false, records = users,
     if (command === 'cat' && last === '/opt/gusta-hyper-running/version') return state.running ? ok(`${state.running}\n`) : no()
     if (command === 'cat') return state.sudoers ? ok(state.sudoers) : no()
     if (command === 'visudo' && badSudoers) return no('syntax error near line 1')
-    if (command === 'install' && last === HYPER_USERS.root) state.root = '990 41ed'
+    if (command === 'install' && last === HOST_USERS.root) state.root = '990 41ed'
     else if (command === 'install') state.sudoers = state.files[args.at(-2)]
     if (command === 'loginctl') { if (args[0] === 'show-user') return state.linger ? ok('yes\n') : no(); state.linger = true }
     return ok()
@@ -79,8 +79,8 @@ const created = [
   'useradd --create-home --home-dir /home/gusta-work --user-group --shell /bin/bash gusta-work',
   recorded('gusta-work'),
   'chmod 0700 /home/gusta-work',
-  'visudo -cf /tmp/draft/gusta-hyper',
-  'install -m 0440 /tmp/draft/gusta-hyper /etc/sudoers.d/gusta-hyper',
+  'visudo -cf /tmp/draft/sudoers',
+  'install -m 0440 /tmp/draft/sudoers /etc/sudoers.d/gusta-hyper',
   'loginctl enable-linger gusta',
   'install -d -o gusta -g gusta -m 0755 /srv/gusta',
   'copy Node.js and GUSTA to /opt/gusta-hyper',

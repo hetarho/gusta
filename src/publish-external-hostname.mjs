@@ -31,7 +31,7 @@ const names = {
 
 const DEFAULTS = { fs: nodeFs, settings: names, networkInterfaces, networkAddresses, publicAddresses, checkToken, putRecord, removeRecord, ensureProxy, configure, waitCertificate, remove, writtenAddresses, connectedSites }
 
-/** @param {import('./web-contract.mjs').HyperContext} context */
+/** @param {import('./web-contract.mjs').WebContext} context */
 export function create(context) {
   // `live` holds the name the listener and the external sessions go by.
   const { env, settings: live, journal, services, deps: injected } = context
@@ -230,7 +230,7 @@ export function create(context) {
   }
 }
 
-/** @returns {import('./web-contract.mjs').HyperRoute[]} */
+/** @returns {import('./web-contract.mjs').WebRoute[]} */
 export function routes(_context, service) {
   const { externalHost, connectExternalHost, disconnectExternalHost } = CONTRACT.routes
   const local = { path: CONTRACT.localRoutes.external, local: true }

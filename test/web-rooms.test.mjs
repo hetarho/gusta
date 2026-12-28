@@ -17,7 +17,7 @@ import { toolKits } from '../src/web-kit.mjs'
 import * as noticesModule from '../src/web-notices.mjs'
 import * as rightsModule from '../src/host-rights.mjs'
 import * as roomsModule from '../src/web-rooms.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 import { projectAccess } from '../src/host-users.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
@@ -426,7 +426,7 @@ test('behind the real server the token is in the session alone', { timeout: 1000
     [SERVICES.projects]: { create: () => ({ ...context.services.projects, find: async () => (await context.services.projects.list())[0] }) },
     [SERVICES.conversations]: conversationsModule, [SERVICES.rooms]: roomsModule, [SERVICES.notices]: noticesModule, [SERVICES.rights]: rightsModule,
   }
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env, root: context.root, settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
     deps: { ...context.deps, loadModule: async specifier => modules[specifier] ?? null, log: text => logs.push(text) },
   })
@@ -964,7 +964,7 @@ test('a paired device reads a report of the project and nothing else', { timeout
   // The projects service of the fixture and the real rooms, behind the real server.
   const env = { XDG_STATE_HOME: context.env.XDG_STATE_HOME }
   const modules = { [SERVICES.projects]: { create: () => context.services.projects }, [SERVICES.conversations]: conversationsModule, [SERVICES.rooms]: roomsModule }
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env, root: context.root, settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
     deps: { ...context.deps, loadModule: async specifier => modules[specifier] ?? null },
   })

@@ -13,7 +13,7 @@ for (const key of Object.keys(process.env)) {
   if (/^GUSTA_/i.test(key) && !keep.has(key.toUpperCase())) delete process.env[key]
 }
 delete process.env.CLAUDE_CODE_PROMPT_CACHE_TTL
-// The suite also runs on a hyper server, as its project user: that server's accounts are not its fixtures.
+// The suite also runs on a host, as its project user: the accounts of that host's server are not its fixtures.
 process.env.GUSTA_SHARED_SIGN_INS = path.join(import.meta.dirname, 'no-shared-sign-ins')
 // Nor are the settings, language, taste and conversations of the machine's owner, which are read from their home where
 // these are unset. Such a test file gets empty folders of its own. Folders that the caller of the run named stay.

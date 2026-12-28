@@ -1,4 +1,4 @@
-// `gusta hyper rights`: the administrator lists open rights requests and records how each ended.
+// `gusta web rights`: the administrator lists open rights requests and records how each ended.
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './web-cli.mjs'

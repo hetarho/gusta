@@ -11,7 +11,7 @@ import { SIGN_IN, signInArguments, signInTerminal, startSignIn, withoutCredentia
 import { accounts, accountSignInCommand, addAccount } from '../src/accounts.mjs'
 
 const CODE = 'made-up#code-1234'
-// Prints a coloured, hyperlinked link and a prompt without a newline, then repeats what it read.
+// Prints a coloured link inside a terminal's own link escape and a prompt without a newline, then repeats what it read.
 const STAND_IN = `#!/bin/sh
 [ -t 0 ] && [ -t 1 ] && echo "on a terminal"
 echo "arguments: $*"

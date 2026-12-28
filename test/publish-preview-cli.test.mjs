@@ -9,7 +9,7 @@ import { Readable } from 'node:stream'
 import test, { after } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { envNames } from '../src/env-names.mjs'
-import { hyperCLI } from '../src/web-cli.mjs'
+import { webCLI } from '../src/web-cli.mjs'
 import { DEFAULTS as LIVE } from '../src/publish-live.mjs'
 import { freePort, previewCLI } from '../src/publish-preview-cli.mjs'
 import { removeOrphans, removeTree } from '../src/publish-previews.mjs'
@@ -17,7 +17,7 @@ import { announce, announceFailure, mainRoot, previewFields, previewsOf, withdra
 import { PROJECT_ENV, projectId, serverFile } from '../src/web-contract.mjs'
 import { atomicJSON, processAlive, readJSON } from '../src/loop-control.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
-import { fakeHyper } from './helpers/fake-web.mjs'
+import { fakeWeb } from './helpers/fake-web.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 
@@ -52,16 +52,16 @@ function signalled(t) {
   return signals
 }
 
-// A checkout on main with a branch feat/cart, beside a fake orchestrator.
+// A checkout on main with a branch feat/cart, beside a fake always-on server.
 async function setup(t) {
-  const hyper = await fakeHyper(t)
-  // Run inside a project session, the command would call that session's orchestrator over its project channel.
-  for (const name of Object.values(PROJECT_ENV).flatMap(envNames)) delete hyper.env[name]
+  const web = await fakeWeb(t)
+  // Run inside a project session, the command would call that session's server over its project channel.
+  for (const name of Object.values(PROJECT_ENV).flatMap(envNames)) delete web.env[name]
   const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-preview-cli-')))
   const root = path.join(temporary, 'shop')
   t.after(async () => {
     // Every server a test announced leads a process group of its own.
-    for (const { open } of hyper.bodies) if (open) try { process.kill(-open.stop.pid, 'SIGKILL') } catch { /* It ended. */ }
+    for (const { open } of web.bodies) if (open) try { process.kill(-open.stop.pid, 'SIGKILL') } catch { /* It ended. */ }
     await rm(temporary, { recursive: true, force: true })
   })
   await mkdir(root)
@@ -74,10 +74,10 @@ async function setup(t) {
   // Only a start is given an answer on who may run project code.
   const run = async (step, ...args) => {
     let text = ''
-    await previewCLI('preview', [step, ...args, '--target', root], { env: hyper.env, stdout: { write: chunk => { text += chunk } }, ...(step === 'start' && PASSED) })
+    await previewCLI('preview', [step, ...args, '--target', root], { env: web.env, stdout: { write: chunk => { text += chunk } }, ...(step === 'start' && PASSED) })
     return text.trimEnd()
   }
-  return { ...hyper, temporary, root, commit, run }
+  return { ...web, temporary, root, commit, run }
 }
 const served = async ({ port }) => (await fetch(`http://127.0.0.1:${port}/`)).text()
 
@@ -206,7 +206,7 @@ test('list and stop work by id and by branch', async t => {
   await assert.rejects(run('stop', 'feat/cart'), /feat\/cart/)
 })
 
-test('start refuses without a command, a known branch or a running orchestrator', async t => {
+test('start refuses without a command, a known branch or a running server', async t => {
   const { env, bodies, run, root } = await setup(t)
   await assert.rejects(run('start', '--branch', 'feat/cart'), /coordinator|조정자/)
   assert.deepEqual(bodies, [])
@@ -214,7 +214,7 @@ test('start refuses without a command, a known branch or a running orchestrator'
   assert.deepEqual(bodies.map(body => Object.keys(body)), [['failed']])
   await assert.rejects(run('restart'), /gusta web preview <start\|stop\|list>/)
   await assert.rejects(run('stop'), /gusta web preview stop <id\|branch>/)
-  await assert.rejects(previewCLI('preview', ['start', '--branch', 'feat/cart', '--command', SERVER, '--target', root], { env: { ...env, XDG_STATE_HOME: path.join(root, 'none') }, ...PASSED }), { code: 'HYPER_NOT_RUNNING' })
+  await assert.rejects(previewCLI('preview', ['start', '--branch', 'feat/cart', '--command', SERVER, '--target', root], { env: { ...env, XDG_STATE_HOME: path.join(root, 'none') }, ...PASSED }), { code: 'WEB_NOT_RUNNING' })
 })
 
 test('a start without the answer of the route runs nothing, Git included', async t => {
@@ -256,7 +256,7 @@ test('through the entry a start serves for each caller the route passes, and for
   const handed = []
   const web = async (args, { dev, ...caller }) => {
     let text = ''
-    await hyperCLI(['preview', ...args, '--target', root], {
+    await webCLI(['preview', ...args, '--target', root], {
       word: 'web', env: { ...env, ...(dev && { GUSTA_HOST_DEV: '1' }) }, stdout: { write: chunk => { text += chunk } },
       serviceUser: { platform: 'linux', uid: 1000, inTerminal: async (_program, line) => { handed.push(line.slice(line.indexOf('preview'))); return 0 }, ...caller },
     })
@@ -322,7 +322,7 @@ test('a command that leaves its screen to the background is refused, and nothing
 test("the preview command holds no copy of what the core serves with, and the port it finds, for Live too, is none of the server's", async t => {
   const text = await readFile(new URL('../src/publish-preview-cli.mjs', import.meta.url), 'utf8')
   assert.doesNotMatch(text, /node:child_process|node:net|process\.kill|\bgit\(/)
-  const { env } = await fakeHyper(t), file = serverFile(env), offered = [4001, 4002, 4003]
+  const { env } = await fakeWeb(t), file = serverFile(env), offered = [4001, 4002, 4003]
   await atomicJSON(file, { ...await readJSON(file), control: { host: '127.0.0.1', port: 4001 }, preview: { port: 4002 } })
   t.mock.method(net, 'createServer', () => Object.assign(new EventEmitter(), {
     listen(_port, _host, ready) { queueMicrotask(ready); return this },
@@ -390,7 +390,7 @@ test('a project session announces, lists and withdraws over its project route an
   ])
   refused = Object.assign(new Error('refused'), { code: 'ECONNREFUSED' })
   assert.deepEqual(await previewFields(preview, options), {})
-  await assert.rejects(previewsOf(root, options), { code: 'HYPER_NOT_RUNNING' })
+  await assert.rejects(previewsOf(root, options), { code: 'WEB_NOT_RUNNING' })
 })
 
 test('a project session sends nothing from a folder that is no checkout of its project', async t => {

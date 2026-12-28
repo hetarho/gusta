@@ -68,8 +68,8 @@ export async function refreshUsage({ cwd = process.cwd(), env = process.env, max
     record: (seen) => runtime ? recordUsage(runtime, seen) : null, ...deps.read } })
 }
 
-// Figures read elsewhere, written into the limits record this checkout's clone routes by (ARCH-16): the hyper server
-// passes what it read. { runtime, written }: outside Git runtime is null and nothing is written.
+// Figures read elsewhere, written into the limits record this checkout's clone routes by (ARCH-16): the always-on
+// server passes what it read. { runtime, written }: outside Git runtime is null and nothing is written.
 // deps: runtime(cwd) and fs replace the defaults.
 export async function shareUsage({ cwd = process.cwd() } = {}, figures = [], deps = {}) {
   const runtime = await (deps.runtime ?? limitsRuntime)(cwd)
@@ -84,9 +84,9 @@ export function localDay(now = Date.now()) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
-// Whether the hyper orchestrator's server reads for this session: a session it started, or a machine where its
-// server has run. The server starts the daily read there.
-export async function hyperServes({ env }) {
+// Whether the always-on server reads for this session: a session it started, or a machine where it has run. The server
+// starts the daily read there.
+export async function webServes({ env }) {
   if (readEnv(env, ENV.mark)) return true
   // The former name: this copy can have been replaced by an older version's under a run (HYPER-59).
   const { serverFile } = await import('./web-contract.mjs').catch(() => import('./hyper-contract.mjs'))
@@ -100,7 +100,7 @@ const CLI = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 // Nothing here stops or redirects the routing that called it.
 // store: the limits record the caller just read. deps: served, mark(runtime, day) and spawner replace the defaults.
 export async function startDailyRead({ runtime, store = null, now = Date.now(), cwd = process.cwd(), env = process.env }, deps = {}) {
-  const { served = hyperServes, mark = markReadDay, spawner = spawn } = deps
+  const { served = webServes, mark = markReadDay, spawner = spawn } = deps
   try {
     const day = localDay(now)
     if (!runtime || store?.readDay === day) return false

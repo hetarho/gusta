@@ -9,7 +9,7 @@ import { accounts, addAccount } from '../src/accounts.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { openConversation } from '../src/conversations.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
-import { CONTRACT, hyperStateDir, serverFile } from '../src/web-contract.mjs'
+import { CONTRACT, serverFile, webStateDir } from '../src/web-contract.mjs'
 import { limitsFile, limitsRuntime, readLimits, recordLimit, recordUsage, routingPace } from '../src/provider-limits.mjs'
 import { readSetup } from '../src/chat-setup.mjs'
 import { globalSettingsFile, readSettings } from '../src/settings.mjs'
@@ -140,7 +140,7 @@ function fakeEngine() {
     } }
 }
 
-test('a posted frame reaches one engine with the hyper role on the root folder, and its frames go to stream lobby', async t => {
+test('a posted frame reaches one engine with the role of the lobby on the root folder, and its frames go to stream lobby', async t => {
   const opened = [], received = []
   const engine = async options => {
     opened.push(options)
@@ -794,7 +794,7 @@ test('each conversation has its own model, and a new one starts with the choice 
   const catalog = async () => buildCatalog({ claude: { installed: true, loggedIn: true, models: ['opus', 'sonnet'].map(model => ({ model, efforts: ['high'], context: null })) } })
   const { frames, start } = await lobby(t, { agentCatalog: catalog, editorChat: engine.editorChat })
   // What the earlier version stored for the whole lobby.
-  const file = path.join(hyperStateDir(process.env), 'lobby', 'models.json')
+  const file = path.join(webStateDir(process.env), 'lobby', 'models.json')
   await mkdir(path.dirname(file), { recursive: true })
   await writeFile(file, '{"lobby":{"claude":"opus"}}\n')
   const { service, conversations, post, startOver, model } = start()
@@ -908,7 +908,7 @@ if (process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}) {
     } finally { await service.dispose() }
   }
   assert.equal((await turn()).error, true)
-  const stored = await readLimits(path.join(hyperStateDir(env), 'lobby'))
+  const stored = await readLimits(path.join(webStateDir(env), 'lobby'))
   assert.deepEqual(stored.entries.map(({ tool, account, reason }) => [tool, account, reason]), [['claude', 'default', 'usage-limit']])
   assert.equal(stored.usage['claude/default'].percent, 100)
   assert.equal((await turn()).text, 'backup answered')
@@ -1034,7 +1034,7 @@ for (const kind of ['lobby', 'room']) {
     const { root, stops } = await lobby(t)
     const backup = await addAccount('claude', 'backup')
     const state = path.join(root, 'backup-status')
-    const directory = path.join(hyperStateDir(process.env), 'lobby')
+    const directory = path.join(webStateDir(process.env), 'lobby')
     const bin = path.join(root, 'bin')
     await mkdir(bin)
     const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_CONFIG_DIR: '/fixture/owner' }
@@ -1079,7 +1079,7 @@ if (process.argv[2] === 'auth') {
   test(`${kind} leaves a single default CLI usable after authentication failure with unreadable status`, { timeout: 5000 }, async t => {
     const { root, stops } = await lobby(t)
     const state = path.join(root, 'status')
-    const directory = path.join(hyperStateDir(process.env), 'lobby')
+    const directory = path.join(webStateDir(process.env), 'lobby')
     const bin = path.join(root, 'bin')
     await mkdir(bin)
     const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH }
@@ -1110,7 +1110,7 @@ for (const kind of ['lobby', 'room']) {
   test(`${kind} with several accounts runs the tool at its own setting`, { timeout: 5000 }, async t => {
     const { root, stops } = await lobby(t)
     const backup = await addAccount('claude', 'backup')
-    const directory = path.join(hyperStateDir(process.env), 'lobby')
+    const directory = path.join(webStateDir(process.env), 'lobby')
     const bin = path.join(root, 'bin')
     await mkdir(bin)
     const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_CONFIG_DIR: '/fixture/owner' }
@@ -1230,7 +1230,7 @@ test('the lobby\'s model choice opens no engine, reaches every device and holds 
 
 test('no tool that can run leaves the lobby without a model to choose', async t => {
   const { start } = await lobby(t, { agentCatalog: async () => buildCatalog({ claude: { installed: false }, codex: { installed: false }, agy: { installed: false } }) })
-  await recordLimit(path.join(hyperStateDir(process.env), 'lobby'), { kind: 'usage-limit', tool: 'claude' })
+  await recordLimit(path.join(webStateDir(process.env), 'lobby'), { kind: 'usage-limit', tool: 'claude' })
   const { service } = start()
   assert.deepEqual(await service.model(), modelState(null, null, []))
   await assert.rejects(service.chooseModel({ tool: 'claude', model: null }), { statusCode: 409 })
@@ -1343,7 +1343,7 @@ test('a limit of the chosen model\'s family moves the lobby to another account, 
   await addAccount('claude', 'backup')
   const { env, calls } = await fakeCoordinator(root, 'claude')
   await fakeCoordinator(root, 'codex')
-  const directory = path.join(hyperStateDir(process.env), 'lobby')
+  const directory = path.join(webStateDir(process.env), 'lobby')
   await mkdir(path.dirname(globalSettingsFile()), { recursive: true })
   await writeFile(globalSettingsFile(), '# SETTINGS\n\n- agents: claude,codex\n')
   const { service, post } = start(env)
@@ -1375,7 +1375,7 @@ test('a limit of the chosen model leaves the lobby its tool, so the owner can go
   const { service, post } = start(env)
   const { models } = await service.chooseModel({ tool: 'claude', model: 'opus' })
   await ask(frames, post, 'Go')
-  await recordLimit(path.join(hyperStateDir(process.env), 'lobby'), { kind: 'usage-limit', tool: 'claude', account: 'default', family: 'opus' })
+  await recordLimit(path.join(webStateDir(process.env), 'lobby'), { kind: 'usage-limit', tool: 'claude', account: 'default', family: 'opus' })
   const ran = (await calls()).length
   await assert.rejects(ask(frames, post, 'Go on'), /usage limit|사용량 한도/)
   assert.equal((await calls()).length, ran, 'the limited model did not run')
@@ -1401,7 +1401,7 @@ test('with every tool limited the lobby shows the one that a limit holds for one
   await fakeCoordinator(root, 'codex')
   await mkdir(path.dirname(globalSettingsFile()), { recursive: true })
   await writeFile(globalSettingsFile(), '# SETTINGS\n\n- agents: codex,claude\n')
-  const limit = entry => recordLimit(path.join(hyperStateDir(process.env), 'lobby'), { kind: 'usage-limit', account: 'default', ...entry })
+  const limit = entry => recordLimit(path.join(webStateDir(process.env), 'lobby'), { kind: 'usage-limit', account: 'default', ...entry })
   await limit({ tool: 'codex' })
   const { service, post } = start(env)
   const { models } = await service.chooseModel({ tool: 'claude', model: 'opus' })
@@ -1428,7 +1428,7 @@ test('the lobby counts agy by the group of the model it would run, with the whol
   await writeFile(globalSettingsFile(), '# SETTINGS\n\n- agents: agy,claude\n')
   const { service, post } = start(env)
   const at = hours => new Date(Date.now() + hours * 3600000).toISOString()
-  const full = (own, group) => recordUsage(path.join(hyperStateDir(process.env), 'lobby'), { tool: 'agy', percent: own, resetAt: at(2), groups: [{ id: '3p', percent: group, resetAt: at(1) }] })
+  const full = (own, group) => recordUsage(path.join(webStateDir(process.env), 'lobby'), { tool: 'agy', percent: own, resetAt: at(2), groups: [{ id: '3p', percent: group, resetAt: at(1) }] })
   const turn = async () => {
     await ask(frames, post, 'Go')
     const { tool, args } = (await calls()).at(-1)
@@ -1458,7 +1458,7 @@ test('with one sign-in for each tool the automatic lobby reads the switch rule b
   await post({ type: 'send', text: 'hi' })
   const resetAt = new Date(Date.now() + 3600000).toISOString()
   const route = async (own, group, model) => {
-    await recordUsage(path.join(hyperStateDir(process.env), 'lobby'), { tool: 'agy', percent: own, resetAt, groups: [{ id: '3p', percent: group, resetAt }] })
+    await recordUsage(path.join(webStateDir(process.env), 'lobby'), { tool: 'agy', percent: own, resetAt, groups: [{ id: '3p', percent: group, resetAt }] })
     return (await engine.opened[0].selectRoute(undefined, model ? { agy: model } : {})).tool
   }
   const [mine, other] = agy
@@ -1479,7 +1479,7 @@ async function twoTools(t, { agents = 'claude,codex', orchestrator, backup = fal
   await mkdir(path.dirname(globalSettingsFile()), { recursive: true })
   await writeFile(globalSettingsFile(), `# SETTINGS\n\n- agents: ${agents}\n${orchestrator ? `- orchestrator: ${orchestrator}\n` : ''}`)
   const { service, post } = start(env)
-  const directory = path.join(hyperStateDir(process.env), 'lobby')
+  const directory = path.join(webStateDir(process.env), 'lobby')
   return { frames, service, post, calls, directory, choose: tool => service.chooseModel({ choice: { tool } }),
     async turn(text = 'Go') {
       await ask(frames, post, text)
@@ -1681,7 +1681,7 @@ test('an earlier version gets no command that waited for the agent tools: its co
   assert.equal(JSON.parse(await readFile(file, 'utf8')).length, 1)
   leaveAsCut({ env: process.env })
   await assert.rejects(readFile(file), { code: 'ENOENT' })
-  const told = createJournal({ dir: path.join(hyperStateDir(process.env), 'events') }).since(0, ['lobby']).filter(({ data }) => data.type === 'notice')
+  const told = createJournal({ dir: path.join(webStateDir(process.env), 'events') }).since(0, ['lobby']).filter(({ data }) => data.type === 'notice')
   assert.deepEqual(told.map(event => [event.conversation, /did not run|실행되지 않았습니다/.test(event.data.text)]), [[conversation, true]])
   owner.on = false
   await start(process.env, { owner }).service.deliverKept()

@@ -1,4 +1,4 @@
-// The composed hyper orchestrator: every real service module behind one loopback server.
+// The composed server: every real service module behind one loopback listener.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -11,13 +11,13 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { addAccount } from '../src/accounts.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { callLocal, hyperCLI } from '../src/web-cli.mjs'
+import { callLocal, webCLI } from '../src/web-cli.mjs'
 import { openConversation } from '../src/conversations.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
-import { CLIENT_DIST, CONTRACT, SERVICES, hyperStateDir, projectId, serverFile } from '../src/web-contract.mjs'
+import { CLIENT_DIST, CONTRACT, SERVICES, projectId, serverFile, webStateDir } from '../src/web-contract.mjs'
 import { PROTOCOL } from '../src/host-dev.mjs'
 import { announce, announceFailure, withdraw } from '../src/publish-preview-sources.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 import { inspectUsers } from '../src/host-users.mjs'
 import { announceAccountSwitch, announceSignedIn } from '../src/loop-control.mjs'
 import { registerProject } from '../src/project-registry.mjs'
@@ -43,7 +43,7 @@ const ENDS_WITH_THE_TEST = `const startedBy = Number(process.env.GUSTA_TEST_PID)
 setInterval(() => { try { process.kill(startedBy, 0) } catch { process.exit() } }, 1000)`
 
 function machine(t) {
-  const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-hyper-')))
+  const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-web-')))
   const saved = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME'].map(key => [key, process.env[key]])
   for (const [key] of saved) process.env[key] = path.join(base, key)
   t.after(() => {
@@ -97,7 +97,7 @@ const NO_SWEEP = { workspaces: async () => null, removal: async () => null, remo
 
 // The projects run under this account, as in a declared development run. `projectAccess` replaces that.
 async function serve(t, { root, deps, cookie, env = process.env }) {
-  const server = await createHyperServer({ env, root, settings: SETTINGS, deps: { log: text => assert.fail(text), sweep: NO_SWEEP, accountIdentity: async () => null, accountUsageReport: async () => null, projectAccess: async () => null, ...deps } })
+  const server = await createWebServer({ env, root, settings: SETTINGS, deps: { log: text => assert.fail(text), sweep: NO_SWEEP, accountIdentity: async () => null, accountUsageReport: async () => null, projectAccess: async () => null, ...deps } })
   t.after(() => server.close())
   const address = `http://127.0.0.1:${server.control.port}`
   const call = async (method, target, body) => {
@@ -172,7 +172,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   const handover = text => {
     writeFileSync(file, text)
     // No hand-over to the service user of the machine that runs this: the server is this process.
-    return hyperCLI(['handover', '--project', 'app', '--request-file', file], { output: { write: line => { output += line } }, serviceUser: { platform: 'darwin' } })
+    return webCLI(['handover', '--project', 'app', '--request-file', file], { output: { write: line => { output += line } }, serviceUser: { platform: 'darwin' } })
   }
   await handover('run')
   assert.equal(output, `Handed over to app: conversation ${engine.conversation}, the one used last, took it. opened: false\n`)
@@ -340,7 +340,7 @@ test('previews and an account switch cross the local routes to the client, and t
   const { server, call, pair, follow } = await serve(t, { root, deps: { editorChat: fakeEngine().editorChat, agentCatalog: twoAccounts } })
   await pair()
   const { body: { id } } = await call('POST', '/api/projects', { name: 'app' })
-  const { at: usageAt } = await recordUsage(path.join(hyperStateDir(), 'lobby'), { tool: 'claude', account: 'backup', percent: 41.6 })
+  const { at: usageAt } = await recordUsage(path.join(webStateDir(), 'lobby'), { tool: 'claude', account: 'backup', percent: 41.6 })
   const { until } = await follow(0)
   const screen = http.createServer((req, res) => res.end('the screen'))
   await new Promise(resolve => screen.listen(0, '127.0.0.1', resolve))
@@ -454,7 +454,7 @@ test('a rejected sign-in is one notice for its account, wherever it is met, unti
   assert.deepEqual(await signIns(), [told, told])
   // Usage that a session reported since then shows it too.
   await delay(5)
-  await recordUsage(path.join(hyperStateDir(), 'lobby'), { tool: 'claude', percent: 10 })
+  await recordUsage(path.join(webStateDir(), 'lobby'), { tool: 'claude', percent: 10 })
   await delay(5)
   await room()
   assert.deepEqual(await signIns(), [told, told, told])
@@ -551,7 +551,7 @@ test('the lobby at the limit of every allowed account names the limit and its re
   const { call, pair } = await serve(t, { root, deps: { editorChat: engine.editorChat, agentCatalog: twoAccounts } })
   await pair()
   const at = hours => new Date(Date.now() + hours * 3600000).toISOString()
-  const [first, second] = [at(1), at(2)], limits = path.join(hyperStateDir(), 'lobby')
+  const [first, second] = [at(1), at(2)], limits = path.join(webStateDir(), 'lobby')
   await recordLimit(limits, { kind: 'usage-limit', tool: 'claude', account: 'backup', resetAt: first })
   await recordLimit(limits, { kind: 'usage-limit', tool: 'claude', account: 'default', resetAt: second })
   const { status, body } = await call('POST', '/api/lobby/frame', { type: 'send', text: 'hello' })

@@ -1,4 +1,4 @@
-// The turns a stop or a restart of the hyper server cuts (HYPER-9): their agents end with the server, and the next
+// The turns a stop or a restart of the server cuts (HYPER-9): their agents end with the server, and the next
 // start shows them as cut. Each then goes on once by itself.
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'

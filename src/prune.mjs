@@ -289,7 +289,7 @@ async function sessionActivity(context) {
 }
 
 // The kinds of worktree GUSTA creates for a piece of work, by the prefix of the branch it makes for it
-// (ARCH-33). Conversation workspaces and previews are the hyper server's: only it knows whether a turn works.
+// (ARCH-33). Conversation workspaces and previews are the always-on server's: only it knows whether a turn works.
 // `marked`: `vibe session open` leaves its marker in the worktree's Git directory, wherever the owner put it.
 // A branch served as a showcase is none of them: its worktree is detached and its branch is the user's (pruneServed).
 const KINDS = [

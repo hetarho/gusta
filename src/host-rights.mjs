@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto'
 import nodeFs from 'node:fs'
 import path from 'node:path'
-import { CONTRACT, hyperStateDir, RIGHTS_FINISHED } from './web-contract.mjs'
+import { CONTRACT, RIGHTS_FINISHED, webStateDir } from './web-contract.mjs'
 import { REQUEST, rightsMessage } from './host-request-cli.mjs'
 import { getPackageInfo } from './package-info.mjs'
 
@@ -55,7 +55,7 @@ export async function create(context) {
   const fs = deps.fs ?? nodeFs
   const random = deps.randomBytes ?? randomBytes
   const { version } = await (deps.getPackageInfo ?? getPackageInfo)()
-  const file = path.join(hyperStateDir(env), 'rights.json')
+  const file = path.join(webStateDir(env), 'rights.json')
   // No value is changed in place: `commit` replaces them once the new ones are stored.
   // `untold`: ids of finished requests whose session has not heard how they ended.
   // `queue`: ids of allowed requests the administrator has not been given, oldest first.

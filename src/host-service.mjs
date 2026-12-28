@@ -4,7 +4,7 @@ import path from 'node:path'
 import { blockingRows, inspect } from './host-doctor.mjs'
 import { ownerDir, serverFile } from './web-contract.mjs'
 import { callLocal } from './web-cli.mjs'
-import { HYPER_RUNTIME, HYPER_USERS, NO_COPY, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath, serveRefusal } from './host-users.mjs'
+import { HOST_RUNTIME, HOST_USERS, NO_COPY, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath, serveRefusal } from './host-users.mjs'
 
 export const SERVICE = { readyMs: 15000 }
 const unit = 'gusta-hyper.service'
@@ -27,7 +27,7 @@ export async function selectedVersion(env, read = readlink) {
 // (src/host-launch.mjs) and go on (HYPER-9). The limit bounds a stop that a process of another user holds up.
 const STOPPING = { prod: 'KillMode=mixed\nTimeoutStopSec=30\n' }
 // Both instances use the same unit format. Only prod is enabled across reboots.
-export async function writeHyperUnit({ name, root, home, env, PATH, executable, instance = 'prod', fs = { mkdir, writeFile } }) {
+export async function writeHostUnit({ name, root, home, env, PATH, executable, instance = 'prod', fs = { mkdir, writeFile } }) {
   if (/[\r\n]/.test(root)) throw new Error('The root folder cannot contain a newline.')
   const dir = path.join(home, '.config', 'systemd', 'user')
   const environment = Object.entries({ PATH, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, XDG_STATE_HOME: env.XDG_STATE_HOME, XDG_DATA_HOME: env.XDG_DATA_HOME })
@@ -53,7 +53,7 @@ export async function serviceCLI(command, args = [], deps = {}) {
   if (command === 'start' && !linux) return fail('User services are unsupported here; use gusta vps serve.')
   if (command === 'start') {
     const { service, problems } = await inspectUsers({ call })
-    if (!service) return fail(problems.map(problem => problem.en).join('\n') || `The service user ${HYPER_USERS.service} does not exist. Run gusta vps first.`)
+    if (!service) return fail(problems.map(problem => problem.en).join('\n') || `The service user ${HOST_USERS.service} does not exist. Run gusta vps first.`)
   }
   // Without the service user, stop and status still reach a server of the caller's own account.
   if (['start', 'stop', 'status'].includes(command) && await handToServiceUser([command], { call, uid: deps.uid, platform: deps.platform, inTerminal: deps.inTerminal, cwd: root, env, output })) return
@@ -82,8 +82,8 @@ export async function serviceCLI(command, args = [], deps = {}) {
     if (missing.length) return fail(missing.map(row => `${row.id}: ${row.next}`).join('\n'))
     // An upgrade the owner kept stays: the unit names that version, not the server's first copy.
     const selected = await selectedVersion(env, deps.readlink)
-    await writeHyperUnit({ name: unit, root, home, env, PATH: selected ? `${path.dirname(stableCommand(env))}:${PATH}` : PATH,
-      executable: selected?.executable ?? HYPER_RUNTIME.gusta, fs })
+    await writeHostUnit({ name: unit, root, home, env, PATH: selected ? `${path.dirname(stableCommand(env))}:${PATH}` : PATH,
+      executable: selected?.executable ?? HOST_RUNTIME.gusta, fs })
     for (const argv of [['--user', 'daemon-reload'], ['--user', 'enable', '--now', unit]]) {
       const result = await call('systemctl', argv)
       if (result.code !== 0) return fail(`systemctl ${argv.join(' ')} failed: ${result.stderr}`)

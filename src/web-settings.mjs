@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { CONTRACT } from './web-contract.mjs'
-import { validateHyperPorts } from './host-dev.mjs'
+import { validateHostPorts } from './host-dev.mjs'
 import { projectAccess } from './host-users.mjs'
 import { effectiveSettings, parseSettings, projectFilesEdit, readGlobalSettings, settingName, SETTINGS, SETTINGS_FILE, vibeSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -151,7 +151,7 @@ export function create({ env, services, deps = {} }) {
         const text = await files(readGlobalSettings)
         const { change, values } = planChange(asked, { text })
         // The server would not start again.
-        if (forServer(asked.key)) try { validateHyperPorts(values) } catch (error) { throw refuse(400, error.message, 'value') }
+        if (forServer(asked.key)) try { validateHostPorts(values) } catch (error) { throw refuse(400, error.message, 'value') }
         needsYes()
         // The sessions of a project get these values from the server (handOverSettings), whoever saved them.
         await files(() => vibeSettings({ global: true, ...change }))

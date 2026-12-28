@@ -1,4 +1,4 @@
-// Starts a room's coordinator as the project user of a hyper server (ARCH-18), each turn in a systemd unit of its own.
+// Starts a room's coordinator as the project user of a host (ARCH-18), each turn in a systemd unit of its own.
 // What was measured and why it looks like this: docs/design-notes.md, "Launch design for implementation".
 import { randomBytes } from 'node:crypto'
 import { lstatSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -8,9 +8,9 @@ import { accountArguments, accountEnvironment, accounts, DEFAULT_ACCOUNT, handOv
 import { ENV, readEnv, underBothNames } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { IDENTITY_VARIABLES } from './git-identity.mjs'
-import { hyperStateDir, PROJECT_ENV } from './web-contract.mjs'
+import { PROJECT_ENV, webStateDir } from './web-contract.mjs'
 import { INSTALL } from './host-prepare.mjs'
-import { asProjectUser, HYPER_USERS } from './host-users.mjs'
+import { asProjectUser, HOST_USERS } from './host-users.mjs'
 import { handOverSettings } from './settings.mjs'
 import { handOverDefaults } from './learned-defaults.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -62,8 +62,8 @@ function signIn(tool, label, project, shared) {
 // one as the project user.
 export function projectLauncher({ users, env, shared, command = asProjectUser }) {
   if (!users) return null
-  const { service, project } = HYPER_USERS
-  const folder = path.join(hyperStateDir(env), 'launch')
+  const { service, project } = HOST_USERS
+  const folder = path.join(webStateDir(env), 'launch')
   // All that a session gets of `env` (ARCH-18): the server's mark and the values of its project channel, each under both
   // names (ARCH-42), and the language.
   const own = [ENV.mark, ...Object.values(PROJECT_ENV)].map(name => [name, readEnv(env, name)]).filter(([, value]) => value !== undefined)
@@ -106,7 +106,7 @@ export function projectLauncher({ users, env, shared, command = asProjectUser })
       if (code !== 0) throw new SkillPackageError(`The folder of ${tool}/${label} for project sessions was not deleted: ${stderr?.trim().slice(-500) || `exit code ${code}`}`)
     },
     // Where the server asks a tool about its accounts and models. In the project's folder it would read the project's settings.
-    outside: hyperStateDir(env),
+    outside: webStateDir(env),
     // The GUSTA that the project user can read. The server's own may be in the closed home of the service user.
     get cli() { return path.join(users.copy, 'gusta/bin/gusta.mjs') },
     // The tools of the service user are closed to the project user, who gets a copy of its own when it has none.

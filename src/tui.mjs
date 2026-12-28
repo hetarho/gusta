@@ -192,7 +192,7 @@ export async function runTUI(options = {}, { input = process.stdin, output = pro
     ui.choices.dispose()
     leave()
   }
-  if (ui.hyperRoot) {
+  if (ui.serverRoot) {
     const { firstRunCLI } = await import('./host-first-run.mjs')
     await (options.firstRun ?? firstRunCLI)('setup')
   }

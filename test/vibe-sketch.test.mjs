@@ -8,7 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execute, git } from './helpers/vibe-fixture.mjs'
 import { projectId } from '../src/web-contract.mjs'
-import { fakeHyper } from './helpers/fake-web.mjs'
+import { fakeWeb } from './helpers/fake-web.mjs'
 import { readSketchOptions, renderSketch, SKETCH_OPTIONS, SKETCH_STEPS, sketchOptionErrors, sketchServe, sketchStop, sketchStatus, sketchServeMain } from '../src/vibe-sketch.mjs'
 import { processAlive } from '../src/loop-control.mjs'
 import { SkillPackageError } from '../src/errors.mjs'
@@ -213,9 +213,9 @@ test('reuse needs a live pid that still answers on its port; another port restar
   assert.deepEqual(kills, [])
 })
 
-test('with a hyper orchestrator a sketch gets a preview address until it stops; a refusal does not fail it', async (t) => {
+test('with the always-on server a sketch gets a preview address until it stops; a refusal does not fail it', async (t) => {
   const { root } = await repo(t)
-  const { env, open, bodies, refuse } = await fakeHyper(t)
+  const { env, open, bodies, refuse } = await fakeWeb(t)
   const first = await sketchServe({ targetRoot: root, slug: 'home', env })
   assert.equal(first.preview, 'http://home.localhost')
   assert.ok(renderSketch('serve', first).includes(first.preview))
@@ -279,7 +279,7 @@ test('serve and save refuse a description file that is not the form with what is
   assert.equal(await readSketchOptions(dir), null)
   await mkdir(dir, { recursive: true })
   const started = [], saved = []
-  // A pid above any pid_max: the cleanup hook can never signal a real process. An empty env: no orchestrator is told.
+  // A pid above any pid_max: the cleanup hook can never signal a real process. An empty env: the always-on server is not told.
   const start = async () => { started.push(1); return { pid: 2 ** 30 + 1, port: 5999 } }
   // Each step starts when it is awaited: a rejection that nobody awaits yet fails the test under load.
   const steps = () => [() => sketchServe({ targetRoot: root, slug: 'home', env: {} }, { start }), () => SKETCH_STEPS.save({ targetRoot: root, slug: 'home' }, { save: async (options) => saved.push(options.slug) })]
@@ -296,7 +296,7 @@ test('serve and save refuse a description file that is not the form with what is
   assert.deepEqual([started, saved], [[1], ['home']])
 })
 
-// A served sketch without a server: only what the call says is under test. An empty env: no orchestrator is told.
+// A served sketch without a server: only what the call says is under test. An empty env: the always-on server is not told.
 const quiet = { start: async () => ({ pid: 2 ** 30 + 1, port: 5999 }), alive: () => false }
 const put = async (root, files) => { for (const [name, text] of Object.entries(files)) { await mkdir(path.dirname(path.join(root, name)), { recursive: true }); await writeFile(path.join(root, name), text) } }
 

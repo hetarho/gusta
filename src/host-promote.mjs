@@ -8,15 +8,15 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { callLocal } from './web-cli.mjs'
-import { CONTRACT, hyperStateDir, serverFile } from './web-contract.mjs'
+import { CONTRACT, serverFile, webStateDir } from './web-contract.mjs'
 import { devAddress, startDev, stopDev } from './host-dev.mjs'
 import { checkProjectRuntime } from './host-doctor.mjs'
 import { createJournal } from './web-journal.mjs'
 import { openOwner } from './web-owner.mjs'
-import { stableCommand, writeHyperUnit } from './host-service.mjs'
+import { stableCommand, writeHostUnit } from './host-service.mjs'
 import { openTurns } from './web-turns.mjs'
 import { discardUpgradeCandidate, previousVersionFile, readUpgradeCandidate, readUpgradeRun, recordReporter, reportMove, teller, upgradeBackupFile, upgradeCandidateFile, UpgradeRefusal, writeRecord } from './host-upgrade.mjs'
-import { handToServiceUser, HYPER_RUNTIME, projectAccess, run, servicePath } from './host-users.mjs'
+import { handToServiceUser, HOST_RUNTIME, projectAccess, run, servicePath } from './host-users.mjs'
 import { leaveAsCut } from './web-waiting.mjs'
 import { processAlive } from './loop-control.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
@@ -24,8 +24,8 @@ import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 export const PROMOTE = { startCheckMs: 60_000, pollMs: 1000, askMs: 5000, freezeMs: 5000, freezePollMs: 50, restoreAttempts: 3 }
 const WATCHER = 'gusta-hyper-promote.service'
 const PROD_UNIT = 'gusta-hyper.service'
-export const transactionFile = env => path.join(hyperStateDir(env), 'owner-transaction.json')
-export const resultFile = env => path.join(hyperStateDir(env), 'owner-transaction-result.json')
+export const transactionFile = env => path.join(webStateDir(env), 'owner-transaction.json')
+export const resultFile = env => path.join(webStateDir(env), 'owner-transaction-result.json')
 const execute = promisify(execFile)
 
 async function setPreviousRef(owner, commit) {
@@ -81,7 +81,7 @@ function workInJournal(env, now = Date.now) {
   let torn = false
   const fs = { ...nodeFs, mkdirSync() {}, truncateSync() { torn = true } }
   try {
-    const events = createJournal({ dir: path.join(hyperStateDir(env), 'events'), fs }).since(0)
+    const events = createJournal({ dir: path.join(webStateDir(env), 'events'), fs }).since(0)
     if (openTurns({ since: () => events }, () => true).length || kitWorks(events, env)) return true
     const ended = events.findLast(({ kind, data }) => kind === 'frame' && ['answer', 'fatal'].includes(data?.type))
     const ago = now() - Date.parse(ended?.at)
@@ -177,7 +177,7 @@ function earlierProd({ tx, persist, env, files, callSystem, alive, now, sleep, p
 
 // Whether the version that `executable` starts delivers what waited over the restart. null starts the server's first copy.
 // 'messages': it delivers the waiting messages, and knows no commands and approvals that waited for the agent tools.
-export async function deliversWaiting(executable, files, firstCopy = path.join(path.dirname(HYPER_RUNTIME.bin), 'gusta')) {
+export async function deliversWaiting(executable, files, firstCopy = path.join(path.dirname(HOST_RUNTIME.bin), 'gusta')) {
   const root = executable ? path.dirname(path.dirname(executable)) : firstCopy
   const has = file => files.access(path.join(root, file)).then(() => true, () => false)
   const read = file => files.readFile(path.join(root, file), 'utf8').catch(() => null)
@@ -262,7 +262,7 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
   if (success) {
     if (tx.undo) { await setPrevious(owner, null); await files.rm(previousVersionFile(env), { force: true }) }
     else {
-      const backup = path.join(hyperStateDir(env), `upgrade-backup-${tx.toVersion}-${randomUUID()}.json`)
+      const backup = path.join(webStateDir(env), `upgrade-backup-${tx.toVersion}-${randomUUID()}.json`)
       try { await files.rename(upgradeBackupFile(env), backup); tx.backup = backup } catch (error) { if (error.code !== 'ENOENT') throw error }
       await writeRecord(previousVersionFile(env), tx, files)
     }
@@ -315,9 +315,9 @@ async function versionMove({ candidate, previous, undo, owner, env, files, call,
   } else {
     toLink = candidate.executable; toVersion = candidate.version; toCommit = candidate.commit ?? state.commit ?? state.prod
     toSkipped = fromSkipped
-    await writeHyperUnit({ name: PROD_UNIT, root, home, env, PATH: `${path.dirname(stable)}:${PATH}`, executable: toLink, fs: { mkdir: async () => {}, writeFile: async (_file, text) => { toUnit = text } } })
+    await writeHostUnit({ name: PROD_UNIT, root, home, env, PATH: `${path.dirname(stable)}:${PATH}`, executable: toLink, fs: { mkdir: async () => {}, writeFile: async (_file, text) => { toUnit = text } } })
   }
-  await writeHyperUnit({ name: WATCHER, root, home, env, PATH, executable: fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url)), instance: 'watcher', fs: files })
+  await writeHostUnit({ name: WATCHER, root, home, env, PATH, executable: fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url)), instance: 'watcher', fs: files })
   await systemctl(callSystem, ['daemon-reload'])
   await systemctl(callSystem, ['enable', WATCHER])
   const tx = { phase: 'prepared', undo, unitFile, stable, fromUnit, toUnit, fromLink, toLink, fromCommit: state.prod, toCommit,
@@ -389,7 +389,7 @@ export async function checkPromotion({ commit, version, executable, previousPid,
 
 // An exclusive file serializes keep and undo across commands as well as within a process.
 export async function withMove(env, files, fn) {
-  const dir = hyperStateDir(env), file = path.join(dir, 'owner-move.lock')
+  const dir = webStateDir(env), file = path.join(dir, 'owner-move.lock')
   await files.mkdir(dir, { recursive: true, mode: 0o700 })
   let handle
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -500,7 +500,7 @@ export async function ownerCLI(_command, args = [], deps = {}) {
     let previousVersion = null
     try { previousVersion = JSON.parse(await files.readFile(previousVersionFile(env), 'utf8')) } catch (error) { if (error.code !== 'ENOENT') throw error }
     let running = false
-    try { running = Boolean(JSON.parse(await files.readFile(path.join(hyperStateDir(env), 'server-dev.json'), 'utf8')).control) } catch { /* No dev instance. */ }
+    try { running = Boolean(JSON.parse(await files.readFile(path.join(webStateDir(env), 'server-dev.json'), 'utf8')).control) } catch { /* No dev instance. */ }
     const candidate = state.commit ?? versionCandidate?.version ?? null
     result = { prod: state.prod, previous: previousVersion?.fromVersion ?? state.previous, candidate, dev: Boolean(candidate && running), address: candidate && running ? devAddress(settings) : null }
     output(rest.includes('--json') ? `${JSON.stringify(result)}\n` : `prod: ${result.prod}\ncandidate: ${result.candidate ?? 'none'}\ndev: ${result.address ?? 'not running'}\nreturn: ${result.previous ?? 'none'}\n`)

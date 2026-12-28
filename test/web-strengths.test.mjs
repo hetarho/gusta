@@ -15,7 +15,7 @@ import { SHIPPED_STRENGTHS as shipped } from '../src/agent-strengths-table.mjs'
 import { readStrengths, strengthsFile } from '../src/agent-strengths.mjs'
 import * as accountsView from '../src/web-accounts-view.mjs'
 import { SERVICES } from '../src/web-contract.mjs'
-import { createHyperServer, serveCLI } from '../src/web-server.mjs'
+import { createWebServer, serveCLI } from '../src/web-server.mjs'
 import { run } from '../src/host-users.mjs'
 import { machineFile, savePrivate } from '../src/project-registry.mjs'
 import { applySettings, GLOBAL_SETTINGS, handOverSettings } from '../src/settings.mjs'
@@ -44,7 +44,7 @@ function warningsOf(t) {
 
 // A server's machine in a temporary folder. `spawned`: the renewals that were started. No process of one runs.
 async function machine(t, { settings = {}, deps = {}, spawner, strengths = {} } = {}) {
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-hyper-strengths-'))), kept = process.env.XDG_CONFIG_HOME
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-web-strengths-'))), kept = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = path.join(root, 'service')
   await mkdir(path.join(root, 'service/gusta'), { recursive: true })
   await writeFile(machineFile('SETTINGS.md'), applySettings(null, settings))
@@ -262,7 +262,7 @@ const serverDeps = (calls, more) => ({ clock: () => DUE, loadModule: async speci
 test('a server starts its part only where its caller asks, does not wait for it and starts with a failure in it', async t => {
   const warnings = warningsOf(t), world = await machine(t), logs = [], calls = []
   const serve = async more => {
-    const server = await createHyperServer({ env: { XDG_STATE_HOME: path.join(world.root, 'state') }, root: world.root,
+    const server = await createWebServer({ env: { XDG_STATE_HOME: path.join(world.root, 'state') }, root: world.root,
       settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
       deps: serverDeps(calls, { clientDist: world.root, log: text => logs.push(text), ...more }) })
     t.after(() => server.close())

@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import { callLocal } from '../src/web-cli.mjs'
 import { CONTRACT, ownerDir, SERVICES } from '../src/web-contract.mjs'
 import * as memoryModule from '../src/web-memory.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 
 const execute = promisify(execFile)
 const AT = Date.parse('2026-01-02T03:04:05.000Z')
@@ -21,7 +21,7 @@ async function start(t) {
   // `turns`: the open turn of each conversation. `turn` is the one of the session that runs the commands.
   const open = { turns: {}, set turn(turn) { this.turns.own = turn } }
   const modules = { [SERVICES.lobby]: { create: () => ({ turn: conversation => open.turns[conversation] ?? null }) }, [SERVICES.memory]: memoryModule }
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env, root,
     settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
     deps: { loadModule: async specifier => modules[specifier] ?? null, clientDist: path.join(root, 'dist'), clock: () => AT, log: text => assert.fail(text) },

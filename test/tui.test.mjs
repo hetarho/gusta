@@ -333,7 +333,7 @@ test('the entry of the always-on server leaves the menu with the selected root, 
     ui.page.filter('/vps')
     assert.deepEqual(ui.page.items.map(item => [item.label, item.command]), [[label, '/vps']])
     await keys(ui, 'return')
-    assert.equal(ui.hyperRoot, root)
+    assert.equal(ui.serverRoot, root)
     assert.equal(ui.done, true)
     assert.equal(ui.launch, undefined)
   }

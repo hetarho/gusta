@@ -4,9 +4,9 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { CONTRACT, hyperStateDir, LOCAL_TOKEN_HEADER, SERVICES, THEMES } from '../src/web-contract.mjs'
+import { CONTRACT, LOCAL_TOKEN_HEADER, SERVICES, THEMES, webStateDir } from '../src/web-contract.mjs'
 import * as externalModule from '../src/publish-external.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 import * as themeModule from '../src/web-theme.mjs'
 
 const HOST = 'remote.example.com'
@@ -20,7 +20,7 @@ function folder(t) {
 
 // prod with the real theme and external services, no project, on real listeners of free ports.
 async function start(t, dir = folder(t)) {
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env: { XDG_STATE_HOME: dir }, root: dir,
     settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601', 'publish-external-hostname': HOST, 'publish-external-port': '0' },
     deps: {
@@ -98,7 +98,7 @@ test('a paired device changes it, every client hears, and an external session on
   assert.equal((await call(choose, { body: { theme: 'ebony' } })).status, 401)
   assert.equal((await call(hello)).json().theme, 'walnut')
 
-  const local = JSON.parse(readFileSync(path.join(hyperStateDir({ XDG_STATE_HOME: first.dir }), 'server.json'), 'utf8')).localToken
+  const local = JSON.parse(readFileSync(path.join(webStateDir({ XDG_STATE_HOME: first.dir }), 'server.json'), 'utf8')).localToken
   const issued = await call({ method: 'POST', path: CONTRACT.localRoutes.pairCode }, { headers: { [LOCAL_TOKEN_HEADER]: local } })
   const paired = await call(pair, { body: { code: issued.json().code } })
   assert.equal(paired.status, 200)

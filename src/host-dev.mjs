@@ -5,10 +5,10 @@ import { isIP } from 'node:net'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CONTRACT, hyperStateDir, notHosting, ownerDir, serverFile } from './web-contract.mjs'
+import { CONTRACT, notHosting, ownerDir, serverFile, webStateDir } from './web-contract.mjs'
 import { networkCommand } from './host-network.mjs'
 import { openOwner } from './web-owner.mjs'
-import { SERVICE, writeHyperUnit } from './host-service.mjs'
+import { SERVICE, writeHostUnit } from './host-service.mjs'
 import { run, servicePath } from './host-users.mjs'
 import { effectiveSettings, readGlobalSettings, SETTINGS } from './settings.mjs'
 
@@ -68,7 +68,7 @@ export const devLiveRoutes = LIVE_ROUTES.map(name => ({ ...CONTRACT.routes[name]
   throw Object.assign(new Error(NOT_HOSTED), { statusCode: 409 })
 } }))
 
-export function validateHyperPorts(settings) {
+export function validateHostPorts(settings) {
   const keys = ['web-port', 'host-dev-port', 'publish-preview-port', 'publish-external-port']
   const seen = new Map()
   for (const key of keys) {
@@ -112,7 +112,7 @@ export async function createDevOwner({ env }) {
   const owner = await openOwner({ env, fs: { ...fs, mkdir: ensureDirectory, chmod: ensureDirectory }, git: readOnlyGit })
   const read = async () => {
     let baseOnly = false
-    try { baseOnly = JSON.parse(await fs.readFile(path.join(hyperStateDir(env), 'upgrade-candidate.json'), 'utf8')).baseOnly === true }
+    try { baseOnly = JSON.parse(await fs.readFile(path.join(webStateDir(env), 'upgrade-candidate.json'), 'utf8')).baseOnly === true }
     catch (error) { if (error.code !== 'ENOENT') throw error }
     return baseOnly ? { theme: {}, screens: [], skipped: [], additions: [] } : owner.read('tree')
   }
@@ -192,11 +192,11 @@ async function waitForDev({ env, port, now = Date.now, sleep = ms => new Promise
 export async function startDev(deps = {}) {
   const env = deps.env ?? process.env, root = deps.root ?? process.cwd(), home = deps.home ?? homedir()
   const settings = await settingsFor(deps)
-  validateHyperPorts(settings)
+  validateHostPorts(settings)
   const call = deps.call ?? ((cmd, args) => run(cmd, args, { env, timeout: 10000 }))
   const PATH = deps.PATH ?? await servicePath({ uid: deps.uid ?? process.getuid?.(), home }, { call })
   const executable = deps.executable ?? fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
-  await writeHyperUnit({ name: unit, root, home, env, PATH, executable, instance: 'dev', fs: deps.fs })
+  await writeHostUnit({ name: unit, root, home, env, PATH, executable, instance: 'dev', fs: deps.fs })
   for (const args of [['--user', 'daemon-reload'], ['--user', 'start', unit]]) {
     const result = await call('systemctl', args)
     if (result.code !== 0) throw new Error(`systemctl ${args.join(' ')} failed: ${result.stderr}`)

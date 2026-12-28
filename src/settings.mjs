@@ -297,7 +297,7 @@ export function globalSettingsFile() {
   return path.join(base && path.isAbsolute(base) ? base : path.join(homedir(), '.config'), 'gusta', 'SETTINGS.md')
 }
 
-// A session of the project user of a hyper server cannot read the server's settings for every project. The server hands
+// A session of the project user of a host cannot read the server's settings for every project. The server hands
 // them over in this variable, as {file, text}: they stand for the user's own `file` there, and for no other place, such as
 // the isolated one of a test.
 export const GLOBAL_SETTINGS = 'GUSTA_GLOBAL_SETTINGS'

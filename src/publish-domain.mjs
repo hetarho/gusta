@@ -210,7 +210,7 @@ export function createRuns({ services, subject, publish }) {
 
 const DEFAULTS = { fs: nodeFs, settings: globalBase, networkInterfaces, networkAddresses, publicAddresses, checkToken, putWildcard, removeWildcard, ensureProxy, configure, refresh, waitCertificate, remove, writtenAddresses, connectedSites }
 
-/** @param {import('./web-contract.mjs').HyperContext} context */
+/** @param {import('./web-contract.mjs').WebContext} context */
 export function create({ env, settings: started, journal, services, deps: injected }) {
   // Other services share `deps`, so the overrides of this one sit under its own name.
   const deps = { ...DEFAULTS, ...injected?.domain }
@@ -431,7 +431,7 @@ export function create({ env, settings: started, journal, services, deps: inject
   return service
 }
 
-/** @returns {import('./web-contract.mjs').HyperRoute[]} */
+/** @returns {import('./web-contract.mjs').WebRoute[]} */
 export function routes(_context, service) {
   const { domain, connectDomain, disconnectDomain } = CONTRACT.routes
   const local = { path: CONTRACT.localRoutes.domain, local: true }

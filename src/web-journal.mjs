@@ -1,4 +1,4 @@
-// The hyper orchestrator's event log: one id sequence over append-only JSONL files.
+// The server's event log: one id sequence over append-only JSONL files.
 import nodeFs from 'node:fs'
 import path from 'node:path'
 

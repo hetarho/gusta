@@ -138,7 +138,7 @@ async function yammyProject(t) {
   await git(root, 'commit', '-qm', 'settings')
   return { root, temporary }
 }
-// A process no command prepared, as the hyper server's: its environment names no author, and Git has none in `root`.
+// A process no command prepared, as the always-on server's: its environment names no author, and Git has none in `root`.
 async function unprepared(t, root, temporary) {
   const before = { ...process.env }
   const replace = env => { for (const name of Object.keys(process.env)) delete process.env[name]; Object.assign(process.env, env) }

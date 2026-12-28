@@ -38,7 +38,7 @@ const shown = ({ tool, installed, newest, behind, behindSince, last, ...state })
 const ended = results => results.filter(({ result }) => result && result !== 'current')
   .map(({ tool, result, reason, notWorking }) => ({ tool, result, ...(reason ? { reason } : {}), ...(notWorking ? { notWorking } : {}) }))
 
-/** @param {import('./web-contract.mjs').HyperContext} context */
+/** @param {import('./web-contract.mjs').WebContext} context */
 export async function create(context) {
   const { env, journal, services, clock = Date.now } = context
   const own = context.deps?.tools ?? {}
@@ -205,7 +205,7 @@ function statusText({ setting, running, waiting, tools }, t) {
   return [...lines, `${SETTING}: ${setting}`, ...(now ? [now] : [])].join('\n')
 }
 
-// `gusta hyper tools status | update [--after-turn]`: asks the running server. hyperCLI has handed it to the service user.
+// `gusta vps tools status | update [--after-turn]`: asks the running server. webCLI has handed it to the service user.
 export async function toolsCLI(_command, args = [], deps = {}) {
   const [action, ...rest] = args
   let afterTurn = false

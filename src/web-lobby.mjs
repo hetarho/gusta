@@ -3,7 +3,7 @@ import { accountSignIn, agentCatalog, chatAccountCache } from './agent-catalog.m
 import { routeAgent } from './agent-route.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { readStrengths } from './agent-strengths.mjs'
-// The lobby: the owner's conversations with the hyper orchestrator (HYPER-2, HYPER-3), each with an engine of its own
+// The lobby: the owner's conversations with the administrator (HYPER-2, HYPER-3), each with an engine of its own
 // (HYPER-39).
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
@@ -13,7 +13,7 @@ import { readSetup } from './chat-setup.mjs'
 import { ownSetting } from './own-model.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { ENV, envNames, underBothNames } from './env-names.mjs'
-import { CONTRACT, hyperStateDir } from './web-contract.mjs'
+import { CONTRACT, webStateDir } from './web-contract.mjs'
 import { waitsForTools } from './web-owner-view.mjs'
 import { routes as handoverRoutes } from './web-handover.mjs'
 import { chosenRefusal, modelChoices, toolCatalog } from './web-models.mjs'
@@ -44,7 +44,7 @@ export function lobbyProvider(configured, { policy, tools }) {
   return ready.find(tool => policy.switchAt === null || !(known.get(tool).usage?.percent >= policy.switchAt)) ?? ready[0] ?? order[0]
 }
 
-export const lobbyDirectory = env => path.join(hyperStateDir(env), 'lobby')
+export const lobbyDirectory = env => path.join(webStateDir(env), 'lobby')
 
 export async function accountUsage({ env = process.env, services, deps = {} }) {
   const { limitsRuntime: runtime = limitsRuntime, readLimits: read = readLimits } = deps

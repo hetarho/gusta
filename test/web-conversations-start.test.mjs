@@ -10,8 +10,8 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { editorChat } from '../src/editor-chat.mjs'
 import { callLocal } from '../src/web-cli.mjs'
-import { hyperStateDir, projectId } from '../src/web-contract.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { projectId, webStateDir } from '../src/web-contract.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 import { registerProject } from '../src/project-registry.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { modelState } from './helpers/model-state.mjs'
@@ -38,7 +38,7 @@ async function machine(t) {
   })
   for (const key of Object.keys(process.env)) if (key.startsWith('GUSTA_')) delete process.env[key]
   for (const key of ['HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME']) process.env[key] = path.join(base, key)
-  // On a hyper server the accounts would otherwise be the machine's own.
+  // On a host the accounts would otherwise be the machine's own.
   process.env.GUSTA_SHARED_SIGN_INS = path.join(base, 'shared')
   const root = path.join(base, 'projects'), folders = {}
   for (const name of ['app', 'web']) {
@@ -91,7 +91,7 @@ function earlierState({ root, folders }) {
   const runs = conversationFile(folders.web, '.runs.json')
   privateFile(runs, json({ version: 1, runs: [{ chat: places.web.current.id, tag: 'run01', works: [] }] }))
 
-  const app = projectId(folders.app), web = projectId(folders.web), state = hyperStateDir(process.env)
+  const app = projectId(folders.app), web = projectId(folders.web), state = webStateDir(process.env)
   const file = (name, value) => {
     privateFile(path.join(state, name), json(value))
     return path.join(state, name)
@@ -135,7 +135,7 @@ const read = files => new Map(files.map(file => [file, readFileSync(file, 'utf8'
 // report about themselves are replaced.
 async function serve(t, { root, env }, cookie) {
   const opened = []
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env, root, settings: SETTINGS,
     deps: {
       log: text => assert.fail(text), sweep: NO_SWEEP, accountIdentity: async () => null, accountUsageReport: async () => null,

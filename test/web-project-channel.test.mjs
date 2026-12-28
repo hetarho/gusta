@@ -18,7 +18,7 @@ import * as projectsModule from '../src/web-projects.mjs'
 import * as rightsModule from '../src/host-rights.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
 import * as roomsModule from '../src/web-rooms.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 import { announceAccountSwitch } from '../src/loop-control.mjs'
 import { lockKit } from './helpers/kit.mjs'
 
@@ -53,7 +53,7 @@ async function serve(t) {
   }
   const sessions = []
   const env = { XDG_STATE_HOME: path.join(base, 'state') }
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env, root: base,
     settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '0', 'publish-preview-base': '-' },
     deps: {

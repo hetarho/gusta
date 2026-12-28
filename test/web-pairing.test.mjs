@@ -6,7 +6,7 @@ import test from 'node:test'
 import { callLocal } from '../src/web-cli.mjs'
 import { CONTRACT } from '../src/web-contract.mjs'
 import { create, PAIRING, pairingCLI } from '../src/web-pairing.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 
 const PHONE = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36'
 // The device cookie's name, and its former one, which an older version alone sets and reads (HYPER-59).
@@ -164,7 +164,7 @@ test('a paired device gets a code for one more device, and no code is written do
   const env = { XDG_STATE_HOME: dir }
   const time = { now: 1_000_000 }
   const logs = []
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env, root: dir,
     settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
     deps: { loadModule: async () => null, clientDist: path.join(dir, 'dist'), clock: () => time.now, log: text => logs.push(text) },

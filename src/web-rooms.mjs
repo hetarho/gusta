@@ -11,7 +11,7 @@ import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
-import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './web-contract.mjs'
+import { CONTRACT, PROJECT_ENV, projectId, webStateDir } from './web-contract.mjs'
 import { askedCard } from './web-defaults.mjs'
 import { waitsForTools } from './web-owner-view.mjs'
 import { heldReason, isHeld, lacksTool, oneLine, readKit, toolKits, unfitOutside, unfitReason } from './web-kit.mjs'
@@ -157,10 +157,10 @@ export function create(context) {
   // Project id → digests of its tokens. Only the session holds a token, so a restarted server mints another,
   // and a run that outlived an earlier one keeps its own (HYPER-9). All stay until the project is removed:
   // the server cannot tell which session still holds one.
-  const tokenFile = path.join(hyperStateDir(env), 'project-tokens.json')
+  const tokenFile = path.join(webStateDir(env), 'project-tokens.json')
   let digests = new Map(Object.entries(loadTokens()))
   // Outside every project, as the launcher's `outside`: a tool that ran in one would read the project's settings.
-  const outside = hyperStateDir(env)
+  const outside = webStateDir(env)
   // Where the limits of project sessions are kept on a server with the two users: it cannot write in a project.
   const limitsDirectory = path.join(outside, 'lobby')
   const signIn = (tool, label) => (deps.accountSignIn ?? accountSignIn)(tool, label, { env, cwd: outside })
@@ -185,7 +185,7 @@ export function create(context) {
     return (deps.ownModel ?? ownSetting)({ tool, cwd: root, env, launcher })
   }
   const ownerModels = modelChoices({
-    file: path.join(hyperStateDir(env), 'models.json'), clock, fs, own: ownOf,
+    file: path.join(webStateDir(env), 'models.json'), clock, fs, own: ownOf,
     catalog: toolbox.list, tools: async key => toolStates(await projectOf(key.split('/')[0])),
     announce: (key, now) => {
       const [id, conversation] = key.split('/')

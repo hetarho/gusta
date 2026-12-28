@@ -1313,7 +1313,7 @@ test('a conversation with the owner learns how to record a standing instruction,
   assert.doesNotMatch(lobby.prompt, /GUSTA context/)
 })
 
-test('a conversation outside hyper gets one conversation id for all its turns, a hyper one keeps its own', async t => {
+test('a conversation outside the server gets one conversation id for all its turns, one under the server keeps its own', async t => {
   const environments = []
   const launch = (command, args, options) => { environments.push(options.env); return spawn(command, args, options) }
   const turns = async (extra = {}) => {

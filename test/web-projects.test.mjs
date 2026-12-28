@@ -30,7 +30,7 @@ function installCommit(root) {
 
 // Isolated filesystem and local Git processes; no network or external services.
 test('projects clone, reject failures, add existing repositories and preserve data on removal', async t => {
-  const temp = await mkdtemp(path.join(os.tmpdir(), 'hyper-projects-'))
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'web-projects-'))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = path.join(temp, 'config')
   t.after(async () => { if (previous === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = previous; await rm(temp, { recursive: true, force: true }) })
@@ -101,7 +101,7 @@ test('projects clone, reject failures, add existing repositories and preserve da
 })
 
 test('an added project receives the figures the server holds, and a failed write leaves it added', async t => {
-  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'hyper-projects-usage-')))
+  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'web-projects-usage-')))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = path.join(temp, 'config')
   t.after(async () => { if (previous === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = previous; await rm(temp, { recursive: true, force: true }) })
@@ -127,7 +127,7 @@ test('an added project receives the figures the server holds, and a failed write
 })
 
 test('a removal calls the cleanup of the hosted product while the project is listed, and tells what it left', async t => {
-  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'hyper-live-remove-')))
+  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'web-live-remove-')))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = path.join(temp, 'config')
   t.after(async () => { if (previous === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = previous; await rm(temp, { recursive: true, force: true }) })
@@ -158,7 +158,7 @@ test('a removal calls the cleanup of the hosted product while the project is lis
 
 // Local repositories exercise installation conflicts and noninteractive Git options.
 test('a clone whose install is refused is added as it was cloned, and the Git environment is preserved', async t => {
-  const temp = await mkdtemp(path.join(os.tmpdir(), 'hyper-setup-'))
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'web-setup-'))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = path.join(temp, 'config')
   t.after(async () => { if (previous === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = previous; await rm(temp, { recursive: true, force: true }) })
@@ -192,7 +192,7 @@ test('a clone whose install is refused is added as it was cloned, and the Git en
 })
 
 test('adding commits the files of the installer alone, and a refused commit leaves the folder as it was', async t => {
-  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'hyper-install-')))
+  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'web-install-')))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = path.join(temp, 'config')
   t.after(async () => { if (previous === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = previous; await rm(temp, { recursive: true, force: true }) })
@@ -275,7 +275,7 @@ function twoUsers() {
 }
 
 test('with the two users a project is made for the project user, who runs all Git in it without a setting of the server', { skip: process.platform === 'win32' }, async t => {
-  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'hyper-users-')))
+  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'web-users-')))
   const previous = ['XDG_CONFIG_HOME', 'SSH_AUTH_SOCK', 'GIT_SSH_COMMAND'].map(key => [key, process.env[key]])
   Object.assign(process.env, { XDG_CONFIG_HOME: path.join(temp, 'config'), SSH_AUTH_SOCK: '/run/service-agent', GIT_SSH_COMMAND: 'service-ssh' })
   t.after(async () => { for (const [key, value] of previous) value === undefined ? delete process.env[key] : process.env[key] = value; await rm(temp, { recursive: true, force: true }) })
@@ -320,7 +320,7 @@ test('with the two users a project is made for the project user, who runs all Gi
 })
 
 test('a clone that needs a sign-in names the check that settles it', async t => {
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'hyper-sign-in-')))
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'web-sign-in-')))
   t.after(() => rm(root, { recursive: true, force: true }))
   const users = { admin: async argv => { await mkdir(argv.at(-1), { recursive: true }); return { code: 0 } },
     as: async argv => argv[0] === 'env' ? { code: 128, stderr: "fatal: could not read Username for 'https://example.invalid': terminal prompts disabled\n" } : { code: 0 } }
@@ -330,7 +330,7 @@ test('a clone that needs a sign-in names the check that settles it', async t => 
 })
 
 test('a project is registered although Git refuses its folder to the server', { skip: process.platform !== 'linux' }, async t => {
-  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'hyper-refused-')))
+  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'web-refused-')))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = path.join(temp, 'config')
   t.after(async () => { if (previous === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = previous; await rm(temp, { recursive: true, force: true }) })

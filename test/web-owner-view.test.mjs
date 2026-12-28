@@ -5,12 +5,12 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { callLocal } from '../src/web-cli.mjs'
-import { CONTRACT, hyperStateDir, SERVICES } from '../src/web-contract.mjs'
+import { CONTRACT, SERVICES, webStateDir } from '../src/web-contract.mjs'
 import { createJournal } from '../src/web-journal.mjs'
 import { openOwner } from '../src/web-owner.mjs'
 import * as view from '../src/web-owner-view.mjs'
 import { CATALOG } from '../src/web-screens.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 import { create as createTools } from '../src/host-tools-service.mjs'
 
 const screen = (id, part = 'text') => ({
@@ -30,7 +30,7 @@ async function folder(t) {
 
 // A fresh service on the same folders, as after a restart.
 async function serviceOf({ env }, instance = 'prod') {
-  const journal = createJournal({ dir: path.join(hyperStateDir(env), `events-${instance}`) })
+  const journal = createJournal({ dir: path.join(webStateDir(env), `events-${instance}`) })
   const service = await view.create({ env, instance, journal })
   return { service, journal, notices: () => journal.since(0, ['lobby']).map(event => event.data) }
 }
@@ -94,16 +94,16 @@ test('a definition that cannot be drawn is left out and reported once while it s
   assert.equal(again.notices().length, 2)
 
   // A torn record does not keep the service from starting.
-  await mkdir(hyperStateDir(made.env), { recursive: true })
-  await writeFile(path.join(hyperStateDir(made.env), 'owner-skipped.json'), '{"bro')
+  await mkdir(webStateDir(made.env), { recursive: true })
+  await writeFile(path.join(webStateDir(made.env), 'owner-skipped.json'), '{"bro')
   const torn = await serviceOf(made)
   await torn.service.screens()
-  assert.ok(JSON.parse(await readFile(path.join(hyperStateDir(made.env), 'owner-skipped.json'), 'utf8')).broken)
+  assert.ok(JSON.parse(await readFile(path.join(webStateDir(made.env), 'owner-skipped.json'), 'utf8')).broken)
 })
 
 test('a running server serves a changed reference after the local route says so', async t => {
   const made = await folder(t)
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env: made.env, root: made.root,
     settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
     deps: { loadModule: async specifier => specifier === SERVICES.owner ? view : null, clientDist: path.join(made.root, 'dist'), log: text => assert.fail(text) },
@@ -136,7 +136,7 @@ test('the hold of the agent tools and the hold of a move are released apart, and
   await mkdir(path.dirname(transactionFile(made.env)), { recursive: true })
   await writeFile(transactionFile(made.env), '{}')
   const services = { lobby: { answering: () => [], deliverKept: async () => delivered.push('lobby') }, rooms: { answering: () => [], deliverKept: async () => delivered.push('rooms') } }
-  const journal = createJournal({ dir: path.join(hyperStateDir(made.env), 'events-prod') })
+  const journal = createJournal({ dir: path.join(webStateDir(made.env), 'events-prod') })
   const service = await view.create({ env: made.env, instance: 'prod', journal, services, deps: { sleep: async () => {} } })
   const tick = () => new Promise(resolve => setImmediate(resolve))
   // The start check of a move still runs.
@@ -183,7 +183,7 @@ test('one question names every turn, stored run and sign-in that works on the se
     lobby: { answering: () => work.lobby }, rooms: { answering: () => [], working: async () => work.rooms }, accounts: { working: () => work.accounts },
     conversations: { list: async place => ({ conversations: place === 'lobby' ? [{ id: 'l1', title: 'Server' }] : [{ id: 'r1', title: 'Plan' }, { id: 'r2', title: '' }] }) },
   }
-  const journal = createJournal({ dir: path.join(hyperStateDir(made.env), 'events-prod') })
+  const journal = createJournal({ dir: path.join(webStateDir(made.env), 'events-prod') })
   const service = await view.create({ env: made.env, instance: 'prod', journal, services })
   assert.deepEqual(await service.working(), [])
   const project = { id: 'p1', name: 'Shop' }

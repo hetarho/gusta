@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import * as fs from 'node:fs/promises'
 import path from 'node:path'
 import { isDeepStrictEqual, promisify } from 'node:util'
-import { CONTRACT, hyperStateDir } from './web-contract.mjs'
+import { CONTRACT, webStateDir } from './web-contract.mjs'
 import { openOwner } from './web-owner.mjs'
 import { PROMOTE, transactionFile } from './host-promote.mjs'
 import { printable } from './web-screens.mjs'
@@ -32,7 +32,7 @@ export async function create(context) {
   const owner = await (context.deps?.openOwner ?? openOwner)({ env: context.env })
   const git = context.deps?.executeOwnerGit ?? execute
   const reference = context.instance === 'dev' ? 'tree' : 'prod'
-  const stateDir = hyperStateDir(context.env)
+  const stateDir = webStateDir(context.env)
   // The content hash of each definition already reported, so a restart does not repeat the notice.
   const stateFile = path.join(stateDir, 'owner-skipped.json')
   let reported = {}

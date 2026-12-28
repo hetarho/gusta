@@ -3,7 +3,7 @@ import { access, mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:f
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { CONTRACT, hyperStateDir, serverFile } from '../src/web-contract.mjs'
+import { CONTRACT, serverFile, webStateDir } from '../src/web-contract.mjs'
 import { createJournal } from '../src/web-journal.mjs'
 import { create as createOwnerView, routes as ownerRoutes } from '../src/web-owner-view.mjs'
 import { checkPromotion, deliversWaiting, keepVersion, ownerCLI, PROMOTE, runVersionWatcher, transactionFile } from '../src/host-promote.mjs'
@@ -26,7 +26,7 @@ async function fixture(t) {
   }
   const settings = { 'web-bind': '127.0.0.1', 'web-hostnames': 'phone.example', 'host-dev-port': '4602' }
   const deps = { env, owner, settings, alive: () => true, deliversWaiting: async () => true, now: () => clock, sleep: async ms => { clock += ms }, output: text => { output += text },
-    startDev: async () => { operations.push('startDev'); await mkdir(hyperStateDir(env), { recursive: true }); await writeFile(path.join(hyperStateDir(env), 'server-dev.json'), JSON.stringify({ control: {} })); return { address: 'https://phone.example:4602' } },
+    startDev: async () => { operations.push('startDev'); await mkdir(webStateDir(env), { recursive: true }); await writeFile(path.join(webStateDir(env), 'server-dev.json'), JSON.stringify({ control: {} })); return { address: 'https://phone.example:4602' } },
     stopDev: async () => { operations.push('stopDev') },
     callLocal: async (route, body) => {
       operations.push(`${route}:${Object.keys(body ?? {}).join(',')}`)
@@ -135,7 +135,7 @@ async function versionFixture(t) {
   const env = { XDG_STATE_HOME: base, XDG_DATA_HOME: path.join(base, 'data') }, home = path.join(base, 'home')
   const unitFile = path.join(home, '.config/systemd/user/gusta-hyper.service'), restarts = []
   await mkdir(path.dirname(unitFile), { recursive: true })
-  await mkdir(hyperStateDir(env), { recursive: true })
+  await mkdir(webStateDir(env), { recursive: true })
   await writeFile(unitFile, 'old unit\n')
   await writeFile(serverFile(env), JSON.stringify({ pid: 123, root: '/srv/gusta' }))
   const directory = path.join(versionRoot(env), '2.0.0')
@@ -458,7 +458,7 @@ test('the next server starts no turn before the move is over', async t => {
 })
 
 test('a version that knows no waiting messages shows them as cut by the stop, in a turn that was cut or in one of their own', async t => {
-  const f = await versionFixture(t), dir = path.join(hyperStateDir(f.env), 'events')
+  const f = await versionFixture(t), dir = path.join(webStateDir(f.env), 'events')
   await ownerCLI('owner', ['keep'], f.deps)
   const journal = createJournal({ dir }), entry = (id, text, photo) => ({ id, text, images: photo ? [{ mediaType: 'image/png', bytes: Buffer.from('photo') }] : [] })
   journal.append('room:p1', 'frame', { type: 'start', text: 'one', speaker: 'claude' }, 'r1')
@@ -532,7 +532,7 @@ test('what waited over the restart is held until the move is over, and not for g
 // the signal that a stop sends by the unit loaded then. `on(call)` runs before a call of the watcher takes hold, and true
 // makes that call fail.
 async function earlierProd(f, said = { ok: true }) {
-  const dir = path.join(hyperStateDir(f.env), 'events'), journal = createJournal({ dir, clock: f.now }), call = f.deps.callLocal
+  const dir = path.join(webStateDir(f.env), 'events'), journal = createJournal({ dir, clock: f.now }), call = f.deps.callLocal
   const server = { state: 'S', log: [], units: [], on: () => {}, dir,
     tell: frame => journal.append('room:p1', 'frame', frame, 'r1'),
     kit: (state, id = 'p1') => journal.append('system', 'kit', { id, state, action: 'update' }),
@@ -840,7 +840,7 @@ test('a command whose watcher began to wait after it was started leaves the move
 })
 
 test('a version that delivers waiting messages and knows no held commands gets the messages, and each held command or approval says that it did not run', async t => {
-  const f = await versionFixture(t), dir = path.join(hyperStateDir(f.env), 'events'), steps = [], call = f.deps.callLocal
+  const f = await versionFixture(t), dir = path.join(webStateDir(f.env), 'events'), steps = [], call = f.deps.callLocal
   await ownerCLI('owner', ['keep'], f.deps)
   // The version the watcher goes back to, read from its own files.
   const root = path.join(f.env.XDG_STATE_HOME, 'earlier')

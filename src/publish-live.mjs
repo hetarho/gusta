@@ -16,7 +16,7 @@ import { freePort } from './publish-preview-cli.mjs'
 import { PRODUCT_LABEL } from './publish-preview-server.mjs'
 import { labelFor, slug } from './publish-previews.mjs'
 import { openHosts } from './publish-sites.mjs'
-import { HYPER_USERS, projectAccess } from './host-users.mjs'
+import { HOST_USERS, projectAccess } from './host-users.mjs'
 import { atomicJSON, readJSON } from './loop-control.mjs'
 import { branchPlan, readSettings } from './settings.mjs'
 import { probeView } from './vibe-ab.mjs'
@@ -43,7 +43,7 @@ const ENDS = { [PUBLISHING]: ['published', 'failed'], [STOPPING]: ['stopped', 's
 const HASH = /^[0-9a-f]{7,64}$/
 // The build record of a publishing that failed. Version ids never have a dot.
 const FAILED = 'failed.attempt'
-const NO_USERS = `This server has no ${HYPER_USERS.project} user, so it hosts nothing. Run gusta vps.`
+const NO_USERS = `This server has no ${HOST_USERS.project} user, so it hosts nothing. Run gusta vps.`
 const NOTHING = 'Nothing is published yet.'
 
 // Git as the project user from its first call (ARCH-18). `git` of src/workspace.mjs is not used here: it asks as the
@@ -89,7 +89,7 @@ function capped(text) {
   return tail.subarray(tail.indexOf(10) + 1 || tail.length).toString('utf8')
 }
 
-/** @param {import('./web-contract.mjs').HyperContext} context */
+/** @param {import('./web-contract.mjs').WebContext} context */
 export async function create({ env, settings, services, clock, journal, deps: injected }) {
   // Other services share `deps`, so the overrides of this one sit under its own name.
   const deps = { ...DEFAULTS, ...injected?.live }
@@ -633,7 +633,7 @@ export async function create({ env, settings, services, clock, journal, deps: in
     dispose: () => { requests.dispose(); unwatch?.(); return hosts.dispose() } }
 }
 
-/** @returns {import('./web-contract.mjs').HyperRoute[]} */
+/** @returns {import('./web-contract.mjs').WebRoute[]} */
 export function routes({ services }, service) {
   const route = (name, answer) => ({ ...CONTRACT.routes[name], handler: async ({ params, body }) => {
     if ((await services.projects?.find(params.id))?.id !== params.id) throw answerWith(404, 'The server has no project of that id.')

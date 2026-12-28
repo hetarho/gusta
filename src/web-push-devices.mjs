@@ -3,7 +3,7 @@
 import { createECDH } from 'node:crypto'
 import nodeFs from 'node:fs'
 import path from 'node:path'
-import { CONTRACT, hyperStateDir } from './web-contract.mjs'
+import { CONTRACT, webStateDir } from './web-contract.mjs'
 import { createVapidKeys, readSubscription, sendPush } from './web-push.mjs'
 
 // What the notice service marks a notice with → what a locked screen may show of it, per language of a device.
@@ -29,7 +29,7 @@ function isKeyPair(keys) {
 export function create({ env, journal, pairedDevices, deps = {} }) {
   const fs = deps.fs ?? nodeFs
   const request = deps.pushRequest ?? globalThis.fetch
-  const file = path.join(hyperStateDir(env), 'push.json')
+  const file = path.join(webStateDir(env), 'push.json')
   const closing = new AbortController()
   const open = new Set()
   let state = load()

@@ -157,7 +157,7 @@ test('a variant the owner did not choose goes with its branch, also when only th
 
 test('--comparisons changes nothing of another kind, and fetches no land branch', async (t) => {
   const setup = await project(t), { root, other, remote, runtime, home } = setup
-  // Everything here has landed or ended: the whole removal takes all of it, but for what is the hyper server's.
+  // Everything here has landed or ended: the whole removal takes all of it, but for what is the always-on server's.
   await git(root, 'branch', 'sketch/old')
   for (const id of ['T001', 'T002']) await archiveTask(root, id)
   const done = path.join(root, 'spec/tasks/done/T001.first.md')

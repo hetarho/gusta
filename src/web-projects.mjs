@@ -8,7 +8,7 @@ import { coordinatorSkill } from './orchestrator.mjs'
 import { SHARED_CLIENTS, PROVIDERS } from './providers.mjs'
 import { callLocal } from './web-cli.mjs'
 import { projectId } from './web-contract.mjs'
-import { HYPER_USERS, projectAccess } from './host-users.mjs'
+import { HOST_USERS, projectAccess } from './host-users.mjs'
 import { changeKit, installRefusal, oneLine } from './web-kit.mjs'
 import { shareAccountUsage } from './web-lobby.mjs'
 import { getPackageInfo } from './package-info.mjs'
@@ -37,7 +37,7 @@ export function create(context) {
   const runGit = (users, args, cwd) => users ? asProject(users, ['git', '-C', cwd, ...args]) : run(args, { cwd, env: baseEnv, windowsHide: true })
   // The root folder is the server's, so the project user cannot make a folder there.
   async function make(users, folder) {
-    const made = await users.admin(['install', '-d', '-m', '2750', '-o', HYPER_USERS.project, '-g', HYPER_USERS.service, folder])
+    const made = await users.admin(['install', '-d', '-m', '2750', '-o', HOST_USERS.project, '-g', HOST_USERS.service, folder])
     if (made.code !== 0) throw refuse(made.stderr?.trim() || `The folder ${folder} was not made`)
   }
   // GUSTA puts the worktrees of a project beside it (worktreeHome in src/work-runtime.mjs).
@@ -129,7 +129,7 @@ export function create(context) {
       if (!nameOK(name)) throw refuse('Invalid project folder name')
       target = await io.realpath(path.join(root, name)).catch(() => { throw refuse('Project folder not found', 404) })
       if (!inside(root, target) || path.dirname(target) !== root) throw refuse('Project folder is outside the root')
-      if (users && (await io.lstat(target)).uid !== users.project.uid) throw refuse(`The folder does not belong to ${HYPER_USERS.project}. Add the project by its Git URL.`)
+      if (users && (await io.lstat(target)).uid !== users.project.uid) throw refuse(`The folder does not belong to ${HOST_USERS.project}. Add the project by its Git URL.`)
       const result = await runGit(users, ['rev-parse', '--show-toplevel'], target).catch(() => { throw refuse('Project folder is not a Git repository') })
       if (await io.realpath(result.stdout.trim()) !== target) throw refuse('Project folder is not a Git repository root')
       const gitDir = await runGit(users, ['rev-parse', '--absolute-git-dir'], target)

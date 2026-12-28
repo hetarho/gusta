@@ -8,18 +8,18 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import test, { after } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { callLocal, hyperCLI } from '../src/web-cli.mjs'
-import { CONTRACT, HYPER_COMMANDS, hyperStateDir, loadModule, ownerDir, projectId, SERVICES, serverFile } from '../src/web-contract.mjs'
+import { callLocal, webCLI } from '../src/web-cli.mjs'
+import { CONTRACT, loadModule, ownerDir, projectId, SERVICES, serverFile, WEB_COMMANDS, webStateDir } from '../src/web-contract.mjs'
 import { developmentRun, inspectUsers } from '../src/host-users.mjs'
 import { execute } from './helpers/vibe-fixture.mjs'
 
 const pkg = fileURLToPath(new URL('../', import.meta.url))
 // The messages are compared in English, whatever language this machine's owner chose.
-const settings = process.env.XDG_CONFIG_HOME = await mkdtemp(path.join(os.tmpdir(), 'gusta-hyper-'))
+const settings = process.env.XDG_CONFIG_HOME = await mkdtemp(path.join(os.tmpdir(), 'gusta-web-'))
 after(() => rm(settings, { recursive: true, force: true }))
 
 async function folder(t) {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-hyper-'))
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-web-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   return dir
 }
@@ -37,7 +37,7 @@ const WORDS = ['web', 'vps', 'hyper']
 const RUNNING = { pid: process.pid, startedAt: new Date().toISOString() }
 // Stands in for the build: every export answers with its module, its command and its arguments.
 const build = async file => new Proxy({}, { get: (_, run) => run === 'then' ? undefined : (command, args) => [file, run, command, args] })
-const reached = (command, ...args) => [HYPER_COMMANDS[command].module, HYPER_COMMANDS[command].run, command, args]
+const reached = (command, ...args) => [WEB_COMMANDS[command].module, WEB_COMMANDS[command].run, command, args]
 // A machine on which GUSTA created the accounts `names`. Whatever asks systemd fails the test.
 const accounts = (...names) => async (command, args) => {
   assert.ok(![command, ...args].includes('systemctl'), 'systemd was asked')
@@ -50,15 +50,15 @@ const accounts = (...names) => async (command, args) => {
 
 test('a command whose module is not in the build says so and exits 1', async t => {
   const copy = await folder(t)
-  // The other hyper modules arrive one by one. This copy never has them.
-  const absent = new Set([...Object.values(HYPER_COMMANDS).map(entry => entry.module), './accounts-cli.mjs'].map(file => path.basename(file)))
+  // The server's other modules arrive one by one. This copy never has them.
+  const absent = new Set([...Object.values(WEB_COMMANDS).map(entry => entry.module), './accounts-cli.mjs'].map(file => path.basename(file)))
   await cp(path.join(pkg, 'src'), path.join(copy, 'src'), { recursive: true, filter: file => !absent.has(path.basename(file)) })
   await cp(path.join(pkg, 'bin'), path.join(copy, 'bin'), { recursive: true })
   await cp(path.join(pkg, 'package.json'), path.join(copy, 'package.json'))
   const env = { ...process.env, GUSTA_NATIVE: '0', XDG_CONFIG_HOME: copy, XDG_STATE_HOME: copy }
   const run = (...args) => execute(process.execPath, [path.join(copy, 'bin/gusta.mjs'), ...args], { cwd: copy, env })
   // This process stands in for a server of the caller's own, so the answer is the same on a machine with a host and without.
-  await mkdir(hyperStateDir(env), { recursive: true })
+  await mkdir(webStateDir(env), { recursive: true })
   await writeFile(serverFile(env), JSON.stringify(RUNNING))
   // One command that shipped and one that a later module brings.
   for (const command of ['status', 'memory']) for (const word of WORDS) {
@@ -94,19 +94,19 @@ test('gusta --help names the two words, and both print one help in the four grou
 test("under each word a command reaches the export the table names, where a server of the caller's own runs", async t => {
   const { env, save } = await serverState(t)
   await save(RUNNING)
-  assert.deepEqual(Object.keys(HYPER_COMMANDS), COMMANDS)
+  assert.deepEqual(Object.keys(WEB_COMMANDS), COMMANDS)
   for (const platform of ['darwin', 'win32', 'linux']) for (const word of WORDS) for (const command of COMMANDS) {
     // On Linux `serve` keeps its own refusal.
     if (platform === 'linux' && command === 'serve') continue
-    assert.deepEqual(await hyperCLI([command, 'x', '--json'], { word, env, load: build, serviceUser: { platform, uid: 1000, call: accounts() } }), reached(command, 'x', '--json'))
+    assert.deepEqual(await webCLI([command, 'x', '--json'], { word, env, load: build, serviceUser: { platform, uid: 1000, call: accounts() } }), reached(command, 'x', '--json'))
   }
 })
 
 test('gusta vps and the alias alone lead the first run, and help stays help', async t => {
-  for (const word of ['vps', 'hyper', undefined]) assert.deepEqual(await hyperCLI([], { word, load: build, serviceUser: { call: () => assert.fail('nothing is asked') } }), reached('setup'))
+  for (const word of ['vps', 'hyper', undefined]) assert.deepEqual(await webCLI([], { word, load: build, serviceUser: { call: () => assert.fail('nothing is asked') } }), reached('setup'))
   const printed = []
   t.mock.method(process.stdout, 'write', text => { printed.push(text); return true })
-  try { for (const help of ['help', '-h', '--help']) for (const word of WORDS) assert.equal(await hyperCLI([help], { word, load: build }), undefined) }
+  try { for (const help of ['help', '-h', '--help']) for (const word of WORDS) assert.equal(await webCLI([help], { word, load: build }), undefined) }
   finally { process.stdout.write.mock.restore() }
   assert.equal(printed.filter(text => /^ {2}doctor /m.test(text)).length, 9)
 })
@@ -117,7 +117,7 @@ test('without systemd the first run refuses under every spelling', async t => {
   for (const platform of ['darwin', 'win32']) for (const [word, ...args] of [['vps'], ['vps', 'setup'], ['web', 'setup'], ['hyper'], ['hyper', 'setup']]) {
     let text = ''
     process.exitCode = 0
-    await hyperCLI(args, { word, platform, language: 'en', output: { write: chunk => { text += chunk } }, serviceUser: { platform } })
+    await webCLI(args, { word, platform, language: 'en', output: { write: chunk => { text += chunk } }, serviceUser: { platform } })
     assert.deepEqual([text, process.exitCode], ['gusta vps runs on a Linux machine with systemd. To try the server here, run gusta web serve.\n', 1])
   }
 })
@@ -131,7 +131,7 @@ test('gusta web alone shows the server there is and starts none', async t => {
   const web = async (serviceUser, more = {}) => {
     text = ''
     process.exitCode = 0
-    return hyperCLI([], { word: 'web', env: { ...env, ...more }, load: async file => { assert.equal(file, './host-first-run.mjs'); return build(file) }, stdout: { write: chunk => { text += chunk } }, serviceUser: { uid: 1000, call: accounts(), ...serviceUser } })
+    return webCLI([], { word: 'web', env: { ...env, ...more }, load: async file => { assert.equal(file, './host-first-run.mjs'); return build(file) }, stdout: { write: chunk => { text += chunk } }, serviceUser: { uid: 1000, call: accounts(), ...serviceUser } })
   }
   // On a host the module of the first run shows the status, whatever this account's own folder holds.
   const status = ['./host-first-run.mjs', 'firstRunCLI', 'web', []]
@@ -156,7 +156,7 @@ test('gusta web alone shows the server there is and starts none', async t => {
 test("a machine with neither a host nor a server of the caller's own refuses every command that needs one", async t => {
   const { env, save } = await serverState(t)
   const typed = (command, { word = 'vps', platform = 'linux', uid = 1000, more } = {}) =>
-    hyperCLI([command], { word, env: { ...env, ...more }, load: build, serviceUser: { platform, uid, call: accounts() } })
+    webCLI([command], { word, env: { ...env, ...more }, load: build, serviceUser: { platform, uid, call: accounts() } })
   const names = { linux: 'gusta vps', darwin: 'gusta web serve', win32: 'gusta web serve' }
   // A record that a killed server left, one from before the last boot, and one that is damaged are no server.
   for (const record of [undefined, { ...RUNNING, pid: 2 ** 31 - 2 }, { ...RUNNING, startedAt: new Date(0).toISOString() }, 'damaged']) {
@@ -179,7 +179,7 @@ test("a machine with neither a host nor a server of the caller's own refuses eve
 test('a preview asks for a server before it asks which account may run it', async t => {
   const { env, save } = await serverState(t)
   const callers = { root: { uid: 0, call: accounts() }, 'the project user': { uid: 991, call: accounts('gusta-work') }, another: { uid: 1000, call: accounts() } }
-  const typed = (step, caller) => hyperCLI(['preview', step], { word: 'web', env, load: build, serviceUser: { platform: 'linux', ...callers[caller] } })
+  const typed = (step, caller) => webCLI(['preview', step], { word: 'web', env, load: build, serviceUser: { platform: 'linux', ...callers[caller] } })
   for (const caller of Object.keys(callers)) for (const step of ['start', 'list', 'stop']) await assert.rejects(typed(step, caller), /^SkillPackageError: preview needs a server, and this machine has none\. Set one up with gusta vps\.$/, `${caller} ${step}`)
   await save(RUNNING)
   for (const caller of Object.keys(callers)) {
@@ -235,7 +235,7 @@ test('a preview answers every caller on every machine as it did before the core 
     const inTerminal = async () => { seen = 'is handed over'; return 0 }
     const args = ['preview', step, '--target', project]
     // Whatever the caller of the entry says of itself, the command gets the answer of the route, and only a start gets one that the core takes.
-    return hyperCLI(args, { word: 'web', env: { ...env, ...dev && { GUSTA_HOST_DEV: '1' } }, load, stdout: { write() {} }, check: { refused: null }, serviceUser: { ...caller, inTerminal } }).then(result => {
+    return webCLI(args, { word: 'web', env: { ...env, ...dev && { GUSTA_HOST_DEV: '1' } }, load, stdout: { write() {} }, check: { refused: null }, serviceUser: { ...caller, inTerminal } }).then(result => {
       if (result) assert.deepEqual([result, handed], [reached(...args), step === 'start' ? { refused: null } : {}])
       return result ? 'runs' : seen
     }, error => seen ?? error.message)
@@ -263,7 +263,7 @@ test('what a unit of an installed host runs still works under the alias', async 
   const serviceUser = { platform: 'linux', uid: 990, call: accounts('gusta', 'gusta-work'), load: async () => ({ projectLauncher() {} }) }
   // The watcher runs while the server is stopped.
   for (const [command, ...args] of [['serve'], ['serve', '--instance', 'dev'], ['owner', '_watch']]) {
-    assert.deepEqual(await hyperCLI([command, ...args], { word: 'hyper', env, load: build, serviceUser }), reached(command, ...args))
+    assert.deepEqual(await webCLI([command, ...args], { word: 'hyper', env, load: build, serviceUser }), reached(command, ...args))
   }
 })
 
@@ -274,7 +274,7 @@ test('local commands re-run as the service user from any other account', async t
   const load = async () => new Proxy({}, { get: (_, run) => run === 'then' ? undefined : () => 'direct' })
   const typed = async (command, serviceUser, { rest = ['x', '--json'], env = {} } = {}) => {
     const handed = []
-    const result = await hyperCLI([command, ...rest], { load, env, serviceUser: { call, load: async () => null, platform: 'linux', inTerminal: async (...line) => { handed.push(line); return 3 }, ...serviceUser } })
+    const result = await webCLI([command, ...rest], { load, env, serviceUser: { call, load: async () => null, platform: 'linux', inTerminal: async (...line) => { handed.push(line); return 3 }, ...serviceUser } })
     return { result, handed }
   }
   try {
@@ -330,7 +330,7 @@ test('the service user lists and stops the previews of a project without running
   }
   const call = async (command, args) => ({ code: args.at(-1).endsWith('-work') ? 1 : 0, stderr: '', stdout: { getent: 'gusta:x:990:990::/home/gusta:/bin/bash', stat: '0 41ed', cat: '990' }[command] ?? '' })
   let text = ''
-  const preview = (...rest) => hyperCLI(['preview', ...rest], { load, env: {}, stdout: { write: chunk => { text += chunk } }, serviceUser: { call, uid: 990, platform: 'linux' } })
+  const preview = (...rest) => webCLI(['preview', ...rest], { load, env: {}, stdout: { write: chunk => { text += chunk } }, serviceUser: { call, uid: 990, platform: 'linux' } })
   await preview('list', '--target', path.join(main, 'src'))
   await preview('stop', 'topic', '--target', tree)
   assert.match(text, /^p1  branch  topic  http:\/\/p1\.test\/\n.*topic\n$/)
@@ -344,7 +344,7 @@ test('the contract finds modules, state files and projects', async t => {
   assert.equal((await loadModule('./web-contract.mjs')).SERVICES, SERVICES)
   assert.equal(CONTRACT.routes.events.path, '/api/events')
   assert.equal(serverFile({ XDG_STATE_HOME: dir }), path.join(dir, 'gusta/hyper/server.json'))
-  assert.equal(hyperStateDir({ XDG_STATE_HOME: 'relative' }), path.join(os.homedir(), '.local/state/gusta/hyper'))
+  assert.equal(webStateDir({ XDG_STATE_HOME: 'relative' }), path.join(os.homedir(), '.local/state/gusta/hyper'))
   await mkdir(path.join(dir, 'project'))
   await symlink(path.join(dir, 'project'), path.join(dir, 'link'))
   assert.match(projectId(path.join(dir, 'project')), /^[0-9a-f]{12}$/)
@@ -391,7 +391,7 @@ function transport(reply = () => [200, '{"ok":true}']) {
 
 async function serverState(t) {
   const env = { XDG_STATE_HOME: await folder(t) }
-  await mkdir(hyperStateDir(env), { recursive: true })
+  await mkdir(webStateDir(env), { recursive: true })
   return { env, save: server => writeFile(serverFile(env), JSON.stringify(server)) }
 }
 
@@ -401,7 +401,7 @@ test('a local call carries the token of the server file and is refused without i
   const { request, sent } = transport(({ headers }) => headers['x-gusta-local'] === 'secret' ? [200, '{"ok":true}'] : [401, '{"error":"local token required"}'])
   const call = body => callLocal('/local/status', body, { env, request })
 
-  await assert.rejects(call(), error => error.code === 'HYPER_NOT_RUNNING' && /gusta vps start/.test(error.message))
+  await assert.rejects(call(), error => error.code === 'WEB_NOT_RUNNING' && /gusta vps start/.test(error.message))
   for (const server of [null, { control }, { control, localToken: '' }]) {
     await save(server)
     await assert.rejects(call(), /server\.json/)
@@ -419,7 +419,7 @@ test('a local call carries the token of the server file and is refused without i
   await assert.rejects(call(), /local token required/)
 
   const refused = transport(() => Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }))
-  await assert.rejects(callLocal('/local/status', undefined, { env, request: refused.request }), { code: 'HYPER_NOT_RUNNING' })
+  await assert.rejects(callLocal('/local/status', undefined, { env, request: refused.request }), { code: 'WEB_NOT_RUNNING' })
   const redirect = transport(() => [302, ''])
   await assert.rejects(callLocal('/local/status', undefined, { env, request: redirect.request }), /302/)
   assert.equal(redirect.sent.length, 1)

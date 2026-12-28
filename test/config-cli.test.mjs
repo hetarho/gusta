@@ -75,7 +75,7 @@ test('config takes either key of a host setting, shows the new one and warns of 
   for (const text of [await config('list', '--global'), await config('--help'), await run('vibe', '--help')]) assert.doesNotMatch(text, /hyper-/)
   assert.match(await config('list', '--global'), /^publish-external-hostname +- +default$/m)
   assert.match(await config('unset', '--global', 'hyper-port'), /\nweb-port +4600 +default$/)
-  await assert.rejects(config('get', 'hyper-none'), /hyper-none/)
+  await assert.rejects(config('get', 'web-none'), /web-none/)
 
   await mkdir(path.dirname(file), { recursive: true })
   await writeFile(file, '# SETTINGS\n- web-port: 4700\n- web-bind: 10.0.0.5\n- hyper-bind: 10.0.0.6\n')

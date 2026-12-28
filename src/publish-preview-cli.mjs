@@ -37,7 +37,7 @@ async function start({ values, root, workspace, env, t, removeTree, steps: { tip
     '--command가 필요합니다. 화면을 서빙하는 명령은 프로젝트의 조정자가 정합니다. 명령은 추적 파일만 있는 새 worktree에서 돌며 환경 값과 API를 스스로 마련합니다. 주소는 공개 HTTPS이므로 API는 같은 origin이나 HTTPS로 부르고 localhost는 쓰지 않습니다. /api/·/local/ 경로는 응답하지 않습니다. 127.0.0.1의 $PORT에만 바인드합니다. 그런 명령이 없는 프로젝트에는 브랜치 미리보기가 없습니다.'))
   const readyMs = Number(values['ready-timeout-ms'] ?? BRANCH_SERVE.readyMs)
   if (!Number.isSafeInteger(readyMs) || readyMs < 1) fail(t('--ready-timeout-ms is a positive integer.', '--ready-timeout-ms는 양의 정수입니다.'))
-  await previewsOf(root, { env }) // Refuses here when no orchestrator runs, before anything starts.
+  await previewsOf(root, { env }) // Refuses here when the always-on server does not run, before anything starts.
 
   const { dropTree, PREVIEW_TREES } = await import('./publish-previews.mjs')
   const records = path.join(runtimeRoot(workspace), 'previews')
