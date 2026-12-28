@@ -4,10 +4,11 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r73 | One always-on server commands every project and administers itself from the owner's phone.
+> r75 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
-- HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
+- HYPER-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
+  - Its screen is the web client, which `gusta web` names. The two command words →=HYPER-57.
   - It holds many project clones under one root folder and the signed-in agent tools →=ARCH-16.
   - The owner commands it from a phone through the web client →=ARCH-17. Supported environments →=ARCH-1.
   - No second owner, no shared access and no native app.
@@ -82,7 +83,7 @@ gusta-first: [1, 2, 5]
     - It follows the commit of the Install button →=HYPER-46: it is the first commit of a project without one, the land branch gets the same files when the folder is on another branch, and it is published only as that commit is.
     - When the install or its commit fails, the project is added all the same, with its folder as before the install. The answer of adding names the reason, and a room without GUSTA is held and offers Install →=HYPER-46. No install is left without its commit.
   - Removing a project unregisters it and closes its room, its previews and its hosted product →=HYPER-48. It never deletes the folder or the conversation history.
-- HYPER-8 [o] `gusta hyper` prepares the server on its first run, and the owner does only what a person must.
+- HYPER-8 [o] `gusta vps` prepares the server on its first run, and the owner does only what a person must.
   - The first run needs Node.js and GUSTA and nothing else. It checks the server, lets the owner choose one agent tool, installs that tool and runs its sign-in →=ARCH-16.
   - The signed-in agent then installs what is still missing: Git, the Git host's client →=ARCH-1, any other agent tool the owner asks for, the private network client and the container runtime. The terminal screen shows each step.
   - The installing step ends with what it installed and, for a requirement it could not install, why. It lists no owner step.
@@ -92,7 +93,7 @@ gusta-first: [1, 2, 5]
   - The server starts without the Git host's client and without a Git host sign-in →~HYPER-9. A second user that holds an SSH key needs no client. ← an installation that failed must not keep the server down
   - The first run ends with the server started and a pairing code on screen →=HYPER-5. That screen lists only the owner steps still open at that moment, read from the check, and has no list when none is open.
   - A requirement that is due only after a later event is not an open owner step: preparing containers is due after an approved container request →~HYPER-18.
-  - Run on a prepared server, `gusta hyper` shows the server's status in the terminal screen.
+  - Run on a prepared server, `gusta vps` shows the server's status in the terminal screen.
   - A check command reports each requirement as ready, missing or owner-only without a model call.
   - Preparation never writes a credential to a project folder, the spec or a report.
 - HYPER-9 [o] The hyper orchestrator runs as a service of a dedicated service user →=ARCH-18.
@@ -771,8 +772,67 @@ gusta-first: [1, 2, 5]
     - With no default and no candidate the sheet says in one line how one comes about.
   - An external session neither sees the card's buttons nor the sheet's row unless its allow-list names them. →=HYPER-32
   - No card and no sheet in the lobby. No screen that edits a line's words: the owner removes it and says it anew.
+- HYPER-57 [o] Two command words, `gusta web` and `gusta vps`, answer one subcommand table.
+  - `gusta vps` with no subcommand is the whole first run →=HYPER-8 and ends with the screen running always-on. No second command is on that path.
+  - `gusta web` with no subcommand is the screen on this computer. Until that mode exists it starts no server: on a machine with a host it prints the status that `gusta vps` prints, and on a machine with no host it says the mode is not ready and names `gusta vps`.
+  - The first run refuses on macOS and Windows under every spelling and names `gusta web`. There an answer that names `gusta vps` says that it runs on a Linux machine with systemd.
+  - `gusta hyper` is an alias of the whole table. With no subcommand it means `gusta vps`. ← the units and sessions of an installed host keep calling it →=HYPER-59
+  - A machine has a host once the first run has created the server's users →=ARCH-18. A development run that its caller declares →=ARCH-18 counts as a host for this table.
+  - On a machine with no host:
+    | subcommands | answer |
+    |---|---|
+    | `setup`, `doctor`, `serve` | as on a host. `serve` keeps its own refusals →=ARCH-18. |
+    | `start`, `stop`, `status`, `upgrade`, `owner`, `tools`, `pair`, `devices`, `projects`, `add`, `remove`, `request`, `rights`, `containers`, `live`, `domain`, `external` | host-only: refuses and names `gusta vps` |
+    | `rooms`, `handover`, `memory`, `preview`, `screens` | the screen's own: refuses and names `gusta vps` until the screen on this computer exists |
+  - An answer is the same under both words and under the alias.
+  - `--help` under both words prints one text in four groups, in this order: the two words with no subcommand, screen, host, publishing. The line of a subcommand that refuses on a machine with no host says so.
+    | group | subcommands |
+    |---|---|
+    | screen | `serve`, `rooms`, `handover`, `memory`, `screens` |
+    | host | `setup`, `doctor`, `start`, `stop`, `status`, `upgrade`, `owner`, `tools`, `pair`, `devices`, `projects`, `add`, `remove`, `request`, `rights`, `containers` |
+    | publishing | `preview`, `live`, `domain`, `external` |
+  - Who reads a command decides the word it is spelled with:
+    | reader | word |
+    |---|---|
+    | the owner: host documents, the first run's screens and the CLI's answers to a person | `gusta vps` |
+    | an agent session: session instructions, the lobby skill and the CLI's answers to a session | `gusta web` |
+  - The lobby's allowed command patterns accept `gusta web`, `gusta vps` and `gusta hyper`.
+- HYPER-58 [o] What GUSTA installs on a host is named `gusta-host`, and the device cookie, which is the browser's, takes a web name. ← what lives there is the host's, on a rented machine or a home machine
+  | what | old | new |
+  |---|---|---|
+  | user unit of prod | `gusta-hyper.service` | `gusta-host.service` |
+  | user unit of dev | `gusta-hyper-dev.service` | `gusta-host-dev.service` |
+  | user unit of the promotion watcher | `gusta-hyper-promote.service` | `gusta-host-promote.service` |
+  | records folder | `/etc/gusta-hyper` | `/etc/gusta-host` |
+  | the server's copy | `/opt/gusta-hyper` | `/opt/gusta-host` |
+  | copy of the running version | `/opt/gusta-hyper-running` | `/opt/gusta-host-running` |
+  | sudoers file | `/etc/sudoers.d/gusta-hyper` | `/etc/sudoers.d/gusta-host` |
+  | state folder, under the state home | `gusta/hyper` | `gusta/web` |
+  | owner's folder, under the data home | `gusta/hyper/owner` | `gusta/web/owner` |
+  | DNS token files | `hyper-dns-token`, `hyper-external-dns-token` | `publish-dns-token`, `publish-external-dns-token` |
+  | device cookie | `gusta-hyper-device` | `gusta-web-device` |
+  | external session cookie | `__Host-gusta-hyper-external` | `__Host-gusta-external` |
+  | reconnect mark cookie | `__Host-gusta-hyper-reconnect` | `__Host-gusta-reconnect` |
+  - Names without the word stay: the users `gusta` and `gusta-work`, `/srv/gusta`, `gusta-accounts.service`, and the room, live and preview cookies.
+  - A rename changes a name alone. The sudoers line, the owner and mode of every folder and file, and a cookie's attributes and lifetime stay as they are. ← no rename may move what is permitted
+- HYPER-59 [o] An installed host moves to the new names in two releases, and the first moves nothing on the host. ← the running old version conducts the upgrade and reads the new package by its old names
+  - Release 1 accepts both names:
+    - the alias `gusta hyper` →=HYPER-57
+    - settings keys and environment variables →=ARCH-42
+    - a cookie: the server reads the new name first. A valid cookie under an old name is answered with the new name for the same token, and the old cookie is left in the browser. An unpairing or the end of a session clears both names.
+    - the module files an older running version looks for inside a new package stay under their old names: `src/hyper-upgrade.mjs` with `migrateAdditions`, and `src/hyper-waiting.mjs` with a line that starts `export function heldFrames`
+    - No other module keeps an old file name: a server loads every other module from a package or a copy of its own version. ← only prod renews the project user's copy, at its own start, and dev runs no service that reads a project
+  - Release 1 moves no unit, folder or file of →=HYPER-58 and writes them under the old names. Its cookies are the exception: they are set under the new names.
+  - Release 2 moves the units, folders and files of →=HYPER-58 in a transaction of its own, after the new version is kept →=HYPER-21.
+    - Its step record lies outside every folder it moves.
+    - The old sudoers file and the old copy stay until no return needs them.
+    - A return from Release 2 restores the units, the folders and the sudoers file as well as the version and commit →=ARCH-19.
+    - Release 2 keeps everything Release 1 accepts, so a host can come from any older version.
+  - An old settings line is never deleted while a return to a version that reads it is supported.
+- HYPER-60 [o] The web client's visible product name is GUSTA: in its title, in its texts and as the name a device installs it under. No tab, view or text of the client names Hyper →=ARCH-42.
+
 ## flow
-- prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
+- prepare: owner installs Node.js and GUSTA → `gusta vps`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
 - add: owner(Git URL | folder under the root) → clone(fails ⇒ reason, nothing registered) → GUSTA lacking for the coordinator's tool ⇒ install and commit(fails ⇒ folder as before, reason in the answer) → registered → room(GUSTA missing ⇒ held)
 - command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request | last conversation works ⇒ new conversation) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a sketch or a showcase)
@@ -832,6 +892,8 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r75 261228 HYPER-59✎ Every module an older version loads by name from the project user's copy kept under its old file name → the two files an older version looks for are kept, and no other.
+- r74 261228 HYPER-1✎ HYPER-8✎ HYPER-57+ HYPER-58+ HYPER-59+ HYPER-60+ The CLI mode `gusta hyper` → `gusta vps` (the first run) and `gusta web` (the screen on this computer) over one subcommand table, with `gusta hyper` as an alias. Installed names with hyper → `gusta-host` names, moved in two releases of which the first accepts both and moves nothing. The client's name GUSTA Hyper → GUSTA.
 - r73 261228 HYPER-53✎ A sketch preview without a saved record absent from the Sketch view without a reason → a notice with its name, its address, Open and a button to its conversation with a request to save, never a topic.
 - r72 261228 HYPER-46✎ The commits of an install or update published only as the project's push setting says → pushed whenever the project has a remote, and the card says for each commit whether it was published.
 - r71 261227 HYPER-9✎ HYPER-20✎ A turn that a stop or a restart ended shown as cut until the owner's next message → goes on once by itself in the same session after the next start.

@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION one-brand-web-and-vps
-> st:open@261228 | stage:3 | One brand GUSTA with the places to use it named on guide pages only, and the name hyper replaced everywhere by web, host and publish with the commands gusta web and gusta vps
+> st:ready@261228 | stage:3 | One brand GUSTA with the places to use it named on guide pages only, and the name hyper replaced everywhere by web, host and publish with the commands gusta web and gusta vps
 
 ## vision
 The name hyper first meant an orchestrator of orchestrators. It now names an always-on host, its browser screen and its publishing, so it tells a user and a contributor nothing true. GUSTA is one product used in several places. The names say the place and the responsibility, and promise nothing the product does not do.
@@ -22,7 +22,7 @@ The name hyper first meant an orchestrator of orchestrators. It now names an alw
 - [x] One replacement word for all of hyper (hub, or web alone) ← host and publishing code would read as screen code and would be split again for the local mode
 - [x] `gusta on`/`off`, `up`, `serve`, `host` as the command ← cannot hold the subcommands, reads as upgrade, collides with `choices serve`, reads as Live hosting
 - [x] `gusta-web*` or `gusta-vps*` for installed names ← the first is confused with the local mode, the second is wrong on a home machine
-- [?] A rule on where logic lives: state, choices and lifecycle in the core CLI and skills, a surface only renders and requests, always-on features named as exceptions ← three scouts proposed it; the owner has not ruled
+- [o] A rule on where logic lives: state, choices and lifecycle in the core CLI and skills, a surface only renders and requests, always-on features named as exceptions ← a person who uses only the skills must get what a screen gives
 - [?] The local browser mode itself: what `gusta web` starts on a personal computer, the support scope decision, pairing without a code on the same machine
 - [?] Freezing the VS Code chat and the terminal chat
 - [?] A wider way for an owner to reshape their own screens (the owner folder widened, or a fork as the upgrade source) ← put off by the owner on 261228
@@ -40,13 +40,12 @@ The name hyper first meant an orchestrator of orchestrators. It now names an alw
 - -
 
 ## domains
-- [o] HYPER: renamed to WEB with numbers kept; the two commands, the shared subcommand table, the alias and what each prints by machine; installed names and the two-release migration
-- [o] SITE: the places and their labels, tab order and numbering, the secondary VS Code line, the terminal chat out of the tabs
-- [o] ARCH: module and folder names, the settings key and environment variable names with dual read, the rule for ids in history
-- [?] ARCH: the rule on where state and lifecycle logic lives
+- [o] HYPER: renamed to WEB with numbers kept; the two commands, the shared subcommand table, the alias and what each prints by machine; installed names and the two-release migration →HYPER →ARCH
+- [o] SITE: the places and their labels, tab order and numbering, the secondary VS Code line, the terminal chat out of the tabs →SITE
+- [o] ARCH: module and folder names, the settings key and environment variable names with dual read, the rule for ids in history →ARCH
+- [o] ARCH: the rule on where state and lifecycle logic lives →ARCH
 
 ## open
-- Does the rule on where logic lives enter this plan, or a plan of its own?
-- Which of the two not-yet-settled cuts holds for `preview` and `screens` on a machine with no host?
-- The client package folder: `web/` or `web-client/`?
-- Is the spec kept as one WEB document, or split into WEB and HOST?
+- What does `gusta web` start on a personal computer, with which support scope and which pairing on the same machine?
+- Are the VS Code chat and the terminal chat frozen?
+- Does an owner get a wider way to reshape their own screens?

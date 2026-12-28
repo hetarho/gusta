@@ -27,15 +27,15 @@ gusta-registered: true
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
 | project-kit-auto-update | open@261228 |
-| one-brand-web-and-vps | open@261228 |
+| one-brand-web-and-vps | ready@261228 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 62 | 62 | - | 0 |
-| HYPER | 73 | 73 | - | 0 |
-| SITE | 5 | 5 | - | 0 |
+| ARCH | 63 | 63 | - | 0 |
+| HYPER | 75 | 75 | - | 0 |
+| SITE | 6 | 6 | - | 0 |
 
 ## review
 | id | st |
@@ -51,6 +51,32 @@ gusta-registered: true
 |---|---|---|---|---|
 | T652 | A failure older than the task gets one repair task from the loop | ARCH | T651 | todo |
 | T653 | A work group returns the work of a worker whose task check failure it added | ARCH | T650 T652 | todo |
+| T655 | `gusta web` and `gusta vps` answer one subcommand table, and `gusta hyper` is its alias | HYPER ARCH | - | todo |
+| T656 | Session instructions and answers to a session spell `gusta web`, and a test pins the word of each reader | HYPER ARCH | T655 | todo |
+| T657 | The CLI's answers to a person spell `gusta vps`, and no visible string says hyper | HYPER ARCH | T655 T656 | todo |
+| T658 | The host guide is `docs/vps-setup.md`, the old path keeps a stub, and the docs spell `gusta vps` | HYPER ARCH SITE | T655 | todo |
+| T659 | README and README.ko name the places to use GUSTA, and the host install block ends with `gusta vps` | SITE HYPER | T658 | todo |
+| T660 | The site's start room shows the places agent and vps as tabs, with VS Code as a secondary line | SITE | T658 T659 | todo |
+| T661 | The web client's visible product name is GUSTA | HYPER ARCH | - | todo |
+| T662 | The nine server settings take their new keys and are read under both names | ARCH HYPER | - | todo |
+| T663 | The seven environment variables take their new names, are set under both and read new first | ARCH HYPER | - | todo |
+| T664 | The device cookie and the two external cookies take their new names, and an old cookie is still accepted | HYPER ARCH | - | todo |
+| T665 | The `src/hyper-*` files and their tests take the prefixes `web-`, `host-` and `publish-`, with bridge files under the old names an installed host looks for | ARCH HYPER | T648 T655 T656 T657 T662 T663 T664 T675 T676 | todo |
+| T666 | Identifiers and comments in the renamed modules lose the word hyper, and a test keeps it out | ARCH HYPER | T665 | todo |
+| T667 | The client package folder `hyper/` becomes `web/` | ARCH HYPER | T661 T662 T665 T666 | todo |
+| T668 | The assigning skill `gusta-hyper` becomes `gusta-lobby` and spells `gusta web` | ARCH HYPER | T655 T666 | todo |
+| T669 | FORMAT carries the rule for a renamed SSOT domain, and lint and brief read a renamed document | ARCH | - | todo |
+| T670 | This repository's live documents cite `WEB-n`: `spec/ssot/HYPER.md` becomes `WEB.md` | ARCH HYPER | T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T671 T672 T673 T674 T675 T676 | todo |
+| T671 | CLAUDE.md's skill design principles say where project state and lifecycle live | ARCH | - | todo |
+| T672 | `vibe status` gives the stage each open plan has reached | ARCH | - | todo |
+| T673 | The entry skill called with no request names the open plans when no task remains | ARCH | T672 | todo |
+| T674 | The end of a planning conversation runs the removal | ARCH | - | todo |
+| T675 | The reading of waiting comparisons moves to a core module that `gusta choices` and the web backend share | ARCH HYPER | - | todo |
+| T676 | Serving one branch as a showcase is a core command, and the public address stays with publishing | ARCH HYPER | - | todo |
+| T677 | Release 2: an installed host's units, folders and files move to their new names in one transaction | HYPER ARCH | T662 T663 T664 T665 T666 T670 | todo |
+| T678 | Release 2: a return restores the units, the folders and the sudoers file with the version | HYPER ARCH | T677 | todo |
+| T679 | Release 2: the old sudoers file, the old copy and the guide stub go once no return needs them | HYPER ARCH | T678 | todo |
+| T680 | The vps place's picture is captured again from the web client that shows GUSTA | SITE HYPER | T660 T661 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -91,3 +117,5 @@ gusta-registered: true
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
 - gusta-implement-task T646 (an unsaved sketch preview is told and shown: T646 and T647 are independent, T648 after T647)
 - gusta-implement-task T649 (a failed task check is compared before the merge: T649, T650, T651, T652 in this order, T653 last)
+- gusta-implement-task T655 (one brand and the names web, host and publish: T655 first, then T656 T657 T658, T659 T660; T661 T662 T663 T664 and T669 T671 T672 T674 T675 T676 are independent, T673 after T672; T665 after every task on those files, then T666 T667 T668, T670 last)
+- T677 T678 T679 wait for the first release to run on the hosts, and T680 for a session that may start a browser (parked in the inbox)

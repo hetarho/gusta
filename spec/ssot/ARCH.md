@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r62 | Development and verification rules for the GUSTA kit.
+> r63 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -407,7 +407,7 @@ gusta-first: [1, 3, 5]
     - a branch or a worktree GUSTA did not create ← it can hold someone's work
     - a candidate or a variant the owner has not decided on →~HYPER-6 ← the owner chooses what is adopted
     - a remote branch whose tip moved since GUSTA pushed it
-  - One removal covers every kind. It runs when a session, a loop or a comparison ends, whether it ended well or with an error, and for every project of a hyper server at its start and once an hour. ← measured 261226: `vibe prune` skipped loops that ended with an error and knew three of the seven kinds
+  - One removal covers every kind. It runs when a session, a loop, a comparison or a planning conversation ends, whether it ended well or with an error, and for every project of a hyper server at its start and once an hour. ← measured 261226: `vibe prune` skipped loops that ended with an error and knew three of the seven kinds
   - What was removed is reported in one line: counts by kind and the space freed. What was kept because it holds work not landed is counted in the same line.
   - SETTINGS `prune-branches: false` keeps every branch and worktree. Removal of run records and temporary folders does not depend on it.
   - Run records under the project's Git directory (loop folders, check logs, run logs, preview logs) are removed 14 days after their work landed or, without a branch of their own, 14 days after they were written. Records of work not landed stay.
@@ -516,8 +516,62 @@ gusta-first: [1, 3, 5]
   - Such a repair task is an open task like any other: it holds no merge and no closing, and it runs when the owner asks for the remaining work.
   - A task that changes files outside `spec/` and has recorded no task check besides the declared command is merged, and the report says so. ← which files need a test differs by project
   - It covers the units of `vibe loop` and the workers of a work group. The full check of the closing, the reviewer and CI are not changed.
+- ARCH-42 [o] GUSTA is one brand, and a name says the place or the responsibility of what it names. ← the name hyper once meant an orchestrator of orchestrators and now tells a user and a contributor nothing true
+  - No surface has a product name of its own. Guide pages alone name the places to use GUSTA →=SITE-3. The web client's visible name →=HYPER-60.
+  - The word hyper names nothing in the product or the repository: no command, module, folder, skill, setting, variable, cookie or visible string. The exceptions are the old names kept for installed hosts →=HYPER-59 and history →=ARCH-44.
+  - A module of the always-on host, its screen and its publishing takes the prefix of its responsibility:
+    | prefix | responsibility |
+    |---|---|
+    | `web-` | the screen's backend that any browser use needs: lobby, rooms, conversations, exhibits, settings sheets, pairing, the lobby's handover |
+    | `host-` | the always-on host: service, OS users, first run, upgrade, promotion, dev and prod, sweep |
+    | `publish-` | reaching the outside: previews at public addresses, Live, domains, external access |
+  - A module that mixes responsibilities takes the prefix of what it mainly holds. A rename untangles no import.
+  - In a name the word `host` means the always-on host alone. A host name is spelled `hostname`.
+  - The client package folder is `web/`. The assigning skill is `gusta-lobby`. Commands →=HYPER-57. Names on an installed host →=HYPER-58.
+  - Settings keys and environment variables:
+    | old | new |
+    |---|---|
+    | `hyper-bind` | `web-bind` |
+    | `hyper-port` | `web-port` |
+    | `hyper-hosts` | `web-hostnames` |
+    | `hyper-dev-port` | `host-dev-port` |
+    | `hyper-tools-update` | `host-tools-update` |
+    | `hyper-preview-port` | `publish-preview-port` |
+    | `hyper-preview-base` | `publish-preview-base` |
+    | `hyper-external-host` | `publish-external-hostname` |
+    | `hyper-external-port` | `publish-external-port` |
+    | `GUSTA_HYPER` | `GUSTA_WEB` |
+    | `GUSTA_HYPER_CONVERSATION` | `GUSTA_WEB_CONVERSATION` |
+    | `GUSTA_HYPER_PROJECT` | `GUSTA_WEB_PROJECT` |
+    | `GUSTA_HYPER_PROJECT_TOKEN` | `GUSTA_WEB_PROJECT_TOKEN` |
+    | `GUSTA_HYPER_CONTROL` | `GUSTA_WEB_CONTROL` |
+    | `GUSTA_HYPER_DEV` | `GUSTA_HOST_DEV` |
+    | `GUSTA_HYPER_INSTANCE` | `GUSTA_HOST_INSTANCE` |
+  - A renamed settings key or environment variable is read under both names, the new one first, while a return to a version that reads the old name is supported →=HYPER-59.
+    - A write of a renamed key writes the new name and keeps an existing old line equal to it. It never deletes the old line.
+    - A session is started with both names of a variable set to the same value.
+    - `vibe settings`, `gusta config` and the settings sheet show the new name alone.
+- ARCH-43 [o] Project state, choices and lifecycle live in the core CLI and the skills, and a surface reads, shows and sends requests. ← a person who uses only the skills must get what a screen gives
+  - Lifecycle is creating, reading and cleaning up what GUSTA makes for a project: plans, comparisons, sessions, branches and worktrees.
+  - A surface is the web client with its backend, the editor extension and the terminal chat. It keeps no project state of its own and no rule the core lacks.
+  - What needs an always-on host is the exception and stays with the host: public addresses, Live, pairing of devices, and the hourly removal as a timer →=ARCH-33.
+  - Without a host the core alone gives:
+    - the removal →=ARCH-33 at the end of a planning conversation, with the same time a closed comparison is kept and the same SETTINGS `prune-branches`
+    - the open plans with the stage each has reached, from `vibe status`. The entry skill called with no request names them and their next stage when a plan is open and no task remains, instead of starting execution.
+    - the waiting comparisons with what each option says, from `gusta choices`: one reading, which the web backend uses too →~HYPER-53
+    - one branch served as a showcase on this machine. Its public address stays with publishing →~HYPER-6.
+  - Progress plans, confirmation cards and settings cards are features of the screen and stay there.
+- ARCH-44 [o] A renamed SSOT domain keeps its decision numbers, and history is not rewritten.
+  - A decision keeps its number under the new domain ID, and the document stays one document.
+  - Live documents are rewritten to the new ID: SSOT, STATE, active tasks and ideation, code and test comments, design notes and the agent instruction files.
+  - `tasks/done/`, `ideation/done/`, `reports/`, RELEASES entries, the chg lines written before the rename and commit messages keep the old ID. ← they record what was true when written
+  - The head of the renamed document names the old ID and the rev up to which it was used.
+  - This repository's rename of a domain adds no entry to `src/migrate.mjs`. ← a target project has no such domain
+  - HYPER is renamed WEB: a decision `WEB-n` is the decision `HYPER-n`.
+
 
 ## chg
+- r63 261228 ARCH-42+ ARCH-43+ ARCH-44+ ARCH-33✎ Names with the word hyper → one brand, the prefixes `web-`, `host-`, `publish-`, `web/`, `gusta-lobby`, and keys and variables read under both names. No rule on where logic lives → state, choices and lifecycle in the core, a surface reads and requests. No rule for a renamed domain → numbers kept, HYPER → WEB. The removal at the end of a session, a loop or a comparison → also of a planning conversation.
 - r62 261228 ARCH-41✎ A later run that names no test counted as the same failure whenever the earlier one failed, and an earlier result was used again for the same command and commit → only where neither run names a test, and only for the same diff base too.
 - r61 261228 ARCH-41+ ARCH-5✎ ARCH-27✎ The host ran the declared task command alone, and a task whose last affected-test run failed was merged on the session's own judgement → the host compares a failed last run with the commit before the task, keeps a task out for a failure it added, and makes one repair task for an older failure.
 - r60 261228 ARCH-40+ A served sketch without a saved record, a save without a wireframe and a document format error passed without a word, and `.webp` answered 404 → `sketch serve` and `sketch save` say so at once, and `sketch serve` answers gif, webp and avif and names the files it does not answer.
