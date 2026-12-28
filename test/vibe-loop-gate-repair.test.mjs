@@ -1,3 +1,5 @@
+// A loop unit runs this file with node --test too: its own run scope must not reach the gates under test.
+import './helpers/hermetic-env.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
