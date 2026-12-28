@@ -37,8 +37,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 75 | 75 | - | 0 |
-| WEB | 87 | 87 | - | 0 |
+| ARCH | 76 | 76 | - | 0 |
+| WEB | 88 | 88 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -62,6 +62,9 @@ gusta-registered: true
 | T741 | A session worktree whose branch differs from land in reports and STATE alone is removed | ARCH | - | todo |
 | T742 | Repair a check that failed before T739 | ARCH | - | todo |
 | T744 | Repair a check that failed before T743 | ARCH | - | todo |
+| T746 | The plan sheet and the pill of the web client show the share of the work that is done | WEB | T745 | todo |
+| T745 | The coordinator gives a turn's plan by a command and the CLI finishes its steps | ARCH | T747 | todo |
+| T747 | Delegated commands tell a turn which tasks are integrated | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -118,3 +121,4 @@ gusta-registered: true
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
 - gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)
 - gusta-implement-task T739 (a conversation without a folder of its own: T739 first, then T736, T737, T738 last; T735 and T741 are independent)
+- gusta-implement-task T747 (a turn's plan by a command that shows the share done: T747 first, then T745, T746 last)
