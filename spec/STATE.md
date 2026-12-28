@@ -84,7 +84,6 @@ gusta-registered: true
 | T692 | A Claude loop unit opens at the 5-minute cache lifetime after three quiet units | ARCH | T691 | todo |
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T695 | The removal stops a served branch past its limit and removes only what its own mark and record name | ARCH | T658 T676 | todo |
-| T700 | `work scout --prefer` names the tools and models a coordinator would like | ARCH | T699 | todo |
 | T701 | `vibe loop` and `work run` take `--prefer` for their workers | ARCH | T699 | todo |
 | T712 | The CLI guide and the design notes describe the preference, the briefing and the strengths table | ARCH | T700 T701 T702 T704 T708 T711 | todo |
 | T713 | Repair a check that failed before T697 | ARCH | T699 | todo |
@@ -101,7 +100,7 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| strength | 8 | 20 | 15 | 5 | 2 | 1 | 0 | 2026-12-28T10:45:07.528Z | [history](work/strength.json) |
+| strength | 8 | 20 | 16 | 4 | 0 | 2 | 0 | 2026-12-28T10:46:27.192Z | [history](work/strength.json) |
 
 ## next
 - inspect work board for remaining tasks

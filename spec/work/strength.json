@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T10:45:07.528Z",
-  "sourceCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+  "snapshotAt": "2026-12-28T10:46:27.192Z",
+  "sourceCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -102,29 +102,21 @@
   },
   "summary": {
     "total": 20,
-    "completed": 15,
-    "remaining": 5,
-    "running": 2,
-    "review": 1,
+    "completed": 16,
+    "remaining": 4,
+    "running": 0,
+    "review": 2,
     "blocked": 0,
     "unassigned": 2
   },
   "tasks": [
-    {
-      "id": "T700",
-      "title": "`work scout --prefer` names the tools and models a coordinator would like",
-      "dep": [
-        "T699"
-      ],
-      "status": "reviewing"
-    },
     {
       "id": "T701",
       "title": "`vibe loop` and `work run` take `--prefer` for their workers",
       "dep": [
         "T699"
       ],
-      "status": "doing"
+      "status": "reviewing"
     },
     {
       "id": "T712",
@@ -145,7 +137,7 @@
       "dep": [
         "T699"
       ],
-      "status": "doing"
+      "status": "reviewing"
     },
     {
       "id": "T714",
@@ -1874,7 +1866,7 @@
       "contributors": [
         "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-1"
       ],
-      "status": "reviewing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-28T10:38:46.220Z",
       "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
@@ -1890,17 +1882,35 @@
         "slot": 2,
         "provider": "claude",
         "model": null,
-        "status": "running",
-        "startedAt": "2026-12-28T10:44:42.865Z"
+        "status": "finished",
+        "startedAt": "2026-12-28T10:44:42.865Z",
+        "finishedAt": "2026-12-28T10:46:25.537Z",
+        "error": null,
+        "summary": "T700 at 92225495 meets its four acceptance items and ARCH-15; I found no P1 or P2 defects.\n- Routing: a scout runs on the first preference that can run, else on the ordinary route.\n- Limits: each recorded limit moves it to the next preference, then the usual order, within the original time budget. The loop ends because a route already tried stops it. Account labels are part of that check, so the tool's next account can still run the same model.\n- Pins: a preference leaves `pinned` false. A scout with `--effort` and no preference is still never repeated. `--prefer` with `--provider`, `--providers` or `--model` is refused before any session starts.\n- Output: `preference` and `preferenceText` appear in the preview and the result, which the CLI prints as the same JSON with or without `--json`. On failure `preferenceText` goes into the error details, which both modes print.\n- Other callers: the assertions on `workScout` results in the agent-adapter, usage-measurement, vibe-ab and vibe-yammy tests still match the new result shape by reading.\n- Evidence: I ran no tests. The worker's record reports 39 passing tests in the three affected files plus lint and check; the board itself records only the lint run. The full gate is left to the coordinator host. User docs for `--prefer` belong to T712."
       },
       "review": {
         "id": "33dc1a52-fe74-4c24-99a3-a0c95512ed8e",
         "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-2",
-        "status": "reviewing",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T700 at 92225495 meets its four acceptance items and ARCH-15; I found no P1 or P2 defects.\n- Routing: a scout runs on the first preference that can run, else on the ordinary route.\n- Limits: each recorded limit moves it to the next preference, then the usual order, within the original time budget. The loop ends because a route already tried stops it. Account labels are part of that check, so the tool's next account can still run the same model.\n- Pins: a preference leaves `pinned` false. A scout with `--effort` and no preference is still never repeated. `--prefer` with `--provider`, `--providers` or `--model` is refused before any session starts.\n- Output: `preference` and `preferenceText` appear in the preview and the result, which the CLI prints as the same JSON with or without `--json`. On failure `preferenceText` goes into the error details, which both modes print.\n- Other callers: the assertions on `workScout` results in the agent-adapter, usage-measurement, vibe-ab and vibe-yammy tests still match the new result shape by reading.\n- Evidence: I ran no tests. The worker's record reports 39 passing tests in the three affected files plus lint and check; the board itself records only the lint run. The full gate is left to the coordinator host. User docs for `--prefer` belong to T712.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T700 src/work-scout.mjs:152",
+            "message": "Optional: no test covers a preferred scout that finally fails. That path puts `preferenceText` into the error details and joins three or more failures into one message (lines 140-143). A case where agy, claude and codex all hit a limit would check that the loop ends, that the message lists each route once and that the details name the preference."
+          },
+          {
+            "priority": "P3",
+            "where": "T700 src/work-scout.mjs:126",
+            "message": "Optional: when a limit was recorded but routing returns a route already tried, the loop breaks without a reason. The other no-route exits add '다시 돌릴 조합이 없습니다: …' to the details. Adding the same line here would tell the coordinator why the scout stopped. It needs a recorded limit that does not block its own route, so it is unlikely."
+          }
+        ],
         "commit": "92225495cb5d643902df51601bda57f655b20429",
         "baseCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
         "submissionId": "7c605e92-5c98-4cfd-9c8c-59b2815a55bf",
-        "createdAt": "2026-12-28T10:44:41.898Z"
+        "createdAt": "2026-12-28T10:44:41.898Z",
+        "finishedAt": "2026-12-28T10:46:25.417Z"
       },
       "steps": [
         {
@@ -1936,19 +1946,55 @@
       "contributors": [
         "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-2"
       ],
-      "status": "doing",
+      "status": "reviewing",
+      "reason": null,
       "createdAt": "2026-12-28T10:38:48.051Z",
       "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+      "verifiedCommit": "b8b0c819f2fa0cc65047d676c88cef39f53ce56e",
+      "submittedBase": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+      "submissionId": "b541b3c4-7f84-4207-8977-5d879101ffbf",
+      "submittedAt": "2026-12-28T10:46:14.108Z",
+      "risk": null,
       "dispatch": {
-        "id": "5c991b4e-7041-4cc1-9793-2a4241934f71",
+        "id": "efeafa02-6ec6-4ee5-9ba5-bd4591591a1a",
         "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
-        "role": "worker",
-        "slot": 2,
-        "provider": "claude",
+        "role": "reviewer",
+        "slot": 3,
+        "provider": "codex",
         "model": null,
         "status": "running",
-        "startedAt": "2026-12-28T10:38:49.363Z"
-      }
+        "startedAt": "2026-12-28T10:46:18.374Z"
+      },
+      "review": {
+        "id": "17d7b5cb-6b16-45d8-ba89-52b3ab83d7e5",
+        "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-3",
+        "status": "reviewing",
+        "commit": "b8b0c819f2fa0cc65047d676c88cef39f53ce56e",
+        "baseCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+        "submissionId": "b541b3c4-7f84-4207-8977-5d879101ffbf",
+        "createdAt": "2026-12-28T10:46:17.485Z"
+      },
+      "steps": [
+        {
+          "taskId": "T701",
+          "commit": "b8b0c819f2fa0cc65047d676c88cef39f53ce56e",
+          "at": "2026-12-28T10:46:14.035Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T10:46:13.592Z",
+              "finishedAt": "2026-12-28T10:46:13.921Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T10:46:13.592Z",
+          "finishedAt": "2026-12-28T10:46:13.921Z"
+        }
+      ]
     },
     {
       "id": "568aa4f6-878c-441c-ba97-882ded6375f2",
@@ -1970,6 +2016,8 @@
       "submittedBase": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
       "submissionId": "2642d814-ca3c-4d69-b37d-c81a6a0a88eb",
       "submittedAt": "2026-12-28T10:43:17.875Z",
+      "integratedCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+      "integratedAt": "2026-12-28T10:45:16.019Z",
       "risk": null,
       "dispatch": {
         "id": "b576b047-d2f9-4125-b65a-e3c9d351cacb",
@@ -2028,6 +2076,13 @@
           "startedAt": "2026-12-28T10:43:17.202Z",
           "finishedAt": "2026-12-28T10:43:17.597Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+          "startedAt": "2026-12-28T10:45:08.048Z",
+          "finishedAt": "2026-12-28T10:45:15.431Z"
+        }
       ]
     },
     {
@@ -2042,19 +2097,55 @@
       "contributors": [
         "bccd772b-ac5e-44f6-a7bd-6a4192952e74/worker-4"
       ],
-      "status": "doing",
+      "status": "reviewing",
+      "reason": null,
       "createdAt": "2026-12-28T10:38:51.666Z",
       "startCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+      "verifiedCommit": "52aa0827e2ad7dba7c771f63a8640e461544caf5",
+      "submittedBase": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+      "submissionId": "b99f64bf-aad7-4a3d-92d0-f30db4c9a83d",
+      "submittedAt": "2026-12-28T10:45:47.684Z",
+      "risk": null,
       "dispatch": {
-        "id": "c783fd9a-3ef0-4eb1-a572-e313c18a1b26",
+        "id": "bc7d33f7-ea1e-410a-9d4f-27715595df0c",
         "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
-        "role": "worker",
-        "slot": 4,
-        "provider": "claude",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
         "model": null,
         "status": "running",
-        "startedAt": "2026-12-28T10:38:52.748Z"
-      }
+        "startedAt": "2026-12-28T10:45:52.051Z"
+      },
+      "review": {
+        "id": "5286955e-0c29-41f7-ad5e-fba1939f7a34",
+        "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-1",
+        "status": "reviewing",
+        "commit": "52aa0827e2ad7dba7c771f63a8640e461544caf5",
+        "baseCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+        "submissionId": "b99f64bf-aad7-4a3d-92d0-f30db4c9a83d",
+        "createdAt": "2026-12-28T10:45:51.117Z"
+      },
+      "steps": [
+        {
+          "taskId": "T713",
+          "commit": "52aa0827e2ad7dba7c771f63a8640e461544caf5",
+          "at": "2026-12-28T10:45:47.593Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T10:45:47.093Z",
+              "finishedAt": "2026-12-28T10:45:47.448Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T10:45:47.093Z",
+          "finishedAt": "2026-12-28T10:45:47.448Z"
+        }
+      ]
     }
   ],
   "history": [
@@ -18158,6 +18249,455 @@
       "group": "strength",
       "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
       "taskId": "T702",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1898,
+      "at": "2026-12-28T10:45:15.627Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+            "startedAt": "2026-12-28T10:45:08.048Z",
+            "finishedAt": "2026-12-28T10:45:15.431Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1899,
+      "at": "2026-12-28T10:45:16.019Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "568aa4f6-878c-441c-ba97-882ded6375f2",
+      "taskId": "T702",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+        "integratedAt": "2026-12-28T10:45:16.019Z"
+      }
+    },
+    {
+      "sequence": 1900,
+      "at": "2026-12-28T10:45:46.235Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1901,
+      "at": "2026-12-28T10:45:46.661Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1902,
+      "at": "2026-12-28T10:45:46.885Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1903,
+      "at": "2026-12-28T10:45:47.684Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "52aa0827e2ad7dba7c771f63a8640e461544caf5",
+        "submittedBase": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+        "submissionId": "b99f64bf-aad7-4a3d-92d0-f30db4c9a83d",
+        "submittedAt": "2026-12-28T10:45:47.684Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T713",
+            "commit": "52aa0827e2ad7dba7c771f63a8640e461544caf5",
+            "at": "2026-12-28T10:45:47.593Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T10:45:47.093Z",
+                "finishedAt": "2026-12-28T10:45:47.448Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T10:45:47.093Z",
+            "finishedAt": "2026-12-28T10:45:47.448Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1904,
+      "at": "2026-12-28T10:45:47.817Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "c783fd9a-3ef0-4eb1-a572-e313c18a1b26",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 4,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T10:38:52.748Z",
+          "finishedAt": "2026-12-28T10:45:47.817Z",
+          "error": null,
+          "summary": "T713을 고쳤습니다. 이름이 적힌 실패 6건이 기대값을 바꾸지 않고 모두 통과합니다. 바뀐 제품 코드는 없고, 고친 파일은 `test/hyper-lobby.test.mjs`와 태스크 문서입니다.\n\n**원인**\n- `lobby()` 헬퍼가 `ownModel`을 주입하지 않아, 테스트가 이 기기의 실제 `claude`에 모델을 물었습니다.\n- 같은 이유로 가짜 `codex`는 응답 없이 15초 제한까지 기다렸습니다.\n\n**수정**\n- `lobby()`가 `create()`처럼 `ownModel`의 답을 주입합니다.\n- `lobby()`가 PATH에 claude·codex·agy 대역을 둡니다. 순서는 테스트가 가져온 도구 뒤, 기기의 도구 앞입니다.\n- 실제 plan을 돌리는 테스트 하나는 별도 프로세스로 도구를 더 불렀습니다. 이제 하루 한 번의 사용량 읽기를 시작하지 않고, plan이 끝난 뒤에 폴더를 지웁니다. 그 결과 임시 폴더도 남지 않습니다.\n- `hermetic-env.mjs`는 고칠 필요가 없었습니다.\n\n**검증**\n- `hyper-lobby` 73건이 도구가 PATH에 있을 때와 없을 때 모두 통과했습니다.\n- 호출을 기록하는 프로그램으로 바꿔 돌렸을 때도 73건이 통과했고, 기기 도구 호출은 0회였습니다. 수정 전 파일의 대조 실행에서는 `claude -p /usage`와 `codex app-server` 호출이 기록됐습니다.\n- 이 파일의 실행 시간은 104초에서 11초로 줄었습니다.\n- 지정된 명령의 나머지 파일 10개는 세 묶음으로 나눠 돌려 262건이 통과했습니다.\n- `vibe check --tier task`(로비 테스트와 lint)가 통과했습니다.\n\n**한계**\n- 지정된 명령은 한 번에 돌리지 않고 나눠서 돌렸습니다.\n- `test/hyper-rooms.test.mjs`의 같은 이름 테스트도 코드상 사용량 읽기를 시작할 수 있습니다. touches 밖이라 고치거나 재지 않았고 태스크의 limits에 적었습니다.\n- 전체 검사(`npm run check`)는 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1905,
+      "at": "2026-12-28T10:45:51.117Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "5286955e-0c29-41f7-ad5e-fba1939f7a34",
+          "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-1",
+          "status": "reviewing",
+          "commit": "52aa0827e2ad7dba7c771f63a8640e461544caf5",
+          "baseCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+          "submissionId": "b99f64bf-aad7-4a3d-92d0-f30db4c9a83d",
+          "createdAt": "2026-12-28T10:45:51.117Z"
+        }
+      }
+    },
+    {
+      "sequence": 1906,
+      "at": "2026-12-28T10:45:52.051Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "bc7d33f7-ea1e-410a-9d4f-27715595df0c",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T10:45:52.051Z"
+        }
+      }
+    },
+    {
+      "sequence": 1907,
+      "at": "2026-12-28T10:45:52.172Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "fa1248fc-35ce-4141-9e11-01f3988f9ebb",
+      "taskId": "T713",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "bc7d33f7-ea1e-410a-9d4f-27715595df0c",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T10:45:52.051Z"
+        }
+      }
+    },
+    {
+      "sequence": 1908,
+      "at": "2026-12-28T10:46:12.859Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1909,
+      "at": "2026-12-28T10:46:13.221Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1910,
+      "at": "2026-12-28T10:46:13.409Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1911,
+      "at": "2026-12-28T10:46:14.108Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "b8b0c819f2fa0cc65047d676c88cef39f53ce56e",
+        "submittedBase": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+        "submissionId": "b541b3c4-7f84-4207-8977-5d879101ffbf",
+        "submittedAt": "2026-12-28T10:46:14.108Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T701",
+            "commit": "b8b0c819f2fa0cc65047d676c88cef39f53ce56e",
+            "at": "2026-12-28T10:46:14.035Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T10:46:13.592Z",
+                "finishedAt": "2026-12-28T10:46:13.921Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T10:46:13.592Z",
+            "finishedAt": "2026-12-28T10:46:13.921Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1912,
+      "at": "2026-12-28T10:46:14.229Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "5c991b4e-7041-4cc1-9793-2a4241934f71",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T10:38:49.363Z",
+          "finishedAt": "2026-12-28T10:46:14.229Z",
+          "error": null,
+          "summary": "T701 구현 완료: `vibe loop`와 `work run`이 `--prefer`를 태스크 `run:`보다 먼저 써서 모든 워커를 배정합니다. 리뷰어에는 선호가 가지 않습니다.\n\n동작\n- 선호 도구가 한도면 바로 다음 조합으로 시작합니다. 모든 도구가 한도면 선호가 없을 때처럼 기다립니다.\n- loop는 선호·실제 조합·다른 이유를 dry-run `routing`, manifest, 단위 영수증, 보고서에 남깁니다.\n- work run은 dry-run `routing`, 실행 결과, `work run --status`의 `prefer`·`routes`에 남깁니다.\n- `--provider`·`--model`·`--providers`와 함께 쓰면 단위 시작 전에 거절합니다.\n- 분리된 호스트와 loop의 시작·재실행 명령 줄이 선호를 유지합니다. work run은 저장된 재실행 명령이 없어 같은 줄을 `--prefer`와 함께 다시 실행해야 합니다.\n- 멈춘 단위가 다음 선호 조합으로 옮겨 가면 기존 상향처럼 decided로 기록합니다.\n\n검증\n- `vibe check --tier task`를 다섯 부분으로 나눠 돌렸고 모두 통과했습니다: lint, 관련 테스트 파일 15개의 테스트 218건.\n- 카탈로그·한도·도구는 모두 대역이며 실제 에이전트 도구로는 돌리지 않았습니다.\n- `npm run check`와 CI는 돌리지 않았고 공동 최종 관문에 넘깁니다.\n\n한계 (touches 밖이라 고치지 않음)\n- `src/loop-control.mjs`의 `loopCommand`가 `--prefer`를 쓰지 않아 `src/vibe-loop.mjs`에서 덧붙입니다.\n- `docs/cli.md`에 새 출력 필드 설명이 없습니다.\n- 다른 기기로 넘기는 묶음 사본에는 마지막 실행의 `prefer`·`routes`가 빠집니다.\n\nimpl notes가 바꾸라고 한 테스트 기대값은 기준 커밋에서 이미 바뀌어 있어 그대로 통과합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1913,
+      "at": "2026-12-28T10:46:17.485Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "17d7b5cb-6b16-45d8-ba89-52b3ab83d7e5",
+          "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-3",
+          "status": "reviewing",
+          "commit": "b8b0c819f2fa0cc65047d676c88cef39f53ce56e",
+          "baseCommit": "03f2e1c1cf3d813a3c8d235d45ea1f4bef375ed8",
+          "submissionId": "b541b3c4-7f84-4207-8977-5d879101ffbf",
+          "createdAt": "2026-12-28T10:46:17.485Z"
+        }
+      }
+    },
+    {
+      "sequence": 1914,
+      "at": "2026-12-28T10:46:18.374Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "efeafa02-6ec6-4ee5-9ba5-bd4591591a1a",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T10:46:18.374Z"
+        }
+      }
+    },
+    {
+      "sequence": 1915,
+      "at": "2026-12-28T10:46:18.496Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "efeafa02-6ec6-4ee5-9ba5-bd4591591a1a",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T10:46:18.374Z"
+        }
+      }
+    },
+    {
+      "sequence": 1916,
+      "at": "2026-12-28T10:46:25.417Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "33dc1a52-fe74-4c24-99a3-a0c95512ed8e",
+          "owner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74/reviewer-2",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T700 at 92225495 meets its four acceptance items and ARCH-15; I found no P1 or P2 defects.\n- Routing: a scout runs on the first preference that can run, else on the ordinary route.\n- Limits: each recorded limit moves it to the next preference, then the usual order, within the original time budget. The loop ends because a route already tried stops it. Account labels are part of that check, so the tool's next account can still run the same model.\n- Pins: a preference leaves `pinned` false. A scout with `--effort` and no preference is still never repeated. `--prefer` with `--provider`, `--providers` or `--model` is refused before any session starts.\n- Output: `preference` and `preferenceText` appear in the preview and the result, which the CLI prints as the same JSON with or without `--json`. On failure `preferenceText` goes into the error details, which both modes print.\n- Other callers: the assertions on `workScout` results in the agent-adapter, usage-measurement, vibe-ab and vibe-yammy tests still match the new result shape by reading.\n- Evidence: I ran no tests. The worker's record reports 39 passing tests in the three affected files plus lint and check; the board itself records only the lint run. The full gate is left to the coordinator host. User docs for `--prefer` belong to T712.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T700 src/work-scout.mjs:152",
+              "message": "Optional: no test covers a preferred scout that finally fails. That path puts `preferenceText` into the error details and joins three or more failures into one message (lines 140-143). A case where agy, claude and codex all hit a limit would check that the loop ends, that the message lists each route once and that the details name the preference."
+            },
+            {
+              "priority": "P3",
+              "where": "T700 src/work-scout.mjs:126",
+              "message": "Optional: when a limit was recorded but routing returns a route already tried, the loop breaks without a reason. The other no-route exits add '다시 돌릴 조합이 없습니다: …' to the details. Adding the same line here would tell the coordinator why the scout stopped. It needs a recorded limit that does not block its own route, so it is unlikely."
+            }
+          ],
+          "commit": "92225495cb5d643902df51601bda57f655b20429",
+          "baseCommit": "c2ab1cf21e5c37391fa3ab925efca5a06a411caf",
+          "submissionId": "7c605e92-5c98-4cfd-9c8c-59b2815a55bf",
+          "createdAt": "2026-12-28T10:44:41.898Z",
+          "finishedAt": "2026-12-28T10:46:25.417Z"
+        }
+      }
+    },
+    {
+      "sequence": 1917,
+      "at": "2026-12-28T10:46:25.538Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "b766165c-f412-4e33-8665-13290d0f5cd9",
+          "runner": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T10:44:42.865Z",
+          "finishedAt": "2026-12-28T10:46:25.537Z",
+          "error": null,
+          "summary": "T700 at 92225495 meets its four acceptance items and ARCH-15; I found no P1 or P2 defects.\n- Routing: a scout runs on the first preference that can run, else on the ordinary route.\n- Limits: each recorded limit moves it to the next preference, then the usual order, within the original time budget. The loop ends because a route already tried stops it. Account labels are part of that check, so the tool's next account can still run the same model.\n- Pins: a preference leaves `pinned` false. A scout with `--effort` and no preference is still never repeated. `--prefer` with `--provider`, `--providers` or `--model` is refused before any session starts.\n- Output: `preference` and `preferenceText` appear in the preview and the result, which the CLI prints as the same JSON with or without `--json`. On failure `preferenceText` goes into the error details, which both modes print.\n- Other callers: the assertions on `workScout` results in the agent-adapter, usage-measurement, vibe-ab and vibe-yammy tests still match the new result shape by reading.\n- Evidence: I ran no tests. The worker's record reports 39 passing tests in the three affected files plus lint and check; the board itself records only the lint run. The full gate is left to the coordinator host. User docs for `--prefer` belong to T712."
+        }
+      }
+    },
+    {
+      "sequence": 1918,
+      "at": "2026-12-28T10:46:25.853Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7c57f600-7ddd-4625-a8bc-ee2c2e079489",
+      "taskId": "T700",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
