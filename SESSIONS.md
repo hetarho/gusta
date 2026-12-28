@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | strength | hq-dev1-pve2-vm2 | autopilot | 2026-12-28T05:58Z | 2026-12-28T07:32Z | T699 | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | eaca9eb304bdc799e7a2a321 |
 | brandweb | srv2304254 | autopilot | 2026-12-28T08:15Z | 2026-12-28T08:15Z | - | gusta-session-start-brandweb-8fe4f1ff | b3a8994e80d3 | ac55cb7c221b2cc542ea6f05 |
-| tokcost | srv2304254 | autopilot | 2026-12-28T08:44Z | 2026-12-28T09:07Z | T717 | gusta-session-start-tokcost-71c663e7 | dc0505d16ba8 | 3d06923682e17b8a330a329d |
+| tokcost | srv2304254 | autopilot | 2026-12-28T08:44Z | 2026-12-28T09:08Z | - | gusta-session-start-tokcost-71c663e7 | 885c4420 | 3d06923682e17b8a330a329d |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -800,8 +800,10 @@ gusta-kind: sessions
 | T715 | tokcost | gusta-session-start-tokcost-71c663e7 | 3925cac03a2b | 2026-12-28T09:00Z |
 | T716 | tokcost | gusta-session-start-tokcost-71c663e7 | c0a2fc868fcb | 2026-12-28T09:05Z |
 | T720 | tokcost | gusta-session-start-tokcost-71c663e7 | 957c90b548eb | 2026-12-28T09:07Z |
+| T717 | tokcost | gusta-session-start-tokcost-71c663e7 | 885c4420 | 2026-12-28T09:08Z |
 
 ## log
+- 261228 T717 done
 - 261228 T720 done
 - 261228 T716 done
 - 261228 T715 done
@@ -821,4 +823,3 @@ gusta-kind: sessions
 - 261228 strength: the owner is away. Open judgements go to the inbox and the work lands on develop; if a defect is too serious for develop, it stays on develop-next with a note
 - 261228 gusta-update-ssot ARCH start (review/token-cost-261224: gap reading before implementation)
 - 261228 T662 done
-- 261228 T672 done
