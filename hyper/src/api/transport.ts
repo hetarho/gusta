@@ -46,7 +46,7 @@ export type Session = {
 };
 export type PairResult = { paired?: boolean; error?: string; triesLeft?: number; remaining?: number };
 type Payloads = { rooms: Room | Room[] | { rooms: Room[] } | null; notice: Notice; frame: ChatFrame };
-export type HyperEvent = {
+export type ServerEvent = {
   /** `conversation` is the id of the one it belongs to. A server with one conversation per stream names none. */
   [Kind in keyof Payloads]: { id: number; at?: string; stream: string; kind: Kind; data: Payloads[Kind]; conversation?: string }
 }[keyof Payloads] | {
@@ -55,7 +55,7 @@ export type HyperEvent = {
 };
 
 export interface Transport {
-  events(streams: string[], afterId: number, onEvent: (event: HyperEvent) => void,
+  events(streams: string[], afterId: number, onEvent: (event: ServerEvent) => void,
     onState: (state: Connection | 'unpaired') => void): () => void;
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body: unknown): Promise<T>;
@@ -143,7 +143,7 @@ export function createTransport({
         current.onopen = () => { if (active()) onState('online'); };
         current.onmessage = ({ data }) => {
           if (!active()) return;
-          let event: HyperEvent;
+          let event: ServerEvent;
           try { event = JSON.parse(data); } catch { return; }
           if (!event || !Number.isSafeInteger(event.id) || event.id <= cursor ||
               !contract.eventKinds.includes(event.kind)) return;

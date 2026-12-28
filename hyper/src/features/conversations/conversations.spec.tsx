@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
-import { HttpError, lobbyStream, type HyperEvent, type Transport } from '../../api/transport';
+import { HttpError, lobbyStream, type ServerEvent, type Transport } from '../../api/transport';
 import { createStore, type View } from '../../app/store';
 import { conversationServer } from '../../api/conversations.fake';
 import type { Speech } from '../voice/speech';
@@ -34,7 +34,7 @@ async function mount(server: ReturnType<typeof conversationServer>, { language =
     throw new HttpError(404, null);
   });
   const post = vi.fn(async (path: string, body: unknown): Promise<unknown> => server.post(path, body as Record<string, unknown>) ?? null);
-  let deliver!: (event: HyperEvent) => void;
+  let deliver!: (event: ServerEvent) => void;
   const store = createStore({
     get: get as Transport['get'], post: post as Transport['post'],
     del: async () => { throw new HttpError(404, null); },
@@ -61,7 +61,7 @@ async function mount(server: ReturnType<typeof conversationServer>, { language =
     /** The server says that a conversation has another state. */
     setState(stream: string, id: string, state: string) {
       states.set(id, state);
-      deliver({ id: 1000, stream, kind: 'conversations', data: { id, state, open: true }, conversation: id } as unknown as HyperEvent);
+      deliver({ id: 1000, stream, kind: 'conversations', data: { id, state, open: true }, conversation: id } as unknown as ServerEvent);
     },
     open: (view: View | null) => act(async () => store.navigate(view)),
     press: (target: HTMLElement) => act(async () => target.click()),

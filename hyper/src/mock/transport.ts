@@ -1,4 +1,4 @@
-import { HttpError, lobbyStream, roomStream, routes, systemStream, type HyperEvent, type Room, type Transport } from '../api/transport';
+import { HttpError, lobbyStream, roomStream, routes, systemStream, type Room, type ServerEvent, type Transport } from '../api/transport';
 import { hostZone, liveValues, notSetUp, releaseRecord } from './data';
 import { roomStatus, type MockEngine } from './engine';
 import type { MockProduct, MockState, RoomStatus } from './types';
@@ -139,9 +139,9 @@ export function createMockTransport(engine: MockEngine): Transport {
       let previousConnection = '';
       let previousLive: MockState['live'] | undefined;
       cursor = Math.max(cursor, afterId);
-      const publish = (event: Omit<Extract<HyperEvent, { kind: 'rooms' }>, 'id'> |
-        Omit<Extract<HyperEvent, { kind: 'notice' }>, 'id'> |
-        Omit<Extract<HyperEvent, { kind: 'frame' }>, 'id'>) => {
+      const publish = (event: Omit<Extract<ServerEvent, { kind: 'rooms' }>, 'id'> |
+        Omit<Extract<ServerEvent, { kind: 'notice' }>, 'id'> |
+        Omit<Extract<ServerEvent, { kind: 'frame' }>, 'id'>) => {
         if (!streams.length || streams.includes(event.stream)) onEvent({ ...event, id: ++cursor });
       };
       const update = () => {

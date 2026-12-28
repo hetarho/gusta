@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T15:52:33.940Z",
-  "sourceCommit": "34556ab044abb80e045729b4844828c27d77bffb",
+  "snapshotAt": "2026-12-28T16:01:56.729Z",
+  "sourceCommit": "4f1d1591cf8a4abf987ee4ff19db07207ef267dd",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,12 +113,12 @@
   },
   "summary": {
     "total": 19,
-    "completed": 16,
-    "remaining": 3,
-    "running": 0,
+    "completed": 17,
+    "remaining": 2,
+    "running": 1,
     "review": 0,
     "blocked": 0,
-    "unassigned": 3
+    "unassigned": 1
   },
   "tasks": [
     {
@@ -128,17 +128,7 @@
         "T660",
         "T665"
       ],
-      "status": "todo"
-    },
-    {
-      "id": "T685",
-      "title": "The web client's own identifiers and package name lose the word hyper, and its browser keys stay",
-      "dep": [
-        "T661",
-        "T662",
-        "T665"
-      ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T686",
@@ -1447,6 +1437,7 @@
       "submittedAt": "2026-12-28T15:02:22.826Z",
       "integratedCommit": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb",
       "integratedAt": "2026-12-28T15:03:19.994Z",
+      "cleanedAt": "2026-12-28T15:53:32.354Z",
       "risk": null,
       "dispatch": {
         "id": "36c49bbf-2d1d-4665-b382-bd8d448c045e",
@@ -1541,6 +1532,7 @@
       "submittedAt": "2026-12-28T15:27:57.283Z",
       "integratedCommit": "34556ab044abb80e045729b4844828c27d77bffb",
       "integratedAt": "2026-12-28T15:28:51.158Z",
+      "cleanedAt": "2026-12-28T15:53:32.742Z",
       "risk": null,
       "dispatch": {
         "id": "34369645-aa4a-44ec-a9ee-d95a533854b6",
@@ -1623,6 +1615,9 @@
       "submittedBase": "34556ab044abb80e045729b4844828c27d77bffb",
       "submissionId": "a2e78f53-0e5a-490a-a166-a7575b4989a6",
       "submittedAt": "2026-12-28T15:51:01.525Z",
+      "integratedCommit": "4f1d1591cf8a4abf987ee4ff19db07207ef267dd",
+      "integratedAt": "2026-12-28T15:52:35.134Z",
+      "cleanedAt": "2026-12-28T15:53:33.462Z",
       "risk": null,
       "dispatch": {
         "id": "8f98e0a3-5315-4b2e-bf88-93039c441dab",
@@ -1669,6 +1664,108 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T15:51:01.082Z",
           "finishedAt": "2026-12-28T15:51:01.334Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T15:52:34.420Z",
+          "finishedAt": "2026-12-28T15:52:34.662Z"
+        }
+      ]
+    },
+    {
+      "id": "6f73b4b9-1382-4778-9b9c-910a2fe5d2ff",
+      "group": "onebrand",
+      "taskId": "T666",
+      "tasks": [
+        "T666"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T15:52:37.088Z",
+      "startCommit": "4f1d1591cf8a4abf987ee4ff19db07207ef267dd",
+      "dispatch": {
+        "id": "41822bcf-7f56-4e90-a263-f46c15c4d82e",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-28T15:52:37.980Z"
+      }
+    },
+    {
+      "id": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "group": "onebrand",
+      "taskId": "T685",
+      "tasks": [
+        "T685"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-28T15:52:38.090Z",
+      "startCommit": "4f1d1591cf8a4abf987ee4ff19db07207ef267dd",
+      "verifiedCommit": "19fc41d36bd411158db93802e3c03d89d0d138b5",
+      "submittedBase": "4f1d1591cf8a4abf987ee4ff19db07207ef267dd",
+      "submissionId": "7f6343f7-0cd4-4581-84c5-f3d6fe3b2e06",
+      "submittedAt": "2026-12-28T16:00:22.347Z",
+      "risk": null,
+      "dispatch": {
+        "id": "5c781e00-496e-4cb8-975f-211ba0e431c2",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-28T16:00:23.133Z",
+        "finishedAt": "2026-12-28T16:01:55.721Z",
+        "error": null,
+        "summary": "T685 at 19fc41d3 meets its acceptance against base 4f1d1591. `HyperEvent` is now `ServerEvent`, and the package is `gusta-web` in package.json and both lockfile places. With decision ids, the kept keys and `hyperView` removed, a search of `hyper/` (lockfile excluded) finds no other \"hyper\". The kept keys match HYPER-59. I ran the logic of browser-keys.spec.ts in memory: it passes on the submitted sources and catches a rename of each kept key at every place it is written, plus three added keys under another prefix. I did not mutate the `hyperView` check, only read it. The renamed fixtures match the server: stream `system`, and the refusal 'The server is stopping.' in src/web-lobby.mjs. The hand-over specs in store.spec.ts are unchanged except for the type name elsewhere in the file. The worker's session shows `npm ci` adding 95 packages, 59 client test files with 1186 tests passed, the build done, and 38 root tests passed. I did not rerun those. The host's recorded verification for this commit is lint only, so the full suite and packaging remain for the final gate."
+      },
+      "review": {
+        "id": "fd6691db-9811-41d4-80a3-d2b44ffbee7d",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T685 at 19fc41d3 meets its acceptance against base 4f1d1591. `HyperEvent` is now `ServerEvent`, and the package is `gusta-web` in package.json and both lockfile places. With decision ids, the kept keys and `hyperView` removed, a search of `hyper/` (lockfile excluded) finds no other \"hyper\". The kept keys match HYPER-59. I ran the logic of browser-keys.spec.ts in memory: it passes on the submitted sources and catches a rename of each kept key at every place it is written, plus three added keys under another prefix. I did not mutate the `hyperView` check, only read it. The renamed fixtures match the server: stream `system`, and the refusal 'The server is stopping.' in src/web-lobby.mjs. The hand-over specs in store.spec.ts are unchanged except for the type name elsewhere in the file. The worker's session shows `npm ci` adding 95 packages, 59 client test files with 1186 tests passed, the build done, and 38 root tests passed. I did not rerun those. The host's recorded verification for this commit is lint only, so the full suite and packaging remain for the final gate.",
+        "findings": [],
+        "commit": "19fc41d36bd411158db93802e3c03d89d0d138b5",
+        "baseCommit": "4f1d1591cf8a4abf987ee4ff19db07207ef267dd",
+        "submissionId": "7f6343f7-0cd4-4581-84c5-f3d6fe3b2e06",
+        "createdAt": "2026-12-28T16:00:22.678Z",
+        "finishedAt": "2026-12-28T16:01:55.702Z"
+      },
+      "steps": [
+        {
+          "taskId": "T685",
+          "commit": "19fc41d36bd411158db93802e3c03d89d0d138b5",
+          "at": "2026-12-28T16:00:22.334Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T16:00:21.948Z",
+              "finishedAt": "2026-12-28T16:00:22.189Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T16:00:21.948Z",
+          "finishedAt": "2026-12-28T16:00:22.189Z"
         }
       ]
     }
@@ -11100,6 +11197,521 @@
       "group": "onebrand",
       "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
       "taskId": "T665",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 406,
+      "at": "2026-12-28T15:52:34.795Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T15:52:34.420Z",
+            "finishedAt": "2026-12-28T15:52:34.662Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 407,
+      "at": "2026-12-28T15:52:35.134Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "4f1d1591cf8a4abf987ee4ff19db07207ef267dd",
+        "integratedAt": "2026-12-28T15:52:35.134Z"
+      }
+    },
+    {
+      "sequence": 408,
+      "at": "2026-12-28T15:52:37.088Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f73b4b9-1382-4778-9b9c-910a2fe5d2ff",
+      "taskId": "T666",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "6f73b4b9-1382-4778-9b9c-910a2fe5d2ff",
+        "group": "onebrand",
+        "taskId": "T666",
+        "tasks": [
+          "T666"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T15:52:37.088Z",
+        "startCommit": "4f1d1591cf8a4abf987ee4ff19db07207ef267dd"
+      }
+    },
+    {
+      "sequence": 409,
+      "at": "2026-12-28T15:52:37.667Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f73b4b9-1382-4778-9b9c-910a2fe5d2ff",
+      "taskId": "T666",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 410,
+      "at": "2026-12-28T15:52:37.980Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f73b4b9-1382-4778-9b9c-910a2fe5d2ff",
+      "taskId": "T666",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "41822bcf-7f56-4e90-a263-f46c15c4d82e",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T15:52:37.980Z"
+        }
+      }
+    },
+    {
+      "sequence": 411,
+      "at": "2026-12-28T15:52:38.003Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f73b4b9-1382-4778-9b9c-910a2fe5d2ff",
+      "taskId": "T666",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "41822bcf-7f56-4e90-a263-f46c15c4d82e",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T15:52:37.980Z"
+        }
+      }
+    },
+    {
+      "sequence": 412,
+      "at": "2026-12-28T15:52:38.090Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+        "group": "onebrand",
+        "taskId": "T685",
+        "tasks": [
+          "T685"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T15:52:38.090Z",
+        "startCommit": "4f1d1591cf8a4abf987ee4ff19db07207ef267dd"
+      }
+    },
+    {
+      "sequence": 413,
+      "at": "2026-12-28T15:52:38.664Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 414,
+      "at": "2026-12-28T15:52:38.979Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "867f9ef4-0c34-407f-b0e9-d1491b6fb50c",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T15:52:38.979Z"
+        }
+      }
+    },
+    {
+      "sequence": 415,
+      "at": "2026-12-28T15:52:39.001Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "867f9ef4-0c34-407f-b0e9-d1491b6fb50c",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T15:52:38.979Z"
+        }
+      }
+    },
+    {
+      "sequence": 416,
+      "at": "2026-12-28T15:53:31.997Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 417,
+      "at": "2026-12-28T15:53:32.354Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T15:53:32.354Z"
+      }
+    },
+    {
+      "sequence": 418,
+      "at": "2026-12-28T15:53:32.390Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 419,
+      "at": "2026-12-28T15:53:32.742Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T15:53:32.742Z"
+      }
+    },
+    {
+      "sequence": 420,
+      "at": "2026-12-28T15:53:32.774Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 421,
+      "at": "2026-12-28T15:53:33.462Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "80736503-dfdd-41c0-a703-cd9923cc3aef",
+      "taskId": "T665",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T15:53:33.462Z"
+      }
+    },
+    {
+      "sequence": 422,
+      "at": "2026-12-28T16:00:21.516Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 423,
+      "at": "2026-12-28T16:00:21.755Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 424,
+      "at": "2026-12-28T16:00:21.795Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 425,
+      "at": "2026-12-28T16:00:22.347Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "19fc41d36bd411158db93802e3c03d89d0d138b5",
+        "submittedBase": "4f1d1591cf8a4abf987ee4ff19db07207ef267dd",
+        "submissionId": "7f6343f7-0cd4-4581-84c5-f3d6fe3b2e06",
+        "submittedAt": "2026-12-28T16:00:22.347Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T685",
+            "commit": "19fc41d36bd411158db93802e3c03d89d0d138b5",
+            "at": "2026-12-28T16:00:22.334Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T16:00:21.948Z",
+                "finishedAt": "2026-12-28T16:00:22.189Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T16:00:21.948Z",
+            "finishedAt": "2026-12-28T16:00:22.189Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 426,
+      "at": "2026-12-28T16:00:22.364Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "867f9ef4-0c34-407f-b0e9-d1491b6fb50c",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T15:52:38.979Z",
+          "finishedAt": "2026-12-28T16:00:22.364Z",
+          "error": null,
+          "summary": "웹 클라이언트에 남은 hyper는 브라우저 저장 키, 히스토리 필드 `hyperView`, 결정 ID뿐입니다. 저장 키는 하나도 바꾸지 않았으므로 업그레이드하거나 이전 버전으로 돌아가도 언어·테마·읽음 표시·미전송 초안을 같은 이름으로 읽습니다.\n\n**바꾼 것**\n- 이벤트 타입은 `HyperEvent`에서 `ServerEvent`로, 패키지 이름은 `gusta-web`으로 바꿨습니다(`package.json`, `package-lock.json` 두 곳).\n- 주석, 목 데이터의 작성자 이름, 테스트 fixture도 가리키는 대상에 맞춰 고쳤습니다. T657이 이 태스크로 넘긴 `lobby.spec.tsx:145`의 옛 서버 문구도 포함입니다.\n- 새 스펙 `hyper/src/app/browser-keys.spec.ts`는 소스의 저장소 호출에서 키를 찾아 HYPER-59 목록과 비교합니다. 키가 사라지거나, 다른 접두어나 두 번째 이름으로 쓰면 실패합니다.\n\n**확인한 것**\n- `npm --prefix hyper ci`, `npm --prefix hyper run check`(타입, 테스트 1,186개, 빌드), `test/settings.test.mjs`(38개), `node ./bin/gusta.mjs lint`가 통과했습니다. lint 경고 1건은 T693의 것입니다.\n- 임시 사본에서 키를 23가지로 바꿔 보니 새 스펙이 매번 실패했습니다.\n- 초안 인계 스펙은 `hyper/src/app/store.spec.ts`에 있고, 고치지 않은 채 통과합니다.\n- `gusta-hyper` 검색에 남은 `src` 17줄은 모두 설치된 호스트의 이름, 옛 기기 쿠키, 로비 스킬 경로이며 패키지 이름을 읽는 곳은 없습니다.\n\n**남은 것**\n- 전체 스위트와 패키징은 최종 관문에 넘깁니다. 실제 기기에서 업그레이드나 복귀는 관찰하지 않았습니다.\n- 새 스펙은 `localStorage.name = value`처럼 속성으로 쓰는 경우를 잡지 못합니다. 지금 클라이언트에는 그런 코드가 없습니다."
+        }
+      }
+    },
+    {
+      "sequence": 427,
+      "at": "2026-12-28T16:00:22.678Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "fd6691db-9811-41d4-80a3-d2b44ffbee7d",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "19fc41d36bd411158db93802e3c03d89d0d138b5",
+          "baseCommit": "4f1d1591cf8a4abf987ee4ff19db07207ef267dd",
+          "submissionId": "7f6343f7-0cd4-4581-84c5-f3d6fe3b2e06",
+          "createdAt": "2026-12-28T16:00:22.678Z"
+        }
+      }
+    },
+    {
+      "sequence": 428,
+      "at": "2026-12-28T16:00:23.133Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5c781e00-496e-4cb8-975f-211ba0e431c2",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T16:00:23.133Z"
+        }
+      }
+    },
+    {
+      "sequence": 429,
+      "at": "2026-12-28T16:00:23.157Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5c781e00-496e-4cb8-975f-211ba0e431c2",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T16:00:23.133Z"
+        }
+      }
+    },
+    {
+      "sequence": 430,
+      "at": "2026-12-28T16:01:55.702Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "fd6691db-9811-41d4-80a3-d2b44ffbee7d",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T685 at 19fc41d3 meets its acceptance against base 4f1d1591. `HyperEvent` is now `ServerEvent`, and the package is `gusta-web` in package.json and both lockfile places. With decision ids, the kept keys and `hyperView` removed, a search of `hyper/` (lockfile excluded) finds no other \"hyper\". The kept keys match HYPER-59. I ran the logic of browser-keys.spec.ts in memory: it passes on the submitted sources and catches a rename of each kept key at every place it is written, plus three added keys under another prefix. I did not mutate the `hyperView` check, only read it. The renamed fixtures match the server: stream `system`, and the refusal 'The server is stopping.' in src/web-lobby.mjs. The hand-over specs in store.spec.ts are unchanged except for the type name elsewhere in the file. The worker's session shows `npm ci` adding 95 packages, 59 client test files with 1186 tests passed, the build done, and 38 root tests passed. I did not rerun those. The host's recorded verification for this commit is lint only, so the full suite and packaging remain for the final gate.",
+          "findings": [],
+          "commit": "19fc41d36bd411158db93802e3c03d89d0d138b5",
+          "baseCommit": "4f1d1591cf8a4abf987ee4ff19db07207ef267dd",
+          "submissionId": "7f6343f7-0cd4-4581-84c5-f3d6fe3b2e06",
+          "createdAt": "2026-12-28T16:00:22.678Z",
+          "finishedAt": "2026-12-28T16:01:55.702Z"
+        }
+      }
+    },
+    {
+      "sequence": 431,
+      "at": "2026-12-28T16:01:55.721Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "5c781e00-496e-4cb8-975f-211ba0e431c2",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T16:00:23.133Z",
+          "finishedAt": "2026-12-28T16:01:55.721Z",
+          "error": null,
+          "summary": "T685 at 19fc41d3 meets its acceptance against base 4f1d1591. `HyperEvent` is now `ServerEvent`, and the package is `gusta-web` in package.json and both lockfile places. With decision ids, the kept keys and `hyperView` removed, a search of `hyper/` (lockfile excluded) finds no other \"hyper\". The kept keys match HYPER-59. I ran the logic of browser-keys.spec.ts in memory: it passes on the submitted sources and catches a rename of each kept key at every place it is written, plus three added keys under another prefix. I did not mutate the `hyperView` check, only read it. The renamed fixtures match the server: stream `system`, and the refusal 'The server is stopping.' in src/web-lobby.mjs. The hand-over specs in store.spec.ts are unchanged except for the type name elsewhere in the file. The worker's session shows `npm ci` adding 95 packages, 59 client test files with 1186 tests passed, the build done, and 38 root tests passed. I did not rerun those. The host's recorded verification for this commit is lint only, so the full suite and packaging remain for the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 432,
+      "at": "2026-12-28T16:01:55.836Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "16ad6f23-4e9e-4b44-9d24-78efbace6342",
+      "taskId": "T685",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

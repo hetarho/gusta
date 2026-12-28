@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createEngine } from '../mock/engine';
 import { createMockTransport } from '../mock/transport';
-import { createTransport, HttpError, READ, type Connection, type HyperEvent } from './transport';
+import { createTransport, HttpError, READ, type Connection, type ServerEvent } from './transport';
 
 class FakeSource {
   static opened: FakeSource[] = [];
@@ -22,7 +22,7 @@ it('reopens after the last received id and reports loss and recovery', async () 
   vi.useFakeTimers();
   const request = vi.fn(async () => Response.json({ paired: true }));
   const transport = createTransport({ request, EventStream: FakeSource as unknown as typeof EventSource, retryMs: 10 });
-  const events: HyperEvent[] = [];
+  const events: ServerEvent[] = [];
   const states: (Connection | 'unpaired')[] = [];
   const stop = transport.events([], 7, (event) => events.push(event), (state) => states.push(state));
   const [first] = FakeSource.opened;

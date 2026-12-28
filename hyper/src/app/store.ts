@@ -1,6 +1,6 @@
 import {
   externalRoutes, HttpError, lobbyStream, READ, roomStream, routes,
-  type Connection, type HyperEvent, type Notice, type PairResult, type Room, type Session, type Transport,
+  type Connection, type Notice, type PairResult, type Room, type ServerEvent, type Session, type Transport,
 } from '../api/transport';
 import {
   accountPath, readAccounts, readSignInChunk, signInPath,
@@ -295,7 +295,7 @@ export function readMove(data: unknown): MoveState | undefined {
   } : undefined;
 }
 
-type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
+type NoticeEvent = Extract<ServerEvent, { kind: 'notice' }>;
 type NoticeItem = Notice | NoticeEvent;
 
 export type PairCode = { code: string; expiresAt: string };
@@ -766,7 +766,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       theme: serverTheme, themePending: false, themeError: null });
   }
 
-  function onEvent(event: HyperEvent) {
+  function onEvent(event: ServerEvent) {
     cursor = event.id;
     if (event.kind === 'rooms') void refreshRooms();
     if (event.kind === 'accounts' && accountsLoad) void loadAccounts();

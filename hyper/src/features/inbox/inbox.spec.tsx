@@ -38,7 +38,7 @@ afterEach(async () => {
 });
 
 function answer(path: string) {
-  const url = new URL(path, 'http://hyper');
+  const url = new URL(path, 'http://server');
   if (broken) throw new HttpError(424, { error: broken, reason: 'failed' });
   const kind = url.searchParams.get('kind');
   const rows = server.filter((row) => !kind || row.kind === kind);

@@ -4,7 +4,7 @@ import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { conversationServer } from '../../api/conversations.fake';
-import { HttpError, lobbyStream, type HyperEvent, type Transport } from '../../api/transport';
+import { HttpError, lobbyStream, type ServerEvent, type Transport } from '../../api/transport';
 import { createStore, type View } from '../../app/store';
 
 const ROOM = { stream: 'room:sample', id: 'sample' };
@@ -37,7 +37,7 @@ async function mount(server: ReturnType<typeof conversationServer>, { language =
   const store = createStore({
     get: get as Transport['get'], post: post as Transport['post'],
     del: async () => { throw new HttpError(404, null); },
-    events: (_streams, _after, onEvent: (event: HyperEvent) => void, onState) => {
+    events: (_streams, _after, onEvent: (event: ServerEvent) => void, onState) => {
       server.listen(onEvent, onState);
       return () => {};
     },

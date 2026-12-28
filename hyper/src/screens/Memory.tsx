@@ -1,4 +1,4 @@
-// What the hyper orchestrator saved. The owner reads and deletes: it saves entries in its own turns (HYPER-22).
+// What the lobby's session saved. The owner reads and deletes: it saves entries in its own turns (HYPER-22).
 import { useEffect, useState } from 'react';
 import type { Answer } from '../api/accounts';
 import type { MemoryEntry } from '../api/memory';

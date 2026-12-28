@@ -5,7 +5,7 @@ import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { conversationServer } from '../../api/conversations.fake';
-import { HttpError, type Connection, type HyperEvent, type Transport } from '../../api/transport';
+import { HttpError, type Connection, type ServerEvent, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
 import type { ChatFrame } from '../../chat/reduce';
 
@@ -29,7 +29,7 @@ async function open({ failing = false, session = { paired: true, language: 'en' 
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
   let connection!: (state: Connection) => void;
-  let deliver!: (event: HyperEvent) => void;
+  let deliver!: (event: ServerEvent) => void;
   const get = vi.fn(async (path: string): Promise<unknown> => {
     if (path === '/api/session') return session;
     if (path === '/api/rooms') return [{ id: project, name: 'Sample', state: 'question', status: '' }];

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
-import { HttpError, lobbyStream, type Connection, type HyperEvent, type Transport } from '../../api/transport';
+import { HttpError, lobbyStream, type Connection, type ServerEvent, type Transport } from '../../api/transport';
 import { createStore, type View } from '../../app/store';
 import type { ChatFrame } from '../../chat/reduce';
 import { conversationServer } from '../../api/conversations.fake';
@@ -21,7 +21,7 @@ async function mount({ language = 'en', instance, external, server }: {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
   let connection!: (state: Connection) => void;
-  let deliver!: (event: HyperEvent) => void;
+  let deliver!: (event: ServerEvent) => void;
   const room = { id: 'sample', name: 'Sample project', state: 'idle', status: '' };
   const get = vi.fn(async (path: string): Promise<unknown> => {
     if (path === '/api/session') return external
@@ -142,7 +142,7 @@ it('brings the earlier conversation back with the reason when the server refuses
   const server = conversationServer([lobbyStream]);
   const earlier = server.add(lobbyStream, [['Earlier', 'Answer']]);
   await open({ server });
-  const reason = 'The hyper orchestrator is stopping.';
+  const reason = 'The server is stopping.';
   let refuse!: () => void;
   app!.post.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = () => reject(new HttpError(409, { error: reason })); }));
   await app!.press(app!.button()!);

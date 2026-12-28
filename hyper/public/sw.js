@@ -1,4 +1,4 @@
-// Shows the notifications of the Hyper server and opens the conversation or the place of a pressed one.
+// Shows the notifications of the server and opens the conversation or the place of a pressed one.
 // It has no fetch handler and keeps no cache: the client has no offline mode.
 self.addEventListener('install', () => self.skipWaiting())
 

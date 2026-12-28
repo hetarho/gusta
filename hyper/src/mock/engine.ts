@@ -114,7 +114,7 @@ export function createEngine(mode: MockMode) {
     return message;
   }
 
-  function stream(where: string | null, author: 'coordinator' | 'hyper', text: string, patch: Partial<Message>, done: () => void) {
+  function stream(where: string | null, author: 'coordinator' | 'lobby', text: string, patch: Partial<Message>, done: () => void) {
     const { id } = addMessage(where, author, '', { ...patch, state: 'streaming' });
     const letters = Array.from(text);
     const scope = `stream:${id}`;
@@ -263,8 +263,8 @@ export function createEngine(mode: MockMode) {
       const id = routeWords.find(([, words]) => words.some((word) => text.includes(word)))?.[0] ?? fallbackProjectId;
       const project = state.projects.find((item) => item.id === id);
       const room = state.rooms[id];
-      if (!project || !room) return stream(null, 'hyper', script.noProjects, {}, () => {});
-      stream(null, 'hyper', script.routed(project.name, isBusy(room)), { routedTo: id }, () => {
+      if (!project || !room) return stream(null, 'lobby', script.noProjects, {}, () => {});
+      stream(null, 'lobby', script.routed(project.name, isBusy(room)), { routedTo: id }, () => {
         accept(id, addMessage(id, 'owner', message.text, { viaLobby: true }));
       });
     });

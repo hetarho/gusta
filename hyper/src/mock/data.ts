@@ -299,9 +299,9 @@ const notices: Notice[] = [
 
 const lobbyMessages: Message[] = [
   message('lobby-1', 'owner', 47, '주문 API에 상태 조회를 넣고 싶어요.'),
-  message('lobby-2', 'hyper', 47, '**주문 API** 방에 요청을 넣었습니다. 진행 상황은 그 방에서 볼 수 있습니다.', { routedTo: 'api' }),
+  message('lobby-2', 'lobby', 47, '**주문 API** 방에 요청을 넣었습니다. 진행 상황은 그 방에서 볼 수 있습니다.', { routedTo: 'api' }),
   message('lobby-3', 'owner', 2, '퍼즐 게임에서 줄을 연달아 지우면 보너스 점수를 주고 싶어요.'),
-  message('lobby-4', 'hyper', 2, '**퍼즐 게임** 방에 요청을 넣었습니다. 코디네이터가 바로 시작했습니다.', { routedTo: 'game' }),
+  message('lobby-4', 'lobby', 2, '**퍼즐 게임** 방에 요청을 넣었습니다. 코디네이터가 바로 시작했습니다.', { routedTo: 'game' }),
 ];
 
 /** The zone of the preview domain: a host name of the owner's lies inside it. */

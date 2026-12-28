@@ -25,12 +25,12 @@ export interface Usage {
   resetsAt: Time | null;
 }
 
-export type MessageAuthor = 'owner' | 'coordinator' | 'hyper';
+export type MessageAuthor = 'owner' | 'coordinator' | 'lobby';
 
 /**
  * sending -> sent | failed (retry with `retrySend`)
  * queued: accepted, waits for the current turn, question or run to finish
- * streaming -> sent, for coordinator and hyper messages
+ * streaming -> sent, for coordinator and lobby messages
  */
 export type MessageState = 'sending' | 'sent' | 'failed' | 'queued' | 'streaming';
 
@@ -41,7 +41,7 @@ export interface Message {
   text: string;
   at: Time;
   state: MessageState;
-  /** Set on a hyper reply that put the request into a project's room. */
+  /** Set on a lobby reply that put the request into a project's room. */
   routedTo?: string;
   /** Set on an owner message that reached the room through the lobby. */
   viaLobby?: boolean;
@@ -151,7 +151,7 @@ export interface Notice {
 }
 
 export interface Lobby {
-  /** Owner and hyper messages, oldest first. */
+  /** Owner and lobby messages, oldest first. */
   messages: Message[];
   /** Newest first. */
   notices: Notice[];
