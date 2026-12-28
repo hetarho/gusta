@@ -27,13 +27,12 @@ gusta-registered: true
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
 | project-kit-auto-update | open@261228 |
-| task-check-gate | open@261228 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 60 | 60 | - | 0 |
+| ARCH | 61 | 61 | - | 0 |
 | HYPER | 73 | 73 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -52,6 +51,11 @@ gusta-registered: true
 | T646 | The sketch commands say at once when the room does not show the sketch | ARCH | - | todo |
 | T647 | The exhibits of a room name the sketch previews that have no saved record | HYPER ARCH | - | todo |
 | T648 | The Sketch view shows a notice for a sketch preview that is not saved | HYPER | T647 | todo |
+| T649 | The record of a task check carries the commit and the failed tests, and the host keeps the last run of each command | ARCH | - | todo |
+| T650 | A failed task check is compared with a run on the commit before the task | ARCH | T649 | todo |
+| T651 | The loop keeps a task out of the integration branch for a failure it added | ARCH | T650 | todo |
+| T652 | A failure older than the task gets one repair task from the loop | ARCH | T651 | todo |
+| T653 | A work group returns the work of a worker whose task check failure it added | ARCH | T650 T652 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -90,3 +94,4 @@ gusta-registered: true
 - gusta-implement-task T603 (previews of a session's own project only: T603 first, then T604)
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
 - gusta-implement-task T646 (an unsaved sketch preview is told and shown: T646 and T647 are independent, T648 after T647)
+- gusta-implement-task T649 (a failed task check is compared before the merge: T649, T650, T651, T652 in this order, T653 last)

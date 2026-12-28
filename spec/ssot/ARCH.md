@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r60 | Development and verification rules for the GUSTA kit.
+> r61 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -35,7 +35,7 @@ gusta-first: [1, 3, 5]
   - task, before each done commit: `node ./bin/gusta.mjs lint`
   - batch, once at the closing of the integration branch →~ARCH-30: `XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check`
   - CI, after code push: GitHub Actions CI on pull requests and pushes to the release branch
-  - Run affected deterministic tests for each task. Validate skill structure for skill changes. Run the full suite once per fixed integration candidate and retry failed or affected checks.
+  - Run affected deterministic tests for each task, through `vibe check --tier task` →=ARCH-41. Validate skill structure for skill changes. Run the full suite once per fixed integration candidate and retry failed or affected checks.
   - Isolate test settings and state in the verification worktree so the developer's agent list and language cannot affect fixtures.
   - CI runs Rust formatting, Clippy, tests and the native build before the package checks. Exclude automated E2E at alpha.
   - At alpha a review asks for a change only for a defect that is both likely and serious: wrong behaviour on a main path, a security hole or lost data. Narrow hardening and unlikely inputs are written as notes and never hold integration. Workers fix the same set and no more. ← the owner spends alpha on what breaks, not on what could
@@ -332,7 +332,7 @@ gusta-first: [1, 3, 5]
   - Only finished work is merged. After a review that asked for a change, the session merges again once the repair is done.
   - The merge is a push that the remote accepts only when it holds everything on the branch. When another session was faster, the session takes that in and pushes again. Nothing is forced.
   - A conflict is resolved on the session's own branch, before its merge.
-  - Before a merge only the spec lint runs, and the tests that a resolved conflict affects. No full check and no phase check runs before the closing. ← a full check loads the machine others work on, and only the check of the fixed commit counts →~ARCH-30
+  - Before a merge only the spec lint runs, the tests that a resolved conflict affects, and the comparison of a failed task check →=ARCH-41. No full check and no phase check runs before the closing. ← a full check loads the machine others work on, and only the check of the fixed commit counts →~ARCH-30
   - A session whose work is merged ends, the last one after the closing →~ARCH-30. None waits for another. ← on 261224 a finished session waited 100 of 127 minutes for sessions that still worked, while a full check takes about 6
   - The coordination branch is pushed at every event. At open and at each task boundary a session reads which tasks the others do and which files those tasks declare. Of its runnable tasks it takes first one that overlaps none of them, and when all overlap, the next in the usual order. ← choosing costs nothing, waiting does
   - A work group is one session here. Its lanes merge into the group branch, the finished group merges into the integration branch, and the group runs no full check of its own.
@@ -504,8 +504,21 @@ gusta-first: [1, 3, 5]
   - `vibe sketch serve` answers the picture types png, jpg, gif, webp and avif beside html, css, js, json and svg. At start it names every file in the folder of a type it does not answer. ← a picture answered 404 looks like a broken wireframe
   - A picture that is no svg is seen on the preview only: the save keeps html, css and svg.
   - These are notices, never refusals: the exit code stays 0 and `--json` carries them as fields.
+- ARCH-41 [o] A task reaches the integration branch only when the last run of each of its own checks passed, or failed the same way before the task.
+  - A task check is a run of `vibe check --tier task`: the declared task command and the affected tests the session chose. Each run is recorded with its command, its commit, its result and the tests that failed.
+  - When a unit ends a task, the host reads the last run of each command. Earlier runs do not count. ← a test that fails and is then repaired is the work itself
+  - Every last run passed: the task is merged as before and nothing runs again. ← passing work pays nothing
+  - A command whose last run failed is run once more by the host, on the commit before the task, in a workspace of its own. No model runs for it. A result for the same command and commit is used again.
+  - The two runs are compared by the tests that failed. A test that fails after the task and not before it is a failure the task added. So is one in a test file the earlier commit does not hold. Where the output names no test, a command that failed before the task too counts as the same failure.
+  - A failure the task added keeps the task open and out of the integration branch, and nothing of the session is merged until it is repaired. The unit gets one turn to repair it, with the failed tests named. When the failure remains, the task is parked with them and the loop goes on with tasks that do not need it. ← the session that knows the change repairs it cheapest, and a wrong judgement otherwise shows only at the closing →~ARCH-30
+  - A failure that the commit before the task shows too does not hold the task. The host creates one repair task for it, with the command, the failed tests and the commit, and the report names it. ← a failing test is repaired, by the code or by the test, but not inside a task that did not cause it
+  - While an open repair task names a failed test, no second task is made for that test. The report of a later task names the open one.
+  - Such a repair task is an open task like any other: it holds no merge and no closing, and it runs when the owner asks for the remaining work.
+  - A task that changes files outside `spec/` and has recorded no task check besides the declared command is merged, and the report says so. ← which files need a test differs by project
+  - It covers the units of `vibe loop` and the workers of a work group. The full check of the closing, the reviewer and CI are not changed.
 
 ## chg
+- r61 261228 ARCH-41+ ARCH-5✎ ARCH-27✎ The host ran the declared task command alone, and a task whose last affected-test run failed was merged on the session's own judgement → the host compares a failed last run with the commit before the task, keeps a task out for a failure it added, and makes one repair task for an older failure.
 - r60 261228 ARCH-40+ A served sketch without a saved record, a save without a wireframe and a document format error passed without a word, and `.webp` answered 404 → `sketch serve` and `sketch save` say so at once, and `sketch serve` answers gif, webp and avif and names the files it does not answer.
 - r59 261227 ARCH-39+ Only a choice between options was learned, and a working instruction lasted one conversation → an instruction repeated in three conversations becomes a default after the owner confirms it.
 - r58 261227 ARCH-38✎ A topic the planning record settled left the views only → its choice is recorded and what was not chosen removed, at the save, the server's start and prune. Dropped this way, branches go after the time a closed comparison is kept.
