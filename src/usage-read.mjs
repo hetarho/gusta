@@ -13,7 +13,7 @@ export const SESSION_READS = {}
 
 // What a record says of one account: usageStatement, and as `groups` ({ id, families, usage, usageAt, usageResetAt? })
 // the windows of single groups of models that still count.
-function accountStatement(state, tool, account, now) {
+export function accountStatement(state, tool, account, now) {
   const key = accountKey(tool, account), seen = state?.usage?.[key]
   const groups = (seen?.groups ?? []).map(({ id, families, ...figure }) => ({ id, families,
     ...usageStatement({ usage: { [key]: { ...figure, at: seen.at } } }, tool, { account, now }) })).filter((group) => group.usage !== null)

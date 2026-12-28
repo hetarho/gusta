@@ -6,9 +6,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { agentBriefing, BRIEFING_AGE_MS, briefingCLI, briefingText } from '../src/agent-briefing.mjs'
+import { agentBriefing, BRIEFING_AGE_MS, BRIEFING_LENGTH, briefingCLI, briefingText } from '../src/agent-briefing.mjs'
 import { accountUsageReport, agentCatalog, SIGNED_OUT_FOR_PROJECTS } from '../src/agent-catalog.mjs'
-import { resolvePolicy } from '../src/agent-policy.mjs'
+import { OWN_SETTING, resolvePolicy } from '../src/agent-policy.mjs'
+import { routeAgent } from '../src/agent-route.mjs'
+import { readStrengths } from '../src/agent-strengths.mjs'
 import { SHIPPED_STRENGTHS as shipped } from '../src/agent-strengths-table.mjs'
 import { limitsFile, readLimits, recordLimit, recordUsages, resetLabel } from '../src/provider-limits.mjs'
 import { refreshUsage, SESSION_READS } from '../src/usage-read.mjs'
@@ -26,8 +28,8 @@ const account = (name = 'default', loggedIn = true) => ({ label: name, loggedIn 
 const tool = (name, accounts = [account()], extra = {}) => ({ tool: name, installed: true, status: 'ok', accounts, models: MODELS[name].map((model) => ({ model })), ...extra })
 const missing = (name) => tool(name, [account('default', false)], { installed: false, status: 'not-installed', models: [] })
 const row = (name, account, usage, extra = {}) => ({ tool: name, label: account, state: 'fresh', usage, usageAt: iso(-MINUTE), usageResetAt: RESET, ...extra })
-const brief = ({ agents = 'claude,codex,agy', policy = resolvePolicy({ agents }), tools = [tool('claude'), tool('codex'), tool('agy')], rows = [], entries = [], table = shipped } = {}) =>
-  agentBriefing({ cwd: '/project', env: {} }, { now: () => NOW, catalog: async () => ({ policy, tools }), usage: async () => rows, limits: async () => ({ entries }), table: async () => table })
+const brief = ({ agents = 'claude,codex,agy', policy = resolvePolicy({ agents }), tools = [tool('claude'), tool('codex'), tool('agy')], rows = [], entries = [], record = {}, table = shipped } = {}) =>
+  agentBriefing({ cwd: '/project', env: {} }, { now: () => NOW, catalog: async () => ({ policy, tools }), usage: async () => rows, limits: async () => ({ entries, usage: record }), table: async () => table })
 const lineOf = (text, start) => text.split('\n').find((line) => line.startsWith(`- ${start}`))
 
 test('the briefing holds the policy, each allowed account with its figure, and each listed model with its dated entry or none', async () => {
@@ -63,11 +65,12 @@ test('what cannot run now names its reason and when it is back, and models with 
     rows: [row('claude', 'default', 95), row('claude', 'team', 30), row('claude', 'guess', 50), row('claude', 'full', 100), row('codex', 'default', null, { state: 'signed-out', usageAt: undefined }), row('agy', 'default', 100, { groups: [group] })],
     entries: [limit('claude', 'team', { family: 'opus', resetAt: LATER }), limit('claude', 'guess', { reason: 'rate-limit', source: 'estimated' }), limit('claude', 'full', { resetAt: LATER }), limit('claude', 'default', { resetAt: iso(-1) })] })
   assert.deepEqual(data.accounts.map((entry) => [entry.account, entry.blocked, entry.groups.map(({ families, blocked }) => [families, blocked])]), [
-    ['default', { reason: 'over-switch', backAt: RESET }, []], ['team', null, [[['opus'], { reason: 'usage-limit', backAt: LATER }]]],
+    ['default', null, []], ['team', null, [[['opus'], { reason: 'usage-limit', backAt: LATER }]]],
     ['guess', { reason: 'rate-limit', backAt: RESET, estimated: true }, []], ['full', { reason: 'usage-limit', backAt: LATER }, []],
     ['default', { reason: 'not-logged-in', backAt: null }, []], ['default', { reason: 'usage-limit', backAt: RESET }, [[group.families, null]]]])
+  assert.deepEqual(data.accounts.map(({ behind }) => behind), [{ reason: 'over-switch', backAt: RESET, othersFirst: true }, null, null, null, null, null])
   const shown = briefingText(data), read = label(iso(-MINUTE))
-  for (const [start, line] of [['claude/default', `not now: past the switch at 90%, back ${label(RESET)}. 95% used, resets ${label(RESET)}, read ${read}`],
+  for (const [start, line] of [['claude/default', `after the others: past the switch at 90% until ${label(RESET)}. 95% used, resets ${label(RESET)}, read ${read}`],
     ['claude/team, only its opus models', `not now: at its usage limit, back ${label(LATER)}`], ['claude/guess', `not now: at its rate limit, back about ${label(RESET)}. 50% used, resets ${label(RESET)}, read ${read}`],
     ['codex/default', 'not now: not signed in'], ['agy/default, only its haiku, sonnet, opus, fable models', `20% used, resets ${label(LATER)}, read ${read}`]]) assert.equal(lineOf(shown, start), `- ${start}: ${line}`)
 
@@ -76,15 +79,33 @@ test('what cannot run now names its reason and when it is back, and models with 
   assert.deepEqual(held.accounts.at(-1).groups.map(({ blocked }) => blocked), [{ reason: 'usage-limit', backAt: RESET }])
   assert.equal(held.accounts.at(-1).blocked, null)
 
-  // The figure of an account that this user cannot read is the one the server wrote, on the catalog's row.
-  const written = { ...account('default', false), usage: 44, usageAt: iso(-3 * HOUR), usageResetAt: RESET }
-  const closed = await brief({ tools: [missing('claude'), tool('codex', [account()], { status: 'unknown', models: [] }), tool('agy', [written], { installed: false, status: SIGNED_OUT_FOR_PROJECTS, models: [] })] })
+  // The figures of an account that this user cannot read are those the server wrote into the record, its groups included.
+  const written = { percent: 42, resetAt: RESET, at: iso(-3 * HOUR), groups: [{ id: '3p', families: group.families, percent: 78, resetAt: LATER, windows: [] }] }
+  const closed = await brief({ record: { 'agy/default': written }, tools: [missing('claude'), tool('codex', [account()], { status: 'unknown', models: [] }), tool('agy', [account('default', false)], { installed: false, status: SIGNED_OUT_FOR_PROJECTS, models: [] })] })
   assert.deepEqual([closed.accounts.map(({ blocked }) => blocked?.reason), closed.unread], [['not-installed', undefined, SIGNED_OUT_FOR_PROJECTS], ['codex']])
   const words = briefingText(closed)
   assert.equal(lineOf(words, 'claude/default'), '- claude/default: not now: not installed')
   assert.match(lineOf(words, 'agy/default'), /not signed in for project sessions: .*accounts view/)
-  assert.ok(lineOf(words, 'agy/default').endsWith(`44% used, resets ${label(RESET)}, read ${label(iso(-3 * HOUR))} (3 h ago)`))
+  for (const [start, percent, reset] of [['agy/default:', 42, RESET], ['agy/default, only its', 78, LATER]]) assert.ok(lineOf(words, start).endsWith(`. ${percent}% used, resets ${label(reset)}, read ${label(iso(-3 * HOUR))} (3 h ago)`), start)
   assert.equal(lineOf(words, 'codex — '), '- codex — its models could not be read')
+})
+
+test('an account past the switch is behind the others, and still can run when none of them is under it, as the router has it', async () => {
+  const policy = resolvePolicy({}), out = (name) => tool(name, [account('default', false)])
+  const check = async (tools, rows) => {
+    const usage = Object.fromEntries(rows.map((entry) => [`${entry.tool}/${entry.label}`, entry.usage]))
+    return { data: await brief({ policy, tools, rows }), chosen: routeAgent({ policy, usage, catalog: { tools, options: [] }, models: { [OWN_SETTING]: true } }).chosen.tool }
+  }
+  const only = await check([tool('claude'), out('codex'), out('agy')], [row('claude', 'default', 95)])
+  assert.equal(only.chosen, 'claude')
+  assert.deepEqual([only.data.accounts[0].blocked, only.data.accounts[0].behind], [null, { reason: 'over-switch', backAt: RESET, othersFirst: false }])
+  assert.match(lineOf(briefingText(only.data), 'claude/default'), /: can run: past the switch at 90% until \S.*, but no other is under it\. 95% used/)
+  // An account at its limit is no other choice, and one under the switch is.
+  const full = await check([tool('claude'), tool('codex'), out('agy')], [row('claude', 'default', 95), row('codex', 'default', 100)])
+  assert.deepEqual([full.data.accounts[0].behind.othersFirst, full.data.accounts[1].blocked.reason, full.data.accounts[1].behind], [false, 'usage-limit', null])
+  const other = await check([tool('claude'), tool('codex'), out('agy')], [row('claude', 'default', 95), row('codex', 'default', 40)])
+  assert.deepEqual([other.chosen, other.data.accounts[0].behind.othersFirst, other.data.accounts[1].behind], ['codex', true, null])
+  assert.doesNotMatch(briefingText(other.data), /not now: past|can run/)
 })
 
 test('older figures are read again without a model call, a failed read keeps the earlier one, and only the usage record is written', async (t) => {
@@ -126,12 +147,42 @@ test('older figures are read again without a model call, a failed read keeps the
   assert.equal(await readFile(limitsFile(runtime), 'utf8'), before)
 })
 
+// A renewed table as the machine's file gives it: a valid entry per item, dated after the shipped one.
+const renewed = async (entries, lengths) => {
+  const text = (length) => 'some plain words '.repeat(10).slice(0, length - 1) + '.', [good, weak, fits] = lengths.map(text), date = '2027-01-04'
+  const table = await readStrengths({ read: () => JSON.stringify({ schemaVersion: 1, date, entries: entries.map(({ family, version }) => ({ family, version, date, good, weak, fits, figures: shipped.entries[0].figures })) }) })
+  assert.equal(table.date, date)
+  return table
+}
+
+test('a renewed table with longer texts still gives at most 6,000 characters, with every model and the credit', async () => {
+  const rows = Object.keys(MODELS).map((name) => row(name, 'default', 40))
+  const long = briefingText(await brief({ rows, table: await renewed(shipped.entries, [90, 95, 94]) }))
+  assert.ok(long.length <= BRIEFING_LENGTH, `${long.length} characters`)
+  // Two tools list the same model: its texts stand once, and nothing is cut.
+  assert.equal(lineOf(long, 'agy/claude-opus-5-6'), '- agy/claude-opus-5-6 — as claude/opus')
+  assert.doesNotMatch(long, /…/)
+
+  // The most a valid table can hold: an entry of full length for every listed model.
+  const every = [...shipped.entries, ...[['astra', '6.2'], ['astra', '6'], ['sol', '6.1'], ['sol', '6']].map(([family, version]) => ({ family, version }))]
+  const data = await brief({ agents: 'Prefer the tool that has the most left. '.repeat(20).slice(0, 599) + '.', rows, table: await renewed(every, [160, 160, 160]) }), text = briefingText(data)
+  assert.ok(text.length <= BRIEFING_LENGTH && text.length > BRIEFING_LENGTH - 800, `${text.length} characters`)
+  for (const { tool: name, model, strength } of data.models) {
+    const line = lineOf(text, `${name}/${model} — `)
+    if (strength && !line.includes(' — as ')) assert.match(line, /good: some .*…; weak: some .*…; fits: some .*…$/)
+    if (strength) assert.equal(strength.good.length, 160)
+  }
+  assert.match(text, /are cut\. The whole ones: gusta agents strengths\n/)
+  for (const { name, credit, url } of shipped.sources) for (const part of [name, credit, url]) assert.ok(text.includes(part), part)
+})
+
 test('with all models of the three tools the text stays within 6,000 characters and ends with how to choose and the credit', async () => {
   const agents = 'Prefer the tool that has the most left. '.repeat(20).slice(0, 599) + '.', names = ['default', 'team']
   const tools = ['claude', 'codex', 'agy'].map((name) => tool(name, names.map((label) => account(label))))
   const rows = tools.flatMap(({ tool: name }) => names.map((label) => row(name, label, 100, { usageAt: iso(-5 * HOUR), usageResetAt: LATER, state: 'failed', groups: [{ families: ['haiku', 'sonnet', 'opus', 'fable'], usage: 100, usageAt: iso(-5 * HOUR), usageResetAt: LATER }] })))
   const data = await brief({ agents, tools, rows }), text = briefingText(data)
   assert.ok(text.length <= 6000, `${text.length} characters`)
+  assert.doesNotMatch(text, /…/)
   assert.equal(data.models.length, Object.values(MODELS).flat().length)
   assert.match(text, /\(5 h ago\)/)
   assert.match(text, /No interpretation of this text is saved/)
