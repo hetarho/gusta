@@ -34,7 +34,7 @@ import { validateAgentResult, compactUsage } from './agent-adapter.mjs'
 import { adapterArgs, providerFlags } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { permissionMode, SETTINGS, AGENT_TOOLS } from './settings.mjs'
-import { effortsFromSettings, modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { effortsFromSettings, modelsFromSettings, policyFromSettings, preferencesOf } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeNamed, routeRecord, routeLabel, runLabel } from './agent-route.mjs'
@@ -356,7 +356,9 @@ export async function vibeLoop(options = {}, injected = {}) {
   if (control.length > 1) throw new SkillPackageError('loop 제어 동작은 하나만 지정하세요.')
   if (control.length && (options.dryRun || options.detach)) throw new SkillPackageError('실행 중 제어에는 --dry-run 또는 --detach를 함께 쓰지 않습니다.')
   // Without --provider the CLI routes each unit by its task's run: within SETTINGS agents; an explicit
-  // --provider/--model/--effort pins the whole run (a person's choice, never the skill's).
+  // --provider/--model/--effort pins the whole run (a person's choice, never the skill's). --prefer is the
+  // coordinator's choice for every unit of the run, before their run:, and never for a reviewer.
+  const preferred = preferencesOf(options)
   if (options.provider !== undefined && !AGENT_TOOLS.includes(options.provider)) throw new SkillPackageError(`--provider는 ${AGENT_TOOLS.join(', ')} 중 하나입니다.`)
   if (options.model !== undefined && options.provider === undefined) throw new SkillPackageError('--model은 --provider와 함께 지정하세요.')
   if (options.effort !== undefined && !EFFORTS.includes(options.effort)) throw new SkillPackageError(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
@@ -404,12 +406,12 @@ export async function vibeLoop(options = {}, injected = {}) {
     pauseIntegration: async (context, tag) => (await openIntegration(context)).close({ tag, reason: 'external-wait' }),
     catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: policy.tools.join(',') }), ...injected }
   // What each installed tool can run, read once per run (no model call). Under the default policy, with no
-  // model chosen in SETTINGS, a command adapter needs none, and a run that names its tool (--provider)
-  // takes the task's run: as written and reads it for a unit without one and for a reviewer (routeNamed).
+  // model chosen in SETTINGS, a command adapter needs none without a preference, and a run that names its tool
+  // (--provider) takes the task's run: as written and reads it for a unit without one and for a reviewer (routeNamed).
   // A wait for a usage limit reads it again (a login or an update may have changed it meanwhile).
   let catalogRead = null
   const plainPolicy = () => policy.source === 'default' && !Object.keys(models).length
-  const loadCatalog = () => catalogRead ??= Promise.resolve(options.adapter && plainPolicy() ? null : deps.catalog())
+  const loadCatalog = () => catalogRead ??= Promise.resolve(options.adapter && plainPolicy() && !preferred.length ? null : deps.catalog())
   const routeUnit = async (asked) => {
     const request = { ...asked, efforts }
     return options.provider && !options.adapter && !accounts().length && plainPolicy() ? routeNamed(request, loadCatalog) : routeAgent({ ...request, catalog: await loadCatalog() })
@@ -435,9 +437,11 @@ export async function vibeLoop(options = {}, injected = {}) {
   const heldLimits = async () => (await limitsNow()).held
   const routeFor = async (status, id, recovering = false, { limits = null, extra = [], recommended = runOf(status, id) } = {}) => {
     const { held, usage, pace } = limits ?? await limitsNow()
-    return routeUnit({ role: 'worker', recommended, recovery: recovering, policy, usage, pace, models, explicit,
+    return routeUnit({ role: 'worker', recommended, preferred, recovery: recovering, policy, usage, pace, models, explicit,
       blocked: [...limitBlocks(held), ...(limits ? [] : signedOut), ...extra], avoid: stalled.get(id) ?? [] })
   }
+  // The line that starts this run again. loopCommand does not know --prefer, and a parsed preference holds no quote.
+  const loopLine = (overrides) => `${loopCommand(asked, overrides)}${preferred.length ? ` --prefer '${preferred.map(runLabel).join(',')}'` : ''}`
   let previous = await readJSON(manifest)
   // Per task, the routes whose units ended it unfinished with nothing to show (no commit, no newly
   // checked acceptance): its next unit runs elsewhere. A restart of the same tag keeps them.
@@ -536,7 +540,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   let reserve = await estimateReserve()
   // A rerun for a queued repair is inside the closing already: only that repair and its check are left.
   if (reserve.ms >= hours * 3600000 && !openRepair(previous?.gate?.repair)) throw new SkillPackageError(`마감 관문 실측(전체 검증 1회+수리 1회와 재검사+CI)이 ${(reserve.ms / 3600000).toFixed(2)}시간이라 max-hours 안에 구현 시간이 없습니다. --max-hours를 늘리거나 --final-reserve-hours를 지정하세요.`)
-  const plan = { schemaVersion: 1, controlVersion: 1, tag: options.tag, provider: options.provider ?? (options.adapter ? 'command' : 'route'), agents: policy?.tools ?? null, ...(options.effort ? { effort: options.effort } : {}), permissionMode: mode, headlessMcp: mcp, ...(options.review ? { review: { policy: options.review, ...(options.reviewerProvider ? { provider: options.reviewerProvider } : {}), ...(options.reviewerEffort ? { effort: options.reviewerEffort } : {}) } } : {}),
+  const plan = { schemaVersion: 1, controlVersion: 1, tag: options.tag, provider: options.provider ?? (options.adapter ? 'command' : 'route'), agents: policy?.tools ?? null, ...(options.effort ? { effort: options.effort } : {}), ...(preferred.length ? { prefer: options.prefer } : {}), permissionMode: mode, headlessMcp: mcp, ...(options.review ? { review: { policy: options.review, ...(options.reviewerProvider ? { provider: options.reviewerProvider } : {}), ...(options.reviewerEffort ? { effort: options.reviewerEffort } : {}) } } : {}),
     cwd: root, concurrency: state.concurrency, route: state.route, limits: { maxUnits, maxHours: hours, batchSize, timeoutMs, exploreExitMs: EXPLORE_EXIT_MS }, scope: scopeIds, reserve, verify, batchVerify, requiredVerificationTiers,
     deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), notification: notificationCapability(directory, options.notifyCommand),
     directory, stopFile, manifest, freshSessionPerUnit: true, pushEachUnit: options.pushEachUnit ?? eachUnit, notifyCommand: options.notifyCommand ?? null }
@@ -553,9 +557,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       // Match runOf's first row even when a damaged STATE repeats an ID.
       if (!recommendations.has(task.id)) recommendations.set(task.id, task.run ?? null)
       const routed = await routeFor(state, task.id, false, { limits, recommended: recommendations.get(task.id) })
-      routing.push({ task: task.id, recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, policy: policy.source, ...(policy.warning || routed.warning ? { warning: [policy.warning, routed.warning].filter(Boolean).join(' ') } : {}), ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}) })
+      routing.push({ task: task.id, recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, ...(routed.preference ? { preference: routed.preference } : {}), policy: policy.source, ...(policy.warning || routed.warning ? { warning: [policy.warning, routed.warning].filter(Boolean).join(' ') } : {}), ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}) })
     }
-    return { ...plan, ...(requestText ? { scope: selectedIds, request: { planned: Boolean(plannedBefore) } } : {}), routing, dryRun: true, launch: { command: loopCommand(asked), wait: LAUNCH_WAIT }, modelRequests: 0 }
+    return { ...plan, ...(requestText ? { scope: selectedIds, request: { planned: Boolean(plannedBefore) } } : {}), routing, dryRun: true, launch: { command: loopLine(), wait: LAUNCH_WAIT }, modelRequests: 0 }
   }
   // A run that could start no unit stops here, before preflight claims anything. A usage limit is not
   // that: the first boundary waits for its reset or stops on it.
@@ -769,7 +773,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const rerunLine = () => {
     if (requestPlanned && !scope.size) return null
     const open = objective?.tasksLeft ? new Set(objective.tasksLeft) : null, tasks = scope ? [...scope].filter((id) => !open || open.has(id)) : []
-    return loopCommand(asked, { dryRun: undefined, maxHours: undefined, deadline: new Date(deadline).toISOString(), maxUnits: Math.max(0, maxUnits - count), finalReserveHours: optionHours,
+    return loopLine({ dryRun: undefined, maxHours: undefined, deadline: new Date(deadline).toISOString(), maxUnits: Math.max(0, maxUnits - count), finalReserveHours: optionHours,
       pushEachUnit: asked.pushEachUnit === undefined && appliedConfig.pushEachUnit === eachUnit ? undefined : appliedConfig.pushEachUnit,
       ...(scope && (!requestText || requestPlanned) ? { requestFile: undefined, tasks: tasks.length ? tasks : [...scope] } : {}) })
   }
@@ -845,7 +849,9 @@ export async function vibeLoop(options = {}, injected = {}) {
     // Each unit names the combination that ran (recommended → actual when routing moved it).
     // A unit moved off a limited combination says which and until when: (← claude limit, resets 15:45).
     const moved = (entry) => entry.fallback?.length ? ` (← ${entry.fallback.map((hit) => fallbackNote(hit, deps.now())).join('; ')})` : ''
-    const lines = pending.map((entry) => `- ${entry.result?.kind ?? 'session'} ${entry.result?.id ?? entry.task ?? '-'}: ${outcome(entry)}${entry.leftover ? ` · uncommitted work → ${entry.leftover.ref}` : ''}${entry.parked ? ' · parked' : ''}${entry.waiting ? ' · waiting on outside work' : ''}${entry.route ? ` · ${routeLabel(entry.route)}${moved(entry)}` : ''} (${entry.head.slice(0, 12)})`)
+    // One moved off the coordinator's preference says why: (preferred codex/sol@high: usage-limit).
+    const passedOver = (entry) => entry.route.preference?.passed.length ? ` (${entry.route.preference.passed.map(({ option, reason }) => `preferred ${runLabel(option)}: ${reason}`).join('; ')})` : ''
+    const lines = pending.map((entry) => `- ${entry.result?.kind ?? 'session'} ${entry.result?.id ?? entry.task ?? '-'}: ${outcome(entry)}${entry.leftover ? ` · uncommitted work → ${entry.leftover.ref}` : ''}${entry.parked ? ' · parked' : ''}${entry.waiting ? ' · waiting on outside work' : ''}${entry.route ? ` · ${routeLabel(entry.route)}${passedOver(entry)}${moved(entry)}` : ''} (${entry.head.slice(0, 12)})`)
       .concat(pending.flatMap((entry) => (entry.checkGate?.notes ?? []).map((note) => `- task check ${entry.task} (unit ${entry.unit}): ${note}`))).filter((line) => !text.includes(line))
     if (lines.length) text = text.replace('\n## decided', `${lines.join('\n')}\n\n## decided`)
     const inbox = await inboxNow()
@@ -1955,8 +1961,10 @@ export async function vibeLoop(options = {}, injected = {}) {
         await save()
         continue
       }
-      // A unit moved off the routes that stalled on this task: the owner sees the choice once as decided.
-      const from = routed.source === 'escalated' ? (stalled.get(selected) ?? []).map(runLabel).join(', ') : null
+      // A unit moved off the routes that stalled on this task: the owner sees the choice once as decided. The next
+      // preference in place of a stalled one is such a move too.
+      const escalated = routed.source === 'escalated' || (routed.source === 'preference' && routed.preference.passed.some(({ reason }) => reason === 'avoided'))
+      const from = escalated ? (stalled.get(selected) ?? []).map(runLabel).join(', ') : null
       if (from && escalations.get(selected) !== `${from} → ${runLabel(route)}`) {
         escalations.set(selected, `${from} → ${runLabel(route)}`)
         await event('route-escalated', { unit: count + 1, task: selected, from, to: runLabel(route) })
