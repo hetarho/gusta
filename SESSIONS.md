@@ -769,6 +769,7 @@ gusta-kind: sessions
 - 261228 decided T662: 설정 파일에 새 이름으로 손수 쓴 줄은 doctor에 소유자 할 일(`setting-<키>`)로만 보이고 서버 시작은 막지 않습니다. 막는 상태로 두는 안은 값이 그대로 읽히거나 옛 이름 줄이 쓰이므로 고르지 않았습니다.
 - 261228 suggest ARCH-27: 작업 묶음(work run)이 도는 동안에도 통합할 때마다 묶음 브랜치를 원격에 올리고, 진행 중인 태스크를 조정 브랜치 active 행에 보인다. 지금은 실행이 멈출 때만 올라가고 active의 doing이 비어 있어, 다른 기기의 세션이 무엇을 하는 중인지 볼 수 없다.
 - 261228 decided T669 ARCH-44: 이름을 바꾼 도메인의 옛 ID를 다른 도메인에 다시 쓸 수 있는가 → 쓰지 않는다. 역사가 옛 ID로 인용하므로 한 ID가 두 문서를 가리키면 안 된다. FORMAT에 적고 lint가 오류로 막는다. 두 번 바꾼 도메인은 was에 옛 ID를 모두 적는다. 살아 있는 문서에 남은 옛 ID는 새 ID와 함께 경고로 알린다 (alt: 다시 쓰기를 허용하고 rev로만 구분 | 남은 옛 ID를 오류로)
+- 261228 suggest T669 T670: 도메인 이름만 바꿔도 다음 버전이 minor로 오른다. src/version-bump.mjs가 결정 ID만 비교해 새 ID를 모두 새 결정으로 본다. T670이 그 경우다. 제안: 인용줄의 was를 읽어 같은 번호의 결정은 이미 있던 것으로 센다. 함께 vibe inbox list --ref 새 ID도 옛 ID로 적힌 줄을 찾게 한다
 
 ## unlanded
 | id | tag | branch | commit | at |
