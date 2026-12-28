@@ -700,6 +700,7 @@ gusta-kind: sessions
 | T682 | tcgate | gusta-session-start-tcgate-1363fea2 | f0a778fd6cbb | 2026-12-28T01:32Z |
 
 ## log
+- 261228 gusta-update-ssot HYPER r75: HYPER-59 keeps only the two files an older version looks for; tasks T665 T666 T675 follow
 - 261228 warning: ARCH r63 and HYPER r74 moved past the base of T651 T652 T653 (ARCH@62): check freshness before implementing
 - 261228 gusta-update-ssot SITE r6 ARCH r63 HYPER r74 + gusta-create-task T655-T680 (request: one brand, hyper renamed to web, host and publish)
 - 261228 T682 done
@@ -719,4 +720,3 @@ gusta-kind: sessions
 - 261228 gusta-create-task HYPER ARCH start
 - 261228 gusta-update-ssot HYPER ARCH start
 - 261228 sketch sketch-preview-unsaved start
-- 261228 T645 done
