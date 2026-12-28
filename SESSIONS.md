@@ -771,6 +771,7 @@ gusta-kind: sessions
 - 261228 decided T669 ARCH-44: 이름을 바꾼 도메인의 옛 ID를 다른 도메인에 다시 쓸 수 있는가 → 쓰지 않는다. 역사가 옛 ID로 인용하므로 한 ID가 두 문서를 가리키면 안 된다. FORMAT에 적고 lint가 오류로 막는다. 두 번 바꾼 도메인은 was에 옛 ID를 모두 적는다. 살아 있는 문서에 남은 옛 ID는 새 ID와 함께 경고로 알린다 (alt: 다시 쓰기를 허용하고 rev로만 구분 | 남은 옛 ID를 오류로)
 - 261228 suggest T669 T670: 도메인 이름만 바꿔도 다음 버전이 minor로 오른다. src/version-bump.mjs가 결정 ID만 비교해 새 ID를 모두 새 결정으로 본다. T670이 그 경우다. 제안: 인용줄의 was를 읽어 같은 번호의 결정은 이미 있던 것으로 센다. 함께 vibe inbox list --ref 새 ID도 옛 ID로 적힌 줄을 찾게 한다
 - 261228 decided review/token-cost-261224: F8 채택: 새 태스크를 구현에 넘기기 전에 읽기 전용 세션이 한 번 읽고 태스크가 구현자에게 미룬 결정과 결정 충돌을 적어 낸다(gap reading, ARCH-46 예정, T715–T717). 선택: 최소 등급@high로 시작, 기획자가 쓴 태스크마다, 실패해도 기획을 멈추지 않음, CLI가 쓰는 수리·리뷰 수정 태스크는 제외. 대안: 균형 등급으로 시작(읽기당 $0.39, 사후에 찾은 틈까지 6/6) 또는 요청할 때만. 이유: 최소 등급이 미리 정한 두 틈을 6회 중 5회 짚었고 읽기당 $0.03이다. 바꾸려면 ARCH-15의 시작 줄 하나만 고친다.
+- 261228 decided review/token-cost-261224: ARCH r72(ARCH-15✎ ARCH-46+)와 T715–T717은 원격 브랜치 backup/token-cost-261228/gap-reading(ed448d67)에만 있고 기획 브랜치에는 아직 없다. 선택: 작업 묶음 strength가 끝난 뒤 올린다. 대안: 지금 올린다. 이유: 묶음 브랜치가 개정을 받으면 base가 ARCH@71인 남은 단위 6개가 거절된다. 올릴 때: plan-sync → 그날의 ARCH 개정 번호로 옮겨 적용 → 열린 태스크 base 확인·갱신 → lint → plan-push → STATE next의 F8 문구 정리.
 
 ## unlanded
 | id | tag | branch | commit | at |
