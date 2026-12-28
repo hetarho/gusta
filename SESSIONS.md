@@ -709,6 +709,7 @@ gusta-kind: sessions
 | T688 | tcgate | gusta-session-start-tcgate-1363fea2 | 7bfeed2e6b5d | 2026-12-28T02:12Z |
 
 ## log
+- 261228 gusta-update-ssot HYPER r76 ARCH r64 SITE r7; gusta-create-task T655-T676 revised, T685 T686 T687 added, T677-T680 removed; ideation one-brand-web-and-vps converted
 - 261228 T688 done
 - 261228 T653 done
 - 261228 gusta-update-ssot HYPER ARCH SITE start (plan brandweb revised after three reviews)
@@ -728,4 +729,3 @@ gusta-kind: sessions
 - 261228 T654 done
 - 261228 sketch one-brand-web-and-vps start
 - 261228 T646 done
-- 261228 gusta-update-ssot ARCH r61 ARCH-41+ ARCH-5✎ ARCH-27✎; gusta-create-task T649-T653; ideation task-check-gate converted
