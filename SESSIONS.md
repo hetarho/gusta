@@ -785,28 +785,8 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T705 | work | gusta-session-start-strength-07913df8 | c6ab004084bc | 2026-12-28T06:02Z |
-| T703 | work | gusta-session-start-strength-07913df8 | ede1ddf18c6a | 2026-12-28T06:05Z |
-| T711 | work | gusta-session-start-strength-07913df8 | 17fa73c0d889 | 2026-12-28T06:08Z |
-| T697 | work | gusta-session-start-strength-07913df8 | e13c4e7318fe | 2026-12-28T06:10Z |
-| T706 | work | gusta-session-start-strength-07913df8 | fb95fcca02e9 | 2026-12-28T06:15Z |
-| T704 | work | gusta-session-start-strength-07913df8 | 01b70c8b02a9 | 2026-12-28T06:25Z |
-| T707 | work | gusta-session-start-strength-07913df8 | 3b71059962a8 | 2026-12-28T06:34Z |
-| T708 | work | gusta-session-start-strength-07913df8 | 3b71059962a8 | 2026-12-28T06:34Z |
-| T709 | work | gusta-session-start-strength-07913df8 | 56356b1ebd32 | 2026-12-28T06:40Z |
-| T710 | work | gusta-session-start-strength-07913df8 | d486471fe50a | 2026-12-28T06:57Z |
-| T689 | work | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | 2026-12-28T07:01Z |
 | T661 | work | gusta-session-start-brandweb-8fe4f1ff | 4ebbfb31b105 | 2026-12-28T08:20Z |
 | T655 | work | gusta-session-start-brandweb-8fe4f1ff | 06188b99c3ec | 2026-12-28T08:33Z |
-| T718 | work | gusta-session-start-strength-07913df8 | 9440df4a4727 | 2026-12-28T09:45Z |
-| T698 | work | gusta-session-start-strength-07913df8 | c2ab1cf21e5c | 2026-12-28T10:38Z |
-| T699 | work | gusta-session-start-strength-07913df8 | c2ab1cf21e5c | 2026-12-28T10:38Z |
-| T702 | work | gusta-session-start-strength-07913df8 | 03f2e1c1cf3d | 2026-12-28T10:45Z |
-| T700 | work | gusta-session-start-strength-07913df8 | 12e731c62aac | 2026-12-28T10:46Z |
-| T713 | work | gusta-session-start-strength-07913df8 | 6797b695f0ba | 2026-12-28T10:46Z |
-| T714 | work | gusta-session-start-strength-07913df8 | fff71691b1a0 | 2026-12-28T10:51Z |
-| T701 | work | gusta-session-start-strength-07913df8 | 238ae3537f85 | 2026-12-28T11:44Z |
-| T712 | work | gusta-session-start-strength-07913df8 | 2756d7f2343f | 2026-12-28T11:47Z |
 
 ## log
 - 261228 T712 integrated
