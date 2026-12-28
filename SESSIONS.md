@@ -785,8 +785,10 @@ gusta-kind: sessions
 | T709 | work | gusta-session-start-strength-07913df8 | 56356b1ebd32 | 2026-12-28T06:40Z |
 | T710 | work | gusta-session-start-strength-07913df8 | d486471fe50a | 2026-12-28T06:57Z |
 | T689 | work | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | 2026-12-28T07:01Z |
+| T661 | work | gusta-session-start-brandweb-8fe4f1ff | 4ebbfb31b105 | 2026-12-28T08:20Z |
 
 ## log
+- 261228 T661 integrated
 - 261228 gusta-update-ssot ARCH start (review/token-cost-261224: gap reading before implementation)
 - 261228 T662 done
 - 261228 T672 done
@@ -806,4 +808,3 @@ gusta-kind: sessions
 - 261228 gusta-create-task ARCH start
 - 261228 gusta-update-ssot ARCH r71: ARCH-15 ARCH-16 ARCH-45
 - 261228 ideation agent-strengths converted
-- 261228 gusta-update-ssot ARCH start
