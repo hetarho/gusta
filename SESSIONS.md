@@ -730,6 +730,7 @@ gusta-kind: sessions
 - 261228 decided T676 T674 T665: T676 순서: dep에 T657을 더했다(T655→T657→T676→T695→T687, 순환 없음). 같은 검토로 T674 dep에 T672(src/vibe-cli.mjs), T665 dep에 T671(CLAUDE.md)을 더했다 (대안: 같은 파일의 다른 구역이니 순서 없이 두고 impl notes에만 적는다). 이유: 세 쌍 모두 같은 파일을 고치는데 dep 경로가 없었다. 앞에 놓은 T657·T672·T671은 뒤 태스크에 의존하지 않는다.
 - 261228 decided T676 ARCH-43: T676 호스트 없음 검사의 fail-closed 위치: getent 조회 실패, / 와 /etc 의 stat 실패, 계정 없이 남은 기록 폴더 세 경우를 새 함수가 직접 구분해 거절하고 inspectUsers의 problems·absent 값은 그대로 둔다 (대안: inspectUsers가 세 경우를 problems로 기록한다). 이유: problems는 serveRefusal·developmentRun·첫 실행·서비스 start·doctor가 읽어서 거기에 더하면 오늘 허용되는 서버 시작·선언된 개발 실행·첫 실행이 거절된다(src/hyper-users.mjs:244, :251-254, src/hyper-first-run.mjs:59, src/hyper-service.mjs:55). 확인: 세 경우 모두 오늘은 absent:true, problems:[]로 나온다(src/hyper-users.mjs:168-179, :192).
 - 261228 decided T695 T676: T695 단계 위치: prune-branches: false 조기 반환(src/prune.mjs:545-550) 앞에 둔다. 한도를 넘긴 실행은 설정과 무관하게 멈추고 작업트리·기록 제거만 설정을 따른다 (대안: 조기 반환 뒤에 두고 false면 멈춤도 건너뛴다). 이유: ARCH-43이 멈춤은 prune-branches와 무관하다고 정한다. T676의 직접 stop과 감시자도 false면 프로세스만 멈추고 작업트리와 기록을 남긴다.
+- 261228 decided T662: T662 마지막 grep: 설정 키를 적은 주석 네 줄(src/hyper-contract.mjs:78, :612, src/hyper-server.mjs:453, src/hyper-preview-server.mjs:145)은 T662가 새 이름으로 고친다 (대안: grep 허용 목록에 네 줄을 넣고 T666에 맡긴다). 이유: 허용 목록이 좁게 남고, 키를 적은 주석은 그 키를 읽는 코드와 함께 바뀐다.
 
 ## log
 - 261228 gusta-update-ssot HYPER r77 ARCH r68 SITE r8; gusta-create-task T655-T676 T685-T687 revised, T695 added (second review round of one brand, hyper renamed)
