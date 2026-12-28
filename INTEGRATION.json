@@ -1617,10 +1617,11 @@
       "branch": "gusta-session-start-kitpush-b67cb147",
       "head": "b43c72dcdb720692402e4d1716e92e069452942b",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T00:17:27.344Z",
+      "status": "paused",
+      "at": "2026-12-28T00:17:29.071Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": {
