@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r74 | One always-on server commands every project and administers itself from the owner's phone.
+> r75 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -820,7 +820,8 @@ gusta-first: [1, 2, 5]
     - the alias `gusta hyper` →=HYPER-57
     - settings keys and environment variables →=ARCH-42
     - a cookie: the server reads the new name first. A valid cookie under an old name is answered with the new name for the same token, and the old cookie is left in the browser. An unpairing or the end of a session clears both names.
-    - the module files an older running version looks for inside a new package stay under their old names: `src/hyper-upgrade.mjs` with `migrateAdditions`, `src/hyper-waiting.mjs` with a line that starts `export function heldFrames`, and every module an older version loads by name from the project user's copy
+    - the module files an older running version looks for inside a new package stay under their old names: `src/hyper-upgrade.mjs` with `migrateAdditions`, and `src/hyper-waiting.mjs` with a line that starts `export function heldFrames`
+    - No other module keeps an old file name: a server loads every other module from a package or a copy of its own version. ← only prod renews the project user's copy, at its own start, and dev runs no service that reads a project
   - Release 1 moves no unit, folder or file of →=HYPER-58 and writes them under the old names. Its cookies are the exception: they are set under the new names.
   - Release 2 moves the units, folders and files of →=HYPER-58 in a transaction of its own, after the new version is kept →=HYPER-21.
     - Its step record lies outside every folder it moves.
@@ -891,6 +892,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r75 261228 HYPER-59✎ Every module an older version loads by name from the project user's copy kept under its old file name → the two files an older version looks for are kept, and no other.
 - r74 261228 HYPER-1✎ HYPER-8✎ HYPER-57+ HYPER-58+ HYPER-59+ HYPER-60+ The CLI mode `gusta hyper` → `gusta vps` (the first run) and `gusta web` (the screen on this computer) over one subcommand table, with `gusta hyper` as an alias. Installed names with hyper → `gusta-host` names, moved in two releases of which the first accepts both and moves nothing. The client's name GUSTA Hyper → GUSTA.
 - r73 261228 HYPER-53✎ A sketch preview without a saved record absent from the Sketch view without a reason → a notice with its name, its address, Open and a button to its conversation with a request to save, never a topic.
 - r72 261228 HYPER-46✎ The commits of an install or update published only as the project's push setting says → pushed whenever the project has a remote, and the card says for each commit whether it was published.
