@@ -1929,10 +1929,11 @@
       "branch": "gusta-session-start-chatplus-842fb4f8",
       "head": "4f1e04e96518326ed1defd1fdf652050ee107934",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T22:11:05.481Z",
+      "status": "paused",
+      "at": "2026-12-28T22:11:07.317Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "834fdede29e2213d5250006b": {
       "id": "834fdede29e2213d5250006b",
