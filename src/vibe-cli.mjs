@@ -163,8 +163,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 무엇이든 지웠으면 git worktree prune과 git gc --auto를 한 번 돌린다.
                                                 summary 한 줄: 종류별 개수·지운 실행 기록 수·확보한 공간·반영 전이라 보존한 수
   vibe prune --comparisons                      비교만 정리한다(gusta-sketch 대화가 끝날 때): 기획 기록이 정한 선택을 저장하고, 고르지 않은 변형과
-                                                선택을 기록한 지 14일이 지난 닫힌 비교를 원격까지 지운다. 쓰는 중이거나, 미커밋 변경이 있거나, 기록·선택을
-                                                읽지 못했거나, 원격의 같은 이름 비교와 따로 시작한 것이면 통째로 보존한다. 언제나 summary 한 줄을 낸다
+                                                선택을 기록한 지 14일이 지난 닫힌 비교를 원격까지 지운다. 쓰는 중이거나, 미커밋 변경이나 게시하지 않은 커밋이
+                                                있거나, 기록·선택을 읽지 못했거나, 원격의 비교·선택과 어긋나면 통째로 보존한다. 언제나 summary 한 줄을 낸다
   vibe settings [--global] [--set <key>=<value> ...] [--unset <key> ...]   프로젝트 → 전역 → 기본값 순으로 적용. --unset으로 상속 복원
   vibe usage start --tag <tag> (--session <id> | --marker <literal-32-hex>) [--project-dir <dir>]
   vibe usage report (--tag <tag> | --session <id>) [--project-dir <dir>]

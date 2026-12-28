@@ -7,9 +7,9 @@ import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { vibePrune, CLOSED_COMPARISON_KEEP_MS } from '../src/prune.mjs'
-import { abExec, abResume, abStart, abStop } from '../src/vibe-ab.mjs'
-import { choices, recordedChoice } from '../src/choices.mjs'
-import { processAlive } from '../src/loop-control.mjs'
+import { abExec, abHold, abPublish, abResume, abRun, abServe, abStart, abStop } from '../src/vibe-ab.mjs'
+import { choices, recordedChoice, settleByRecord } from '../src/choices.mjs'
+import { atomicJSON, processAlive } from '../src/loop-control.mjs'
 import { yymmdd } from '../src/spec-format.mjs'
 import { gitInput, inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
@@ -17,7 +17,9 @@ import { archiveTask, execute, git, machines, signedIn } from './helpers/vibe-fi
 
 // vibe prune --comparisons, the removal at the end of a planning conversation (ARCH-33).
 const MINUTE = 60 * 1000
+const past = { now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS + MINUTE }
 const line = (variants, space, kept) => `정리: 세션 0 · 통합 후보 0 · Yammy 후보 0 · 비교 변형 ${variants} · ${space} 확보 · 반영 전이라 보존 ${kept}`
+const reasons = (result) => result.kept.map(({ comparison, reason }) => [comparison, reason])
 const refs = async (root, ...under) => Object.fromEntries((await git(root, 'for-each-ref', '--format=%(refname) %(objectname)', ...under)).split('\n').filter(Boolean).map((entry) => entry.split(' ')))
 const names = async (root) => Object.keys(await refs(root, 'refs/heads/ab/')).map((name) => name.slice('refs/heads/ab/'.length))
 const save = async (root, message) => { await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', message); await git(root, 'push', '-q', 'origin', 'main') }
@@ -27,6 +29,15 @@ async function holding(root, file, text) {
   const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], text)).trim()
   return git(root, 'commit-tree', String(await gitInput(root, ['mktree'], `100644 blob ${blob}\t${file}\n`)).trim(), '-m', 'x')
 }
+// A command that says it began and waits to be let go. It changes no file of the worktree, and it ends by itself in time
+// or once the folders of the test are gone.
+function waiting(home, name) {
+  const [begun, go] = ['begun', 'go'].map((step) => path.join(home, `${name}.${step}`))
+  return { command: `node -e "const fs=require('fs');fs.writeFileSync('${begun}','');const end=Date.now()+20000;while(fs.existsSync('${begun}')&&!fs.existsSync('${go}')&&Date.now()<end)Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,20)"`,
+    begun: async () => { for (const end = Date.now() + 20000; !existsSync(begun) && Date.now() < end;) await sleep(20) }, go: () => writeFile(go, '') }
+}
+// What a run asks of its provider. One that should not begin never reaches a real one.
+const session = { inspect: async () => ({ autoProvider: 'claude', providers: [{ provider: 'claude', compatible: true }] }), catalog: signedIn, flags: async () => [], execute: async () => { throw new Error('the session ran') } }
 
 // A clone with a remote and a land branch. A comparison `vibe ab start` made there is published, so its choice is shared.
 async function project(t, settings = '- land: main\n') {
@@ -43,10 +54,15 @@ async function project(t, settings = '- land: main\n') {
     for (const [slug, prototype] of Object.entries(records)) await writeFile(path.join(root, 'spec/ideation', `${slug}.md`), `# IDEATION ${slug}\n> st:ready@${yymmdd()} | stage:3 | ${slug}\n## prototype\n${prototype}\n`)
     await save(root, 'plan')
   }
-  // The owner's own act in the list of choices.
-  const act = async (slug, action, selected) => {
-    const group = (await choices({ targetRoot: root, archived: true })).groups.find((entry) => entry.id === `showcase:${slug}`)
-    await choices({ targetRoot: root, action, id: group.id, revision: group.revision, selected })
+  // The owner's own act in the list of choices, on this device or another one.
+  const act = async (slug, action, selected, targetRoot = root) => {
+    const group = (await choices({ targetRoot, archived: true })).groups.find((entry) => entry.id === `showcase:${slug}`)
+    await choices({ targetRoot, action, id: group.id, revision: group.revision, selected })
+  }
+  // The remote does not answer this device while `run` works.
+  const offline = async (run) => {
+    await git(root, 'remote', 'set-url', 'origin', path.join(home, 'gone.git'))
+    try { return await run() } finally { await git(root, 'remote', 'set-url', 'origin', remote) }
   }
   // A screen the comparison serves. It ends by itself once this test process is gone and its input closes.
   const serve = async (slug, name) => {
@@ -55,11 +71,11 @@ async function project(t, settings = '- land: main\n') {
     t.after(async () => { try { process.kill(-screen.pid, 'SIGKILL') } catch {} await ended })
     const live = await record(slug)
     live.variants[name].server = { pid: screen.pid }
-    await writeFile(file(slug), JSON.stringify(live))
+    await atomicJSON(file(slug), live)
     return { alive: () => processAlive(screen.pid), ended }
   }
   const sweep = (options = {}) => vibePrune({ targetRoot: root, comparisons: true, measure: async () => 4096, ...options })
-  return { root, other, remote, runtime, home, file, record, start, plan, act, serve, sweep }
+  return { root, other, remote, runtime, home, file, record, start, plan, act, offline, serve, sweep }
 }
 // What stands of a comparison: its refs with their commits, its record and its worktrees.
 async function standing({ root, remote, file }, slug) {
@@ -81,7 +97,7 @@ test('--comparisons stores what the planning record settled, closes the variants
 
   const first = await setup.sweep()
   assert.equal(first.summary, line(4, '16 KB', 1), JSON.stringify(first))
-  assert.deepEqual(first.kept.map(({ comparison, reason }) => [comparison, reason]), [['open', '소유자가 아직 고르지 않은 비교입니다.']])
+  assert.deepEqual(reasons(first), [['open', '소유자가 아직 고르지 않은 비교입니다.']])
   for (const [slug, selected, by] of [['kept', ['b'], 'record'], ['dropped', [], 'record'], ['picked', ['b'], undefined]]) {
     const stored = await selection(remote, slug)
     assert.deepEqual([stored.selected, stored.by, stored.discarded], [selected, by, selected.length ? undefined : true])
@@ -284,7 +300,7 @@ test('a comparison another device started apart under the same name decides noth
 })
 
 test('a branch of a dropped comparison that a person has in a worktree again keeps the comparison whole, past its time too', async (t) => {
-  const setup = await project(t), { root, home } = setup, look = path.join(home, 'look'), past = { now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS + MINUTE }
+  const setup = await project(t), { root, home } = setup, look = path.join(home, 'look')
   await setup.start('cart')
   await setup.plan({ cart: '- -' })
   assert.equal((await setup.sweep()).summary, line(2, '8 KB', 0))
@@ -307,38 +323,48 @@ test('a branch of a dropped comparison that a person has in a worktree again kee
   assert.deepEqual([await names(root), await names(setup.remote)], [[], []])
 })
 
-test('a comparison is left whole while its setup or vibe ab exec works in it, until the last of them ended', async (t) => {
+test('a comparison is left whole while vibe ab start, resume, serve or exec works in it, until the last of them ended', async (t) => {
   const setup = await project(t), { root, other, home } = setup
   await setup.plan({ cart: '- [o] b: the second one' })
-  // A command that says it began and waits to be let go. It changes no file of the worktree and ends by itself in time.
-  const waiting = (name) => {
-    const [begun, go] = ['begun', 'go'].map((step) => path.join(home, `${name}.${step}`))
-    return { command: `node -e "const fs=require('fs');fs.writeFileSync('${begun}','');const end=Date.now()+20000;while(!fs.existsSync('${go}')&&Date.now()<end)Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,20)"`,
-      begun: async () => { for (const end = Date.now() + 20000; !existsSync(begun) && Date.now() < end;) await sleep(20) }, go: () => writeFile(go, '') }
-  }
   const marks = async () => Object.values((await setup.record('cart')).variants).map((variant) => variant.working)
   const whole = async () => {
     const before = await standing(setup, 'cart'), result = await setup.sweep()
-    assert.deepEqual([result.summary, result.kept.map((entry) => entry.reason)], [line(0, '0 KB', 1), ['변형 a의 실행이 진행 중입니다.']], JSON.stringify(result))
+    assert.deepEqual([result.summary, reasons(result)], [line(0, '0 KB', 1), [['cart', '변형 a의 실행이 진행 중입니다.']]], JSON.stringify(result))
     assert.deepEqual([await standing(setup, 'cart'), before.trees.length, before.remote[choiceRef('cart')]], [before, 2, undefined])
   }
   await mkdir(home, { recursive: true })
-  const installing = waiting('setup'), started = abStart({ targetRoot: root, slug: 'cart', basePort: 5301, setup: installing.command })
+  // The record names a while Git still checks b out, and both while their setup runs.
+  const hooks = path.resolve(root, await git(root, 'rev-parse', '--git-path', 'hooks')), adding = waiting(home, 'checkout'), installing = waiting(home, 'setup')
+  await mkdir(hooks, { recursive: true })
+  await writeFile(path.join(hooks, 'post-checkout'), `#!/bin/sh\ncase "$PWD" in *-cart-b) ${adding.command};; esac\n`, { mode: 0o755 })
+  const started = abStart({ targetRoot: root, slug: 'cart', basePort: 5301, setup: installing.command })
+  await adding.begun()
+  await whole()
+  await rm(path.join(hooks, 'post-checkout')); await adding.go()
   await installing.begun()
   await whole()
   await installing.go()
   assert.deepEqual([(await started).ok, await marks()], [true, [undefined, undefined]])
   // The same on another device that takes it over.
   await git(other, 'pull', '-q')
-  const taking = waiting('resume'), resumed = abResume({ targetRoot: other, slug: 'cart', basePort: 5311, setup: taking.command })
+  const taking = waiting(home, 'resume'), resumed = abResume({ targetRoot: other, slug: 'cart', basePort: 5311, setup: taking.command })
   await taking.begun()
-  const there = await vibePrune({ targetRoot: other, comparisons: true })
-  assert.deepEqual([there.summary, there.kept.map((entry) => entry.reason), await names(other)], [line(0, '0 KB', 1), ['변형 a의 실행이 진행 중입니다.'], ['cart/a', 'cart/b']], JSON.stringify(there))
+  const there = await setup.sweep({ targetRoot: other })
+  assert.deepEqual([reasons(there), await names(other)], [[['cart', '변형 a의 실행이 진행 중입니다.']], ['cart/a', 'cart/b']], JSON.stringify(there))
   await taking.go()
   assert.equal((await resumed).ok, true)
+  // The record does not name a server yet while it starts.
+  await assert.rejects(abServe({ targetRoot: root, slug: 'cart', command: 'none' }, { spawnServer: async () => { await whole(); throw new Error('no server') } }), /no server/)
 
-  const measuring = waiting('exec'), measure = (command) => abExec({ targetRoot: root, slug: 'cart', command }), long = measure(measuring.command)
-  await measuring.begun()
+  // Resume writes the record back as it read it. The mark of a command that began since stays.
+  const fetching = waiting(home, 'fetch'), upload = path.join(home, 'upload-pack')
+  await writeFile(upload, `#!/bin/sh\n${fetching.command}\nexec git-upload-pack "$@"\n`, { mode: 0o755 })
+  await git(root, 'config', 'remote.origin.uploadpack', `'${upload}'`)
+  const again = abResume({ targetRoot: root, slug: 'cart', basePort: 5301 })
+  await fetching.begun()
+  const measuring = waiting(home, 'exec'), measure = (command) => abExec({ targetRoot: root, slug: 'cart', command }), long = measure(measuring.command)
+  await measuring.begun(); await fetching.go()
+  assert.deepEqual([(await again).ok, await marks()], [true, [[process.pid], [process.pid]]])
   // Another one beside it is let in, and takes only its own mark away.
   assert.equal((await measure('node -e 1')).ok, true)
   assert.deepEqual(await marks(), [[process.pid], [process.pid]])
@@ -351,13 +377,109 @@ test('a comparison is left whole while its setup or vibe ab exec works in it, un
   assert.deepEqual([await names(root), (await selection(setup.remote, 'cart')).selected], [['cart/b'], ['b']])
 })
 
+test('a command that starts in a variant after its folder was judged keeps the comparison whole, and none starts while the removal holds it', async (t) => {
+  const setup = await project(t), { root, remote, home } = setup, reading = { targetRoot: root, slug: 'cart', variant: 'a' }
+  await setup.start('cart')
+  await setup.plan({ cart: '- [o] b: the second one' })
+  const screen = await setup.serve('cart', 'a'), { record: read, ...before } = await standing(setup, 'cart')
+  const late = waiting(home, 'late')
+  let long
+  const judged = await setup.sweep({ measure: async () => { long ??= abExec({ ...reading, command: late.command }); await late.begun(); return 4096 } })
+  assert.deepEqual([judged.summary, reasons(judged)], [line(0, '0 KB', 1), [['cart', '변형 a의 실행이 진행 중입니다.']]], JSON.stringify(judged))
+  const { record: live, ...after } = await standing(setup, 'cart'), { closing, variants: { a } } = JSON.parse(live)
+  assert.deepEqual([after, screen.alive(), closing, { ...a, working: undefined }], [before, true, undefined, { ...JSON.parse(read).variants.a, working: undefined }])
+  await late.go()
+  assert.equal((await long).ok, true)
+
+  // The remote answers the choice only once it is let go: the removal holds the comparison meanwhile. A run read the
+  // record before all of that and comes to the folder after it went.
+  const push = waiting(home, 'push'), promptFile = path.join(home, 'prompt.md')
+  await writeFile(promptFile, 'Make it.')
+  await writeFile(path.join(remote, 'hooks', 'update'), `#!/bin/sh\n[ "$1" = ${choiceRef('cart')} ] || exit 0\n${push.command}\n`, { mode: 0o755 })
+  let swept
+  const sweeping = { ...session, inspect: async () => { swept ??= await setup.sweep(); return session.inspect() } }
+  const behind = assert.rejects(abRun({ ...reading, promptFile }, sweeping), /변형 a의 작업 공간이 그사이 바뀌었습니다/)
+  await push.begun()
+  const starts = [() => abExec({ ...reading, command: 'node -e 1' }), () => abServe({ ...reading, command: 'none' }), () => abResume(reading), () => abRun({ ...reading, promptFile }, session), () => abHold(reading, async () => {})]
+  for (const start of starts) await assert.rejects(start(), /비교 cart를 정리하는 중입니다/)
+  await push.go(); await behind
+  assert.deepEqual([swept.summary, await names(root), (await selection(remote, 'cart')).selected], [line(1, '4 KB', 0), ['cart/b'], ['b']], JSON.stringify(swept))
+  assert.equal((await setup.record('cart')).closing, undefined)
+  assert.equal((await screen.ended)[1], 'SIGTERM')
+})
+
+test('a comparison is left whole where this device and the remote tell different things of a branch that would go', async (t) => {
+  const setup = await project(t), { root, other, remote } = setup
+  await setup.start('closed', 'dropped', 'ended', 'local')
+  // This device ended one while the remote did not answer. The owner then chose a variant of it on another device.
+  await setup.offline(() => abStop({ targetRoot: root, slug: 'ended', remove: true }))
+  await git(other, 'pull', '-q')
+  await setup.act('ended', 'select', ['a'], other)
+  // Another device took one over, the owner chose b there, and the end of a conversation there closed its a.
+  assert.ok((await abResume({ targetRoot: other, slug: 'closed', basePort: 5311 })).ok)
+  await setup.act('closed', 'select', ['b'], other)
+  assert.equal((await setup.sweep({ targetRoot: other })).summary, line(1, '4 KB', 0))
+  // Here each a has a commit that no other device knows.
+  const tree = async (slug) => (await setup.record(slug)).variants.a.path
+  for (const at of [await tree('closed'), await tree('dropped'), await tree('local')]) {
+    await writeFile(path.join(at, 'mine.txt'), 'mine\n')
+    await git(at, 'add', '-A'); await git(at, 'commit', '-q', '-m', 'mine')
+  }
+  await setup.plan({ dropped: '- -', local: '- [o] b: the second one' })
+  const state = async (...slugs) => { const all = []; for (const slug of slugs) all.push(await standing(setup, slug)); return all }
+  const apart = ['closed', '변형 a의 커밋이 원격에서 닫힌 커밋과 다릅니다.'], unpublished = (slug) => [slug, `변형 a에 게시하지 않은 커밋이 있습니다. vibe ab publish ${slug}로 올리세요.`]
+
+  // Dropped by its planning record, one keeps its branches for the time: nothing of it is lost with the worktrees.
+  const before = await state('closed', 'ended', 'local'), first = await setup.sweep()
+  assert.deepEqual([first.summary, reasons(first)], [line(2, '8 KB', 2), [apart, unpublished('local')]], JSON.stringify(first))
+  assert.deepEqual([await state('closed', 'ended', 'local'), before[2].remote[choiceRef('local')]], [before, undefined])
+  // Resume leaves the variant with the commit as work of this device, and so does the command past every time.
+  assert.deepEqual((await abResume({ targetRoot: root, slug: 'closed', basePort: 5301 })).localWork, ['a'])
+  const resumed = await state('closed', 'dropped', 'ended', 'local'), later = await setup.sweep(past)
+  assert.deepEqual([later.summary, reasons(later)], [line(0, '0 KB', 4), [apart, unpublished('dropped'), ['ended', '원격에서 고른 변형 a의 브랜치를 이 기기는 이미 닫았습니다.'], unpublished('local')]], JSON.stringify(later))
+  assert.deepEqual(await state('closed', 'dropped', 'ended', 'local'), resumed)
+
+  // The commits go up, and where a was closed it stands at that commit again: nothing is only here any more.
+  await git(await tree('closed'), 'reset', '-q', '--hard', 'HEAD~1')
+  for (const slug of ['dropped', 'local']) assert.ok((await abPublish({ targetRoot: root, slug })).ok)
+  assert.deepEqual(reasons(await setup.sweep(past)).map(([slug]) => slug), ['ended'])
+  assert.deepEqual([await names(root), await names(remote)], [['closed/b', 'local/b'], ['closed/b', 'closed/record', 'ended/a', 'ended/b', 'ended/record', 'local/b', 'local/record']])
+})
+
+test('a comparison goes by the choice the remote holds at that moment, and is left whole when the remote does not take the one from here', async (t) => {
+  const setup = await project(t), { root, other, remote } = setup
+  await setup.start('due', 'held', 'seen')
+  // Another device chooses a in the moment between the last sync of the command and the choice it stores: the remote says
+  // so to the push alone.
+  await setup.act('due', 'select', ['a'], other)
+  const chosen = await git(remote, 'rev-parse', choiceRef('due')), hook = path.join(remote, 'hooks', 'update')
+  await git(remote, 'update-ref', '-d', choiceRef('due'))
+  await writeFile(hook, `#!/bin/sh\ncase "$1" in\n${choiceRef('due')}) git update-ref "$1" ${chosen};;\n${choiceRef('held')}) ;;\n*) exit 0;;\nesac\nexit 1\n`, { mode: 0o755 })
+  await setup.plan({ due: '- [o] b: the second one', held: '- [o] b: the second one', seen: '- [o] b: the second one' })
+  // The whole removal stores a choice here alone where the remote does not answer.
+  await setup.offline(() => settleByRecord({ targetRoot: root, slug: 'held' }))
+  const own = await git(root, 'rev-parse', choiceRef('held')), screens = [await setup.serve('due', 'a'), await setup.serve('held', 'a')]
+  const state = async () => [await standing(setup, 'due'), await standing(setup, 'held')], before = await state()
+  // Of the third one the owner takes a there after all, while this device measures what the planning record lets go.
+  const instead = async () => { await setup.act('seen', 'clear', undefined, other); await setup.act('seen', 'select', ['a'], other) }
+  const refused = await setup.sweep({ measure: async (where) => { if (where.endsWith('-seen-a')) await instead(); return 4096 } })
+  const reason = '원격이 선택을 받지 않았습니다. 그사이 다른 기기에서 골랐을 수 있습니다.'
+  assert.deepEqual([refused.summary, reasons(refused)], [line(1, '4 KB', 2), [['due', reason], ['held', reason]]], JSON.stringify(refused))
+  before[0].remote[choiceRef('due')] = chosen
+  assert.deepEqual([await state(), screens.map((screen) => screen.alive())], [before, [true, true]])
+  // The next end goes by the choice of the other device, and shares the held one as it is before anything goes by it.
+  await rm(hook)
+  assert.equal((await setup.sweep()).summary, line(2, '8 KB', 0))
+  assert.deepEqual([await names(root), await names(remote)], [['due/a', 'held/b', 'seen/a'], ['due/a', 'due/record', 'held/b', 'held/record', 'seen/a', 'seen/record']])
+  assert.deepEqual((await shared(remote)).slice(0, 2), [['due', chosen], ['held', own]])
+})
+
 test('a dropped comparison goes with the scaffold a session made for it, and a scaffold the caller gave stays', async (t) => {
-  const setup = await project(t), { root, remote, home } = setup, past = { now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS + MINUTE }
+  const setup = await project(t), { root, remote, home } = setup
   const scaffoldPrompt = path.join(remote, '..', 'scaffold.md')
   await writeFile(scaffoldPrompt, 'Screen: /cart.')
-  const session = { inspect: async () => ({ autoProvider: 'claude', providers: [{ provider: 'claude', compatible: true }] }), catalog: signedIn, flags: async () => [],
-    execute: async ({ job }) => { await writeFile(path.join(job.workspace, 'mock.json'), '{}\n'); return { outcome: 'completed', summary: 'mock data', view: 'cart', path: '' } } }
-  for (const slug of ['kept', 'made', 'tossed']) assert.ok((await abStart({ targetRoot: root, slug, basePort: 5301, scaffoldPrompt }, session)).published.pushed)
+  const scaffolding = { ...session, execute: async ({ job }) => { await writeFile(path.join(job.workspace, 'mock.json'), '{}\n'); return { outcome: 'completed', summary: 'mock data', view: 'cart', path: '' } } }
+  for (const slug of ['kept', 'made', 'tossed']) assert.ok((await abStart({ targetRoot: root, slug, basePort: 5301, scaffoldPrompt }, scaffolding)).published.pushed)
   // The caller's own branch, one commit on top of the base.
   await git(root, 'branch', 'mock', await git(root, 'commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'mock'))
   assert.ok((await abStart({ targetRoot: root, slug: 'given', basePort: 5301, scaffold: 'mock' })).published.pushed)
@@ -371,7 +493,7 @@ test('a dropped comparison goes with the scaffold a session made for it, and a s
   const look = path.join(home, 'look'), before = await standing(setup, 'made')
   await git(root, 'worktree', 'add', '-q', look, 'ab/made/base')
   const held = await setup.sweep(past)
-  assert.deepEqual(held.kept.map(({ comparison, reason }) => [comparison, reason]), [['made', `scaffold의 브랜치를 다른 작업 공간이 쓰고 있습니다: ${look}`]], JSON.stringify(held))
+  assert.deepEqual(reasons(held), [['made', `scaffold의 브랜치를 다른 작업 공간이 쓰고 있습니다: ${look}`]], JSON.stringify(held))
   assert.deepEqual(held.pruned, ['ab/given/a', 'ab/given/b', 'ab/given/record', 'ab/tossed/base', 'ab/tossed/record'])
   assert.deepEqual(await standing(setup, 'made'), before)
   await git(root, 'worktree', 'remove', look)
@@ -381,26 +503,31 @@ test('a dropped comparison goes with the scaffold a session made for it, and a s
   assert.equal(await git(root, 'log', '-1', '--format=%s', 'mock'), 'mock')
 })
 
-test('a shared choice that cannot be read keeps its comparison whole when the project no longer shares', async (t) => {
-  const setup = await project(t), { root } = setup
-  await setup.start('cart')
-  await setup.plan({ cart: '- [o] b: the second one' })
-  await CAUSES.shared.make(setup, 'cart')
+test('a comparison that was published is left whole while the project does not share its choices, and one that never was is closed', async (t) => {
+  const setup = await project(t), { root, remote } = setup, settings = path.join(root, 'spec/SETTINGS.md'), sharing = await readFile(settings, 'utf8')
+  await setup.start('chosen', 'odd')
+  await setup.act('chosen', 'select', ['b'])
+  await CAUSES.shared.make(setup, 'odd')
   const listed = async () => (await choices({ targetRoot: root, archived: true })).groups.map(({ id, shared }) => [id, shared])
-  assert.deepEqual(await listed(), [['showcase:cart', true]])
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: main\n- push: false\n- session-push: false\n')
-  await save(root, 'stop sharing')
-  assert.deepEqual(await listed(), [['showcase:cart', false]])
-  const state = async () => [await standing(setup, 'cart'), await shared(root, 'refs/gusta/choice-cache/')], before = await state()
-  assert.deepEqual(before[1].map(([slug]) => slug), ['cart'])
-  const result = await setup.sweep()
-  assert.deepEqual([result.summary, result.kept.length], [line(0, '0 KB', 1), 1], JSON.stringify(result))
-  assert.match(result.kept[0].reason, /선택이 있지만 읽지 못했습니다: refs\/gusta\/choice-cache\/\w+\/choices\/showcase\/cart$/)
-  assert.deepEqual([await state(), before[0].here[choiceRef('cart')]], [before, undefined])
-  // With that choice gone, the one of the planning record is stored on this machine and acted on.
-  await git(root, 'update-ref', '-d', result.kept[0].reason.split(' ').at(-1))
-  assert.equal((await setup.sweep()).summary, line(1, '4 KB', 0))
-  assert.deepEqual([(await selection(root, 'cart')).selected, await names(root)], [['b'], ['cart/b']])
+  assert.deepEqual(await listed(), [['showcase:chosen', true], ['showcase:odd', true]])
+  // The planning record keeps none of the comparison whose shared choice is b.
+  await writeFile(settings, '# SETTINGS\n\n- land: main\n- push: false\n- session-push: false\n')
+  await setup.plan({ chosen: '- -', odd: '- [o] b: the second one', own: '- [o] b: the second one' })
+  assert.equal((await abStart({ targetRoot: root, slug: 'own', basePort: 5301 })).published.reason, 'push-disabled')
+  assert.deepEqual(await listed(), [['showcase:chosen', false], ['showcase:odd', false], ['showcase:own', false]])
+  const state = async () => [await standing(setup, 'chosen'), await standing(setup, 'odd'), await shared(root, 'refs/gusta/choice-cache/')], before = await state()
+  assert.deepEqual(before[2].map(([slug]) => slug), ['chosen', 'odd'])
+  for (const [options, variants, space] of [[{}, 1, '4 KB'], [past, 0, '0 KB']]) {
+    const result = await setup.sweep(options), [chosen, odd] = reasons(result)
+    assert.deepEqual([result.summary, chosen], [line(variants, space, 2), ['chosen', '원격에 게시한 비교인데 지금은 선택을 공유하지 않아 원격의 선택을 확인하지 못했습니다.']], JSON.stringify(result))
+    assert.match(odd.join(' '), /^odd 선택이 있지만 읽지 못했습니다: refs\/gusta\/choice-cache\/\w+\/choices\/showcase\/odd$/)
+    assert.deepEqual([await state(), before[0].here[choiceRef('chosen')], before[1].here[choiceRef('odd')]], [before, undefined, undefined])
+  }
+  assert.deepEqual([await names(root), (await selection(root, 'own')).selected], [['chosen/a', 'chosen/b', 'odd/a', 'odd/b', 'own/b'], ['b']])
+  // Once it shares again the owner's choice decides.
+  await writeFile(settings, sharing); await save(root, 'share again')
+  assert.deepEqual(reasons(await setup.sweep()).map(([slug]) => slug), ['odd'])
+  assert.deepEqual([await names(root), await names(remote)], [['chosen/b', 'odd/a', 'odd/b', 'own/b'], ['chosen/b', 'chosen/record', 'odd/a', 'odd/b', 'odd/record']])
 })
 
 test('a list of choices that cannot be read leaves every comparison whole', async (t) => {

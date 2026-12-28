@@ -98,12 +98,10 @@ async function decorate(ctx, group) {
 // null when the catalog has no such comparison or nothing is stored at the ref it uses, and when the
 // record names another source or an option the comparison lacks: such a record decides nothing.
 export async function recordedChoice(targetRoot, kind, slug) {
-  const ctx = await context(targetRoot), entry = ctx && await entryOf(ctx, kind, slug)
-  return entry ? choiceOf(ctx, entry) : null
-}
-async function entryOf(ctx, kind, slug) {
+  const ctx = await context(targetRoot)
+  if (!ctx) return null
   const group = (await choiceSources(ctx, [kind])).find(source => source.id === kind + ':' + slug)
-  return group ? decorate(ctx, group) : null
+  return group ? choiceOf(ctx, await decorate(ctx, group)) : null
 }
 async function choiceOf(ctx, { data, decided, recorded, by }) {
   if (!decided) return null
@@ -111,26 +109,28 @@ async function choiceOf(ctx, { data, decided, recorded, by }) {
   return { selected: data.selected, discarded: data.discarded === true, at, ...(by ? { by } : {}) }
 }
 
-// For a step that removes what the choice of a showcase left out (vibe prune --comparisons): `choice` as recordedChoice
-// answers it, and the `doubts` about it. null when the catalog has no such showcase.
-export async function showcaseChoice({ targetRoot, slug }) {
-  const ctx = await context(targetRoot), entry = ctx && await entryOf(ctx, 'showcase', slug)
-  return entry ? { choice: await choiceOf(ctx, entry), ...await doubts(ctx, entry) } : null
-}
-// `unreadable`: the refs that hold a choice of it which cannot be read. `published`: the record published under its name
-// when the catalog reads that one, null when it reads this machine's own. Another device may have started a comparison
-// of its own under the name. That one differs in `base` or `createdAt` (vibe ab resume), and its choice says nothing here.
+// What a step that removes by the choice of a showcase asks beside that choice (settleByRecord's judge). `unreadable`:
+// the refs that hold a choice of it which cannot be read. `published`: the record published under its name with the
+// `tips` of its branches when the catalog reads that one, null when it reads this machine's own. Another device may have
+// started a comparison of its own under the name. That one differs in `base` or `createdAt` (vibe ab resume), and its
+// choice says nothing here.
 async function doubts(ctx, { data }) {
   return { unreadable: await unreadableRefs(ctx, data.id), published: data.shared ? await publishedRecord(ctx, data.id.slice('showcase:'.length)) : null }
 }
-// The copy of the last sync stands before the tracking ref, which can be an older one. {} when no record reads.
+// The copy of the last sync stands before the tracking ref, which can be an older one. Nothing but `tips` when no record reads.
 async function publishedRecord({ root, remote, cache }, slug) {
   for (const heads of [cache, 'refs/remotes/' + remote]) {
-    const record = await git(root, ['show', `${heads}/ab/${slug}/record:record.json`], [128]).then(JSON.parse).catch(() => ({}))
-    if (record) return record
+    const [record, tips] = await Promise.all(['record', 'tips'].map(name =>
+      git(root, ['show', `${heads}/ab/${slug}/record:${name}.json`], [128]).then(JSON.parse).catch(() => ({}))))
+    if (record) return { ...record, tips: tips ?? {} }
   }
-  return {}
+  return { tips: {} }
 }
+
+// The remote takes `next` as the choice of an entry only over the one last seen there. → whether it did.
+const publishChoice = (ctx, { ref, tip }, next) =>
+  runRemote(ctx, ['push', '--quiet', '--no-follow-tags', `--force-with-lease=${ref}:${tip}`, ctx.remote, next + ':' + ref]).then(() => true, () => false)
+const stale = ({ t }) => t('Could not save. Refresh to check the remote and the latest selection.', '저장하지 못했습니다. 새로 고침해 원격 연결과 최신 선택을 확인하세요.')
 
 // Each selection replaces one small parentless record, independently of the
 // alternatives it names. Never publish paths, prompts, diffs or server details.
@@ -138,7 +138,7 @@ async function publishedRecord({ root, remote, cache }, slug) {
 // `by`: what made the choice when no step of the coordinator did ('record': the planning record).
 async function save(ctx, entry, selected, dismissed, discarded, { hold = false, by } = {}) {
   const { data, source, ref, local, tip } = entry
-  const { root, t } = ctx
+  const { root } = ctx
   const content = { schemaVersion: 1, id: data.id, source, selected, dismissed, ...(discarded ? { discarded } : {}), ...(by ? { by } : {}), change: randomUUID() }
   const commit = async content => {
     const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], JSON.stringify(content))).trim()
@@ -146,14 +146,13 @@ async function save(ctx, entry, selected, dismissed, discarded, { hold = false, 
     return (await git(root, ['-c', 'commit.gpgsign=false', '-c', 'user.name=GUSTA', '-c', 'user.email=choices@localhost', 'commit-tree', tree, '-m', 'Record choice'])).trim()
   }
   const next = await commit(content)
-  const stale = t('Could not save. Refresh to check the remote and the latest selection.', '저장하지 못했습니다. 새로 고침해 원격 연결과 최신 선택을 확인하세요.')
-  if (data.shared) {
-    const sent = await runRemote(ctx, ['push', '--quiet', '--no-follow-tags', `--force-with-lease=${ref}:${tip}`, ctx.remote, next + ':' + ref]).then(() => true, () => false)
-    if (!sent && !hold) fail(stale)
-    // `over`: the published choice this one was made over, which it stands before (decorate). It stays on this machine.
-    if (!sent) { await git(root, ['update-ref', ref, await commit({ ...content, over: tip })]); return false }
+  if (data.shared && !await publishChoice(ctx, entry, next)) {
+    if (!hold) fail(stale(ctx))
+    // `over`: the published choice this one was made over, which it stands before (decorate). Only this machine reads it.
+    await git(root, ['update-ref', ref, await commit({ ...content, over: tip })])
+    return false
   }
-  await git(root, ['update-ref', local, next, tip]).catch(() => fail(stale))
+  await git(root, ['update-ref', local, next, tip]).catch(() => fail(stale(ctx)))
   return data.shared
 }
 
@@ -267,8 +266,11 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why,
 // never touched, and neither is a comparison the catalog leaves waiting. `slug` narrows it to one comparison.
 // → [{ slug, selected, dropped }] of the choices stored now: what the caller removes the rest of.
 // `judge` (vibe prune --comparisons) is asked about each showcase before anything is stored for it, and its false leaves
-// that one alone. It hears whether a choice is `due` here, whether it is `unsynced` (shared, while the remote did not
-// answer) and the doubts showcaseChoice names. Without a judge this machine's list stands in for the shared one.
+// that one alone. It hears the `choice` that decides, as recordedChoice answers it, or the one this step would store
+// (`due`), whether it is `unsynced` (shared, while the remote did not answer), and the doubts above. The caller removes
+// here and on the remote by what the judge heard, so the choice of a shared comparison stands on the remote first: one
+// the remote does not take makes this fail, and this machine holds none in its place. Without a judge this machine's
+// list stands in for the shared one, and a choice the remote does not take is held here.
 export async function settleByRecord({ targetRoot, slug, judge } = {}) {
   const ctx = await context(targetRoot)
   if (!ctx) return []
@@ -283,9 +285,17 @@ export async function settleByRecord({ targetRoot, slug, judge } = {}) {
       const { data } = entry, name = data.id.slice('showcase:'.length)
       if (data.kind !== 'showcase' || (slug && name !== slug)) continue
       const due = data.settledBy === 'record' && !entry.decided
-      if (judge && !await judge(name, { due, unsynced: data.shared && !synced, ...await doubts(ctx, entry) })) continue
+      if (judge) {
+        const choice = due ? { selected: data.selected, discarded: !data.selected.length, at: Date.now(), by: 'record' } : await choiceOf(ctx, entry)
+        if (!await judge(name, { due, choice, unsynced: data.shared && !synced, ...await doubts(ctx, entry) })) continue
+        // One an earlier step could not share is held here alone. It goes up as it is, with the time it was made.
+        if (entry.recorded !== entry.tip) {
+          if (!await publishChoice(ctx, entry, entry.recorded)) fail(stale(ctx))
+          await git(ctx.root, ['update-ref', entry.local, entry.recorded, entry.tip])
+        }
+      }
       if (!due) continue
-      await save(ctx, entry, data.selected, true, !data.selected.length, { hold: true, by: 'record' })
+      await save(ctx, entry, data.selected, true, !data.selected.length, { hold: !judge, by: 'record' })
       settled.push({ slug: name, selected: data.selected, dropped: !data.selected.length })
     }
     return settled

@@ -519,14 +519,15 @@ async function heldByWork(context) {
 
 // Why --comparisons leaves a comparison of this device whole ('' for no reason), with its record as it reads now. What
 // uses one variant answers for all of them, the chosen one too, and so does what uses the scaffold the comparison made.
-async function comparisonInUse(context, slug, held) {
-  const { made } = await import('./vibe-ab.mjs')
+async function comparisonInUse(context, slug) {
+  const [{ made, atWork }, held] = [await import('./vibe-ab.mjs'), await heldByWork(context)]
   const record = await readFile(path.join(context.runtime, 'ab', `${slug}.json`), 'utf8').then(JSON.parse).catch(() => null)
   if (record?.slug !== slug || !record.variants || made(record).some(([name, tree]) => tree?.branch !== `ab/${slug}/${name}`)) return { record: null, reason: '비교 기록을 읽지 못했습니다.' }
+  const working = atWork(record)
+  if (working) return { record, reason: working }
   const { worktrees } = (await inspectWorkspace({ targetRoot: context.root })).git
-  for (const [name, { active, working, path: where, branch }] of made(record)) {
-    const label = record.variants[name] ? `변형 ${name}` : 'scaffold'
-    if ([active, ...(working ?? [])].some(pidAlive)) return { record, reason: `${label}의 실행이 진행 중입니다.` }
+  for (const [name, { path: where, branch }] of made(record)) {
+    const label = treeLabel(name)
     // The record names only the worktree the comparison made. Once that one went, a person can have the branch in another.
     for (const tree of worktrees) {
       if (tree.branch !== branch || (where && await realPath(tree.path) === await realPath(where))) continue
@@ -540,65 +541,98 @@ async function comparisonInUse(context, slug, held) {
   }
   return { record, reason: '' }
 }
+const treeLabel = (name) => name === 'base' ? 'scaffold' : `변형 ${name}`
 
 // Why the choice the catalog reads for a comparison does not decide over it ('' for no reason). `record` is this device's
-// own, null without one. Another device can have published a comparison it started apart under the same name: the catalog
-// reads that one, and its choice names other variants (src/choices.mjs).
-function choiceInDoubt({ unreadable = [], unsynced, published }, record) {
+// own, null without one. A comparison that was published is decided by what is published: the project can stop sharing,
+// and another device can have published one it started apart under the same name, which the catalog then reads.
+function choiceInDoubt({ unreadable, unsynced, published }, record) {
   if (unreadable.length) return `선택이 있지만 읽지 못했습니다: ${unreadable.join(', ')}`
   if (unsynced) return '원격의 선택을 읽지 못했습니다.'
-  return record && published && (published.base !== record.base || published.createdAt !== record.createdAt) ? '원격의 같은 이름 비교는 이 기기의 것과 따로 시작한 다른 비교입니다.' : ''
+  if (!published) return record?.published?.state ? '원격에 게시한 비교인데 지금은 선택을 공유하지 않아 원격의 선택을 확인하지 못했습니다.' : ''
+  return record && (published.base !== record.base || published.createdAt !== record.createdAt) ? '원격의 같은 이름 비교는 이 기기의 것과 따로 시작한 다른 비교입니다.' : ''
+}
+
+// Why a comparison stays whole although its choice (`selected`) lets the branches of `going` go ('' for no reason): this
+// device and what is published tell different things of its branches, and the removal would lose what only one of them
+// has. null for `published`: it never went up, and its choice was made on what this device has.
+async function branchesApart(context, record, published, { selected, going }) {
+  if (!published) return ''
+  const [{ made }, { publishedTips }] = await Promise.all([import('./vibe-ab.mjs'), import('./vibe-ab-remote.mjs')])
+  const known = await publishedTips(context, record)
+  for (const [name, { branch, tip }] of made(record)) {
+    const there = published.variants?.[name], label = treeLabel(name)
+    // Closed here by an end or a choice the remote never took, while the choice that decides keeps it there.
+    if (tip && there && !there.tip && selected.includes(name)) return `원격에서 고른 ${label}의 브랜치를 이 기기는 이미 닫았습니다.`
+    const here = tip ? null : await commitOf(context.root, `refs/heads/${branch}`)
+    if (!here) continue
+    if (there?.tip && there.tip !== here) return `${label}의 커밋이 원격에서 닫힌 커밋과 다릅니다.`
+    if (!there?.tip && going.includes(name) && ![known[branch], published.tips[branch]].includes(here)) return `${label}에 게시하지 않은 커밋이 있습니다. vibe ab publish ${record.slug}로 올리세요.`
+  }
+  return ''
 }
 
 // vibe prune --comparisons, for the end of a planning conversation (ARCH-33): what the removal does to comparisons, and
 // nothing to any other kind. Other sessions may work beside it that this clone has not heard of, so it reads no more
-// than the comparisons, their choices and what uses their paths. It takes a comparison whole or not at all, and judges
-// that before it settles anything of it. One that is in use, or whose record or choice cannot be read or is of another
-// comparison, gets no choice stored and keeps its variants, servers, branches and record.
+// than the comparisons, their choices and what uses their paths. It takes a comparison whole or not at all: one that is
+// in use, whose choice is in doubt or whose branches stand apart from what is published gets no choice stored and keeps
+// its variants, servers, branches and record. It judges by one sync for all of them, and judges one that has something
+// to lose again right before that goes, by a sync of its own and while it holds the comparison (abHold).
 async function sweepComparisons(context, { now = Date.now, measure = folderBytes }) {
   const skipped = 'prune-branches: false'
   if (!(await readSetting({ root: context.root }, 'prune-branches'))) return { schemaVersion: 1, ok: true, skipped, summary: `정리: 비교를 그대로 두었습니다 · SETTINGS ${skipped}` }
-  const held = await heldByWork(context)
+  const [{ settleByRecord }, { made, abHold, abForget }] = await Promise.all([import('./choices.mjs'), import('./vibe-ab.mjs')])
+  const targetRoot = context.root
   const files = await readdir(path.join(context.runtime, 'ab')).catch((error) => { if (error.code === 'ENOENT') return []; throw error })
-  const here = new Set(files.filter((file) => file.endsWith('.json')).map((file) => file.slice(0, -5)).sort())
-  // whole: why a comparison stays as it is. listed: what the catalog of choices says of each it names.
-  const whole = new Map(), listed = new Map()
-  const { settleByRecord, showcaseChoice } = await import('./choices.mjs')
-  const failure = await settleByRecord({ targetRoot: context.root, judge: async (slug, heard) => {
-    listed.set(slug, heard)
-    if (!heard.due) return false
+  const here = new Set(files.filter((file) => file.endsWith('.json')).map((file) => file.slice(0, -5)))
+  // What the catalog of choices says of each comparison it names. This first reading stores nothing.
+  const listed = new Map()
+  const failure = await settleByRecord({ targetRoot, judge: (slug, heard) => { listed.set(slug, heard); return false } }).then(() => null, (error) => error)
+  // → { why } a comparison stays whole, { goes } what its choice lets go, or neither: there is nothing to do.
+  const judge = async (slug, heard) => {
     // One that only another device holds has nothing here but the choice that is due.
-    const { record, reason } = here.has(slug) ? await comparisonInUse(context, slug, held) : { record: null, reason: '' }
-    const why = reason || choiceInDoubt(heard, record)
-    if (why) whole.set(slug, why)
-    return !why
-  } }).then(() => null, (error) => error)
-  const result = { pruned: [], removed: { variant: 0 }, freedBytes: 0 }
-  // Closes and forgets what the choice of one comparison lets go, or answers why all of it stays. It judges again and
-  // reads the choice again: one may have been stored above, and closing the others took time.
-  const settle = async (slug) => {
-    const { record, reason } = await comparisonInUse(context, slug, held), heard = listed.get(slug)
-    if (reason) return reason
-    if (failure && !heard) return `선택을 읽지 못했습니다: ${failure.message}`
-    const { choice, ...doubts } = (heard && await showcaseChoice({ targetRoot: context.root, slug })) || {}
-    const why = choiceInDoubt({ ...heard, ...doubts }, record)
-    if (why) return why
-    const standing = Object.entries(record.variants).filter(([, tree]) => !tree.tip)
-    if (!decided(choice)) return standing.length ? '소유자가 아직 고르지 않은 비교입니다.' : ''
-    const past = now() - choice.at >= CLOSED_COMPARISON_KEEP_MS, { scaffoldTree } = record
-    const trees = standing.filter(([name]) => !choice.selected.includes(name)).map(([name, tree]) => ({ tree, name }))
+    const { record, reason } = here.has(slug) ? await comparisonInUse(context, slug) : { record: null, reason: '' }
+    const doubt = reason || (heard ? choiceInDoubt(heard, record) : failure ? `선택을 읽지 못했습니다: ${failure.message}` : '')
+    if (doubt) return { why: doubt }
+    const standing = record ? made(record).filter(([, tree]) => !tree.tip).map(([name, tree]) => ({ name, tree })) : []
+    const choice = heard?.choice
+    if (!decided(choice)) return { why: standing.some(({ name }) => name !== 'base') ? '소유자가 아직 고르지 않은 비교입니다.' : '' }
+    // Until its time a drop of the planning record takes worktrees alone.
+    const past = now() - choice.at >= CLOSED_COMPARISON_KEEP_MS, branchesStay = !past && droppedByRecord(choice)
     // The scaffold the comparison made is no option. It stays for `vibe ab keep`, and where every variant was dropped it
     // stays as long as the record does.
-    if (past && choice.discarded && scaffoldTree && !scaffoldTree.tip) trees.push({ tree: scaffoldTree, name: 'base' })
-    if (trees.length) await closeVariants(context, slug, { trees, choice }, { now, measure }, result)
-    if (past && await (await import('./vibe-ab.mjs')).abForget({ targetRoot: context.root, slug })) result.pruned.push(`ab/${slug}/record`)
-    return ''
+    const trees = standing.filter(({ name, tree }) => (name === 'base' ? past && choice.discarded : !choice.selected.includes(name)) && (tree.path || !branchesStay))
+    const forget = past && Boolean(record) && trees.length === standing.length
+    if (!heard.due && !trees.length && !forget) return {}
+    const why = record ? await branchesApart(context, record, heard.published, { selected: choice.selected, going: branchesStay ? [] : trees.map(({ name }) => name) }) : ''
+    return why ? { why } : { goes: { choice, trees, forget } }
   }
-  for (const slug of here) {
-    const why = whole.get(slug) ?? await settle(slug).catch((error) => error.message)
-    if (why) whole.set(slug, why)
+  const result = { pruned: [], removed: { variant: 0 }, freedBytes: 0 }
+  // Stores the choice that is due, closes the variants and forgets the comparison, or answers why all of it stays.
+  const settle = async (slug) => {
+    const first = await judge(slug, listed.get(slug))
+    if (!first.goes) return first.why
+    // Before the hold: a large worktree takes time to measure, and a command may start in it meanwhile.
+    const sizes = new Map()
+    for (const { tree } of first.goes.trees) if (tree.path) sizes.set(tree.path, await measure(tree.path).catch(() => 0))
+    const close = async () => {
+      let last
+      const stored = await settleByRecord({ targetRoot, slug, judge: async (name, heard) => { last = await judge(slug, heard); return Boolean(last.goes) } })
+        .then(() => true, (error) => { if (!last?.goes) throw error; return false })
+      last ??= await judge(slug)
+      if (!last.goes) return last.why
+      if (!stored) return '원격이 선택을 받지 않았습니다. 그사이 다른 기기에서 골랐을 수 있습니다.'
+      const { choice, trees, forget } = last.goes
+      if (trees.length) await closeVariants(context, slug, { trees, choice }, { now, measure: async (where) => sizes.get(where) ?? measure(where) }, result)
+      if (forget && await abForget({ targetRoot, slug })) result.pruned.push(`ab/${slug}/record`)
+    }
+    return here.has(slug) ? abHold({ targetRoot, slug }, close) : close()
   }
-  const kept = [...whole].sort().map(([comparison, reason]) => ({ comparison, reason, unlanded: true }))
+  const kept = [], due = [...listed].filter(([, heard]) => heard.due).map(([slug]) => slug)
+  for (const comparison of [...new Set([...here, ...due])].sort()) {
+    const reason = await settle(comparison).catch((error) => error.message)
+    if (reason) kept.push({ comparison, reason, unlanded: true })
+  }
   const counts = { removed: result.removed, freedBytes: result.freedBytes, keptUnlanded: kept.length }
   return { schemaVersion: 1, ok: true, summary: pruneSummary(counts), ...counts, pruned: result.pruned, kept: kept.slice(0, 20), keptCount: kept.length }
 }
