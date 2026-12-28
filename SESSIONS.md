@@ -806,8 +806,10 @@ gusta-kind: sessions
 | T713 | work | gusta-session-start-strength-07913df8 | 6797b695f0ba | 2026-12-28T10:46Z |
 | T714 | work | gusta-session-start-strength-07913df8 | fff71691b1a0 | 2026-12-28T10:51Z |
 | T701 | work | gusta-session-start-strength-07913df8 | 238ae3537f85 | 2026-12-28T11:44Z |
+| T712 | work | gusta-session-start-strength-07913df8 | 2756d7f2343f | 2026-12-28T11:47Z |
 
 ## log
+- 261228 T712 integrated
 - 261228 strength in progress: T712 (branch gusta-session-start-strength-07913df8)
 - 261228 T701 integrated
 - 261228 strength in progress: T701 (branch gusta-session-start-strength-07913df8)
@@ -827,4 +829,3 @@ gusta-kind: sessions
 - 261228 T715 done
 - 261228 T692 done
 - 261228 T691 done
-- 261228 T719 done
