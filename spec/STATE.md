@@ -60,6 +60,7 @@ gusta-registered: true
 | T737 | A work folder is removed at the end of the turn in which its work has landed | WEB ARCH | T736 T739 | todo |
 | T738 | The guide and the room say work folder, made when a conversation changes files | WEB | T736 T737 | todo |
 | T741 | A session worktree whose branch differs from land in reports and STATE alone is removed | ARCH | - | todo |
+| T742 | Repair a check that failed before T739 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
