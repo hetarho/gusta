@@ -705,6 +705,7 @@ gusta-kind: sessions
 - 261228 decided HYPER-57 T656 T657: 세션이 부르는 하위 명령 7개(rooms·handover·memory·request·rights·live·preview)의 답과 사용법은 gusta web으로 쓴다 (대안: handover·memory·rights는 사람용 목록에 둔다). 터미널 채팅 메뉴의 줄은 '상시 서버'(Always-on server), 명령은 /vps로 한다 (대안: /hyper를 별칭으로 남긴다 — 설치된 호스트가 읽는 이름이 아니다)
 - 261228 decided ARCH-33 T674: 기획 대화 마감의 제거 범위 → vibe prune --comparisons: 기록이 정한 비교를 닫고 보관 기간(14일)이 지난 닫힌 비교만 지운다 (대안: 전체 prune을 돌리되 조정 브랜치를 fetch해 확인한다). 이유: 전체 제거는 조정 기록을 fetch 없이 읽고(src/prune.mjs:267) 시안 브랜치를 이 checkout의 태스크 파일만 보고 원격에서 지운다(src/prune.mjs:478-493). 고른 비교에 --remove를 쓰면 닫힌 기록이 바로 지워져 14일이 줄어든다(src/vibe-ab.mjs:1147-1152) — 스킬은 고르지 않고 끝낸 프로토타입에만 쓴다
 - 261228 decided ARCH-43 T676 T687: 브랜치 하나 띄우기(vibe showcase): 호스트가 있는 기기에서는 gusta web preview start가 거절하는 계정을 같은 이유로 거절하고, 그 판정은 입구(bin/gusta.mjs)가 함수로 넘긴다 (대안: serve 부분을 주차). 넘길 수 없거나 지금 못 띄우는 계정이 띄우게 되면 그 부분만 주차하라고 태스크에 적었다. 시간 한도는 BRANCH_SERVE.limitMs 12시간 (대안: 24시간 | 설정 키). 정리는 src/prune.mjs KINDS에 자기 표식을 가진 종류로 더한다. 호스트의 preview 명령을 core로 바꾸는 일은 T687로 뗐다: 권한 경계를 건드리는 쪽을 따로 검증한다
+- 261228 decided ARCH-43 T686 T671 T672: 사용성 규칙의 검사 방법 → core 모듈 중 화면·호스트·게시 모듈을 import하는 것의 목록을 테스트에 고정하고 줄어들기만 하게 한다(T686). 화면에 기능을 주는 태스크는 화면 없이 주는 명령·스킬 단계나 예외 표의 줄을 적는다 (대안: core의 import를 전부 금지 — 지금 13개 모듈이 import하고, 이름 변경은 import를 풀지 않는다). 예외는 닫힌 표로 적었다. 열린 기획과 단계는 vibe status 전체 출력의 sketch.ideation과 summary 섹션의 새 필드 ideation에 싣는다 (대안: 진입 스킬이 전체 status를 읽는다)
 
 ## unlanded
 | id | tag | branch | commit | at |
