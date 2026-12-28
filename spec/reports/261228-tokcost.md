@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261228-tokcost
-> mode:autopilot | host:srv2304254 | from:2026-12-28T08:44:11.393Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-28T08:44:11.393Z | to:2026-12-28T09:09:22.817Z | push:develop
 
 ## done
 - task T690: completed · claude/sonnet@high → claude[claude2] (1dc5a09931a6)
@@ -627,6 +627,10 @@ gusta-kind: report
 - review T716 (unit 6): changes_requested by codex, 2 findings → T720
 - review T720 (unit 7): approved by codex
 - review T717 (unit 8): approved by codex
+- time: 25m — implementation 20m/8 (model 15m, task checks 5m), gate 0m, CI 0m, host 5m; slowest T690 8m; input 6.3M tokens, cache read 90%
+- task checks: 20 runs, 5m; avg over 60s: `node --test --import ./test/helpers/hermetic-env.mjs test/vibe-loop-review.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-task-checks.test.mjs` avg 68s ×2 — suggested for the batch gate (inbox)
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-tokcost-71c663e7 at fbcaddd27b98f59ef386482e17bf569d4e3e0bfa
