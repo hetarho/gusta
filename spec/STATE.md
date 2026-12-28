@@ -56,6 +56,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T731 | The end of a planning conversation and the status summary name the open comparisons | ARCH | T730 | todo |
+| T740 | Repair a check that failed before T734 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
