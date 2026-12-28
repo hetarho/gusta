@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| extmark | srv2304254 | autopilot | 2026-12-28T21:52Z | 2026-12-28T22:05Z | T724 | gusta-session-start-extmark-84fd0eef | 81dd164c7923 | dbd474e556d2a0f8a2620f36 |
+| extmark | srv2304254 | autopilot | 2026-12-28T21:52Z | 2026-12-28T22:07Z | - | gusta-session-start-extmark-84fd0eef | eb0dfc03d0b4 | dbd474e556d2a0f8a2620f36 |
 | shswipe | srv2304254 | autopilot | 2026-12-28T22:02Z | 2026-12-28T22:07Z | - | gusta-session-start-shswipe-93890ee4 | 458b9b909892 | 7c3bde126877d59049defaca |
 | shclose | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:06Z | - | gusta-session-start-shclose-0b841446 | 77b5fe3ba91a | 7e1bba74403acb01d4089ccb |
 | chatplus | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:06Z | - | gusta-session-start-chatplus-842fb4f8 | 97a04e1f8b40 | f2107741a7efb0620210579b |
@@ -791,8 +791,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T726 | shswipe | gusta-session-start-shswipe-93890ee4 | 458b9b909892 | 2026-12-28T22:07Z |
+| T724 | extmark | gusta-session-start-extmark-84fd0eef | eb0dfc03d0b4 | 2026-12-28T22:07Z |
 
 ## log
+- 261228 T724 done
 - 261228 gusta-create-task WEB done: T727 (WEB r83)
 - 261228 gusta-update-ssot ARCH WEB start
 - 261228 T726 done
@@ -812,4 +814,3 @@ gusta-kind: sessions
 - 261228 T668 done
 - 261228 T667 done
 - 261228 T686 integrated
-- 261228 T666 integrated
