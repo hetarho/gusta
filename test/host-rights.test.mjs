@@ -412,9 +412,9 @@ test('the mark of the room ends with a new conversation of a trusted device only
   assert.equal(rights.isExternal('a'), true)
   const second = await fresh({ external: true })
   assert.deepEqual([rights.isExternal('a'), rights.commanded('a')], [true, [first, second]])
-  await holds('the second one is open')
   await outside('there', second)
   await end(second)
+  await holds('the second one is open')
   await tab(second, false)
   // After a start of the server no engine tells of a run that goes on.
   const later = await restart()
@@ -425,6 +425,92 @@ test('the mark of the room ends with a new conversation of a trusted device only
   assert.equal(later.rights.isExternal('a'), false)
   assert.equal((await later.ask()).state, 'allowed')
   assert.deepEqual(later.rights.commanded('a'), [first, second])
+})
+
+test('a trusted device gets an unmarked conversation in place of an empty marked one, and the mark ends', async t => {
+  const { rights, conversations, fresh, last } = await live(t)
+  const marked = await fresh({ external: true })
+  assert.equal(rights.isExternal('a'), true)
+  const next = await fresh()
+  assert.notEqual(next, marked)
+  const { conversations: tabs } = await conversations.list('room:a', { open: true })
+  assert.deepEqual(tabs.map(({ id, title, state }) => [id, title, state]), [[next, '', 'idle']])
+  assert.deepEqual([last(), rights.isExternal('a'), rights.commanded('a')], [next, false, [marked]])
+})
+
+test('the empty tab the server opened after the last marked one is answered and ends the mark', async t => {
+  const { rights, conversations, first, tab, fresh, last } = await commanded(t)
+  await tab(first, false)
+  const opened = last()
+  assert.notEqual(opened, first)
+  assert.equal(rights.isExternal('a'), true)
+  assert.equal(await fresh(), opened)
+  assert.deepEqual((await conversations.list('room:a', { open: true })).conversations.map(({ id }) => id), [opened])
+  assert.equal(rights.isExternal('a'), false)
+})
+
+test('another marked conversation that is open or works holds the mark when the empty one is replaced', async t => {
+  const { rights, conversations, first, outside, end, tab, fresh } = await commanded(t)
+  const tabs = async () => (await conversations.list('room:a', { open: true })).conversations.map(({ id }) => id)
+  const replaced = async () => {
+    const marked = await fresh({ external: true }), next = await fresh(), open = await tabs()
+    assert.deepEqual([open.includes(marked), open.includes(next), rights.commanded('a').includes(next)], [false, true, false])
+  }
+  await replaced()
+  assert.deepEqual([(await tabs()).includes(first), rights.isExternal('a')], [true, true])
+  await outside('go on', first)
+  await tab(first, false)
+  await replaced()
+  assert.equal(rights.isExternal('a'), true, 'it works')
+  await end(first)
+  await fresh()
+  assert.equal(rights.isExternal('a'), false)
+})
+
+test('a new conversation closes no marked one with a message, a turn, a waiting message or a waiting request', async t => {
+  const { rights, conversations, journal, saved, first, outside, end, tab, fresh, ask, restart } = await commanded(t)
+  const isOpen = async (id, from = conversations) => (await from.list('room:a', { open: true })).conversations.some(tab => tab.id === id)
+  const stays = async (id, why) => {
+    assert.notEqual(await fresh(), id, why)
+    assert.deepEqual([await isOpen(id), rights.isExternal('a')], [true, true], why)
+  }
+  await stays(first, 'a message')
+  await outside('go on', first)
+  await stays(first, 'a turn')
+  await end(first)
+  await tab(first, false)
+  // Its message is on its way: no turn has begun.
+  const sent = await fresh({ external: true })
+  conversations.used('room:a', sent)
+  await stays(sent, 'a message on its way')
+  await tab(sent, false)
+  const asking = await fresh({ external: true })
+  const { id } = await ask(asking)
+  await stays(asking, 'a request')
+  await rights.answer('a', id, { answer: 'refuse' })
+  assert.equal(saved.has(asking), false)
+
+  // The rooms show a message kept over a restart as this frame.
+  const later = await restart()
+  journal.append('room:a', 'frame', { type: 'waiting', id: 'm1', text: 'kept' }, asking)
+  assert.notEqual(await later.fresh(), asking)
+  assert.deepEqual([await isOpen(asking, later.conversations), later.rights.isExternal('a')], [true, true])
+  journal.append('room:a', 'frame', { type: 'waiting', id: 'm1', withdrawn: true }, asking)
+  await later.fresh()
+  assert.deepEqual([await isOpen(asking, later.conversations), later.rights.isExternal('a')], [false, false])
+})
+
+test('a new conversation from outside or for a hand-over answers the open empty one, marked or not', async t => {
+  const { rights, conversations, fresh } = await live(t)
+  const tabs = async () => (await conversations.list('room:a', { open: true })).conversations.map(({ id }) => id)
+  const plain = await fresh({ handover: true })
+  assert.deepEqual([await fresh({ handover: true }), rights.isExternal('a')], [plain, false])
+  assert.equal(await fresh({ external: true }), plain)
+  assert.deepEqual([rights.isExternal('a'), rights.commanded('a')], [true, [plain]])
+  for (const options of [{ external: true }, { handover: true }]) {
+    assert.equal(await fresh(options), plain)
+    assert.deepEqual([await tabs(), rights.isExternal('a')], [[plain], true])
+  }
 })
 
 test('a run that ended does not hold the mark while the coordinator has not heard of it', async t => {

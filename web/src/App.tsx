@@ -291,8 +291,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       }),
     };
   }
-  // The plus after the tabs. Where no tabs are it stands in the header: in a room's other views, and with an older server, which has one
-  // conversation for each place.
+  // The plus after the tabs. Where no tabs are it stands in the header: with an older server, which has one conversation for each place.
+  // A room's other views have none.
   function newConversation(view: View) {
     if (view.stream === lobbyStream) {
       return !external && <NewConversation lang={lang} reason={reasonNotToStart} start={() => void store.newLobbyConversation()} />;

@@ -16,7 +16,7 @@ export function Room({ switchPlace, newConversation, tabbed, lang, chat, roomId,
   online, progress, picks, exhibitPicks }: {
   /** Where in the header the switch between the views stands. */
   switchPlace: HTMLElement | null;
-  /** The button for a new conversation. It stands after the switch in each view that has no tab line (WEB-27). */
+  /** The button for a new conversation. It stands after the switch in a chat without a tab line, and in no other view (WEB-27). */
   newConversation: ReactNode;
   /** The chat has a tab line, with a button of its own. An older server has none. */
   tabbed: boolean;
@@ -71,7 +71,7 @@ export function Room({ switchPlace, newConversation, tabbed, lang, chat, roomId,
               ))}
             </div>
           </nav>
-          {(selected !== 'chat' || !tabbed) && newConversation}
+          {selected === 'chat' && !tabbed && newConversation}
         </>, switchPlace)}
       {selected === 'chat' && chat}
       {exhibited && <Exhibit key={selected} lang={lang} kind={selected} view={exhibits?.[selected]} failure={exhibitFailure}
