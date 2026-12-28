@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - planning T728 T729 T730 T731: completed · claude[claude2] (9ed471db2c3b)
+- task T728: completed · claude[claude2]/sonnet@high (799838aaa7e3)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -625,6 +626,7 @@ gusta-kind: report
 - 261228 parked ARCH-33: 마감 보고 커밋만 남은 세션 브랜치와 작업 폴더도 자동으로 지울까 → 주차: 데이터 삭제 범위를 넓히는 일이라 이번 요청에서 뺐다. 지금은 쇼케이스만 닫고 브랜치와 폴더는 남긴다. 추천: 원격에 보고서 사본이 있을 때만 지운다
 
 ## checks
+- review T728 (unit 2): approved by codex
 
 ## next
 - continue remaining work
