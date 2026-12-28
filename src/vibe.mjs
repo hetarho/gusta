@@ -1,4 +1,4 @@
-import { accounts, accountArguments } from './accounts.mjs'
+import { accounts, accountArguments, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { readFile, writeFile, readdir, mkdir, mkdtemp, rm, access, realpath } from 'node:fs/promises'
 import { execFile, spawn } from 'node:child_process'
 import { randomUUID, createHash } from 'node:crypto'
@@ -19,7 +19,7 @@ import { stateMergeArgs, mergeCheckout } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, readSetting, permissionMode } from './settings.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
-import { activeLimits, limitBlocks, readLimits, routingUsage } from './provider-limits.mjs'
+import { activeLimits, firstRelease, limitBlocks, limitHint, limitHolds, readLimits, routingUsage } from './provider-limits.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { e2ePreflight } from './e2e-policy.mjs'
@@ -924,19 +924,32 @@ export function probeFailureKind({ denied = false, note = '', code } = {}) {
   return 'command'
 }
 
-// The probe's tool·model·effort: an explicit --provider as given, else the first tool of the agents
-// policy (not at a usage limit) at its cheapest combination (routeAgent probe). null: no usable tool, with the reasons.
+// The probe's tool·model·effort: an explicit --provider as given unless a limit holds it, else the first tool of the
+// agents policy (not at a usage limit) at its cheapest combination (routeAgent probe). null: no usable tool, with the
+// reasons, and with `limits` when only they stop it: those whose reset lets it run first.
 async function probeRoute(context, options, { policy, catalog, blocked }) {
-  if (options.provider && !accounts(options.provider).length && !policy.excludedAccounts?.length) return { route: { tool: options.provider, model: options.model ?? null, effort: options.effort ?? null } }
+  const store = await readLimits(context.runtime), now = Date.now()
+  // A loop hands in the limits that hold now: the probe runs on a tool that can answer.
+  const held = blocked ? await blocked() : activeLimits(store, now)
+  const named = options.provider && !accounts(options.provider).length && !policy.excludedAccounts?.length ? { tool: options.provider, model: options.model ?? null, effort: options.effort ?? null } : null
+  const free = (route, limits) => !limits.some((limit) => (limit.account ?? DEFAULT_ACCOUNT) === DEFAULT_ACCOUNT && limitHolds(limit, route))
+  const asNamed = (limits) => named && free(named, limits) ? named : null
+  if (asNamed(held)) return { route: named }
   const read = catalog ?? (() => agentCatalog({ targetRoot: context.root, env: options.env ?? process.env }, { agents: policy.tools.join(',') }))
-  // A loop whose command adapter needs no catalog hands in none.
   const known = await read()
-  if (!known) return { route: null }
-  const limits = await readLimits(context.runtime), now = Date.now()
-  const usage = routingUsage(limits, policy.tools, now)
-  // A loop hands in the tools at a usage limit now: the probe runs on one that can answer.
-  const routed = routeAgent({ role: 'probe', policy, usage, catalog: known, explicit: { tool: options.provider, model: options.model, effort: options.effort }, blocked: blocked ? await blocked() : limitBlocks(activeLimits(limits, now)) })
-  return routed.chosen ? { route: routed.chosen } : { route: null, unusable: routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`) }
+  if (!known) {
+    // A loop whose command adapter needs no catalog hands in none: the named tool, else the first installed CLI that no limit
+    // holds, at its own setting. A limit on one model family says nothing of that setting.
+    const installed = named ? [named] : (await Promise.all(['claude', 'codex'].map(async (tool) => await which(tool) ? [{ tool, model: null, effort: null }] : []))).flat()
+    const first = (limits) => installed.find((route) => free(route, limits.filter((limit) => route.model || !limit.family))) ?? null
+    const route = first(held)
+    return route || !installed.length ? { route } : { route, unusable: installed.map((entry) => `${runLabel(entry)}: usage-limit`), limits: firstRelease(held, first) }
+  }
+  const usage = routingUsage(store, policy.tools, now)
+  const during = (limits) => routeAgent({ role: 'probe', policy, usage, catalog: known, explicit: { tool: options.provider, model: options.model, effort: options.effort }, blocked: limitBlocks(limits) })
+  const routed = during(held)
+  return routed.chosen ? { route: routed.chosen } : { route: null, unusable: routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`),
+    limits: firstRelease(held, (limits) => during(limits).chosen ?? asNamed(limits)) }
 }
 
 // Runs the command once through a real headless worker in a fresh, never-trusted worktree —
@@ -945,10 +958,11 @@ async function probeWorker(context, options, routing = {}) {
   const { claudeOptionalFlags, claudeEffort, providerEnvironment } = await import('./agent-adapter.mjs')
   const { providerFlags } = await import('./work-providers.mjs')
   const { workInternals } = await import('./work-groups.mjs')
-  const { route, unusable } = await probeRoute(context, options, routing)
+  const { route, unusable, limits } = await probeRoute(context, options, routing)
+  // Nothing for a person to fix: the caller waits for the reset or stops until then.
+  if (limits?.length) return { name: 'worker-probe', ok: false, needsUser: false, failureKind: 'usage-limit', permissionMode: options.permissionMode, limits, detail: limitHint(limits) }
   if (unusable) return { name: 'worker-probe', ok: false, needsUser: true, failureKind: 'agents', permissionMode: options.permissionMode, detail: `SETTINGS agents의 도구를 쓸 수 없습니다 (gusta agents로 확인): ${unusable.join(', ')}` }
-  // With no route (a command adapter run) the probe takes whichever CLI is installed.
-  const provider = route?.tool ?? (await which('claude') ? 'claude' : 'codex')
+  const provider = route?.tool ?? 'codex'
   const model = route?.model ?? null, effort = route?.effort ?? null
   const allow = options.allowTool ?? []
   const place = options.probeWorkspace === 'current' ? null : await workInternals.destination({ workspace: context.workspace, cwd: context.root }, `probe-${randomUUID().slice(0, 8)}`)

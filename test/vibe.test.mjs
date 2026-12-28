@@ -595,6 +595,31 @@ test('preflight --probe runs a labeled agy account under its own profile', async
   assert.equal(JSON.parse(await readFile(record, 'utf8'))[0], `--gemini_dir=${dir}`)
 })
 
+test('without a catalog the probe runs on the first installed CLI that no limit holds, else names the first reset', async (t) => {
+  const { a, temporary } = await machines(t)
+  const bin = path.join(temporary, 'bin'), log = path.join(temporary, 'ran')
+  await mkdir(bin)
+  // Both CLIs are fakes ahead of any real one, so no session starts.
+  for (const tool of ['claude', 'codex']) await writeFile(path.join(bin, tool), `#!/usr/bin/env node\nconst args = process.argv.slice(2), fs = require('fs')\nif (args.includes('--help')) { console.log(''); process.exit(0) }\nfs.appendFileSync(${JSON.stringify(log)}, '${tool} ')\nconst answer = { ran: true, exitCode: 0, denied: false, note: 'probe' }\nif ('${tool}' === 'codex') fs.writeFileSync(args[args.indexOf('--output-last-message') + 1], JSON.stringify(answer))\nelse console.log(JSON.stringify({ structured_output: answer }))\n`, { mode: 0o755 })
+  const before = process.env.PATH
+  process.env.PATH = `${bin}${path.delimiter}${before}`
+  t.after(() => { process.env.PATH = before })
+  const at = (hours) => new Date(Date.now() + hours * 3600000).toISOString()
+  const limit = (tool, hours, extra) => ({ tool, account: 'default', reason: 'usage-limit', resetAt: at(hours), source: 'reported', ...extra })
+  const probe = async (held, options) => {
+    await writeFile(log, '')
+    const { checks } = await vibePreflight({ targetRoot: a, probe: 'npm test', probeWorkspace: 'current', ...options }, { catalog: async () => null, blocked: async () => held })
+    const { ok, failureKind, limits } = checks.find((check) => check.name === 'worker-probe')
+    return [ok, (await readFile(log, 'utf8')).trim(), ...(ok ? [] : [failureKind, limits.map(({ tool }) => tool)])]
+  }
+  assert.deepEqual(await probe([]), [true, 'claude'])
+  // A limit on one model family leaves the tool's own setting.
+  assert.deepEqual(await probe([limit('claude', 1, { family: 'opus' })]), [true, 'claude'])
+  assert.deepEqual(await probe([limit('claude', 1)]), [true, 'codex'])
+  assert.deepEqual(await probe([limit('claude', 2), limit('codex', 1)]), [false, '', 'usage-limit', ['codex']])
+  assert.deepEqual(await probe([limit('claude', 2), limit('codex', 1)], { provider: 'claude' }), [false, '', 'usage-limit', ['claude']])
+})
+
 test('vibe CLI: beat·status는 JSON을, 오류도 JSON을 출력한다', async (t) => {
   const { a } = await machines(t)
   const run = (...args) => execute(process.execPath, [cli, 'vibe', ...args, '--target', a], { encoding: 'utf8' })

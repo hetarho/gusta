@@ -966,6 +966,17 @@ export async function vibeLoop(options = {}, injected = {}) {
       catalogRead = null
     }
   }
+  // What holds a unit or the probe back, with the last start that leaves room: true = the reset came, go on. false = the
+  // run ends, by a stop or on usage-limit.
+  const outlastLimits = async (task, held, latest) => {
+    const until = earliestReset(held)
+    const waited = until <= latest() ? await waitForLimits(held, until, latest) : 'too-late'
+    if (waited === 'resume') return true
+    if (waited === 'stopped') { reason ??= stopReason; return false }
+    reason = 'usage-limit'; limitStop = held
+    await event('limit-stop', { task, limits: held.map(limitView) })
+    return false
+  }
   const codeChanged = async (from, to) => (await git(root, ['diff', '--name-only', from, to])).trim().split('\n').filter(Boolean).some((file) => !/^(spec\/|docs\/)|\.md$/i.test(file))
   // A failed gate or CI run is work for the next unit, not a request for a person: persist a
   // concrete repair task with its evidence and keep it ahead of the normal queue, even though
@@ -1753,9 +1764,15 @@ export async function vibeLoop(options = {}, injected = {}) {
     if ((await git(root, ['status', '--porcelain'])).trim() && !await adoptLeftover()) throw new SkillPackageError('loop 시작 전 미커밋 변경을 보존합니다. 먼저 정리하세요.')
     const allowTool = [...new Set(['Bash(git *)', `Bash(${process.execPath} ${cli} *)`, ...(options.allowTool ?? [])])]
     const probe = options.probe ?? `git status --porcelain${context.target ? ` && git push --dry-run ${quote(context.remote)} ${quote(`HEAD:refs/heads/${context.target}`)}` : ''}`
-    const preflight = await deps.preflight({ ...options, permissionMode: mode, targetRoot: root, signal: controller.signal, probe, allowTool, probeWorkspace: 'current', probeTimeoutMs: Math.min(Number(options.probeTimeoutMs ?? 900000), Math.max(1, deadline - deps.now())) }, { catalog: loadCatalog, blocked: async () => limitBlocks(await heldLimits()) })
-    await writeFile(path.join(directory, 'preflight.json'), JSON.stringify(preflight, null, 2))
-    if (!preflight.ok) throw new SkillPackageError('맡김 preflight 실패', preflight.checks.filter((check) => !check.ok).map((check) => `${check.name}: ${check.detail}`))
+    // The limits that alone keep the probe from running, [] once it passed. Any other failure ends the run here.
+    const examine = async () => {
+      const preflight = await deps.preflight({ ...options, permissionMode: mode, targetRoot: root, signal: controller.signal, probe, allowTool, probeWorkspace: 'current', probeTimeoutMs: Math.min(Number(options.probeTimeoutMs ?? 900000), Math.max(1, deadline - deps.now())) }, { catalog: loadCatalog, blocked: heldLimits })
+      await writeFile(path.join(directory, 'preflight.json'), JSON.stringify(preflight, null, 2))
+      const failed = preflight.checks.filter((check) => !check.ok)
+      if (!preflight.ok && !(failed.length && failed.every((check) => check.failureKind === 'usage-limit' && check.limits?.length))) throw new SkillPackageError('맡김 preflight 실패', failed.map((check) => `${check.name}: ${check.detail}`))
+      return failed.flatMap((check) => check.limits ?? [])
+    }
+    let probeHeld = await examine()
     if (state.git?.behind && !openRepair(gateRepair)) await vibeSync({ ...options, targetRoot: root })
     base = (await git(root, ['rev-parse', 'HEAD'])).trim()
     await mkdir(path.dirname(reportPath), { recursive: true })
@@ -1898,6 +1915,12 @@ export async function vibeLoop(options = {}, injected = {}) {
       // A unit starts no later than this: a repair inside the closing window, else before the window.
       const repairBy = repairMs !== null ? deps.now() + repairMs : null
       const latestStart = () => repairBy ?? deadline - reserve.ms - MIN_UNIT_MS
+      // The probe comes before the first unit, so limits that hold it back count as those of a unit.
+      if (probeHeld.length) {
+        if (!await outlastLimits(selected, probeHeld, latestStart)) break
+        probeHeld = await examine()
+        continue
+      }
       // The unit's tool·model·effort: its task's run: within agents, never below it for a recovery
       // or a gate/CI repair. A command adapter receives the route in its job and runs what it runs.
       const recovering = merging || Boolean(recovery) || selected === repairTask
@@ -1908,12 +1931,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         const tools = explicit.tool ? [explicit.tool] : policy.tools
         const held = (await heldLimits()).filter((entry) => tools.includes(entry.tool))
         if (held.length && routed.skipped.some(({ reason: why }) => BLOCKING.includes(why))) {
-          const until = earliestReset(held)
-          const waited = until <= latestStart() ? await waitForLimits(held, until, latestStart) : 'too-late'
-          if (waited === 'resume') continue
-          if (waited === 'stopped') { reason ??= stopReason; break }
-          reason = 'usage-limit'; limitStop = held
-          await event('limit-stop', { task: selected, limits: held.map(limitView) })
+          if (await outlastLimits(selected, held, latestStart)) continue
           break
         }
         // The tools left all failed sign-in in this run: only the owner can log in.

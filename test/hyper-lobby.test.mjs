@@ -961,6 +961,39 @@ else {
   await assert.rejects(turn(), /No account is available/)
 })
 
+test('a fixed chat is refused with the reset when the group of its selected model is full, and goes on with the other group', async t => {
+  const { root } = await lobby(t)
+  await addAccount('agy', 'backup')
+  const directory = path.join(root, 'limits'), { env, calls } = await fakeCoordinator(root, 'agy')
+  const resetAt = new Date(Date.now() + 3600000).toISOString()
+  for (const account of ['default', 'backup']) await recordUsage(directory, { tool: 'agy', account, percent: 0, resetAt, groups: [{ id: '3p', percent: 100, resetAt }] })
+  const turn = model => embeddedChat({ root, env, orchestrator: 'agy', limitsDirectory: directory, model }).turn('Go', new AbortController().signal)
+  await assert.rejects(turn('claude-opus-5-5'), /No account is available for agy.*\d\d:\d\d/)
+  await turn('gemini-neon')
+  assert.deepEqual((await calls()).map(({ args }) => args[args.indexOf('--model') + 1]), ['gemini-neon'])
+})
+
+test('a fixed chat with one sign-in is refused at a full window of its selected model, and leaves a guessed reset to the tool', async t => {
+  const { root } = await lobby(t)
+  const directory = path.join(root, 'limits'), { env, calls } = await fakeCoordinator(root, 'agy')
+  const resetAt = new Date(Date.now() + 3600000).toISOString()
+  const full = (own, group) => recordUsage(directory, { tool: 'agy', percent: own, resetAt, groups: [{ id: '3p', percent: group, resetAt }] })
+  const turn = model => embeddedChat({ root, env, orchestrator: 'agy', limitsDirectory: directory, model }).turn('Go', new AbortController().signal)
+  const refused = /No account is available for agy.*\d\d:\d\d/
+  await full(0, 100)
+  await assert.rejects(turn('claude-opus-5-5'), refused)
+  await turn('gemini-neon')
+  await turn()
+  await full(100, 0)
+  await assert.rejects(turn('gemini-neon'), refused)
+  await assert.rejects(turn(), refused)
+  await turn('claude-opus-5-5')
+  await full(0, 0)
+  await recordLimit(directory, { kind: 'rate-limit', tool: 'agy' })
+  await turn()
+  assert.deepEqual((await calls()).map(({ args }) => args.includes('--model') ? args[args.indexOf('--model') + 1] : null), ['gemini-neon', null, 'claude-opus-5-5', null])
+})
+
 test('a changed model alone goes on in the same coordinator, a changed tool or account opens a new one', async t => {
   const { root } = await lobby(t)
   await addAccount('claude', 'backup')
@@ -1372,6 +1405,56 @@ test('with every tool limited the lobby shows the one that a limit holds for one
   await ask(frames, post, 'Go on')
   const { tool, args } = (await calls()).at(-1)
   assert.deepEqual([tool, args[args.indexOf('--model') + 1]], ['claude', 'sonnet'])
+})
+
+test('the lobby counts agy by the group of the model it would run, with the whole catalog at hand', async t => {
+  const { root, frames, start } = await lobby(t, { agentCatalog: async () => buildCatalog({
+    agy: { installed: true, loggedIn: true, models: ['gemini-neon', 'claude-opus-5-5'].map(model => ({ model, efforts: ['high'], context: null })) },
+    claude: { installed: true, loggedIn: true, models: [{ model: 'sonnet', efforts: ['high'], context: null }] },
+  }) })
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'agy')
+  await mkdir(path.dirname(globalSettingsFile()), { recursive: true })
+  await writeFile(globalSettingsFile(), '# SETTINGS\n\n- agents: agy,claude\n')
+  const { service, post } = start(env)
+  const at = hours => new Date(Date.now() + hours * 3600000).toISOString()
+  const full = (own, group) => recordUsage(path.join(hyperStateDir(process.env), 'lobby'), { tool: 'agy', percent: own, resetAt: at(2), groups: [{ id: '3p', percent: group, resetAt: at(1) }] })
+  const turn = async () => {
+    await ask(frames, post, 'Go')
+    const { tool, args } = (await calls()).at(-1)
+    return [tool, args.includes('--model') ? args[args.indexOf('--model') + 1] : null]
+  }
+  // Automatic: the own setting of agy is full, whatever room its other group has.
+  await full(100, 0)
+  assert.deepEqual(await turn(), ['claude', null])
+  // Chosen: refused until its own group resets, also when the other one resets earlier. Another model goes on.
+  await service.chooseModel({ choice: { tool: 'agy' } })
+  await full(100, 100)
+  await assert.rejects(turn(), error => /agy.*(usage limit|사용량 한도)/.test(error.message) && !error.message.includes('opus'))
+  await full(100, 0)
+  await service.chooseModel({ tool: 'agy', model: 'claude-opus-5-5' })
+  assert.deepEqual(await turn(), ['agy', 'claude-opus-5-5'])
+  await full(0, 100)
+  await assert.rejects(turn(), /agy\/[a-z+]*opus/)
+  assert.deepEqual((await calls()).map(({ tool }) => tool).filter((tool, index, all) => tool !== all[index - 1]), ['claude', 'agy'])
+})
+
+test('with one sign-in for each tool the automatic lobby reads the switch rule by the group of the model it would run', async t => {
+  const engine = fakeEngine()
+  const agy = ['gemini-neon', 'claude-opus-5-5']
+  const { start } = await lobby(t, { editorChat: engine.editorChat, readSetup: async () => ({ ...setup, policy: { ...setup.policy, tools: ['agy', 'claude'], switchAt: 90 }, tools: ready('agy', 'claude') }),
+    agentCatalog: async () => buildCatalog({ agy: { installed: true, loggedIn: true, models: agy.map(model => ({ model, efforts: ['high'], context: null })) } }) })
+  const { service, post } = start()
+  await post({ type: 'send', text: 'hi' })
+  const resetAt = new Date(Date.now() + 3600000).toISOString()
+  const route = async (own, group, model) => {
+    await recordUsage(path.join(hyperStateDir(process.env), 'lobby'), { tool: 'agy', percent: own, resetAt, groups: [{ id: '3p', percent: group, resetAt }] })
+    return (await engine.opened[0].selectRoute(undefined, model ? { agy: model } : {})).tool
+  }
+  const [mine, other] = agy
+  assert.deepEqual([await route(10, 95, other), await route(10, 95, mine), await route(10, 95)], ['claude', 'agy', 'agy'])
+  assert.deepEqual([await route(95, 10, other), await route(95, 10, mine), await route(95, 10)], ['agy', 'claude', 'claude'])
+  await service.dispose()
 })
 
 // Claude, Codex and their accounts as a catalog, both with fake programs that note their calls.
