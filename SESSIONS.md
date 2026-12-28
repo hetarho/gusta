@@ -693,6 +693,7 @@ gusta-kind: sessions
 - 261228 parked T677 T678 T679: Release 2(설치된 호스트의 unit·폴더·sudoers 이동, 복귀, 옛 이름 제거)는 Release 1(T655–T670)이 배포되어 호스트들이 그 버전을 유지하기로 한 뒤에 시작한다. 같은 실행에서 시작하지 않는다. 필요한 것: owner의 배포(`gusta vibe deploy`)와 호스트 업그레이드 확인, 그리고 실제 호스트에서 이동을 한 번 관찰할 사람
 - 261228 parked T680: vps 장소의 그림을 다시 찍어야 한다: 지금 그림 첫 화면에 "GUSTA Hyper"가 보인다. loop 단위 세션은 브라우저를 띄우지 못하므로 T660·T661 뒤에 브라우저를 띄울 수 있는 세션(/gusta 대화)이 필요하다. 그때까지 SITE-13은 그림에서만 어긋난다
 - 261228 decided T652: T652: 이전부터 실패하던 테스트의 수리 태스크가 그 실패를 남긴 채 닫히면 후속 수리 태스크를 또 만들까? 선택: 만들지 않고 보고서에만 적는다. 대안: 매번 새로 만든다. 이유: 남은 작업 전체를 도는 루프가 끝나지 않는다. 같은 실패인지는 명령이 아니라 테스트 이름으로 가린다(세션마다 고르는 테스트 파일이 달라서).
+- 261228 suggest ARCH-41: vibe loop도 실패한 태스크 검사를 이전 커밋과 비교하지 못하면 지금은 병합하고 보고서에만 남긴다(src/vibe-loop.mjs checkGate, test/vibe-loop-task-checks.test.mjs). 작업 묶음은 T688에서 보류로 바꿨다. 추천: loop도 ARCH-41대로 병합을 보류하는 태스크를 만든다
 
 ## unlanded
 | id | tag | branch | commit | at |
