@@ -110,6 +110,8 @@ export function loopReviewRisk({ files = [], touches = [], decided = false, revi
 }
 // A gate repair whose recheck is still to come. again: its closing ended without a landing.
 const openRepair = (repair) => Boolean(repair?.task && !repair.again && !repair.submitted)
+// The recovery of a task that a run of this tag left to the next one.
+const leftRecovery = (run) => ['blocked-task', 'interrupted', 'split', 'spec-gate'].includes(run?.recovery?.reason) && TASK_ID.test(run.recovery.taskId ?? '') ? run.recovery : null
 // The rung for a task whose unit ended unfinished: continue from the snapshot, then split it once
 // into tasks that fit a unit, then park it. A split restarts the count for the narrowed task.
 export const nextRung = ({ cuts, split }) => cuts <= 1 ? 'interrupted' : !split && cuts === 2 ? 'split' : 'park'
@@ -556,11 +558,13 @@ export async function vibeLoop(options = {}, injected = {}) {
     const limits = tasks.length || unplanned ? await limitsNow() : null
     const preview = (task, routed) => routing.push({ task, recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, ...(routed.preference ? { preference: routed.preference } : {}), policy: policy.source, ...(policy.warning || routed.warning ? { warning: [policy.warning, routed.warning].filter(Boolean).join(' ') } : {}), ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}) })
     if (unplanned) preview('request', await routeFor(state, null, true, { limits }))
+    // The next unit of these recovers its task: what the last run left, a queued repair and a blocked task.
+    const recovers = new Set([leftRecovery(previous)?.taskId, openRepair(previous?.gate?.repair) ? previous.gate.repair.task : null, ...(state.implementation?.blocked ?? [])])
     const recommendations = new Map()
     for (const task of tasks) {
       // Match runOf's first row even when a damaged STATE repeats an ID.
       if (!recommendations.has(task.id)) recommendations.set(task.id, task.run ?? null)
-      preview(task.id, await routeFor(state, task.id, false, { limits, recommended: recommendations.get(task.id) }))
+      preview(task.id, await routeFor(state, task.id, recovers.has(task.id), { limits, recommended: recommendations.get(task.id) }))
     }
     return { ...plan, ...(requestText ? { scope: selectedIds, request: { planned: Boolean(plannedBefore) } } : {}), routing, dryRun: true, launch: { command: loopLine(), wait: LAUNCH_WAIT }, modelRequests: 0 }
   }
@@ -691,7 +695,8 @@ export async function vibeLoop(options = {}, injected = {}) {
     .map(([id, entry]) => [id, { base: entry.base, code: Boolean(entry.code), runs: Array.isArray(entry.runs) ? entry.runs : [], repairs: Number.isSafeInteger(entry.repairs) ? entry.repairs : 0,
       broken: typeof entry.broken?.commit === 'string' && typeof entry.broken.failures === 'string' ? { ...entry.broken, unknown: typeof entry.broken.unknown === 'string' ? entry.broken.unknown : '' } : null }]))
   let lintBlocked = null
-  let recovery = ['blocked-task', 'interrupted', 'split', 'spec-gate'].includes(previous?.recovery?.reason) && /^T\d+$/.test(previous.recovery.taskId ?? '') && inScope(previous.recovery.taskId) ? previous.recovery : null
+  let recovery = leftRecovery(previous)
+  if (recovery && !inScope(recovery.taskId)) recovery = null
   // ladder: per task, units that ended before finishing it since its last split, and whether it was
   // split. snapshots: the uncommitted work those units left.
   const ladder = new Map(recovery?.cuts ? [[recovery.taskId, { cuts: recovery.cuts, split: Boolean(recovery.split) }]] : [])

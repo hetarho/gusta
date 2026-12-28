@@ -233,7 +233,7 @@ async function runGroup(options, deps, taken) {
   // A choice of its own stands over it: another preference, a pin, or `--provider auto` for none.
   const resumed = ['prefer', 'provider', 'providers', 'model'].every((key) => options[key] === undefined) &&
     Object.values(known.attempts).some((entry) => entry.group === stored.id && activeAttempt(entry) && RUNNER_OWNER.test(entry.owner ?? ''))
-  const prefer = resumed ? stored.lastRun?.prefer : options.prefer
+  const prefer = resumed ? preferOf(stored.lastRun) : options.prefer
   const preferred = preferencesOf({ ...options, prefer })
   if (resumed && prefer) process.stderr.write(`[work run] 이전 실행의 --prefer ${prefer}를 이어 씁니다. 선호 없이 돌리려면 --provider auto를 붙이세요.\n`)
   const deadline = await yammyDeadline(context.root, stored.branch)
@@ -247,8 +247,6 @@ async function runGroup(options, deps, taken) {
   }
   const routeFor = (role, adapter, { held, usage, pace }, { blocked = [], ...task }) => routeDispatch({ role, preferred: role === 'worker' ? preferred : [], policy, usage, pace, models, efforts,
     explicit: pinOf(role, adapter), blocked: [...incompatible, ...limitBlocks(held), ...blocked], ...task })
-  // What a task runs on beside the preference, in the preview and in the status of the run.
-  const routeRow = (task, { recommended, chosen, source, preference }) => ({ task, recommended, run: chosen ? runLabel(chosen) : null, source, preference })
   const verify = tierChecks(options, stored, 'unit')
   const taskVerify = options.taskVerify ?? stored.verify?.task ?? []
   const groupVerify = options.groupVerify ?? stored.verify?.group ?? []
@@ -262,7 +260,7 @@ async function runGroup(options, deps, taken) {
       const spent = routingLimits(await readLimits(context.root), policy.tools, limitNow())
       for (const { id, attempt, mainSession } of (await workBoard(options)).tasks) if (!mainSession) {
         // Workers with tools of their own differ by slot, and the slot of a task is open until it starts: slot 1 is shown.
-        routing.push({ ...routeRow(id, await routeFor('worker', slotAdapter(config, 'worker', 1), spent, { recommended: await taskRun(attempt?.workspace ?? group.path, id) })), ...(config.workers?.length > 1 ? { slot: 1 } : {}) })
+        routing.push({ ...routeRow(id, await routeFor('worker', slotAdapter(config, 'worker', 1), spent, { recommended: await taskRun(attempt?.workspace ?? group.path, id), recovery: Boolean(attempt?.correction) })), ...(config.workers?.length > 1 ? { slot: 1 } : {}) })
       }
     }
     return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, ...(preferred.length ? { prefer, routing } : {}), agents: policy.tools, ...(policy.warning ? { warning: policy.warning } : {}), verify, taskVerify, groupVerify, autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
@@ -270,8 +268,11 @@ async function runGroup(options, deps, taken) {
   // Another device went on with this group since this one last saw it: its state comes first.
   const twin = await remoteTwin(options, stored.id, stored.remoteCopy?.state ?? null)
   if (twin) fail(`원격 ${twin.remote}의 작업 묶음 ${stored.id}를 다른 기기가 진행했습니다. work pull --work ${stored.id}로 받은 뒤 다시 실행하세요.`)
-  const run = { adapter: config.kind, providers: config.roles ? Object.fromEntries(Object.entries(config.roles).map(([role, entry]) => [role, { provider: entry.provider, model: entry.model, version: entry.version }])) : null,
-    workers: config.workers?.map((entry) => ({ provider: entry.provider, model: entry.model, version: entry.version })) ?? null, ...(preferred.length ? { prefer, routes: [] } : {}),
+  // The preference stands beside the worker's tool and model, which go with the group to another device.
+  const roles = Object.fromEntries(Object.entries(config.roles ?? {}).map(([role, entry]) => [role, { provider: entry.provider, model: entry.model, version: entry.version }]))
+  if (preferred.length) roles.worker = { ...roles.worker, prefer }
+  const run = { adapter: config.kind, providers: Object.keys(roles).length ? roles : null,
+    workers: config.workers?.map((entry) => ({ provider: entry.provider, model: entry.model, version: entry.version })) ?? null, ...(preferred.length ? { routes: [] } : {}),
     maxDispatches: config.maxDispatches, id: options.runId ?? randomUUID(), pid: process.pid, host: os.hostname(), startedAt: now(), autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, ...(options.hostLog ? { log: options.hostLog } : {}) }
   const approval = options.expectedLaunch ? {
     commit: await workInternals.head(context.cwd, 'refs/heads/' + stored.branch),
@@ -1011,8 +1012,13 @@ const outcomeOf = (result) => result.ok === false ? { ok: false, error: brief(re
   ...(result.measurement ? { measurement: result.measurement } : {}), ...(result.published ? { published: result.published } : {}),
   ...(result.taskChecks ? { taskChecks: result.taskChecks } : {}), decisions: result.decisions ?? [], failures: result.failures?.length ?? 0, remaining: result.remaining?.length ?? 0,
   errors: Object.fromEntries(['heartbeatError', 'finishError', 'pruneError', 'snapshotError'].filter((key) => result[key]).map((key) => [key, brief(result[key])])) }
-// The preference of a run and what each of its tasks ran on, from the runner or the last-run record.
-const preferenceView = ({ prefer, routes }) => prefer ? { prefer, routes } : {}
+const preferOf = (run) => run?.providers?.worker?.prefer
+// What a task runs on beside the preference, in the preview and in the status of the run.
+const routeRow = (task, { recommended, chosen, source, preference }) => ({ task, recommended, run: chosen ? runLabel(chosen) : null, source, preference })
+// The preference of a run and what each of its tasks ran on, from the runner or the last-run record. The record of
+// a run on another device has no rows: they are read from the units it worked on.
+const preferenceView = (run, attempts = []) => preferOf(run) ? { prefer: preferOf(run), routes: run.routes ?? attempts.filter(({ dispatch, workerRoute }) => dispatch?.runner === run.id && workerRoute?.preference)
+  .map(({ taskId, workerRoute }) => routeRow(taskId, { ...workerRoute, chosen: workerRoute })) } : {}
 const runnerExists = (runner) => fail('작업 묶음에 runner가 이미 있습니다. 종료 후 runner-recover로 확인하세요.', [JSON.stringify(runner)])
 
 export async function workRunStatus(options, deps = {}) {
@@ -1035,7 +1041,7 @@ export async function workRunStatus(options, deps = {}) {
   const file = runFiles(context.root, last.id).result
   const result = await readJSON(file).catch(() => null)
   return { schemaVersion: 1, work: group.id, state: 'stopped', running: false, runId: last.id, log: last.log ?? null, startedAt: last.startedAt, stoppedAt: last.stoppedAt ?? null,
-    outcome: last.outcome, ...preferenceView(last), dispatches: [], result: result ? { ...outcomeOf(result), file } : null,
+    outcome: last.outcome, ...preferenceView(last, Object.values(state.attempts).filter((entry) => entry.group === group.id)), dispatches: [], result: result ? { ...outcomeOf(result), file } : null,
     ...((result?.measurement ?? last.measurement) ? { measurement: result?.measurement ?? last.measurement } : {}) }
 }
 

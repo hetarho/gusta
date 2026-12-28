@@ -13,11 +13,13 @@ import { nextWork } from '../src/work-wait.mjs'
 import { detachWork, runWork, workRunStatus } from '../src/work-runner.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
-import { runtimeRoot, readRuntime } from '../src/work-runtime.mjs'
+import { runtimeRoot, readRuntime, transaction } from '../src/work-runtime.mjs'
+import { portable } from '../src/work-remote.mjs'
+import { mergePlan } from '../src/work-pull.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { recordLimit } from '../src/provider-limits.mjs'
+import { recordLimit, recordUsage } from '../src/provider-limits.mjs'
 
 const execute = promisify(execFile)
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -624,7 +626,13 @@ test('work run --prefer waits with every tool at its limit as it does without it
   assert.deepEqual([result.limitHits, await calls('worker')], [undefined, [['T001', 'codex', 'terra'], ['T002', 'codex', 'terra']]])
 })
 
-test('work run keeps the preference of the run whose unfinished units it takes over, and a new run or one with its own choice does not', async (t) => {
+// The last run as `work pull` brings it to another device: through the group's record on the remote.
+const pulledRun = (runtime, work) => transaction(runtime, (state) => {
+  const record = JSON.parse(JSON.stringify(portable(state, work)))
+  state.groups[work].lastRun = mergePlan(null, null, record).group.lastRun
+})
+
+test('work run keeps the preference of the run whose unfinished units it takes over, also on another device, and a new run or one with its own choice does not', async (t) => {
   const { options, deps, calls, runtime } = await preferring(t, 'resumed')
   let time = Date.now()
   const reset = time + 60000, prefer = 'codex/terra@low', clocked = { ...deps, now: () => time }
@@ -639,12 +647,35 @@ test('work run keeps the preference of the run whose unfinished units it takes o
   }
   const named = ['claude/sonnet@high', ['claude/sonnet@high', 'claude/sonnet@high']], none = [undefined, undefined]
   assert.deepEqual(await previews(), [[prefer, ['codex/terra@low', 'codex/terra@low']], named, none, none])
+  await pulledRun(runtime, options.work)
+  assert.deepEqual((await previews())[0], [prefer, ['codex/terra@low', 'codex/terra@low']])
   const result = await runWork(options, clocked)
   assert.deepEqual([result.outcome, result.prefer], ['completed', prefer], JSON.stringify(result))
   assert.deepEqual(await calls('worker'), [['T001', 'codex', 'terra'], ['T002', 'codex', 'terra']])
+  const told = async () => { const { prefer, routes } = await workRunStatus(options); return { prefer, routes: [...routes].sort((a, b) => a.task.localeCompare(b.task)) } }
+  const here = await told()
+  assert.deepEqual([here.prefer, here.routes.map(({ task, run, source }) => [task, run, source])], [prefer, [['T001', 'codex/terra@low', 'preference'], ['T002', 'codex/terra@low', 'preference']]])
+  await pulledRun(runtime, options.work)
+  assert.deepEqual(await told(), here)
   // Nothing of it is left: the next run of the group is a new one.
-  assert.equal((await workRunStatus(options)).prefer, prefer)
   assert.deepEqual((await previews())[0], none)
+})
+
+test('work run --dry-run routes a unit with a correction as the recovery that its run starts', async (t) => {
+  const { options, runtime } = await preferring(t, 'corrected')
+  const efforts = ['low', 'medium', 'high', 'xhigh', 'max'], models = (names, takes) => ({ installed: true, loggedIn: true, models: names.map((model, priority) => ({ model, efforts: takes, context: null, priority })) })
+  const deps = { catalog: () => buildCatalog({ claude: models(['sonnet', 'opus', 'fable'], efforts), codex: models(['terra', 'sol', 'astra'], efforts.slice(0, 4)) }, ['claude', 'codex']) }
+  const file = path.join(options.targetRoot, 'spec/tasks/T001.limits.md')
+  await writeFile(file, (await readFile(file, 'utf8')).replace('run:claude/opus@low', 'run:claude/fable@max'))
+  // The default policy: past its switch the preferred tool yields to another one, unless that one is below what a recovery may run on.
+  await writeFile(path.join(options.targetRoot, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: ?\n- agents-models: claude:difficulty,codex:difficulty\n')
+  await commit(options.targetRoot, 'plan a stronger run')
+  for (const [tool, percent] of [['claude', 95], ['codex', 20]]) await recordUsage(runtime, { tool, percent })
+  const first = async () => (await runWork({ ...options, prefer: 'claude/fable@max', dryRun: true }, deps)).routing[0].run
+  const { attempt } = await nextWork({ ...options, owner: 'worker' })
+  assert.deepEqual([attempt.taskId, await first()], ['T001', 'codex/astra@xhigh'])
+  await transaction(runtime, (state) => { state.attempts[attempt.id].correction = { id: 'review', findings: [] } })
+  assert.equal(await first(), 'claude/fable@max')
 })
 
 test('work run --dry-run says that the row of a task speaks for slot 1 when an adapter file gives the workers tools of their own', async (t) => {

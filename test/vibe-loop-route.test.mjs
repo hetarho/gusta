@@ -10,6 +10,7 @@ import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { executeVibeUnit } from '../src/vibe-loop.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { limitStore } from '../src/provider-limits.mjs'
+import { runLabel } from '../src/agent-route.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const passed = async () => ({ ok: true, checks: [] })
@@ -328,6 +329,32 @@ test('--prefer: the preview of a request that is not planned yet shows the plann
     return { exitCode: 0, result: { kind: 'planning', id: '-', outcome: 'parked', pushed: false, next: '' } }
   } })
   assert.deepEqual(seen, [['request', 'claude/opus@high default', 'usage-limit']])
+})
+
+test('--prefer: the preview routes the next unit of a blocked task, and of one a run left unfinished, as the recovery that then starts', async (t) => {
+  const { root } = await fixture(t, 2)
+  await plan(root, { T001: 'claude/fable@max', T002: 'claude/fable@max' }, '?')
+  // Past the switch of the default policy the preferred tool yields to another one, unless that one is below what a recovery may run on.
+  const at = new Date().toISOString(), usage = { claude: { percent: 95, at }, codex: { percent: 20, at } }
+  const options = { targetRoot: root, tag: 'pref8', prefer: 'claude/fable@max' }, seen = []
+  const deps = { catalog: both, preflight: passed, readLimits: async () => limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage })) }
+  const rows = async () => (await vibeLoop({ ...options, dryRun: true }, deps)).routing.map(({ task, run }) => [task, run])
+  const execute = async (given, job) => {
+    seen.push([job.recovery?.reason, job.brief.taskId, runLabel(job.route)])
+    await writeFile(path.join(root, `part-${seen.length}.js`), '// a part\n')
+    await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', `a part of ${job.brief.taskId}`)
+    return { exitCode: 0, result: { kind: 'task', id: job.brief.taskId, outcome: 'continue', pushed: false, next: 'the rest' } }
+  }
+  const over = 'codex/astra@xhigh', kept = 'claude/fable@max'
+  assert.deepEqual(await rows(), [['T001', over], ['T002', over]])
+  await vibeLoop({ ...options, maxUnits: 1 }, { ...deps, execute })
+  assert.deepEqual(await rows(), [['T001', kept], ['T002', over]])
+  await vibeLoop({ ...options, maxUnits: 1 }, { ...deps, execute })
+  assert.deepEqual(seen, [[undefined, 'T001', over], ['interrupted', 'T001', kept]])
+  const state = path.join(root, 'spec/STATE.md'), task = path.join(root, 'spec/tasks/T002.example.md')
+  await writeFile(state, (await readFile(state, 'utf8')).replace(/^(\| T002 .*\| )todo( \|)/m, '$1blocked@261020$2'))
+  await writeFile(task, (await readFile(task, 'utf8')).replace('st:todo', 'st:blocked@261020'))
+  assert.deepEqual((await rows())[1], ['T002', kept])
 })
 
 test('--prefer: a stalled task goes to the next preference, recorded as decided', async (t) => {
