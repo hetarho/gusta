@@ -49,7 +49,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T653 | A work group returns the work of a worker whose task check failure it added | ARCH | T650 T652 | todo |
+| T653 | A work group returns the work of a worker whose task check failure it added | ARCH | T650 T652 | doing@261228.tcgate |
 | T655 | `gusta web` and `gusta vps` answer one subcommand table, and `gusta hyper` is its alias | HYPER ARCH | - | todo |
 | T656 | Session instructions and answers to a session spell `gusta web`, and a test pins the word of each reader | HYPER ARCH | T655 | todo |
 | T657 | The CLI's answers to a person spell `gusta vps`, and no visible string says hyper | HYPER ARCH | T655 T656 | todo |

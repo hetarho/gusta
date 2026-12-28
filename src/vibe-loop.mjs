@@ -14,6 +14,7 @@ import { readVerification, vibeBrief } from './vibe-brief.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
 import { runVibeCheck, lastTaskRuns, recordedCheck } from './vibe-check.mjs'
 import { compareTaskChecks } from './task-check-compare.mjs'
+import { failureText, oneSpaced, repairOlder, writeRepairTask } from './repair-task.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { vibeCIWait, interruptibleSleep } from './vibe-ci.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
@@ -24,7 +25,7 @@ import { inspectWork } from './work-status.mjs'
 import { reserveTaskIds, vibePlanPush } from './vibe-plan.mjs'
 import { approvedTasks, overlaps, isTestPath } from './work-policy.mjs'
 import { declaredTouches, overlapping } from './task-choice.mjs'
-import { taskRow, setTaskSt, reopenTasks, closeTasks, updateTaskNext } from './state-doc.mjs'
+import { taskRow, setTaskSt, reopenTasks } from './state-doc.mjs'
 import { withSt } from './task-doc.mjs'
 import { SESSION_TAG, TASK_ID, EFFORTS, yymmdd } from './spec-format.mjs'
 import { sections, tableRows, quoteLine, quoteFields } from './spec-format.mjs'
@@ -178,22 +179,8 @@ export async function specGate(root, id, { lint = lintSpec, baseline = [] } = {}
   violations.push(...errors.slice(0, SPEC_GATE_LINT).map((error) => `lint: ${error}`), ...(errors.length > SPEC_GATE_LINT ? [`lint: ${errors.length - SPEC_GATE_LINT} more errors`] : []))
   return { ok: !violations.length, violations }
 }
-const oneSpaced = (command) => command.trim().replace(/\s+/g, ' ')
 // The last run of each command over the units of a task. A command nobody ran again keeps its answer. Pure.
 const mergeRuns = (earlier, later) => [...new Map([...earlier, ...later].map((run) => [oneSpaced(run.command), run])).values()]
-// The failures of a comparison in one line, by command: `npm test` (first test; second test). Pure.
-function failureText(failures, limit = 10) {
-  const by = new Map()
-  for (const { command, test } of failures) by.set(command, [...(by.get(command) ?? []), ...(test ? [test] : [])])
-  return [...by].map(([command, tests]) => `\`${command}\` (${tests.length ? `${tests.slice(0, limit).join('; ')}${tests.length > limit ? `; and ${tests.length - limit} more` : ''}` : 'its output names no test'})`).join(', ').replace(/\s+/g, ' ')
-}
-// How a repair task names a failure older than the task that met it (ARCH-41), one line each. The maps of a
-// loop are in memory, so a restarted loop and another session find the task again by these lines.
-const failingLine = ({ command, test }) => `failing: ${oneSpaced(command)} :: ${test ? oneSpaced(test) : '-'}`
-// Whether a task's text names the failure: by its test, whatever command ran it, since each task chooses
-// its own test files. Where the output named no test, by the command. Pure.
-const namesFailure = (text, { command, test }) => [...text.matchAll(/^- failing: (.*?) :: (.*)$/gm)]
-  .some(([, named, failed]) => test ? failed.trim() === oneSpaced(test) : failed.trim() === '-' && named === oneSpaced(command))
 // A closed task goes back to work for this session: its file leaves the archive with its evidence as
 // written, and its STATE row returns as `before`, the STATE of its unit's start, has it. Returns the files.
 async function reopenTaskFiles(root, id, tag, before, date) {
@@ -985,24 +972,13 @@ export async function vibeLoop(options = {}, injected = {}) {
   // gate: a gate or CI repair (the closing window runs only it); otherwise just the next task.
   // next: false = an open task like any other, that this run neither orders, scopes nor starts.
   const queueRepair = async (slug, title, goal, notes, { gate = true, next = true, acceptance = 'The cause is addressed with regression evidence where appropriate. The host receives any remaining verification.' } = {}) => {
-    const file = path.join(root, 'spec/STATE.md')
-    let text = await readFile(file, 'utf8')
     // Reserved, so no other session gets this number. Without the remote it is unique in this clone.
     const reserve = (extra) => deps.reserve({ targetRoot: root, tag: options.tag, count: 1, ...extra })
     const [id] = (await reserve().catch(async (caught) => {
       await event('task-number-local', { error: caught.message })
       return reserve({ offline: true })
     })).ids
-    const rev = tableRows(sections(text).get('ssot')).find(([id]) => id === 'ARCH')?.[1] ?? '1'
-    const taskPath = `spec/tasks/${id}.${slug}.md`
-    await writeFile(path.join(root, taskPath), `---\ngusta-kind: task\n---\n# ${id} ${title}\n> st:todo | ssot:- | base:ARCH@${rev} | dep:- | run:-\n\n## goal\n${goal}\n\n## acceptance\n- [ ] ${acceptance}\n\n## impl notes\n${notes.map((note) => `- ${note}`).join('\n')}\n\n## result\n`)
-    // The first line of next runs first, so there it would pass the tasks already waiting.
-    const listed = next || !tableRows(sections(text).get('tasks') ?? []).some((row) => row.at(-1) === 'todo')
-    text = text.replace(/(## tasks\n[\s\S]*?)(?=\n## |$)/, (section) => `${section.trimEnd()}\n| ${id} | ${title} | ARCH | - | todo |\n`)
-    if (listed) text = closeTasks(text, [], { next: (lines) => updateTaskNext(lines, [], [`- gusta-implement-task ${id}`]) }).text
-    await writeFile(file, text)
-    await git(root, ['add', '--', file, taskPath])
-    await git(root, ['commit', '--quiet', '--only', '-m', `gusta-create-task ${id}: ${title}`, '--', file, taskPath])
+    await writeRepairTask(root, id, { slug, title, goal, notes, acceptance, first: next })
     goals.set(id, goal.trim())
     if (!next) { deferred.add(id); return id }
     priorityTask = id
@@ -1487,26 +1463,10 @@ export async function vibeLoop(options = {}, injected = {}) {
     await event('task-not-published', { task: id, error: why })
     return why
   }
-  // The repair tasks of failures older than task `id`, in words for its report. An open task that names a
-  // failed test keeps it; what no open task names goes into one new task. A repair task that closed with
-  // its own failure left gets no successor here: a run over all the remaining work would never end.
-  const repairOlder = async (id, older, commit) => {
-    const read = async (folder) => Promise.all((await readdir(path.join(root, folder)).catch(() => [])).filter((name) => /^T\d+\..*\.md$/.test(name))
-      .map(async (name) => ({ id: name.split('.')[0], text: await readFile(path.join(root, folder, name), 'utf8') })))
-    const open = await read('spec/tasks'), own = (await read('spec/tasks/done')).find((task) => task.id === id)
-    const named = new Set(), fresh = []
-    let remains = false
-    for (const failure of older) {
-      const holder = open.find((task) => namesFailure(task.text, failure))
-      if (holder) named.add(holder.id)
-      else if (own && namesFailure(own.text, failure)) remains = true
-      else fresh.push(failure)
-    }
-    const created = fresh.length ? await queueRepair('older-failure', `Repair a check that failed before ${id}`, `Repair the failure that ${id} met and did not cause: ${failureText(fresh)}.`,
-      [`The failure was seen on ${commit}, the commit before ${id}.`, ...new Set(fresh.map(failingLine))],
-      { gate: false, next: false, acceptance: 'Each failure named in impl notes is gone: its test (or its command, where `-` stands for the test) passes, or a test that cannot pass where the sessions run is changed so that it does, with the reason in result.' }) : null
-    const unpublished = created ? await publishTask(created) : null
-    return [...(created ? [`repair task ${created} created${unpublished ? ` (not on the plan branch: ${unpublished})` : ''}`] : []), ...(named.size ? [`already in open repair task ${[...named].join(', ')}`] : []), ...(remains ? [`${id} was to repair it and closed with it left`] : [])].join('; ')
+  // The new repair task of an older failure, in words for the report of the task that met it.
+  const createOlder = async ({ slug, title, goal, notes, acceptance }) => {
+    const id = await queueRepair(slug, title, goal, notes, { gate: false, next: false, acceptance }), unpublished = await publishTask(id)
+    return `repair task ${id} created${unpublished ? ` (not on the plan branch: ${unpublished})` : ''}`
   }
   // The checks of a task whose close passed, before its work may merge (ARCH-41). Every last run passed:
   // nothing runs. Else the failed commands are compared with the commit before the task. A failure it
@@ -1520,7 +1480,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     const compared = await deps.compare({ targetRoot: root, runs: failed, before: from, signal: controller.signal, timeoutMs: Math.min(3600000, Math.max(MIN_UNIT_MS, deadline - reserve.ms - deps.now())) })
       .catch((caught) => ({ added: [], older: [], notCompared: failed.map(({ command }) => ({ command, reason: caught.message })) }))
     const { added, older, notCompared } = compared
-    if (older.length) notes.push(`failed before the task too, at ${from.slice(0, 12)}: ${failureText(older)}; ${await repairOlder(id, older, from)}`)
+    if (older.length) notes.push(`failed before the task too, at ${from.slice(0, 12)}: ${failureText(older)}; ${await repairOlder({ root, id, older, commit: from, create: createOlder })}`)
     for (const { command, reason: why } of notCompared) notes.push(`failed check not compared with the commit before the task: \`${command}\` (${why.replace(/\s+/g, ' ').slice(0, 200)})`)
     await event('task-check', { task: id, before: from, added, older, notCompared, next: !added.length ? 'merge' : repairs ? 'parked' : 'repair' })
     if (!added.length) return { held: false, notes }
