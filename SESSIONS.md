@@ -783,6 +783,7 @@ gusta-kind: sessions
 - 261228 decided WEB-33: 빈 표시 대화만 남은 작업방의 외부 표시를 어떻게 풀까 → 신뢰 기기가 새 대화를 시작하면 비어 있고 쉬는 표시 대화를 닫고 표시 없는 빈 대화를 준다. 입력하던 글은 따라간다 (alt: 빈 표시 대화의 표시를 지운다 | 마지막 빈 탭도 손으로 닫을 수 있게 한다) ← 대화의 표시는 계속 남는다는 규칙을 지키고 버튼 한 번으로 끝난다
 
 ## log
+- 261228 gusta-create-task WEB r81: T724 T725
 - 261228 gusta-create-task WEB r80..r81 → T726
 - 261228 gusta-update-ssot WEB start
 - 261228 web client: confirmed parked HYPER-61
@@ -802,4 +803,3 @@ gusta-kind: sessions
 - 261228 T685 integrated
 - 261228 T665 integrated
 - 261228 T687 integrated
-- 261228 T695 integrated
