@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r72 | Development and verification rules for the GUSTA kit.
+> r73 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -436,13 +436,14 @@ gusta-first: [1, 3, 5]
   - Never removed:
     - a worktree with a changed or untracked file, or one in which a session, a turn or a run works
     - a branch or a worktree GUSTA did not create ← it can hold someone's work
-    - a candidate or a variant the owner has not decided on →~WEB-6 ← the owner chooses what is adopted
+    - a candidate or a variant that neither the owner nor ARCH-38 has settled →~WEB-6 ← the owner chooses what is adopted
     - a remote branch whose tip moved since GUSTA pushed it
   - One removal covers every kind. It runs when a session, a loop or a comparison ends, whether it ended well or with an error, and for every project of a hyper server at its start and once an hour. ← measured 261226: `vibe prune` skipped loops that ended with an error and knew three of the seven kinds
-  - The end of a planning conversation removes less: it closes the comparisons that its record settled →=ARCH-38, and removes a closed comparison that is past the time it is kept. It removes nothing of a session, a conversation, a candidate, a preview or a sketch. ← another session or clone may work in those, and this clone's record of them can be old
+  - The end of a planning conversation removes less: it closes the comparisons that are settled, by its record or by their landing →=ARCH-38, and removes a closed comparison that is past the time it is kept. It removes nothing of a session, a conversation, a candidate, a preview or a sketch. ← another session or clone may work in those, and this clone's record of them can be old
     - It changes comparisons alone. It may read whether a path is in use: a running process, a changed file, the workspace of an active work group.
     - A comparison is left whole when one of its variants runs, is in use or holds a changed or untracked file, or when its record or its choice cannot be read. ← closing part of a comparison stops every screen it serves
   - What was removed is reported in one line: counts by kind and the space freed. What was kept because it holds work not landed is counted in the same line.
+  - The line at the end of a planning conversation also names each comparison this machine holds that is still open, with the command that ends one. The summary section of `vibe status` names the same ones. ← a conversation forgets to end a comparison, and a count does not say which one
   - SETTINGS `prune-branches: false` keeps every branch and worktree. Removal of run records and temporary folders does not depend on it.
   - Run records under the project's Git directory (loop folders, check logs, run logs, preview logs) are removed 14 days after their work landed or, without a branch of their own, 14 days after they were written. Records of work not landed stay.
   - After a removal that freed something, Git's own maintenance runs on the clone: stale worktree entries are pruned and unreachable objects packed. ← nothing ran it before, and one clone held 3,900 loose objects after three days
@@ -501,9 +502,19 @@ gusta-first: [1, 3, 5]
     - ending a comparison without a pick, or closing the planning as dropped, records it as dropped
   - A keep that cannot publish still records the choice where it runs. ← a topic that waits after the owner chose is asked about again
   - Where no choice is recorded, the planning record settles it: a kept wireframe, a kept variant, a later stage or a converted record means decided. ← a comparison made outside these steps must not wait for good
+    - The planning record of a showcase is the one of the same slug. Where that one is absent or settles nothing, it is any record, active or converted, whose `## prototype` lines name the showcase's variants by branch, `ab/<slug>/<v>`. ← a comparison can have another name than its planning
+    - By branch name, a kept line settles it with that variant chosen. Rejected lines settle it as dropped only when they name every variant. A branch named only in the reason of a line counts for nothing.
+    - A line that names a branch settles nothing when it was last written before the comparison was made. ← a name can be used again
+    - The rejected lines of one record alone must name every variant. A kept line stands over a rejected one, also of another record.
     - The settling is acted on, not only shown: the save that moves the planning past the stage, the start of the hyper orchestrator's server and prune record the choice and remove what was not chosen. ← a coordinator skips a command, never the save
     - A showcase whose planning record names a kept variant is recorded with that variant chosen. One that names none is recorded as dropped.
     - A showcase dropped this way loses its worktrees and served screens at once and its branches only after the time a closed comparison is kept. ← the variant the owner chose in words may be among them
+  - A showcase with nothing left to choose is settled without a planning record: at least one variant got a commit after the start, and the work of every variant has landed →=ARCH-33. ← its variants are in the product, and nobody comes back to pick one
+    - The start is the commit its variants were made from, the scaffold included. A comparison whose variants all still stand there has only begun, and waits.
+    - It waits while a variant runs or holds a changed or untracked file, and while Git cannot tell whether one has landed. Only a machine that holds the comparison settles it this way. ← another machine cannot see what runs there
+    - It is recorded as ended by its landing, with the variant the owner marked in the hub as chosen, if any. The others lose their worktrees and served screens at once and their branches only after the time a closed comparison is kept.
+    - A variant that gets work not landed after that record makes the comparison wait again.
+    - It never settles a comparison in which the owner chose a variant before the comparison changed. ← the owner's choice is asked about again, not overwritten
   - After the record, the wireframes not kept and the variants not chosen are removed, with their worktrees and branches. The kept wireframe, the chosen variant's branch and the choice record stay.
   - A settled sketch or showcase is listed as past by its title, its day and the option chosen, in words only.
 - ARCH-39 [o] A working instruction the owner repeats in three conversations becomes a learned default, and only by the owner's confirmation.
@@ -685,6 +696,7 @@ gusta-first: [1, 3, 5]
   - Limit: a reading lists 5 to 15 items for a task, also for a task whose every implementation passed. Nobody judged how many of those matter.
 
 ## chg
+- r73 261228 ARCH-33✎ ARCH-38✎ A showcase settled by the planning record of its own slug only → also by a record that names its variants by branch, and by the landing of every variant. Open comparisons at the end of a planning conversation counted → named there and in the summary of `vibe status`.
 - r72 261228 ARCH-15✎ ARCH-46+ A task handed to implementation as its planner wrote it → read once before that by a read-only session, which lists the decisions the task leaves open and its conflicts with decisions for the planner to settle. No start for such a session → the smallest class with high effort.
 - r71 261228 ARCH-15✎ ARCH-16✎ ARCH-45+ A coordinator that chose a tool or a model only by a pin → a preference that the CLI passes over when it cannot run. No model at the tool's own setting → the one of a preference or of the task `run:`. Whole-tool windows only → also the windows of a group of models, for its models, so agy has a figure, and a full window counts as a limit. No word on what a model is good at → one briefing for every coordinator and a table of strengths renewed weekly.
 - r70 261228 ARCH-44✎ Review documents named neither as live nor as history → one in st converted keeps the old ID, and one that is open or ready is rewritten.

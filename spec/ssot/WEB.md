@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r80 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r85 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -60,6 +60,8 @@ gusta-first: [1, 2, 5]
   - A preview stays open only while there is something to look at. It closes by itself when:
     - its sketch or comparison is settled →=ARCH-38: every preview of it closes
     - its branch has landed or no longer exists. Landed is read as for a workspace →=ARCH-33, whether or not the preview ever saw the branch ahead
+      - For a preview alone, a branch whose only difference from the land branch is in `spec/reports/` and `spec/STATE.md` holds nothing beyond it. ← a session commits its closing report after its work landed
+      - The branch and its report commit stay.
     - its server no longer runs, or never started
     - it shows the land branch, or a branch that held nothing beyond the land branch when it opened, and nobody has opened its address for 24 hours ← such a branch never lands, and its preview would stay open for good
     - the owner closes it
@@ -67,7 +69,7 @@ gusta-first: [1, 2, 5]
   - A closing is told in one line, which sketches and showcases closed and why, without a model call →~WEB-4. The line stands in the conversation whose session opened the preview.
     - A session names its conversation when it opens a preview. That name only places the line, as for a rights request →=WEB-18.
     - A preview that names no conversation, or one that is not the project's, is told in no conversation. ← a line about a preview that another conversation opened is noise where the owner has just started
-  - Closing removes the preview's own worktree and its record, whichever of these closed it. For a comparison it also removes the variants that were not chosen, with their worktrees and branches. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
+  - Closing removes the preview's own worktree and its record, whichever of these closed it. For a comparison it also removes the variants that were not chosen, with their worktrees and branches, each at the time ARCH-38 gives →=ARCH-38. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
   - At every start the server closes the previews these rules close. ← a choice or a landing can happen while the server is down
   - The number of open previews has no limit, and no preview is stopped to make room for another. ← the owner compares every variant side by side, and one that is gone cannot be compared
   - The owner connects a domain of their own in the web client by entering a DNS API token limited to that domain →=ARCH-21. The server then opens the previews under that domain. The web client never shows the token again.
@@ -293,9 +295,13 @@ gusta-first: [1, 2, 5]
   - The tones are those of the theme →=WEB-15.
   - On a signed-out account the sign-in action is the emphasized control of its row.
   - The accounts view →~WEB-10 and every other place that shows an account's sign-in state use the same mark.
-- WEB-27 [o] The owner starts a new conversation in a room with one press from each of its views, at any time.
+- WEB-27 [o] The owner starts a new conversation in a room with one press from its Chat view, at any time.
   - The button, its sizes and what a press does are those of the lobby →=WEB-24.
-  - In Chat it stands after the tabs. The other views →~WEB-10 have no tab line: there it stands in the header left of the menu button →~WEB-43, or after the switch in a header of two lines →=WEB-10, and a press shows the Chat view. ← it stands with the tabs it adds to, and no view may need a second press
+  - One press differs: a trusted device does not go to an open empty conversation that is marked external, but gets one without a mark in its place →=WEB-33.
+  - The button stands in the Chat view only: after the tabs. ← it stands with the tabs it adds to
+  - A Chat view without a tab line has it in the header left of the menu button →~WEB-43, or after the switch in a header of two lines →=WEB-10.
+  - The other views →~WEB-10 have no such button: from there the owner goes to Chat first. ← a second press is accepted there
+  - A new conversation started from another view →~WEB-43 →~WEB-53 →~WEB-54 shows the Chat view.
   - It is there also while a turn or a run of the room works →=ARCH-13. A run belongs to its conversation: its band and its Stop stay with it.
   - Open questions, approvals and waiting messages stay in their own conversation.
   - Starting one calls no model →~WEB-4 and deletes nothing. The project's files, branches, tasks, reports and previews do not change.
@@ -392,6 +398,7 @@ gusta-first: [1, 2, 5]
   - An external session sees a waiting request as waiting for a trusted device. It cannot answer it.
   - The mark is the room's, not a message's. Every session of a project asks through one channel as one user →=ARCH-18, so the server cannot tell whose work a request comes from. Work that a trusted device sent into a marked room is limited the same way.
   - The room's mark ends only when a trusted device starts a new conversation in the room →=WEB-27 while every marked conversation is closed and nothing in one works. Starting one earlier leaves the mark. ← the marked conversations go on beside the new one
+  - An empty marked conversation that is open does not hold the mark. When a trusted device starts a new conversation, an open marked one that is idle, holds no message and has none waiting is closed, and the device gets an empty one without a mark. What it had typed in the empty one it was on goes along. ← a press goes to the open empty conversation and closing the last tab leaves it →=WEB-39, so the mark could never end
   - A conversation keeps its own mark for good. Opening it again as a tab, or a message into it, marks the room again. ← the text typed outside is still in it
   - The end of the external session and a restart of the server keep both marks.
   - On a trusted device the room shows the mark and how to end it, as a resting warning →=WEB-49.
@@ -433,7 +440,12 @@ gusta-first: [1, 2, 5]
   - The answers of one turn →=ARCH-13 are separate answers in the conversation, each with the time of day it was written. Only the last has choice buttons.
   - A length of time is written in hours, minutes and seconds in the interface language, as "1시간 2분 5초" or "1h 2m 5s". Units before the first one that counts are left out. It applies to the time a turn has worked, the time since its last output and the plan's verification times.
 - WEB-37 [o] The web client's surfaces share one finish. ← parts that appear abruptly or sit unstyled make the client look unfinished
-  - A sheet rises from the bottom and the notice panel →=WEB-29 comes down from the top, each with its scrim fading in, and each leaves the way it came. A sheet that a press outside closes can also be pushed down. It takes 0.2 to 0.35 seconds and slows down towards its end.
+  - A sheet rises from the bottom and the notice panel →=WEB-29 comes down from the top, each with its scrim fading in, and each leaves the way it came. It takes 0.2 to 0.35 seconds and slows down towards its end.
+  - A sheet that a press outside closes can also be pushed down to close it: by its mark, its title or anywhere in its content. A sheet that a press outside does not close cannot be pushed.
+    - The sheet follows the finger. The mark and the rest of the sheet close at the same distance and speed, and a shorter push springs back.
+    - Content that scrolls is pushed only when the drag starts with every scrolling part under the finger at its top. Any other drag scrolls as usual, also when it reaches the top on its way.
+    - A drag that goes more sideways than down is not a push. Neither is one that starts on a text field, a selection box or a slider, or one that selects text. ← those drags already have a meaning of their own
+    - A mouse pushes by the mark only. ← a mouse drag over the content selects text
   - A card that can be swiped follows the finger, tilts slightly and goes on in the direction of the swipe when released. Released short of the threshold it springs back. The cards behind it move up into its place.
   - A line, a mark or a number that comes or goes fades or slides within 0.2 seconds and does not make the conversation jump.
   - A pressed control answers visibly while it is pressed.
@@ -485,8 +497,10 @@ gusta-first: [1, 2, 5]
   - A row shows the title, the time of the last message and, when there is one, the state of the conversation →=WEB-39.
   - The button carries a mark while a closed conversation needs an answer or has an unread result.
   - Pressing a row shows the conversation from its newest message. Earlier messages load as the owner scrolls up, to the first one.
-  - Reading one starts no session, calls no model →~WEB-4 and opens no tab.
-  - The input box is there. A message continues that conversation →=ARCH-12: in its native session while the server still holds it, else from the saved history. It becomes a tab with the message.
+  - The press opens the tab of a closed conversation at that moment, without a message and before its messages are loaded. It is a tab as any other →=WEB-39 and stands last in the line. A conversation that is a tab already is only shown, in its place. ← a conversation on the screen without a tab reads as not opened
+  - Where the tab cannot be opened, the conversation is shown without one and can be read. That is without a connection, in a development build that sends nothing, after a refusal of the server, which is told, and in an external session, which opens no tab by a press →=WEB-32.
+  - Reading one starts no session and calls no model →~WEB-4.
+  - The input box is there. A message continues that conversation →=ARCH-12: in its native session while the server still holds it, else from the saved history. One without a tab becomes a tab with the message.
   - Conversations saved before this version are in the list →=WEB-25.
   - No deleting and no search here.
 - WEB-41 [o] No two conversations of a room work in the same folder.
@@ -508,7 +522,7 @@ gusta-first: [1, 2, 5]
 - WEB-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
   - The sheet lists a new conversation →=WEB-27, project settings →=WEB-44, the learned defaults →=WEB-56, the inbox →=WEB-45, a Yammy run →=WEB-28 and past conversations →=WEB-40, in this order.
   - The menu button shows a mark while the inbox holds an entry that waits for the owner's answer, and the inbox row shows how many.
-  - In the views without a tab line the header has one more button, for a new conversation →=WEB-27. It keeps no other button for what the sheet lists. The button at the end of the tab line →~WEB-40 and the Yammy button above the input box →~WEB-28 stay.
+  - In a Chat view without a tab line the header has one more button, for a new conversation →=WEB-27. It keeps no other button for what the sheet lists. The button at the end of the tab line →~WEB-40 and the Yammy button above the input box →~WEB-28 stay.
   - An action that cannot run now is shown dimmed with its reason, as on its own button.
   - An external session's sheet lists only what its allow-list names →=WEB-32.
   - The lobby has no menu button. Its Settings holds what belongs to every project →=WEB-44.
@@ -895,9 +909,9 @@ gusta-first: [1, 2, 5]
 - live host name: owner(Live → host names → name inside the saved token's zone) → server(DNS record → certificate → route) → the product answers under it
 - restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(cut turns go on once in their sessions | cut again ⇒ shown as cut | rooms, notices and previews restored)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
-- new conversation: owner(plus after the tabs | header button of a room's other views) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session | in a room its workspace)
+- new conversation: owner(plus after the tabs | header button of a room's Chat view without tabs) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session | in a room its workspace)
 - tabs: owner(changes the tab ⇒ others go on | closes it ⇒ among the past ones, work goes on) → server keeps the open tabs → every paired device
-- past conversations: owner(button at the end of the tab line) → sheet(newest first) → conversation(read, no session) → message ⇒ tab, continued from its native session or the saved history
+- past conversations: owner(button at the end of the tab line) → sheet(newest first) → conversation(its tab opens with the press, read, no session) → message ⇒ continued from its native session or the saved history
 - external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
 - external session: trusted device(scope | lobby's conversation | idle time → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(idle time since the last use | log-out | ended from a trusted device | host name disconnected | restart)
 - external reconnect: session ends by its idle time → external page(Reconnect) → trusted device(notification → confirmation number) → owner(approve ⇒ new session with the same scope | refuse ⇒ code again | no answer ⇒ asks again, 3 in a row ⇒ code again)
@@ -936,6 +950,11 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r85 261228 WEB-6✎ A preview of a branch with a report commit after its landing stayed open → a difference in the reports and STATE alone counts as none for a preview.
+- r84 261228 WEB-40✎ A pressed past conversation is read without a tab and becomes one with a message → the press opens its tab at once. An external session's press opens none, as before.
+- r83 261228 WEB-27✎ WEB-43✎ A new conversation of a room with one press from each view, by a header button in the views without tabs → from the Chat view only.
+- r82 261228 WEB-27✎ WEB-33✎ A new conversation of a trusted device goes to the open empty conversation, also a marked one → an empty marked one is closed and an unmarked one takes its place, so the room's mark can end.
+- r81 261228 WEB-37✎ A sheet that a press outside closes is pushed down by its mark → by its mark, its title or its content, where the content is at its scroll top. A mouse still pushes by the mark only.
 - r80 261228 HYPER-61+ The lobby's Settings is divided into three tabs (Screen, GUSTA, Connection), and each part is on one tab only.
 - r79 261228 HYPER-59✎ The alias spelled by the hand-over and the unit arguments → also by the check command that the first run's installing step gives its agent.
 - r78 261228 HYPER-57✎ HYPER-59✎ A declared development run a host for the whole table → for every subcommand, and `gusta web` alone answers there as on a machine with no host. One limit of a return → three: also a lobby outside bypass mode, and a hand-written settings line under a new name.
