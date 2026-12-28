@@ -728,6 +728,7 @@ gusta-kind: sessions
 - 261228 decided T671 ideation/one-brand-web-and-vps ideation/installed-host-names-move ideation/vps-place-picture: 기각·정리 → (1) '전환된 ideation이 미룸을 [x]로 적는다'(claude 4): 이 저장소의 관례다(spec/ideation/done/hyper-own-cloud.md:34) — 두 파일·두 이름 쓰기라는 옛 범위 문구만 고쳤다. (2) 새 ideation 두 문서의 이미 결정된 [o] 줄은 vision으로 옮겼다(domains 매핑 없는 [o]는 전환 때 lint 오류). (3) ARCH-43의 둘째 검사를 gusta-create-task에 넣자는 지적(agy G2): T671이 CLAUDE.md 원칙에 그 줄을 적으므로 스킬은 고치지 않았다 (alt: 스킬에 한 줄 추가 — 원칙 14의 예산)
 
 ## log
+- 261228 gusta-update-ssot HYPER r77 ARCH r68 SITE r8; gusta-create-task T655-T676 T685-T687 revised, T695 added (second review round of one brand, hyper renamed)
 - 261228 inbox: lines that named the removed T677-T680 closed or re-entered; Release 2 is ideation/installed-host-names-move, the picture is ideation/vps-place-picture
 - 261228 gusta-sketch review/token-cost-261224: converted, ARCH r67 (ARCH-15 changed, ARCH-29 new), tasks T689 to T693, plan-push develop b1a38b69; reference branches backup/token-cost-261224/*
 - 261228 T694: loop도 비교하지 못한 실패를 보류한다
@@ -747,4 +748,3 @@ gusta-kind: sessions
 - 261228 T682 done
 - 261228 T651 done
 - 261228 T681 done
-- 261228 T650 done
