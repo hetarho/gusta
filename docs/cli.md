@@ -128,6 +128,8 @@ gusta work scout --prompt-file question.md --providers claude,codex --parallel 2
 
 `--difficulty hard`는 모듈을 가로지르는 설계 판단이 필요하거나 앞선 탐색 답이 부족할 때 붙인다. `--dry-run`은 슬롯마다 도구·모델·에포트를 보인다.
 
+`--prefer <도구>[/<모델>][@<에포트>]`는 [조정자의 선호](#조정자의-선호----prefer)다. 빈손인 탐색을 다시 돌릴 때도 따르되, 빈손이었던 조합은 피한다.
+
 `--effort low|medium|high|xhigh|max|ultra`는 탐색을 그 에포트로만 돌린다. `--providers`의 모든 슬롯에 적용한다.
 
 - 모델은 `--model`, 없으면 에포트를 고정하지 않았을 때의 모델이다: `agents-models`에서 고른 모델, 난이도의 계열, 도구 자체 설정(모델을 넘기지 않는다). `--difficulty`와 함께면 계열은 난이도, 에포트는 `--effort`다.
@@ -281,6 +283,9 @@ npx @haeram/gusta board --target ../my-worktree --json
 
 # 설치된 AI 도구(claude·codex)의 로그인·모델·에포트와 조합별 능력 점수·비용 순서 — 모델 호출 없음
 npx @haeram/gusta agents --json
+# 일을 맡기기 전 요약 · 모델 강점 표 — 요약은 모델 호출 없음
+npx @haeram/gusta agents brief
+npx @haeram/gusta agents strengths
 # agents 정책과 저장된 해석 보기 · 정책과 해석을 함께 바꾸기
 npx @haeram/gusta agents policy
 npx @haeram/gusta agents policy --set "Use codex and claude. Switch tools at 80% usage." --tools codex,claude --switch 80
@@ -391,7 +396,35 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 | `conversation[]` | gusta를 여는 대화에 맞는 모델 특성 `{role, entry, fit, basis, why, models}` — `fit`은 `speed`·`balance`·`capability`이고 모델 이름을 적지 않는다. `models`는 읽어 낸 도구별로 그 특성에 해당하는 모델(`balance`=계열 순위 2, `speed`·`capability`=그 도구의 가장 작은·큰 순위, 해당 순위가 없으면 그 도구는 빠진다). `basis`는 `measured`(실측)·`survey`(다른 도구·문헌 조사). [대화의 모델](workflow.md#대화의-모델) |
 | `permission` | gusta를 여는 대화의 권한 모드 추천 `{why, modes}` — `modes`는 설치된 도구마다 그 도구를 `auto`(검토 모델이 승인)·`bypass`(확인 없음)로 여는 옵션이다. [대화의 권한 모드](workflow.md#대화의-권한-모드) |
 
-`vibe loop`·`work run`·`vibe preflight --probe`·`vibe ab run`(변형·scaffold)·`work scout`는 이 카탈로그로 헤드리스 세션의 도구·모델·에포트를 정합니다(모델 호출 없음, 실행 중인 모델이 고르지 않음). 맡김 세션은 기본으로 도구 자체 설정의 모델·에포트로 돌고, 도구마다 [`agents-models`](#맡김-세션의-모델)로 바꿉니다. 아래 순서와 조합은 난이도로 배정하는 도구(`<도구>:difficulty`)의 것입니다. 순서는 명시 지정(`--provider`·`--model`·`--effort`, `work run`의 `--providers`·`--reviewer-provider`) > 태스크 `run:` > 기본값입니다. 태스크 `run:`을 지금 쓸 수 없으면(정책이 제외한 도구·로그인 안 됨·호환 안 되는 CLI·목록에 없는 모델·지원 안 하는 에포트) score가 가장 가까운 allowed 조합(같으면 싼 쪽, 그다음 정책 순서), `run:`이 없으면(변형·탐색 포함) 정책의 첫 도구를 아래 [맡김 세션의 난이도](#맡김-세션의-난이도) 조합으로 돌립니다(`source:'default'`). 회복·마감 수리 단위와 `work run`의 수정 요청·재시도는 그보다 낮추지 않고, 리뷰어는 [리뷰어의 계열과 에포트](#맡김-세션의-난이도)로 배정하되 정책의 도구가 둘 이상이면 다른 도구를 먼저, probe는 정책 첫 도구의 가장 싼 조합입니다. 사용량이 전환 비율 이상인 도구는 `run:`이나 리뷰어의 다른 도구 선호보다 뒤로 갑니다. 정책이 제외한 도구는 `run:`이나 명시 지정으로도 쓰지 않습니다. Claude는 `--model`·`--effort`(ultra는 max)와 자식 환경 `CLAUDE_CODE_EFFORT_LEVEL`, Codex는 `--model`(-m)·`-c model_reasoning_effort=<e>`(resume도 같음)로 받고, `--adapter`로 연결한 실행기는 job의 `route`로만 받습니다. `agents`는 미정이 없으므로 이 값 때문에 `vibe loop`·`work run`·`vibe preflight`가 멈추지 않습니다. 해석이 낡았으면 경고만 합니다.
+`vibe loop`·`work run`·`vibe preflight --probe`·`vibe ab run`(변형·scaffold)·`work scout`는 이 카탈로그로 헤드리스 세션의 도구·모델·에포트를 정합니다(모델 호출 없음, 실행 중인 모델이 고르지 않음). 맡김 세션은 기본으로 도구 자체 설정의 모델·에포트로 돌고, 도구마다 [`agents-models`](#맡김-세션의-모델)로 바꿉니다. 아래 순서와 조합은 난이도로 배정하는 도구(`<도구>:difficulty`)의 것입니다. 순서는 명시 지정(`--provider`·`--model`·`--effort`, `work run`의 `--providers`·`--reviewer-provider`) > [조정자의 선호](#조정자의-선호----prefer)(`--prefer`) > 태스크 `run:` > 기본값입니다. 태스크 `run:`을 지금 쓸 수 없으면(정책이 제외한 도구·로그인 안 됨·호환 안 되는 CLI·목록에 없는 모델·지원 안 하는 에포트) score가 가장 가까운 allowed 조합(같으면 싼 쪽, 그다음 정책 순서), `run:`이 없으면(변형·탐색 포함) 정책의 첫 도구를 아래 [맡김 세션의 난이도](#맡김-세션의-난이도) 조합으로 돌립니다(`source:'default'`). 회복·마감 수리 단위와 `work run`의 수정 요청·재시도는 그보다 낮추지 않고, 리뷰어는 [리뷰어의 계열과 에포트](#맡김-세션의-난이도)로 배정하되 정책의 도구가 둘 이상이면 다른 도구를 먼저, probe는 정책 첫 도구의 가장 싼 조합입니다. 사용량이 전환 비율 이상인 도구는 `run:`이나 리뷰어의 다른 도구 선호보다 뒤로 갑니다. 정책이 제외한 도구는 `run:`이나 명시 지정으로도 쓰지 않습니다. Claude는 `--model`·`--effort`(ultra는 max)와 자식 환경 `CLAUDE_CODE_EFFORT_LEVEL`, Codex는 `--model`(-m)·`-c model_reasoning_effort=<e>`(resume도 같음)로 받고, `--adapter`로 연결한 실행기는 job의 `route`로만 받습니다. `agents`는 미정이 없으므로 이 값 때문에 `vibe loop`·`work run`·`vibe preflight`가 멈추지 않습니다. 해석이 낡았으면 경고만 합니다.
+
+#### 일을 맡기기 전에: 브리핑
+
+`gusta agents brief [--json]`는 조정자가 일을 맡기기 전에 읽는 요약입니다. `agents` 정책, 허용한 계정별 사용량·리셋 시각(지금 못 쓰면 이유와 돌아오는 시각), 도구가 제공하는 모델별 강점·약점·알맞은 작업을 모델 호출 없이 보입니다. 10분보다 오래된 사용량은 다시 읽습니다. 강점은 조언입니다. 모델 계열·능력 점수와 선호 없는 배정은 바꾸지 않습니다.
+
+#### 모델 강점 표
+
+```bash
+gusta agents strengths [--json]   # 모델별 강점·약점·알맞은 작업, 근거 수치·날짜·출처, 지난 갱신 결과
+gusta agents strengths renew      # 공개 순위를 모아 기본 에이전트 세션 하나가 표를 다시 씀
+gusta agents strengths restore    # 지난 갱신 전의 표로 되돌림
+```
+
+- 표는 기기마다 하나입니다. 패키지의 첫 표와 갱신한 표 중 모델마다 날짜가 늦은 항목을 씁니다.
+- 설정 `strengths-renew`(기본 `true`, `gusta config --global`)가 켜져 있으면 일주일마다 저절로 갱신합니다. 하이퍼 서버가 있으면 서버가, 없으면 갱신 때가 지난 뒤 첫 브리핑이 시작하고 기다리지 않습니다. 꺼도 `renew`는 됩니다.
+- 수치가 지난 갱신과 같으면 세션을 띄우지 않습니다. 실패하면 표를 그대로 두고 다음 날 다시 시도합니다. `restore`로 되돌린 수치로는 다시 갱신하지 않습니다.
+- 하이퍼 서버의 프로젝트 세션에서는 `renew`·`restore`를 거절합니다. 로비에 요청하세요.
+- 갱신이 모으는 순위는 Arena 공개 자료(Leaderboard Dataset, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))입니다.
+
+#### 조정자의 선호 — `--prefer`
+
+`--prefer <도구>[/<모델>][@<에포트>]`를 쉼표로 이어 앞에서부터 적습니다(예: `codex,claude/opus@high`). `vibe loop`, `work run`, `work scout`, `vibe ab start`·`run`이 받습니다.
+
+- 선호는 조정자의 선택이고 핀(`--provider`·`--model`)은 사용자가 정한 값입니다. 선호는 실행을 멈추거나 늦추거나 거절하지 않습니다. 지금 못 쓰는 조합(미설치·로그인 안 됨·목록에 없음·정책 제외·한도·전환 비율 초과)은 이유를 남기고 다음 선호, 없으면 원래 배정으로 갑니다. 핀은 넘어가지 않습니다.
+- `--provider`·`--providers`·`--model`과 함께 쓸 수 없습니다. `--effort`·`--difficulty`, 리뷰어의 핀과는 함께 씁니다.
+- 태스크 `run:`보다 먼저 씁니다. `agents-models`에서 고른 모델과 명령·`agents-efforts`의 에포트는 선호보다 먼저입니다. 모델이 받지 않는 선호 에포트는 거절하지 않고 맞춥니다.
+- `vibe loop`·`work run`에서는 워커에만 적용합니다. 비교는 첫 세션이 조합을 정할 때만 적용합니다.
+- 선호와 다르게 돌면 결과의 `preference`가 요청(`asked`)과 넘어간 조합·이유(`passed`)를 담습니다.
 
 #### 비교는 한 조합으로
 
@@ -429,7 +462,7 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 | loop 단위 | 균형보다 한 계열 위(순위 3) | high |
 | 리뷰어(`run:`이 있어도) | 워커 모델의 계열, 모르면 태스크 `run:`의 계열(둘 다 균형보다 작으면 균형), 둘 다 없으면 순위 3 | high |
 
-- 난이도 이름은 `simple`(가장 작은 계열@high)·`normal`(위 표)·`hard`(순위 3@high)입니다. `work scout --difficulty <이름>`으로 넘기며 `--providers`의 모든 슬롯에 적용합니다. 비교는 `vibe ab start`·`run`의 `--difficulty <이름>`으로 넘기며 첫 세션에만 적용합니다. 다른 값은 거절합니다. 자체 설정으로 도는 도구에는 적용하지 않고 알림을 한 줄 냅니다.
+- 난이도 이름은 `simple`(가장 작은 계열@high)·`normal`(위 표)·`hard`(순위 3@high)입니다. `work scout --difficulty <이름>`으로 넘기며 `--providers`의 모든 슬롯에 적용합니다. 비교는 `vibe ab start`·`run`의 `--difficulty <이름>`으로 넘기며 첫 세션에만 적용합니다. 다른 값은 거절합니다. 도구 자체 설정으로 돌게 되는 `--difficulty`는 세션을 시작하기 전에 `<도구>:difficulty`를 저장하라는 말과 함께 거절합니다(선호의 모델로 도는 경우는 제외).
 - 리뷰어는 그 계열이나 더 큰 계열의 모델로만 돕니다. 다른 도구에 그런 모델이 없으면 그런 모델이 있는 도구가, 어디에도 없으면 가장 가까운 계열이 리뷰합니다.
 - 리뷰어의 모델이 high를 받지 않으면 그 아래 가장 높은 에포트, 없으면 가장 낮은 에포트로 돕니다. `--reviewer-model`만 주면 그 모델도 high이고, 모델 목록에 그 모델이 없는 도구에는 배정하지 않습니다(남는 도구가 없으면 `model-unavailable`). 같은 계열의 다른 버전만 있는 도구도 제외합니다. Claude Code만 목록의 별칭(`opus` 등)이 그 계열의 전체 모델 ID를 대신합니다. `--reviewer-effort`·`--effort`와 `agents-efforts`의 `reviewer`는 high 대신 적용됩니다.
 - 그 도구에 정확한 조합이 없으면 score가 가장 가까운 조합입니다. 같으면 같은 계열, 그다음 싼 쪽입니다.
@@ -447,13 +480,14 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 
 | 값 | 그 도구의 맡김 세션 |
 |---|---|
-| `-`(기본값) 또는 적지 않은 도구 | 도구 자체 설정. 태스크 `run:`과 난이도의 모델·에포트를 넘기지 않는다(`source:'own'`) |
+| `-`(기본값) 또는 적지 않은 도구 | 도구 자체 설정. 선호나 태스크 `run:`이 그 도구를 지목하면 그 모델·에포트를 받고, 그 밖의 세션은 난이도의 것도 받지 않는다(`source:'own'`, 아무것도 받지 않은 세션) |
 | `<도구>:difficulty` | 태스크 `run:`, 없으면 [난이도](#맡김-세션의-난이도)의 모델·에포트. 리뷰어는 `run:`이 있어도 난이도의 리뷰어 줄을 따른다 |
 | `<도구>:<모델>` | 고른 모델 하나 |
 
 - 직접 넘긴 `--provider`·`--model`·`--effort`는 세 경우 모두 우선합니다.
+- 자체 설정에서 `run:`의 모델·에포트는 loop 단위와 `work run` 워커가 그 도구에서 돌 때만 받습니다. 리뷰어는 `run:`을 받지 않고, 탐색·변형에는 태스크가 없습니다. 지금 못 쓰는 `run:`은 빼고 자체 설정으로 돕니다.
 - 자체 설정으로 돈 세션이 빈손으로 끝나면 다른 도구로, 없으면 같은 도구의 같은 설정으로 한 번 더 돌립니다. 모델을 올리지 않습니다.
-- 배정된 도구에 고른 모델이 있으면 태스크 `run:`의 모델 대신 그 모델로 돌립니다(`source:'setting'`). 도구를 고르는 순서는 바꾸지 않고, `--model`을 직접 넘기면 그 값이 우선합니다.
+- 배정된 도구에 고른 모델이 있으면 선호나 태스크 `run:`의 모델 대신 그 모델로 돌립니다(`source:'setting'`). 도구를 고르는 순서는 바꾸지 않고, `--model`을 직접 넘기면 그 값이 우선합니다.
 - 에포트는 태스크 `run:`의 값이고, 리뷰어는 `run:`과 관계없이 high입니다. 그 모델이 지원하지 않으면 그보다 낮은 것 중 가장 높은 에포트를, 낮은 것이 없으면 가장 낮은 에포트를 씁니다. `run:`이 없으면 난이도의 에포트를 같은 방법으로 맞춥니다.
 - 도구가 지금 제공하지 않는 모델은 무시하고 경고합니다.
 - 조정자 대화의 모델, probe, Yammy에는 적용하지 않습니다.
@@ -462,7 +496,7 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 |---|---|
 | `remaining` (`vibe status --compact`) | `columns` 순서대로 `rows`에 태스크의 id·title·dep·st·runnable과 지정된 경우 run을 담는다. todo는 st로, 실행 가능 여부는 runnable로 본다. 총수는 counts.todo·counts.runnable에 있다. ID가 중복되거나 행이 불완전하면 원래 목록을 돌려준다. `--section`과 별도로 쓴다. |
 | `routing[]` (`vibe loop --dry-run --compact`) | 배정·추천·근거·제외 사유가 같은 연속 태스크의 ID를 `tasks`에 모은다. 실행 디렉터리 아래의 개별 제어·알림 파일 경로는 생략한다. 배정은 예고 시점 기준이며 실행할 때 다시 정한다. `launch.command`에 `--compact`는 들어가지 않는다. |
-| `routing[]` (`vibe loop --dry-run`) | 남은 태스크(`--tasks` 범위)마다 `task`·`recommended`(태스크 `run:`)·`run`(실행할 조합)·`source`(`task`·`nearest`·`default`·`own`(도구 자체 설정)·`setting`(`agents-models`에서 고른 모델)·`explicit`·`escalated`(무진행 뒤 승격)·`none`)·`skipped`(추천을 못 쓴 이유: `not-in-policy`·`over-switch`·`not-logged-in`·`not-installed`·`model-unavailable`·`effort-unsupported`·`pinned-tool`·`blocked`)·`policy`(정책 출처)·`warning`(낡은 해석이거나 `agents-models`의 모델을 무시했을 때만) |
+| `routing[]` (`vibe loop --dry-run`) | 남은 태스크(`--tasks` 범위)마다 `task`·`recommended`(태스크 `run:`)·`run`(실행할 조합)·`source`(`preference`(조정자의 선호)·`task`·`nearest`·`default`·`own`(도구 자체 설정)·`setting`(`agents-models`에서 고른 모델)·`explicit`·`escalated`(무진행 뒤 승격)·`none`)·`skipped`(추천을 못 쓴 이유: `not-in-policy`·`over-switch`·`not-logged-in`·`not-installed`·`model-unavailable`·`effort-unsupported`·`pinned-tool`·`blocked`)·`policy`(정책 출처)·`preference`(선호를 준 경우)·`warning`(낡은 해석이거나 `agents-models`의 모델을 무시했을 때만) |
 | `launch` (`vibe loop --dry-run`) | `{command, wait}` — `command`는 이번 실행을 시작할 정확한 loop 명령 줄, `wait`는 기다리는 방법 한 문장(하네스에 완료 알림을 주는 백그라운드 도구가 있으면 그것으로, 없으면 blocking 호출 한 번. sleep하며 반복 조회하지 않음) |
 | `objectiveComplete` (`vibe loop` 결과·종료 알림·`loop.json`) | 요청한 범위가 막힘 없이 끝났을 때만 `true`인 계산 값. 판단할 수 없으면 `false` |
 | `continuation` (같은 곳) | `kind`(`done`·`run`·`user`)·`next`(영어 지시 한 줄)·`command`(`kind`가 `run`일 때만: 다음에 실행할 정확한 한 줄). `done`은 보고만, `run`은 `command`를 실행하고 기다림, `user`는 `next`("report to the user:"로 시작)를 사용자에게 보고. 조건은 [종료 영수증](autopilot.md#종료-영수증과-이어가기) |

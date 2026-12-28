@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T11:42:38.199Z",
-  "sourceCommit": "13b23fb63e6701e9e1f0561181170910161684a5",
+  "snapshotAt": "2026-12-28T11:47:30.239Z",
+  "sourceCommit": "2756d7f2343fc97759d2fb33ca182108ba77eacc",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -35,7 +35,7 @@
       "T714",
       "T718"
     ],
-    "runner": {
+    "lastRun": {
       "id": "b170072b-ce04-4832-bc90-b3b7f4800a94",
       "adapter": "builtin",
       "providers": {
@@ -58,69 +58,24 @@
         }
       ],
       "startedAt": "2026-12-28T11:34:05.784Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "bccd772b-ac5e-44f6-a7bd-6a4192952e74",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        },
-        "reviewer": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      },
-      "workers": [
-        {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      ],
-      "startedAt": "2026-12-28T09:26:13.417Z",
-      "stoppedAt": "2026-12-28T11:33:05.887Z",
-      "dispatched": 32,
-      "outcome": "needs-attention",
-      "failures": [
-        {
-          "attempt": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
-          "error": "worker retry limit"
-        }
-      ],
+      "stoppedAt": "2026-12-28T11:47:29.137Z",
+      "dispatched": 4,
+      "outcome": "completed",
+      "failures": [],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
   },
   "summary": {
     "total": 20,
-    "completed": 19,
-    "remaining": 1,
+    "completed": 20,
+    "remaining": 0,
     "running": 0,
     "review": 0,
     "blocked": 0,
-    "unassigned": 1
+    "unassigned": 0
   },
-  "tasks": [
-    {
-      "id": "T712",
-      "title": "The CLI guide and the design notes describe the preference, the briefing and the strengths table",
-      "dep": [
-        "T700",
-        "T701",
-        "T702",
-        "T704",
-        "T708",
-        "T711"
-      ],
-      "status": "todo"
-    }
-  ],
+  "tasks": [],
   "attempts": [
     {
       "id": "412e715a-bd7f-4258-994f-d19191e31844",
@@ -1941,6 +1896,9 @@
       "submittedBase": "13b23fb63e6701e9e1f0561181170910161684a5",
       "submissionId": "164778fd-20d2-4174-bc7f-ae273f2f5e06",
       "submittedAt": "2026-12-28T11:40:15.306Z",
+      "integratedCommit": "238ae3537f85f024c9330503307ae1692da0ebb3",
+      "integratedAt": "2026-12-28T11:44:30.196Z",
+      "cleanedAt": "2026-12-28T11:47:28.313Z",
       "risk": null,
       "dispatch": {
         "id": "467d34b7-a235-474c-8e34-579e9868fadd",
@@ -2196,6 +2154,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T11:40:14.632Z",
           "finishedAt": "2026-12-28T11:40:15.046Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+          "startedAt": "2026-12-28T11:42:38.743Z",
+          "finishedAt": "2026-12-28T11:44:29.685Z"
         }
       ]
     },
@@ -2455,6 +2420,96 @@
           "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
           "startedAt": "2026-12-28T10:51:19.654Z",
           "finishedAt": "2026-12-28T10:51:20.770Z"
+        }
+      ]
+    },
+    {
+      "id": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "group": "strength",
+      "taskId": "T712",
+      "tasks": [
+        "T712"
+      ],
+      "lane": null,
+      "owner": "b170072b-ce04-4832-bc90-b3b7f4800a94/worker-1",
+      "contributors": [
+        "b170072b-ce04-4832-bc90-b3b7f4800a94/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-28T11:44:32.867Z",
+      "startCommit": "238ae3537f85f024c9330503307ae1692da0ebb3",
+      "verifiedCommit": "633baf30c792b58e31d67707296efd3859d1670f",
+      "submittedBase": "238ae3537f85f024c9330503307ae1692da0ebb3",
+      "submissionId": "94a39039-2357-4a7b-82cb-4dda2eca5a97",
+      "submittedAt": "2026-12-28T11:45:56.541Z",
+      "integratedCommit": "2756d7f2343fc97759d2fb33ca182108ba77eacc",
+      "integratedAt": "2026-12-28T11:47:18.663Z",
+      "cleanedAt": "2026-12-28T11:47:28.988Z",
+      "risk": null,
+      "dispatch": {
+        "id": "a33cae2c-8077-4aeb-817a-86043fdd4efe",
+        "runner": "b170072b-ce04-4832-bc90-b3b7f4800a94",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
+        "model": null,
+        "status": "finished",
+        "startedAt": "2026-12-28T11:46:04.925Z",
+        "finishedAt": "2026-12-28T11:47:15.033Z",
+        "error": null,
+        "summary": "T712 커밋 633baf30은 인수 기준을 충족합니다. 작업자의 lint·설치 검사·설정 테스트 통과 기록과 FORMAT 설치 사본 및 잠금 파일의 일치를 확인했습니다. 배정을 막는 결함은 없으며 문서의 예외 설명 두 곳을 보완하면 좋겠습니다. 전체 검증은 조정자에게 맡깁니다."
+      },
+      "review": {
+        "id": "ae01569b-321c-4ff0-ac07-cfb1c88a4535",
+        "owner": "b170072b-ce04-4832-bc90-b3b7f4800a94/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T712 커밋 633baf30은 인수 기준을 충족합니다. 작업자의 lint·설치 검사·설정 테스트 통과 기록과 FORMAT 설치 사본 및 잠금 파일의 일치를 확인했습니다. 배정을 막는 결함은 없으며 문서의 예외 설명 두 곳을 보완하면 좋겠습니다. 전체 검증은 조정자에게 맡깁니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T712 docs/cli.md:476–477",
+            "message": "`agents-models`가 선호 모델을 대체해도 선호한 도구가 선택되면 `source`는 `preference`이고 `passed`에 `agents-models`가 기록됩니다. 선호 에포트도 유지됩니다. `test/agent-route.test.mjs:874–882`의 사례처럼 이 경우를 `source:'setting'` 설명에서 구분하면 결과를 정확히 해석할 수 있습니다."
+          },
+          {
+            "priority": "P3",
+            "where": "T712 docs/cli.md:422",
+            "message": "모든 실행 가능한 계정이 전환 비율 이상이면 선호 조합도 그대로 실행될 수 있습니다. ARCH-15와 `src/agent-route.mjs:298–299`에 맞춰 전환 비율 미만인 다른 조합이 있을 때 선호를 건너뛴다고 명시하면 좋겠습니다."
+          }
+        ],
+        "commit": "633baf30c792b58e31d67707296efd3859d1670f",
+        "baseCommit": "005b5718f4e6318f445fd857a9f8949cabc6ba04",
+        "submissionId": "94a39039-2357-4a7b-82cb-4dda2eca5a97",
+        "createdAt": "2026-12-28T11:46:03.687Z",
+        "finishedAt": "2026-12-28T11:47:14.876Z"
+      },
+      "steps": [
+        {
+          "taskId": "T712",
+          "commit": "633baf30c792b58e31d67707296efd3859d1670f",
+          "at": "2026-12-28T11:45:56.453Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T11:45:55.713Z",
+              "finishedAt": "2026-12-28T11:45:56.275Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T11:45:55.713Z",
+          "finishedAt": "2026-12-28T11:45:56.275Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+          "startedAt": "2026-12-28T11:47:17.414Z",
+          "finishedAt": "2026-12-28T11:47:18.072Z"
         }
       ]
     }
@@ -22590,6 +22645,497 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 2049,
+      "at": "2026-12-28T11:44:29.859Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+            "startedAt": "2026-12-28T11:42:38.743Z",
+            "finishedAt": "2026-12-28T11:44:29.685Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2050,
+      "at": "2026-12-28T11:44:30.197Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "238ae3537f85f024c9330503307ae1692da0ebb3",
+        "integratedAt": "2026-12-28T11:44:30.196Z"
+      }
+    },
+    {
+      "sequence": 2051,
+      "at": "2026-12-28T11:44:32.867Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+        "group": "strength",
+        "taskId": "T712",
+        "tasks": [
+          "T712"
+        ],
+        "lane": null,
+        "owner": "b170072b-ce04-4832-bc90-b3b7f4800a94/worker-1",
+        "contributors": [
+          "b170072b-ce04-4832-bc90-b3b7f4800a94/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T11:44:32.867Z",
+        "startCommit": "238ae3537f85f024c9330503307ae1692da0ebb3"
+      }
+    },
+    {
+      "sequence": 2052,
+      "at": "2026-12-28T11:44:33.535Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2053,
+      "at": "2026-12-28T11:44:34.107Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "32e08b41-b17d-410d-b1af-9ea34436b450",
+          "runner": "b170072b-ce04-4832-bc90-b3b7f4800a94",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-28T11:44:34.107Z"
+        }
+      }
+    },
+    {
+      "sequence": 2054,
+      "at": "2026-12-28T11:44:34.250Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "32e08b41-b17d-410d-b1af-9ea34436b450",
+          "runner": "b170072b-ce04-4832-bc90-b3b7f4800a94",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-28T11:44:34.107Z"
+        }
+      }
+    },
+    {
+      "sequence": 2055,
+      "at": "2026-12-28T11:45:53.177Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2056,
+      "at": "2026-12-28T11:45:53.818Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2057,
+      "at": "2026-12-28T11:45:54.081Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2058,
+      "at": "2026-12-28T11:45:56.541Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "633baf30c792b58e31d67707296efd3859d1670f",
+        "submittedBase": "238ae3537f85f024c9330503307ae1692da0ebb3",
+        "submissionId": "94a39039-2357-4a7b-82cb-4dda2eca5a97",
+        "submittedAt": "2026-12-28T11:45:56.541Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T712",
+            "commit": "633baf30c792b58e31d67707296efd3859d1670f",
+            "at": "2026-12-28T11:45:56.453Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T11:45:55.713Z",
+                "finishedAt": "2026-12-28T11:45:56.275Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T11:45:55.713Z",
+            "finishedAt": "2026-12-28T11:45:56.275Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2059,
+      "at": "2026-12-28T11:45:59.567Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "32e08b41-b17d-410d-b1af-9ea34436b450",
+          "runner": "b170072b-ce04-4832-bc90-b3b7f4800a94",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-28T11:44:34.107Z",
+          "finishedAt": "2026-12-28T11:45:59.567Z",
+          "error": null,
+          "summary": "T712 is done; the edits are uncommitted for the host to commit.\n\n- `docs/cli.md` now covers `agents brief`, `agents strengths` with `renew` and `restore`, `strengths-renew`, `--prefer` and how it differs from a pin, the `preference` source and the own-setting rule. It names Arena (CC BY 4.0) once.\n- `docs/design-notes.md` has a new short section with the reasons.\n- The meaning of `agents-models` is updated in `src/settings.mjs` and FORMAT, and the installed copies and lock file are refreshed.\n- I also corrected a sentence in `docs/cli.md`: a `--difficulty` at the tool's own setting is refused, not just noted.\n\n`vibe check --tier task` passed: lint, `gusta check`, `test/settings.test.mjs` (32), and `context-budget` with `skill-rules` (29). Lint reports no errors, only 4 warnings and review hints. Build and full suites are left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 2060,
+      "at": "2026-12-28T11:46:03.687Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "ae01569b-321c-4ff0-ac07-cfb1c88a4535",
+          "owner": "b170072b-ce04-4832-bc90-b3b7f4800a94/reviewer-1",
+          "status": "reviewing",
+          "commit": "633baf30c792b58e31d67707296efd3859d1670f",
+          "baseCommit": "005b5718f4e6318f445fd857a9f8949cabc6ba04",
+          "submissionId": "94a39039-2357-4a7b-82cb-4dda2eca5a97",
+          "createdAt": "2026-12-28T11:46:03.687Z"
+        }
+      }
+    },
+    {
+      "sequence": 2061,
+      "at": "2026-12-28T11:46:04.925Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "a33cae2c-8077-4aeb-817a-86043fdd4efe",
+          "runner": "b170072b-ce04-4832-bc90-b3b7f4800a94",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T11:46:04.925Z"
+        }
+      }
+    },
+    {
+      "sequence": 2062,
+      "at": "2026-12-28T11:46:05.128Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "a33cae2c-8077-4aeb-817a-86043fdd4efe",
+          "runner": "b170072b-ce04-4832-bc90-b3b7f4800a94",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T11:46:04.925Z"
+        }
+      }
+    },
+    {
+      "sequence": 2063,
+      "at": "2026-12-28T11:47:14.876Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "ae01569b-321c-4ff0-ac07-cfb1c88a4535",
+          "owner": "b170072b-ce04-4832-bc90-b3b7f4800a94/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T712 커밋 633baf30은 인수 기준을 충족합니다. 작업자의 lint·설치 검사·설정 테스트 통과 기록과 FORMAT 설치 사본 및 잠금 파일의 일치를 확인했습니다. 배정을 막는 결함은 없으며 문서의 예외 설명 두 곳을 보완하면 좋겠습니다. 전체 검증은 조정자에게 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T712 docs/cli.md:476–477",
+              "message": "`agents-models`가 선호 모델을 대체해도 선호한 도구가 선택되면 `source`는 `preference`이고 `passed`에 `agents-models`가 기록됩니다. 선호 에포트도 유지됩니다. `test/agent-route.test.mjs:874–882`의 사례처럼 이 경우를 `source:'setting'` 설명에서 구분하면 결과를 정확히 해석할 수 있습니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T712 docs/cli.md:422",
+              "message": "모든 실행 가능한 계정이 전환 비율 이상이면 선호 조합도 그대로 실행될 수 있습니다. ARCH-15와 `src/agent-route.mjs:298–299`에 맞춰 전환 비율 미만인 다른 조합이 있을 때 선호를 건너뛴다고 명시하면 좋겠습니다."
+            }
+          ],
+          "commit": "633baf30c792b58e31d67707296efd3859d1670f",
+          "baseCommit": "005b5718f4e6318f445fd857a9f8949cabc6ba04",
+          "submissionId": "94a39039-2357-4a7b-82cb-4dda2eca5a97",
+          "createdAt": "2026-12-28T11:46:03.687Z",
+          "finishedAt": "2026-12-28T11:47:14.876Z"
+        }
+      }
+    },
+    {
+      "sequence": 2064,
+      "at": "2026-12-28T11:47:15.033Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "a33cae2c-8077-4aeb-817a-86043fdd4efe",
+          "runner": "b170072b-ce04-4832-bc90-b3b7f4800a94",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T11:46:04.925Z",
+          "finishedAt": "2026-12-28T11:47:15.033Z",
+          "error": null,
+          "summary": "T712 커밋 633baf30은 인수 기준을 충족합니다. 작업자의 lint·설치 검사·설정 테스트 통과 기록과 FORMAT 설치 사본 및 잠금 파일의 일치를 확인했습니다. 배정을 막는 결함은 없으며 문서의 예외 설명 두 곳을 보완하면 좋겠습니다. 전체 검증은 조정자에게 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2065,
+      "at": "2026-12-28T11:47:15.415Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 2066,
+      "at": "2026-12-28T11:47:18.256Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then PATH=\"$(dirname \"$(readlink -f \"$(command -v node)\")\"):/usr/bin:/bin\" XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+            "startedAt": "2026-12-28T11:47:17.414Z",
+            "finishedAt": "2026-12-28T11:47:18.072Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2067,
+      "at": "2026-12-28T11:47:18.663Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "2756d7f2343fc97759d2fb33ca182108ba77eacc",
+        "integratedAt": "2026-12-28T11:47:18.663Z"
+      }
+    },
+    {
+      "sequence": 2068,
+      "at": "2026-12-28T11:47:27.269Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 2069,
+      "at": "2026-12-28T11:47:28.313Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "9d307b52-6e9f-48db-8a67-78c65ed9d9ab",
+      "taskId": "T701",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T11:47:28.313Z"
+      }
+    },
+    {
+      "sequence": 2070,
+      "at": "2026-12-28T11:47:28.487Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 2071,
+      "at": "2026-12-28T11:47:28.988Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "dcfffb13-4ac4-4076-aa7f-a7eb5294ec1d",
+      "taskId": "T712",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T11:47:28.988Z"
+      }
+    },
+    {
+      "sequence": 2072,
+      "at": "2026-12-28T11:47:29.138Z",
+      "type": "group",
+      "group": "strength",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "b170072b-ce04-4832-bc90-b3b7f4800a94",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-28T11:34:05.784Z",
+          "stoppedAt": "2026-12-28T11:47:29.137Z",
+          "dispatched": 4,
+          "outcome": "completed",
+          "failures": [],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
