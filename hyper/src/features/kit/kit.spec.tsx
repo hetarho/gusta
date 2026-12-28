@@ -160,6 +160,52 @@ it.each([
   expect(draft()).not.toBeNull();
 });
 
+/** The lines of the card after an update that ended with `data`. */
+async function changed(data: object, language: 'en' | 'ko' = 'en') {
+  answers[ROOMS] = [roomWith(current)];
+  await open({ language });
+  await report(change('running'));
+  await report(change('done', data));
+  return [...card()!.querySelectorAll('[role="status"] p')].slice(1).map((line) => line.textContent);
+}
+const GIT = 'remote rejected <b>main</b> (hook declined)';
+
+it.each([
+  ['en', 'published', ['The commit was published.'], ['The land branch has the update, and it was published.']],
+  ['en', 'off', ['The commit is not on the remote. This project has no remote.'],
+    ['The land branch has the update, but it is not on the remote. This project has no remote.']],
+  ['en', 'absent', ['The commit is not on the remote. Its branch is not on the remote.'],
+    ['The land branch has the update, but it is not on the remote. Its branch is not on the remote.']],
+  ['en', 'apart', ['The commit is not on the remote. Its branch and the remote differ in other commits too.'],
+    ['The land branch has the update, but it is not on the remote. Its branch and the remote differ in other commits too.']],
+  ['en', 'failed', ['The commit is not on the remote. The remote refused it or could not be reached.', GIT],
+    ['The land branch has the update, but it is not on the remote. The remote refused it or could not be reached.', GIT]],
+  ['ko', 'published', ['커밋을 원격에 올렸습니다.'], ['반영 브랜치에도 업데이트가 들어갔고 원격에 올렸습니다.']],
+  ['ko', 'off', ['커밋이 원격에는 없습니다. 이 프로젝트에는 원격 저장소가 없습니다.'],
+    ['반영 브랜치에도 업데이트가 들어갔지만 원격에는 없습니다. 이 프로젝트에는 원격 저장소가 없습니다.']],
+  ['ko', 'absent', ['커밋이 원격에는 없습니다. 이 커밋의 브랜치가 원격에 없습니다.'],
+    ['반영 브랜치에도 업데이트가 들어갔지만 원격에는 없습니다. 이 커밋의 브랜치가 원격에 없습니다.']],
+  ['ko', 'apart', ['커밋이 원격에는 없습니다. 원격과 다른 커밋이 더 있어 올리지 않았습니다.'],
+    ['반영 브랜치에도 업데이트가 들어갔지만 원격에는 없습니다. 원격과 다른 커밋이 더 있어 올리지 않았습니다.']],
+  ['ko', 'failed', ['커밋이 원격에는 없습니다. 원격이 거절했거나 연결되지 않았습니다.', GIT],
+    ['반영 브랜치에도 업데이트가 들어갔지만 원격에는 없습니다. 원격이 거절했거나 연결되지 않았습니다.', GIT]],
+  // A value of a newer server says nothing of publishing.
+  ['en', 'later', [], ['The land branch has the update.']],
+] as const)('says in %s for each commit whether it was published: %s', async (language, value, folder, land) => {
+  const detail = value === 'failed' ? GIT : undefined;
+  // Each commit has its own answer: the other one was published.
+  const published = { publish: 'published', land: 'committed', landPublish: 'published' };
+  const [folderPublished, landPublished] = await changed(published, language);
+  await app!.unmount();
+  expect(await changed({ ...published, publish: value, publishDetail: detail }, language)).toEqual([...folder, landPublished]);
+  await app!.unmount();
+  expect(await changed({ ...published, landPublish: value, landPublishDetail: detail }, language)).toEqual([folderPublished, ...land]);
+  expect(card()!.querySelector('b')).toBeNull();
+  await app!.unmount();
+  // A folder on the land branch has one commit and one line on it.
+  expect(await changed({ publish: value, publishDetail: detail, land: null }, language)).toEqual(folder);
+});
+
 it('follows an install that another device started, and takes no old one for news', async () => {
   answers[ROOMS] = [roomWith(current)];
   await open();
@@ -174,7 +220,7 @@ it('follows an install that another device started, and takes no old one for new
   await report(change('done', { action: 'install', from: null, publish: 'off' }));
   await rooms(current);
   expect(card()!.textContent).toContain('Installed GUSTA 1.3.0.');
-  expect(card()!.textContent).toContain('The commit was not published.');
+  expect(card()!.textContent).toContain('The commit is not on the remote. This project has no remote.');
   expect(draft()).not.toBeNull();
 });
 

@@ -48,7 +48,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T644 | The card of a GUSTA install or update says for each commit whether it was published | HYPER | T643 | todo |
+| T644 | The card of a GUSTA install or update says for each commit whether it was published | HYPER | T643 | doing@261228.kitpush |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

@@ -13,8 +13,22 @@ import { Toast } from '../../chat/Toast';
 export const kitReason = (lang: Language, { state, installed, server }: HeldKit) =>
   state === 'missing' ? t(lang, 'kitMissing') : fill(t(lang, 'kitOlder'), { installed, server });
 
-const publishing = { published: 'kitPublished', off: 'kitUnpublished', apart: 'kitApart' } as const;
+/** Why a commit is not on the remote. */
+const unpublished = { off: 'kitNoRemote', absent: 'kitNoRemoteBranch', apart: 'kitApart', failed: 'kitPushFailed' } as const;
 const CARD = 'chat-card mt-0 mb-2 animate-[notice-in_0.15s_ease-out]';
+
+/** Whether the folder's commit, or the land branch's own one, is on the remote. A value it does not know says nothing of it. */
+function Published({ lang, publish, detail, land = false }: { lang: Language; publish: string; detail: string; land?: boolean }) {
+  if (publish === 'published') return <p>{t(lang, land ? 'kitLandedPublished' : 'kitPublished')}</p>;
+  const reason = unpublished[publish as keyof typeof unpublished];
+  if (!reason) return land ? <p>{t(lang, 'kitLanded')}</p> : null;
+  return (
+    <>
+      <p>{fill(t(lang, land ? 'kitLandedUnpublished' : 'kitUnpublished'), { reason: t(lang, reason) })}</p>
+      {publish === 'failed' && detail && <p className="approval-preview">{detail}</p>}
+    </>
+  );
+}
 
 /** The one button of a card, with the step that runs, why the last press failed and why it is dimmed. */
 function Press({ lang, step, running, failure, working, online, press, children }: {
@@ -97,15 +111,14 @@ export function KitCard({ lang, kit, change, result, lacks, starting, refusal, w
     );
   }
   if (result && !external) {
-    const { action, from, to, commit, publish, land, landDetail } = result;
-    const published = publishing[publish as keyof typeof publishing];
+    const { action, from, to, commit, publish, publishDetail, land, landDetail, landPublish, landPublishDetail } = result;
     return (
       <section className={CARD} aria-label="GUSTA">
         <div role="status">
           <p><strong>{fill(t(lang, action === 'install' ? 'kitInstalled' : 'kitUpdated'), { from, to })}</strong></p>
           {commit && <p>{fill(t(lang, 'kitCommit'), { commit: commit.slice(0, 8) })}</p>}
-          {published && <p>{t(lang, published)}</p>}
-          {land === 'committed' && <p>{t(lang, 'kitLanded')}</p>}
+          <Published lang={lang} publish={publish} detail={publishDetail} />
+          {land === 'committed' && <Published lang={lang} publish={landPublish} detail={landPublishDetail} land />}
           {land === 'refused' && (
             <>
               <p className="caution-title"><WarningIcon /><strong>{t(lang, 'kitNotLanded')}</strong></p>
