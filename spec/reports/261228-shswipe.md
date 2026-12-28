@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261228-shswipe
-> mode:autopilot | host:srv2304254 | from:2026-12-28T22:02:03.541Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-28T22:02:03.541Z | to:2026-12-28T22:08:13.303Z | push:develop
 
 ## done
 - planning T726: completed · claude[claude2]/opus (c03d75fe08d8)
@@ -618,6 +618,10 @@ gusta-kind: report
 
 ## checks
 - review T726 (unit 2): approved by codex, 1 findings
+- time: 6m — planning 2m/1, implementation 3m/1 (model 2m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T726 3m; input 1.0M tokens, cache read 85%
+- task checks: 2 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-shswipe-93890ee4 at c447a7b29ea01667542518eea3191bd57bb092b4
