@@ -1863,10 +1863,11 @@
       "branch": "gusta-session-start-extmark-84fd0eef",
       "head": "620a0bfb2ba81841012c4590d2f73331fa098f65",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T22:13:28.892Z",
+      "status": "paused",
+      "at": "2026-12-28T22:13:30.738Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "b0ec4c78d06932174652aa9b": {
       "id": "b0ec4c78d06932174652aa9b",
