@@ -95,7 +95,7 @@ export async function recoverRunner(options) {
       if (entry.status === 'doing') { entry.status = 'blocked'; entry.reason = 'runner interrupted; inspect worker before resuming' }
       // A review claim remains explicit: review-release after confirming the reviewer stopped.
     }
-    group.lastRun = { ...group.runner, stoppedAt: now(), outcome: 'recovered' }
+    group.lastRun = { ...endedRun(group.runner), stoppedAt: now(), outcome: 'recovered' }
     delete group.runner
     return group.lastRun
   })
@@ -260,7 +260,7 @@ async function runGroup(options, deps, taken) {
       const spent = routingLimits(await readLimits(context.root), policy.tools, limitNow())
       for (const { id, attempt, mainSession } of (await workBoard(options)).tasks) if (!mainSession) {
         // Workers with tools of their own differ by slot, and the slot of a task is open until it starts: slot 1 is shown.
-        routing.push({ ...routeRow(id, await routeFor('worker', slotAdapter(config, 'worker', 1), spent, { recommended: await taskRun(attempt?.workspace ?? group.path, id), recovery: Boolean(attempt?.correction) })), ...(config.workers?.length > 1 ? { slot: 1 } : {}) })
+        routing.push({ ...routeRow(id, await routeFor('worker', slotAdapter(config, 'worker', 1), spent, { recommended: await taskRun(attempt?.workspace ?? group.path, id), recovery: Boolean(attempt?.correction) || attempt?.status === 'changes_requested' })), ...(config.workers?.length > 1 ? { slot: 1 } : {}) })
       }
     }
     return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, ...(preferred.length ? { prefer, routing } : {}), agents: policy.tools, ...(policy.warning ? { warning: policy.warning } : {}), verify, taskVerify, groupVerify, autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
@@ -978,7 +978,7 @@ async function runGroup(options, deps, taken) {
     recorded = true
     await transaction(context.root, (state) => {
       const current = groupOf(state, group.id)
-      if (current.runner?.id === run.id) { current.lastRun = { ...run, stoppedAt: now(), dispatched, failures, ...(taskNotes.length ? { taskChecks: taskNotes } : {}), ...(limitHits.length ? { limitHits } : {}), outcome: targetLost ? 'target-lost' : finalBoard ? outcomeFor(finalBoard) : 'needs-attention' }; delete current.runner }
+      if (current.runner?.id === run.id) { current.lastRun = { ...endedRun(run), stoppedAt: now(), dispatched, failures, ...(taskNotes.length ? { taskChecks: taskNotes } : {}), ...(limitHits.length ? { limitHits } : {}), outcome: targetLost ? 'target-lost' : finalBoard ? outcomeFor(finalBoard) : 'needs-attention' }; delete current.runner }
     })
   }
   if (targetLost) {
@@ -1015,10 +1015,11 @@ const outcomeOf = (result) => result.ok === false ? { ok: false, error: brief(re
 const preferOf = (run) => run?.providers?.worker?.prefer
 // What a task runs on beside the preference, in the preview and in the status of the run.
 const routeRow = (task, { recommended, chosen, source, preference }) => ({ task, recommended, run: chosen ? runLabel(chosen) : null, source, preference })
-// The preference of a run and what each of its tasks ran on, from the runner or the last-run record. The record of
-// a run on another device has no rows: they are read from the units it worked on.
-const preferenceView = (run, attempts = []) => preferOf(run) ? { prefer: preferOf(run), routes: run.routes ?? attempts.filter(({ dispatch, workerRoute }) => dispatch?.runner === run.id && workerRoute?.preference)
-  .map(({ taskId, workerRoute }) => routeRow(taskId, { ...workerRoute, chosen: workerRoute })) } : {}
+// A run that ended keeps its rows beside its preference, which go with the group to another device. While it runs they
+// stand apart: the history of the group records each change of `providers`.
+const endedRun = ({ routes, ...run }) => routes ? { ...run, providers: { ...run.providers, worker: { ...run.providers.worker, routes } } } : run
+// The preference of a run and what each of its tasks ran on, from the runner or the last-run record.
+const preferenceView = (run) => preferOf(run) ? { prefer: preferOf(run), routes: run.routes ?? run.providers.worker.routes } : {}
 const runnerExists = (runner) => fail('작업 묶음에 runner가 이미 있습니다. 종료 후 runner-recover로 확인하세요.', [JSON.stringify(runner)])
 
 export async function workRunStatus(options, deps = {}) {
@@ -1041,7 +1042,7 @@ export async function workRunStatus(options, deps = {}) {
   const file = runFiles(context.root, last.id).result
   const result = await readJSON(file).catch(() => null)
   return { schemaVersion: 1, work: group.id, state: 'stopped', running: false, runId: last.id, log: last.log ?? null, startedAt: last.startedAt, stoppedAt: last.stoppedAt ?? null,
-    outcome: last.outcome, ...preferenceView(last, Object.values(state.attempts).filter((entry) => entry.group === group.id)), dispatches: [], result: result ? { ...outcomeOf(result), file } : null,
+    outcome: last.outcome, ...preferenceView(last), dispatches: [], result: result ? { ...outcomeOf(result), file } : null,
     ...((result?.measurement ?? last.measurement) ? { measurement: result?.measurement ?? last.measurement } : {}) }
 }
 

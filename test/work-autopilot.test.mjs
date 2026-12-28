@@ -661,6 +661,30 @@ test('work run keeps the preference of the run whose unfinished units it takes o
   assert.deepEqual((await previews())[0], none)
 })
 
+test('work run --status names the tasks of a lane that ran, also on another device: of a run that stopped inside the lane and of the one that finished it', async (t) => {
+  const { options, deps, runtime } = await preferring(t, 'lane')
+  for (const name of ['T001.limits.md', 'T002.runtime.md']) {
+    const file = path.join(options.targetRoot, 'spec/tasks', name)
+    await writeFile(file, (await readFile(file, 'utf8')).replace('lane:-', 'lane:a'))
+  }
+  await commit(options.targetRoot, 'one lane')
+  const prefer = 'codex/terra@low'
+  const ran = async () => { const { outcome, prefer, routes } = await workRunStatus(options); return [outcome, prefer, routes.map(({ task, run }) => [task, run])] }
+  await runWork({ ...options, prefer, maxDispatches: 1 }, deps)
+  // The unit stands on its next task already.
+  assert.deepEqual(Object.values((await readRuntime(runtime)).attempts).map(({ tasks, taskId }) => [tasks, taskId]), [[['T001', 'T002'], 'T002']])
+  const stopped = ['dispatch-limit', prefer, [['T001', prefer]]]
+  assert.deepEqual(await ran(), stopped)
+  await pulledRun(runtime, options.work)
+  assert.deepEqual(await ran(), stopped)
+  const result = await runWork(options, deps)
+  assert.equal(result.outcome, 'completed', JSON.stringify(result))
+  const finished = ['completed', prefer, [['T002', prefer]]]
+  assert.deepEqual(await ran(), finished)
+  await pulledRun(runtime, options.work)
+  assert.deepEqual(await ran(), finished)
+})
+
 test('work run --dry-run routes a unit with a correction as the recovery that its run starts', async (t) => {
   const { options, runtime } = await preferring(t, 'corrected')
   const efforts = ['low', 'medium', 'high', 'xhigh', 'max'], models = (names, takes) => ({ installed: true, loggedIn: true, models: names.map((model, priority) => ({ model, efforts: takes, context: null, priority })) })
@@ -674,7 +698,10 @@ test('work run --dry-run routes a unit with a correction as the recovery that it
   const first = async () => (await runWork({ ...options, prefer: 'claude/fable@max', dryRun: true }, deps)).routing[0].run
   const { attempt } = await nextWork({ ...options, owner: 'worker' })
   assert.deepEqual([attempt.taskId, await first()], ['T001', 'codex/astra@xhigh'])
-  await transaction(runtime, (state) => { state.attempts[attempt.id].correction = { id: 'review', findings: [] } })
+  // A review that asks for changes waits for its worker, and then the correction is assigned.
+  await transaction(runtime, (state) => { state.attempts[attempt.id].status = 'changes_requested' })
+  assert.equal(await first(), 'claude/fable@max')
+  await transaction(runtime, (state) => { Object.assign(state.attempts[attempt.id], { status: 'doing', correction: { id: 'review', findings: [] } }) })
   assert.equal(await first(), 'claude/fable@max')
 })
 
