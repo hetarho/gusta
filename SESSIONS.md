@@ -753,6 +753,7 @@ gusta-kind: sessions
 - 261228 decided T676: `prune-branches: false`에서 남긴 worktree → 규칙 유지(ARCH-33, `src/hyper-previews.mjs:91`과 같음). 같은 브랜치의 다음 `serve`는 표식 있고 변경 없는 worktree를 브랜치 끝으로 다시 쓰고 기록을 새 실행 것으로 바꿈. 변경 파일이 있으면 그대로 두고 옆의 다음 이름에서 자기 기록으로 실행. `list`는 프로세스가 살아 있는 실행만 (alt: 항상 새 worktree | 기록이 지목한 worktree에 강제 checkout)
 
 ## log
+- 261228 gusta-create-task ARCH r71: T697-T710 (usage, preference, briefing, strengths table, weekly renewal)
 - 261228 gusta-create-task ARCH start
 - 261228 gusta-update-ssot ARCH r71: ARCH-15 ARCH-16 ARCH-45
 - 261228 ideation agent-strengths converted
@@ -772,4 +773,3 @@ gusta-kind: sessions
 - 261228 gusta-update-ssot HYPER r76 ARCH r64 SITE r7; gusta-create-task T655-T676 revised, T685 T686 T687 added, T677-T680 removed; ideation one-brand-web-and-vps converted
 - 261228 T688 done
 - 261228 T653 done
-- 261228 gusta-update-ssot HYPER ARCH SITE start (plan brandweb revised after three reviews)
