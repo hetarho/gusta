@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T13:56:26.879Z",
-  "sourceCommit": "1504ef92ed454bed0a714bd0599cda2f25078dda",
+  "snapshotAt": "2026-12-28T14:09:49.115Z",
+  "sourceCommit": "445231166f4a36a2459c440e788b9f4afb6e074a",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,23 +113,14 @@
   },
   "summary": {
     "total": 19,
-    "completed": 11,
-    "remaining": 8,
-    "running": 0,
+    "completed": 12,
+    "remaining": 7,
+    "running": 1,
     "review": 0,
     "blocked": 0,
-    "unassigned": 8
+    "unassigned": 6
   },
   "tasks": [
-    {
-      "id": "T660",
-      "title": "The site's start room shows the places agent and vps as tabs, with VS Code as a secondary line",
-      "dep": [
-        "T658",
-        "T659"
-      ],
-      "status": "todo"
-    },
     {
       "id": "T665",
       "title": "The `src/hyper-*` files and their tests take the prefixes `web-`, `host-` and `publish-`, with the five files and three reads that another version still needs",
@@ -166,7 +157,7 @@
         "T657",
         "T674"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T685",
@@ -1174,6 +1165,8 @@
       "submittedBase": "1504ef92ed454bed0a714bd0599cda2f25078dda",
       "submissionId": "33737b2b-6bff-40e8-8144-ae6d119398f2",
       "submittedAt": "2026-12-28T13:55:29.090Z",
+      "integratedCommit": "445231166f4a36a2459c440e788b9f4afb6e074a",
+      "integratedAt": "2026-12-28T13:56:27.911Z",
       "risk": null,
       "dispatch": {
         "id": "69e2ebf7-d033-4a3b-8891-5e755cec34ea",
@@ -1226,6 +1219,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T13:55:28.706Z",
           "finishedAt": "2026-12-28T13:55:28.947Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:56:27.360Z",
+          "finishedAt": "2026-12-28T13:56:27.604Z"
         }
       ]
     },
@@ -1305,6 +1305,101 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T13:44:09.547Z",
           "finishedAt": "2026-12-28T13:44:09.781Z"
+        }
+      ]
+    },
+    {
+      "id": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "group": "onebrand",
+      "taskId": "T676",
+      "tasks": [
+        "T676"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T13:56:29.753Z",
+      "startCommit": "445231166f4a36a2459c440e788b9f4afb6e074a",
+      "dispatch": {
+        "id": "f6c496cb-a620-43cc-9a30-b129d726ec66",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-28T13:56:30.458Z"
+      }
+    },
+    {
+      "id": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "group": "onebrand",
+      "taskId": "T660",
+      "tasks": [
+        "T660"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-28T13:56:30.547Z",
+      "startCommit": "445231166f4a36a2459c440e788b9f4afb6e074a",
+      "verifiedCommit": "8ee253ca59d4c3e976e074500e782e8cefd21515",
+      "submittedBase": "445231166f4a36a2459c440e788b9f4afb6e074a",
+      "submissionId": "5d0e10bf-3464-4177-bba3-7b114b64f023",
+      "submittedAt": "2026-12-28T14:09:13.608Z",
+      "risk": null,
+      "dispatch": {
+        "id": "efcd37cf-524a-41c6-b5c8-a4e43ab90c71",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-28T14:09:14.443Z",
+        "finishedAt": "2026-12-28T14:09:48.100Z",
+        "error": null,
+        "summary": "T660 at 8ee253ca meets its acceptance criteria and SITE-3/4/8/13. Both pages have the radios place-agent and place-vps with the panels agent and vps, the first one chosen, and the floating numbers 1 and 2. VS Code is one line without a picture under the tabs, and one link to the terminal chat guide remains. The vps panel names always-on use, the phone, and a Linux machine with systemd (home machine included), and links to docs/vps-setup.md. It hangs no picture: gusta-hyper.png is deleted and nothing else in the repository uses it. No text or file name under site/ contains Hyper or 하이퍼. By reading, the CSS still switches tabs without scripts, main.js maps the same two places, and the English and Korean start rooms have the same markup structure. The linked README, docs/cli.md and docs/vps-setup.md sections exist. The test compares labels and order across both pages and both README files. I reran test/site-structure.test.mjs and test/brand.test.mjs (23 pass) and `node ./bin/gusta.mjs lint` (consistent, 1 warning). Not run: the full suite and packaging, left to the final gate. Nobody has seen the pages rendered, so the vps panel without a picture and the two labels on a phone still need the owner's look. The task result states this honestly, along with the pending new capture and the Yammy text that still mentions only VS Code."
+      },
+      "review": {
+        "id": "563608b8-c238-482e-886e-bbb81982d3c9",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T660 at 8ee253ca meets its acceptance criteria and SITE-3/4/8/13. Both pages have the radios place-agent and place-vps with the panels agent and vps, the first one chosen, and the floating numbers 1 and 2. VS Code is one line without a picture under the tabs, and one link to the terminal chat guide remains. The vps panel names always-on use, the phone, and a Linux machine with systemd (home machine included), and links to docs/vps-setup.md. It hangs no picture: gusta-hyper.png is deleted and nothing else in the repository uses it. No text or file name under site/ contains Hyper or 하이퍼. By reading, the CSS still switches tabs without scripts, main.js maps the same two places, and the English and Korean start rooms have the same markup structure. The linked README, docs/cli.md and docs/vps-setup.md sections exist. The test compares labels and order across both pages and both README files. I reran test/site-structure.test.mjs and test/brand.test.mjs (23 pass) and `node ./bin/gusta.mjs lint` (consistent, 1 warning). Not run: the full suite and packaging, left to the final gate. Nobody has seen the pages rendered, so the vps panel without a picture and the two labels on a phone still need the owner's look. The task result states this honestly, along with the pending new capture and the Yammy text that still mentions only VS Code.",
+        "findings": [],
+        "commit": "8ee253ca59d4c3e976e074500e782e8cefd21515",
+        "baseCommit": "445231166f4a36a2459c440e788b9f4afb6e074a",
+        "submissionId": "5d0e10bf-3464-4177-bba3-7b114b64f023",
+        "createdAt": "2026-12-28T14:09:13.896Z",
+        "finishedAt": "2026-12-28T14:09:48.081Z"
+      },
+      "steps": [
+        {
+          "taskId": "T660",
+          "commit": "8ee253ca59d4c3e976e074500e782e8cefd21515",
+          "at": "2026-12-28T14:09:13.598Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T14:09:13.233Z",
+              "finishedAt": "2026-12-28T14:09:13.464Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T14:09:13.233Z",
+          "finishedAt": "2026-12-28T14:09:13.464Z"
         }
       ]
     }
@@ -8872,6 +8967,440 @@
       "group": "onebrand",
       "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
       "taskId": "T657",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 315,
+      "at": "2026-12-28T13:56:27.725Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:56:27.360Z",
+            "finishedAt": "2026-12-28T13:56:27.604Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 316,
+      "at": "2026-12-28T13:56:27.911Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "445231166f4a36a2459c440e788b9f4afb6e074a",
+        "integratedAt": "2026-12-28T13:56:27.911Z"
+      }
+    },
+    {
+      "sequence": 317,
+      "at": "2026-12-28T13:56:29.753Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+        "group": "onebrand",
+        "taskId": "T676",
+        "tasks": [
+          "T676"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T13:56:29.753Z",
+        "startCommit": "445231166f4a36a2459c440e788b9f4afb6e074a"
+      }
+    },
+    {
+      "sequence": 318,
+      "at": "2026-12-28T13:56:30.274Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 319,
+      "at": "2026-12-28T13:56:30.458Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "f6c496cb-a620-43cc-9a30-b129d726ec66",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:56:30.458Z"
+        }
+      }
+    },
+    {
+      "sequence": 320,
+      "at": "2026-12-28T13:56:30.480Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "15438a9c-e334-4fcb-ac86-50a24ddae039",
+      "taskId": "T676",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "f6c496cb-a620-43cc-9a30-b129d726ec66",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:56:30.458Z"
+        }
+      }
+    },
+    {
+      "sequence": 321,
+      "at": "2026-12-28T13:56:30.547Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+        "group": "onebrand",
+        "taskId": "T660",
+        "tasks": [
+          "T660"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T13:56:30.547Z",
+        "startCommit": "445231166f4a36a2459c440e788b9f4afb6e074a"
+      }
+    },
+    {
+      "sequence": 322,
+      "at": "2026-12-28T13:56:31.077Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 323,
+      "at": "2026-12-28T13:56:31.366Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "aeb958bb-6476-43dd-841e-c0c85e5f2588",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:56:31.366Z"
+        }
+      }
+    },
+    {
+      "sequence": 324,
+      "at": "2026-12-28T13:56:31.395Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "aeb958bb-6476-43dd-841e-c0c85e5f2588",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:56:31.366Z"
+        }
+      }
+    },
+    {
+      "sequence": 325,
+      "at": "2026-12-28T14:09:12.864Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 326,
+      "at": "2026-12-28T14:09:13.056Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 327,
+      "at": "2026-12-28T14:09:13.095Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 328,
+      "at": "2026-12-28T14:09:13.608Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "8ee253ca59d4c3e976e074500e782e8cefd21515",
+        "submittedBase": "445231166f4a36a2459c440e788b9f4afb6e074a",
+        "submissionId": "5d0e10bf-3464-4177-bba3-7b114b64f023",
+        "submittedAt": "2026-12-28T14:09:13.608Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T660",
+            "commit": "8ee253ca59d4c3e976e074500e782e8cefd21515",
+            "at": "2026-12-28T14:09:13.598Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T14:09:13.233Z",
+                "finishedAt": "2026-12-28T14:09:13.464Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T14:09:13.233Z",
+            "finishedAt": "2026-12-28T14:09:13.464Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 329,
+      "at": "2026-12-28T14:09:13.621Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "aeb958bb-6476-43dd-841e-c0c85e5f2588",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:56:31.366Z",
+          "finishedAt": "2026-12-28T14:09:13.621Z",
+          "error": null,
+          "summary": "T660을 구현했고 완료기준 7개를 모두 체크했습니다. 브라우저를 띄우지 않아 실제 화면은 아무도 보지 못했습니다.\n\n**바뀐 것**\n- 두 언어 페이지의 시작 전시실이 탭 두 개를 보여 줍니다: \"GUSTA in your agent\"·\"GUSTA on your VPS\"(에이전트에서 쓰는 GUSTA·VPS에서 쓰는 GUSTA). 떠 있는 숫자는 1과 2입니다.\n- 탭 아래 한 줄이 \"GUSTA for VS Code\"(VS Code용 GUSTA)를 설치 안내로 잇습니다. 터미널 대화 안내 링크는 장소들 뒤에 하나 남겼습니다.\n- VPS 자리는 늘 켜 두고 휴대폰으로 쓴다는 것과 systemd가 있는 Linux 컴퓨터(집 컴퓨터 포함)가 필요하다는 것을 말합니다. 안내 링크는 `docs/vps-setup.md`로 갑니다.\n- VPS 자리에는 그림이 없고 `gusta-hyper.png`는 `git rm`으로 지웠습니다. 사이트의 글과 파일 이름에 옛 제품 이름은 없습니다.\n- `test/site-structure.test.mjs`가 두 페이지와 두 README의 장소·라벨·순서를 고정합니다.\n\n**검증**\n- `vibe check --tier task`로 사이트·브랜드 테스트 23개와 lint가 통과했습니다. lint 경고 1건은 T693의 것입니다.\n- 임시 사본에 실수를 하나씩 넣은 29가지 경우를 새 테스트가 모두 잡았습니다.\n- 전체 테스트와 패키징은 돌리지 않았고 최종 관문에 남깁니다.\n\n**알아 둘 것**\n- 그림 없는 VPS 자리와 휴대폰에서 나란히 놓인 두 라벨은 화면으로 확인해야 합니다.\n- 에이전트 자리의 제목을 \"Skills in other CLIs\"에서 장소 라벨로 바꿨습니다. 나머지 내용은 그대로입니다.\n- 떠 있는 숫자의 동작이 하나 바뀌었습니다. 다음 장소의 그림이 이미 숫자 뒤로 지나갔으면 그 그림에서 시작합니다. 그림 없는 자리가 훨씬 짧아 그림 중간에서 멈추기 때문입니다.\n- Yammy 소개 글은 아직 VS Code 대화창만 설명합니다. 이 태스크의 범위 밖이라 두었습니다."
+        }
+      }
+    },
+    {
+      "sequence": 330,
+      "at": "2026-12-28T14:09:13.896Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "563608b8-c238-482e-886e-bbb81982d3c9",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "8ee253ca59d4c3e976e074500e782e8cefd21515",
+          "baseCommit": "445231166f4a36a2459c440e788b9f4afb6e074a",
+          "submissionId": "5d0e10bf-3464-4177-bba3-7b114b64f023",
+          "createdAt": "2026-12-28T14:09:13.896Z"
+        }
+      }
+    },
+    {
+      "sequence": 331,
+      "at": "2026-12-28T14:09:14.443Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "efcd37cf-524a-41c6-b5c8-a4e43ab90c71",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T14:09:14.443Z"
+        }
+      }
+    },
+    {
+      "sequence": 332,
+      "at": "2026-12-28T14:09:14.459Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "efcd37cf-524a-41c6-b5c8-a4e43ab90c71",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T14:09:14.443Z"
+        }
+      }
+    },
+    {
+      "sequence": 333,
+      "at": "2026-12-28T14:09:48.081Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "563608b8-c238-482e-886e-bbb81982d3c9",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T660 at 8ee253ca meets its acceptance criteria and SITE-3/4/8/13. Both pages have the radios place-agent and place-vps with the panels agent and vps, the first one chosen, and the floating numbers 1 and 2. VS Code is one line without a picture under the tabs, and one link to the terminal chat guide remains. The vps panel names always-on use, the phone, and a Linux machine with systemd (home machine included), and links to docs/vps-setup.md. It hangs no picture: gusta-hyper.png is deleted and nothing else in the repository uses it. No text or file name under site/ contains Hyper or 하이퍼. By reading, the CSS still switches tabs without scripts, main.js maps the same two places, and the English and Korean start rooms have the same markup structure. The linked README, docs/cli.md and docs/vps-setup.md sections exist. The test compares labels and order across both pages and both README files. I reran test/site-structure.test.mjs and test/brand.test.mjs (23 pass) and `node ./bin/gusta.mjs lint` (consistent, 1 warning). Not run: the full suite and packaging, left to the final gate. Nobody has seen the pages rendered, so the vps panel without a picture and the two labels on a phone still need the owner's look. The task result states this honestly, along with the pending new capture and the Yammy text that still mentions only VS Code.",
+          "findings": [],
+          "commit": "8ee253ca59d4c3e976e074500e782e8cefd21515",
+          "baseCommit": "445231166f4a36a2459c440e788b9f4afb6e074a",
+          "submissionId": "5d0e10bf-3464-4177-bba3-7b114b64f023",
+          "createdAt": "2026-12-28T14:09:13.896Z",
+          "finishedAt": "2026-12-28T14:09:48.081Z"
+        }
+      }
+    },
+    {
+      "sequence": 334,
+      "at": "2026-12-28T14:09:48.100Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "efcd37cf-524a-41c6-b5c8-a4e43ab90c71",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T14:09:14.443Z",
+          "finishedAt": "2026-12-28T14:09:48.100Z",
+          "error": null,
+          "summary": "T660 at 8ee253ca meets its acceptance criteria and SITE-3/4/8/13. Both pages have the radios place-agent and place-vps with the panels agent and vps, the first one chosen, and the floating numbers 1 and 2. VS Code is one line without a picture under the tabs, and one link to the terminal chat guide remains. The vps panel names always-on use, the phone, and a Linux machine with systemd (home machine included), and links to docs/vps-setup.md. It hangs no picture: gusta-hyper.png is deleted and nothing else in the repository uses it. No text or file name under site/ contains Hyper or 하이퍼. By reading, the CSS still switches tabs without scripts, main.js maps the same two places, and the English and Korean start rooms have the same markup structure. The linked README, docs/cli.md and docs/vps-setup.md sections exist. The test compares labels and order across both pages and both README files. I reran test/site-structure.test.mjs and test/brand.test.mjs (23 pass) and `node ./bin/gusta.mjs lint` (consistent, 1 warning). Not run: the full suite and packaging, left to the final gate. Nobody has seen the pages rendered, so the vps panel without a picture and the two labels on a phone still need the owner's look. The task result states this honestly, along with the pending new capture and the Yammy text that still mentions only VS Code."
+        }
+      }
+    },
+    {
+      "sequence": 335,
+      "at": "2026-12-28T14:09:48.215Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "913b481c-3b94-4a4c-ba39-46caa24b0b43",
+      "taskId": "T660",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

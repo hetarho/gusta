@@ -901,7 +901,7 @@ if ('IntersectionObserver' in window) {
     }
   }
 
-  // The captures of the other places are fetched when the start room is near, so each place opens with its picture.
+  // The capture of a place that is not shown is fetched when the start room is near, so the place opens with its picture.
   const room = document.getElementById('start')
   const near = new IntersectionObserver(
     (entries) => {
@@ -936,10 +936,8 @@ if ('IntersectionObserver' in window) {
 
 // A link to a place opens its tab and shows the start room. It runs again on load, after the browser's own jump.
 const places = new Map([
-  ['#cli-skills', 'place-skills'],
-  ['#vscode', 'place-vscode'],
-  ['#terminal', 'place-terminal'],
-  ['#hyper', 'place-hyper'],
+  ['#agent', 'place-agent'],
+  ['#vps', 'place-vps'],
 ])
 const showPlace = () => {
   if (!places.has(location.hash)) return
@@ -963,9 +961,10 @@ quick.addEventListener('click', (event) => {
   const { place } = event.target.dataset
   if (!place) return
   openPlace(place)
-  // Every picture is equally tall, so the page stays where it is. Only from further down a text does the next one begin at its title.
-  const title = document.querySelector(`${place} h3`)
-  if (title.getBoundingClientRect().top < quick.getBoundingClientRect().bottom) title.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })
+  // The page stays where it is, unless the next place's picture or title is already behind the numbers. Then that place begins there:
+  // one that hangs no picture is a screen shorter, so its text lies further up.
+  const behind = [...document.querySelectorAll(`${place} .frame, ${place} h3`)].filter((part) => part.getBoundingClientRect().top < quick.getBoundingClientRect().bottom)
+  behind.pop()?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })
 })
 document.querySelector('.places').addEventListener('change', mark)
 if ('IntersectionObserver' in window) {
