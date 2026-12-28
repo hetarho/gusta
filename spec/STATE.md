@@ -32,14 +32,14 @@ gusta-registered: true
 | chat-surfaces-freeze | open@261228 |
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
-| chat-without-workspace | open@261228 |
+| chat-without-workspace | ready@261228 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 73 | 73 | - | 0 |
-| WEB | 85 | 85 | - | 0 |
+| ARCH | 74 | 74 | - | 0 |
+| WEB | 86 | 86 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -65,6 +65,11 @@ gusta-registered: true
 | T730 | A comparison whose variants all landed is settled | ARCH WEB | T728 T729 | todo |
 | T731 | The end of a planning conversation and the status summary name the open comparisons | ARCH | T730 | todo |
 | T732 | A press on a past conversation opens its tab at once | WEB ARCH | - | todo |
+| T735 | A loop commits nothing to its branch after its work has landed | ARCH | - | todo |
+| T736 | A conversation runs in the project's folder and its coordinator asks for a work folder | WEB ARCH | T739 | todo |
+| T737 | A work folder is removed at the end of the turn in which its work has landed | WEB ARCH | T736 T739 | todo |
+| T738 | The guide and the room say work folder, made when a conversation changes files | WEB | T736 T737 | todo |
+| T739 | A core command makes and names the work folder of a named piece of work | WEB ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -80,6 +85,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
+- gusta-implement-task T739 (a conversation without a folder of its own: T739 first, then T736, T737, T738 last; T735 is independent)
 - gusta-implement-task T732
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
