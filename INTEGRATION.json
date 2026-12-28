@@ -1852,8 +1852,8 @@
       "host": "srv2304254",
       "pid": 2304661
     },
-    "phase": "checking",
-    "signal": "2026-12-28T16:58:58.590Z",
+    "phase": "failed",
+    "signal": "2026-12-28T17:06:57.364Z",
     "cohort": [
       {
         "id": "79c3cf1e3615489dbe6fd869",
@@ -1868,14 +1868,99 @@
       }
     ],
     "candidate": "40241b63fccb8e07508c9857bbac0bfbbd0237d5",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 474641,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "f7043b883b41ec442fe9d01357f752f0e4767407",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "40241b63fccb8e07508c9857bbac0bfbbd0237d5",
+        "tree": "673e0352bff278a999bc45b219672a7b6a5f5383",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-fac9d32c-6db5-4929-879f-671b93344d29.log",
+        "tail": [
+          "      at async controlTransaction (file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-20c75634-78d1-4e3d-9bbf-e2afc28d7a7a/src/loop-control.mjs:90:16)",
+          "      at async Module.previewCLI (file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-20c75634-78d1-4e3d-9bbf-e2afc28d7a7a/src/publish-preview-cli.mjs:122:18)",
+          "      at async web (file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-20c75634-78d1-4e3d-9bbf-e2afc28d7a7a/test/publish-preview-cli.test.mjs:259:5)",
+          "      at async TestContext.<anonymous> (file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-20c75634-78d1-4e3d-9bbf-e2afc28d7a7a/test/publish-preview-cli.test.mjs:274:18)",
+          "      at async Test.run (node:internal/test_runner/test:1439:7)",
+          "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
+          "    details: [ \"  code: 'EADDRINUSE',\", '  errno: -98,', \"  syscall: 'listen',\", \"  address: '127.0.0.1',\", '  port: 45079', '}', '', 'Node.js v24.24.0' ]",
+          "  }"
+        ],
+        "failedTests": [],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "40241b63fccb8e07508c9857bbac0bfbbd0237d5",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 474641,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "f7043b883b41ec442fe9d01357f752f0e4767407",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "40241b63fccb8e07508c9857bbac0bfbbd0237d5",
+            "tree": "673e0352bff278a999bc45b219672a7b6a5f5383",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-fac9d32c-6db5-4929-879f-671b93344d29.log",
+            "tail": [
+              "      at async controlTransaction (file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-20c75634-78d1-4e3d-9bbf-e2afc28d7a7a/src/loop-control.mjs:90:16)",
+              "      at async Module.previewCLI (file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-20c75634-78d1-4e3d-9bbf-e2afc28d7a7a/src/publish-preview-cli.mjs:122:18)",
+              "      at async web (file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-20c75634-78d1-4e3d-9bbf-e2afc28d7a7a/test/publish-preview-cli.test.mjs:259:5)",
+              "      at async TestContext.<anonymous> (file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-20c75634-78d1-4e3d-9bbf-e2afc28d7a7a/test/publish-preview-cli.test.mjs:274:18)",
+              "      at async Test.run (node:internal/test_runner/test:1439:7)",
+              "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
+              "    details: [ \"  code: 'EADDRINUSE',\", '  errno: -98,', \"  syscall: 'listen',\", \"  address: '127.0.0.1',\", '  port: 45079', '}', '', 'Node.js v24.24.0' ]",
+              "  }"
+            ],
+            "failedTests": [],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-28T17:06:57.364Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-20c75634-78d1-4e3d-9bbf-e2afc28d7a7a",
     "branch": "integration/20c75634-78d1-4e3d-9bbf-e2afc28d7a7a",
     "version": {
       "skipped": "on-deploy"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
