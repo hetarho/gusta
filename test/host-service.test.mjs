@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { ENV, underBothNames } from '../src/env-names.mjs'
-import { hyperCLI } from '../src/web-cli.mjs'
-import { serviceCLI, SERVICE, writeHyperUnit } from '../src/host-service.mjs'
+import { webCLI } from '../src/web-cli.mjs'
+import { serviceCLI, SERVICE, writeHostUnit } from '../src/host-service.mjs'
 import { devAddress, startDev, stopDev } from '../src/host-dev.mjs'
 import { inspect } from '../src/host-doctor.mjs'
 import * as users from '../src/host-users.mjs'
@@ -37,7 +37,7 @@ test('dev uses its own temporary unit and refuses collisions before starting', a
   assert.match(writes[0][0], /gusta-hyper-dev\.service$/)
   assert.match(writes[0][1], /ExecStart="\/candidate\/bin\/gusta.mjs" hyper serve --instance dev/)
   assert.match(writes[0][1], /Environment="XDG_DATA_HOME=\/data"/)
-  await writeHyperUnit({ name: 'gusta-hyper-promote.service', root: '/work', home: '/home/test', env: {}, PATH: '/bin', executable: '/gusta', instance: 'watcher', fs: deps.fs })
+  await writeHostUnit({ name: 'gusta-hyper-promote.service', root: '/work', home: '/home/test', env: {}, PATH: '/bin', executable: '/gusta', instance: 'watcher', fs: deps.fs })
   for (const [, unit] of writes) assert.match(unit, /Restart=on-failure\nKillMode=process\n\n\[Install\]/)
   assert.deepEqual(calls, [['systemctl', '--user', 'daemon-reload'], ['systemctl', '--user', 'start', 'gusta-hyper-dev.service']])
   await stopDev(deps)
@@ -84,7 +84,7 @@ test('the text of every unit file is unchanged, and no variable of the caller ge
   }
   for (const [instance, unit] of Object.entries(expected)) {
     let written
-    await writeHyperUnit({ name: 'x.service', root: '/work space', home: '/home/test', env, PATH: '/usr/bin:/bin', executable: '/opt/gusta-hyper/bin/gusta', instance, fs: { mkdir: async () => {}, writeFile: async (_file, text) => { written = text } } })
+    await writeHostUnit({ name: 'x.service', root: '/work space', home: '/home/test', env, PATH: '/usr/bin:/bin', executable: '/opt/gusta-hyper/bin/gusta', instance, fs: { mkdir: async () => {}, writeFile: async (_file, text) => { written = text } } })
     assert.equal(written, unit, instance)
   }
 
@@ -191,7 +191,7 @@ test('serve on Linux without the two users needs a declared development run and 
     if (cmd === 'stat') return { code: 0, stdout: '0 41ed', stderr: '' }
     return cmd === 'cat' && names.includes(name) ? { code: 0, stdout: String(id), stderr: '' } : { code: 2, stdout: '', stderr: '' }
   }
-  const serve = (uid, env, call = known()) => hyperCLI(['serve'], { env, load: async () => ({ serveCLI: () => 'served' }), serviceUser: { call, uid, platform: 'linux' } })
+  const serve = (uid, env, call = known()) => webCLI(['serve'], { env, load: async () => ({ serveCLI: () => 'served' }), serviceUser: { call, uid, platform: 'linux' } })
   for (const uid of [0, 1000]) for (const env of [{}, { GUSTA_HOST_DEV: '0' }]) await assert.rejects(serve(uid, env), /Run gusta vps, then/)
   const dev = { GUSTA_HOST_DEV: '1' }
   assert.equal(await serve(1000, dev), 'served')

@@ -26,7 +26,7 @@ const iso = ms => new Date(ms).toISOString()
 // 'all', or the project ids as a copy that a caller may keep.
 const copyScope = projects => projects === 'all' ? 'all' : [...projects]
 
-/** @param {import('./web-contract.mjs').HyperContext} context */
+/** @param {import('./web-contract.mjs').WebContext} context */
 export function create({ settings, journal, services, clock, deps = {} }) {
   const random = deps.randomBytes ?? randomBytes
   const listeners = new Set()

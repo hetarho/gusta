@@ -27,7 +27,7 @@ const safe = async (file, max = 32768) => {
 }
 
 // Global and runtime files are private to their owner. A project's work-tree files follow the umask:
-// the hyper server reads them through the group.
+// the always-on server reads them through the group.
 async function replace(file, text, { shared = false } = {}) {
   await mkdir(path.dirname(file), { recursive: true, mode: shared ? undefined : 0o700 })
   if (await realpath(path.dirname(file)) !== path.dirname(file)) fail('Unsafe preference directory.')

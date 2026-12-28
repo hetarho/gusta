@@ -223,7 +223,7 @@ function printCounts(result, t) {
   }
 }
 
-// Commands that commit or start sessions in one repository. The hyper server serves many projects, so it is not one.
+// Commands that commit or start sessions in one repository. The always-on server serves many projects, so it is not one.
 const IN_REPOSITORY = [undefined, 'run', 'tui', 'chat', 'vibe', 'work', 'toolkit']
 
 // Where Git has no author in that repository, this process and everything it starts get GUSTA's (ARCH-25).
@@ -259,7 +259,7 @@ async function main(check) {
   if (!check?.refused) await applyIdentity(command, rawArgs)
   if (['new', 'setup', 'projects', 'outline'].includes(command)) return (await import('../src/project-cli.mjs')).projectCLI(command, rawArgs)
   // The last word is an alias: the units and sessions of an installed host call it (HYPER-57, HYPER-59).
-  if (['web', 'vps', 'hyper'].includes(command)) return (await import('../src/web-cli.mjs')).hyperCLI(rawArgs, { word: command })
+  if (['web', 'vps', 'hyper'].includes(command)) return (await import('../src/web-cli.mjs')).webCLI(rawArgs, { word: command })
   if (command === 'language') return (await import('../src/choice-cli.mjs')).languageCLI(rawArgs)
   if (command === 'taste') return (await import('../src/taste-cli.mjs')).tasteCLI(rawArgs)
   if (command === 'choices') return (await import('../src/choice-cli.mjs')).choiceCLI(rawArgs)

@@ -6,7 +6,7 @@ import path from 'node:path'
 import { accounts, DEFAULT_ACCOUNT, ownSignIn } from './accounts.mjs'
 import { accountSignIn } from './agent-catalog.mjs'
 import { newer, registry, requestOptions } from './cli-update.mjs'
-import { hyperStateDir } from './web-contract.mjs'
+import { webStateDir } from './web-contract.mjs'
 import { UPDATE } from './host-prepare.mjs'
 import { writeRecord } from './host-upgrade.mjs'
 import { run } from './host-users.mjs'
@@ -21,7 +21,7 @@ export const RESULTS = ['updated', 'current', 'failed', 'not-working']
 // The whole registry document of a package can be tens of megabytes: it gets its own bound.
 const TIMEOUT = { version: 20000, request: 10000, document: 60000, update: 10 * 60000 }
 
-export const toolsRecordFile = env => path.join(hyperStateDir(env), 'tools-update.json')
+export const toolsRecordFile = env => path.join(webStateDir(env), 'tools-update.json')
 
 const stable = version => version === '0.0.0' || newer(version, '0.0.0')
 // The version in what `<tool> --version` prints, e.g. "2.1.0 (Claude Code)" or "codex-cli 0.180.0".
@@ -181,7 +181,7 @@ const PLATFORM = `${process.platform === 'darwin' ? 'darwin' : 'linux'}_${proces
 // The server's own `deps`. `users` is what projectAccess returned and `launcher` its projectLauncher: without the
 // two users there is one copy, the caller's. A sign-in that cannot be asked about is unknown, never signed in.
 export function serverDeps({ users, launcher, env = process.env, call = run, request = fetch, now = Date.now, files = fs, platform = PLATFORM }) {
-  const outside = hyperStateDir(env)
+  const outside = webStateDir(env)
   const asked = promise => promise.then(value => value === true ? true : value === false ? false : null, () => null)
   const project = users ? async (script, options) => users.as(['env', `PATH=${await users.path()}`, 'sh', '-c', script], options) : null
   return {

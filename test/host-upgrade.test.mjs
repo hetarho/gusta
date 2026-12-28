@@ -4,7 +4,7 @@ import * as nodeFiles from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { CONTRACT, hyperStateDir, ownerDir, serverFile } from '../src/web-contract.mjs'
+import { CONTRACT, ownerDir, serverFile, webStateDir } from '../src/web-contract.mjs'
 import { createDevOwner } from '../src/host-dev.mjs'
 import { checkPromotion, ownerCLI, resultFile, runVersionWatcher, transactionFile } from '../src/host-promote.mjs'
 import { openOwner } from '../src/web-owner.mjs'
@@ -134,9 +134,9 @@ test('a failure after dev started stops dev, restores the owner files and remove
 test('the next start clears an upgrade that was cut short and a dev record of a dead process', async t => {
   const f = await fixture(t), versions = versionRoot(f.env)
   await mkdir(path.join(versions, '.install-cut'), { recursive: true })
-  await mkdir(hyperStateDir(f.env), { recursive: true })
+  await mkdir(webStateDir(f.env), { recursive: true })
   await writeFile(upgradeCandidateFile(f.env), '')
-  await writeFile(path.join(hyperStateDir(f.env), 'server-dev.json'), JSON.stringify({ pid: 7, startedAt: new Date().toISOString() }))
+  await writeFile(path.join(webStateDir(f.env), 'server-dev.json'), JSON.stringify({ pid: 7, startedAt: new Date().toISOString() }))
   await assert.rejects(upgradeCLI('upgrade', ['start', '--to', '2.0.0'], { ...f.deps, alive: () => true }), /dev instance is already being checked/)
   await upgradeCLI('upgrade', ['start', '--to', '2.0.0'], { ...f.deps, alive: () => false })
   assert.deepEqual(await readdir(versions), ['2.0.0'])
@@ -149,7 +149,7 @@ async function promotionFixture(t) {
   await mkdir(unitDir, { recursive: true })
   const unitFile = path.join(unitDir, 'gusta-hyper.service'), unit = 'old unit\n'
   await writeFile(unitFile, unit)
-  await mkdir(hyperStateDir(f.env), { recursive: true })
+  await mkdir(webStateDir(f.env), { recursive: true })
   await writeFile(serverFile(f.env), JSON.stringify({ pid: 123, root: '/srv/gusta', control: { host: '127.0.0.1', port: 4600 } }))
   const state = { prod: 'old-commit', previous: null, commit: null, theme: {}, skipped: [], unlisted: [] }, actions = [], notices = []
   const owner = { dir: f.dir, candidate: async () => ({ ...state }), migrationData: async () => ({ backup: {} }),
@@ -206,7 +206,7 @@ test('a failed version start restores the old unit and commit and posts a notice
 })
 
 test('the independent watcher resumes an interrupted return from its transaction file', async t => {
-  const f = await promotionFixture(t), txFile = path.join(hyperStateDir(f.env), 'owner-transaction.json')
+  const f = await promotionFixture(t), txFile = path.join(webStateDir(f.env), 'owner-transaction.json')
   const stable = path.join(path.dirname(versionRoot(f.env)), 'bin', 'gusta')
   f.state.prod = 'candidate-commit'
   f.state.previous = 'old-commit'
@@ -354,7 +354,7 @@ test('a folder that dev runs stays, and one that cannot be removed is told witho
   const result = await start({ ...f.deps, loadMigration: migrated(), fs: { ...nodeFiles, rm }, output: line => text.push(line), alive: () => dev,
     checkPromotion: async () => {
       dev = true
-      await writeFile(path.join(hyperStateDir(f.env), 'server-dev.json'), JSON.stringify({ pid: 7, startedAt: new Date().toISOString() }))
+      await writeFile(path.join(webStateDir(f.env), 'server-dev.json'), JSON.stringify({ pid: 7, startedAt: new Date().toISOString() }))
       await writeFile(path.join(f.unitDir, 'gusta-hyper-dev.service'), `ExecStart="${root}/0.9.0/bin/gusta.mjs" hyper serve\n`)
       return true
     } })
@@ -368,7 +368,7 @@ test('the server a move started removes the older folders once the move was kept
   const f = await promotionFixture(t), { left } = await olderVersions(f)
   await mkdir(path.join(versionRoot(f.env), '2.0.0'))
   await writeFile(f.unitFile, f.unit.replace('1.0.0', '2.0.0'))
-  await writeFile(path.join(hyperStateDir(f.env), 'owner-previous-version.json'), JSON.stringify({ fromUnit: f.unit }))
+  await writeFile(path.join(webStateDir(f.env), 'owner-previous-version.json'), JSON.stringify({ fromUnit: f.unit }))
   await putRun(f, { state: 'moving', from: '1.0.0', to: '2.0.0', pid: 1 })
   // The start check has not ended yet.
   await writeFile(transactionFile(f.env), JSON.stringify({ phase: 'checking', toVersion: '2.0.0' }))
@@ -546,7 +546,7 @@ async function serve(f, { version = '1.0.0', latest = '2.0.0', instance = 'prod'
     reached: name => new Promise(resolve => waits.push({ name, resolve })) }
 }
 const states = events => events.map(([, , data]) => data.state === 'running' ? data.step : data.state)
-const putRun = async (f, record) => { await mkdir(hyperStateDir(f.env), { recursive: true }); await writeFile(upgradeRunFile(f.env), JSON.stringify(record)) }
+const putRun = async (f, record) => { await mkdir(webStateDir(f.env), { recursive: true }); await writeFile(upgradeRunFile(f.env), JSON.stringify(record)) }
 
 test('the start route answers at once, reports each step as one event and one record, and refuses a second start', async t => {
   const f = await fixture(t), records = []
@@ -682,7 +682,7 @@ test('a server of the previous version tells the failed move, also after the new
 
 test('a move starts without the result an earlier move left', async t => {
   const f = await fixture(t), seen = []
-  await mkdir(hyperStateDir(f.env), { recursive: true })
+  await mkdir(webStateDir(f.env), { recursive: true })
   await writeFile(resultFile(f.env), JSON.stringify({ state: 'returned', version: '1.0.0' }))
   const tell = async ({ state }) => { seen.push([state, await access(resultFile(f.env)).then(() => 'result', () => 'none')]) }
   await reportMove({ tell, env: f.env, from: '1.0.0', to: '2.0.0', report: null }, async () => ({ state: 'kept' }))

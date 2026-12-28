@@ -1,4 +1,4 @@
-// `gusta hyper request`: a project session asks the owner for administrator rights and waits for the end.
+// `gusta web request`: a project session asks the owner for administrator rights and waits for the end.
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'

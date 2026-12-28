@@ -1,4 +1,4 @@
-// `gusta hyper rooms` and `gusta hyper handover`: how the lobby sees the rooms and gives one a request (HYPER-2).
+// `gusta web rooms` and `gusta web handover`: how the lobby sees the rooms and gives one a request (HYPER-2).
 import { readFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { MESSAGE_LIMIT } from './editor-chat.mjs'

@@ -1,6 +1,6 @@
 // The learned defaults of a room for the web client (HYPER-56, ARCH-39): the card of an asked candidate and the routes
 // of the menu's sheet. No model and no session: a press is written at once through src/learned-defaults.mjs.
-import { CONTRACT, hyperStateDir } from './web-contract.mjs'
+import { CONTRACT, webStateDir } from './web-contract.mjs'
 import { projectAccess } from './host-users.mjs'
 import { defaultAdd, defaultConfirm, defaultList, defaultRefuse, defaultRemove, LEARNED_LIMITS } from './learned-defaults.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -38,7 +38,7 @@ export function create({ env, services, deps = {} }) {
   const words = async () => translator(await readUiLanguage())
   // The server's own process writes the defaults of every project (ARCH-18). Its state folder stands in for a project's
   // runtime folder: it holds no candidate.
-  const every = deps.global ?? ((name, input) => STORE[name]({ runtime: hyperStateDir(env), now: deps.now }, input))
+  const every = deps.global ?? ((name, input) => STORE[name]({ runtime: webStateDir(env), now: deps.now }, input))
   let last = Promise.resolve()
 
   // Each press reads the lists and then writes, so two of them never overlap.

@@ -10,7 +10,7 @@ import * as rightsModule from '../src/host-rights.mjs'
 import { REQUEST } from '../src/host-request-cli.mjs'
 import { createConversations } from '../src/web-conversations.mjs'
 import * as roomsModule from '../src/web-rooms.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 import { lockKit } from './helpers/kit.mjs'
 
 const { create, RIGHTS, routes } = rightsModule
@@ -1275,7 +1275,7 @@ test('only the local token settles a request', { timeout: 10000 }, async t => {
     [SERVICES.rooms]: { create: () => ({ flag() {}, projectOfToken: token => token === 'token-a' ? 'a' : undefined }) },
     [SERVICES.rights]: rightsModule,
   }
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env, root: dir, settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
     deps: { loadModule: async specifier => modules[specifier] ?? null },
   })

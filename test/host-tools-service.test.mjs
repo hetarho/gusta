@@ -2,7 +2,7 @@
 // with the clock, the timer, the setting and the tools injected. No tool, no network and no model.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CONTRACT, HYPER_COMMANDS, SERVICES } from '../src/web-contract.mjs'
+import { CONTRACT, SERVICES, WEB_COMMANDS } from '../src/web-contract.mjs'
 import { DEV_ROUTES, DEV_SERVICES } from '../src/host-dev.mjs'
 import { allowRoute } from '../src/publish-external-allow.mjs'
 import { TOOLS_UPDATE } from '../src/host-tools.mjs'
@@ -307,5 +307,5 @@ test('neither route is open to an external session, and dev checks nothing and s
   assert.equal(SERVICES.tools, './host-tools-service.mjs')
   assert.match(DEV_SERVICES.tools, /dev runs no check and starts no update/)
   assert.deepEqual([DEV_ROUTES.tools, DEV_ROUTES.startToolsUpdate], ['prod', undefined])
-  assert.deepEqual(HYPER_COMMANDS.tools, { module: './host-tools-service.mjs', run: 'toolsCLI' })
+  assert.deepEqual(WEB_COMMANDS.tools, { module: './host-tools-service.mjs', run: 'toolsCLI' })
 })

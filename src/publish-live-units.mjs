@@ -6,7 +6,7 @@ import nodeFs from 'node:fs'
 import path from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { createLiveStore, LIVE } from './publish-live-store.mjs'
-import { HYPER_USERS, projectAccess, run } from './host-users.mjs'
+import { HOST_USERS, projectAccess, run } from './host-users.mjs'
 
 export const UNIT_PREFIX = 'gusta-live-'
 // `limitMs`: after it systemd ends a build that has not ended. `pollMs`: how often the server asks whether it has.
@@ -18,7 +18,7 @@ const LISTED_MS = 5_000
 // Every TCP socket of this machine on a port, each with the control group it was opened in. No administrator rights.
 export const portListing = port => ['ss', '-H', '-tan', '--cgroup', `sport = :${port}`]
 const NO_LISTING = 'The server needs `ss` with its --cgroup option to tell whose the port of a product is. Install or update the system package iproute2 (iproute on Fedora). gusta vps doctor checks it.'
-const NO_USERS = `This server has no ${HYPER_USERS.project} user, so it hosts nothing. Run gusta vps.`
+const NO_USERS = `This server has no ${HOST_USERS.project} user, so it hosts nothing. Run gusta vps.`
 
 // Ids as the store checks them (src/publish-live-store.mjs). None has a dot, which separates the parts of a unit name.
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
@@ -137,7 +137,7 @@ export function createLiveUnits({ env = process.env, deps = {} } = {}) {
   }
 
   // What every product unit gets. `command` runs in a shell of the project user, in `cwd`.
-  const common = async ({ unit, cwd, envFile, output }) => ['systemd-run', `--unit=${unit}`, `--uid=${HYPER_USERS.project}`,
+  const common = async ({ unit, cwd, envFile, output }) => ['systemd-run', `--unit=${unit}`, `--uid=${HOST_USERS.project}`,
     // The end of a unit takes everything it started, detached processes included.
     '--property=KillMode=control-group', `--property=TimeoutStopSec=${STOP_SEC}`, '--property=UMask=0027',
     `--property=EnvironmentFile=${envFile}`, `--property=StandardOutput=append:${output}`,

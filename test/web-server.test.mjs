@@ -12,7 +12,7 @@ import { pairingCLI } from '../src/web-pairing.mjs'
 import { createPreviewServer } from '../src/publish-preview-server.mjs'
 import { transactionFile } from '../src/host-promote.mjs'
 import * as ownerView from '../src/web-owner-view.mjs'
-import { createHyperServer, frameSources, securityHeaders, SERVER } from '../src/web-server.mjs'
+import { createWebServer, frameSources, securityHeaders, SERVER } from '../src/web-server.mjs'
 import { PROTOCOL } from '../src/host-dev.mjs'
 
 const refusal = (statusCode, data) => Object.assign(new Error('refused'), { statusCode, data })
@@ -27,7 +27,7 @@ function folder(t) {
 async function start(t, { dir = folder(t), settings, services = {}, deps, instance } = {}) {
   const env = { XDG_STATE_HOME: dir }
   const logs = []
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env, root: dir, instance,
     settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601', ...settings },
     deps: {

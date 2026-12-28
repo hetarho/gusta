@@ -1,4 +1,4 @@
-// How the commands that serve a screen reach the preview registry of a running hyper orchestrator.
+// How the commands that serve a screen reach the preview registry of the running server.
 import { readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './web-cli.mjs'
@@ -14,7 +14,7 @@ export const mainRoot = workspace => workspace.git.worktrees.find(tree => !tree.
 
 // The local route names the project in each step. On the project route the token names it.
 const named = (body, project) => Object.fromEntries(Object.entries(body).map(([step, fields]) => [step, { project, ...fields }]))
-const FOREIGN = 'HYPER_FOREIGN_FOLDER'
+const FOREIGN = 'PUBLISH_FOREIGN_FOLDER'
 
 // A project session uses its project channel only (ARCH-18). Any other caller uses the local route.
 // The session opens previews of its own project only (HYPER-6): a folder of another project sends nothing.
@@ -28,7 +28,7 @@ async function send(root, body, { env = process.env, request } = {}) {
   catch (error) {
     if (error.code !== 'ECONNREFUSED') throw error
     const t = translator(await readUiLanguage())
-    throw Object.assign(new SkillPackageError(t('No server answers on the project channel.', '프로젝트 채널에서 응답하는 서버가 없습니다.')), { code: 'HYPER_NOT_RUNNING' })
+    throw Object.assign(new SkillPackageError(t('No server answers on the project channel.', '프로젝트 채널에서 응답하는 서버가 없습니다.')), { code: 'WEB_NOT_RUNNING' })
   }
 }
 
@@ -38,20 +38,20 @@ const unlessForeign = (answer, instead) => answer.catch(error => {
   throw error
 })
 
-// Every open preview of the project: none from a folder of another project. Throws when no hyper orchestrator runs.
+// Every open preview of the project: none from a folder of another project. Throws when no server runs.
 export const previewsOf = (root, options) => unlessForeign(send(root, undefined, options), [])
 
-// Registers a served screen and returns it with its `url`, or null when no hyper orchestrator runs.
+// Registers a served screen and returns it with its `url`, or null when no server runs.
 // The request names the conversation of the session's environment: the closing is told there (HYPER-6).
 export async function announce({ root, kind, name, port, stop }, options) {
   try { return await send(root, { open: { kind, name, port, stop, conversation: conversationOfEnv(options?.env ?? process.env) } }, options) }
   catch (error) {
-    if (error.code === 'HYPER_NOT_RUNNING' || error.code === FOREIGN) return null
+    if (error.code === 'WEB_NOT_RUNNING' || error.code === FOREIGN) return null
     throw error
   }
 }
 
-// The fields a serve command adds to its JSON: none without a hyper orchestrator. The screen is up
+// The fields a serve command adds to its JSON: none without a server. The screen is up
 // locally either way, so a refused preview is reported here and in the room and does not fail the command.
 export async function previewFields(preview, options) {
   try {

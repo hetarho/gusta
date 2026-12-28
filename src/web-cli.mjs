@@ -6,8 +6,8 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { ENV, readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { COMMAND_GROUPS, HYPER_COMMANDS, LOCAL_TOKEN_HEADER, loadModule, serverFile } from './web-contract.mjs'
-import { HYPER_USERS, PROJECT_CODE, developmentRun, handToServiceUser, inspectUsers, projectCodeRefusal, serveRefusal } from './host-users.mjs'
+import { COMMAND_GROUPS, LOCAL_TOKEN_HEADER, WEB_COMMANDS, loadModule, serverFile } from './web-contract.mjs'
+import { HOST_USERS, PROJECT_CODE, developmentRun, handToServiceUser, inspectUsers, projectCodeRefusal, serveRefusal } from './host-users.mjs'
 import { processAlive } from './loop-control.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -75,7 +75,7 @@ const LOCAL_COMMANDS = {
   pair: {}, devices: {}, projects: {}, add: {}, remove: {}, rooms: {}, tools: {},
   handover: { fileOption: '--request-file' },
   // It checks the server, not the caller's folder, which the service user may be unable to enter.
-  doctor: { withoutCopy: true, cwd: HYPER_USERS.root },
+  doctor: { withoutCopy: true, cwd: HOST_USERS.root },
 }
 
 // How `gusta web preview` runs on this account: {refused: message}, {handOver: true} to the service user,
@@ -160,7 +160,7 @@ async function hasServer({ env, dev, uid = process.getuid?.(), ...machine }) {
 // (HYPER-57). Only a host is asked through systemd, which knows nothing of a server that `serve` started.
 async function showServer({ t, deps }) {
   const { env = process.env, stdout = process.stdout, serviceUser: { platform = process.platform } = {} } = deps
-  if ((await usersHere(deps.serviceUser)).service) return runModule('gusta web', HYPER_COMMANDS.setup, ['web', [], deps], deps.load)
+  if ((await usersHere(deps.serviceUser)).service) return runModule('gusta web', WEB_COMMANDS.setup, ['web', [], deps], deps.load)
   const server = await ownServer(env)
   if (server) {
     const { devices } = await callLocal('/local/devices', undefined, { env })
@@ -179,7 +179,7 @@ const serverMissing = (command, { t, platform = process.platform }) => new Skill
   : t(`${command} needs a server, and none runs here. Start one with gusta web serve, then run this in another terminal.`, `${command} 명령에는 서버가 필요한데 여기서 실행 중인 서버가 없습니다. gusta web serve로 시작한 뒤 다른 터미널에서 다시 실행하세요.`))
 
 // `word` is the command word that was typed: `gusta web`, `gusta vps` or the alias, which means `gusta vps` (HYPER-57).
-export async function hyperCLI(args, { word = 'vps', ...deps } = {}) {
+export async function webCLI(args, { word = 'vps', ...deps } = {}) {
   const [command = 'setup', ...rest] = args
   const t = translator(await readUiLanguage())
   if (word === 'web' && !args.length) return showServer({ t, deps })
@@ -187,13 +187,13 @@ export async function hyperCLI(args, { word = 'vps', ...deps } = {}) {
     process.stdout.write(helpText(t))
     return
   }
-  if (!Object.hasOwn(HYPER_COMMANDS, command)) {
-    const known = Object.keys(HYPER_COMMANDS).join(', ')
+  if (!Object.hasOwn(WEB_COMMANDS, command)) {
+    const known = Object.keys(WEB_COMMANDS).join(', ')
     throw new SkillPackageError(t(`Unknown command: gusta ${word} ${command}. Use one of: ${known}`, `알 수 없는 명령입니다: gusta ${word} ${command}. 사용할 수 있는 명령: ${known}`))
   }
   const env = deps.env ?? process.env, dev = readEnv(env, ENV.dev) === '1'
   // Before anything asks which account may run the command.
-  if (!HYPER_COMMANDS[command].anywhere && !await hasServer({ env, dev, ...deps.serviceUser })) throw serverMissing(command, { t, ...deps.serviceUser })
+  if (!WEB_COMMANDS[command].anywhere && !await hasServer({ env, dev, ...deps.serviceUser })) throw serverMissing(command, { t, ...deps.serviceUser })
   const preview = command === 'preview' ? await previewRoute(rest[0], { t, dev, ...deps.serviceUser }) : {}
   const handOver = Object.hasOwn(LOCAL_COMMANDS, command) ? LOCAL_COMMANDS[command] : preview.handOver && {}
   if (handOver && await handToServiceUser(args, { ...handOver, ...deps.serviceUser })) return
@@ -201,7 +201,7 @@ export async function hyperCLI(args, { word = 'vps', ...deps } = {}) {
   if (refused) throw new SkillPackageError(refused)
   if (preview.ownServer) return serverPreviews(rest, { t, ...deps })
   // The preview command gets the answer too, for the core that its start serves with.
-  return runModule(`gusta ${word} ${command}`, HYPER_COMMANDS[command], [command, rest, command === 'preview' ? { ...deps, check: preview } : deps], deps.load)
+  return runModule(`gusta ${word} ${command}`, WEB_COMMANDS[command], [command, rest, command === 'preview' ? { ...deps, check: preview } : deps], deps.load)
 }
 
 function notRunning(t) {
@@ -209,7 +209,7 @@ function notRunning(t) {
     'The server is not running. Start it with gusta vps start, or gusta vps serve in this terminal.',
     '서버가 실행 중이 아닙니다. gusta vps start로 시작하거나 이 터미널에서 gusta vps serve를 실행하세요.',
   ))
-  error.code = 'HYPER_NOT_RUNNING'
+  error.code = 'WEB_NOT_RUNNING'
   return error
 }
 

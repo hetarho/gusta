@@ -5,7 +5,7 @@ import nodeFs from 'node:fs'
 import path from 'node:path'
 import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './web-cli.mjs'
-import { CONTRACT, hyperStateDir, serverFile } from './web-contract.mjs'
+import { CONTRACT, serverFile, webStateDir } from './web-contract.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 export const PAIRING = {
@@ -55,7 +55,7 @@ export async function create({ env, clock, deps, instance = 'prod' }) {
   const fs = deps.fs ?? nodeFs
   const random = deps.randomBytes ?? randomBytes
   const t = translator(await readUiLanguage())
-  const file = path.join(hyperStateDir(env), 'devices.json')
+  const file = path.join(webStateDir(env), 'devices.json')
   const revocations = new Set()
   let devices = load()
   let pending = null // the one active code: {digest, expiresAt, triesLeft}

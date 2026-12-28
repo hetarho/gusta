@@ -2,7 +2,7 @@
 // reads the other sites here, so no write drops it. A name set by hand is not a site: its proxy is the owner's.
 import nodeFs from 'node:fs/promises'
 import path from 'node:path'
-import { hyperStateDir } from './web-contract.mjs'
+import { webStateDir } from './web-contract.mjs'
 import { inZone } from './publish-dns.mjs'
 import { createLiveStore } from './publish-live-store.mjs'
 import { EXTERNAL_TOKEN_VARIABLE, TOKEN_VARIABLE } from './publish-proxy.mjs'
@@ -12,9 +12,9 @@ import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 // The saved files hold {base, zone} and {host, zone} of the connection each token belongs to.
 export const siteFiles = env => ({
   previewToken: machineFile('hyper-dns-token'),
-  previewSaved: path.join(hyperStateDir(env), 'domain.json'),
+  previewSaved: path.join(webStateDir(env), 'domain.json'),
   externalToken: machineFile('hyper-external-dns-token'),
-  externalSaved: path.join(hyperStateDir(env), 'external-host.json'),
+  externalSaved: path.join(webStateDir(env), 'external-host.json'),
 })
 
 // The token in the text of a token file, or null.

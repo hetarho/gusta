@@ -1,7 +1,7 @@
 // The owner's theme (HYPER-15): one choice on the server, shown by every client. The names are THEMES of the contract.
 import nodeFs from 'node:fs'
 import path from 'node:path'
-import { CONTRACT, hyperStateDir, THEMES } from './web-contract.mjs'
+import { CONTRACT, THEMES, webStateDir } from './web-contract.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 /**
@@ -43,7 +43,7 @@ export function themeChoice({ dir, announce, fs = nodeFs }) {
   }
 }
 
-export const create = ({ env, journal }) => themeChoice({ dir: hyperStateDir(env), announce: now => journal.append('system', 'theme', now) })
+export const create = ({ env, journal }) => themeChoice({ dir: webStateDir(env), announce: now => journal.append('system', 'theme', now) })
 
 export const routes = (context, service) => [
   { ...CONTRACT.routes.theme, handler: () => service.read() },

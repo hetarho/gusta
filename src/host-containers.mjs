@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify, parseArgs } from 'node:util'
-import { HYPER_USERS, inspectUsers, asProjectUser } from './host-users.mjs'
+import { HOST_USERS, inspectUsers, asProjectUser } from './host-users.mjs'
 
 const exec = promisify(execFile)
 const run = async (command, args) => {
@@ -8,7 +8,7 @@ const run = async (command, args) => {
   catch (error) { return { code: error.code || 1, stdout: error.stdout ?? '', stderr: error.stderr ?? error.message } }
 }
 const size = 65536
-const user = HYPER_USERS.project
+const user = HOST_USERS.project
 const projectEnv = uid => [`XDG_RUNTIME_DIR=/run/user/${uid}`, `DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${uid}/bus`, `DOCKER_HOST=unix:///run/user/${uid}/docker.sock`]
 const ranges = text => text.split('\n').filter(Boolean).map(line => {
   const parts = line.split(':')

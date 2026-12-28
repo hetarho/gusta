@@ -15,7 +15,7 @@ import { choiceStates, create, dropTree, PREVIEW, PREVIEW_IDLE_MS, removeOrphans
 import { vibePrune } from '../src/prune.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
-import { fakeHyper } from './helpers/fake-web.mjs'
+import { fakeWeb } from './helpers/fake-web.mjs'
 
 const PROJECTS = [{ id: 'aaa', name: 'Shop', root: '/srv/shop' }, { id: 'bbb', name: 'notes', root: '/srv/notes' }]
 
@@ -174,7 +174,7 @@ test('a preview whose server ended is dropped without a signal and never exposes
   assert.deepEqual(world.signals, [])
 })
 
-test('ports of the orchestrator, silent ports, unknown projects and bad input are refused', async t => {
+test('ports of the server, silent ports, unknown projects and bad input are refused', async t => {
   const { world, start } = machine(t)
   const { service } = await start()
   world.ports.add(4600).add(service.port).add(22)
@@ -260,11 +260,11 @@ async function repository(t) {
   }
   return { base, root, git, commit, serve, ownGit, records, home: worktreeHome(workspace) }
 }
-// A fake orchestrator. Run inside a project session, the command would call that session's own over its project channel.
-async function orchestrator(t) {
-  const hyper = await fakeHyper(t)
-  for (const name of Object.values(PROJECT_ENV).flatMap(envNames)) delete hyper.env[name]
-  return hyper
+// A fake always-on server. Run inside a project session, the command would call that session's own over its project channel.
+async function localServer(t) {
+  const web = await fakeWeb(t)
+  for (const name of Object.values(PROJECT_ENV).flatMap(envNames)) delete web.env[name]
+  return web
 }
 const startPreview = (root, name, command, { env }, more) =>
   previewCLI('preview', ['start', '--branch', name, '--command', command, '--target', root], { env, stdout: { write() {} }, check: { refused: null }, ...more })
@@ -411,8 +411,8 @@ test('a worktree with changed or untracked files, one under prune-branches false
 test('a start that failed leaves no worktree, record or log', async t => {
   const { root, git, commit } = await repository(t)
   git('checkout', '-q', '-b', 'broken'); commit('broken'); git('checkout', '-q', 'trunk')
-  const hyper = await orchestrator(t), { bodies } = hyper, removed = []
-  const run = removeTree => startPreview(root, 'broken', 'echo boom >&2; exit 3', hyper, { removeTree })
+  const web = await localServer(t), { bodies } = web, removed = []
+  const run = removeTree => startPreview(root, 'broken', 'echo boom >&2; exit 3', web, { removeTree })
   let failure
   await assert.rejects(run(async (...args) => { removed.push(args); await dropTree(...args) }), error => { failure = error; return true })
   const [[asked, { file, tree }]] = removed
@@ -431,12 +431,12 @@ test('a start that failed leaves no worktree, record or log', async t => {
 test('a branch preview gets no time limit from the core, and the removal leaves it to the server', async t => {
   const { root, git, commit, ownGit, records, home } = await repository(t)
   git('checkout', '-q', '-b', 'mine'); commit('mine'); git('checkout', '-q', 'trunk')
-  const hyper = await orchestrator(t), { limitMs } = BRANCH_SERVE
+  const web = await localServer(t), { limitMs } = BRANCH_SERVE
   // Whatever the core gives a limit is over at once.
   BRANCH_SERVE.limitMs = 1
   t.after(() => { BRANCH_SERVE.limitMs = limitMs })
-  await startPreview(root, 'mine', `node -e "setInterval(()=>{try{process.kill(${process.pid},0)}catch{process.exit()}},200);require('http').createServer((q,s)=>s.end('up')).listen(process.env.PORT,'127.0.0.1')"`, hyper)
-  const [{ port, stop: { pid } }] = hyper.open.values()
+  await startPreview(root, 'mine', `node -e "setInterval(()=>{try{process.kill(${process.pid},0)}catch{process.exit()}},200);require('http').createServer((q,s)=>s.end('up')).listen(process.env.PORT,'127.0.0.1')"`, web)
+  const [{ port, stop: { pid } }] = web.open.values()
   t.after(() => { try { process.kill(-pid, 'SIGKILL') } catch { /* It ended. */ } })
 
   // On disk it is what a running host has: the names, the record and the mark.

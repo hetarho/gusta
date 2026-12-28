@@ -240,7 +240,7 @@ export async function sketchServe(options = {}, injected = {}) {
     await atomicJSON(file, record)
     return served(record, false, received)
   })
-  // With a hyper orchestrator running, the sketch has a preview address too.
+  // With the always-on server running, the sketch has a preview address too.
   return { ...result, ...(unsaved ? { unsaved } : {}), ...(unanswered.length ? { unanswered } : {}), ...await previewFields({ root: ctx.main, kind: 'sketch', name: slug, port: result.port, stop: { pid: result.pid } }, { env: options.env }) }
 }
 
@@ -255,7 +255,7 @@ const forget = (ctx, slug, deps) => locked(ctx, slug, async () => {
   return true
 })
 
-// For the hyper orchestrator, which closed the sketch's preview itself: the same as a stop, without telling it.
+// For the always-on server, which closed the sketch's preview itself: the same as a stop, without telling it.
 export async function sketchForget(options = {}, injected = {}) {
   const deps = { ...DEFAULTS, ...injected }
   return forget(await context(options, deps), slugOf(options.slug, 'sketch'), deps)

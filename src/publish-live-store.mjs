@@ -3,7 +3,7 @@
 // alone reads. No function returns one.
 import nodeFs from 'node:fs'
 import path from 'node:path'
-import { hyperStateDir } from './web-contract.mjs'
+import { webStateDir } from './web-contract.mjs'
 
 // The numbers of the hosted product. Other modules name them.
 // `keep`: versions kept per project. `answerMs`: how long a publishing waits for a version's first answer.
@@ -173,7 +173,7 @@ function maskSpans(text, saved) {
  */
 export function createLiveStore({ env = process.env, deps = {} } = {}) {
   const fs = deps.fs ?? nodeFs
-  const dir = deps.dir ?? path.join(hyperStateDir(env), 'live')
+  const dir = deps.dir ?? path.join(webStateDir(env), 'live')
 
   // A version's build record and output file belong here too: `remove` takes the whole folder.
   const folder = project => path.join(dir, checkId('project', project))

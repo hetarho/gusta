@@ -86,7 +86,7 @@ export async function ownModel({ tool, start, signal, timeout = OWN_MODEL_TIMEOU
 }
 
 // The own model of a tool as a session in `cwd` has it, for a screen: with the default account, and through the
-// launcher of a hyper server if there is one. null = it could not be read.
+// launcher of a host if there is one. null = it could not be read.
 export function ownSetting({ tool, cwd, env = process.env, launcher, spawn: launch = spawn, timeout }) {
   async function start(args, signal) {
     const stdio = { stdio: 'pipe', shell: false, windowsHide: true }

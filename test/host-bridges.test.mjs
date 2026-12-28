@@ -37,49 +37,74 @@ test('return: the watcher reads what an older package delivers under the former 
   assert.equal(await delivers(), 'messages')
 })
 
-// The modules a run imports late, each with what the run uses of it.
+// The modules a run imports late, by their former and by their new file name, each with what the run uses of it.
+const FORMER = { contract: 'hyper-contract', channel: 'hyper-project-channel', cli: 'hyper-cli' }
+const RENAMED = { contract: 'web-contract', channel: 'web-project-channel', cli: 'web-cli' }
 const LATE = {
   contract: `export const CONTRACT = { projectRoutes: { accounts: '/project/accounts' }, localRoutes: { accounts: '/local/accounts' } }
     export const conversationOfEnv = env => env.GUSTA_HYPER_CONVERSATION
     export const projectId = () => 'one'
     export const serverFile = env => env.SERVER_FILE`,
-  'project-channel': `export const sent = []
+  channel: `export const sent = []
     export const callProject = async (route, body, { env }) => { sent.push([route, body, env.GUSTA_HYPER_PROJECT_TOKEN]) }`,
   cli: `export const sent = []
     export const callLocal = async (route, body) => { sent.push([route, body]) }`,
 }
 
 test('return: a run whose copy was replaced by an older one announces accounts and finds the server through the former names', async t => {
-  const under = (prefix, text = name => LATE[name]) => Object.keys(LATE).map(name => [`${prefix}-${name}.mjs`, text(name)])
+  const under = (names, text = module => LATE[module]) => Object.keys(LATE).map(module => [`${names[module]}.mjs`, text(module)])
   const copies = [
-    ['hyper', under('hyper')],
+    [FORMER, under(FORMER)],
     // The new name comes first.
-    ['web', [...under('web'), ...under('hyper', () => "throw new Error('read under the former name')")]],
+    [RENAMED, [...under(RENAMED), ...under(FORMER, () => "throw new Error('read under the former name')")]],
   ]
-  for (const [prefix, modules] of copies) {
+  for (const [names, modules] of copies) {
     // The run holds this version's core files in memory. The rest of the folder is the other version's.
     const src = path.join(await folder(t), 'src'), SERVER_FILE = path.join(src, 'server.json')
     await fs.cp(SRC, src, { recursive: true, filter: file => !/^(?:hyper|web|host|publish)-/.test(path.basename(file)) })
     for (const [file, text] of modules) await fs.writeFile(path.join(src, file), text)
-    const { announceSignIn } = await load(src, 'loop-control'), { hyperServes } = await load(src, 'usage-read')
+    const { announceSignIn } = await load(src, 'loop-control'), { webServes } = await load(src, 'usage-read')
 
     const env = underBothNames({ [ENV.mark]: '1', [ENV.token]: 'secret', [ENV.conversation]: CONVERSATION })
     await announceSignIn({ tool: 'claude' }, { env })
-    assert.deepEqual((await load(src, `${prefix}-project-channel`)).sent, [['/project/accounts', notice(undefined), 'secret']])
+    assert.deepEqual((await load(src, names.channel)).sent, [['/project/accounts', notice(undefined), 'secret']])
     await announceSignIn({ tool: 'claude' }, { env, lobby: true })
-    assert.deepEqual((await load(src, `${prefix}-cli`)).sent, [['/local/accounts', notice(null)]])
+    assert.deepEqual((await load(src, names.cli)).sent, [['/local/accounts', notice(null)]])
 
-    assert.equal(await hyperServes({ env: { SERVER_FILE } }), false)
+    assert.equal(await webServes({ env: { SERVER_FILE } }), false)
     await fs.writeFile(SERVER_FILE, '{}')
-    assert.equal(await hyperServes({ env: { SERVER_FILE } }), true)
+    assert.equal(await webServes({ env: { SERVER_FILE } }), true)
   }
 })
 
-const KEPT = { 'hyper-cli': 'web-cli', 'hyper-contract': 'web-contract', 'hyper-project-channel': 'web-project-channel', 'hyper-upgrade': 'host-upgrade', 'hyper-waiting': 'web-waiting' }
+// The names each kept file exported when its module moved (T665). An older version may ask for any of them.
+const KEPT = {
+  'hyper-cli': 'callLocal hyperCLI runModule',
+  'hyper-contract': 'CLIENT_DIST COMMAND_GROUPS CONTRACT HYPER_COMMANDS INBOX_VIEW INSTANCE_ENV LOCAL_TOKEN_HEADER PROJECT_ENV PROJECT_TOKEN_HEADER RIGHTS_FINISHED ' +
+    'SERVICES SIGN_IN_SIDES THEMES clientBuild conversationOfEnv hyperStateDir loadModule notHosting ownerDir projectId serverFile',
+  'hyper-project-channel': 'callProject',
+  'hyper-upgrade': 'UPGRADE UpgradeRefusal create discardUpgradeCandidate installArguments migrateAdditions previousVersionFile readUpgradeCandidate readUpgradeRun ' +
+    'recordReporter removeOlderVersions reportMove routes teller upgradeBackupFile upgradeCLI upgradeCandidateFile upgradeReportFile upgradeRunFile versionRoot writeRecord',
+  'hyper-waiting': 'heldDecision heldFile heldFrames keptMessages leaveAsCut proposalGone waitingFile',
+}
+// The names the modules have since given up, each with the one it took. The kept file exports the former name as an alias.
+const ALIASES = [
+  ['hyper-cli', 'hyperCLI', 'web-cli', 'webCLI'],
+  ['hyper-contract', 'HYPER_COMMANDS', 'web-contract', 'WEB_COMMANDS'],
+  ['hyper-contract', 'hyperStateDir', 'web-contract', 'webStateDir'],
+]
 
-test('upgrade: five files stay under their former names, each with every export of the module that moved', async () => {
+test('upgrade: five files stay under their former names, each with every name it exported when its module moved', async () => {
   assert.deepEqual((await fs.readdir(SRC)).filter(file => file.startsWith('hyper-')).sort(), Object.keys(KEPT).map(name => `${name}.mjs`))
-  for (const [kept, moved] of Object.entries(KEPT)) assert.deepEqual(Object.keys(await load(SRC, kept)), Object.keys(await load(SRC, moved)), kept)
+  for (const [kept, names] of Object.entries(KEPT)) {
+    const exported = await load(SRC, kept)
+    assert.deepEqual(names.split(' ').filter(name => !(name in exported)), [], kept)
+  }
+  for (const [kept, former, module, name] of ALIASES) {
+    const value = (await load(SRC, module))[name]
+    assert.ok(value, name)
+    assert.equal((await load(SRC, kept))[former], value, former)
+  }
 })
 
 test('upgrade: an older version moves the additions with the new package and reads that it delivers what waited', async t => {
@@ -127,7 +152,7 @@ test('upgrade: a run of an older version, which has the former variable names al
     'GUSTA_HYPER_INSTANCE',
   ])
 
-  // `hyperServes` of an older version.
+  // The check for a server, as an older version has it.
   const serves = () => fs.access(serverFile({ XDG_STATE_HOME })).then(() => true, () => false)
   assert.equal(await serves(), false)
   await fs.mkdir(path.join(XDG_STATE_HOME, 'gusta/hyper'), { recursive: true })

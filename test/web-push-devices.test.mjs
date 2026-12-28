@@ -6,11 +6,11 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { callLocal } from '../src/web-cli.mjs'
-import { CONTRACT, hyperStateDir, SERVICES } from '../src/web-contract.mjs'
+import { CONTRACT, SERVICES, webStateDir } from '../src/web-contract.mjs'
 import { createJournal } from '../src/web-journal.mjs'
 import * as noticesModule from '../src/web-notices.mjs'
 import * as pushModule from '../src/web-push-devices.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 
 const SECRET = 'hidden-value'
 
@@ -37,7 +37,7 @@ function folder(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   return dir
 }
-const fileIn = dir => path.join(hyperStateDir({ XDG_STATE_HOME: dir }), 'push.json')
+const fileIn = dir => path.join(webStateDir({ XDG_STATE_HOME: dir }), 'push.json')
 const stored = dir => JSON.parse(readFileSync(fileIn(dir), 'utf8'))
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
@@ -66,7 +66,7 @@ function open(t, { dir = folder(t), paired = ['one', 'two'], answer = () => ({ s
 
 test('a paired device turns its own notifications on and off through the three routes', { timeout: 10000 }, async t => {
   const dir = folder(t), env = { XDG_STATE_HOME: dir }
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env, root: dir, settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
     deps: { loadModule: async specifier => specifier === SERVICES.push ? pushModule : null, clientDist: path.join(dir, 'dist'), log: () => {} },
   })

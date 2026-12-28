@@ -9,7 +9,7 @@ import { CONTRACT, SERVICES } from '../src/web-contract.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
 import { PROTOCOL } from '../src/host-dev.mjs'
 import * as externalModule from '../src/publish-external.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 import { readUiLanguage } from '../src/ui-language.mjs'
 
 const { EXTERNAL } = externalModule
@@ -81,7 +81,7 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
     owner: { create: () => ({}), routes: () => [{ method: 'GET', path: CONTRACT.assets.ownerTheme, raw: true, handler: () => ({ type: 'text/css', body: SECRET }) }] },
     external: externalModule,
   }
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env, root: dir, instance,
     settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'host-dev-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601', 'publish-external-hostname': HOST, 'publish-external-port': '0', ...settings },
     deps: {

@@ -50,7 +50,7 @@ async function recordedUsage() {
   return runtime ? readLimits(runtime) : null
 }
 
-// `gusta accounts record`: the entry the hyper server runs as the second user. Standard input is
+// `gusta accounts record`: the entry the always-on server runs as the second user. Standard input is
 // { "figures": [{ tool, account, percent, resetAt, at, windows }] }, at most RECORD_INPUT_MAX characters.
 export const RECORD_INPUT_MAX = 1_000_000
 async function standardInput() {

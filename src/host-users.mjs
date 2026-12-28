@@ -15,8 +15,8 @@ import { handOverSettings } from './settings.mjs'
 import { handOverDefaults } from './learned-defaults.mjs'
 import { setOwnerCommand } from './workspace.mjs'
 
-// The two users of a hyper server (ARCH-18) and the root folder that holds the project clones.
-export const HYPER_USERS = { service: 'gusta', project: 'gusta-work', root: '/srv/gusta' }
+// The two users of a host (ARCH-18) and the root folder that holds the project clones.
+export const HOST_USERS = { service: 'gusta', project: 'gusta-work', root: '/srv/gusta' }
 // One file per account GUSTA created, holding its user id. Only an administrator writes here, unlike the account
 // comment, which the account itself may change. Without the record the account belongs to someone else.
 const RECORDS = '/etc/gusta-hyper'
@@ -27,7 +27,7 @@ const COPY = '/opt/gusta-hyper'
 // The same for a version that runs from elsewhere, such as an upgrade in the service user's home, which is closed to the
 // project user. It is apart from COPY because the first version runs from COPY itself: a return needs it unchanged.
 const RUNNING_COPY = `${COPY}-running`
-export const HYPER_RUNTIME = { bin: `${COPY}/bin`, gusta: `${COPY}/bin/gusta`, version: `${COPY}/version` }
+export const HOST_RUNTIME = { bin: `${COPY}/bin`, gusta: `${COPY}/bin/gusta`, version: `${COPY}/version` }
 const launcherOf = copy => `#!/bin/sh\nexec ${copy}/bin/node ${copy}/gusta/bin/gusta.mjs "$@"`
 // Runs as the project user on a list of paths, separated by NUL, that root wrote: that user may be unable to list a
 // folder and still know a name in it. Prints one path it could change, then `checked`. A path it cannot reach is safe from it.
@@ -47,8 +47,8 @@ trap '[ -e "$work/old" ] || rm -rf "$work"' EXIT
 mkdir "$new" "$new/bin" "$new/gusta"
 { for p in "$node" "$from"; do while :; do printf "%s\\0" "$p"; if [ "$p" = / ]; then break; fi; p=$(dirname "$p"); done; done
 for file in "$@"; do if [ -e "$from/$file" ]; then printf "%s\\0" "$(dirname "$from/$file")"; find "$from/$file" -print0; fi; done; } > "$work/list"
-open=$(cd / && runuser -u ${HYPER_USERS.project} -- sh -c "$probe" < "$work/list") || open="files it could not be checked for"
-[ "$open" = checked ] || refuse "${HYPER_USERS.project} can change the installed Node.js or GUSTA: $open. Install them where only you or root can write."
+open=$(cd / && runuser -u ${HOST_USERS.project} -- sh -c "$probe" < "$work/list") || open="files it could not be checked for"
+[ "$open" = checked ] || refuse "${HOST_USERS.project} can change the installed Node.js or GUSTA: $open. Install them where only you or root can write."
 cp -P "$node" "$new/bin/node"; printf "%s\\n" "$launcher" > "$new/bin/gusta"
 for file in "$@"; do if [ -e "$from/$file" ]; then
   if [ -L "$(dirname "$from/$file")" ]; then refuse "$from/$file is behind a link."; fi
@@ -109,7 +109,7 @@ done`
 // Both users see each file as their own, because a tool replaces its sign-in with a file that only the writer can read.
 // Until the mount is proved, a failure takes back what this run made.
 const SHARE_SCRIPT = `set -e; umask 077; base=$1; unit=$2; for_service=$3; for_project=$4; shift 4
-service=${HYPER_USERS.service}; project=${HYPER_USERS.project}; profiles=$base/profiles; work=$base/work; made=; mounted=
+service=${HOST_USERS.service}; project=${HOST_USERS.project}; profiles=$base/profiles; work=$base/work; made=; mounted=
 refuse() { echo "$1" >&2; exit 1; }
 undo() { if [ -n "$mounted" ]; then umount "$work" || true; fi; if [ -n "$made" ]; then rm -f "$unit"; fi; for one in $made; do rmdir "$one" || true; done; }
 trap undo EXIT
@@ -146,7 +146,7 @@ const SLOW = { timeout: 600_000 }
 const PACKAGE = fileURLToPath(new URL('../', import.meta.url))
 // The copy that the project user runs and loads while the server runs the package in `from`.
 const copyFor = from => path.resolve(from) === `${COPY}/gusta` ? COPY : RUNNING_COPY
-const SUDOERS = { file: '/etc/sudoers.d/gusta-hyper', line: `${HYPER_USERS.service} ALL=(ALL) NOPASSWD:ALL` }
+const SUDOERS = { file: '/etc/sudoers.d/gusta-hyper', line: `${HOST_USERS.service} ALL=(ALL) NOPASSWD:ALL` }
 // runuser keeps the caller's environment. These would point the other user at the caller's files, session or credentials.
 const CALLER_ENV = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'GH_CONFIG_DIR', 'SSH_AUTH_SOCK',
   'XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS']
@@ -195,7 +195,7 @@ export async function inspectUsers({ call = run } = {}) {
     ko: `GUSTA가 계정을 기록하는 ${RECORDS}를 root가 아닌 사용자가 바꿀 수 있습니다. 누가 만들었는지 확인하고 옮기세요.`,
   })
   for (const role of ['service', 'project']) {
-    const name = HYPER_USERS[role], user = await findUser(name, call)
+    const name = HOST_USERS[role], user = await findUser(name, call)
     managed[role] = user?.managed ? user : null
     if (user) absent = false
     const adopt = commandLine(['sudo', ...record(name)])
@@ -206,15 +206,15 @@ export async function inspectUsers({ call = run } = {}) {
   }
   const { service, project } = managed
   if (service?.uid === 0 || project?.uid === 0 || (service && service.uid === project?.uid)) problems.push({
-    en: `${HYPER_USERS.service} and ${HYPER_USERS.project} need user ids of their own, other than 0.`,
-    ko: `${HYPER_USERS.service}와 ${HYPER_USERS.project}에는 0이 아닌 서로 다른 사용자 id가 필요합니다.`,
+    en: `${HOST_USERS.service} and ${HOST_USERS.project} need user ids of their own, other than 0.`,
+    ko: `${HOST_USERS.service}와 ${HOST_USERS.project}에는 0이 아닌 서로 다른 사용자 id가 필요합니다.`,
   })
   if (project) {
-    const groups = await call('id', ['-Gn', HYPER_USERS.project])
-    const extra = groups.stdout?.trim().split(/\s+/).filter(group => group !== HYPER_USERS.project).join(', ')
+    const groups = await call('id', ['-Gn', HOST_USERS.project])
+    const extra = groups.stdout?.trim().split(/\s+/).filter(group => group !== HOST_USERS.project).join(', ')
     if (groups.code !== 0 || extra) problems.push({
-      en: `${HYPER_USERS.project} must be in no group but its own${extra ? `. Remove it from: ${extra}` : ', and its groups could not be read'}.`,
-      ko: `${HYPER_USERS.project}는 자기 그룹에만 속해야 합니다${extra ? `. 다음 그룹에서 빼세요: ${extra}` : '. 그룹을 읽지 못했습니다'}.`,
+      en: `${HOST_USERS.project} must be in no group but its own${extra ? `. Remove it from: ${extra}` : ', and its groups could not be read'}.`,
+      ko: `${HOST_USERS.project}는 자기 그룹에만 속해야 합니다${extra ? `. 다음 그룹에서 빼세요: ${extra}` : '. 그룹을 읽지 못했습니다'}.`,
     })
   }
   return { service, project, problems, absent }
@@ -274,7 +274,7 @@ export async function projectCodeRefusal({ call = run, uid = process.getuid?.(),
 // and reports none as a problem, because a server start, a declared development run and the first run read it too.
 async function unestablished(call) {
   const open = (en, ko) => [{ en: `Whether this machine has a server could not be established: ${en}`, ko: `이 기기에 서버가 있는지 확인하지 못했습니다: ${ko}` }]
-  for (const name of [HYPER_USERS.service, HYPER_USERS.project]) {
+  for (const name of [HOST_USERS.service, HOST_USERS.project]) {
     const lookup = await call('getent', ['passwd', name])
     if (lookup.code === 0) return open(`getent answered for the account ${name}, but not with that account.`, `getent가 ${name} 계정에 대해 그 계정이 아닌 답을 냈습니다.`)
     if (lookup.code !== 2) return open(`the lookup of the account ${name} failed (${said(lookup)}).`, `${name} 계정 조회가 실패했습니다(${said(lookup)}).`)
@@ -284,8 +284,8 @@ async function unestablished(call) {
   // Only English says why it failed in words that are known here.
   const records = await call('stat', ['-c', '%u %f', RECORDS], { env: { ...process.env, LC_ALL: 'C' } })
   if (records.code === 0) return open(
-    `${RECORDS} exists, but neither ${HYPER_USERS.service} nor ${HYPER_USERS.project} does. Find out who made it and move it away.`,
-    `${RECORDS}는 있는데 ${HYPER_USERS.service}와 ${HYPER_USERS.project} 계정은 없습니다. 누가 만들었는지 확인하고 옮기세요.`)
+    `${RECORDS} exists, but neither ${HOST_USERS.service} nor ${HOST_USERS.project} does. Find out who made it and move it away.`,
+    `${RECORDS}는 있는데 ${HOST_USERS.service}와 ${HOST_USERS.project} 계정은 없습니다. 누가 만들었는지 확인하고 옮기세요.`)
   return /No such file/.test(records.stderr) ? [] : open(`${RECORDS} could not be read (${said(records)}).`, `${RECORDS}를 읽지 못했습니다(${said(records)}).`)
 }
 
@@ -296,14 +296,14 @@ export async function serveRefusal({ call = run, uid = process.getuid?.(), platf
   if (platform !== 'linux') return null
   const accounts = await inspectUsers({ call }), { service, project, problems } = accounts
   if (developmentRun({ dev, uid, accounts })) return null
-  if (uid !== service?.uid) return `The server runs only as ${HYPER_USERS.service}: project sessions would get administrator rights from this account. Run gusta vps, then gusta vps start.${problems.map(problem => `\n${problem.en}`).join('')}`
+  if (uid !== service?.uid) return `The server runs only as ${HOST_USERS.service}: project sessions would get administrator rights from this account. Run gusta vps, then gusta vps start.${problems.map(problem => `\n${problem.en}`).join('')}`
   if (problems.length) return problems.map(problem => problem.en).join('\n')
   const launcher = await load('./host-launch.mjs')
-  if (typeof launcher?.projectLauncher !== 'function') return `This build cannot run project sessions as ${HYPER_USERS.project} yet. The server does not start, because they would get administrator rights.`
+  if (typeof launcher?.projectLauncher !== 'function') return `This build cannot run project sessions as ${HOST_USERS.project} yet. The server does not start, because they would get administrator rights.`
   const [command, ...args] = await asProjectUser(['id', '-u'], { call, uid }) ?? ['false']
   const switched = await call(command, args)
   if (project && switched.code === 0 && switched.stdout.trim() === String(project.uid)) return null
-  return `Project sessions cannot run as ${HYPER_USERS.project}: ${said(switched)}. The server does not start, because they would get administrator rights.`
+  return `Project sessions cannot run as ${HOST_USERS.project}: ${said(switched)}. The server does not start, because they would get administrator rights.`
 }
 
 // `interactive` lets sudo ask for the caller's own password: for a command that has the terminal or that the owner types.
@@ -319,9 +319,9 @@ async function asUser(name, argv, { call = run, uid = process.getuid?.(), intera
 
 // Both return the argument list that runs `argv` as that user, or null when GUSTA's user does not exist.
 // The runtime folder lets systemctl --user reach the service user's manager.
-export const asServiceUser = (argv, options) => asUser(HYPER_USERS.service, argv, options, async (user, call) => [`XDG_RUNTIME_DIR=/run/user/${user.uid}`, `PATH=${await servicePath(user, { call })}`])
-export const asProjectUser = (argv, options) => asUser(HYPER_USERS.project, argv, options)
-// Wherever a hyper module is loaded, Git in a folder of the project user runs as that user (src/workspace.mjs).
+export const asServiceUser = (argv, options) => asUser(HOST_USERS.service, argv, options, async (user, call) => [`XDG_RUNTIME_DIR=/run/user/${user.uid}`, `PATH=${await servicePath(user, { call })}`])
+export const asProjectUser = (argv, options) => asUser(HOST_USERS.project, argv, options)
+// Wherever this module is loaded, Git in a folder of the project user runs as that user (src/workspace.mjs).
 setOwnerCommand(argv => asProjectUser(argv))
 
 // Runs an exported function of this package in a process of its own and prints its result as JSON. The variables come
@@ -343,7 +343,7 @@ export async function projectAccess({ env = process.env, call = run, uid = proce
   const accounts = await inspectUsers({ call }), { service, project, problems } = accounts
   if (developmentRun({ dev: readEnv(env, ENV.dev) === '1', uid, accounts })) return null
   if (!service || !project || service.uid !== uid || problems.length) {
-    throw new SkillPackageError([`No project session starts: it needs the server's own users ${HYPER_USERS.service} and ${HYPER_USERS.project}. Run gusta vps.`, ...problems.map(problem => problem.en)].join('\n'))
+    throw new SkillPackageError([`No project session starts: it needs the server's own users ${HOST_USERS.service} and ${HOST_USERS.project}. Run gusta vps.`, ...problems.map(problem => problem.en)].join('\n'))
   }
   const copy = copyFor(from), modules = pathToFileURL(`${copy}/gusta/src/`)
   // sudo hands on nothing of the server's environment.
@@ -388,13 +388,14 @@ async function takeFile(args, option) {
   return { input, args: [...args.slice(0, at), `${option}=/dev/stdin`, ...args.slice(at + (args[at] === option ? 2 : 1))] }
 }
 
-// Re-runs `gusta hyper <args>` as the service user, whose server it is, and takes over its exit code.
+// Runs the command again as the service user, whose server it is, and takes over its exit code. The word is the alias, the
+// one that a server copy of an older version knows (HYPER-59).
 // Returns false when the caller has to run it: the service user itself, a server without that user, another platform,
 // or with `withoutCopy` a server whose own copy of GUSTA is missing.
 // `fileOption` names an option whose file belongs to the caller.
 export async function handToServiceUser(args, { call = run, uid = process.getuid?.(), platform = process.platform, inTerminal = terminal, cwd, env, fileOption, withoutCopy = false, output = text => process.stderr.write(text) } = {}) {
   if (platform !== 'linux') return false
-  const service = await findUser(HYPER_USERS.service, call)
+  const service = await findUser(HOST_USERS.service, call)
   if (!service?.managed || service.uid === uid) return false
   if (!await runtimeVersion({ call })) {
     if (withoutCopy) return false
@@ -403,7 +404,7 @@ export async function handToServiceUser(args, { call = run, uid = process.getuid
     return true
   }
   const { args: handed, input } = fileOption ? await takeFile(args, fileOption) : { args }
-  const gusta = [HYPER_RUNTIME.gusta, 'hyper', ...handed]
+  const gusta = [HOST_RUNTIME.gusta, 'hyper', ...handed]
   // /dev/stdin opens only for the user who made the pipe, so a shell of the service user makes a new one.
   const [program, ...argv] = await asServiceUser(input === undefined ? gusta : ['sh', '-c', 'cat | "$@"', 'sh', ...gusta], { call, uid, interactive: true })
   const code = await inTerminal(program, argv, { cwd, env, input })
@@ -450,7 +451,7 @@ export async function renewRuntime({ env = process.env, call = run, uid = proces
 
 // The accounts to share: `default` of each tool that can, and what the service user's registry adds.
 async function accountsToShare({ call, uid }) {
-  const user = await findUser(HYPER_USERS.service, call)
+  const user = await findUser(HOST_USERS.service, call)
   const tools = AGENT_TOOLS.filter(sharedSignIn), entries = tools.map(tool => ({ tool, label: DEFAULT_ACCOUNT, dir: '' }))
   if (!user?.managed) return entries
   const [command, ...args] = await asServiceUser(['cat', `${user.home}/.config/gusta/accounts`], { call, uid })
@@ -471,7 +472,7 @@ export async function profilesProblem({ call = run, uid = process.getuid?.() } =
   const [base, profiles, work] = await statOf(['', '/profiles', '/work'].map(name => SHARED_SIGN_INS + name), call) ?? []
   if (!(base?.uid === 0 && base.mode === '41ed' && profiles?.uid === service?.uid && work?.folder && work.uid === project?.uid)) {
     const [, major, minor] = (await call('mount', ['--version'])).stdout?.match(/util-linux (\d+)\.(\d+)/)?.map(Number) ?? []
-    return problem(major < 2 || (major === 2 && minor < 39) ? `util-linux ${major}.${minor} cannot map the owner of a mount; it needs 2.39 or newer. Update it first.` : `${SHARED_SIGN_INS}/work is not mounted for ${HYPER_USERS.project}.`)
+    return problem(major < 2 || (major === 2 && minor < 39) ? `util-linux ${major}.${minor} cannot map the owner of a mount; it needs 2.39 or newer. Update it first.` : `${SHARED_SIGN_INS}/work is not mounted for ${HOST_USERS.project}.`)
   }
   const accounts = triples(await accountsToShare({ call, uid }))
   for (const [command, ...args] of [
@@ -501,7 +502,7 @@ export async function ensureProfiles({ call = run, uid = process.getuid?.() } = 
 // Returns {ran: [command lines]}, with `unshared: reason` when only the shared sign-ins failed, {ownerOnly: [command lines]} without administrator rights, or {failed: message, ran}
 // for a failed command or something the owner has to settle. An account, folder or sudoers file of someone else is never changed.
 export async function ensureUsers({ call = run, fs = { mkdtemp, writeFile, rm }, uid = process.getuid?.(), build = packageBuild } = {}) {
-  const { service, project, root } = HYPER_USERS
+  const { service, project, root } = HOST_USERS
   const probe = uid === 0 ? await call('sh', ['-c', 'command -v sudo && command -v visudo']) : await call('sudo', ['-n', 'true'])
   if (uid !== 0 && probe.missing) return { failed: 'sudo is not installed. Run this once as root, which installs it.', ran: [] }
   const admin = uid === 0 || probe.code === 0, noSudo = uid === 0 && probe.code !== 0
@@ -561,9 +562,9 @@ export async function ensureUsers({ call = run, fs = { mkdtemp, writeFile, rm },
       line: commandLine(['sudo', ...argv]),
       act: async () => {
         await execute(argv, `copy Node.js and GUSTA to ${COPY}`)
-        const [command, ...args] = await asServiceUser([HYPER_RUNTIME.gusta, '--version'], { call, uid })
+        const [command, ...args] = await asServiceUser([HOST_RUNTIME.gusta, '--version'], { call, uid })
         const result = await call(command, args)
-        if (result.code !== 0) throw new Error(`${service} cannot run ${HYPER_RUNTIME.gusta}: ${said(result)}`)
+        if (result.code !== 0) throw new Error(`${service} cannot run ${HOST_RUNTIME.gusta}: ${said(result)}`)
       },
     })
   }
@@ -585,7 +586,7 @@ const said = result => (result.stderr || result.stdout || `exit code ${result.co
 
 // Problems with the project user's sudo rights. An answer that does not say "none" counts as one.
 async function projectRights(privileged) {
-  const { project } = HYPER_USERS
+  const { project } = HOST_USERS
   const listed = await privileged(['env', 'LC_ALL=C', 'sudo', '-n', '-l', '-U', project])
   const text = `${listed.stdout}\n${listed.stderr}`
   if (/may run the following/.test(text)) return [`${project} has sudo rights. Remove its sudoers rule: it runs project sessions.`]
@@ -596,7 +597,7 @@ async function projectRights(privileged) {
 async function installSudoers({ execute, fs }) {
   const folder = await fs.mkdtemp(path.join(tmpdir(), 'gusta-sudoers-'))
   try {
-    const draft = path.join(folder, 'gusta-hyper')
+    const draft = path.join(folder, 'sudoers')
     await fs.writeFile(draft, `${SUDOERS.line}\n`, { mode: 0o600 })
     await execute(['visudo', '-cf', draft])
     await execute(['install', '-m', '0440', draft, SUDOERS.file])

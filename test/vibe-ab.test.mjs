@@ -10,7 +10,7 @@ import { fixture, git, signedIn } from './helpers/vibe-fixture.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { processAlive } from '../src/loop-control.mjs'
 import { projectId } from '../src/web-contract.mjs'
-import { fakeHyper } from './helpers/fake-web.mjs'
+import { fakeWeb } from './helpers/fake-web.mjs'
 import { abStart, abRun, abServe, abExec, abStatus, abKeep, abStop, abClose, copyTree, scaffoldWarnings } from '../src/vibe-ab.mjs'
 import { choices } from '../src/choices.mjs'
 import { renderHub, hubModel, viewPath, createHub, readFeedback, hubMain, refusesFrame, saveError, hubPost } from '../src/vibe-ab-hub.mjs'
@@ -431,9 +431,9 @@ test('stop --remove refuses a comparison whose choice cannot be read before a sc
   assert.equal((await choices({ targetRoot: root, archived: true })).groups.find((group) => group.id === 'showcase:sealed').discarded, true)
 })
 
-test('with a hyper orchestrator each served variant gets a preview address, and stop and keep close them', async (t) => {
+test('with the always-on server each served variant gets a preview address, and stop and keep close them', async (t) => {
   const { root, temporary } = await project(t, 'shown')
-  const { env, open, bodies } = await fakeHyper(t)
+  const { env, open, bodies } = await fakeWeb(t)
   await abStart({ targetRoot: root, slug: 'shown', variants: 2, basePort: 4841 })
   const promptFile = path.join(temporary, 'a.md'); await writeFile(promptFile, 'Build it.')
   await abRun({ targetRoot: root, slug: 'shown', variant: 'a', promptFile }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: session('a') })
@@ -453,9 +453,9 @@ test('with a hyper orchestrator each served variant gets a preview address, and 
   assert.equal(open.size, 0)
 })
 
-test('with a hyper orchestrator a variant that never becomes ready reports its reason without the log, and a refused report changes nothing', async (t) => {
+test('with the always-on server a variant that never becomes ready reports its reason without the log, and a refused report changes nothing', async (t) => {
   const { root } = await project(t, 'unready')
-  const { env, open, bodies } = await fakeHyper(t)
+  const { env, open, bodies } = await fakeWeb(t)
   await abStart({ targetRoot: root, slug: 'unready', variants: 2, basePort: 4851 })
   // a ends at once, b answers with an error page.
   const command = `node -e "console.error('private detail'); if (process.env.GUSTA_AB_VARIANT === 'a') process.exit(3); require('http').createServer((q, s) => { s.statusCode = 500; s.end() }).listen(process.env.PORT)"`
@@ -467,8 +467,8 @@ test('with a hyper orchestrator a variant that never becomes ready reports its r
   assert.deepEqual([...bodies].sort((a, b) => a.failed.name.localeCompare(b.failed.name)),
     [failed('unready-a', 'The server command ended before the screen answered.'), failed('unready-b', 'The screen answered with status 500.')])
   assert.equal(open.size, 0)
-  // No orchestrator runs under this state folder.
-  const alone = await serve({ ...env, XDG_STATE_HOME: path.join(root, 'no-hyper') })
+  // No always-on server runs under this state folder.
+  const alone = await serve({ ...env, XDG_STATE_HOME: path.join(root, 'no-server') })
   assert.deepEqual(alone.variants.map(({ ready }) => ready), [false, false])
   assert.equal(bodies.length, 2)
   await abStop({ targetRoot: root, slug: 'unready', env })

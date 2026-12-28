@@ -20,7 +20,7 @@ import { planInstruction, settingInstruction, watchTurn } from './chat-progress.
 import { identityEnvironment } from './git-identity.mjs'
 import { CONVERSATION_ENV, CONVERSATION_ID } from './learned-defaults.mjs'
 import { PROJECT_ENV } from './web-contract.mjs'
-import { HYPER_USERS } from './host-users.mjs'
+import { HOST_USERS } from './host-users.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { ownModel } from './own-model.mjs'
 import { reportedModels } from './agent-catalog.mjs'
@@ -66,17 +66,17 @@ export const assignment = 'Run `gusta agents brief` before the first delegated w
 const routing = cli => `Use the bundled GUSTA CLI (node ${JSON.stringify(cli)}) for all GUSTA commands. Delegate scouting that needs more than a few source files via work scout. Delegate implementation and independent review via the loop or work run the routed skill names, with --review all on vibe loop or work start. ${assignment} Add work scout --difficulty hard only when the question needs a design judgement across modules or an earlier scout's answer was not good enough. Never launch subagents directly. When you started sessions, name each in your answer: loop, scout, worker or reviewer, its task or question, and its tool and model once known. ${settingRule} If blocked, report the reason.`
 const editSettings = cli => `${settingRule} Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, name Bypass access for the change.`
 
-// A room under the hyper orchestrator (the server's mark) can put a branch on a public address.
 // ARCH-39: what the command prints at the repeat that asks is its own instruction, so this names no count.
 export const learnedNote = "When the owner's own message gives a standing instruction (how to work from now on, beyond this request), record it: compare it by meaning with the `candidates` given above first, then run gusta taste note --repeat <id> for a match or gusta taste note --line '<instruction>' for a new one. Write the line in the owner's language, without a credential or personal data. Do what the command prints."
 // Without Bypass the session may be unable to run the command: the owner hears which access records it.
 // `cli`: null where the prompt names the CLI already.
 const learnedAccess = cli => `${cli ? `Run gusta as node ${JSON.stringify(cli)}. ` : ''}If this access denies the command, record nothing, tell the owner once that Bypass access records a standing instruction, and go on with the request.`
-const hyperPreview = "This conversation runs under the always-on server. A preview's serve command runs in a new worktree with tracked files only, so it supplies the environment values and API the screen needs. The address is public HTTPS: the screen calls an API on its own origin or over HTTPS, never localhost. `/api/` and `/local/` paths are not answered. The serve command binds to 127.0.0.1 on `$PORT` only. To show a branch's working screen as a showcase, run `gusta web preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
+// A room under the always-on server (the server's mark) can put a branch on a public address.
+const webPreview = "This conversation runs under the always-on server. A preview's serve command runs in a new worktree with tracked files only, so it supplies the environment values and API the screen needs. The address is public HTTPS: the screen calls an API on its own origin or over HTTPS, never localhost. `/api/` and `/local/` paths are not answered. The serve command binds to 127.0.0.1 on `$PORT` only. To show a branch's working screen as a showcase, run `gusta web preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
 // The project's sessions hold no administrator rights there (ARCH-18).
-const hyperRights = 'This server gives the project no administrator rights. When a step needs them, run `gusta web request --kind <containers|system-package|network-port|other> --reason "<why>"` and follow its output. On exit 75 end the turn.'
+const webRights = 'This server gives the project no administrator rights. When a step needs them, run `gusta web request --kind <containers|system-package|network-port|other> --reason "<why>"` and follow its output. On exit 75 end the turn.'
 // What the project hosts there (HYPER-48). A session asks, and only the owner publishes.
-const hyperLive = "`gusta web live status` prints the state of the product this server hosts for the project and the last publish request.\nTo ask for a publishing of the release branch run `gusta web live publish`, with `--build '<command>' --serve '<command that binds to 127.0.0.1 on $PORT>'` the first time or to change them, and follow its output: it publishes nothing, the owner's press on the card in the room publishes. On exit 75 end the turn.\nName the environment values the product needs with `gusta web live values --set '<JSON list>'`, or with `--values '<JSON list>'` on `publish`: each entry has `name`, `needed` (default true), `about`, `form` and `without`, and the list replaces the earlier one. The owner enters every value in Live: never ask the owner for a value in the conversation, and never enter, suggest or read one."
+const webLive = "`gusta web live status` prints the state of the product this server hosts for the project and the last publish request.\nTo ask for a publishing of the release branch run `gusta web live publish`, with `--build '<command>' --serve '<command that binds to 127.0.0.1 on $PORT>'` the first time or to change them, and follow its output: it publishes nothing, the owner's press on the card in the room publishes. On exit 75 end the turn.\nName the environment values the product needs with `gusta web live values --set '<JSON list>'`, or with `--values '<JSON list>'` on `publish`: each entry has `name`, `needed` (default true), `about`, `form` and `without`, and the list replaces the earlier one. The owner enters every value in Live: never ask the owner for a value in the conversation, and never enter, suggest or read one."
 // The conversation can go on under an older version (HYPER-57, HYPER-59). Its CLI knows the alias word alone, and takes the
 // word after one it does not know for an option.
 const olderCli = 'When the CLI answers that the command `web` itself is unknown (an older one calls the word after `web` an unknown option), run the same arguments once under `gusta hyper`.'
@@ -261,7 +261,7 @@ function writtenText(now = () => new Date().toISOString()) {
 
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
-// `launcher` (src/host-launch.mjs) starts every turn as the project user of a hyper server.
+// `launcher` (src/host-launch.mjs) starts every turn as the project user of a host.
 // `project`: the folder whose settings say how agents run, when the coordinator works in a worktree of it.
 // `progress` gets the text of the turn so far, the activity, and of that text what was written after the last read message
 // or the last answer. Its fourth argument is true when an answer has just ended and the turn goes on: `parts` has it.
@@ -272,7 +272,7 @@ function writtenText(now = () => new Date().toISOString()) {
 export function cliCoordinator({ root, project = root, provider, model, account, access = 'plan', skill, instructions, env, progress, conversation: saved, onPlan, onModel, onSession, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user, now }) {
   const t = translator(language)
   // The service user has administrator rights, and a project session must never get them (ARCH-18).
-  if (!launcher && readEnv(env, PROJECT_ENV.token) && (user ?? userInfo().username) === HYPER_USERS.service) throw new SkillPackageError(`A project session does not start as ${HYPER_USERS.service}.`)
+  if (!launcher && readEnv(env, PROJECT_ENV.token) && (user ?? userInfo().username) === HOST_USERS.service) throw new SkillPackageError(`A project session does not start as ${HOST_USERS.service}.`)
   // The server's own package may be in a home that is closed to the project user, who runs the launcher's copy.
   const cli = launcher?.cli ?? ownCli
   // The CLI reads and saves these keys there by itself (src/settings.mjs).
@@ -301,7 +301,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     told = id
     onSession?.(id)
   }
-  // What a repeat of a standing instruction is counted by (ARCH-39). A hyper conversation has its id already. Elsewhere
+  // What a repeat of a standing instruction is counted by (ARCH-39). A conversation of the server has its id already. Elsewhere
   // it is the id of the saved conversation `saved`, which outlives this coordinator: opening the conversation again, another
   // account and /clear keep it. Without one the conversation gets an id here, kept beside `session`.
   const kept = CONVERSATION_ID.test(saved?.id ?? '') ? saved.id : undefined
@@ -342,7 +342,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     if (instructions) return instructions.trimEnd() + '\n\n' + roleCommands(cli) + '\n' + choiceInstruction + '\n'
     const context = await preferences({ interactive: true })
     const rules = bypass ? direct + '\n' + routing(cli) : writes ? direct + ' ' + editOnly + ' ' + editSettings(cli) : agy ? plan + ' ' + readOnlyNote : plan
-    return context + rules + ownPlace + (writes ? settingsPlace : '') + '\n' + guide + '\n' + learnedNote + (bypass ? '' : ' ' + learnedAccess(writes ? null : cli)) + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (readEnv(env, ENV.mark) ? hyperPreview + '\n' + hyperRights + '\n' + hyperLive + '\n' + olderCli + '\n' : '')
+    return context + rules + ownPlace + (writes ? settingsPlace : '') + '\n' + guide + '\n' + learnedNote + (bypass ? '' : ' ' + learnedAccess(writes ? null : cli)) + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (readEnv(env, ENV.mark) ? webPreview + '\n' + webRights + '\n' + webLive + '\n' + olderCli + '\n' : '')
   }
   async function ask(request, shared, signal, history = [], images = []) {
     // Set before anything is awaited: a message can come before the process runs.

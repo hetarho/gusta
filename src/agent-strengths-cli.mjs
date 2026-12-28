@@ -85,7 +85,7 @@ const readTable = async () => {
   return { ...table, renewal: renewal && !renewal.triedAt ? { ...renewal, outcome: HANDED_OVER } : renewal }
 }
 
-// `gusta agents strengths take`: the entry the hyper server runs as the second user (ARCH-45). Standard input is the
+// `gusta agents strengths take`: the entry the always-on server runs as the second user (ARCH-45). Standard input is the
 // table { schemaVersion, date, entries }, which takes the place of this user's whole record.
 const TAKE = 'take'
 async function takeTable(input) {
@@ -123,7 +123,7 @@ export async function strengthsCLI(args, { read = readTable, renew = renewStreng
     return values.json ? printJSON(table, undefined, output) : output.write(strengthsText(table) + '\n')
   }
   if (action === TAKE) return printJSON(await takeTable(input), undefined, output)
-  // A session of the hyper server's second user: a change there would give the rooms a table of their own.
+  // A session of the always-on server's second user: a change there would give the rooms a table of their own.
   if (globalsHandedOver()) throw new SkillPackageError(`This machine has one table of model strengths, kept by its server for the lobby and every room. Ask in the lobby for: gusta agents strengths ${action}`)
   const result = await { renew, restore }[action]()
   if (values.json) printJSON(result, undefined, output)

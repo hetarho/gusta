@@ -15,7 +15,7 @@ import { networkStatus, serveHttps, startJoin } from './host-network.mjs'
 import { pairingCLI } from './web-pairing.mjs'
 import { INSTALL, prepare } from './host-prepare.mjs'
 import { serviceCLI } from './host-service.mjs'
-import { HYPER_RUNTIME, HYPER_USERS, asProjectUser, asServiceUser, ensureUsers, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath } from './host-users.mjs'
+import { HOST_RUNTIME, HOST_USERS, asProjectUser, asServiceUser, ensureUsers, handToServiceUser, inspectUsers, run, runtimeVersion, servicePath } from './host-users.mjs'
 import { AGENT_TOOLS, PROVIDERS } from './providers.mjs'
 import { SETTINGS, effectiveSettings, readGlobalSettings, vibeSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -59,13 +59,13 @@ async function usersStep(context) {
     const { project, problems } = await inspectUsers({ call })
     if (project && !problems.length) return { state: 'done' }
     return { state: 'failed', text: problems.map(({ en, ko }) => t(en, ko)).join('\n') || t(
-      `The user ${HYPER_USERS.project} is missing. Run gusta vps from your own account or as root.`,
-      `${HYPER_USERS.project} 사용자가 없습니다. 소유자의 계정이나 root로 gusta vps를 실행하세요.`) }
+      `The user ${HOST_USERS.project} is missing. Run gusta vps from your own account or as root.`,
+      `${HOST_USERS.project} 사용자가 없습니다. 소유자의 계정이나 root로 gusta vps를 실행하세요.`) }
   }
   if (!context.service && await earlierServer(context)) {
     const notice = t(
-      `This account already ran the server. The server now runs as the dedicated user ${HYPER_USERS.service}, and you set up projects, devices and accounts again there. Nothing is moved or deleted. If the old server still runs, stop it first: systemctl --user disable --now ${UNIT}`,
-      `이 계정에서 서버를 실행한 적이 있습니다. 이제 서버는 전용 사용자 ${HYPER_USERS.service}로 실행되고, 프로젝트·기기·계정은 그 아래에서 다시 설정합니다. 옮기거나 지우는 것은 없습니다. 이전 서버가 실행 중이면 먼저 멈추세요: systemctl --user disable --now ${UNIT}`)
+      `This account already ran the server. The server now runs as the dedicated user ${HOST_USERS.service}, and you set up projects, devices and accounts again there. Nothing is moved or deleted. If the old server still runs, stop it first: systemctl --user disable --now ${UNIT}`,
+      `이 계정에서 서버를 실행한 적이 있습니다. 이제 서버는 전용 사용자 ${HOST_USERS.service}로 실행되고, 프로젝트·기기·계정은 그 아래에서 다시 설정합니다. 옮기거나 지우는 것은 없습니다. 이전 서버가 실행 중이면 먼저 멈추세요: systemctl --user disable --now ${UNIT}`)
     const answer = await context.choose(notice, [t('Stop here', '여기서 멈추기'), t('Continue', '계속하기')])
     if (answer !== 1) return { state: 'owner', text: answer === undefined ? `${notice}\n${context.needsTerminal}` : t('Nothing was changed.', '바꾼 것이 없습니다.') }
   }
@@ -77,7 +77,7 @@ async function usersStep(context) {
   if (result.unshared) context.show(t(`Project sessions cannot use the signed-in accounts yet: ${result.unshared}`, `프로젝트 세션은 아직 로그인된 계정을 쓸 수 없습니다: ${result.unshared}`))
   // The service user has settings of its own, where the owner's language is not known yet.
   if (context.language !== 'en') {
-    const [command, ...args] = await asServiceUser([HYPER_RUNTIME.gusta, 'language', context.language], { call, uid }) ?? ['false']
+    const [command, ...args] = await asServiceUser([HOST_RUNTIME.gusta, 'language', context.language], { call, uid }) ?? ['false']
     await call(command, args)
   }
   return context.handOver()
@@ -228,8 +228,8 @@ async function gitHostStep(context) {
     const linked = await runs(GIT_HOST.useInGit)
     if (linked.code !== 0) {
       const text = t(
-        `Git does not use the GitHub sign-in yet: ${said(linked)}\nRun: sudo -H -u ${HYPER_USERS.project} -- ${GIT_HOST.useInGit.join(' ')}`,
-        `Git이 아직 GitHub 로그인을 쓰지 않습니다: ${said(linked)}\n실행할 명령: sudo -H -u ${HYPER_USERS.project} -- ${GIT_HOST.useInGit.join(' ')}`)
+        `Git does not use the GitHub sign-in yet: ${said(linked)}\nRun: sudo -H -u ${HOST_USERS.project} -- ${GIT_HOST.useInGit.join(' ')}`,
+        `Git이 아직 GitHub 로그인을 쓰지 않습니다: ${said(linked)}\n실행할 명령: sudo -H -u ${HOST_USERS.project} -- ${GIT_HOST.useInGit.join(' ')}`)
       return { state: 'done', text, open: [text] } // no row of the check tells this
     }
   }
@@ -243,7 +243,7 @@ async function moreSignInsStep(context) {
     if (answer !== 0 || await (deps.signIn ?? signInTerminal)({ tool, label: DEFAULT_ACCOUNT }) !== true) skipped.push(tool)
   }
   if (!skipped.length) return { state: 'done' }
-  const command = tool => `sudo -H -u ${HYPER_USERS.service} -- env PATH=${env.PATH} gusta agents accounts sign-in ${tool}`
+  const command = tool => `sudo -H -u ${HOST_USERS.service} -- env PATH=${env.PATH} gusta agents accounts sign-in ${tool}`
   const open = [t('Sign in later with:', '나중에 로그인하는 명령:'), ...skipped.map(command)]
   return { state: 'done', note: t(`not signed in: ${skipped.join(', ')}`, `로그인 안 됨: ${skipped.join(', ')}`), text: open.join('\n'), open }
 }
@@ -381,7 +381,7 @@ export async function firstRunCLI(command, args = [], deps = {}) {
   const prompt = deps.choose ?? (process.stdin.isTTY && process.stdout.isTTY ? chooseInTerminal : null)
   const { service } = await inspectUsers({ call }), isService = service?.uid === uid
   // The caller's own folder until the server's root folder is certain to exist.
-  const root = isService ? HYPER_USERS.root : deps.home ?? homedir()
+  const root = isService ? HOST_USERS.root : deps.home ?? homedir()
   if (isService) {
     // A plain login of the service user lacks what the hand-over sets: its own programs and its service manager.
     env.PATH = await servicePath(service, { call })
@@ -414,8 +414,8 @@ export async function firstRunCLI(command, args = [], deps = {}) {
       const ignore = () => {} // Ctrl-C is for the program that has the terminal.
       process.on('SIGINT', ignore)
       try {
-        const handed = await handToServiceUser([command, ...args], { call, uid, platform, inTerminal, cwd: HYPER_USERS.root, env })
-        return handed ? { state: 'handed-over' } : { state: 'failed', text: t(`The user ${HYPER_USERS.service} was not created.`, `${HYPER_USERS.service} 사용자가 만들어지지 않았습니다.`) }
+        const handed = await handToServiceUser([command, ...args], { call, uid, platform, inTerminal, cwd: HOST_USERS.root, env })
+        return handed ? { state: 'handed-over' } : { state: 'failed', text: t(`The user ${HOST_USERS.service} was not created.`, `${HOST_USERS.service} 사용자가 만들어지지 않았습니다.`) }
       } finally { process.off('SIGINT', ignore) }
     },
   }

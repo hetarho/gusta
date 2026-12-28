@@ -1,4 +1,4 @@
-// `gusta hyper live`: a project session reads what its project hosts (HYPER-48) over the project's channel and asks the
+// `gusta web live`: a project session reads what its project hosts (HYPER-48) over the project's channel and asks the
 // owner to publish, and names the environment values the product needs. No step here publishes or takes a value of an
 // environment value, and the server's answers hold no saved value.
 import { setTimeout as delay } from 'node:timers/promises'
@@ -12,7 +12,7 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 
 // The state waits some seconds for the remote. A server that hangs must not hold the command past the tool's time limit.
 export const LIVE_CLI = { timeoutMs: 30_000 }
-// `gusta hyper request` ends with the same code when the owner has not answered: the session ends its turn.
+// `gusta web request` ends with the same code when the owner has not answered: the session ends its turn.
 const LATER = 75
 const FIELDS = 'name, needed, about, form, without'
 const USAGE = `gusta web live status [--json] | publish [--build <command> --serve <command>] [--values '<JSON list>'] | values --set '<JSON list>'

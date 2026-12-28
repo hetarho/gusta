@@ -234,9 +234,9 @@ export function filterAnswer(name, value, grant) {
 }
 
 /**
- * @param {import('./web-contract.mjs').HyperEvent} event replayed or live
+ * @param {import('./web-contract.mjs').ServerEvent} event replayed or live
  * @param {Set<string>} [openLobby] the ids of the lobby conversations that are tabs now. Another one gives nothing.
- * @returns {import('./web-contract.mjs').HyperEvent | null} the event with the data an external session may read
+ * @returns {import('./web-contract.mjs').ServerEvent | null} the event with the data an external session may read
  */
 export function filterEvent(event, grant, openLobby = new Set()) {
   const data = eventData(event, grant, openLobby)

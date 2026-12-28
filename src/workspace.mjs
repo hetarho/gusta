@@ -13,7 +13,7 @@ export const withGitEnv = (variables, run) => added.run(variables, run)
 const SHOW_LIMIT = 4 * 1024 * 1024
 
 // Git refuses a folder of another user before it reads anything in it. Whoever knows the owner of the folders registers
-// how to run a command as that owner: on a hyper server the projects are the project user's (ARCH-18, src/host-users.mjs).
+// how to run a command as that owner: on a host the projects are the project user's (ARCH-18, src/host-users.mjs).
 // Without a registration, or when it answers null, the refusal stays.
 let ownerCommand = null
 export function setOwnerCommand(wrap) { ownerCommand = wrap }

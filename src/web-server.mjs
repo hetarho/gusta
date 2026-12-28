@@ -10,8 +10,8 @@ import path from 'node:path'
 import { IMAGE_LIMIT } from './editor-chat.mjs'
 import { ENV, readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { CLIENT_DIST, clientBuild, CONTRACT, hyperStateDir, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './web-contract.mjs'
-import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devLiveRoutes, devRefusal, forwardDevRead, PROTOCOL, validateHyperPorts } from './host-dev.mjs'
+import { CLIENT_DIST, clientBuild, CONTRACT, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES, webStateDir } from './web-contract.mjs'
+import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devLiveRoutes, devRefusal, forwardDevRead, PROTOCOL, validateHostPorts } from './host-dev.mjs'
 import { createJournal } from './web-journal.mjs'
 import { createExternalListener } from './publish-external-listener.mjs'
 import { serveHttps } from './host-network.mjs'
@@ -290,7 +290,7 @@ function record(file, server, fs, t) {
  * renewRuntime, which prod awaits before it creates a service, dailyUsageRead, which starts the accounts' daily read, and
  * keepStrengths, which starts the renewal and the sharing of the table of model strengths.
  */
-export async function createHyperServer({ env = process.env, root, settings, instance = readEnv(env, INSTANCE_ENV) ?? 'prod', deps = {} }) {
+export async function createWebServer({ env = process.env, root, settings, instance = readEnv(env, INSTANCE_ENV) ?? 'prod', deps = {} }) {
   const {
     fs = nodeFs, clock = Date.now, randomBytes: random = randomBytes, lookup = dnsLookup, createServer = http.createServer,
     loadModule: load = loadModule, clientDist = CLIENT_DIST, uptime = os.uptime, alive = processAlive,
@@ -298,14 +298,14 @@ export async function createHyperServer({ env = process.env, root, settings, ins
   } = deps
   const t = translator(await readUiLanguage())
   if (!CONTRACT.instances.includes(instance)) throw new SkillPackageError(`Unknown server instance: ${instance}`)
-  validateHyperPorts(settings)
-  const file = instance === 'dev' ? path.join(hyperStateDir(env), 'server-dev.json') : serverFile(env)
+  validateHostPorts(settings)
+  const file = instance === 'dev' ? path.join(webStateDir(env), 'server-dev.json') : serverFile(env)
   const bind = await resolveBind(settings['web-bind'], lookup, t)
   refuseSecondServer(file, { fs, clock, uptime, alive, t })
   // Not earlier: a second server must not replace the copy that the running one uses.
   if (instance === 'prod') await deps.renewRuntime?.()
 
-  const journal = instance === 'prod' ? createJournal({ dir: path.join(hyperStateDir(env), 'events'), clock, fs }) : undefined
+  const journal = instance === 'prod' ? createJournal({ dir: path.join(webStateDir(env), 'events'), clock, fs }) : undefined
   const context = { env, root, settings, journal, services: {}, clock, deps, instance, protocol: PROTOCOL,
     // Read when asked: the files are served from the disk too.
     clientBuild: async () => {
@@ -431,7 +431,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
         { ...CONTRACT.routes.additions, handler: () => owner.additions() },
         ...devLiveRoutes,
       ])
-      fs.mkdirSync(hyperStateDir(env), { recursive: true, mode: 0o700 })
+      fs.mkdirSync(webStateDir(env), { recursive: true, mode: 0o700 })
     } else {
       for (const [name, specifier] of Object.entries(SERVICES)) {
         const module = await load(specifier)
@@ -475,7 +475,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
     const { rooms, lobby, owner, accounts } = context.services
     const told = what => error => log(`${what}: ${error?.name} ${error?.code ?? ''}\n`)
     rooms?.resume?.().catch(told('The rooms with a working run did not open'))
-    // The server starts the daily read of every account's usage (ARCH-16) and never waits for it. `gusta hyper serve`
+    // The server starts the daily read of every account's usage (ARCH-16) and never waits for it. `gusta vps serve`
     // asks for it: a server that a test creates asks no tool of the machine.
     if (deps.dailyUsageRead) Promise.resolve().then(() => accounts?.readDaily?.()).catch(told('The daily usage read did not start'))
     // Beside it, whatever the day: the projects' records get the figures the server already holds.
@@ -504,7 +504,7 @@ export async function serveCLI(command, args, deps = {}) {
     const result = await (deps.serveHttps ?? serveHttps)({ port, httpsPort: port })
     if (result.state !== 'serving') throw new SkillPackageError(`Private HTTPS could not start: ${result.message ?? result.state}`)
   } }
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env, instance: args[1] ?? readEnv(env, INSTANCE_ENV) ?? 'prod',
     root: nodeFs.realpathSync(process.cwd()), settings: Object.fromEntries(settings.map(({ key, value }) => [key, value])), deps: serverDeps,
   })

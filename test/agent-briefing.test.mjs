@@ -205,7 +205,7 @@ test('turning off automatic renewals leaves the manual renew command available',
   assert.equal((await readRenewal()).checkedAt, iso(0))
 })
 
-test('a briefing leaves renewal to hyper both on the server and in a session it started', async t => {
+test('a briefing leaves renewal to the always-on server, both on its machine and in a session it started', async t => {
   const { env, run } = await renewalFixture(t)
   let starts = 0
   const start = () => starts++

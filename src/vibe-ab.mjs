@@ -147,7 +147,7 @@ function stopAll(record) {
   record.hub = null
 }
 
-// With a hyper orchestrator running, each served variant has a preview address.
+// With the always-on server running, each served variant has a preview address.
 export const previewName = (slug, name) => `${slug}-${name}`
 // The comparison and variant behind a preview name, among the comparisons this clone records. A slug can hold a hyphen
 // itself, so the name is matched against each recorded variant. null when no record names it.

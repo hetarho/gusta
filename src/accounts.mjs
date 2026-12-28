@@ -13,7 +13,7 @@ const PROFILE_VARIABLES = new Map([['claude', 'CLAUDE_CONFIG_DIR'], ['codex', 'C
 const LABEL = /^[a-z0-9-]{1,24}$/
 const profileRoot = () => machineFile('account-profiles')
 
-// On a hyper server the service user and the project user share the sign-in of an account and nothing else (ARCH-18).
+// On a host the service user and the project user share the sign-in of an account and nothing else (ARCH-18).
 // `profiles` belongs to the service user. `work` shows the same files as the project user's own, through a mapped mount.
 // Each holds one folder per account, <tool>-<label>, with sign-in files only. src/host-users.mjs sets them up.
 export const SHARED_SIGN_INS = '/var/lib/gusta-accounts'

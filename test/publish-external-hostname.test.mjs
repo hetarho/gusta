@@ -9,7 +9,7 @@ import { CONTRACT, SERVICES } from '../src/web-contract.mjs'
 import * as domainModule from '../src/publish-domain.mjs'
 import * as externalModule from '../src/publish-external.mjs'
 import * as hostModule from '../src/publish-external-hostname.mjs'
-import { createHyperServer } from '../src/web-server.mjs'
+import { createWebServer } from '../src/web-server.mjs'
 import { connectedSites, siteFiles } from '../src/publish-sites.mjs'
 
 const { create, externalCLI, routes } = hostModule
@@ -426,7 +426,7 @@ async function serve(t, settings, instance) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-external-host-'))
   const { world, context } = machine({ host: settings['publish-external-hostname'] })
   const modules = { [SERVICES.external]: externalModule, [SERVICES.externalHost]: hostModule }
-  const server = await createHyperServer({
+  const server = await createWebServer({
     env: { XDG_STATE_HOME: dir }, root: dir, instance,
     settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'host-dev-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601', 'publish-external-port': '0', ...settings },
     deps: { loadModule: async specifier => modules[specifier] ?? null, createDevOwner: async () => ({}), externalHost: context.deps.externalHost, log: () => {} },

@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import nodeFs from 'node:fs'
 import path from 'node:path'
 import { openConversation } from './conversations.mjs'
-import { CONTRACT, hyperStateDir } from './web-contract.mjs'
+import { CONTRACT, webStateDir } from './web-contract.mjs'
 
 const LOBBY = 'lobby', ROOM = 'room:'
 export const PAGE = { default: 40, max: 100 }
@@ -28,7 +28,7 @@ function titleOf(text) {
 
 /**
  * @param {object} options
- * @param {string} options.dir the state folder of the hyper server
+ * @param {string} options.dir the state folder of the server
  * @param {import('./web-contract.mjs').Journal} options.journal
  * @param {(place: string) => Promise<{list: Function, read: Function} | null>} options.store the saved conversations of
  *   a place, as `openConversation` answers them. null = there is no such place.
@@ -415,7 +415,7 @@ export function create({ env, root, journal, services, clock, deps }) {
   // Opening the store takes over what an earlier version saved. One handle per folder reads the files anew each time.
   const opened = new Map()
   return createConversations({
-    dir: hyperStateDir(env), journal, clock, fs: deps.fs,
+    dir: webStateDir(env), journal, clock, fs: deps.fs,
     async store(place) {
       const id = place.slice(ROOM.length), project = place === LOBBY ? null : await services.projects?.find(id)
       // The lookup takes a name too, which is not a place.

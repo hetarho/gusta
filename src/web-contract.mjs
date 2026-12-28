@@ -1,4 +1,4 @@
-// What every hyper orchestrator module agrees on. The web client imports the same JSON.
+// What every module of the screen, the host and the publishing agrees on. The web client imports the same JSON.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { ENV, readEnv } from './env-names.mjs'
 
 /**
- * @typedef {{id: number, at: string, stream: string, kind: string, data: any, conversation?: string}} HyperEvent
+ * @typedef {{id: number, at: string, stream: string, kind: string, data: any, conversation?: string}} ServerEvent
  *   `at` is an ISO time. A `frame` event carries a Chat engine frame unchanged. `conversation` is the id of the
  *   conversation the event belongs to. Without it the event is about the whole stream or comes from an earlier version.
  *   A `conversations` event on the stream of a place carries one ConversationRecord that changed.
@@ -18,8 +18,8 @@ import { ENV, readEnv } from './env-names.mjs'
  *
  * @typedef {object} Journal
  * @property {(stream: string, kind: string, data?: any, conversation?: string) => number} append returns the event id
- * @property {(id: number, streams?: string[]) => HyperEvent[]} since events after `id`; no `streams` = every stream
- * @property {(fn: (event: HyperEvent) => void) => (() => void)} subscribe returns unsubscribe
+ * @property {(id: number, streams?: string[]) => ServerEvent[]} since events after `id`; no `streams` = every stream
+ * @property {(fn: (event: ServerEvent) => void) => (() => void)} subscribe returns unsubscribe
  *
  * @typedef {{id: string, name: string, root: string}} Project
  * @typedef {object} Projects
@@ -188,9 +188,9 @@ import { ENV, readEnv } from './env-names.mjs'
  * @property {string[]} [told] on the newest page: the lines the server told after the last turn that `frames` does not hold
  * @property {string | null} next the `before` of the page before this one
  * @property {number} at the journal id of this answer: take only later events after it
- * @property {HyperEvent[]} standing on the newest page: the frames from before `frames` that still hold (`ready`, `plan`,
+ * @property {ServerEvent[]} standing on the newest page: the frames from before `frames` that still hold (`ready`, `plan`,
  *   `questions`, `run`, `waiting`) and the `answer` of the last saved turn, for its buttons and its proposal
- * @property {HyperEvent[]} frames on the newest page: the frames since the last turn in `turns`, without `history` frames
+ * @property {ServerEvent[]} frames on the newest page: the frames since the last turn in `turns`, without `history` frames
  *
  * @typedef {{text: string, photos: {mediaType: string, data: string}[]}} WaitingMessage
  *   `GET …/conversations/:conversation/waiting/:waiting`: a message that waits in the open engine, as its writer sent it, by the
@@ -460,7 +460,7 @@ import { ENV, readEnv } from './env-names.mjs'
  * @property {(id: string) => Promise<void>} close
  * @property {(project?: string) => Promise<object[]>} list
  *
- * @typedef {object} HyperContext passed to every service module
+ * @typedef {object} WebContext passed to every service module
  * @property {NodeJS.ProcessEnv} env
  * @property {string} root the folder that holds the project clones
  * @property {object} settings
@@ -473,14 +473,14 @@ import { ENV, readEnv } from './env-names.mjs'
  * @property {() => Promise<{build?: string}>} clientBuild the name of the client build served now, for a session answer
  * @property {() => string[]} pairedDevices the ids of the devices paired now
  *
- * @typedef {object} HyperRequest
+ * @typedef {object} WebRequest
  * @property {{[name: string]: string}} params URL-decoded `:name` segments of the route path
  * @property {URLSearchParams} query
  * @property {any} body the parsed JSON body, undefined when the request has none
  * @property {string} [project] the project id of the token, on a `/project/` route only
  * @property {string} [device] the paired device's id, on an `/api/` route of the control listener only
  *
- * @typedef {(request: HyperRequest) => any} HyperHandler
+ * @typedef {(request: WebRequest) => any} WebHandler
  *   Returns the JSON value of a 200 answer, or a promise of it. undefined answers 204 without a body.
  *   To refuse, throw an Error with an integer `statusCode` from 400 to 499 and optional `data`, an object:
  *   `throw Object.assign(new Error('The room is working.'), { statusCode: 409, data: { state: 'working' } })`
@@ -488,16 +488,16 @@ import { ENV, readEnv } from './env-names.mjs'
  *   that does not carry the thrown message.
  *   The server checks pairing, the local token, the host and the body size before it calls a handler.
  *
- * @typedef {object} HyperRoute
+ * @typedef {object} WebRoute
  * @property {'GET' | 'POST' | 'DELETE'} method a local route uses GET or POST, the two callLocal sends
  * @property {string} path one of CONTRACT.routes, CONTRACT.localRoutes or CONTRACT.projectRoutes
  * @property {boolean} [local] true for a `/local/` route
  * @property {boolean} [project] true for a `/project/` route, which only a project token opens.
  *   Its handler receives `request.project`.
- * @property {HyperHandler} handler
+ * @property {WebHandler} handler
  *
  * A service module exports `create(context)`, which returns its service object or a promise of it, and
- * optionally `routes(context, service)`, which returns HyperRoute[].
+ * optionally `routes(context, service)`, which returns WebRoute[].
  * A service that holds a listener, a timer or a child process also has `dispose()`. The server awaits it
  * once at shutdown, in reverse SERVICES order. It is not `close(id)`, which ends one room or preview.
  */
@@ -605,7 +605,7 @@ export const COMMAND_GROUPS = {
     external: { module: './publish-external-hostname.mjs', run: 'externalCLI' },
   },
 }
-export const HYPER_COMMANDS = Object.assign({}, ...Object.values(COMMAND_GROUPS))
+export const WEB_COMMANDS = Object.assign({}, ...Object.values(COMMAND_GROUPS))
 
 // null = the file is not in this build. A module that exists and fails to load still throws.
 export async function loadModule(specifier) {
@@ -613,17 +613,17 @@ export async function loadModule(specifier) {
   return existsSync(url) ? import(url.href) : null
 }
 
-const hyperDir = (base, fallback) => path.join(base && path.isAbsolute(base) ? base : path.join(homedir(), fallback), 'gusta', 'hyper')
+const webDir = (base, fallback) => path.join(base && path.isAbsolute(base) ? base : path.join(homedir(), fallback), 'gusta', 'hyper')
 
-export const hyperStateDir = (env = process.env) => hyperDir(env.XDG_STATE_HOME, '.local/state')
+export const webStateDir = (env = process.env) => webDir(env.XDG_STATE_HOME, '.local/state')
 
 // The owner's theme, screens and additions. Data, not state: the owner's work lives here.
-export const ownerDir = (env = process.env) => path.join(hyperDir(env.XDG_DATA_HOME, '.local/share'), 'owner')
+export const ownerDir = (env = process.env) => path.join(webDir(env.XDG_DATA_HOME, '.local/share'), 'owner')
 
 // The running server writes this file with mode 0600:
 // {pid, root, control: {host, port}, preview: {port}, localToken, startedAt}
 // control is what server.address() returned after listen: an IP literal, never the web-bind setting.
 // callLocal sends the token there and nowhere else.
-export const serverFile = (env = process.env) => path.join(hyperStateDir(env), 'server.json')
+export const serverFile = (env = process.env) => path.join(webStateDir(env), 'server.json')
 
 export const projectId = root => createHash('sha256').update(realpathSync(root)).digest('hex').slice(0, 12)

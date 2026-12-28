@@ -24,7 +24,7 @@ function fileOf(pathname) {
 }
 
 /**
- * @param {import('./web-contract.mjs').HyperContext} context
+ * @param {import('./web-contract.mjs').WebContext} context
  * @param {object} options
  * @param {any} options.external the service of publish-external.mjs
  * @param {{method: string, pattern: string, handler: Function}[]} options.routes the control server's route table

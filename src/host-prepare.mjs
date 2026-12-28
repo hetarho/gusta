@@ -2,7 +2,7 @@
 // service user, in the root folder and in the lobby's own conversation, so the administrator knows later what it installed.
 import { ACTIVITIES, activityLabel } from './chat-activity.mjs'
 import { editorChat } from './editor-chat.mjs'
-import { HYPER_RUNTIME, HYPER_USERS } from './host-users.mjs'
+import { HOST_RUNTIME, HOST_USERS } from './host-users.mjs'
 import { clean } from './tui-view.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -40,12 +40,12 @@ Install the requirements that the message lists by id, and nothing else:
 
 How to work:
 - Use the system package manager, or the vendor's official package source when the system has no package. Use \`sudo -n\` for administrator rights and unattended options, so that no command waits for an answer.
-- After the installations run \`${HYPER_RUNTIME.gusta} hyper doctor --json\`. Repeat until no listed row has the status "missing". Stop when a row stays missing after you tried its reasonable fixes, and say why.
+- After the installations run \`${HOST_RUNTIME.gusta} hyper doctor --json\`. Repeat until no listed row has the status "missing". Stop when a row stays missing after you tried its reasonable fixes, and say why.
 
 Never do any of these:
 - An owner-only step: signing in to an agent tool or a Git host, joining or approving the private network, or setting web-hostnames. A row with the status "owner-only" is not yours.
 - Writing a credential, token, key or sign-in link anywhere: not to the root folder, a project folder, the spec, a report or any other file, and not in your answer.
-- Reading or changing a project's files, or changing the users ${HYPER_USERS.service} and ${HYPER_USERS.project}, their groups or their sudo rules. Never add a user to the docker group.
+- Reading or changing a project's files, or changing the users ${HOST_USERS.service} and ${HOST_USERS.project}, their groups or their sudo rules. Never add a user to the docker group.
 - Opening a port to the public internet, removing software or deleting data.
 
 At the end report in a few short lines what you installed and, for a listed requirement that is still missing, why. Do not list owner-only steps or anything the message did not list.`

@@ -91,7 +91,7 @@ test('the session read is empty, and where a tool has one it never runs for an a
   assert.deepEqual(ran, ['agy/default'])
 })
 
-test('the first routing of a local day starts one detached read without waiting, a second starts none, and none where the hyper server runs', async t => {
+test('the first routing of a local day starts one detached read without waiting, a second starts none, and none where the always-on server runs', async t => {
   const runtime = await mkdtemp(path.join(os.tmpdir(), 'gusta-usage-read-'))
   t.after(() => rm(runtime, { recursive: true, force: true }))
   const spawned = []

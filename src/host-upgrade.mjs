@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import { checkUpdate, newer } from './cli-update.mjs'
 import { MIGRATIONS } from './web-catalog-migrations.mjs'
 import { callLocal } from './web-cli.mjs'
-import { CONTRACT, hyperStateDir } from './web-contract.mjs'
+import { CONTRACT, webStateDir } from './web-contract.mjs'
 import { startDev, stopDev } from './host-dev.mjs'
 import { openOwner } from './web-owner.mjs'
 import { CATALOG, parseScreenFile, validateDefinition, validateTheme } from './web-screens.mjs'
@@ -19,11 +19,11 @@ import { getPackageInfo } from './package-info.mjs'
 
 export const UPGRADE = { checkMs: 6 * 60 * 60_000 }
 const execute = promisify(execFile)
-export const upgradeCandidateFile = env => path.join(hyperStateDir(env), 'upgrade-candidate.json')
-export const upgradeReportFile = env => path.join(hyperStateDir(env), 'upgrade-report.json')
-export const upgradeBackupFile = env => path.join(hyperStateDir(env), 'upgrade-backup.json')
-export const upgradeRunFile = env => path.join(hyperStateDir(env), 'upgrade-run.json')
-export const previousVersionFile = env => path.join(hyperStateDir(env), 'owner-previous-version.json')
+export const upgradeCandidateFile = env => path.join(webStateDir(env), 'upgrade-candidate.json')
+export const upgradeReportFile = env => path.join(webStateDir(env), 'upgrade-report.json')
+export const upgradeBackupFile = env => path.join(webStateDir(env), 'upgrade-backup.json')
+export const upgradeRunFile = env => path.join(webStateDir(env), 'upgrade-run.json')
+export const previousVersionFile = env => path.join(webStateDir(env), 'owner-previous-version.json')
 export { versionRoot }
 const versionOK = value => value === '0.0.0' || newer(value, '0.0.0')
 
@@ -64,7 +64,7 @@ export async function readUpgradeRun(env, files = fs) {
 
 async function saveUpgradeRun(env, files, state) {
   if (JSON.stringify(publicState(await readUpgradeRun(env, files))) === JSON.stringify(publicState(state))) return
-  await files.mkdir(hyperStateDir(env), { recursive: true, mode: 0o700 })
+  await files.mkdir(webStateDir(env), { recursive: true, mode: 0o700 })
   await writeRecord(upgradeRunFile(env), { ...publicState(state), pid: process.pid, at: new Date().toISOString() }, files)
 }
 
@@ -176,7 +176,7 @@ async function versionsInUse(env, files, home) {
 
 async function devRunning(env, files, alive = processAlive) {
   let record
-  try { record = JSON.parse(await readIfPresent(files, path.join(hyperStateDir(env), 'server-dev.json'))) } catch (error) {
+  try { record = JSON.parse(await readIfPresent(files, path.join(webStateDir(env), 'server-dev.json'))) } catch (error) {
     if (error instanceof SyntaxError) return false
     throw error
   }

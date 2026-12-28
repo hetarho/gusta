@@ -7,7 +7,7 @@ import test from 'node:test'
 import { GIT_HOST } from '../src/host-doctor.mjs'
 import { FIRST_RUN, FIRST_RUN_STEPS, chooseInTerminal, firstRunCLI } from '../src/host-first-run.mjs'
 import { INSTALL } from '../src/host-prepare.mjs'
-import { HYPER_USERS } from '../src/host-users.mjs'
+import { HOST_USERS } from '../src/host-users.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 
 const ORDER = ['Check the server', 'Create the users', 'Install an agent tool', 'Sign in to the tool', 'Install what is missing', 'Join the private network', 'Sign in to the Git host', 'Sign in to other tools', 'Start the server', 'Pair a device']
@@ -134,7 +134,7 @@ test('an unprepared server goes from root through every step to a pairing code',
   assert.deepEqual(FIRST_RUN_STEPS.map(({ id }) => id), ['check', 'users', 'tool', 'sign-in', 'prepare', 'network', 'git-host', 'more-sign-ins', 'start', 'pair'])
   assert.deepEqual(s.names(), ['users', 'terminal', 'install', 'sign-in', 'https', 'service', 'pair'])
   const [, program, line, cwd] = s.events.find(([name]) => name === 'terminal')
-  assert.deepEqual([program, cwd], ['runuser', HYPER_USERS.root])
+  assert.deepEqual([program, cwd], ['runuser', HOST_USERS.root])
   assert.match(line, /\/opt\/gusta-hyper\/bin\/gusta hyper setup$/)
   // The recorded installation of the chosen tool, and a sign-in of its default account.
   assert.deepEqual(s.events.find(([name]) => name === 'install'), ['install', 'set -o pipefail; npm install -g --prefix "$HOME/.local" @openai/codex', true])
@@ -227,7 +227,7 @@ test('gusta web on a host shows the status of a prepared server and runs no step
       const ends = { status: 0, doctor: 1 } // A requirement is missing.
       other.deps.inTerminal = async (command, args, { cwd }) => { handed.push([command, args.slice(-3).join(' '), cwd]); return ends[args.at(-1)] }
       await firstRunCLI('web', [], other.deps)
-      assert.deepEqual(handed, ['status', 'doctor'].map(command => [program, `/opt/gusta-hyper/bin/gusta hyper ${command}`, HYPER_USERS.root]))
+      assert.deepEqual(handed, ['status', 'doctor'].map(command => [program, `/opt/gusta-hyper/bin/gusta hyper ${command}`, HOST_USERS.root]))
       assert.deepEqual([other.text(), other.names(), other.writes, other.state.active, process.exitCode], ['', [], [], active, 0])
       // A refused hand-over is not tried again.
       ends.status = 1
