@@ -7,7 +7,7 @@ import { readSettings, AGENT_TOOLS } from './settings.mjs'
 import { PROVIDERS } from './providers.mjs'
 import { agentCatalog, capability, familyTier, modelFamily } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
-import { BY_DIFFICULTY, OWN_SETTING, effortsFromSettings, modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { BY_DIFFICULTY, OWN_SETTING, effortsFromSettings, modelsFromSettings, parsePreferences, policyFromSettings } from './agent-policy.mjs'
 import { claudeEffort } from './agent-adapter.mjs'
 import { agyEffort } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
@@ -138,13 +138,17 @@ const RUNS_AS = { claude: claudeEffort, agy: agyEffort }
 // runtime). The model and the effort nobody pinned come from the role or options.difficulty (routeAgent),
 // the effort from SETTINGS agents-efforts first when the role is set there.
 // avoid: routes that ended this work with nothing to show.
+// options.prefer: a coordinator's preference (parsePreferences). It is passed over where it cannot run, the answer's
+// preference says why, and a tool or a model named beside it wins.
 // A scout's or a comparison's options.effort runs exactly, or is refused: a tool that does not take it is
 // passed over.
 // A named difficulty (options.difficulty) is refused when the tool runs at its own setting and would drop
-// it: neither a model nor an effort would come from it. A tool whose models cannot be read is left alone.
+// it: neither a model nor an effort would come from it. The model of a preference stands for it. A tool whose models
+// cannot be read is left alone.
 // deps: inspect (inspectProviders), catalog (agentCatalog), now. No model call.
 export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, now = Date.now, avoid = [] } = {}) {
   startOf(role, options.difficulty)
+  const preferred = options.prefer === undefined ? [] : parsePreferences(options.prefer)
   const { settings } = await readSettings({ root })
   const policy = policyFromSettings(settings), { models, efforts } = await delegatedChoices(settings, root)
   const fixed = (options.provider ?? 'auto') !== 'auto' ? options.provider : null
@@ -184,7 +188,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
       (!classes.has(option.tool) || familyTier(option.tool, option.model).tier === classes.get(option.tool))) }
   }
   const blocked = [...incompatible, ...unfit.map(({ tool }) => ({ tool, reason: 'effort-unsupported' })), ...limitBlocks(held).filter((block) => !asNamed || block.family)]
-  const routed = routeAgent({ role, difficulty: options.difficulty, avoid, policy, usage, catalog: offered, models, efforts, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null }, blocked })
+  const routed = routeAgent({ role, difficulty: options.difficulty, preferred, avoid, policy, usage, catalog: offered, models, efforts, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null }, blocked })
   if (!routed.chosen && unfit.length) {
     const takes = unfit.map(({ tool, model, efforts }) => `${runLabel({ tool, model })}의 effort는 ${efforts.join('|') || '없음'}`)
     throw new SkillPackageError(`--effort ${effort}로 ${role === 'scout' ? '탐색' : '실행'}할 수 없습니다 — ${takes.join(', ')}.`, routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
@@ -198,8 +202,8 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   if (!routed.chosen && asNamed) { refuseUnapplied(asNamed); return given(asNamed) }
   if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요(사용량 한도는 리셋 뒤).', routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
   if (routed.warning) process.stderr.write(`경고: ${routed.warning}\n`)
-  refuseUnapplied(routed.chosen)
-  return { ...given(routed.chosen), source: routed.source, ...(routed.warning ? { warning: routed.warning } : {}) }
+  if (routed.source !== 'preference' || !routed.chosen.model) refuseUnapplied(routed.chosen)
+  return { ...given(routed.chosen), source: routed.source, ...(routed.preference ? { preference: routed.preference } : {}), ...(routed.warning ? { warning: routed.warning } : {}) }
 }
 
 export async function workDoctor(options = {}) {

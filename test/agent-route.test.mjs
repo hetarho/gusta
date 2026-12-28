@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { routeAgent, routeNamed, routeRecord, routeLabel, runLabel, DEFAULT_SCORE } from '../src/agent-route.mjs'
-import { EFFORT_ROLES, effortsFromSettings, modelsFromSettings, resolvePolicy } from '../src/agent-policy.mjs'
+import { EFFORT_ROLES, effortsFromSettings, modelsFromSettings, parsePreferences, preferencesOf, resolvePolicy } from '../src/agent-policy.mjs'
 import { limitBlocks, limitStore, routingLimits, routingUsage } from '../src/provider-limits.mjs'
 
 // Two signed-in tools: Claude's aliases at low..max, a Codex catalog of four families at low..xhigh.
 const CLAUDE = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus', 'fable'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh', 'max'], context: null })) }
 const CODEX = { installed: true, loggedIn: true, models: ['luna-mini', 'terra', 'sol', 'astra'].map((model, priority) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh'], context: 272000, priority })) }
 const catalog = (agents, probes = {}) => buildCatalog({ claude: CLAUDE, codex: CODEX, ...probes }, agents)
-const BOTH = ['claude', 'codex']
+const BOTH = ['claude', 'codex'], ALL = [...BOTH, 'agy']
 const AGY = { installed: true, loggedIn: true, models: [{ model: 'gemini-neon', efforts: ['low', 'high'], context: null }] }
 const policy = (tools, switchAt = 90) => ({ tools, switchAt })
 const label = (route) => runLabel(route.chosen)
@@ -497,19 +497,22 @@ test('agents-models: 도구가 제공하지 않는 모델은 무시하고 설정
 
 const chosen = (value) => modelsFromSettings([{ key: 'agents-models', value }])
 const DELEGATED = ['worker', 'reviewer', 'scout', 'variant']
-test('도구 자체 설정(-): 맡김 세션은 run:과 난이도가 있어도 모델·에포트 없이 돌고, 알림은 남기지 않는다', () => {
+test('도구 자체 설정(-): 맡김 세션은 난이도가 있어도 모델·에포트 없이 돌고, 워커만 run:이 가리키는 도구에서 그 모델·에포트를 받는다', () => {
   const own = (tool) => ({ tool, model: null, effort: null })
   const unread = catalog(BOTH, { claude: { ...CLAUDE, models: [], error: 'help-unparsed' } })
   for (const read of [catalog(BOTH), unread, null]) for (const role of DELEGATED) {
     const route = (input) => routeAgent({ role, policy: policy(BOTH), catalog: read, models: chosen('-'), ...input })
     for (const difficulty of [null, 'simple', 'hard']) for (const recommended of [null, 'codex/sol@high', 'codex/retired@low']) {
       const got = route({ difficulty, recommended }), tool = recommended && ['worker', 'reviewer'].includes(role) ? 'codex' : 'claude'
-      assert.deepEqual([got.chosen, got.source, got.score], [own(tool), 'own', null], `${role} ${difficulty} ${recommended}`)
-      assert.deepEqual(got.candidates.map(runLabel).sort(), BOTH)
-      assert.equal(got.notice, undefined)
+      // A model that Codex does not list is passed over, which only a catalog tells.
+      const planned = role === 'worker' && (recommended === 'codex/sol@high' || (recommended && !read))
+      if (planned) assert.deepEqual([label(got), got.source], [recommended, 'task'])
+      else assert.deepEqual([got.chosen, got.source, got.score], [own(tool), 'own', null], `${role} ${difficulty} ${recommended}`)
+      assert.deepEqual(got.candidates.map(runLabel).sort(), planned ? ['claude', recommended] : BOTH)
+      if (role === 'worker' && read) assert.deepEqual(got.skipped, recommended === 'codex/retired@low' ? [{ option: { tool: 'codex', model: 'retired', effort: 'low' }, reason: 'model-unavailable' }] : [])
     }
     // A pin wins, and nothing fills in what it leaves open.
-    assert.deepEqual([label(route({ explicit: { tool: 'codex' } })), label(route({ explicit: { tool: 'claude', model: 'opus' }, difficulty: 'hard' })), label(route({ explicit: { tool: 'claude', effort: 'low' }, recommended: 'claude/opus@high' }))], ['codex', 'claude/opus', 'claude@low'])
+    assert.deepEqual([label(route({ explicit: { tool: 'codex' } })), label(route({ explicit: { tool: 'claude', model: 'opus' }, difficulty: 'hard' })), label(route({ explicit: { tool: 'claude', effort: 'low' }, recommended: 'codex/sol@high' }))], ['codex', 'claude/opus', 'claude@low'])
     assert.deepEqual(route({ explicit: { tool: 'claude', model: 'opus', effort: 'max' } }).chosen, { tool: 'claude', model: 'opus', effort: 'max' })
     // With a catalog the reviewer goes to the other tool whatever the worker ran on.
     if (read && role === 'reviewer') for (const worker of [own('claude'), { tool: 'claude', model: 'fable', effort: 'max' }]) assert.equal(label(route({ worker, recommended: 'claude/opus@high' })), 'codex')
@@ -527,7 +530,7 @@ test('<도구>:difficulty는 선택이 없던 때와 같고, 적지 않은 도�
     assert.deepEqual(routeAgent({ ...input, models: chosen('claude:difficulty,codex:difficulty') }), routeAgent(input))
   }
   const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), models: chosen('claude:difficulty'), ...input })
-  assert.deepEqual([label(route({ recommended: 'claude/sonnet@low' })), label(route()), label(route({ recommended: 'codex/sol@high' }))], ['claude/sonnet@low', 'claude/opus@high', 'codex'])
+  assert.deepEqual([label(route({ recommended: 'claude/sonnet@low' })), label(route()), label(route({ recommended: 'codex/sol@high' }))], ['claude/sonnet@low', 'claude/opus@high', 'codex/sol@high'])
   assert.deepEqual([label(route({ explicit: { tool: 'codex' } })), label(route({ blocked: [{ tool: 'claude' }] }))], ['codex', 'codex'])
   const mixed = route({ models: chosen('claude:sonnet') })
   assert.deepEqual([label(mixed), mixed.source, label(route({ models: chosen('claude:sonnet'), explicit: { tool: 'codex' } }))], ['claude/sonnet@high', 'setting', 'codex'])
@@ -573,11 +576,12 @@ test('도구를 고정한 자체 설정 실행은 카탈로그를 읽지 않는�
 test('도구를 고정한 실행의 agents-efforts: 지원 목록을 읽어 받는 모델이 없으면 경고와 함께 에포트를 빼고, 도구와 모델은 그대로 둔다', async () => {
   const named = (input, read = async () => catalog(BOTH)) => routeNamed({ role: 'worker', policy: policy(BOTH), models: chosen('-'), explicit: { tool: 'claude' }, efforts: set('worker:ultra'), ...input }, read)
   // The tool's own setting (no agents-models): no model Claude lists takes ultra.
-  for (const recommended of [null, 'claude/opus@high']) {
-    const none = await named({ recommended })
-    assert.deepEqual(none.chosen, { tool: 'claude', model: null, effort: null })
-    assert.match(none.warning, /agents-efforts.*worker:ultra.*claude/)
-  }
+  const none = await named({})
+  assert.deepEqual(none.chosen, { tool: 'claude', model: null, effort: null })
+  assert.match(none.warning, /agents-efforts.*worker:ultra.*claude/)
+  // The model of its run: is known, so the effort is fitted to it.
+  const planned = await named({ recommended: 'claude/opus@high' })
+  assert.deepEqual([label(planned), planned.warning], ['claude/opus@max', undefined])
   const taken = await named({ efforts: set('worker:max') })
   assert.deepEqual([taken.chosen, taken.warning], [{ tool: 'claude', model: null, effort: 'max' }, undefined])
   // A run: is fitted to its model, and one the catalog does not list still runs as written.
@@ -650,7 +654,7 @@ test('agents-efforts: 도구 자체 설정에서는 모델 없이 에포트만 �
   for (const role of EFFORT_ROLES) for (const read of [catalog(BOTH), null]) {
     const route = (effort, input = {}) => routeAgent({ role, policy: policy(BOTH), catalog: read, models: chosen('-'), efforts: set(`${role}:${effort}`), ...input })
     const got = route('max', { recommended: 'claude/opus@high', difficulty: role === 'scout' ? 'hard' : null })
-    assert.deepEqual([got.chosen, got.warning], [{ tool: 'claude', model: null, effort: 'max' }, undefined], role)
+    assert.deepEqual([got.chosen, got.warning], [{ tool: 'claude', model: role === 'worker' ? 'opus' : null, effort: 'max' }, undefined], role)
     // Claude lists no model at ultra: no effort and a warning, and the next tool is read on its own.
     const none = route('ultra')
     if (read) assert.match(none.warning, new RegExp(`agents-efforts.*${role}:ultra.*claude`))
@@ -758,4 +762,157 @@ test('an account with a full window is passed over as at its limit until the res
     assert.notEqual(route(both, NOW, [tool, ...BOTH.filter((name) => name !== tool)]).chosen.tool, tool)
     assert.equal(route(both, NOW + HOUR).chosen.account, 'default')
   }
+})
+
+// What the coordinator would like: `--prefer` as routeAgent takes it.
+const prefer = (value) => parsePreferences(value)
+const passed = (route) => route.preference.passed.map(({ option, reason }) => [runLabel(option), reason])
+
+test('a preference is read as <tool>[/<model>][@<effort>], several with commas, and another form is refused with the right one', () => {
+  assert.deepEqual(prefer('codex, claude/opus@high,agy@low,claude/claude-opus-9[1m]'), [{ tool: 'codex' }, { tool: 'claude', model: 'opus', effort: 'high' }, { tool: 'agy', effort: 'low' }, { tool: 'claude', model: 'claude-opus-9[1m]' }])
+  for (const wrong of ['', ',', 'codex,', 'gemini', 'claude/', 'claude/@high', 'claude/opus@', 'claude/opus@loud', 'claude@high@low', 'claude/opus high', 'claude:opus', '@high']) {
+    assert.throws(() => prefer(wrong), (error) => /<도구>\[\/<모델>\]\[@<에포트>\].*codex,claude\/opus@high/.test(error.message), JSON.stringify(wrong))
+  }
+})
+
+test('--prefer beside an option that pins the tool or the model is refused by one check, and an effort or a difficulty goes with it', () => {
+  for (const pins of [{ provider: 'claude' }, { providers: 'claude,codex' }, { model: 'opus' }, { provider: 'claude', model: 'opus' }]) {
+    assert.throws(() => preferencesOf({ prefer: 'codex', ...pins }), (error) => /조정자의 선택/.test(error.message) && /사용자가 고정한/.test(error.message) && Object.keys(pins).every((name) => error.message.includes(`--${name}`)))
+    assert.deepEqual(preferencesOf(pins), [])
+  }
+  assert.throws(() => preferencesOf({ prefer: 'opus' }), /읽을 수 없습니다/)
+  assert.deepEqual(preferencesOf({ prefer: 'codex', provider: 'auto', effort: 'low', difficulty: 'hard', reviewerProvider: 'claude', reviewerModel: 'opus' }), [{ tool: 'codex' }])
+})
+
+test('the first preference that can run is chosen before the run: and before the start by difficulty', () => {
+  const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), ...input })
+  for (const input of [{}, { recommended: 'claude/opus@high' }, { difficulty: 'hard' }, { role: 'scout', difficulty: 'simple' }, { role: 'variant' }, { recommended: 'claude/opus@high', recovery: true }]) {
+    const got = route({ ...input, preferred: prefer('codex/terra@low,claude/haiku@low') })
+    assert.deepEqual([label(got), got.source, got.preference], ['codex/terra@low', 'preference', { asked: prefer('codex/terra@low,claude/haiku@low'), passed: [] }])
+    // After it the next preference, then the order without one.
+    const plain = route(input).candidates.map(runLabel), named = ['codex/terra@low', 'claude/haiku@low']
+    assert.deepEqual(got.candidates.map(runLabel), [...named, ...plain.filter((item) => !named.includes(item))])
+  }
+  const got = route({ recommended: 'claude/opus@high', preferred: prefer('codex/terra@low') })
+  assert.deepEqual(routeRecord(got), { tool: 'codex', model: 'terra', effort: 'low', source: 'preference', recommended: 'claude/opus@high', preference: { asked: prefer('codex/terra@low'), passed: [] } })
+  assert.equal(got.score, got.candidates[0].score)
+  // A tool alone: the route it gets without the preference, at the preferred effort when there is one.
+  for (const [asked, input, wanted] of [['codex', {}, 'codex/sol@high'], ['codex', { difficulty: 'simple' }, 'codex/luna-mini@high'], ['codex@low', {}, 'codex/sol@low'],
+    ['codex', { recommended: 'codex/terra@max' }, label(route({ recommended: 'codex/terra@max', explicit: { tool: 'codex' } }))], ['claude', { recommended: 'claude/sonnet@low' }, 'claude/sonnet@low']]) {
+    assert.equal(label(route({ ...input, preferred: prefer(asked) })), wanted, asked)
+  }
+  // A probe and a coordinator have none.
+  for (const role of ['probe', 'coordinator']) assert.deepEqual(route({ role, preferred: prefer('codex/terra@low') }), route({ role }))
+})
+
+test('a preference that cannot run now is passed over with its reason: the next one, then the route without a preference', () => {
+  const signedOut = (tool) => ({ [tool]: { ...(tool === 'codex' ? CODEX : AGY), loggedIn: false } })
+  const cases = [
+    ['not-installed', {}, 'agy/gemini-neon@high'],
+    ['not-logged-in', { catalog: catalog(ALL, signedOut('agy')) }, 'agy/gemini-neon@high'],
+    ['model-unavailable', { catalog: catalog(ALL, { agy: AGY }) }, 'agy/gemini-retired@high'],
+    ['not-in-policy', { catalog: catalog(ALL, { agy: AGY }), policy: policy(BOTH) }, 'agy/gemini-neon@high'],
+    ['usage-limit', { catalog: catalog(ALL, { agy: AGY }), blocked: [{ tool: 'agy', reason: 'usage-limit' }] }, 'agy/gemini-neon@high'],
+    ['over-switch', { catalog: catalog(ALL, { agy: AGY }), usage: { agy: 95 } }, 'agy/gemini-neon@high'],
+    ['catalog-unread', { catalog: null }, 'agy/gemini-neon@high'],
+  ]
+  for (const [reason, input, asked] of cases) for (const role of DELEGATED) for (const models of [{}, chosen('-')]) for (const recommended of [null, 'claude/sonnet@low']) {
+    const base = { role, recommended, models, policy: policy(ALL), catalog: catalog(ALL), ...input }, note = `${reason} ${role} ${recommended}`
+    const plain = routeAgent(base), none = routeAgent({ ...base, preferred: prefer(asked) })
+    assert.deepEqual([label(none), none.source, passed(none)], [label(plain), plain.source, [[asked, reason]]], note)
+    assert.ok(none.chosen, note)
+    if (!base.catalog) continue
+    const next = routeAgent({ ...base, preferred: prefer(`${asked},codex/terra@low`) })
+    assert.deepEqual([label(next), next.source, passed(next)], ['codex/terra@low', 'preference', [[asked, reason]]], note)
+  }
+  const route = (input) => routeAgent({ policy: policy(ALL), catalog: catalog(ALL, { agy: AGY }), ...input })
+  // Past the switch it still runs while nothing else is under it, and in place of an empty route it runs too.
+  assert.equal(route({ usage: { agy: 95, claude: 95, codex: 91 }, preferred: prefer('agy') }).source, 'preference')
+  assert.deepEqual([label(route({ usage: { agy: 95 }, blocked: BOTH.map((tool) => ({ tool })), preferred: prefer('agy/gemini-neon@low') }))], ['agy/gemini-neon@low'])
+  // Only the model at its limit: the tool runs another one when no model was named.
+  const opus = [{ tool: 'claude', family: 'opus', reason: 'usage-limit' }]
+  assert.deepEqual(passed(route({ blocked: opus, preferred: prefer('claude/opus@high,claude/sonnet@high') })), [['claude/opus@high', 'usage-limit']])
+  assert.equal(label(route({ blocked: opus, preferred: prefer('claude/opus@high,claude/sonnet@high') })), 'claude/sonnet@high')
+  // Nothing can run: as without a preference.
+  const empty = route({ blocked: ALL.map((tool) => ({ tool, reason: 'usage-limit' })), preferred: prefer('codex,agy') })
+  assert.deepEqual([empty.chosen, empty.source, passed(empty)], [null, 'none', [['codex', 'usage-limit'], ['agy', 'usage-limit']]])
+  assert.equal(routeRecord(empty), null)
+  // The account under the switch takes it.
+  const accounts = ['default', 'team'].map((name) => ({ label: name, loggedIn: true })), two = catalog(BOTH, { codex: { ...CODEX, accounts } })
+  assert.equal(route({ catalog: two, policy: policy(BOTH), usage: { 'codex/default': 95, 'codex/team': 10 }, preferred: prefer('codex/terra') }).chosen.account, 'team')
+  // Its only account under the switch does not take that model: it would run past the switch.
+  const past = { catalog: two, policy: policy(BOTH), usage: { 'codex/default': 95, 'codex/team': 10 }, blocked: [{ tool: 'codex', account: 'team', family: 'terra', reason: 'usage-limit' }] }
+  assert.deepEqual([passed(route({ ...past, preferred: prefer('codex/terra') })), route({ ...past, preferred: prefer('codex/sol') }).chosen.account], [[['codex/terra', 'over-switch']], 'team'])
+  assert.deepEqual(passed(route({ catalog: two, policy: { ...policy(BOTH), excludedAccounts: ['codex/default', 'codex/team'] }, preferred: prefer('codex/terra') })), [['codex/terra', 'not-in-policy']])
+})
+
+test('a preferred effort is fitted, the effort of the role replaces it and the chosen model of the tool stands over the preferred one', () => {
+  const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), recommended: 'claude/sonnet@low', ...input })
+  const seen = (input) => { const got = route(input); return [label(got), got.source, passed(got)] }
+  assert.deepEqual(seen({ preferred: prefer('codex/sol@max') }), ['codex/sol@xhigh', 'preference', [['codex/sol@max', 'effort-unsupported']]])
+  assert.deepEqual(seen({ preferred: prefer('codex/sol@max'), efforts: set('worker:medium') }), ['codex/sol@medium', 'preference', [['codex/sol@max', 'agents-efforts']]])
+  assert.deepEqual(seen({ preferred: prefer('codex/sol'), efforts: set('worker:medium') }), ['codex/sol@medium', 'preference', []])
+  // The preferred model need not be listed when another one runs in its place. The effort stays the preferred one.
+  for (const asked of ['codex/sol@low', 'codex/retired@low']) assert.deepEqual(seen({ preferred: prefer(asked), models: chosen('codex:terra') }), ['codex/terra@low', 'preference', [[asked, 'agents-models']]])
+  assert.deepEqual(seen({ preferred: prefer('codex/terra@low'), models: chosen('codex:terra') }), ['codex/terra@low', 'preference', []])
+  // A model that takes no effort runs without one.
+  const plain = catalog(['agy'], { agy: { ...AGY, models: [{ model: 'gemini-plain', efforts: [], context: null }] } })
+  assert.deepEqual(seen({ catalog: plain, policy: policy(['agy']), preferred: prefer('agy/gemini-plain@high') }), ['agy/gemini-plain', 'preference', [['agy/gemini-plain@high', 'effort-unsupported']]])
+})
+
+test('an explicit pin stands over every preference', () => {
+  const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), ...input }), preferred = prefer('codex/terra@low,claude/haiku@low')
+  for (const models of [{}, chosen('-'), chosen('codex:sol,claude:difficulty')]) for (const explicit of [{ tool: 'claude' }, { model: 'opus' }, { tool: 'codex', model: 'sol', effort: 'high' }]) for (const role of DELEGATED) {
+    const { preference, ...got } = route({ role, models, explicit, preferred })
+    assert.deepEqual(got, route({ role, models, explicit }))
+    assert.deepEqual(preference.passed.map(({ reason }) => reason), ['pinned', 'pinned'])
+  }
+  // A pinned effort alone holds on the preferred model, and one that does not take it is passed over.
+  const max = route({ explicit: { effort: 'max' }, preferred: prefer('codex/terra@low,claude/sonnet@low') })
+  assert.deepEqual([label(max), max.source, passed(max)], ['claude/sonnet@max', 'preference', [['codex/terra@low', 'effort-unsupported'], ['claude/sonnet@low', 'pinned']]])
+})
+
+test('at its own setting a tool takes the model and the effort of a preference or of the run: on it, and no other session does', () => {
+  const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), models: chosen('-'), ...input })
+  const seen = (input) => { const got = route(input); return [label(got), got.source] }
+  for (const role of DELEGATED) {
+    assert.deepEqual(seen({ role, preferred: prefer('codex/sol@high') }), ['codex/sol@high', 'preference'])
+    // Only what it names, and an effort that no model of the tool takes is left out.
+    assert.deepEqual(['codex/sol', 'codex@low', 'codex', 'codex@max'].map((asked) => seen({ role, preferred: prefer(asked) })[0]), ['codex/sol', 'codex@low', 'codex', 'codex'])
+    // A fallback on another tool, and a session with neither.
+    assert.deepEqual(seen({ role, preferred: prefer('codex/sol@high'), blocked: [{ tool: 'codex' }] }), ['claude', 'own'])
+    assert.deepEqual(seen({ role }), ['claude', 'own'])
+  }
+  assert.deepEqual(seen({ recommended: 'codex/sol@high' }), ['codex/sol@high', 'task'])
+  assert.deepEqual(seen({ recommended: 'codex/sol@high', blocked: [{ tool: 'codex', reason: 'usage-limit' }] }), ['claude', 'own'])
+  assert.deepEqual(seen({ recommended: 'codex/sol@high', usage: { codex: 95 } }), ['claude', 'own'])
+  assert.deepEqual(seen({ recommended: 'codex/sol@high', preferred: prefer('claude') }), ['claude', 'preference'])
+  assert.deepEqual(seen({ recommended: 'codex/sol@high', preferred: prefer('codex') }), ['codex/sol@high', 'preference'])
+  // A limit on another model of the tool does not stop the one that the run: names. The tool without a model may run any.
+  const terra = [{ tool: 'codex', family: 'terra', reason: 'usage-limit' }]
+  assert.deepEqual(['codex/sol@high', 'codex/terra@high', null].map((recommended) => seen({ recommended, blocked: terra, policy: policy(['codex', 'claude']) })), [['codex/sol@high', 'task'], ['claude', 'own'], ['claude', 'own']])
+  // An effort that the model of the run: does not take: the tool still comes first, at its own setting.
+  const some = route({ recommended: 'codex/sol@max' })
+  assert.deepEqual([label(some), some.source, some.skipped], ['codex', 'own', [{ option: { tool: 'codex', model: 'sol', effort: 'max' }, reason: 'effort-unsupported' }]])
+  // Without a catalog the run: is taken as written, and a reviewer has no model of it.
+  assert.deepEqual(seen({ recommended: 'codex/sol@high', catalog: null }), ['codex/sol@high', 'task'])
+  assert.deepEqual([null, catalog(BOTH)].map((read) => seen({ role: 'reviewer', recommended: 'codex/sol@high', catalog: read })), [['codex', 'own'], ['codex', 'own']])
+  // A named difficulty changes nothing on a tool without a model: a preference for one never brings that about.
+  const hard = { role: 'scout', difficulty: 'hard', models: chosen('claude:difficulty') }
+  const got = route({ ...hard, preferred: prefer('codex,codex@low') })
+  assert.deepEqual([label(got), passed(got)], ['claude/opus@high', [['codex', 'difficulty-unapplied'], ['codex@low', 'difficulty-unapplied']]])
+  assert.equal(label(route({ ...hard, preferred: prefer('codex/sol') })), 'codex/sol')
+})
+
+test('after a session with nothing to show its preference is passed over while another combination can run', () => {
+  const route = (input) => routeAgent({ role: 'scout', policy: policy(BOTH), catalog: catalog(BOTH), ...input })
+  const avoid = [{ tool: 'codex', model: 'terra', effort: 'medium' }]
+  const got = route({ avoid, preferred: prefer('codex/terra@medium') })
+  assert.deepEqual([label(got), got.source, passed(got)], [label(route({ avoid })), route({ avoid }).source, [['codex/terra@medium', 'avoided']]])
+  const next = route({ avoid, preferred: prefer('codex/terra@medium,claude/haiku@low,claude/opus@high') })
+  assert.deepEqual([label(next), next.source, passed(next).map(([, reason]) => reason)], ['claude/opus@high', 'preference', ['avoided', 'avoided']])
+  // Nothing else can run: the same combination again, which is no preference passed over.
+  const one = { ...CODEX, models: [{ model: 'terra', efforts: ['medium'], context: null, priority: 0 }] }
+  const again = route({ avoid, policy: policy(['codex']), catalog: catalog(['codex'], { codex: one }), preferred: prefer('codex/terra@medium') })
+  assert.deepEqual([label(again), passed(again)], ['codex/terra@medium', []])
 })

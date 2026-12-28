@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import test from 'node:test'
+import { buildCatalog } from '../src/agent-catalog.mjs'
+import { recordLimit } from '../src/provider-limits.mjs'
+import { commandHelp, runVibeCLI } from '../src/vibe-cli.mjs'
+import { runWorkCLI } from '../src/work-cli.mjs'
+import { sessionRoute } from '../src/work-providers.mjs'
+import { runtimeRoot } from '../src/work-runtime.mjs'
+import { fixture } from './helpers/work-fixture.mjs'
+
+const tool = (models, efforts) => ({ installed: true, loggedIn: true, models: models.map((model, priority) => ({ model, efforts, context: null, priority })) })
+const CLAUDE = tool(['haiku', 'sonnet', 'opus'], ['low', 'medium', 'high', 'max']), CODEX = tool(['terra', 'sol'], ['low', 'medium', 'high'])
+const label = ({ tool, model, effort }) => `${tool}${model ? `/${model}` : ''}${effort ? `@${effort}` : ''}`
+
+// models: SETTINGS agents-models ('-' = both tools at their own setting).
+async function setup(t) {
+  const { root } = await fixture(t)
+  const settings = (models) => writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: claude,codex\n- agents-models: ${models}\n`)
+  const inspect = async () => ({ providers: ['claude', 'codex'].map((provider) => ({ provider, compatible: true })) })
+  const route = (options, role = 'scout', { probes = {}, ...deps } = {}) =>
+    sessionRoute(options, role, { root, inspect, catalog: async () => buildCatalog({ claude: CLAUDE, codex: CODEX, ...probes }, ['claude', 'codex']), ...deps })
+  return { root, settings, route }
+}
+
+test('a scout and a variant run on the preferred route, by difficulty and at the own setting of the tool', async (t) => {
+  const { settings, route } = await setup(t)
+  for (const models of ['claude:difficulty,codex:difficulty', '-']) {
+    await settings(models)
+    for (const role of ['scout', 'variant']) {
+      const got = await route({ prefer: 'codex/sol@low,claude/haiku@low' }, role)
+      assert.deepEqual([label(got), got.source, got.preference], ['codex/sol@low', 'preference', { asked: [{ tool: 'codex', model: 'sol', effort: 'low' }, { tool: 'claude', model: 'haiku', effort: 'low' }], passed: [] }])
+      const next = await route({ prefer: 'codex/sol@low,claude/haiku@low' }, role, { probes: { codex: { ...CODEX, loggedIn: false } } })
+      assert.deepEqual([label(next), next.preference.passed], ['claude/haiku@low', [{ option: { tool: 'codex', model: 'sol', effort: 'low' }, reason: 'not-logged-in' }]])
+      // None can run: the route without a preference, which carries no field of one.
+      const plain = await route({}, role), none = await route({ prefer: 'codex/retired' }, role)
+      assert.equal(Object.hasOwn(plain, 'preference'), false)
+      assert.deepEqual(none, { ...plain, preference: { asked: [{ tool: 'codex', model: 'retired' }], passed: [{ option: { tool: 'codex', model: 'retired' }, reason: 'model-unavailable' }] } })
+    }
+  }
+})
+
+test('a recorded limit passes a preference over', async (t) => {
+  const { root, settings, route } = await setup(t)
+  await settings('claude:difficulty,codex:difficulty')
+  const runtime = runtimeRoot({ git: { commonDir: path.join(root, '.git') } })
+  await recordLimit(runtime, { kind: 'usage-limit', tool: 'codex', message: 'limit reached' })
+  const got = await route({ prefer: 'codex/sol,claude/opus@low' }, 'scout', { runtime })
+  assert.deepEqual([label(got), got.preference.passed.map(({ reason }) => reason)], ['claude/opus@low', ['usage-limit']])
+})
+
+test('a pinned effort and a difficulty go with a preference, and neither is refused because of it', async (t) => {
+  const { settings, route } = await setup(t)
+  await settings('claude:difficulty,codex:difficulty')
+  assert.equal(label(await route({ prefer: 'codex/sol', effort: 'high' })), 'codex/sol@high')
+  assert.equal(label(await route({ prefer: 'codex', difficulty: 'hard' })), 'codex/sol@high')
+  // Codex takes no max: the preference is passed over, and the pinned effort holds.
+  const max = await route({ prefer: 'codex/sol', effort: 'max' })
+  assert.deepEqual([max.tool, max.effort, max.preference.passed.map(({ reason }) => reason)], ['claude', 'max', ['effort-unsupported']])
+  // The model that a tool runs without a preference lacks the effort, and the preferred one takes it.
+  const mixed = { claude: { ...CLAUDE, models: CLAUDE.models.map((entry) => entry.model === 'opus' ? entry : { ...entry, efforts: ['low'] }) } }
+  assert.equal(label(await route({ prefer: 'claude/opus', effort: 'max' }, 'scout', { probes: mixed })), 'claude/opus@max')
+  // At its own setting a difficulty is refused, unless the session that runs got the model of a preference.
+  await settings('-')
+  assert.equal(label(await route({ prefer: 'codex/sol@low', difficulty: 'hard' })), 'codex/sol@low')
+  for (const prefer of [undefined, 'codex', 'codex/retired']) await assert.rejects(route({ prefer, difficulty: 'hard' }), /난이도 hard를 적용할 수 없습니다/)
+  await settings('claude:difficulty')
+  assert.equal(label(await route({ prefer: 'codex', difficulty: 'hard' })), 'claude/opus@high')
+})
+
+test('another form is refused before the tools are looked at, and a tool that the caller names stands over the preference', async (t) => {
+  const { settings, route } = await setup(t)
+  await settings('claude:difficulty,codex:difficulty')
+  await assert.rejects(route({ prefer: 'sol@low' }, 'scout', { inspect: () => assert.fail('no inspection') }), /--prefer의 "sol@low"/)
+  assert.deepEqual([label(await route({ prefer: 'codex/sol', provider: 'claude' })), label(await route({ prefer: 'codex/sol', model: 'haiku', effort: 'low' }))], ['claude/sonnet@medium', 'claude/haiku@low'])
+})
+
+const COMMANDS = [['work scout', runWorkCLI, ['scout', '--prompt-file', 'missing']], ['work run', runWorkCLI, ['run', '--work', 'missing', '--verify', 'true']], ['vibe loop', runVibeCLI, ['loop', '--tag', 'missing', '--dry-run']],
+  ['vibe ab start', runVibeCLI, ['ab', 'start', 'missing']], ['vibe ab run', runVibeCLI, ['ab', 'run', 'missing', '--variant', 'a', '--prompt-file', 'missing']]]
+// The refusal of a command: thrown, or printed as JSON (vibe).
+async function refusal(t, run, args) {
+  const written = [], code = process.exitCode
+  const out = t.mock.method(process.stdout, 'write', (text) => { written.push(text); return true })
+  try { await run(args) } catch (error) { return error.message } finally { out.mock.restore(); process.exitCode = code }
+  const { ok, error } = JSON.parse(written.join(''))
+  assert.equal(ok, false)
+  return error
+}
+test('--prefer is an option of the five commands, and each refuses it beside a pin or in another form before anything starts', async (t) => {
+  const { root } = await setup(t)
+  for (const [name, run, args] of COMMANDS) {
+    const call = (...more) => refusal(t, run, [...args, '--target', root, ...more])
+    for (const pin of [['--provider', 'claude'], ['--model', 'opus'], ...(name.startsWith('work') ? [['--providers', 'claude,codex']] : [])]) {
+      const message = await call('--prefer', 'codex', ...pin)
+      for (const part of [/조정자의 선택/, /사용자가 고정한/, new RegExp(pin[0])]) assert.match(message, part, `${name} ${pin}`)
+    }
+    assert.match(await call('--prefer', 'codex:sol'), /--prefer의 "codex:sol"/, name)
+  }
+  assert.match(await refusal(t, runVibeCLI, ['ab', 'bench', 'missing', '--target', root, '--prefer', 'codex']), /--prefer는 vibe ab start·run/)
+})
+
+test('the help of the five commands names --prefer', async (t) => {
+  const written = []
+  t.mock.method(process.stdout, 'write', (text) => { written.push(text); return true })
+  await runWorkCLI(['--help'])
+  t.mock.restoreAll()
+  const entry = (help, name) => help.split('\n').reduce((block, line) => /^ {2}\S/.test(line) ? (line.startsWith(`  ${name} `) ? [...block, line] : [...block, null]) : block.at(-1) ? [...block, line] : block, []).filter(Boolean).join('\n')
+  for (const [name] of COMMANDS) {
+    const text = entry(name.startsWith('work') ? written.join('') : commandHelp(name.split(' ')[1]), name)
+    assert.ok(text.includes('--prefer <tool>[/<model>][@<effort>],..'), name)
+    assert.match(text, /--prefer.*조정자의 선호/, name)
+  }
+})
