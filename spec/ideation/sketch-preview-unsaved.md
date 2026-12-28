@@ -29,7 +29,7 @@ Core value: while a preview is open, the owner finds it in the Sketch view or re
 - -
 
 ## domains
-- [?] HYPER-53: an open sketch preview without a saved record in the Sketch view
+- [?] HYPER: HYPER-53 (an open sketch preview without a saved record in the Sketch view)
 - [?] ARCH: what `sketch serve` and `sketch save` tell the session, and the file types `sketch serve` answers
 
 ## open
