@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { existsSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
@@ -198,8 +199,8 @@ async function previewBefore(step, { dev, call, uid, platform }) {
   return uid === service.uid ? 'asks the server' : 'is handed over'
 }
 
-test('a preview answers every caller on every machine as it did before the core served a branch', async t => {
-  const { env, save } = await serverState(t), project = await folder(t)
+test('a preview answers every caller on every machine as it did before the core served a branch, and a start that may run carries the answer', async t => {
+  const { env, save } = await serverState(t), project = await folder(t), log = path.join(project, 'git.log')
   await mkdir(path.join(project, '.git'))
   // Past the question for a server, which comes first.
   await save(RUNNING)
@@ -228,16 +229,21 @@ test('a preview answers every caller on every machine as it did before the core 
     Windows: { platform: 'win32', call: uninspected },
   }
   const now = async (step, { dev, ...caller }) => {
-    let seen
-    const load = async file => file === './hyper-preview-sources.mjs' ? { previewsOf: async () => { seen = 'asks the server'; return [] } } : build(file)
+    let seen, handed
+    const load = async file => file === './hyper-preview-sources.mjs' ? { previewsOf: async () => { seen = 'asks the server'; return [] } }
+      : { previewCLI: (command, args, { check }) => { handed = check; return [file, 'previewCLI', command, args] } }
     const inTerminal = async () => { seen = 'is handed over'; return 0 }
     const args = ['preview', step, '--target', project]
-    return hyperCLI(args, { word: 'web', env: { ...env, ...dev && { GUSTA_HOST_DEV: '1' } }, load, stdout: { write() {} }, serviceUser: { ...caller, inTerminal } }).then(result => {
-      if (result) assert.deepEqual(result, reached(...args))
+    // Whatever the caller of the entry says of itself, the command gets the answer of the route, and only a start gets one that the core takes.
+    return hyperCLI(args, { word: 'web', env: { ...env, ...dev && { GUSTA_HOST_DEV: '1' } }, load, stdout: { write() {} }, check: { refused: null }, serviceUser: { ...caller, inTerminal } }).then(result => {
+      if (result) assert.deepEqual([result, handed], [reached(...args), step === 'start' ? { refused: null } : {}])
       return result ? 'runs' : seen
     }, error => seen ?? error.message)
   }
-  const answers = new Set()
+  const answers = new Set(), { kill } = process, signals = []
+  t.mock.method(process, 'kill', (pid, signal) => { if (signal) signals.push([pid, signal]); return kill.call(process, pid, signal) })
+  t.after(() => { delete process.env.GIT_TRACE })
+  process.env.GIT_TRACE = log
   for (const [name, { platform = 'linux', call, own = 991 }] of Object.entries(machines)) {
     for (const [caller, uid] of Object.entries({ root: 0, 'the project user': own, 'the service user': 990, 'another account': 1000 })) {
       for (const dev of [false, true]) for (const step of ['start', 'list', 'stop']) {
@@ -248,6 +254,8 @@ test('a preview answers every caller on every machine as it did before the core 
     }
   }
   assert.equal(answers.size, 5)
+  // The entry itself runs no Git in the project and ends no process, for whoever asks.
+  assert.deepEqual([existsSync(log), signals], [false, []])
 })
 
 test('what a unit of an installed host runs still works under the alias', async t => {

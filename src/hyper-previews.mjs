@@ -11,11 +11,12 @@
 // runs is `gone`. A variant or sketch preview whose comparison has a recorded choice, or was dropped, is `chosen`.
 import { exec } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { access as exists, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { readdir, readFile, rm } from 'node:fs/promises'
 import net from 'node:net'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import { isMarked } from './branch-serve.mjs'
 import { envNames } from './env-names.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV } from './hyper-contract.mjs'
 import { landedState, worktreeClean } from './landed.mjs'
@@ -67,28 +68,19 @@ export async function branchState(root, name, land) {
   return { state: states.some(({ state }) => state === 'ahead') ? 'ahead' : 'unknown', empty: false }
 }
 
-const PREFIX = 'preview-'
+// How the worktrees that `gusta web preview start` makes are named, and the mark in each one's own Git folder. Other work can
+// sit beside them under a name that starts the same way (a work group named preview…), so a worktree no record names is a
+// preview's only with this mark. Running hosts have both on disk, so neither changes.
+export const PREVIEW_TREES = { prefix: 'preview-', mark: 'gusta-preview' }
 const recordsOf = workspace => path.join(runtimeRoot(workspace), 'previews')
-const isOurs = (workspace, tree) => path.dirname(tree) === worktreeHome(workspace) && path.basename(tree).startsWith(PREFIX)
+const isOurs = (workspace, tree) => path.dirname(tree) === worktreeHome(workspace) && path.basename(tree).startsWith(PREVIEW_TREES.prefix)
   && workspace.git.worktrees.some(other => other.path === tree)
-
-// The mark of a worktree `gusta hyper preview start` made, in that worktree's own Git folder. Other work can sit
-// beside it under a name that starts the same way (a work group named preview…), so a worktree no record names
-// is a preview's only with this mark.
-const MARK = 'gusta-preview'
-const markOf = async tree => path.join((await git(tree, ['rev-parse', '--absolute-git-dir'])).trim(), MARK)
-export async function markTree(tree) {
-  await writeFile(await markOf(tree), '')
-}
-const isMarked = async tree => exists(await markOf(tree)).then(() => true, () => false)
-// Whether a new start may check out into a worktree found at a preview's place: a preview's own, with no file to lose.
-export const reusableTree = tree => (async () => await isMarked(tree) && await worktreeClean({ cwd: tree, git }))().catch(() => false)
 
 // Removes a preview's worktree unless it is kept (ARCH-33): one not shown to be a preview's (`recorded`: a
 // preview record names it), one with a changed or untracked file, and every one under SETTINGS prune-branches
 // false. Returns why it stays, or undefined.
 async function removeWorktree(root, tree, workspace, { recorded = false } = {}) {
-  if (!isOurs(workspace, tree) || !recorded && !(await isMarked(tree))) return 'not made for a preview'
+  if (!isOurs(workspace, tree) || !recorded && !(await isMarked(tree, PREVIEW_TREES.mark))) return 'not made for a preview'
   if (!(await readSetting({ root }, 'prune-branches'))) return 'prune-branches: false'
   if (!(await worktreeClean({ cwd: tree, git }))) return 'it holds changed or untracked files'
   // Not forced: Git refuses when a file was written there meanwhile.
@@ -133,7 +125,7 @@ export async function removeOrphans(root) {
   let removed = 0
   for (const { path: tree } of workspace.git.worktrees.filter(({ path: tree }) => isOurs(workspace, tree))) {
     // A start serves from `preview-<record name>`, or from `.<n>` beside a worktree that was kept there.
-    const file = path.join(records, `${path.basename(tree).slice(PREFIX.length).split('.')[0]}.json`)
+    const file = path.join(records, `${path.basename(tree).slice(PREVIEW_TREES.prefix.length).split('.')[0]}.json`)
     // A start makes the worktree before its record, under this lock.
     await controlTransaction(`${file}.lock`, async () => {
       const record = await readJSON(file)
