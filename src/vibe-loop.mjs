@@ -1232,18 +1232,28 @@ export async function vibeLoop(options = {}, injected = {}) {
     const { base: from, broken } = checkGates.get(id) ?? {}
     return broken ? `${checkRemains(broken.commit)}: ${broken.failures}. These failures are absent on ${from.slice(0, 12)}, the commit before the task. Nothing of session ${options.tag} merges until this line is resolved: repair the failure on its branch first, or resolve it to accept the failure.` : null
   }
-  // The task passed after all: a line that still holds the merge for its failure is settled.
-  const clearBroken = async (id, commit) => {
-    const lines = (await inboxNow()).filter((entry) => entry.kind === 'parked' && entry.refs.includes(id) && entry.text.includes(checkRemains(commit)))
-    if (lines.length) await deps.inbox({ targetRoot: root, step: 'resolve', tag: options.tag, id: lines.map((entry) => entry.id), log: `${id} repaired the task check it broke` })
+  // The open lines that hold the merge of this session for a failure the task added.
+  const brokenLines = async (id) => (await inboxNow()).filter((entry) => entry.refs.includes(id) && entry.text.includes(checkRemains('')) && entry.text.includes(`Nothing of session ${options.tag} merges`))
+  const settleBroken = async (lines, log) => {
+    if (lines.length) await deps.inbox({ targetRoot: root, step: 'resolve', tag: options.tag, id: lines.map((entry) => entry.id), log })
   }
+  // The failure in a line of its own, unless one is open. A wait or a replan ends without settling it, in
+  // whichever run that happens. suggest: the line holds the merge, not the task, which still has to be repaired.
+  const recordBroken = async (id, kind = 'suggest') => {
+    const text = brokenCheck(id)
+    if (text && !(await brokenLines(id)).some((entry) => entry.text.includes(checkRemains(checkGates.get(id).broken.commit)))) await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind, ref: [id], text })
+  }
+  // A unit can give the claim back itself: a replan puts the task to todo behind another one.
+  const claimed = async (id) => tableRows(sections(await readFile(stateFile, 'utf8')).get('tasks') ?? [])
+    .some(([row, ...cells]) => row === id && cells.some((cell) => /^doing@/.test(cell) && cell.split('.')[1] === options.tag))
   // The last rung: a task still unfinished after a continuation and a split waits for the owner.
   // why replaces that reason for other repeated failures (a spec close that failed its repair).
   const parkTask = async (id, snapshot, why = null) => {
-    const remains = brokenCheck(id)
+    const remains = brokenCheck(id), older = remains ? await brokenLines(id) : []
     const text = (why ?? `units kept ending before finishing it, after a continuation and a split${snapshot ? `; last attempt kept at ${snapshot.ref}` : ''}. Needs a smaller split or a longer --timeout-ms.`).concat(remains ? ` ${remains}` : '').replace(/\s+/g, ' ').trim()
     // One line in the owner's inbox on the coordination branch: no file changes, nothing to commit.
     await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: [id], text })
+    await settleBroken(older, `${id} parked: its line names the task check it broke`)
     await event('task-parked', { task: id, snapshot: snapshot?.ref ?? null, ...(why ? { why } : {}) })
     await releaseTask(id)
   }
@@ -1317,7 +1327,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   // A unit left its task waiting on work outside the session (blocker.until): the wait goes to the
   // inbox with its completion command and the task is given back; no recovery unit is spent on it.
   const startWait = async (id, blocker) => {
-    await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'waiting', ref: [id], text: waitText([`${blocker.dependency}; resume: ${blocker.resume}`, brokenCheck(id)].filter(Boolean).join('. '), blocker.until, here) })
+    await recordBroken(id)
+    await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'waiting', ref: [id], text: waitText(`${blocker.dependency}; resume: ${blocker.resume}`, blocker.until, here) })
     await event('external-wait', { task: id, what: blocker.dependency, until: blocker.until })
     await releaseTask(id)
   }
@@ -1333,9 +1344,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       await deps.inbox({ targetRoot: root, step: 'resolve', tag: options.tag, id: [wait.id], log: `${wait.refs.join(' ')} ${wait.kind === 'waiting' ? 'wait over' : 'parked cause gone'}: ${wait.what}`.slice(0, 240) })
       await event('wait-over', { task: task ?? null, kind: wait.kind, what: wait.what })
       if (!task || !inScope(task)) continue
-      // The line that held the merge for a failure the task added is gone: its claim holds it again.
-      const st = checkGates.get(task)?.broken ? `doing@${yymmdd(new Date(deps.now()))}.${options.tag}` : 'todo'
-      const files = await releaseTaskFiles(root, task, options.tag, { blocked: true, st }).catch(() => null)
+      const files = await releaseTaskFiles(root, task, options.tag, { blocked: true }).catch(() => null)
       if (files) {
         await git(root, ['add', '--', ...files])
         await git(root, ['commit', '--quiet', '--only', '-m', `vibe ${options.tag}: reopen ${task} (wait over)`, '--', ...files])
@@ -2122,8 +2131,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         if (receipt.result.outcome === 'parked' && taskId === priorityTask) priorityTask = null
         if (receipt.result.outcome === 'parked' && TASK_ID.test(taskId ?? '')) {
           // The unit wrote its own reason. The failure it leaves is the host's to write, before the claim goes.
-          const remains = brokenCheck(taskId)
-          if (remains) await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: [taskId], text: remains })
+          await recordBroken(taskId, 'parked')
           await releaseTask(taskId)
         }
         // A completed split narrows the task: its count restarts, and it is not split again.
@@ -2154,7 +2162,7 @@ export async function vibeLoop(options = {}, injected = {}) {
               if (recovery && leftover) recovery.snapshot = kept(leftover)
               delete entry.checkGate.recovery
             } else {
-              if (checked?.broken) await clearBroken(id, checked.broken.commit)
+              if (checked?.broken) await settleBroken(await brokenLines(id), `${id} repaired the task check it broke`)
               mergeDue = id
               checkGates.delete(id)
               for (const snapshot of snapshots) if (snapshot.task === id && snapshot.handed && !snapshot.dropped) { await git(root, ['update-ref', '-d', snapshot.ref]); snapshot.dropped = true }
@@ -2182,6 +2190,7 @@ export async function vibeLoop(options = {}, injected = {}) {
           priorityTask = taskId
         }
       }
+      if (checkGates.get(taskId)?.broken && !await claimed(taskId)) await recordBroken(taskId)
       if (leaked) {
         Object.assign(entry, { secretLeak: leaked, ...(leaked.parked ? { parked: true } : {}) })
         if (recovery?.taskId === leaked.task) recovery = null
