@@ -776,12 +776,12 @@ gusta-kind: sessions
 - 261228 decided T716: gaps의 --effort 고정을 어디서 정확히 적용하나? → sessionRoute의 역할 목록에 gaps를 더하고 T716 touches에 src/work-providers.mjs를 넣었다. 그전에는 받지 않는 에포트가 그대로 넘어가거나 더 큰 모델로 바뀌어 work scout와 달랐다 (alt: 새 모듈에서 따로 검사 | 한계로만 남김). 중단된 실행은 ok:false와 종료 코드 1, 실패한 읽기만 있으면 ok:true로 정했다
 - 261228 suggest ARCH-5: move task check `node --test --import ./test/helpers/hermetic-env.mjs test/vibe-loop-review.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-task-checks.test.mjs` to the final gate (ARCH batch): it averaged 68s over 2 runs
 - 261228 suggest T689 ARCH-15: T689 리뷰의 제안: 리뷰어는 자기 도구의 `자체 설정`으로 돌 때 태스크 `run:`의 모델을 받지 않는다. T689의 기획대로 그렇게 두었지만 ARCH-15에는 이 예외가 적혀 있지 않다. 다음 ARCH 개정에서 한 문장으로 적기를 권한다. 대안: 리뷰어에게도 `run:`의 모델을 넘긴다.
-- 261228 decided T707 ARCH-45: 강점 표의 주간 자동 수집은 Arena 공개 자료(CC BY 4.0, 키 없음)만 읽는다. 첫 표에 있는 Terminal-Bench와 Artificial Analysis 수치는 출처와 날짜를 적은 고정 사실이고 매주 갱신되지 않는다. 더 넓히려면 그 두 곳의 이용 조건을 사용자가 확인해야 한다.
 - 261228 suggest T699 ARCH-15: 선호에 에포트를 적지 않으면(`--prefer agy/<모델>`) 같은 모델을 쓰는 태스크 `run:`의 에포트가 사라진다. 도구만 적은 선호(`--prefer agy`)는 에포트를 지킨다. 지금 동작은 그대로 두었다. 같은 모델이면 `run:`의 에포트를 지키도록 ARCH-15에 정하기를 권한다.
 - 261228 suggest T699: 작업 묶음에서 제출이 형식 때문에 거절되면 워커가 고친 문서가 미커밋으로 남아 다음 실행이 `미커밋·미추적 변경이 있습니다`로 멈춘다. 이번에는 내용을 바꾸지 않고 커밋해서 이어 갔다. 거절된 제출의 문서 수정은 실행기가 커밋하거나 되돌리게 하기를 권한다.
 - 261228 suggest T718 ARCH-5: 태스크 단계 검사는 바뀐 테스트 파일만 돌려, T705가 바꾼 안내문을 옛 문장으로 검사하던 test/editor-chat.test.mjs의 실패를 놓쳤다. 통합 전에 바뀐 모듈을 쓰는 테스트까지 돌려 찾았고 T718로 고친다. 묶음의 단위 검사에 `바뀐 src 모듈을 쓰는 테스트`를 넣기를 권한다(161개 파일, 세 갈래로 가장 긴 갈래 6.0분).
 
 ## log
+- 261228 web client: confirmed decided T707 ARCH-45
 - 261228 web client: confirmed decided T701 ARCH-15
 - 261228 web client: confirmed suggest T714 T718
 - 261228 web client: confirmed suggest HYPER-57 T668
@@ -801,4 +801,3 @@ gusta-kind: sessions
 - 261228 T676 integrated
 - 261228 T660 integrated
 - 261228 T657 integrated
-- 261228 T659 integrated
