@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r59 | Development and verification rules for the GUSTA kit.
+> r60 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -496,7 +496,17 @@ gusta-first: [1, 3, 5]
     - On a server with the two users →=ARCH-18 a project session writes no default for every project: the server writes it on the owner's press. →=HYPER-56
   - Where the client shows no card →=HYPER-56, the coordinator asks with the buttons of →=ARCH-23 and writes the answer through the CLI.
   - The lobby's conversations neither record candidates nor carry defaults. ← the lobby learns by its memory →=ARCH-20
+- ARCH-40 [o] The sketch commands tell the session at once when the room does not show what it made.
+  - The room's Sketch view exhibits a sketch from its saved record only →=HYPER-53: the planning document with its wireframes, published to the plan branch.
+  - `vibe sketch serve` serves and also says so when the sketch has no saved record, or when the saved wireframes differ from the served ones: the Sketch view does not show it yet, run `vibe sketch save`. ← a preview that opens looks like a sketch that is shown
+  - `vibe sketch save` warns when it copied no wireframe. ← a record without a wireframe is no sketch →=ARCH-38
+  - `vibe sketch save` reports the format errors of the document with their lines, and still commits and publishes. ← a refused save leaves no record, and the error otherwise appears only at `vibe push`
+  - `vibe sketch serve` answers the picture types png, jpg, gif, webp and avif beside html, css, js, json and svg. At start it names every file in the folder of a type it does not answer. ← a picture answered 404 looks like a broken wireframe
+  - A picture that is no svg is seen on the preview only: the save keeps html, css and svg.
+  - These are notices, never refusals: the exit code stays 0 and `--json` carries them as fields.
+
 ## chg
+- r60 261228 ARCH-40+ A served sketch without a saved record, a save without a wireframe and a document format error passed without a word, and `.webp` answered 404 → `sketch serve` and `sketch save` say so at once, and `sketch serve` answers gif, webp and avif and names the files it does not answer.
 - r59 261227 ARCH-39+ Only a choice between options was learned, and a working instruction lasted one conversation → an instruction repeated in three conversations becomes a default after the owner confirms it.
 - r58 261227 ARCH-38✎ A topic the planning record settled left the views only → its choice is recorded and what was not chosen removed, at the save, the server's start and prune. Dropped this way, branches go after the time a closed comparison is kept.
 - r57 261227 ARCH-15✎ An effort only by a command's option, a task `run:` or the difficulty, and none for a coordinator → also set per role in `agents-efforts`, the coordinator included. An effort named on `vibe loop` reached its units only → its reviewers too, and a reviewer's effort can be named by itself.
