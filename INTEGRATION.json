@@ -1845,13 +1845,50 @@
       "branch": "gusta-session-start-brandd-63aafe74",
       "head": "eb4d00963227bdb41a19c39782b1b11a3452ba11",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T17:38:21.412Z",
+      "status": "paused",
+      "at": "2026-12-28T17:38:23.354Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "b0c51968-2c18-4eaa-bfa2-50b291bf68c3",
+    "owner": "brandd",
+    "ownerId": "67f5a6ecbfc2c34bd314d50d",
+    "via": "merge",
+    "land": "develop",
+    "base": "410cb282b6c7549d8860abf34de93038ccb1935f",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "eb4d00963227bdb41a19c39782b1b11a3452ba11"
+    },
+    "at": "2026-12-28T17:38:23.354Z",
+    "deadline": "2026-12-29T01:29:20.800Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3614521
+    },
+    "phase": "preparing",
+    "signal": "2026-12-28T17:38:23.354Z",
+    "cohort": [
+      {
+        "id": "67f5a6ecbfc2c34bd314d50d",
+        "tag": "brandd",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-brandd-63aafe74",
+        "head": "eb4d00963227bdb41a19c39782b1b11a3452ba11",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "20c75634-78d1-4e3d-9bbf-e2afc28d7a7a",
