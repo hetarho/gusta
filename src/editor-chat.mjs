@@ -80,6 +80,8 @@ export async function checkChatFolder(requested, cwd) {
 // `project`: the folder the conversation belongs to, when its coordinator runs in another one, `targetRoot`: its
 // history, stored run and settings are used (HYPER-41).
 // `keepId`: see openConversation in src/conversations.mjs.
+// `learned()`: the candidate that waits for the owner's answer in this conversation, { id, line, days, at }, if any
+// (HYPER-56). The `answer` frame of the turn that counted it has it as `learned`, without `at`.
 // `whole`: nothing is cut (HYPER-25). The `answer` frame has the whole text. The `history` frame has the newest turns
 // whole, and with earlier ones `more: true` and `before`, the cursor for `read()` of the store. A turn that failed or
 // was stopped is saved too: its message has `ended`. That message and the `answer` frame of such a turn have
@@ -89,7 +91,7 @@ export async function checkChatFolder(requested, cwd) {
 // session read several messages has their `parts` (src/conversations.mjs), and `history` has these messages one by one.
 // Each answer of a turn is one of these parts, with `at`, the time it was written. An answer that ends while the turn goes on
 // is told at once with the frame `answered` { text, at }, and later `progress` frames have only the text after it.
-export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, keepId, accepts = [], deps = {} }) {
+export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', learned, conversation: requested, keepId, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const inspect = async folder => instructions ? { targetRoot: await realpath(folder), git: null } : inspectWorkspace({ targetRoot: folder })
@@ -391,6 +393,11 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     const comparable = agentList(current)?.join(',') ?? current
     return comparable === suggestion.value ? undefined : { ...suggestion, current }
   }
+  // The card of a candidate belongs to the turn that counted its third conversation. It is context: a failed read shows none.
+  async function asked(since) {
+    const { at, ...card } = await learned?.().catch(() => undefined) ?? {}
+    return at >= since ? card : undefined
+  }
   // Messages that cannot be passed now, in the order sent. They live in this process only (ARCH-13): see `park`.
   // An entry keeps the images of its own message. The saved conversation has their labels only.
   // Frames: `waiting` { id, text, images: how many, key: that of its `send` }, then { id, withdrawn: true } or { id, delivered: true }.
@@ -588,7 +595,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     turnModels?.catch(() => {}) // A failure is reported when the turn takes them.
     for (const { id } of delivered) send({ type: 'waiting', id, delivered: true })
     send({ type: 'start', text: line, speaker })
-    let text, setting, failure, started, followed, ended, written, parts, error = false
+    let text, setting, card, failure, started, followed, ended, written, parts, error = false
     try {
       if (fromCoordinator && locked()) {
         // The status as of this message. Stop does not wait for a slow read.
@@ -603,6 +610,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       }
       if (whole) parts = answeredParts(chat.parts)
       setting = await suggested()
+      if (fromCoordinator) card = await asked(at)
     } catch (reason) {
       error = true
       ended = disposed ? null : signal.aborted ? 'stopped' : 'failed'
@@ -625,7 +633,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     else if (passed) run = null
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
-    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel } : {}), ...(setting ? { setting } : {}),
+    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel } : {}), ...(setting ? { setting } : {}), ...(card ? { learned: card } : {}),
       // Why the tool failed, for a client that acts on it. The message of the tool stays out.
       ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })

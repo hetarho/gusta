@@ -24,6 +24,7 @@ import {
 } from '../api/live';
 import { heldKit, kitPath, lackedTool, readKitChange, type KitChange, type ToolKit } from '../api/kit';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
+import { createDefaultActions, type DefaultActions, type LearnedList } from '../api/defaults';
 import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
 import { readWorkspaces, workspacePath, workspacesPath, type WorkspaceActions } from '../api/workspaces';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
@@ -163,6 +164,8 @@ export type State = {
   publishes: Record<string, RoomPublishes>;
   /** By project id, how many inbox entries wait for an answer, as last read. */
   inboxWaiting: Record<string, number>;
+  /** By project, the learned defaults and the candidates as the server last answered (HYPER-56). */
+  learned: Record<string, LearnedList>;
   /** By project id, the confirmations that were not saved and that the owner did not put away. */
   inboxUnsaved: Record<string, UnsavedEntries>;
   domain: Domain | null;
@@ -418,7 +421,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
-    modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {},
+    modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {}, learned: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -751,7 +754,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
-      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {},
+      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {}, learned: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
@@ -3173,6 +3176,27 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const confirming = new Map<string, Promise<void>>();
   // By project, the number of the read the waiting count is from: an older answer never replaces a newer one.
   const waitingFrom = new Map<string, number>();
+  // The card of a conversation and the menu's sheet show one list: every answer of the route replaces it, a read or a
+  // press, unless a later request was answered first.
+  const learnedRoutes = createDefaultActions(transport, ask);
+  const learnedFrom = new Map<string, number>();
+  let learnedAsked = 0;
+  const learnedAnswer = async (project: string, request: Promise<Answer<LearnedList>>) => {
+    const asked = ++learnedAsked;
+    const answer = await request;
+    if (answer.ok && asked > (learnedFrom.get(project) ?? 0)) {
+      learnedFrom.set(project, asked);
+      set({ learned: { ...state.learned, [project]: answer.data } });
+    }
+    return answer;
+  };
+  const defaultActions: DefaultActions = {
+    list: (project) => learnedAnswer(project, learnedRoutes.list(project)),
+    confirm: (project, id, scope) => learnedAnswer(project, learnedRoutes.confirm(project, id, scope)),
+    refuse: (project, id) => learnedAnswer(project, learnedRoutes.refuse(project, id)),
+    remove: (project, id) => learnedAnswer(project, learnedRoutes.remove(project, id)),
+  };
+
   let inboxReads = 0;
   const inboxActions: InboxActions = {
     async load(project, kind, before) {
@@ -3457,6 +3481,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     openSetting: (view: View, key: string) => openSetting(inConversation(view), key),
     settingActions,
     inboxActions,
+    /** The learned defaults of a room (HYPER-56). */
+    defaultActions,
     /** Words put into a conversation's input box, after what is typed there. Nothing is sent. */
     quoteInDraft: (stream: string, text: string) => restoreDraft(keyOf(stream), text),
     quoteInLinked,

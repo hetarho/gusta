@@ -292,7 +292,7 @@ test('with the two users a project is made for the project user, who runs all Gi
   assert.deepEqual(received.slice(0, 2).map(({ argv }) => argv), [worktrees, [...folder, temporary]])
   // The install and its commit run as the project user, in the project's own folder.
   assert.deepEqual(received[3].argv.slice(0, 7), [...as, `${COPY}/bin/node`])
-  assert.deepEqual(received[3].argv.slice(-4, -1), [`file://${COPY}/gusta/src/hyper-kit.mjs`, 'changeKit', JSON.stringify([project.root, { version: SERVER_VERSION, layout: 'codex', addLayout: true }])])
+  assert.deepEqual(received[3].argv.slice(-3), [`file://${COPY}/gusta/src/hyper-kit.mjs`, 'changeKit', JSON.stringify([project.root, { version: SERVER_VERSION, layout: 'codex', addLayout: true }])])
   assert.equal(out(project.root, 'log', '--format=%s'), `Install GUSTA ${SERVER_VERSION}`)
   assert.equal(out(project.root, 'status', '--porcelain', '--untracked-files=all'), '')
   assert.deepEqual(received[2].argv, [...as, 'env', 'LC_ALL=C', 'GIT_OPTIONAL_LOCKS=0', 'GIT_TERMINAL_PROMPT=0', 'GCM_INTERACTIVE=never', 'SSH_ASKPASS_REQUIRE=never', 'GIT_SSH_COMMAND=ssh -o BatchMode=yes', 'git', 'clone', '--', bare, temporary])

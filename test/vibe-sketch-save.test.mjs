@@ -8,6 +8,10 @@ import { sketchServe, sketchStop, renderSketch, SKETCH_STEPS } from '../src/vibe
 import { sketchSave } from '../src/vibe-sketch-save.mjs'
 import { vibePlanSync } from '../src/vibe-plan.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
+import { spawn } from 'node:child_process'
+import { choices, recordedChoice } from '../src/choices.mjs'
+import { inspectWorkspace } from '../src/workspace.mjs'
+import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
 import { toolkitAdd } from '../src/toolkit.mjs'
 import { KIT, SECRET, ANSWERS, injected } from './helpers/toolkit-fixture.mjs'
 
@@ -307,4 +311,83 @@ test('a toolkit secret in a draft is refused before it is copied or committed; t
   await assert.rejects(save(a), /스케치 저장에 secret 값이 들어 있어 내보내지 않았습니다/)
   assert.equal(await git(a, 'rev-parse', 'HEAD'), head)
   assert.equal(await exists(path.join(a, 'spec/ideation', SLUG, 'table.html')), false)
+})
+
+// A comparison as `vibe ab` records it: one worktree and branch per variant, `servers` naming the pid that serves one.
+async function comparison(root, slug, names, servers = {}) {
+  const workspace = await inspectWorkspace({ targetRoot: root }), variants = {}
+  for (const name of names) {
+    const tree = path.join(worktreeHome(workspace), 'ab', `${slug}-${name}`)
+    await git(root, 'worktree', 'add', '-q', '-b', `ab/${slug}/${name}`, tree, 'main')
+    variants[name] = { branch: `ab/${slug}/${name}`, path: tree, runs: [], ...(servers[name] ? { server: { pid: servers[name] } } : {}) }
+  }
+  await mkdir(path.join(runtimeRoot(workspace), 'ab'), { recursive: true })
+  await writeFile(path.join(runtimeRoot(workspace), 'ab', `${slug}.json`), JSON.stringify({ slug, variants }))
+  return variants
+}
+const record = (root, slug, quote, prototype = '- -') => writeFile(path.join(root, 'spec/ideation', `${slug}.md`),
+  `# IDEATION ${slug}\n> ${quote} | compare\n\n## vision\nCompare.\n\n## explored\n- [o] Compare\n\n## shape\n- flow: browse\n\n## views\n- -\n\n## prototype\n${prototype}\n\n## domains\n- [?] TAG: tags\n\n## open\n- -\n`)
+const variantHeads = async (root) => (await git(root, 'for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads/ab/')).split('\n').filter(Boolean)
+const standing = (variants) => Promise.all(Object.values(variants).map((variant) => exists(variant.path)))
+
+test('a save past the showcase stage records the variant its record kept and removes the others; a stored choice and a later comparison stay', async (t) => {
+  const { a } = await machines(t)
+  await mkdir(path.join(a, 'spec/ideation'), { recursive: true })
+  const cart = await comparison(a, 'cart', ['a', 'b', 'c'])
+  const menu = await comparison(a, 'menu', ['a', 'b'])
+  const side = await comparison(a, 'side', ['a', 'b'])
+  // The showcase stage still open: nothing is recorded or removed.
+  await record(a, 'cart', 'st:open@261216 | stage:2')
+  const open = await sketchSave({ targetRoot: a, slug: 'cart' })
+  assert.deepEqual([open.showcase, await recordedChoice(a, 'showcase', 'cart'), await standing(cart)], [undefined, null, [true, true, true]])
+
+  await record(a, 'cart', 'st:ready@261216 | stage:3', '- [o] b: second → sketch/cart\n- [x] a: first ← too dense')
+  const saved = await sketchSave({ targetRoot: a, slug: 'cart' })
+  assert.deepEqual(saved.showcase, { selected: ['b'], dropped: false, removed: ['a', 'c'] }, JSON.stringify(saved))
+  const stored = await recordedChoice(a, 'showcase', 'cart')
+  assert.deepEqual([stored.selected, stored.discarded, stored.by, await standing(cart)], [['b'], false, 'record', [false, true, false]])
+  // The chosen variant has no reference branch here: its own branch is the only copy and stays.
+  assert.deepEqual((await variantHeads(a)).filter((name) => name.startsWith('ab/cart/')), ['ab/cart/b'])
+  // The next save finds the stored choice and writes none.
+  await record(a, 'cart', 'st:ready@261216 | stage:3', '- [o] a: first → sketch/cart')
+  const again = await sketchSave({ targetRoot: a, slug: 'cart' })
+  assert.deepEqual([again.showcase, await recordedChoice(a, 'showcase', 'cart')], [undefined, stored])
+
+  // menu: the owner's stored choice stands over what the record names.
+  const group = (await choices({ targetRoot: a, localOnly: true })).groups.find((entry) => entry.id === 'showcase:menu')
+  await choices({ targetRoot: a, action: 'select', id: group.id, revision: group.revision, selected: ['a'] })
+  await record(a, 'menu', 'st:ready@261216 | stage:3', '- [o] b: second → sketch/menu')
+  assert.equal((await sketchSave({ targetRoot: a, slug: 'menu' })).showcase, undefined)
+  assert.deepEqual([(await recordedChoice(a, 'showcase', 'menu')).selected, await standing(menu)], [['a'], [true, true]])
+
+  // side: a comparison made after the day its record names is not the one that record settled.
+  const file = path.join(runtimeRoot(await inspectWorkspace({ targetRoot: a })), 'ab', 'side.json')
+  await writeFile(file, JSON.stringify({ slug: 'side', createdAt: '2026-12-20T00:00:00.000Z', variants: side }))
+  await record(a, 'side', 'st:ready@261216 | stage:3', '- [o] b: second → sketch/side')
+  assert.equal((await sketchSave({ targetRoot: a, slug: 'side' })).showcase, undefined)
+  assert.deepEqual([await recordedChoice(a, 'showcase', 'side'), await standing(side)], [null, [true, true]])
+})
+
+test('a save past the showcase stage that keeps no variant records the showcase as dropped, removes the worktrees, stops the served screens and leaves the branches', async (t) => {
+  const { a } = await machines(t)
+  await mkdir(path.join(a, 'spec/ideation'), { recursive: true })
+  const server = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' })
+  const ended = new Promise((resolve) => server.once('exit', resolve))
+  t.after(() => { try { process.kill(-server.pid, 'SIGKILL') } catch {} })
+  const cart = await comparison(a, 'cart', ['a', 'b'], { a: server.pid })
+  await record(a, 'cart', 'st:converted@261216 | stage:3')
+  const saved = await sketchSave({ targetRoot: a, slug: 'cart' })
+  assert.deepEqual(saved.showcase, { selected: [], dropped: true, removed: ['a', 'b'] }, JSON.stringify(saved))
+  const stored = await recordedChoice(a, 'showcase', 'cart')
+  assert.deepEqual([stored.selected, stored.discarded, stored.by], [[], true, 'record'])
+  assert.deepEqual([await standing(cart), await variantHeads(a)], [[false, false], ['ab/cart/a', 'ab/cart/b']])
+  await ended
+  // A ready record ends the planning whatever stage it names: stage 2 or none, with no variant kept.
+  for (const [slug, quote] of [['menu', 'st:ready@261216 | stage:2'], ['side', 'st:ready@261216']]) {
+    const made = await comparison(a, slug, ['a', 'b'])
+    await record(a, slug, quote)
+    assert.deepEqual((await sketchSave({ targetRoot: a, slug })).showcase, { selected: [], dropped: true, removed: ['a', 'b'] })
+    const choice = await recordedChoice(a, 'showcase', slug)
+    assert.deepEqual([choice.selected, choice.discarded, choice.by, await standing(made)], [[], true, 'record', [false, false]])
+  }
 })

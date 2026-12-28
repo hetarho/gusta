@@ -356,6 +356,19 @@ import { fileURLToPath } from 'node:url'
  * The `POST` takes `{key, value, confirmed?: true}`; `value` null removes the own value. A refusal carries `reason`, one of
  * CONTRACT.settingRefusals: `value` (400), `confirm`, `sheet` (it changes in a place of its own) and `lobby-only` (409), `failed` (424). Its `error` is for the owner.
  *
+ * @typedef {object} LearnedList the answer of `GET` and `POST` on `/api/rooms/:id/defaults` (HYPER-56). No lobby route.
+ * @property {{id: string, line: string, scope: string, at: string}[]} defaults the project's first, then those of every
+ *   project. `scope` is one of CONTRACT.learnedScopes and `at` the day of the confirmation, YYYY-MM-DD.
+ * @property {{id: string, line: string, counted: number, days: string[], asked: string | null}[]} candidates without the
+ *   refused ones. `days`: of the counted conversations. `asked`: the conversation whose card waits for the answer.
+ * @property {number} conversations how many a candidate counts before it is asked about
+ * @property {string} [told] of a `POST` that answered a card: the closed line the asking conversation keeps
+ *
+ * The `POST` takes `{action, id, scope?}`: `action` one of CONTRACT.learnedActions, `scope` (of `confirm`, default
+ * `project`) one of CONTRACT.learnedScopes. A refusal carries `reason`, one of CONTRACT.learnedRefusals: `value` (400),
+ * `gone` (404), `full` (409, with `scope`, nothing written) and `failed` (424). Its `error` is for the owner.
+ * The `answer` frame of a room's turn that counted a candidate's third conversation carries `learned` {id, line, days}.
+ *
  * @typedef {object} InboxPage the answer of `GET /api/rooms/:id/inbox?kind=&before=` (HYPER-45)
  * @property {{waiting: number, parked: number, decided: number, suggest: number}} counts of the whole inbox, whatever `kind` asks
  * @property {{id: string, kind: string, refs: string[], date: string, text: string}[]} entries newest first, at most
@@ -525,6 +538,7 @@ export const SERVICES = {
   exhibits: './hyper-exhibits.mjs',
   releases: './hyper-releases.mjs',
   settings: './hyper-settings.mjs',
+  defaults: './hyper-defaults.mjs',
   inbox: './hyper-inbox.mjs',
   kit: './hyper-kit.mjs',
   external: './hyper-external.mjs',

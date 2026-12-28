@@ -9,7 +9,7 @@ import { parseState, renderState } from './state-doc.mjs'
 import { sections, quoteLine, quoteFields, rowCells } from './spec-format.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { settleChoice } from './choices.mjs'
+import { settleChoice, settleByRecord } from './choices.mjs'
 import { sketchSourceAt } from './choice-catalog.mjs'
 
 // What a sketch has settled so far, kept where another device finds it. The ideation document is the
@@ -121,6 +121,17 @@ function withIdeationRow(state, slug, st) {
   return renderState(blocks)
 }
 
+// A record past the showcase stage settles the showcase of its slug (ARCH-38): the catalog's reading is stored as the
+// choice, then the variants not chosen go with their worktrees and branches. With none kept every worktree goes and the
+// branches stay for prune. → { selected, dropped, removed } (`reason` when the removal was refused), or null when the
+// catalog settled nothing: no such comparison, a stored choice, or a comparison made after the record.
+async function closeShowcase(root, slug, deps) {
+  const [found] = await deps.settleShowcase({ targetRoot: root, slug }).catch(() => [])
+  if (!found) return null
+  const { selected, dropped } = found, { abClose } = await import('./vibe-ab.mjs')
+  return { selected, dropped, ...await abClose({ targetRoot: root, slug, chosen: selected, keepBranches: dropped }).then((removed) => ({ removed }), (error) => ({ removed: [], reason: error.message })) }
+}
+
 // vibe sketch save <slug>: one call per stop. Returns { ok, slug, stage, commit, wireframes, plan, remote }:
 // remote is where another device finds this state ('<remote>/<plan branch>', or the planning backup
 // branch), null when it stays on this device — `reason` then says why.
@@ -128,9 +139,9 @@ function withIdeationRow(state, slug, st) {
 // choice of sketch:<slug>, none kept as dropped — also over the choice an earlier save of this record made. `settled`
 // is then { selected, recorded, shared }: the choice that stands, `recorded` false when no choice was written (no
 // wireframe was ever saved, or the write failed: the record itself still settles it). `kept: true` marks a drop that left
-// the choice another device made since standing.
+// the choice another device made since standing. `showcase` is what closeShowcase did, when the record is past that stage.
 export async function sketchSave(input = {}) {
-  const options = { settle: settleChoice, ...input }
+  const options = { settle: settleChoice, settleShowcase: settleByRecord, ...input }
   const slug = options.slug
   if (!SLUG.test(slug ?? '')) fail('스케치 이름(slug)은 소문자·숫자·하이픈 40자 이내입니다: vibe sketch save <slug>')
   const workspace = await inspectWorkspace(options)
@@ -174,8 +185,10 @@ export async function sketchSave(input = {}) {
     })
   // A keep is recorded on the record as saved, after it went up, so the choice names what every device reads.
   if (ends && pages.length) choice = await settle(pages)
+  const past = stage >= 3 || /^(ready|converted)@/.test(st) || (sections(text).get('prototype') ?? []).some((line) => /^-\s+\[o\]\s/.test(line))
+  const showcase = past ? await closeShowcase(root, slug, options) : null
   const settled = ends ? { selected: choice?.selected ?? pages, recorded: Boolean(choice), shared: Boolean(choice?.shared), ...(choice?.kept ? { kept: true } : {}) } : null
-  return { schemaVersion: 1, ok: plan.ok !== false, slug, stage, commit, changed: Boolean(commit), wireframes: saved, settled, plan, ...await published(session, plan, [doc, folder]) }
+  return { schemaVersion: 1, ok: plan.ok !== false, slug, stage, commit, changed: Boolean(commit), wireframes: saved, settled, ...(showcase ? { showcase } : {}), plan, ...await published(session, plan, [doc, folder]) }
 }
 
 // Where the saved state is on the remote: the planning branch as last fetched holds the same document and wireframes.

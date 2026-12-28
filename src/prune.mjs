@@ -315,7 +315,7 @@ export const pruneSummary = ({ removed, records = 0, freedBytes, keptUnlanded })
 // owner chose from or discarded loses the variants not chosen (abClose), landed or not and whatever land is.
 // The other kinds wait for a land branch to compare with.
 // Returns { pruned, kept, tags, removed: {kind: count}, freedBytes }. A kept entry with `unlanded` holds work not landed.
-async function pruneCreated(context, held, { activity, gate }, measure = folderBytes) {
+async function pruneCreated(context, held, { activity, gate, now = Date.now }, measure = folderBytes) {
   const { root, remote } = context
   const result = { pruned: [], kept: [], tags: [], removed: Object.fromEntries(KINDS.map(({ kind }) => [kind, 0])), freedBytes: 0 }
   const land = context.branches.land ?? context.branches.landTarget
@@ -390,16 +390,17 @@ async function pruneCreated(context, held, { activity, gate }, measure = folderB
       else if (tip && await git(root, ['push', '--quiet', `--force-with-lease=${ref}:${tip}`, remote, `:${ref}`], [1, 128]) !== null) result.pruned.push(`${remote}/${tree.branch}`)
     }
   }
-  for (const [slug, { trees }] of variants) {
+  for (const [slug, { trees, choice }] of variants) {
     if (!trees.length) continue
+    const keepBranches = droppedByRecord(choice) && now() - choice.at < CLOSED_COMPARISON_KEEP_MS
     const sizes = new Map()
     for (const { tree, name } of trees) sizes.set(name, await measure(tree.path).catch(() => 0))
     // Only the variants this sweep found safe: this checkout and a path it did not examine stay.
-    const gone = await (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, only: trees.map(({ name }) => name) })
+    const gone = await (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, only: trees.map(({ name }) => name), keepBranches })
       .catch((error) => { for (const { tree } of trees) keep(tree, error.message); return [] })
     for (const { tree, name } of trees) {
       if (!gone.includes(name) || await exists(tree.path)) continue
-      result.pruned.push(tree.path, tree.branch); result.removed.variant++; result.freedBytes += sizes.get(name)
+      result.pruned.push(tree.path, ...(keepBranches ? [] : [tree.branch])); result.removed.variant++; result.freedBytes += sizes.get(name)
     }
   }
   return result
@@ -407,7 +408,10 @@ async function pruneCreated(context, held, { activity, gate }, measure = folderB
 
 // A comparison that ended (keep, stop --remove) leaves its closed record so the choice stays listed as past. The
 // record goes this long after the choice was recorded, here and on the remote. One without a choice never goes.
+// A showcase its planning record dropped (settleByRecord) lost its worktrees at once and keeps its branches as long:
+// the variant the owner chose in words may be among them (ARCH-38). One the coordinator dropped loses them at once.
 export const CLOSED_COMPARISON_KEEP_MS = 14 * 24 * 60 * 60 * 1000
+const droppedByRecord = (choice) => Boolean(choice?.discarded && choice.by === 'record')
 async function pruneComparisons(context, now = Date.now) {
   const pruned = []
   for (const file of await readdir(path.join(context.runtime, 'ab')).catch(() => [])) {
@@ -415,6 +419,17 @@ async function pruneComparisons(context, now = Date.now) {
     const slug = file.slice(0, -5)
     const choice = await (await import('./choices.mjs')).recordedChoice(context.root, 'showcase', slug).catch(() => null)
     if (!choice || !(choice.discarded || choice.selected.length) || now() - choice.at < CLOSED_COMPARISON_KEEP_MS) continue
+    if (droppedByRecord(choice)) {
+      // Only branches go here. A worktree still standing is one the sweep kept (this checkout, a run, a held or
+      // changed folder): it stays with its branch, and so does the record that names it.
+      const record = JSON.parse(await readFile(path.join(context.runtime, 'ab', file), 'utf8').catch(() => 'null'))
+      const standing = []
+      for (const [name, variant] of Object.entries(record?.variants ?? {})) if (variant?.path && await exists(variant.path)) standing.push(name)
+      const only = Object.keys(record?.variants ?? {}).filter((name) => !standing.includes(name))
+      const gone = only.length ? await (await import('./vibe-ab.mjs')).abClose({ targetRoot: context.root, slug, only }).catch(() => []) : []
+      pruned.push(...gone.map((name) => `ab/${slug}/${name}`))
+      if (standing.length) continue
+    }
     if (await (await import('./vibe-ab.mjs')).abForget({ targetRoot: context.root, slug }).catch(() => false)) pruned.push(`ab/${slug}/record`)
   }
   return { pruned, kept: [] }
@@ -540,7 +555,9 @@ export async function vibePrune(options = {}) {
   // A path this sweep kept (a group's planning checkout) is never also removed as a session worktree.
   const held = await heldByWork(context)
   for (const entry of work.kept) if (entry.path && !held.has(path.resolve(entry.path))) held.set(path.resolve(entry.path), entry.reason)
-  const sessions = await pruneCreated(context, held, { activity, gate }, options.measure).catch((error) => ({ pruned: [], kept: [{ path: 'GUSTA worktrees', reason: error.message }], removed: {}, freedBytes: 0 }))
+  // A comparison its planning record settled gets its choice stored first, so the sweep below removes what was not chosen.
+  await (await import('./choices.mjs')).settleByRecord({ targetRoot: context.root }).catch(() => [])
+  const sessions = await pruneCreated(context, held, { activity, gate, now: options.now }, options.measure).catch((error) => ({ pruned: [], kept: [{ path: 'GUSTA worktrees', reason: error.message }], removed: {}, freedBytes: 0 }))
   const copies = await pruneLoopCopies(context, sessions.tags ?? []).catch((error) => ({ pruned: [], kept: [{ ref: 'refs/gusta/units/*', reason: error.message }] }))
   const sketches = await pruneSketches(context).catch((error) => ({ pruned: [], kept: [{ ref: `${SKETCH_BRANCH}*`, reason: error.message }] }))
   const comparisons = await pruneComparisons(context, options.now).catch(() => ({ pruned: [], kept: [] }))

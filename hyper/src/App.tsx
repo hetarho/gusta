@@ -372,6 +372,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         newReason={newReason} startNew={() => startInRoom(view, room.id)}
                         settings={{ project: room.id, online: state.connection === 'online', actions: store.settingActions,
                           openSetting: (key) => openRoomSetting(view, chatView, key) }}
+                        learned={{ list: state.learned[room.id], actions: store.defaultActions }}
                         inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
                           waiting: state.inboxWaiting[room.id], unsaved: state.inboxUnsaved[room.id],
                           asked: inboxAsked?.room === room.id ? inboxAsked.kind : null, opened: () => askInbox(null),

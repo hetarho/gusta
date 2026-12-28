@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r71 | One always-on server commands every project and administers itself from the owner's phone.
+> r72 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -565,7 +565,12 @@ gusta-first: [1, 2, 5]
     - When the land branch then has the same lock and files that the update would write, no commit is made there, and the room is no longer held.
     - When the local land branch holds commits that the remote one lacks, or the remote cannot be read, the update commits as without a remote →=ARCH-2.
     - A project without a remote land branch is updated as before.
-  - The commits are published only as the project's push setting says.
+  - The commits of an install or update are pushed whenever the project has a remote, whatever its `push` setting says.
+    - The commit on the land branch is pushed when the remote land branch stood at the commit before it.
+    - The commit on the folder's branch is pushed when that branch is on the remote and stood there at the commit before it. The update creates no branch on the remote.
+    - A branch that holds other commits the remote lacks is not pushed. ← the push would publish work that is not the update's
+    - No push is forced. A push the remote refuses leaves both commits in place.
+    - The card says for each of the two commits whether it was published and, when it was not, why.
   - When one of those files has an uncommitted change, nothing is touched and the card says which file. A failure leaves the room held, shows the reason and keeps the button.
   - A project that never held a spec is only installed. Its first setup happens in the conversation.
   - Home shows a held room with a mark that names install or update →~HYPER-10. Its other state is kept.
@@ -821,6 +826,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r72 261228 HYPER-46✎ The commits of an install or update published only as the project's push setting says → pushed whenever the project has a remote, and the card says for each commit whether it was published.
 - r71 261227 HYPER-9✎ HYPER-20✎ A turn that a stop or a restart ended shown as cut until the owner's next message → goes on once by itself in the same session after the next start.
 - r70 261227 HYPER-56+ HYPER-43✎ No screen for what the owner repeats → a card asks at the third conversation, and the menu lists the learned defaults and the candidates.
 - r69 261227 HYPER-38✎ The orchestrator always at the tool's own effort → at the effort set for coordinators, still without a control in the conversation.

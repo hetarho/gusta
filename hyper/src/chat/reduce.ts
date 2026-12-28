@@ -1,3 +1,4 @@
+import { readAsked, type AskedDefault } from '../api/asked.ts';
 import type { Attachment, ImageLimit } from '../features/attach/image';
 
 /** `choices` are the options of a coordinator's question, `several` says that it takes more than one of them (ARCH-23). */
@@ -78,6 +79,8 @@ export type Conversation = {
   speaker?: string;
   ran?: { model: string; tool?: string };
   suggestion?: SettingSuggestion;
+  /** The candidate an answer asked about (HYPER-56). It waits for a press, whatever is sent meanwhile. */
+  learned?: AskedDefault;
   setup?: SetupReply;
   /** Turns that ended while this page was open, and the latest answer that had something to show. */
   finished?: number;
@@ -102,7 +105,7 @@ export type ChatFrame =
   | { type: 'plan'; snapshot: Plan }
   /** A turn without a whole answer: `written` is its kept text. `stopped` comes from a room, `cut` from a restart. */
   | { type: 'answer'; text: string; choices?: string[]; several?: boolean; error?: boolean; written?: string; stopped?: boolean; cut?: boolean;
-    parts?: TurnPart[]; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; model?: string }
+    parts?: TurnPart[]; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; learned?: unknown; model?: string }
   | ({ type: 'setup' } & SetupReply)
   | { type: 'questions'; questions: Conversation['questions'] }
   | ({ type: 'run'; state: string; summary?: RunSummary } & Run);
@@ -135,6 +138,9 @@ function suggestionOf(setting: Omit<SettingSuggestion, 'request'> | undefined, r
     || typeof setting.value !== 'string' || typeof setting.current !== 'string') return undefined;
   return { ...setting, request };
 }
+
+// The candidate a room's answer asks about, when the frame names one whole.
+const learnedOf = (learned: unknown) => learned === undefined ? undefined : readAsked(learned);
 
 // The marks leave with the turn. With `drop` (its engine is gone) the unread passed messages leave with them.
 const unmarked = (messages: Message[], unread: 'keep' | 'drop') => messages
@@ -181,7 +187,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       return { ...state, active: false, turn: undefined, partial: '', plan: undefined, approval: null,
         messages: unmarked(state.messages, 'drop'), returned: undefined,
         questions: null, run: undefined, error: undefined, images: frame.images ?? state.images,
-        asked: undefined, suggestion: undefined, setup: undefined,
+        asked: undefined, suggestion: undefined, learned: undefined, setup: undefined,
         // Waiting messages live in the engine: a new one holds none.
         canWait: frame.waiting === true, waiting: undefined };
     case 'history': {
@@ -252,7 +258,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       // What voice mode reads: the options follow the text as a list.
       const spoken = choices ? `${frame.text}\n\n${choices.map((option) => `- ${option}`).join('\n')}` : frame.text;
       return { ...state, partial: '', active: false, turn: undefined, approval: frame.approval,
-        error: frame.error ? frame.text : undefined, suggestion: suggestionOf(frame.setting, state.asked),
+        error: frame.error ? frame.text : undefined, suggestion: suggestionOf(frame.setting, state.asked), learned: learnedOf(frame.learned) ?? state.learned,
         messages, returned: undefined, ran: frame.model ? { model: frame.model, tool: state.speaker } : state.ran,
         finished, reply: shown ? { turn: finished, text: spoken } : state.reply };
     }

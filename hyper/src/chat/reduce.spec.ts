@@ -323,3 +323,14 @@ it('tells which options an answer by buttons names, in the order of the question
   expect(answeredOptions(one, 'Milk')).toEqual(['Milk']);
   expect(answeredOptions(one, 'Tea\nMilk')).toEqual([]);
 });
+
+it('keeps the candidate an answer asked about through later turns, until the engine is a new one (HYPER-56)', () => {
+  const learned = { id: 'c1', line: 'Report in one line', days: ['2026-12-27'] };
+  let state = reduceConversation(emptyConversation, { type: 'answer', text: 'Noted.', learned });
+  expect(state.learned).toEqual(learned);
+  state = reduceConversation(state, { type: 'start', text: 'Next' });
+  state = reduceConversation(state, { type: 'answer', text: 'Done.' });
+  expect(state.learned).toEqual(learned);
+  expect(reduceConversation(state, { type: 'ready' }).learned).toBeUndefined();
+  expect(reduceConversation(emptyConversation, { type: 'answer', text: 'Noted.', learned: { id: 'c1', line: 7 } }).learned).toBeUndefined();
+});
