@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION chat-without-workspace
-> st:converted@261228 | stage:4 | A conversation is only an AI session: a worktree is made when coding work starts and removed when it ends
+> st:converted@261228 | stage:3 | A conversation is only an AI session: a worktree is made when coding work starts and removed when it ends
 
 ## vision
 Measured 261228: one project held 64 worktree folders, 15.6 G, of which 13.0 G were installed dependencies. 45 folders belonged to delegated sessions, 37 of them clean with a single report commit that never lands. Conversations held 6 folders.
@@ -26,8 +26,8 @@ Core value: the number of folders follows the coding work in progress, not the n
 - -
 
 ## domains
-- [o] WEB: a conversation without a folder of its own, and a work folder for its changes →WEB-41 →WEB-6
-- [o] ARCH: no report commit after a landing, and the removal of the session worktrees one such commit kept →ARCH-33
+- [o] WEB: a conversation without a folder of its own, and a work folder for its changes (WEB-41, WEB-6) →WEB
+- [o] ARCH: no report commit after a landing, and the removal of the session worktrees one such commit kept (ARCH-33) →ARCH
 
 ## open
 - -
