@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r63 | Development and verification rules for the GUSTA kit.
+> r65 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -407,7 +407,8 @@ gusta-first: [1, 3, 5]
     - a branch or a worktree GUSTA did not create ← it can hold someone's work
     - a candidate or a variant the owner has not decided on →~HYPER-6 ← the owner chooses what is adopted
     - a remote branch whose tip moved since GUSTA pushed it
-  - One removal covers every kind. It runs when a session, a loop, a comparison or a planning conversation ends, whether it ended well or with an error, and for every project of a hyper server at its start and once an hour. ← measured 261226: `vibe prune` skipped loops that ended with an error and knew three of the seven kinds
+  - One removal covers every kind. It runs when a session, a loop or a comparison ends, whether it ended well or with an error, and for every project of a hyper server at its start and once an hour. ← measured 261226: `vibe prune` skipped loops that ended with an error and knew three of the seven kinds
+  - The end of a planning conversation removes less: it closes the comparisons that its record settled →=ARCH-38, and removes a closed comparison that is past the time it is kept. It removes nothing of a session, a conversation, a candidate, a preview or a sketch. ← another session or clone may work in those, and this clone's record of them can be old
   - What was removed is reported in one line: counts by kind and the space freed. What was kept because it holds work not landed is counted in the same line.
   - SETTINGS `prune-branches: false` keeps every branch and worktree. Removal of run records and temporary folders does not depend on it.
   - Run records under the project's Git directory (loop folders, check logs, run logs, preview logs) are removed 14 days after their work landed or, without a branch of their own, 14 days after they were written. Records of work not landed stay.
@@ -511,14 +512,21 @@ gusta-first: [1, 3, 5]
   - A command whose last run failed is run once more by the host, on the commit before the task, in a workspace of its own. No model runs for it. A result for the same command, commit and diff base is used again. ← a script can choose its tests from the diff base without its command line saying so
   - The two runs are compared by the tests that failed. A test that fails after the task and not before it is a failure the task added. So is one in a test file the earlier commit does not hold. Where neither output names a test, a command that failed before the task too counts as the same failure. Where only the earlier output names tests, the later failure is one the task added. ← a run that breaks before its tests start fails in another way
   - A failure the task added keeps the task open and out of the integration branch, and nothing of the session is merged until it is repaired. The unit gets one turn to repair it, with the failed tests named. When the failure remains, the task is parked with them and the loop goes on with tasks that do not need it. ← the session that knows the change repairs it cheapest, and a wrong judgement otherwise shows only at the closing →~ARCH-30
+  - A failed last run that could not be compared, because the workspace could not be made or prepared or the run did not end, holds the task like a failure it added. No repair turn is used: the task is parked, or the attempt of a worker blocked, with the command and the cause. ← a failure nobody compared may be one the task added, and a session cannot repair the workspace of the host
   - A failure that the commit before the task shows too does not hold the task. The host creates one repair task for it, with the command, the failed tests and the commit, and the report names it. ← a failing test is repaired, by the code or by the test, but not inside a task that did not cause it
   - While an open repair task names a failed test, no second task is made for that test. The report of a later task names the open one.
   - Such a repair task is an open task like any other: it holds no merge and no closing, and it runs when the owner asks for the remaining work.
   - A task that changes files outside `spec/` and has recorded no task check besides the declared command is merged, and the report says so. ← which files need a test differs by project
   - It covers the units of `vibe loop` and the workers of a work group. The full check of the closing, the reviewer and CI are not changed.
-- ARCH-42 [o] GUSTA is one brand, and a name says the place or the responsibility of what it names. ← the name hyper once meant an orchestrator of orchestrators and now tells a user and a contributor nothing true
+- ARCH-42 [o] GUSTA is one brand, and a name says the place or the responsibility of what it names. ← a name that says neither tells a user and a contributor nothing true
   - No surface has a product name of its own. Guide pages alone name the places to use GUSTA →=SITE-3. The web client's visible name →=HYPER-60.
-  - The word hyper names nothing in the product or the repository: no command, module, folder, skill, setting, variable, cookie or visible string. The exceptions are the old names kept for installed hosts →=HYPER-59 and history →=ARCH-44.
+  - The word hyper, also written 하이퍼, names nothing in the product or the repository: no command, module, folder, skill, setting, variable, cookie, identifier, constant, error code, menu entry or visible string.
+  - The exceptions are these and no other:
+    | kept | until |
+    |---|---|
+    | what an installed host and its browsers hold under old names →=HYPER-59: the alias word, the old settings keys, variables and device cookie, the five module files, the browser keys, and the unit, folder and file names with the text of a unit file | the later release of →=HYPER-59 |
+    | history →=ARCH-44 | always |
+    | the ids of a record: the slug of an ideation document and the name of a saved work group | always ← inbox lines and reports cite them |
   - A module of the always-on host, its screen and its publishing takes the prefix of its responsibility:
     | prefix | responsibility |
     |---|---|
@@ -527,7 +535,8 @@ gusta-first: [1, 3, 5]
     | `publish-` | reaching the outside: previews at public addresses, Live, domains, external access |
   - A module that mixes responsibilities takes the prefix of what it mainly holds. A rename untangles no import.
   - In a name the word `host` means the always-on host alone. A host name is spelled `hostname`.
-  - The client package folder is `web/`. The assigning skill is `gusta-lobby`. Commands →=HYPER-57. Names on an installed host →=HYPER-58.
+  - The prefix `publish-` means reaching the outside from a host. A session's push of its branch and the release of the package to npm are not that: `src/session-publish.mjs` and `scripts/prepare-publish.mjs` keep their names, and the test of the release scripts is named for the script it tests.
+  - The client package folder is `web/` and its package is named `gusta-web`. The assigning skill is `gusta-lobby`. Commands →=HYPER-57. Names on an installed host →=HYPER-58.
   - Settings keys and environment variables:
     | old | new |
     |---|---|
@@ -547,30 +556,50 @@ gusta-first: [1, 3, 5]
     | `GUSTA_HYPER_CONTROL` | `GUSTA_WEB_CONTROL` |
     | `GUSTA_HYPER_DEV` | `GUSTA_HOST_DEV` |
     | `GUSTA_HYPER_INSTANCE` | `GUSTA_HOST_INSTANCE` |
-  - A renamed settings key or environment variable is read under both names, the new one first, while a return to a version that reads the old name is supported →=HYPER-59.
-    - A write of a renamed key writes the new name and keeps an existing old line equal to it. It never deletes the old line.
-    - A session is started with both names of a variable set to the same value.
+  - While a return to a version that reads the old name is supported →=HYPER-59, a renamed settings key is kept under both names:
+    - A write under either name writes both lines with the same value, also in a file that had neither. Removing the setting removes both lines.
+    - Two lines of one setting are no duplicate. When they differ, the old line is read. ← this version writes both alike, so only a version that knows the old name alone wrote later
+    - A file with one of the two lines is read by that line.
+    - The settings handed to a project session →=ARCH-18 leave out the host's keys under both names. ← a rename must not widen what a project session reads
     - `vibe settings`, `gusta config` and the settings sheet show the new name alone.
+  - A renamed environment variable is kept under both names for as long:
+    - A read takes the new name first and then the old one.
+    - Whatever sets a variable sets both names with the same value. Nothing else gets one: no unit file, no project session and no unit that stays gets a variable it did not get under the old name.
+    - What strips a variable strips both names. What looks for a variable in the environment of a running process accepts either name.
 - ARCH-43 [o] Project state, choices and lifecycle live in the core CLI and the skills, and a surface reads, shows and sends requests. ← a person who uses only the skills must get what a screen gives
   - Lifecycle is creating, reading and cleaning up what GUSTA makes for a project: plans, comparisons, sessions, branches and worktrees.
   - A surface is the web client with its backend, the editor extension and the terminal chat. It keeps no project state of its own and no rule the core lacks.
-  - What needs an always-on host is the exception and stays with the host: public addresses, Live, pairing of devices, and the hourly removal as a timer →=ARCH-33.
+  - What follows stays with the always-on host or with the screen. The list is closed: what it does not name is given by the core first.
+    | stays with | what |
+    |---|---|
+    | the always-on host | public addresses, Live, domains and external access |
+    | the always-on host | pairing of devices and the notifications pushed to them |
+    | the always-on host | the server's users, requests for rights and containers →=ARCH-18 |
+    | the always-on host | the server's own upgrade and promotion, with the owner's added screens and theme |
+    | the always-on host | the update of an agent tool that stayed behind |
+    | the always-on host | the lobby, its assignment of projects and its memory |
+    | the always-on host | the hourly removal as a timer →=ARCH-33 |
+    | the screen | progress plans, confirmation cards and settings cards: how a thing is shown, never a state the core lacks |
   - Without a host the core alone gives:
-    - the removal →=ARCH-33 at the end of a planning conversation, with the same time a closed comparison is kept and the same SETTINGS `prune-branches`
-    - the open plans with the stage each has reached, from `vibe status`. The entry skill called with no request names them and their next stage when a plan is open and no task remains, instead of starting execution.
-    - the waiting comparisons with what each option says, from `gusta choices`: one reading, which the web backend uses too →~HYPER-53
-    - one branch served as a showcase on this machine. Its public address stays with publishing →~HYPER-6.
-  - Progress plans, confirmation cards and settings cards are features of the screen and stay there.
+    - the removal at the end of a planning conversation →=ARCH-33
+    - the open plans with the stage each has reached, in the full output of `vibe status` and in its summary section. The entry skill called with no request names them and their next stage when a plan is open and no task remains, instead of starting execution.
+    - the waiting comparisons with what each option says, from `gusta choices`: one reading, which the web backend uses too →~HYPER-53. `gusta choices list` keeps the groups and the fields it gives.
+    - one branch served as a showcase on this machine, with an end →=ARCH-34. On a machine with a host only the account that may run project code →=ARCH-18 starts one, and the entry gives the core that check. Its public address stays with publishing →~HYPER-6.
+  - It is checked in two places:
+    - A test lists the core modules that import a module of the screen, the host or the publishing. No module joins the list.
+    - A task that gives a screen a feature names the command or the skill step that gives it without the screen, or the row of the table above that it falls under.
 - ARCH-44 [o] A renamed SSOT domain keeps its decision numbers, and history is not rewritten.
   - A decision keeps its number under the new domain ID, and the document stays one document.
   - Live documents are rewritten to the new ID: SSOT, STATE, active tasks and ideation, code and test comments, design notes and the agent instruction files.
-  - `tasks/done/`, `ideation/done/`, `reports/`, RELEASES entries, the chg lines written before the rename and commit messages keep the old ID. ← they record what was true when written
+  - `tasks/done/`, `ideation/done/`, `reports/`, RELEASES entries, the entries of `CHANGELOG.md` for released versions, `docs/history/`, the chg lines written before the rename and commit messages keep the old ID and the old names. ← they record what was true when written
   - The head of the renamed document names the old ID and the rev up to which it was used.
   - This repository's rename of a domain adds no entry to `src/migrate.mjs`. ← a target project has no such domain
   - HYPER is renamed WEB: a decision `WEB-n` is the decision `HYPER-n`.
 
 
 ## chg
+- r65 261228 ARCH-41✎ A failed check that could not be compared was not ruled: a unit of the loop was merged with a line in the report and a worker of a work group was blocked → it holds the task in both, without a repair turn.
+- r64 261228 ARCH-33✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ The whole removal at the end of a planning conversation → its settled comparisons closed and closed ones past their keep time removed. A renamed key read new first → both lines from the first write, the old line read when they differ, both kept from a project session. A variable under both names for every session → for what got it before. Exceptions named loosely → closed tables and two checks. History without CHANGELOG → with it.
 - r63 261228 ARCH-42+ ARCH-43+ ARCH-44+ ARCH-33✎ Names with the word hyper → one brand, the prefixes `web-`, `host-`, `publish-`, `web/`, `gusta-lobby`, and keys and variables read under both names. No rule on where logic lives → state, choices and lifecycle in the core, a surface reads and requests. No rule for a renamed domain → numbers kept, HYPER → WEB. The removal at the end of a session, a loop or a comparison → also of a planning conversation.
 - r62 261228 ARCH-41✎ A later run that names no test counted as the same failure whenever the earlier one failed, and an earlier result was used again for the same command and commit → only where neither run names a test, and only for the same diff base too.
 - r61 261228 ARCH-41+ ARCH-5✎ ARCH-27✎ The host ran the declared task command alone, and a task whose last affected-test run failed was merged on the session's own judgement → the host compares a failed last run with the commit before the task, keeps a task out for a failure it added, and makes one repair task for an older failure.
