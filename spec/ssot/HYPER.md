@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r77 | One always-on server commands every project and administers itself from the owner's phone.
+> r78 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -782,7 +782,7 @@ gusta-first: [1, 2, 5]
     | neither | says the mode is not ready and names a command that works on that machine: `gusta vps` on Linux, `gusta web serve` on macOS and Windows |
   - The first run refuses on macOS and Windows under every spelling. The refusal says that `gusta vps` runs on a Linux machine with systemd, and names `gusta web serve` as the way to try the server there.
   - `gusta hyper` is an alias of the whole table. With no subcommand it means `gusta vps`. ← the units and sessions of an installed host keep calling it →=HYPER-59
-  - A machine has a host once the first run has created the server's users →=ARCH-18. A development run that its caller declares →=ARCH-18 counts as a host for this table.
+  - A machine has a host once the first run has created the server's users →=ARCH-18. A development run that its caller declares →=ARCH-18 counts as a host for every subcommand. `gusta web` with no subcommand answers there by the two rows of a machine with no host. ← a development run has no service whose status could be asked
   - A machine with no host has a server of the caller's own while a server that the caller's account started with `serve` runs. Every subcommand answers there as on a host and keeps its own refusals. ← on macOS and Windows that is the only way to run the server, and the same subcommands reach its devices and projects
   - On a machine with neither a host nor a server of the caller's own:
     | subcommands | answer |
@@ -846,7 +846,10 @@ gusta-first: [1, 2, 5]
     | the watcher's reading of what the version it starts delivers | `src/hyper-waiting.mjs` stays, with a line that starts `export function heldFrames` | the watcher reads the new file name and, where it is absent, `src/hyper-waiting.mjs` |
     | a late import of a run that outlived the restart →~HYPER-9, from a copy that was replaced under it: the accounts notice, and the check for a server on this machine | `src/hyper-contract.mjs`, `src/hyper-project-channel.mjs` and `src/hyper-cli.mjs` stay | the run imports the new file name and, where it is absent, the old one |
   - These five files stay under old names, and no other does. A kept file answers what its older caller asks: every export the module had under that name, and the environment variables under their old names. ← a server loads every other module from a package or a copy of its own version: only prod renews the project user's copy, at its own start, and dev runs no service that reads a project
-  - Not kept whole across a return: a conversation of a room or of the lobby that was opened under this version and goes on after the return was told to spell `gusta web`, a word the older CLI does not know. Its requests for rights, a publishing or a preview and the lobby's hand-over then run through the one clause of →=HYPER-57. A session that does not follow the clause is cured by a new conversation. No data is lost and no right widens. ← a native session that goes on gets no first turn again, and the instructions of a loop unit never spell the word
+  - Not kept whole across a return:
+    - A conversation of a room or of the lobby that was opened under this version and goes on after the return was told to spell `gusta web`, a word the older CLI does not know. Its requests for rights, a publishing or a preview and the lobby's hand-over then run through the one clause of →=HYPER-57. A session that does not follow the clause is cured by a new conversation. No data is lost and no right widens. ← a native session that goes on gets no first turn again, and the instructions of a loop unit never spell the word
+    - A lobby that does not run in bypass mode: the older version's allowed command pattern stops `gusta web` before the CLI can answer, so the clause cannot act there. Only a new conversation cures it.
+    - A settings line under a new name that a person wrote by hand and that no write of this version touched before the return →=ARCH-42. The older version does not read it and hands it to project sessions with the rest of the file. Once the older version has removed the line under the old key, this version reads the hand-written line again after the next upgrade.
   - The move of the units, folders, files, DNS mark and browser keys of →=HYPER-58, and of the settings file to its new keys →=ARCH-42, is a later release. It has no task until its plan is written, and that plan meets every line below:
     - It starts after Release 1 runs and is kept →=HYPER-21 on the hosts it moves.
     - A unit of its own conducts the move and the return, and neither prod unit does. ← a server that stops its own unit ends itself
@@ -921,6 +924,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r78 261228 HYPER-57✎ HYPER-59✎ A declared development run a host for the whole table → for every subcommand, and `gusta web` alone answers there as on a machine with no host. One limit of a return → three: also a lobby outside bypass mode, and a hand-written settings line under a new name.
 - r77 261228 HYPER-57✎ HYPER-58✎ HYPER-59✎ `gusta web` alone named `gusta vps` everywhere and printed the service's status → names `gusta web serve` on macOS and Windows and prints a server of the caller's own without systemd. Answers to a session → also what the server tells one, with one clause that sends a session to the alias when `web` is unknown. The fourth unit description and the DNS mark → in the table, unchanged in Release 1. A settings key under both names → the file holds the old key alone. `gusta web` lost for sessions started after a return → for a conversation that goes on after it.
 - r76 261228 HYPER-57✎ HYPER-58✎ HYPER-59✎ 22 subcommands refused on a machine with no host → 21 refused only with neither a host nor a server of the caller's own. An old device cookie answered with the new name → both names set and either accepted. Two kept module files → five, with two reads for a return. Browser keys unnamed → kept. Release 2 as tasks → requirements for a later plan.
 - r75 261228 HYPER-59✎ Every module an older version loads by name from the project user's copy kept under its old file name → the two files an older version looks for are kept, and no other.
