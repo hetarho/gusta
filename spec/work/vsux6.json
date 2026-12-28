@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-21T16:32:46.017Z",
+  "sourceCommit": "5257c089dabb2083a7d0c3da5cdc2c541e97ffc8",
+  "group": {
+    "id": "vsux6",
+    "branch": "yammy/uxv1221a/6",
+    "status": "active",
+    "createdAt": "2026-12-21T16:27:26.586Z",
+    "limits": {
+      "workers": 2,
+      "reviewers": 1,
+      "maxPending": 8
+    },
+    "ready": {
+      "commit": "5257c089dabb2083a7d0c3da5cdc2c541e97ffc8",
+      "at": "2026-12-21T16:32:45.488Z",
+      "verified": false,
+      "owner": {
+        "tag": "uxv1221a",
+        "branch": "yammy/uxv1221a/6"
+      },
+      "checks": [
+        "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+      ],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "owning-session-working",
+      "candidate": null,
+      "verified": false,
+      "scope": null
+    },
+    "push": null,
+    "review": "all",
+    "taskScope": [
+      "T006"
+    ]
+  },
+  "summary": {
+    "total": 1,
+    "completed": 1,
+    "remaining": 0,
+    "running": 0,
+    "review": 0,
+    "blocked": 0,
+    "unassigned": 0
+  },
+  "tasks": [],
+  "attempts": [
+    {
+      "id": "c3ad4702-1bf5-431a-8d57-fbfaf70431db",
+      "group": "vsux6",
+      "taskId": "T006",
+      "tasks": [
+        "T006"
+      ],
+      "lane": null,
+      "owner": "codex-ux06",
+      "contributors": [
+        "codex-ux06"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-21T16:27:26.996Z",
+      "startCommit": "aaa4f77790eaff874607d15ce23084e53c191903",
+      "verifiedCommit": "cb642cfd791f77552447ac5629d16db304c3515c",
+      "submittedBase": "aaa4f77790eaff874607d15ce23084e53c191903",
+      "submissionId": "d5fc6c28-f76d-404b-b3b7-fec47c67a129",
+      "submittedAt": "2026-12-21T16:31:09.327Z",
+      "integratedCommit": "5257c089dabb2083a7d0c3da5cdc2c541e97ffc8",
+      "integratedAt": "2026-12-21T16:32:44.851Z",
+      "risk": null,
+      "review": {
+        "id": "536a6a13-d511-4be9-b136-aff72c861bc3",
+        "owner": "codex-rv06",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T006 satisfies the acceptance criteria at cb642cfd791f77552447ac5629d16db304c3515c. Both clear paths show the saved choices and their sharing scope, focus Cancel, and send one revision-bound clear only after confirmation. Cancellation, stale revisions, late responses, single and multiple choices, reset and nonempty saves are covered. Task lint, git diff --check and all 41 gallery and chat tests passed on local fixtures.",
+        "findings": [],
+        "commit": "cb642cfd791f77552447ac5629d16db304c3515c",
+        "baseCommit": "aaa4f77790eaff874607d15ce23084e53c191903",
+        "submissionId": "d5fc6c28-f76d-404b-b3b7-fec47c67a129",
+        "createdAt": "2026-12-21T16:31:11.609Z",
+        "finishedAt": "2026-12-21T16:32:36.705Z"
+      },
+      "steps": [
+        {
+          "taskId": "T006",
+          "commit": "cb642cfd791f77552447ac5629d16db304c3515c",
+          "at": "2026-12-21T16:31:09.312Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint && node --test test/vscode-gallery.test.mjs test/vscode-chat.test.mjs",
+              "startedAt": "2026-12-21T16:30:08.806Z",
+              "finishedAt": "2026-12-21T16:31:09.057Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node --test test/vscode-gallery.test.mjs test/vscode-chat.test.mjs",
+          "startedAt": "2026-12-21T16:30:08.806Z",
+          "finishedAt": "2026-12-21T16:31:09.057Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-21T16:32:44.300Z",
+          "finishedAt": "2026-12-21T16:32:44.403Z"
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "sequence": 77,
+      "at": "2026-12-21T16:27:26.626Z",
+      "type": "group",
+      "group": "vsux6",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "vsux6",
+        "branch": "yammy/uxv1221a/6",
+        "status": "preparing",
+        "createdAt": "2026-12-21T16:27:26.586Z",
+        "limits": {
+          "workers": 2,
+          "reviewers": 1,
+          "maxPending": 8
+        },
+        "push": null,
+        "review": "all",
+        "taskScope": [
+          "T006"
+        ]
+      }
+    },
+    {
+      "sequence": 78,
+      "at": "2026-12-21T16:27:26.706Z",
+      "type": "group",
+      "group": "vsux6",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 79,
+      "at": "2026-12-21T16:27:26.997Z",
+      "type": "attempt",
+      "group": "vsux6",
+      "attemptId": "c3ad4702-1bf5-431a-8d57-fbfaf70431db",
+      "taskId": "T006",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "c3ad4702-1bf5-431a-8d57-fbfaf70431db",
+        "group": "vsux6",
+        "taskId": "T006",
+        "tasks": [
+          "T006"
+        ],
+        "lane": null,
+        "owner": "codex-ux06",
+        "contributors": [
+          "codex-ux06"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-21T16:27:26.996Z",
+        "startCommit": "aaa4f77790eaff874607d15ce23084e53c191903"
+      }
+    },
+    {
+      "sequence": 80,
+      "at": "2026-12-21T16:27:27.755Z",
+      "type": "attempt",
+      "group": "vsux6",
+      "attemptId": "c3ad4702-1bf5-431a-8d57-fbfaf70431db",
+      "taskId": "T006",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 81,
+      "at": "2026-12-21T16:30:08.561Z",
+      "type": "attempt",
+      "group": "vsux6",
+      "attemptId": "c3ad4702-1bf5-431a-8d57-fbfaf70431db",
+      "taskId": "T006",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 82,
+      "at": "2026-12-21T16:31:09.327Z",
+      "type": "attempt",
+      "group": "vsux6",
+      "attemptId": "c3ad4702-1bf5-431a-8d57-fbfaf70431db",
+      "taskId": "T006",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "reason": null,
+        "verifiedCommit": "cb642cfd791f77552447ac5629d16db304c3515c",
+        "submittedBase": "aaa4f77790eaff874607d15ce23084e53c191903",
+        "submissionId": "d5fc6c28-f76d-404b-b3b7-fec47c67a129",
+        "submittedAt": "2026-12-21T16:31:09.327Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T006",
+            "commit": "cb642cfd791f77552447ac5629d16db304c3515c",
+            "at": "2026-12-21T16:31:09.312Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint && node --test test/vscode-gallery.test.mjs test/vscode-chat.test.mjs",
+                "startedAt": "2026-12-21T16:30:08.806Z",
+                "finishedAt": "2026-12-21T16:31:09.057Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node --test test/vscode-gallery.test.mjs test/vscode-chat.test.mjs",
+            "startedAt": "2026-12-21T16:30:08.806Z",
+            "finishedAt": "2026-12-21T16:31:09.057Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 83,
+      "at": "2026-12-21T16:31:11.609Z",
+      "type": "attempt",
+      "group": "vsux6",
+      "attemptId": "c3ad4702-1bf5-431a-8d57-fbfaf70431db",
+      "taskId": "T006",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "536a6a13-d511-4be9-b136-aff72c861bc3",
+          "owner": "codex-rv06",
+          "status": "reviewing",
+          "commit": "cb642cfd791f77552447ac5629d16db304c3515c",
+          "baseCommit": "aaa4f77790eaff874607d15ce23084e53c191903",
+          "submissionId": "d5fc6c28-f76d-404b-b3b7-fec47c67a129",
+          "createdAt": "2026-12-21T16:31:11.609Z"
+        }
+      }
+    },
+    {
+      "sequence": 84,
+      "at": "2026-12-21T16:32:36.705Z",
+      "type": "attempt",
+      "group": "vsux6",
+      "attemptId": "c3ad4702-1bf5-431a-8d57-fbfaf70431db",
+      "taskId": "T006",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "536a6a13-d511-4be9-b136-aff72c861bc3",
+          "owner": "codex-rv06",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T006 satisfies the acceptance criteria at cb642cfd791f77552447ac5629d16db304c3515c. Both clear paths show the saved choices and their sharing scope, focus Cancel, and send one revision-bound clear only after confirmation. Cancellation, stale revisions, late responses, single and multiple choices, reset and nonempty saves are covered. Task lint, git diff --check and all 41 gallery and chat tests passed on local fixtures.",
+          "findings": [],
+          "commit": "cb642cfd791f77552447ac5629d16db304c3515c",
+          "baseCommit": "aaa4f77790eaff874607d15ce23084e53c191903",
+          "submissionId": "d5fc6c28-f76d-404b-b3b7-fec47c67a129",
+          "createdAt": "2026-12-21T16:31:11.609Z",
+          "finishedAt": "2026-12-21T16:32:36.705Z"
+        }
+      }
+    },
+    {
+      "sequence": 85,
+      "at": "2026-12-21T16:32:42.952Z",
+      "type": "attempt",
+      "group": "vsux6",
+      "attemptId": "c3ad4702-1bf5-431a-8d57-fbfaf70431db",
+      "taskId": "T006",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 86,
+      "at": "2026-12-21T16:32:44.610Z",
+      "type": "attempt",
+      "group": "vsux6",
+      "attemptId": "c3ad4702-1bf5-431a-8d57-fbfaf70431db",
+      "taskId": "T006",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-21T16:32:44.300Z",
+            "finishedAt": "2026-12-21T16:32:44.403Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 87,
+      "at": "2026-12-21T16:32:44.851Z",
+      "type": "attempt",
+      "group": "vsux6",
+      "attemptId": "c3ad4702-1bf5-431a-8d57-fbfaf70431db",
+      "taskId": "T006",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "5257c089dabb2083a7d0c3da5cdc2c541e97ffc8",
+        "integratedAt": "2026-12-21T16:32:44.851Z"
+      }
+    },
+    {
+      "sequence": 88,
+      "at": "2026-12-21T16:32:45.492Z",
+      "type": "group",
+      "group": "vsux6",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "5257c089dabb2083a7d0c3da5cdc2c541e97ffc8",
+          "at": "2026-12-21T16:32:45.488Z",
+          "verified": false,
+          "owner": {
+            "tag": "uxv1221a",
+            "branch": "yammy/uxv1221a/6"
+          },
+          "checks": [
+            "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+          ],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "owning-session-working",
+          "candidate": null,
+          "verified": false,
+          "scope": null
+        }
+      }
+    }
+  ]
+}

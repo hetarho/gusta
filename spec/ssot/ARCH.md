@@ -1,0 +1,738 @@
+---
+gusta-kind: ssot
+gusta-parent: none
+gusta-first: [1, 3, 5]
+---
+# ARCH Architecture
+> r71 | Development and verification rules for the GUSTA kit.
+
+## decisions
+- ARCH-1 [o] Product stage and support scope
+  - product-stage: alpha
+  - supported-browsers: latest stable Chrome on Android and on desktop for the hyper orchestrator's web client, its external page included. None dedicated to the CLI or editor extension.
+  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd, as user services of a dedicated service user →=ARCH-18. Sharing sign-ins between its two users needs Linux 5.12 and util-linux 2.39 or newer. Hosting a product needs an `ss` of iproute2 that knows `--cgroup` →~ARCH-32. Its automatic setup supports Tailscale as the private network, Cloudflare as the DNS provider of the preview domain and of the external host name, and GitHub as the Git host of the first run's sign-in.
+  - supported-app-versions: VS Code ^1.106.0 for the extension
+  - excluded-support: Node.js below 20 and VS Code outside the extension engine range. Other browsers for the hyper orchestrator's web client and more than one owner per hyper orchestrator. Automatic setup of another private network, DNS provider or Git host: the owner configures those by hand.
+  - support-review: Revisit support before beta or when changing the runtime, editor engine or native release matrix.
+  - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24. Hyper orchestrator host: Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1 and Git 2.53.0 (measured 261222). Its launch of a session as the second user, project folder ownership and sign-in sharing were measured there with stand-in users and no agent tool (systemd 259, 261223). Android and desktop Chrome versions: unresolved until checked.
+- ARCH-2 [o] Keep skill sources in `skills/`, Node.js ES modules in `src/` and CLI entry points in `bin/`.
+  - Commit the shared and Claude skill installations with `.gusta-lock.json` so new clones and worktrees can start immediately. Regenerate them from `skills/` with `node ./bin/gusta.mjs install`.
+  - `.gusta-lock.json` holds only what follows from the installed package version and the installed files. It carries no wall-clock time and no value of the machine or the run. ← Git merges the same lock from two branches without a conflict
+    - Two installs of the same package version with the same files write a byte-identical lock.
+    - A lock that still carries an install time loses it at the next install. No migration step runs for it.
+    - A lock that differs for another version or other files has no merge rule of its own. ← the installed files differ then too, and only a new install makes both agree
+  - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
+  - `vscode/` packages the editor client separately. Keep `site/` consistent with the README.
+  - `hyper/` is the hyper orchestrator's web client: a separate package with its own dependencies and build. The npm package ships its built files, so installing the CLI needs no build tool.
+- ARCH-3 [o] Update the spec before changing behavior. Keep project-specific data out of reusable kit files and anonymize external measurements.
+  - Write spec documents in English and skill instructions in Korean. Follow the skill contracts in CLAUDE.md.
+  - Separate policy from I/O and inject external dependencies at module boundaries.
+- ARCH-4 [o] Use Git to isolate implementation and Yammy candidates on child branches.
+  - Keep task state in the checkout and session coordination on the configured coordination branch through the CLI.
+  - Use SETTINGS for branch and version policy. Only selected, independently reviewed Yammy candidates may land.
+- ARCH-5 [o] Verification
+  - prepare: `node ./bin/gusta.mjs check`
+  - task, before each done commit: `node ./bin/gusta.mjs lint`
+  - batch, once at the closing of the integration branch →~ARCH-30: `XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check`
+  - CI, after code push: GitHub Actions CI on pull requests and pushes to the release branch
+  - Run affected deterministic tests for each task, through `vibe check --tier task` →=ARCH-41. Validate skill structure for skill changes. Run the full suite once per fixed integration candidate and retry failed or affected checks.
+  - Isolate test settings and state in the verification worktree so the developer's agent list and language cannot affect fixtures.
+  - CI runs Rust formatting, Clippy, tests and the native build before the package checks. Exclude automated E2E at alpha.
+  - At alpha a review asks for a change only for a defect that is both likely and serious: wrong behaviour on a main path, a security hole or lost data. Narrow hardening and unlikely inputs are written as notes and never hold integration. Workers fix the same set and no more. ← the owner spends alpha on what breaks, not on what could
+  - A session that changes `hyper/` installs its locked dependencies with `npm --prefix hyper ci` and runs `npm --prefix hyper run check` (type check, unit tests and build) before the done commit. The batch check and CI run the same command.
+- ARCH-6 [o] Publish packages through their existing release workflows after CI passes. Internal setup leaves both package versions unchanged.
+- ARCH-7 [o] Install Chat skills for the selected coordinator in the same project root used by the conversation.
+  - Use the same target and layout for preview and confirmed installation. Keep plain CLI installs scoped to existing installations. A missing Yammy entry names a working installation command.
+- ARCH-8 [o] Show the current turn's plan in Chat from files on the project machine.
+  - Derive percentages from completed steps and a known total. Keep task integration and verification separate. Report elapsed time and the age of the last update when a tool is quiet.
+  - Delegated work that a turn waits for (`vibe loop`, `work run`) reports itself to the turn's plan: the command that runs it writes each running task, its phase and the number of finished tasks out of all, at every change of phase. ← the coordinator's session is idle while it waits and hears of a task only after its review
+    - The phases are implementation, review, integration and verification.
+    - No model is called for it, and the coordinator's own plan steps stay as written.
+    - A verification that a delegated session runs names its task in the plan.
+    - Failing to write it never fails the delegated work.
+  - Scope progress to a single turn. Keep it out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
+- ARCH-9 [o] Edit the `agents` policy and the Yammy scope in a Chat sheet opened from a setting suggestion card.
+  - The sheet shows the policy text, its saved interpretation and the tools `gusta agents` reports with sign-in state and known usage. It also shows the five cumulative Yammy scopes with the current one selected.
+  - Each tool in the sheet has a model choice for delegated sessions →=ARCH-15: the tool's own setting, by difficulty, or one model that the tool lists. The tool's own setting is the default.
+  - A model is named with its version, such as `opus 5.6`, wherever the tool reports one. Without a version the name stands alone.
+  - The tool's own setting is shown with the model it names, where that can be read without a model call.
+  - Save writes `yammy-level` and the model choices to the project SETTINGS, or to global settings when the owner picks all projects. Nothing changes before Save. Cancel returns the request to the composer. ← the policy decides which paid tools run
+  - Save sends a changed policy, its scope and the original request to the conversation's coordinator as one chat message. The coordinator saves the text with its interpretation →=ARCH-15 and states the interpretation before acting. ← only a model can interpret free text, and the change stays in the one session
+  - The sheet changes only `agents`, `yammy-level` and the model choices. Values must pass the settings registry.
+- ARCH-10 [o] Show a skill's setting suggestion as a card under its answer.
+  - A Chat coordinator that stops because the request needs a different setting records the key, the suggested value and a one-line reason in the turn's private files. Turn files follow →=ARCH-8.
+  - The card shows the current and suggested values. It opens the →!ARCH-9 sheet with the suggestion filled in. Save runs the original request again.
+  - Suggestions cover `agents` and `yammy-level` only. Chat ignores keys or values the registry rejects. A suggestion never changes a setting without Save.
+- ARCH-11 [o] Format answers from text alone. Model output is never HTML.
+  - Render headings, numbered and bulleted lists, tables, bold, inline code, fenced code and link text. Links show their text and never open.
+  - A table is drawn as a table: its header row, then its rows, in columns. A cell takes the inline markup of a paragraph.
+    - A table wider than the conversation is scrolled sideways inside its own frame. The conversation itself never scrolls sideways. ← rows stay comparable on a phone
+    - Text that has pipes without the rule line under a header stays a paragraph.
+  - Show inline code as a chip. Emphasize `gusta` commands and slash commands. A shell command chip copies the command. A slash command chip puts it in the composer.
+  - A click never runs a command from an answer. ← model output never supplies a command
+- ARCH-12 [o] One Chat conversation is one coordinator session.
+  - Every message, `/gusta-yammy` included, continues the conversation's native session and is saved in its history. ← what the owner sees as one session must be one
+  - An approval applies only to the work it named. Local command results stay out of the session until `/share`.
+  - A different coordinator tool, or a native session another client made stale, continues from the saved history.
+- ARCH-13 [o] Chat takes the owner's message while a turn or a run works. Stop is never needed to send one.
+  - A run keeps working while its Yammy run is open or a work run it started is active after the coordinator's turn ends.
+  - A message sent while the coordinator's turn works is passed at once to the working session when its tool takes input during a turn. The session reads it after the tool calls it is in, or right after the answer it is writing, and the turn goes on with it. ← the owner corrects work before it is finished
+    - Claude takes input during a turn (measured 261224 with Claude Code 2.1.357). Codex and Antigravity (agy) count as tools that do not, until a measurement shows otherwise.
+    - The conversation shows a passed message at once with a mark that it was passed on, and changes the mark when the tool reports that the session read it. It cannot be withdrawn.
+    - Each message of a turn is followed by what the session answered after reading it, while the turn works and in the saved conversation. Messages the session read together share one answer. ← the owner finds the answer under the question
+      - The answer to one message is never joined to the answer to another.
+      - A message the session has not read yet stays below the answer being written.
+      - A turn with one message is shown and saved as before. A turn saved by an earlier version keeps its messages and its one answer.
+    - A passed message that the session had not read when the turn stopped or failed becomes a waiting message.
+  - A message waits only when it cannot be passed: the message carries photos, the tool takes no input during a turn, the turn is a `/gusta-yammy` turn or a local command, a proposal is open, or the messages passed in the turn would together exceed 24,000 characters. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
+    - A message with photos is never refused because a turn works. It waits with its photos and is delivered with them. Withdrawing it returns the text and the photos to the input box. ← the owner sends a screenshot without watching for the end of the turn
+    - No other state of a turn makes a message wait. ← the owner talks with the coordinator whenever the tool can take the message
+    - A session that has answered and stays open for work it started in the background still takes a message. The message is passed to it, or the turn ends at that answer and the message starts the next turn at once.
+    - A message sent while the turn starts is passed when the session is ready. A message sent while the turn closes starts the next turn at once.
+    - A message that waits does not hold a later one: the later message is passed when it can be, after the waiting ones were passed in the order sent.
+  - The mark on the message tells the owner which of the two happened.
+  - A session that has answered and waits for work it started in the background is waiting, not answering. Chat names that state, and the time it shows then is the time waited.
+  - Each answer of a turn is shown and saved as an answer of its own with the time it was written, in the order written, whether a message or the end of background work brought it. ← reports of different moments joined into one read as one answer that contradicts itself
+    - The last answer alone carries the turn's choices.
+    - A turn saved by an earlier version keeps its one answer.
+  - Text is never dropped by the limit on how often the screen is updated: all that the session has written is on the screen within one second of its last output.
+  - Stopping the turn keeps the waiting messages. They are delivered after the stop.
+  - A message sent while a run works after the turn starts a turn at once. It carries the run's current status, read from files on the project machine, and says that the run still works. The coordinator starts no second run and does not act on the run's unfinished result. It stops the run when the owner asks. ← the owner steers without ending the run, and the coordinator knows that the result is not there yet
+  - While a run works, a band above the composer shows the run's status and a Stop control. The status shows the deadline, saved and held candidates and the current step, read from files on the project machine. Reopening Chat shows the same band while the run works.
+  - The band never exposes raw logs, command arguments or private reasoning.
+  - Stop closes the Yammy run and stops the work runs it started. Saved candidates stay. The same Stop applies during the coordinator's Yammy turn.
+  - A run whose state cannot be read is shown as that: the band gives the reason in place of the status and keeps reading. A Stop that fails gives its reason. The owner can close the band of such a run. Closing it stops nothing and drops the run from the conversation. ← a run that cannot be read must not hold the room
+  - When the run ends, Chat shows a summary card built without a model call: saved candidates, held items and the Choices link. The next message carries that result to the coordinator. ← no quota is spent while waiting
+- ARCH-14 [o] The Chat coordinator changes settings only when the user asks for it in the conversation.
+  - A message naming a key and value, or accepting values the coordinator has just proposed, is the ask. The coordinator writes them through the settings registry and reports the old and new values. ← the owner's command is the consent
+  - It writes the project SETTINGS unless the user names all projects. It never changes a setting on its own initiative.
+  - On a server with the two users →=ARCH-18 a project session changes no value for every project. It says that the lobby does →=HYPER-44. ← the second user cannot write the server's settings
+  - A read-only coordinator names the access the change needs.
+- ARCH-15 [o] `agents` is a natural-language policy for the tools and models of every session GUSTA starts.
+  - The default policy reads: "The session that started the conversation is the orchestrator. It starts suitable subagents from the signed-in tools whenever needed and mainly uses other tools once a tool's usage passes 90%." `agents` is never unset, so no run stops for it. ← the owner writes the policy freely instead of ordering tools
+  - A comma list of tools stays valid and means those tools only, in that order.
+  - The session that saves a policy saves its interpretation with it: tools to use, tools and accounts excluded and the switch rule. The CLI routes loop units, work workers and reviewers, scouts, variants, probes and Yammy from the interpretation without a model call. ← constraints in the text hold, and waiting never calls a model
+  - When the text no longer matches its saved interpretation, the CLI routes by the default policy and warns until a session interprets it again.
+  - The 90% switch applies to accounts whose usage is known →=ARCH-16. Other accounts switch when they hit a limit.
+  - Task `run:` lines and explicit pins apply within the interpretation. A reviewer still prefers a tool other than the author's.
+    - A fix task that the loop writes after a review carries the `run:` written in the task it fixes, and none when that task has none. ← on its task's route a fix passed the same checks as on a stronger one (measured 261224)
+  - By difficulty, a delegated session without a task `run:` gets its model and effort from the CLI by the difficulty of its work. No model call judges the difficulty. ← for an owner whose tool's own setting is its most expensive one, also for a simple search
+    - The interpretation chooses the tool as before. A reviewer's tool also follows the rule on its class below. The difficulty chooses the model and the effort among those the tool lists.
+    - A scout starts at a balanced model with medium effort.
+    - A comparison variant and its scaffold start at a balanced model with high effort.
+    - A loop unit starts one model class above balanced with high effort. ← what a planning unit misses, every later unit inherits
+    - A reviewer starts with high effort, whatever the effort of its worker or of its task `run:`. ← at max effort a balanced reviewer read over ten times the tokens it read at high and asked for changes on work without a serious defect (measured 261224)
+    - A reviewer's model class is its worker's, else that of its task `run:`, else one class above balanced. It is the balanced class when the worker's or the `run:`'s is smaller. ← a reviewer of the smallest class approved all three results that failed their task's probe, and a balanced one of the same tool asked for changes in three of six reviews of such results (measured 261224)
+    - A reviewer runs on a model of that class or a larger one. When the other tool lists none, a tool that lists one reviews. When no tool lists one, the nearest model reviews.
+    - A reviewer model named on the command starts with high effort too.
+    - A model that takes no high effort reviews at its highest effort below high, else at its lowest. It still counts as a model of its class.
+    - A coordinator can name the difficulty of a scout or a comparison: simple (the smallest class with high effort), normal (the start above) or hard (one class above balanced with high effort).
+    - Without that exact combination the nearest one by the catalog's capability score runs, for a reviewer among the models its class allows. A tie goes to the same model class, then to the cheaper one.
+    - A tool whose models cannot be read runs at its own setting.
+  - A coordinator can also pin the effort of a scout or of a comparison, as it can pin the tool and the model. A scout's pin holds for every session of that command. A comparison's pin belongs to its combination. ← the difficulty names a class and an effort together, and a question can need only one of them changed
+    - With a pinned effort, the model is the pinned one, else the one the tool would run without the pin: the owner's chosen model, the class of the difficulty, or the tool's own.
+    - An effort that the tool or that model does not take is refused with the reason before any session of the command starts. It is never replaced by another effort, model or class. ← a pin that is changed silently is not a pin
+    - When no tool is pinned, a tool that cannot take the effort is passed over for the next one of the interpretation. The command is refused when none can.
+    - At the tool's own setting GUSTA does not know the model. The effort is refused only when no model the tool lists takes it. A tool whose models cannot be read gets the effort as named.
+    - The preview and the result show the effort that the session was given.
+    - The result of a comparison run shows the tool, the model and the effort each session was given. Where none was given, it says that the tool ran at its own setting. ← a coordinator must not read process arguments to learn what ran
+  - A session that ends with nothing to show is followed by one on another tool at its level or above, or on the same tool above its level. A scout is repeated once this way. An explicit pin is not left.
+  - A coordinator chooses by the strengths of the models →=ARCH-45 with a preference: a tool, or a tool with one model that it lists, and an effort if it needs one. It can name several in order. ← the coordinator knows the work, and the CLI knows what can run now
+    - A preference never stops, delays or refuses a run. ← a tool at its limit must not keep a kind of work from being done
+    - The CLI passes over a preferred combination that is not installed, not signed in, not listed by its tool, excluded by the interpretation, at a limit or past the switch rule while another one can run. The next preference follows, then the order that holds without one.
+    - A preferred effort that the model does not take is fitted as the effort of a role below. It is never refused.
+    - The owner's chosen model of a tool stands over a preferred model of that tool.
+    - A pin is for a tool, a model or an effort that the user named. A coordinator's own choice is always a preference.
+    - No setting binds a kind of work to a tool or a model.
+    - A preference for a comparison counts when its first session fixes the combination.
+    - The result names the preference, what ran and the reason when they differ. The coordinator tells the owner so in its answer.
+  - All sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
+  - The owner chooses per tool the model of delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is the tool's own setting, by difficulty, or one model that the tool lists. It is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
+    - The tool's own setting is the default. ← the owner sets the model once in the tool, and a session that nobody chose a model for runs on it
+    - At the tool's own setting, a session takes the model and the effort of a preference or of its task `run:` when it runs on the tool that these name. Every other session is given no model and no effort there, also none from its difficulty. An explicit pin on the command still wins. ← without the model the strengths of single models would not be used
+    - An owner who wants one model of a tool for all delegated sessions chooses that model.
+    - At the tool's own setting, a difficulty that a coordinator names is refused before any session of the command starts, with the setting that would apply it. It is never dropped with a notice alone. ← a named difficulty that changes nothing misleads the coordinator and the owner, and a comparison must be run again
+    - At the tool's own setting, a session that follows one with nothing to show runs on another tool, or once more on the same tool at the same setting.
+    - By difficulty, a session takes the model and the effort of its task `run:`, and without one those of its difficulty. A reviewer takes the class and the effort of its start instead.
+    - With one model, a session routed to that tool runs it in place of the model its task `run:` names or its difficulty gives, and a reviewer in place of the model of its class. The effort stays that of the `run:` or the difficulty, and is high for a reviewer. An explicit pin on the command still wins.
+    - A chosen model that the tool no longer lists is ignored with a warning. ← a run must not stop for a stale choice
+    - The choice does not change the coordinator's own model, probes or Yammy.
+  - The owner sets per role the effort of the sessions GUSTA starts, in the `agents-efforts` setting. The roles are worker (a loop unit or a work worker), reviewer, scout, variant (a comparison's scaffold and its variants) and coordinator. It is changed with `vibe settings` or by asking in the conversation →=ARCH-14. ← wherever GUSTA starts a model session the owner can set its effort, by an option of the command or by this setting
+    - No role is set by default. A session of a role that is not set runs as without the setting.
+    - An effort named on the command always wins over the setting.
+    - A set role's effort replaces that of a preference, of the task `run:` and of the difficulty. It changes neither the tool nor the model of the session. ← a `run:` is the plan's recommendation, and the setting is the owner's choice
+    - An effort that the session's model does not take runs as the highest effort below it that the model takes, else as the model's lowest. A tool whose models cannot be read gets the effort as set, and a tool that takes no effort runs without one. The setting never stops a run. ← a setting holds for many runs, unlike a pin on one command
+    - At the tool's own setting the session is given the effort and no model. GUSTA does not know the model there, so the effort is given as set. It is left out with a warning only when no model the tool lists takes it.
+    - A comparison takes the variant effort when its first session fixes the combination. A later change of the setting does not change that comparison, and its bench runs on the combination.
+    - The coordinator effort is given to the session of every conversation: the lobby and a room →~HYPER-38, Chat in the terminal and in the editor, and the terminal coordinator. The lobby reads the value for all projects, and every other conversation its project's. A change applies from the conversation's next turn.
+    - The setting does not change probes or the sessions of a Yammy branch.
+  - An effort named on `vibe loop` or `work run` holds for the workers and the reviewers of that run. A reviewer's effort named beside it wins for the reviewers. ← a review can need another depth than the work it reads
+  - A coordinator is never given a model or an effort by difficulty. It runs its tool's own setting, or the model the owner picks for it →~HYPER-38 and the effort the owner sets for coordinators.
+  - A Chat coordinator delegates scouting, implementation and review to sessions the CLI starts. It tells the owner in its answer which sessions it started. ← the policy can only route sessions that the CLI starts
+- ARCH-16 [o] A tool can hold several signed-in accounts on one machine.
+  - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
+  - Every agent tool GUSTA runs can hold accounts. A tool that cannot keep a second profile has one account.
+  - GUSTA runs the tool's own sign-in inside its terminal screen and relays it to the hyper orchestrator's web client: the owner opens the sign-in link and enters the code on a device of their own. GUSTA never reads, stores or shows a credential.
+  - On a server with the two users, an account of a tool whose sign-in cannot be shared →=ARCH-18 has one sign-in for the lobby and one for project sessions. It stays one account with one label.
+    - The owner starts each sign-in from the accounts view. The view shows the state and the identifier of each.
+    - A lobby session counts the lobby's sign-in. A project session counts the one for project sessions.
+    - Where such a tool is signed in for the lobby alone, a project session reports it as not signed in for project sessions and names the accounts view. It never reports it as not installed. ← the owner sees the account signed in and needs the missing step
+    - Removing the account ends it for both users, and what the second user stored for it is deleted. ← a removed account must leave no sign-in within reach of a project
+  - The accounts view shows each account's label and the identifier the tool reports for it.
+  - `gusta agents` shows each account's usage with the time it resets, as the accounts view does →=HYPER-10.
+  - Routing picks the tool by the `agents` interpretation →!ARCH-15, then among that tool's accounts under the switch rule the one with the highest pace. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
+    - An account's pace is the unused share of its longest whole-tool window divided by the time left until that window resets. ← quota left unused at a reset is lost
+    - A shorter window does not count for the pace. It still counts for the account's figure and the switch rule.
+    - An account without a figure or without a reset time on its longest window stands after the accounts with a pace, in the order of registration.
+    - The pace never orders tools. ← the `agents` policy orders tools
+  - Limits and usage are recorded per tool and account. A session that hits a limit continues on the next account or tool without a model call.
+  - Usage is known for every tool and account whose tool reports a figure GUSTA can read without reading a credential: in the events of a session, or through a command of the tool that calls no model. Every session GUSTA runs on an account records what it reports for that account.
+    - Codex reports its usage windows through the `account/rateLimits/read` request of its app-server, which calls no model.
+    - A read through a command of the tool runs under that account's own profile, has a time limit and leaves no process behind when it ends, in time or not.
+    - Antigravity (agy) reports its windows through its `usage` command, which calls no model. Its windows hold for groups of models: its own models and those of other makers.
+    - Of the answer GUSTA keeps the used share and the reset time of the whole-tool windows and of the windows of a group of models. Whatever else it carries, an account identifier or a plan included, is never stored, logged or shown.
+    - Of several whole-tool windows the fullest one is the account's figure, with the reset time of that window. A tool that reports one window, a weekly one alone included, gives that one.
+    - The window of a group counts for sessions on the models of that group only. It never changes the figure, the pace or the limit of the others. ← a full group leaves the models of the other groups usable
+    - For a tool without a whole-tool window, the windows of its own models take the place of the whole-tool windows, also for a session at the tool's own setting.
+    - A group that GUSTA cannot match with listed models is not counted.
+    - An account whose counted window is full counts as at its limit until that window resets. ← a session started on it would only fail and be started again
+    - A read that fails, has no answer in time, meets a tool without the command or an account that is not signed in changes nothing: the account keeps the figure or the reason it had, and routing goes on as before. ← a look must never stop or redirect work
+  - A coordinator's briefing →=ARCH-45 reads again each account whose figure is older than ten minutes and whose tool has a command that calls no model. ← a window of five hours fills between two daily reads
+  - GUSTA reads the usage and reset times of every signed-in account once a day, and of all of them at once when the owner asks for a refresh. ← the pace needs a current figure, also for an account that ran no session
+    - The read uses the tool's command that calls no model. Where a tool has none, it runs one session on the account with the tool's cheapest model and the shortest prompt. ← the owner accepts this quota for a known reset time
+    - No other session runs only to read usage. An account at a limit, and an account the `agents` text excludes, is never read by a session.
+    - On the hyper orchestrator's server the server starts the daily read. On a machine without it the first routing of a day starts it and does not wait for it.
+  - On the hyper orchestrator's server every figure the server reads reaches the record that each project it hosts routes by. ← routing reads the project's record alone, and an account without a figure there stands last and is never tried
+    - This holds for the daily read, the owner's refresh and the read of an opened accounts view.
+    - At its start and when a project is added, the server brings that project's record up to the figures it holds.
+    - The server writes them as the second user →=ARCH-18. Routing reads no record of the server. ← the second user cannot read the service user's files
+    - Of two figures of one account the one read later stands, whichever side read it. Each figure keeps the time it was read.
+    - A project whose record cannot be written keeps what it had. The read, the other projects and routing go on.
+    - The server's read serves both sign-ins of an account that has two. No second read runs for the project's side.
+    - No read runs more often for it, and the order of accounts follows the same rule as before.
+  - An account without a figure has one of two stated reasons: nothing has reported one since its sign-in, or its tool reports none.
+  - The `agents` text can exclude an account by its label.
+  - A conversation whose account changes continues from the saved history →=ARCH-12.
+  - Reports and notices name an account by its label only.
+  - A machine with one sign-in per tool needs no account setup and behaves as before.
+- ARCH-17 [o] The hyper orchestrator's server reuses the Chat engine, and its web client is a separate app with its own stack.
+  - The server uses Node.js built-ins only and the CLI keeps no runtime dependency. Output reaches the client as server-sent events and input arrives as POST requests. ← a phone that reconnects resumes from the last event id
+  - Every room runs the same Chat engine and frame protocol as the editor's Chat. The web client renders the frames with its own components and shares no view code with the editor. ← the phone UI differs from the editor panel in layout, motion and features
+  - Web client stack: React and TypeScript built with Vite, Tailwind CSS for styling and Motion for animation. Further UI libraries stay inside `hyper/`.
+  - Typefaces are open-source files bundled in the client. The client loads nothing from another host. ← the control plane is private and a page must not depend on an outside service
+  - The client draws the owner's screens from screen definitions: declarative data that names catalog parts, their placement, the values bound to them and named actions. A definition carries no code and the client draws only parts in its catalog. ← an agent writes definitions, and data cannot run on the owner's device
+  - A screen definition follows the A2UI model: a flat list of parts with ids, bound data and actions sent to the agent. Wire compatibility with A2UI is not required.
+  - An action is delivered to the lobby as the owner's message. A definition never calls a server route or a command by itself.
+  - The catalog and the definition format carry a version. A definition the client cannot draw is skipped and reported in the lobby, never drawn in part.
+  - Theme values and screen definitions are read from the owner's folder →=ARCH-19 and need no build.
+- ARCH-18 [o] Administrator rights belong to the lobby session alone.
+  - The hyper server and the lobby session run as the service user, which may use administrator rights without a password.
+  - Project sessions, meaning a room's coordinator and every session it starts, and preview servers run as a second user. It has no administrator rights and no membership that equals them. It cannot read or write the service user's files or the owner's folder. ← text inside a project and requests from the public must not reach administrator rights
+  - The first run creates both users. Started as root, `gusta hyper` creates them and continues as the service user. ← an agent tool refuses its unattended mode as root
+  - On Linux the server starts no project session without the two users. A development run that its caller declares is the exception: there sessions run under the caller's account, and root never runs one. ← a server set up half-way must not give a project its owner's rights
+  - A project session reaches the server only through its project channel: its rights request →=HYPER-18, its previews →=HYPER-6 and its account events →=ARCH-16. The channel opens nothing of another project. The server never runs text from a request as a command.
+  - Whatever of GUSTA the server runs or loads as the second user comes from a copy of the server's running version that root alone can change and every user can read. At each start the server brings that copy to its running version before it starts or continues a project session. This holds after an upgrade and after a return to the previous version →=ARCH-19. ← a version installed in the service user's home is closed to the second user
+  - Both users use the same signed-in accounts →=ARCH-16: the server shares a tool's sign-in with the second user and nothing else of the account's profile. ← the rest of a profile holds settings that would give a project a way to administrator rights
+    - A tool whose sign-in cannot be shared apart from its profile keeps two sign-ins for an account: one of the service user for the lobby and one of the second user for project sessions. Nothing of that account is shared between the two users. ← sharing its whole profile would share those settings
+    - The owner signs in to each of the two →=ARCH-16. Each works without the other: an account signed in for project sessions alone serves every room and not the lobby.
+    - The sign-in for project sessions runs as the second user, and what it stores belongs to the second user.
+  - A project's folder belongs to the second user. The server reads it to show its state, progress and reports, and runs every Git command inside it as the second user. The second user reads nothing else of the service user's.
+  - The server opens a file of a project's runtime folder, and changes a file of the project, as the second user, so that no file there needs a wider mode for it. ← a session writes private files there: the recent choices hold the owner's answers, and only the second user reads them
+    - Exception: the server itself watches the work record (`state.json`), which is written readable for the group. ← it is looked at every few seconds, and a process for each look costs more than it protects
+    - The preferences that open a room's conversation are read as the second user too, its global ones included. When they cannot be read, the turn runs without them and the owner is told so in one line without a path or a system error. ← they are context, and a turn must not fail for them
+  - Git host credentials belong to the second user alone: cloning, fetching and pushing a project run as it →=HYPER-7. ← the administrator never works in a project
+  - Containers for a project run rootless under the second user. The second user never joins a group that controls a system-wide container daemon. ← that group equals administrator rights
+- ARCH-19 [o] The hyper orchestrator runs two instances of the control plane, prod and dev, and keeps the owner's additions outside the package.
+  - prod serves the owner. dev serves a change being checked: changed theme values or screen definitions, or a new GUSTA version with the owner's additions migrated onto it.
+  - dev listens on its own port on the same address and host names and shares prod's paired devices. It shows the same rooms and history and never starts or continues a session. ← two instances must not drive one session
+  - The owner's folder holds theme values, screen definitions and one list of the owner's additions. Each entry of the list names the addition, its purpose, its files and the catalog version it was written for.
+  - The owner's folder is a Git repository on the server. For theme values, screen definitions and the list of additions, prod reads one commit and dev reads the working tree. Promotion moves prod to dev's commit and keeps the previous commit as the return point.
+  - Memory and procedures →=ARCH-20 are read from the working tree by both instances and stay outside promotion and return.
+  - A GUSTA upgrade installs the new version beside the running one. dev runs it first. prod keeps the running version until promotion.
+  - The start check includes a call into the running version as the second user →=ARCH-18. ← a version the second user cannot load leaves every room unable to read or stop its run
+  - After a promotion prod must pass its start check within a set time. Failing that, it returns to the previous version and commit by itself and tells the owner in the lobby. ← the phone is the only way in
+  - The package never writes into the owner's folder outside a migration, and an upgrade never overwrites it.
+- ARCH-20 [o] The administrator's memory and procedures are files in the owner's folder.
+  - Memory is a fact about the owner or the server that the lobby session saved. A procedure is the steps of a server task that worked, named for the request it serves.
+  - The lobby session reads their index at the start of a turn and opens one entry only when it applies. ← context budget
+  - Only the lobby session writes them. A project session can neither read nor write them →=ARCH-18. An entry never holds a credential.
+  - Each entry records when it was saved and the lobby message it came from.
+  - Product, design and technical preferences stay in `gusta taste` with its hypothesis and confirmation steps. Memory holds what taste does not.
+- ARCH-21 [o] The public preview channel is a reverse proxy the hyper orchestrator installs in front of the preview listener.
+  - The proxy is Caddy with the DNS provider's module. It terminates HTTPS on port 443 with one wildcard certificate for the preview base and forwards by host name to the preview listener on loopback. ← one program issues, renews and proxies, and the server keeps no runtime dependency →=ARCH-17
+  - A GitHub Actions workflow of this repository builds the proxy binary from source: pinned versions of Caddy, the DNS provider's module and Go, with reproducible build options, for Linux x64 and arm64. It publishes the binaries, their SHA-256 list and the licence notices as assets of a release of this repository. ← every server gets the same checked file, whatever its memory, build time and network
+  - The workflow runs on a push that changes the pin file and on a manual run. It uses the repository's default token with release write permission and no new secret. Its release starts no other workflow.
+  - One file in the package holds the pinned versions, the release it downloads from and one SHA-256 per architecture.
+  - While connecting a domain the server downloads the binary for its architecture. It runs the file only after its SHA-256 equalled the recorded one, and keeps it only when it reports the pinned Caddy and module versions. A file that fails a check is removed. Without a recorded SHA-256 nothing is downloaded.
+  - A binary with the module that the owner placed on the server is used as it is. On an architecture without a recorded SHA-256 the connection asks the owner to place one and names the path.
+  - The certificate is issued and renewed through the DNS provider's API. ← a wildcard keeps preview names out of public issuance logs and has no per-name issuance limit
+  - The owner creates the DNS API token limited to DNS edits of the one zone. The server refuses a token that sees more than one zone or cannot edit DNS. It cannot see a token's other permissions: the connection screen and the command say so and name the provider's DNS-edit token template.
+  - The token is kept in a file only the service user can read. It is never written to SETTINGS, the spec, a report or the owner's folder, and never enters a model's context.
+  - Connecting a domain is a CLI command without a model call: it checks the token, creates the wildcard DNS record for the server's public address, installs and configures the proxy, waits for the certificate and sets the preview base. With a recorded SHA-256 for the server's architecture the owner takes no step outside the web client.
+  - On a server that has joined the private network the proxy listens only on the server's own addresses outside that network, loopback included. ← the control address holds port 443 on the private network's addresses →=HYPER-5
+    - The private network's client reports which addresses are the network's. No address is judged by its range or its interface name. ← other networks use the same ranges, and an interface can be renamed
+    - The addresses need not be public: behind NAT the proxy listens on the server's local addresses.
+    - On a server that has not joined, or whose client reports no address, the proxy listens on every address.
+  - The server works the listening addresses out again when a domain is connected and each time it starts. It rewrites the proxy's configuration and restarts the proxy only when they changed. No timer watches the addresses.
+    - At a start where the client reports no address the configuration stays as written. Only connecting a domain widens a limited proxy to every address. ← the client can answer late after a boot, and a widened proxy would take port 443 of the control address →=HYPER-5
+  - The control listener is never served through this proxy →=HYPER-5. The proxy's only other site is the external host name →~ARCH-22.
+- ARCH-22 [o] External access is a third listener of prod that serves an allow-list of the control plane to an external session →~HYPER-30.
+  - The listener binds loopback only, on the port of the `hyper-external-port` setting, 4603 by default. It exists only while the `hyper-external-host` setting names a host, and that setting names none by default. It accepts that host name alone. dev has no external listener →=ARCH-19.
+  - It serves the same web client build and the same prod engine as the control listener: one set of rooms and one journal, no second instance →=ARCH-17. The client draws the external page from the session's state.
+  - One module holds the allow-list: each route an external session may call with its check of the room, of the client frame's kind and of the answer's fields, and the streams and kinds of event it may receive. The listener mounts only what that list names. ← a deny-list would open every route, frame and event added later
+  - Replayed and live events pass one filter. Each reconnection applies it again with the session's state at that time.
+  - The listener mounts no pairing route, no `/local/` route and no `/project/` route, and never reads or sets the device cookie. The control listener never accepts an external session's cookie.
+  - The session cookie carries the `__Host-` prefix and is HttpOnly, Secure and SameSite=Strict. Its value is random and the server keeps only its hash.
+    - It has a lifetime of its own: the session's idle time →=HYPER-31. The server sets it again at each action of the owner. ← a cookie without a lifetime is lost when the browser closes
+    - The server alone decides whether it still works.
+  - Every request that is not a read carries an `Origin` header equal to `https://` followed by the external host name. A request without it or with another is refused.
+  - External codes, waiting approvals, sessions and reconnect rights live in the server's memory alone. They are never written to a file, the journal, a log or a notice. An event tells the trusted devices only that the list changed.
+  - The reconnect mark →~HYPER-52 is a second cookie with the session cookie's prefix and attributes and a random value of its own. The server keeps only its hash.
+    - It has a lifetime of its own that outlasts the longest idle time and the reconnect period after it. The server alone decides whether it still works.
+    - The server sets it with the session cookie at the approval and clears it at log-out.
+    - The allow-list names the reconnect request as a route that needs no session. It is answered for a valid mark alone, and it is no action of the owner.
+    - An approved reconnection issues a new session cookie and a new mark. The earlier values work no more.
+  - A session's idle time starts again on a request the allow-list names as the owner's action. The event stream, the read of the session's state and a reconnection are never named so →~HYPER-31.
+    - The external page reports a press or a key of the owner at once, then at most every 10 seconds. The last one reaches the server within those 10 seconds, or at once when the page is hidden. ← an unreported action would end the session early
+    - Such a report writes no event to the journal.
+  - The automatic channel is the preview channel's proxy →=ARCH-21 with a second site: the external host name with a certificate of its own, issued through the DNS provider's API, forwarded to the external listener. It listens on the addresses that proxy listens on.
+  - The external host name has a DNS record and a DNS API token of its own. The token is checked and kept by the rules of the preview token →=ARCH-21, in a file of its own.
+  - Whichever of the two connections comes first installs the proxy, and the proxy is removed when neither remains. Connecting or disconnecting one rewrites the proxy's configuration and leaves the other's site, DNS record, token and certificate as they are.
+  - Connecting the external host name is a CLI command without a model call, the same from the terminal and from the web client.
+  - By hand: the owner sets `hyper-external-host` and has a proxy of their own forward HTTPS for that name to the external listener. GUSTA then installs no proxy and creates no DNS record for it.
+  - The certificate names the external host name, so that name is public in certificate logs. ← a wildcard of the parent domain would certify names the server does not serve
+  - A room's external mark →=HYPER-33 is kept in a file beside the room's rights state.
+- ARCH-23 [o] The owner answers a Chat coordinator's yes/no question, or a question with one or several answers out of a few, with buttons.
+  - The coordinator ends its answer with the question and its options as marked text, one option per line. This works for every tool and access mode, in the lobby and in a room. ← a read-only session cannot write a file, and the lobby has no turn folder
+  - A question has 2 to 6 options of one line, at most 80 characters each. Options outside these limits are shown as a plain list without buttons.
+  - An option that starts with `/` never becomes a button. ← model output never supplies a command →=ARCH-11
+  - Pressing a button sends the option's text as the owner's message. Nothing is sent without the press. It counts as the owner's typed answer, for consent too →=ARCH-14.
+  - Typing an answer stays possible at all times.
+  - The buttons can be pressed only while no message of the owner and no answer of the coordinator follows the question, and no turn works. Reopening Chat shows them again under the same rule.
+    - A line the server itself wrote into the conversation after the question does not count as following it. ← it is no answer, and the owner has not answered yet
+  - After the answer the options stay in view without being pressable, and the chosen one is marked. A typed answer that equals no option marks none.
+  - The hyper orchestrator's web client and the editor's Chat show buttons. The terminal Chat, and a client that does not say it shows buttons, get the options as a numbered list in the answer.
+  - A question takes one option unless the coordinator marks it as taking several.
+  - A question that takes several:
+    - Pressing an option ticks it or clears it and sends nothing. A Send button under the options sends the ticked ones as one message of the owner, one option per line in the order of the question. ← it reads as a typed answer, and each line is matched to its option afterwards
+    - Send works only with at least one ticked option. ← an empty message is no answer
+    - The message counts as the owner's typed answer, for consent too →=ARCH-14. ← the owner presses Send
+    - After the answer every option that equals a line of the answer is marked.
+    - A reload or a reopened Chat shows the options with none ticked.
+  - No field for an answer outside the options, and no least or greatest number of ticks set by the question. The owner types such an answer.
+- ARCH-24 [o] Notifications to a device use the Web Push standard, sent by prod itself.
+  - The server signs (VAPID, RFC 8292) and encrypts (RFC 8291) each message with Node.js built-ins →=ARCH-17. No push library and no account with a push provider.
+  - The browser's push service carries the message, so prod needs outbound HTTPS to it. That service sees the device's address there, the time and the size, never the content. The control plane stays closed to the internet →=HYPER-5.
+  - prod sends only to an HTTPS endpoint of the push service of a supported browser →=ARCH-1: `fcm.googleapis.com`. Any other endpoint is refused when a device subscribes. It follows no redirect. ← a device must not make the server call an address of its choice
+  - The signing key and the subscriptions are in one file of the server's state folder with mode 0600. A subscription belongs to one paired device. Neither is ever written to the journal, a log or a notice.
+  - A subscription that the push service reports as gone is deleted. A failed send never holds back a notice, a room or a run.
+  - Only live events send. A restart sends nothing for events replayed from the journal.
+  - The client's service worker handles notifications only. It caches nothing and answers no request of the page. ← the client has no offline mode →~HYPER-11
+  - dev sends nothing and registers no device →=ARCH-19. The external page registers no service worker.
+- ARCH-25 [o] Where Git has no author to commit with, GUSTA commits as `GUSTA <noreply@gusta.haeram.me>`.
+  - It applies only when Git itself refuses to name an author or a committer in that folder. A name or an address the owner configured is always used, and only the missing part is filled in.
+  - It covers every commit the CLI makes and every commit an agent makes in a session that GUSTA started. ← an unattended session has nobody to set an author
+  - The identity is handed on in the environment of the process. GUSTA never writes it to a Git configuration. ← the owner's later setting takes effect by itself
+  - GUSTA never guesses the author from an account, an earlier commit or the owner's address.
+  - The command that first uses it says so once and names the setting that replaces it.
+  - The `Co-Authored-By` line of an agent tool is separate and stays as the tool writes it.
+- ARCH-26 [o] Code reaches land only as the shared candidate a final check verified →~ARCH-30. A planning commit, one that changes `spec/` alone, reaches land at any time.
+  - `vibe plan-push` publishes while a final check prepares, runs, waits for acceptance or has failed. It neither stops that check nor changes its candidate. ← a check of code takes minutes, and planning in other sessions must not stand still for it
+  - When land gained only changes in `spec/` since the candidate was fixed, the verified candidate is merged with land and the merge lands. Only the spec checks (lint and close) run on the merge. No other check runs again and observed acceptance stays valid.
+  - The merge has exactly the candidate's files outside `spec/`. A merge that differs there never lands.
+  - When land gained any change outside `spec/`, the candidate is released and a new one is checked from the current land.
+  - A conflict in `spec/` or a failed spec check on the merge lands nothing. The candidate is released the same way, and the reason names the files or the lint errors.
+  - The same rule holds for a landing on the local land branch and for one held on a device and published later.
+  - A verification command that a planning commit changes applies from the next candidate.
+  - Under `land-via: pr` the Git host merges, so this rule adds nothing there.
+  - The integration branch takes planning in from land at the next task boundary of any session →~ARCH-27.
+- ARCH-27 [o] All sessions of a project work from one integration branch, on whichever device they run.
+  - SETTINGS `integration` names the branch. Its default `auto` means `<land>-next`, so an existing project gets it without a change. Where no land branch is set (`land: current` or undecided) there is none, and a session's own branch is its result.
+  - Opening a session creates the integration branch from land when there is none, and then the session's own branch from it. What the opening checkout has committed beyond it, such as planning not published yet, is merged into the session's branch.
+  - A branch of that name that GUSTA did not create is never used. Opening is refused and names the setting. ← it can hold someone's work
+  - At each task boundary and at its end a session takes in land and the integration branch, then merges its own branch into the integration branch. ← the others build on a finished task within minutes, and conflicts stay small
+  - Only finished work is merged. After a review that asked for a change, the session merges again once the repair is done.
+  - The merge is a push that the remote accepts only when it holds everything on the branch. When another session was faster, the session takes that in and pushes again. Nothing is forced.
+  - A conflict is resolved on the session's own branch, before its merge.
+  - Before a merge only the spec lint runs, the tests that a resolved conflict affects, and the comparison of a failed task check →=ARCH-41. No full check and no phase check runs before the closing. ← a full check loads the machine others work on, and only the check of the fixed commit counts →~ARCH-30
+  - A session whose work is merged ends, the last one after the closing →~ARCH-30. None waits for another. ← on 261224 a finished session waited 100 of 127 minutes for sessions that still worked, while a full check takes about 6
+  - The coordination branch is pushed at every event. At open and at each task boundary a session reads which tasks the others do and which files those tasks declare. Of its runnable tasks it takes first one that overlaps none of them, and when all overlap, the next in the usual order. ← choosing costs nothing, waiting does
+  - A work group is one session here. Its lanes merge into the group branch, the finished group merges into the integration branch, and the group runs no full check of its own.
+  - Yammy candidates and improvement pull requests stay outside until the owner picks them. A picked candidate joins as a session, and a merged pull request arrives with land.
+  - Without a remote, or with `session-push` or `coord-push` off, the integration branch stays in this clone and joins the sessions of this device alone. ← limit: nothing of the code leaves the device there
+- ARCH-28 [o] A task that is done stays done through every merge GUSTA makes.
+  - When one side archived a task and the other still has it open, the result keeps the archived file alone and drops the open file and its STATE row. ← planning published after the work was done carries the open task again
+  - The same task means the same ID and the same file name. The same ID under another name is two tasks with one number, and the merge is refused as a number collision.
+  - The archived file is kept as it is. What the open copy says differently is not taken over. Where both sides hold the archived file, only the open copy and its row go, and differing archives merge or conflict like any other file.
+  - It covers every merge between land, planning, the integration branch, session branches and candidates, and the merges of a work group.
+  - The integration branch shows a task as done from the merge of its code, land only from the landing of it. Publishing planning leaves a task open on land that is done on the publishing branch alone. ← land must not call a feature done that it does not hold
+  - A task that the common ancestor already holds archived and one side opened again stays open. ← that side took the work back out
+- ARCH-29 [o] The CLI sets a Claude session's prompt-cache lifetime once, when the session opens: a loop unit's by the waits of the units before it, a reviewer's fixed.
+  - A Claude reviewer opens at the 5-minute lifetime.
+  - The CLI records, for each Claude loop unit that its built-in adapter runs and that made two or more model requests, how many waits between two requests of the unit's main conversation passed five minutes, and the longest wait. A wait runs from one request being sent to the next one being sent. ← the lifetime can only follow waits that are counted
+  - The record is request timing, kept apart from `observe` notes and `usage-measurement` records. It is written whatever those two settings say, stays in the clone's local Git runtime, and holds no prompt, path or message text.
+  - A Claude loop unit opens at the 5-minute lifetime when the clone holds at least three recorded units and none of the last three had a wait over five minutes. Otherwise the CLI sets no lifetime and the tool's own applies. ← a 1-hour write costs 1.6 times a 5-minute one, and one expired cache costs more than a quiet unit saves (about $0.45 against $0.34, measured 261224)
+  - Three quiet units do not rule out a long wait in the next one, and that unit pays for each expiry. ← limit: the one wait over five minutes in 94 units followed three quiet units (measured 261224)
+  - A lifetime the owner set in the environment the CLI runs in is never replaced.
+  - Every other session keeps its tool's own lifetime: work workers, scouts, variants and their scaffolds, probes, coordinators and sessions on other tools.
+- ARCH-30 [o] The session that ends last closes the integration branch: one full check, every repair, then land.
+  - Last means that at its final merge no other live session on any device works on the integration branch. A session without a signal for 30 minutes is quiet and does not count. A session alone in the project is always the last one.
+  - The shared integration record decides it in one step, so of two sessions that end together exactly one is last.
+  - The closing fixes the commit of the integration branch with land taken in, its candidate, and runs the full check, the final check, once on it. After a failure only the failed and the affected checks run again.
+  - The closing session repairs what fails, whoever caused it, until the check passes. It stops when two repairs in a row leave as many failures as before, when the environment fails, or when its time is over. Then nothing lands, the work stays on the integration branch and the report names the failures. ← the others have ended, so there is nobody to hand a failure back to
+  - Repairs are committed on the candidate and merged into the integration branch too. The verified candidate lands by SETTINGS and →~ARCH-26. The integration branch stays and takes the landed commit in.
+  - Sessions that open or merge during a closing go on and belong to the next one. When the closing session has landed, newer merged work is left and no other live session works, it closes again. ← nobody else would
+  - One closing runs at a time. When its session is quiet, the next session that ends last or `vibe integration finish` takes it over, and a late result of the former one is refused.
+  - `vibe integration finish` also closes for work whose sessions all ended. With `--now` the owner closes at any time with what is merged so far, while other sessions go on.
+  - `vibe status` shows merged work that has not landed, since when, who still works on it, and the command when no live session closes it.
+  - A required observation that nobody has made keeps the candidate from landing but holds no session. The closing session ends, and `vibe status` names the observation. The owner makes or waives it, or the next closing takes over both the work and the observation. ← merged work cannot be taken out of a shared branch, and landing it unseen would call it checked
+  - `land-via: pr`: the closing opens one pull request from the verified candidate and ends without waiting for the merge. While it is open, the next closing moves the same pull request forward.
+  - `push: false`: the landing moves land on the device that closed and nowhere else. The other devices get the landed commit through the integration branch, and their land follows once the owner pushes it. ← limit: the owner publishes land by hand there
+- ARCH-31 [o] A delegated session that only reads runs in Codex without Codex's operating-system sandbox.
+  - It covers every role the CLI starts that does not write: reviewers and scouts now, and any such role added later. It holds on every host and with every `permission-mode`. ← on a host that forbids unprivileged user namespaces the sandbox cannot start, and the reader then cannot read even the commit it reviews
+  - The session never asks for approval. Its prompt tells it to edit nothing, change no Git state and update no runtime. ← nobody is there to answer
+  - The host checks what a reader left, whichever tool ran it.
+    - `vibe loop`: files a reviewer changed are set aside on a local ref and its verdict counts. When it made a commit or switched the branch, the host keeps that on a local ref, returns the checkout to the reviewed commit and branch, and reports the review as not run.
+    - `work run`: a review whose own worktree has changed files or another commit is rejected.
+    - `work scout`: when HEAD or the files differ after the scout, its result names the difference. The host reverts nothing. ← the owner and other sessions may write in the same checkout meanwhile
+  - Limit: the host sees the checkout only. Nothing but the prompt stops a Codex reader from using the network, pushing or writing elsewhere on the machine.
+  - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
+- ARCH-32 [o] A hosted product →~HYPER-48 runs in service units of its own and is reached through the preview listener.
+  - One module holds one record per project in the server's state, written atomically: the build and serve commands, the kept versions each with its commit, worktree, port and serve command, which one is published, whether the owner stopped it, and the host names.
+    - A version always starts with the serve command it answered with, also when the owner returns to it or the server restarts. ← a release may change how it is served, and the newest command need not fit an earlier commit
+    - A swap is one write: the version, the published name, the commands and the stopped flag change together. ← a restart between two writes would pair a version with another's command
+  - Each version has a worktree of its own at its commit. Its build and its process run as the second user →=ARCH-18 in service units separate from the server's, each ended with its whole control group. The process's unit starts again when it ends by itself. ← a child of the server dies with the server, and a product must outlive a restart and a move →~ARCH-19
+  - Publishing builds in the new worktree, starts the process on a free loopback port and asks it for a page. Only after an answer does the record name the new version, and only then is the old unit stopped.
+  - With a remote, the count of commits ahead is taken after the remote was asked for its branch, seconds earlier at most. When the remote does not answer, the count is unknown. ← a count from the last fetch says 0 while another clone has pushed
+  - A version answers when a request for `/` on its port gets any status below 500 within the time the publishing waits. A unit that keeps ending is left stopped after a fixed number of starts inside a fixed time, and the record says so.
+    - The answer counts only while every process that listens on that port belongs to the version's unit. ← the port may have been taken between its choice and the start
+  - At its start the server starts the unit of each published version that is not running and stops every product unit no record names as published. A product the owner stopped is not started. ← a restart in the middle of publishing must leave one version, the recorded one
+  - A server without the second user →=ARCH-18 hosts nothing, and the state it answers says so.
+  - Saved environment values are one file per project that only the service user reads. They reach a unit through its environment file, never through a command's arguments. ← arguments are visible to every user of the server
+    - Each version gets a copy of the values taken when it is published, and its unit reads that copy. ← a unit that starts again must not pick up values changed after the publishing
+  - No route, event, log or build record returns a value. A build record replaces each saved value by a mask before it is written, whatever the value's length.
+    - One build record is kept per kept version, capped in size, in the server's state.
+    - The process's output goes to one capped file per version that only the service user reads. Lines of it are returned only with every saved value masked.
+  - The preview listener routes a product by its exact host names and by the label `live--<project>` under the preview base. For those hosts alone it answers every path, keeps the Host and Origin the visitor sent and passes the visitor's address. What it refuses and rewrites for a preview →=HYPER-6 is unchanged.
+    - A request reaches the recorded port only while every process that listens on it belongs to the published version's unit. Otherwise, and when that cannot be told, the listener says that the product does not answer. ← a product that ended frees its port, and whatever takes it would be open to the public
+    - The listener opens the connection first, checks that this connection is the unit's, and only then sends the request over it. ← a port can change hands between a check and a later connection
+    - The setup check reports a server that cannot tell whose a port is, with what to install, and the first run installs it. The server starts without it, because only hosting needs it.
+    - No preview is named `live`. ← its label would be the product's
+    - The visitor's address is the one the proxy states. The proxy replaces what the visitor sent in that header.
+    - Under the preview base a product's cookie loses its Domain as a preview's does. Under a host name of the owner's it is passed as sent. ← a cookie for the whole base would reach every preview
+  - Each host name of the owner's is a site of the proxy →=ARCH-21 with a certificate of its own, issued through the saved DNS token, that forwards to the preview listener.
+    - Every rewrite of the proxy's configuration carries the preview site, the external site →~ARCH-22 and every product site.
+    - A configuration the proxy refuses is replaced by the one before it, and the name that caused it is not kept. ← one bad name must not close the previews and external access
+    - Disconnecting the preview domain removes the DNS record and the certificate of every product name before the token is forgotten, and the names stay in the record. With no token, removing a name or a project removes the saved name alone.
+    - After a domain is connected, a kept name inside its zone is connected again. One outside it stays unconnected, and the state says why.
+  - The coordinator asks for a publishing, with the commands when they are new or changed, and reads the state with `gusta hyper live` over the project's channel. The project is the token's, no step of it returns a value, and no step publishes or changes the kept commands →=HYPER-48.
+    - The asking step ends as a rights request's does →~HYPER-18: the session ends its turn, and the end of the publishing is told in its conversation.
+  - dev starts, stops and routes no product. ← two servers must not hold one product →~ARCH-19
+- ARCH-33 [o] What GUSTA creates for a piece of work is removed once that work has landed, and nothing else is.
+  - It covers the worktrees GUSTA made and the branches it made for them: sessions, conversations →=HYPER-41, previews →=HYPER-6, integration candidates, comparison variants and Yammy candidates. A removed worktree takes its branch with it, here and on the remote. It also covers the worktree of a branch served as a showcase →=ARCH-43, whose branch is the user's and stays.
+  - Work has landed when the land branch holds every commit of its branch, or holds the same changes after a landing that rewrote them (squash, rebase). A branch that holds nothing beyond the land branch has landed.
+  - An integration candidate has also landed when the integration branch holds its commits →~ARCH-30. ← a failed closing leaves its repairs there, and the candidate adds nothing
+  - Never removed:
+    - a worktree with a changed or untracked file, or one in which a session, a turn or a run works
+    - a branch or a worktree GUSTA did not create ← it can hold someone's work
+    - a candidate or a variant the owner has not decided on →~HYPER-6 ← the owner chooses what is adopted
+    - a remote branch whose tip moved since GUSTA pushed it
+  - One removal covers every kind. It runs when a session, a loop or a comparison ends, whether it ended well or with an error, and for every project of a hyper server at its start and once an hour. ← measured 261226: `vibe prune` skipped loops that ended with an error and knew three of the seven kinds
+  - The end of a planning conversation removes less: it closes the comparisons that its record settled →=ARCH-38, and removes a closed comparison that is past the time it is kept. It removes nothing of a session, a conversation, a candidate, a preview or a sketch. ← another session or clone may work in those, and this clone's record of them can be old
+    - It changes comparisons alone. It may read whether a path is in use: a running process, a changed file, the workspace of an active work group.
+    - A comparison is left whole when one of its variants runs, is in use or holds a changed or untracked file, or when its record or its choice cannot be read. ← closing part of a comparison stops every screen it serves
+  - What was removed is reported in one line: counts by kind and the space freed. What was kept because it holds work not landed is counted in the same line.
+  - SETTINGS `prune-branches: false` keeps every branch and worktree. Removal of run records and temporary folders does not depend on it.
+  - Run records under the project's Git directory (loop folders, check logs, run logs, preview logs) are removed 14 days after their work landed or, without a branch of their own, 14 days after they were written. Records of work not landed stay.
+  - After a removal that freed something, Git's own maintenance runs on the clone: stale worktree entries are pruned and unreachable objects packed. ← nothing ran it before, and one clone held 3,900 loose objects after three days
+- ARCH-34 [o] No process and no temporary folder outlives the work it was started for.
+  - A process GUSTA starts to ask a tool something (version, model list, sign-in state) has a time limit. At the limit it is ended, and killed when it has not ended two seconds later. ← a signal that can be ignored leaves it alive for days
+  - A server GUSTA starts for looking (sketch, comparison variant, preview) has an end: a recorded choice, a landing, a stop, or a time limit of its own →=HYPER-6.
+  - A temporary folder is removed by what made it, on success and on failure. At its start the hyper server removes GUSTA's temporary folders whose process no longer runs. ← a killed process removes nothing
+  - A test removes its fixture folders and ends every process it started, also when it fails. A fixture process ends by itself when the test that started it is gone. ← measured 261226: 95 fixture processes held about 5 G on a server where sessions run the suite, and two test files removed no folder
+- ARCH-35 [o] The text of an inbox line is in the owner's language, cfg.lang.
+  - A session that adds an inbox line writes its text in cfg.lang. ← the owner settles the inbox, and a line they cannot read holds every line beside it
+  - Identifiers stay as written in any language: decision and task IDs, refs, commands, paths, setting keys, code and document literals, and the `until@<host>` clause. ← they are looked up as written
+  - The date, the kind word and the refs of a line keep FORMAT notation. Spec documents keep the document language →=ARCH-3.
+  - Log lines are not covered.
+  - The CLI never refuses a line for its language. ← no check without a model tells the language of a line for every cfg.lang; the rule is in the texts a writing session reads
+  - Lines saved in another language are translated on the owner's request, never by themselves.
+    - A session translates. The read of the inbox stays without a model call →~HYPER-45.
+    - Only the text changes. The date, the kind, the refs and the `until@<host>` clause stay, and the question, the choice, the alternatives and the reason all remain.
+    - A line already in cfg.lang is left alone.
+    - The CLI replaces the texts of one request in one coordination event. A line that was settled or changed since it was read is skipped and reported, and the other lines are still replaced.
+    - A replaced line has a new id. ← the id is derived from the line
+  - A change of cfg.lang translates nothing. The same request translates the saved lines again.
+- ARCH-36 [o] In a conversation with the owner, a request that changes what a screen shows is sketched before it is built.
+  - The coordinator draws two wireframes that differ in one meaningful way, serves them and asks for the choice in the same answer. It does not ask first whether to sketch. ← the owner chooses by looking, and an offer that waits for a yes is skipped
+  - This holds for a request that says to build as well. After the choice the coordinator goes on to the spec, the tasks and the implementation the request asked for, without a second request.
+  - Not sketched:
+    - a request that names the arrangement itself, or says to build without a sketch
+    - a change of words, colour or size, and a repair that brings back a look already decided
+    - a request that changes no screen
+  - Where the chosen wireframe leaves a question a drawing cannot answer (how it moves, feels or performs), the coordinator proposes a showcase: two working variants, with what each tries and that it uses provider quota. It starts on the owner's go-ahead and never by itself. ← one variant is one session
+  - A delegated run has no owner to choose →~ARCH-13: it goes ahead with one recommendation and leaves the alternatives in the inbox. A conversation hands over a screen change only after its sketch is chosen.
+  - The texts a coordinator reads carry this rule: the entry skill's routing, gusta-sketch and the Chat coordinator's prompt. The CLI refuses nothing for it. ← whether a request changes a screen is a judgement, not a check
+
+- ARCH-37 [o] A project keeps one release record: what waits for the next release, and what each release held.
+  - The record is `spec/RELEASES.md` in the project's Git. No database and no file outside the project holds it. ← it travels with the code to every machine and is read without a server
+  - It has a waiting part and one part per release, newest first. FORMAT holds its notation.
+  - An entry is one line for the owner in cfg.lang →~ARCH-35, with the task it came from. It says what changed for someone who uses the product. ← a task title is written for the session that builds it
+  - Waiting entries are added when code lands →=ARCH-30:
+    - The closing session writes one entry per finished task of the candidate, and the CLI enters them. A task without an entry stands with its title. ← a missing line never keeps a candidate from landing
+    - Code that lands without a task gets one entry from the session that lands it.
+    - A planning commit →~ARCH-26 adds no entry.
+    - The entries land together with the code they describe. They change `spec/` alone, so they follow the rule of a planning commit →=ARCH-26.
+  - A release is a move of the release branch: by `vibe deploy`, or by the push of land where land is the release branch. Nothing else counts as released, not a passed CI, a published package or a hosted product →~HYPER-48. ← the move is the one event every project has
+    - The CLI moves every waiting entry under the new release, with its date, in the same step as the move. The waiting part is empty after it.
+    - A release is named by the version the CLI sets at that move, and by its date where it sets none.
+    - A move with nothing waiting is recorded as a release without entries. ← the newest release of the record is the product's current version
+  - Only the CLI writes the record. A session hands it the text of an entry and nothing else.
+  - A project without a record gets one at its next landing or release. Work that landed before is not entered.
+  - The record is not a public changelog. GUSTA writes no other release notes of a project and reads the record of no other project.
+  - It names no branch and no commit. ← the owner reads versions and changes, not Git
+
+- ARCH-38 [o] A sketch or a showcase exists only while it helps a decision, and the step that settles it takes it down.
+  - A sketch is a set of wireframes and a showcase is one or more working screens. Planning without a wireframe is no sketch: its ideas and open questions are no options, in the catalog of choices and in every view that reads it.
+  - The choice is recorded by the step the coordinator takes anyway, with no command of its own:
+    - keeping a wireframe when the sketch stage ends records it as chosen
+    - keeping a variant records it as chosen
+    - ending a comparison without a pick, or closing the planning as dropped, records it as dropped
+  - A keep that cannot publish still records the choice where it runs. ← a topic that waits after the owner chose is asked about again
+  - Where no choice is recorded, the planning record settles it: a kept wireframe, a kept variant, a later stage or a converted record means decided. ← a comparison made outside these steps must not wait for good
+    - The settling is acted on, not only shown: the save that moves the planning past the stage, the start of the hyper orchestrator's server and prune record the choice and remove what was not chosen. ← a coordinator skips a command, never the save
+    - A showcase whose planning record names a kept variant is recorded with that variant chosen. One that names none is recorded as dropped.
+    - A showcase dropped this way loses its worktrees and served screens at once and its branches only after the time a closed comparison is kept. ← the variant the owner chose in words may be among them
+  - After the record, the wireframes not kept and the variants not chosen are removed, with their worktrees and branches. The kept wireframe, the chosen variant's branch and the choice record stay.
+  - A settled sketch or showcase is listed as past by its title, its day and the option chosen, in words only.
+- ARCH-39 [o] A working instruction the owner repeats in three conversations becomes a learned default, and only by the owner's confirmation.
+  - A standing instruction is the owner's word on how work is done from now on: the tool, model or effort of a kind of work, how to report, what to do before or after a kind of work. An instruction for the current request alone is none. The coordinator of a conversation with the owner judges it. ← whether an instruction is standing is a judgement, not a check
+  - It is learned from the owner's own messages only: never from a coordinator's decision, a delegated run, a report or a file. A choice between options stays in `gusta taste`.
+  - Candidates:
+    - The coordinator records a standing instruction through the CLI as one line of at most 160 characters in the owner's language cfg.lang, without a credential or personal data. ← the owner reads, confirms and deletes it
+    - A conversation with the owner carries the project's candidates. The coordinator compares a new instruction with them by meaning and records a repeat on the same candidate.
+    - A candidate counts one conversation once, however often the instruction is said in it.
+    - A project holds at most 12 candidates. A new one replaces the one repeated longest ago. A candidate not repeated for 60 days is dropped.
+  - Confirmation:
+    - When the third conversation is counted, the owner is asked once whether the line becomes a default: for this project, for every project, or not. The CLI's answer to the record tells the coordinator to ask. ← a default learned wrongly keeps applying unseen
+    - The owner may confirm or discard a candidate before the third conversation, and may ask in a conversation for a default outright.
+    - A refused candidate is kept as refused and is neither counted nor asked again. The owner's later explicit ask makes it a default all the same.
+    - Nothing becomes a default without the owner's press or message. A delegated run never asks and never records. →=ARCH-13
+  - A learned default:
+    - Every session GUSTA starts for the project carries the project's defaults and those of every project, the delegated ones included. It is followed as the owner's standing instruction.
+    - It gives way to an explicit instruction in the conversation, to a `spec/ssot/` decision and to the task. It is no consent: it changes no setting →=ARCH-14 and stands in for no approval of a push, a deployment, a deletion, a payment or a rights request. ← a line confirmed once must not answer a question asked later
+    - A default on the tool, model or effort of a kind of work is applied where the coordinator names them: a task's `run:` at planning, and the option of the command that starts the session. →~ARCH-15
+    - A project holds at most 12 defaults, and 12 more hold for every project. Past that the owner removes one first.
+    - The owner lists the defaults and the candidates, and removes any of them, at any time.
+  - Candidates and defaults are files on the machine: the project's beside its choice record, shared by all its conversations and worktrees, and those of every project beside the global taste. They are never committed. ← a press applies at once, and how the owner has work done is no rule of the product
+    - Another machine does not have them.
+    - On a server with the two users →=ARCH-18 a project session writes no default for every project: the server writes it on the owner's press. →=HYPER-56
+  - Where the client shows no card →=HYPER-56, the coordinator asks with the buttons of →=ARCH-23 and writes the answer through the CLI.
+  - The lobby's conversations neither record candidates nor carry defaults. ← the lobby learns by its memory →=ARCH-20
+- ARCH-40 [o] The sketch commands tell the session at once when the room does not show what it made.
+  - The room's Sketch view exhibits a sketch from its saved record only →=HYPER-53: the planning document with its wireframes, published to the plan branch.
+  - `vibe sketch serve` serves and also says so when the sketch has no saved record, or when the saved wireframes differ from the served ones: the Sketch view does not show it yet, run `vibe sketch save`. ← a preview that opens looks like a sketch that is shown
+  - `vibe sketch save` warns when it copied no wireframe. ← a record without a wireframe is no sketch →=ARCH-38
+  - `vibe sketch save` reports the format errors of the document with their lines, and still commits and publishes. ← a refused save leaves no record, and the error otherwise appears only at `vibe push`
+  - `vibe sketch serve` answers the picture types png, jpg, gif, webp and avif beside html, css, js, json and svg. At start it names every file in the folder of a type it does not answer. ← a picture answered 404 looks like a broken wireframe
+  - A picture that is no svg is seen on the preview only: the save keeps html, css and svg.
+  - These are notices, never refusals: the exit code stays 0 and `--json` carries them as fields.
+- ARCH-41 [o] A task reaches the integration branch only when the last run of each of its own checks passed, or failed the same way before the task.
+  - A task check is a run of `vibe check --tier task`: the declared task command and the affected tests the session chose. Each run is recorded with its command, its commit, its result and the tests that failed.
+  - When a unit ends a task, the host reads the last run of each command. Earlier runs do not count. ← a test that fails and is then repaired is the work itself
+  - Every last run passed: the task is merged as before and nothing runs again. ← passing work pays nothing
+  - A command whose last run failed is run once more by the host, on the commit before the task, in a workspace of its own. No model runs for it. A result for the same command, commit and diff base is used again. ← a script can choose its tests from the diff base without its command line saying so
+  - The two runs are compared by the tests that failed. A test that fails after the task and not before it is a failure the task added. So is one in a test file the earlier commit does not hold. Where neither output names a test, a command that failed before the task too counts as the same failure. Where only the earlier output names tests, the later failure is one the task added. ← a run that breaks before its tests start fails in another way
+  - A failure the task added keeps the task open and out of the integration branch, and nothing of the session is merged until it is repaired. The unit gets one turn to repair it, with the failed tests named. When the failure remains, the task is parked with them and the loop goes on with tasks that do not need it. ← the session that knows the change repairs it cheapest, and a wrong judgement otherwise shows only at the closing →~ARCH-30
+  - A failed last run that could not be compared, because the workspace could not be made or prepared or the run did not end, holds the task like a failure it added. No repair turn is used: the task is parked, or the attempt of a worker blocked, with the command and the cause. ← a failure nobody compared may be one the task added, and a session cannot repair the workspace of the host
+  - A failure that the commit before the task shows too does not hold the task. The host creates one repair task for it, with the command, the failed tests and the commit, and the report names it. ← a failing test is repaired, by the code or by the test, but not inside a task that did not cause it
+  - While an open repair task names a failed test, no second task is made for that test. The report of a later task names the open one.
+  - Such a repair task is an open task like any other: it holds no merge and no closing, and it runs when the owner asks for the remaining work.
+  - A task that changes files outside `spec/` and has recorded no task check besides the declared command is merged, and the report says so. ← which files need a test differs by project
+  - It covers the units of `vibe loop` and the workers of a work group. The full check of the closing, the reviewer and CI are not changed.
+- ARCH-42 [o] GUSTA is one brand, and a name says the place or the responsibility of what it names. ← a name that says neither tells a user and a contributor nothing true
+  - No surface has a product name of its own. Guide pages alone name the places to use GUSTA →=SITE-3. The web client's visible name →=HYPER-60.
+  - The word hyper, also written 하이퍼, names nothing in the product or the repository: no command, module, folder, skill, setting, variable, cookie, identifier, constant, error code, menu entry or visible string.
+  - The exceptions are these and no other:
+    | kept | until |
+    |---|---|
+    | what an installed host and its browsers hold under old names →=HYPER-59: the alias word with the one clause that sends a session to it →=HYPER-57, the old settings keys, which are the keys the settings file holds, the old variables and device cookie, the five module files with the names they exported, the browser keys, the mark of the server's DNS records, and the unit, folder and file names with the text of a unit file | the later release of →=HYPER-59 |
+    | the guide path `docs/hyper-setup.md`, as a stub that links to the guide | the later release of →=HYPER-59 ← the README of a published version links to it |
+    | the tests that keep the old names out, which hold them as what they look for, and one of them in its file name | always |
+    | history →=ARCH-44 | always |
+    | the ids of a record: the slug of an ideation document and the name of a saved work group | always ← inbox lines and reports cite them |
+  - A module of the always-on host, its screen and its publishing takes the prefix of its responsibility:
+    | prefix | responsibility |
+    |---|---|
+    | `web-` | the screen's backend that any browser use needs: lobby, rooms, conversations, exhibits, settings sheets, pairing, the lobby's handover |
+    | `host-` | the always-on host: service, OS users, first run, upgrade, promotion, dev and prod, sweep |
+    | `publish-` | reaching the outside: previews at public addresses, Live, domains, external access |
+  - A module that mixes responsibilities takes the prefix of what it mainly holds. A rename untangles no import.
+  - In a name the word `host` means the always-on host alone. A host name is spelled `hostname`.
+  - The prefix `publish-` means reaching the outside from a host. A session's push of its branch and the release of the package to npm are not that: `src/session-publish.mjs` and `scripts/prepare-publish.mjs` keep their names, and the test of the release scripts is named for the script it tests.
+  - The client package folder is `web/` and its package is named `gusta-web`. The assigning skill is `gusta-lobby`. Commands →=HYPER-57. Names on an installed host →=HYPER-58.
+  - Settings keys and environment variables. For a settings key the new name is what a person types and sees, and the old one is the key the settings file holds:
+    | old | new |
+    |---|---|
+    | `hyper-bind` | `web-bind` |
+    | `hyper-port` | `web-port` |
+    | `hyper-hosts` | `web-hostnames` |
+    | `hyper-dev-port` | `host-dev-port` |
+    | `hyper-tools-update` | `host-tools-update` |
+    | `hyper-preview-port` | `publish-preview-port` |
+    | `hyper-preview-base` | `publish-preview-base` |
+    | `hyper-external-host` | `publish-external-hostname` |
+    | `hyper-external-port` | `publish-external-port` |
+    | `GUSTA_HYPER` | `GUSTA_WEB` |
+    | `GUSTA_HYPER_CONVERSATION` | `GUSTA_WEB_CONVERSATION` |
+    | `GUSTA_HYPER_PROJECT` | `GUSTA_WEB_PROJECT` |
+    | `GUSTA_HYPER_PROJECT_TOKEN` | `GUSTA_WEB_PROJECT_TOKEN` |
+    | `GUSTA_HYPER_CONTROL` | `GUSTA_WEB_CONTROL` |
+    | `GUSTA_HYPER_DEV` | `GUSTA_HOST_DEV` |
+    | `GUSTA_HYPER_INSTANCE` | `GUSTA_HOST_INSTANCE` |
+  - While a return to a version that reads the old name is supported →=HYPER-59, the settings file holds a renamed setting under its old key alone. The file keeps the old key names until the later release of →=HYPER-59. ← an older version reads, removes and keeps from a project session only the key it knows: a line under a name it does not know would bring back a value its owner removed, and would pass to a project session
+    - The new name is what a person types and sees. A command and the settings sheet take it as input, and `vibe settings`, `gusta config`, the settings sheet and every help text show it alone. The old key is taken as input too.
+    - A write under either name writes one line under the old key, also in a file that had none, and removes a line of the same setting under the new name. Removing the setting removes its line under either name.
+    - Every write of the global settings file by this version, whatever setting it changes, leaves no line of a renamed setting under its new name: such a line is moved to its old key with its value, or removed where a line under the old key exists. ← the file then holds only what an older version reads, removes and keeps from a project session
+    - A line under the new name gets into a file by hand only. Alone, it is read, with a warning that names the line and the key the file keeps and says that an older version does not read such a line. Beside a line under the old key it is not read, and the warning says so. ← the old line is the one every version reads
+    - The warning is shown by `gusta config`, by `vibe settings` and by the doctor of the host. It never stops a reading. An owner's `doctor` is handed to the server's first copy, and a first copy of an older version shows no warning. ← that copy runs the older version's code
+    - A hand-written line that no write of this version touched before a return is a limit →=HYPER-59.
+    - One command keeps the old key in what it prints: the one the doctor gives for the server's first copy. ← that copy can be of an older version, and every version takes the old key
+    - The settings handed to a project session →=ARCH-18 leave out the host's keys under both names. ← a rename must not widen what a project session reads
+  - A renamed environment variable is kept under both names while a return to a version that reads the old name is supported →=HYPER-59:
+    - A read takes the new name first and then the old one.
+    - Whatever sets a variable sets both names with the same value. Nothing else gets one: no unit file, no project session and no unit that stays gets a variable it did not get under the old name.
+    - What strips a variable strips both names. What looks for a variable in the environment of a running process accepts either name.
+- ARCH-43 [o] Project state, choices and lifecycle live in the core CLI and the skills, and a surface reads, shows and sends requests. ← a person who uses only the skills must get what a screen gives
+  - Lifecycle is creating, reading and cleaning up what GUSTA makes for a project: plans, comparisons, sessions, branches and worktrees.
+  - A surface is the web client with its backend, the editor extension and the terminal chat. It keeps no project state of its own and no rule the core lacks.
+  - What follows stays with the always-on host or with the screen. The list is closed: what it does not name is given by the core first.
+    | stays with | what |
+    |---|---|
+    | the always-on host | public addresses, Live, domains and external access |
+    | the screen | pairing of devices and the notifications pushed to them |
+    | the always-on host | the server's users, requests for rights and containers →=ARCH-18 |
+    | the always-on host | the server's own upgrade and promotion, with the owner's added screens and theme |
+    | the always-on host | the update of an agent tool that stayed behind |
+    | the screen | the lobby, its assignment of projects and its memory |
+    | the always-on host | the hourly removal as a timer →=ARCH-33 |
+    | the screen | progress plans, confirmation cards and settings cards: how a thing is shown, never a state the core lacks |
+  - Without a host the core alone gives:
+    - the removal at the end of a planning conversation →=ARCH-33
+    - the open plans with the stage each has reached, in the full output of `vibe status` and in its summary section. The entry skill called with no request names them and their next stage when a plan is open and no task remains, instead of starting execution.
+    - the waiting comparisons with what each option says, from `gusta choices`: one reading, which the web backend uses too →~HYPER-53. `gusta choices list` keeps the groups and the fields it gives.
+    - one branch served as a showcase on this machine, with an end →=ARCH-34. Its public address stays with publishing →~HYPER-6.
+  - A branch that the core serves as a showcase:
+    - On a machine with a host only the account that may run project code →=ARCH-18 starts, lists or stops one. The entry gives the core that check, and the check comes before the command reads or runs anything of the project, Git included. ← Git runs what a project's configuration names
+    - On Linux a machine has no host for this command only when the caller is not root, neither of the server's accounts exists and their records raise no problem. A record that is partial, damaged or unreadable refuses. So does what the inspection could not establish: an account lookup that failed, a base path that could not be read, and a records folder that exists while neither account does. On macOS and Windows no machine has a host.
+    - The removal →=ARCH-33 finds a served branch by its own mark and record, never by a branch name. It stops one that is past its time limit, whatever `prune-branches` says, and removes the worktree and the record of one that no longer runs.
+    - Stopping a process and removing files are separate steps, at a `stop`, at the time limit and in the removal alike. A worktree with a changed or untracked file stays with its record, and with `prune-branches: false` every worktree stays with its record.
+    - The served branch is the user's. It is never deleted or moved, here or on the remote.
+  - This decision is checked in two places:
+    - A test lists the core modules that import a module of the screen, the host or the publishing. No module joins the list.
+    - A task that gives a screen a feature names the command or the skill step that gives it without the screen, or the row of the table above that it falls under.
+- ARCH-44 [o] A renamed SSOT domain keeps its decision numbers, and history is not rewritten.
+  - A decision keeps its number under the new domain ID, and the document stays one document.
+  - Live documents are rewritten to the new ID: SSOT, STATE, active tasks and ideation, a review document that is open or ready, code and test comments, design notes and the agent instruction files.
+  - `tasks/done/`, `ideation/done/`, a review document in st converted, `reports/`, the saved history of a work group under `work/`, RELEASES entries, the entries of `CHANGELOG.md` for released versions, `docs/history/`, the chg lines written before the rename and commit messages keep the old ID and the old names. ← they record what was true when written
+  - The head of the renamed document names the old ID and the rev up to which it was used. That note cites no decision: lint and a search for old IDs allow it.
+  - The rename waits while a task that another session is doing, or has finished and not landed, cites the domain. No doing task is rewritten. ← a doing task is its implementer's alone, and a session that still works would cite a document that is gone
+  - This repository's rename of a domain adds no entry to `src/migrate.mjs`. ← a target project has no such domain
+  - HYPER is renamed WEB: a decision `WEB-n` is the decision `HYPER-n`.
+- ARCH-45 [o] Every coordinator assigns work from one briefing: the usage, the reset times and the strengths of the models that can run.
+  - The briefing holds:
+    - the text of the `agents` policy →=ARCH-15. A wish of the owner in it stands over the strengths.
+    - each allowed tool and account with its usage and reset time →=ARCH-16, and for one that cannot run now the reason and the time it is back.
+    - each model the tools list with what it does well, what it does badly and the work that fits it. A model without an entry is listed as such and can still be preferred.
+  - One command of the core CLI gives the briefing and calls no model. Its content is the same for the terminal coordinator, Chat in the terminal and in the editor, the lobby, a room and a session that called a skill. No platform keeps or words strengths of its own. ← the same work must be assigned the same way wherever GUSTA runs
+  - A coordinator reads the briefing before it starts delegated work in a conversation, and again after a session it started met a limit. Planning reads it before it writes a task's `run:`.
+  - The strengths are advice for the coordinator and for planning. They change no model class, no capability score and no route that the CLI chooses without a preference. ← a ranking measures other work than this project's
+  - The strengths are one table per machine.
+    - It covers the models of Claude Code, Codex and Antigravity (agy) that the tools list, by family and version.
+    - An entry names the source and the date of each figure it rests on, and the effort where the source gives it.
+    - The package ships a first table. Of the shipped and the renewed table the one with the later date counts, model by model.
+    - On a server with the two users →=ARCH-18 both read the same table. It holds no secret and nothing of a project.
+  - The table is renewed once a week by itself, and the result counts at once. ← the strengths are advice, so a wrong entry stops no work
+    - A machine-wide setting turns the renewal off. It is on by default. The owner can also ask for a renewal at any time.
+    - On the server of the hyper orchestrator the server starts it. On a machine without it the first briefing after a week starts it and does not wait for it.
+    - The CLI collects the rankings by plain requests that need no key and carry nothing of the owner, the machine or a project.
+    - Only a source whose terms allow automated reading and this use is collected, and the table credits it. The first source is the leaderboard dataset that Arena publishes under CC BY 4.0.
+    - When the collected figures of the listed models are those of the last renewal, no session runs.
+    - Else one session writes the entries. It runs on the machine's default agent: the `orchestrator` tool, and without one the first tool of the policy. When that one cannot run, the next allowed tool takes its place.
+    - The session gets the collected figures and the table before it, and no tools, no files and no project. The CLI takes its answer only in the fixed form, for listed models, with figures that stand in the collected data. ← text from outside must not become an instruction
+    - A failed collection, session or check keeps the table before it and is tried again the next day. No work waits for a renewal.
+    - The CLI shows the date of the table and what the last renewal changed, and can bring back the table before it.
+  - No screen is added for the briefing or the table.
+
+## chg
+- r71 261228 ARCH-15✎ ARCH-16✎ ARCH-45+ A coordinator that chose a tool or a model only by a pin → a preference that the CLI passes over when it cannot run. No model at the tool's own setting → the one of a preference or of the task `run:`. Whole-tool windows only → also the windows of a group of models, for its models, so agy has a figure, and a full window counts as a limit. No word on what a model is good at → one briefing for every coordinator and a table of strengths renewed weekly.
+- r70 261228 ARCH-44✎ Review documents named neither as live nor as history → one in st converted keeps the old ID, and one that is open or ready is rewritten.
+- r69 261228 ARCH-42✎ ARCH-43✎ A new-named settings line removed by a write of its own setting → moved to the old key or removed by every write of the global file. One test that keeps old names out → the tests, and a kept file keeps the names it exported. No host by absent accounts without a problem → refused too where the inspection could not establish it.
+- r68 261228 ARCH-33✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ A renamed settings key written under both names → the file holds the old key alone, the new name is input and output, and a hand-written new line is read with a warning only when alone. Exceptions → also the DNS mark, the guide stub, the alias clause and the test of old names. Pairing and the lobby with the always-on host → with the screen. A served branch checked at its start → at start, list and stop before any Git, and removed by its own mark with no branch deleted. The planning end → a comparison that is active or unclear is left whole. A domain rename → waits for doing tasks, and `work/` is history.
+- r67 261228 ARCH-15✎ ARCH-29+ A reviewer at the capability of its worker or of its task `run:`, effort included → at their class, at least balanced, with high effort. A review fix task without `run:` → with the `run:` of the task it fixes. A Claude loop unit at the tool's own cache lifetime → at the 5-minute one after three recorded units without a wait over five minutes.
+- r66 261228 ARCH-42✎ Two lines of one setting that differ read by the old line without a word → read by the old line and reported as a warning.
+- r65 261228 ARCH-41✎ A failed check that could not be compared was not ruled: a unit of the loop was merged with a line in the report and a worker of a work group was blocked → it holds the task in both, without a repair turn.
+- r64 261228 ARCH-33✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ The whole removal at the end of a planning conversation → its settled comparisons closed and closed ones past their keep time removed. A renamed key read new first → both lines from the first write, the old line read when they differ, both kept from a project session. A variable under both names for every session → for what got it before. Exceptions named loosely → closed tables and two checks. History without CHANGELOG → with it.
+- r63 261228 ARCH-42+ ARCH-43+ ARCH-44+ ARCH-33✎ Names with the word hyper → one brand, the prefixes `web-`, `host-`, `publish-`, `web/`, `gusta-lobby`, and keys and variables read under both names. No rule on where logic lives → state, choices and lifecycle in the core, a surface reads and requests. No rule for a renamed domain → numbers kept, HYPER → WEB. The removal at the end of a session, a loop or a comparison → also of a planning conversation.
+- r62 261228 ARCH-41✎ A later run that names no test counted as the same failure whenever the earlier one failed, and an earlier result was used again for the same command and commit → only where neither run names a test, and only for the same diff base too.
+- r61 261228 ARCH-41+ ARCH-5✎ ARCH-27✎ The host ran the declared task command alone, and a task whose last affected-test run failed was merged on the session's own judgement → the host compares a failed last run with the commit before the task, keeps a task out for a failure it added, and makes one repair task for an older failure.
+- r60 261228 ARCH-40+ A served sketch without a saved record, a save without a wireframe and a document format error passed without a word, and `.webp` answered 404 → `sketch serve` and `sketch save` say so at once, and `sketch serve` answers gif, webp and avif and names the files it does not answer.
+- r59 261227 ARCH-39+ Only a choice between options was learned, and a working instruction lasted one conversation → an instruction repeated in three conversations becomes a default after the owner confirms it.
+- r58 261227 ARCH-38✎ A topic the planning record settled left the views only → its choice is recorded and what was not chosen removed, at the save, the server's start and prune. Dropped this way, branches go after the time a closed comparison is kept.
+- r57 261227 ARCH-15✎ An effort only by a command's option, a task `run:` or the difficulty, and none for a coordinator → also set per role in `agents-efforts`, the coordinator included. An effort named on `vibe loop` reached its units only → its reviewers too, and a reviewer's effort can be named by itself.
+- r56 261227 ARCH-38+ A choice recorded by a command of its own, ideas of planning without a wireframe listed as options → recorded by the step that keeps or drops, the planning record settling what no step recorded, and no option without a wireframe.
+- r55 261227 ARCH-16✎ A figure the hyper orchestrator's server read stayed in the server's record → it reaches the record of every project the server hosts, where the later read of two figures stands.
+- r54 261227 ARCH-37+ No record of what waits for a release → `spec/RELEASES.md`: waiting entries written when code lands, moved under the release when the release branch moves.
+- r53 261227 ARCH-23✎ No choice of several options at once, asked in text → a question the coordinator marks as taking several: options tick, and Send sends the ticked ones as one message.
+- r52 261227 ARCH-35✎ ARCH-36+ A sketch offered where arrangements diverged and skipped by a request to build → two wireframes drawn first for every request that changes a screen, a showcase proposed where a drawing cannot answer, started on the go-ahead.
+- r51 261227 ARCH-15✎ A scout's effort could be pinned, a comparison's not → both. A difficulty named at the tool's own setting changed nothing with a notice → refused before any session starts. A comparison run did not report what each session was given → its result shows the tool, the model and the effort.
+- r50 261227 ARCH-16✎ Routing took a tool's first account under the switch rule → the account whose unused quota expires soonest. Usage came from sessions and from an opened accounts view, and no session ran to read it → every account is read once a day and on the owner's refresh, by one smallest session where the tool has no command without a model call.
+- r49 261227 ARCH-16✎ Codex reported no figure GUSTA could read → its usage windows are read through `account/rateLimits/read` of its app-server. Added how a read through a tool command is bounded and isolated, what it keeps, which window is the figure, and that a failed read changes nothing.
+- r48 261227 ARCH-23✎ The buttons took an answer only while the question was the last message → while no message of the owner and no answer of the coordinator follows it. A line of the server does not count.
+- r47 261227 ARCH-22✎ The session cookie had no lifetime of its own → the session's idle time, set again at each action of the owner.
+- r46 261226 ARCH-22✎ The external device kept the session cookie alone → also a reconnect mark, a cookie with a lifetime whose hash the server keeps in memory, answered on one route without a session.
+- r45 261226 ARCH-35+ No rule named the language of an inbox line → its text is in cfg.lang, and saved lines in another language are translated on the owner's request by a session, with the CLI replacing only the text.
+- r44 261226 ARCH-33+ ARCH-34+ Each kind of worktree had its own removal, some none → one removal by landing for every kind, with run records and Git maintenance. Probes ended by a signal that can be ignored, and tests left processes and folders → a kill after the limit, and tests that clean up.
+- r43 261226 ARCH-2✎ The lock recorded when it was installed → nothing but the package version and the files, so the same install writes the same bytes everywhere.
+- r42 261226 ARCH-8✎ ARCH-13✎ Delegated work as one step of the coordinator's plan → reported per task with its phase and count by the command that runs it. A session waiting for background work read as answering → named as waiting. One turn's answers joined → each by itself with its time. Throttled text could stay off the screen → shown within one second.
+- r41 261226 ARCH-16✎ ARCH-18✎ A tool whose sign-in cannot be shared ran in the lobby alone → it keeps a second sign-in of the second user for project sessions, which the owner starts from the accounts view.
+- r40 261226 ARCH-15✎ A scout's effort only by its difficulty → also pinned by itself, for every session of the command, and refused where the tool or the model does not take it.
+- r39 261226 ARCH-9✎ ARCH-15✎ Delegated sessions by difficulty unless one model is chosen → at the tool's own setting by default, with by difficulty and one model as the other choices. Model names alone → with their version where the tool reports one.
+- r38 261225 ARCH-1✎ ARCH-32✎ A port checked before the connection → the open connection itself is checked before the request is sent. The tool that tells whose a port is was unstated → `ss` with `--cgroup`, reported by the setup check and installed by the first run.
+- r37 261225 ARCH-32✎ A product's port reached whoever listens on it → only the published version's unit, at a publishing and at each request.
+- r36 261225 ARCH-32✎ One serve command per project for every version → each kept version has its own. A swap in one write and a count of commits ahead against the remote as asked, unknown when it does not answer, were unstated.
+- r35 261225 ARCH-32✎ A product's address under the preview base, the values a restarted unit reads, DNS cleanup at a disconnect, the visitor's address and the coordinator's step unstated → `live--<project>`, a copy of the values per version, records removed before the token is forgotten, the proxy's header, and a step that only asks.
+- r34 261225 ARCH-32+ A hosted product runs in service units of its own, with one record per project, values handed through an environment file, routes on the preview listener and one proxy site per host name.
+- r33 261225 ARCH-18✎ How the server opens a project's runtime files unstated → as the second user, as it changes the project's files. A conversation failed when its preferences could not be read → it runs without them.
+- r32 261225 ARCH-13✎ A turn's messages saved together with one joined answer → each message followed by what the session answered after reading it, live and saved.
+- r31 261225 ARCH-11✎ ARCH-13✎ A table shown as its written text → drawn as a table, scrolled sideways when wider than the conversation. A message with photos refused while a turn works → waits with its photos.
+- r30 261224 ARCH-14✎ A project session on a server with two users saved the values for every project in the second user's own file → it refuses and names the lobby.
+- r29 261224 ARCH-31+ A Codex reviewer or scout started in the read-only sandbox → without a sandbox, read-only by its prompt, and the host checks what it left in the checkout.
+- r28 261224 ARCH-13✎ A message could wait while the session stayed open after its answer, while the turn started or closed, or behind another waiting message → it waits only when the tool takes no input, in a Yammy or local command turn, while a proposal is open or past 24,000 characters in one turn.
+- r27 261224 ARCH-5✎ ARCH-26✎ ARCH-27✎ ARCH-28✎ ARCH-30+ Sessions meet in a final check that waits for those begun earlier → each finished task is merged into one integration branch, a session ends at once, the last one checks, repairs and lands. Full check every few tasks → only at the closing. `--solo` → `--now`. Unobserved check: its session held out → landing held, nobody waits.
+- r26 261224 ARCH-28✎ Publishing planning archives a task on land → land shows it done only once its code landed. A task one side opened again after the common ancestor archived it: unstated → stays open. Two differing archives: unstated → merged or reported as a conflict.
+- r25 261224 ARCH-22✎ When the external page reports the owner's actions unstated → at once, then at most every 10 seconds, the last one always.
+- r24 261224 ARCH-26+ ARCH-27+ ARCH-28+ Planning commits refused while a final check holds land → published at any time, and the verified candidate lands merged with them after the spec checks alone. Every live session waited for → only those that began before the submitted work was ready. A merge could bring a done task back as open → the archived task stays.
+- r23 261224 ARCH-15✎ A delegated session without `run:` at the tool's own model and effort → at a model and an effort by the difficulty of its work, without a model call. One route per comparison command → one for the whole comparison. A scout that ended with nothing: reported → repeated once on a stronger route.
+- r22 261224 ARCH-24+ ARCH-25+ Notifications to a paired device through Web Push, signed and encrypted with Node.js built-ins. A commit without a Git author refused → made as GUSTA.
+- r21 261224 ARCH-13✎ ARCH-23+ A message sent during a turn waits for its end with every tool → passed at once to the working session of a tool that takes input during a turn (Claude), waiting only where it cannot be passed. Questions with a few options are answered with a button.
+- r20 261224 ARCH-1✎ ARCH-21✎ ARCH-22+ Web client → its external page included. Cloudflare for the preview domain → also for the external host name. Proxy serves the preview base only → also the external host name as a second site. External access: a loopback listener with an allow-list, sessions in memory and a strict cookie.
+- r19 261223 ARCH-9✎ ARCH-13✎ ARCH-15✎ ARCH-16✎ ARCH-18✎ ARCH-19✎ Chat locked while a run works → takes messages while a turn or a run works; an unreadable run gives its reason. Sheet gains one model per tool for delegated sessions. Usage unknown → a figure wherever the tool reports one, else a reason. The second user loads GUSTA from the running version's root-owned copy, checked at start.
+- r18 261223 ARCH-21✎ Client reports no address at server start: proxy widened to every address → configuration kept as written; only connecting a domain widens it.
+- r17 261223 ARCH-21✎ Proxy listens on every address → on a joined server only on its own addresses outside the private network, loopback included, as the network's client reports them; worked out again at connect and at server start.
+- r16 261223 ARCH-21✎ Proxy binary placed by the owner → built by this repository's workflow from pinned source, published as a release asset and downloaded against a SHA-256 kept in the package. The owner's binary stays the way on an architecture without a recorded SHA-256.
+- r15 261223 ARCH-1✎ Automatic setup supports Tailscale and Cloudflare → also GitHub as the Git host of the first run's sign-in. Excluded automatic setup: another private network or DNS provider → also another Git host.
+- r14 261223 ARCH-1✎ ARCH-18✎ Both users share account profile folders → they share the sign-in only, and a tool that cannot share it runs in the lobby alone. Project folder ownership unstated → the second user's, with the server's Git run as it. Sign-in sharing floor unstated → Linux 5.12 and util-linux 2.39.
+- r13 261223 ARCH-5✎ ARCH-18✎ Review at alpha: any finding → only a likely and serious defect holds integration. Nothing shared but account folders → the server also reads a project's folder for state, progress and reports.
+- r12 261223 ARCH-18✎ On Linux without the two users: sessions started under the caller → refused, except in a development run its caller declares.
+- r11 261223 ARCH-21✎ Token limited to one zone's DNS edits → the owner creates it so; the server refuses more than one zone or no DNS edit and states that it cannot see other permissions.
+- r10 261223 ARCH-18✎ ARCH-19✎ Server reached through the rights request only → through a project channel for rights requests, previews and account events. No access to another project's folder → not required. Git host credentials unplaced → the second user's alone. prod reads one commit of the whole folder → of theme, screens and the additions list; memory and procedures stay outside.
+- r9 261223 ARCH-1✎ ARCH-16✎ ARCH-17✎ ARCH-18+ ARCH-19+ ARCH-20+ ARCH-21+ Android Chrome → Android and desktop Chrome. Owner's user services → a dedicated service user's, set up with Tailscale and Cloudflare. Accounts for two tools, sign-in command printed → every tool, signed in from the terminal screen and the web client. Web client gains bundled typefaces and screen definitions.
+- r8 261222 ARCH-1✎ Hyper orchestrator host baseline: unresolved → Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1, Git 2.53.0.
+- r7 261222 ARCH-2✎ ARCH-5✎ ARCH-17✎ Shared Chat view without a build step → separate React web client in `hyper/`, built with Vite, Tailwind CSS and Motion. No web client folder → `hyper/` package. Verification gains the client check.
+- r6 261222 ARCH-1✎ ARCH-15✎ ARCH-16+ ARCH-17+ No supported browser → Android Chrome for the hyper orchestrator's web client, and an always-on Linux host joins the platforms. Interpretation excludes tools → tools and accounts. Several signed-in accounts per tool. The hyper orchestrator shares the Chat engine and view.
+- r5 261222 ARCH-9✎ ARCH-10✎ ARCH-12+ ARCH-13+ ARCH-14+ ARCH-15+ Click-ordered agents sheet → natural-language agents policy saved through the coordinator. One session per Chat, a Yammy background lock and settings changed on the user's ask.
+- r4 261222 ARCH-9+ ARCH-10+ ARCH-11+ Settle blocking settings in Chat sheets and format answers with command chips.
+- r3 261222 ARCH-7+ ARCH-8+ Match Chat installs to the coordinator and show file-based turn progress.
+- r2 261221 ARCH-2+ ARCH-5✎ Install local copies in each new worktree → verify the committed copies.
+- r1 261221 Capture the existing kit architecture and configure fresh worktrees.

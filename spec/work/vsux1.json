@@ -1,0 +1,547 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-21T14:58:12.954Z",
+  "sourceCommit": "bdc4a618abcde9cc5b587523dbbca799274d16bc",
+  "group": {
+    "id": "vsux1",
+    "branch": "yammy/uxv1221a/1",
+    "status": "active",
+    "createdAt": "2026-12-21T14:52:44.211Z",
+    "limits": {
+      "workers": 2,
+      "reviewers": 1,
+      "maxPending": 8
+    },
+    "ready": {
+      "commit": "bdc4a618abcde9cc5b587523dbbca799274d16bc",
+      "at": "2026-12-21T14:58:12.449Z",
+      "verified": false,
+      "owner": {
+        "tag": "uxv1221a",
+        "branch": "yammy/uxv1221a/1"
+      },
+      "checks": [
+        "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+      ],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "owning-session-working",
+      "candidate": null,
+      "verified": false,
+      "scope": null
+    },
+    "push": null,
+    "review": "all",
+    "taskScope": [
+      "T001"
+    ]
+  },
+  "summary": {
+    "total": 1,
+    "completed": 1,
+    "remaining": 0,
+    "running": 0,
+    "review": 0,
+    "blocked": 0,
+    "unassigned": 0
+  },
+  "tasks": [],
+  "attempts": [
+    {
+      "id": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "group": "vsux1",
+      "taskId": "T001",
+      "tasks": [
+        "T001"
+      ],
+      "lane": null,
+      "owner": "codex-ux01",
+      "contributors": [
+        "codex-ux01"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-21T14:52:44.545Z",
+      "startCommit": "470d59dc7b96daa8936bf70bc684583ad1eebdda",
+      "verifiedCommit": "f0849bec00e4dd9a887cad7cfbc00e3041ff1841",
+      "submittedBase": "470d59dc7b96daa8936bf70bc684583ad1eebdda",
+      "submissionId": "9b39d8a8-79f1-4ff6-8257-e8ca2b2af78f",
+      "submittedAt": "2026-12-21T14:57:37.615Z",
+      "integratedCommit": "bdc4a618abcde9cc5b587523dbbca799274d16bc",
+      "integratedAt": "2026-12-21T14:58:12.020Z",
+      "risk": null,
+      "review": {
+        "id": "2c9924a7-a850-41df-8ae8-e27dfd845b4e",
+        "owner": "codex-rv01",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T001 at f0849bec00e4 meets the three acceptance criteria. The held Enter finding is resolved. Independent VM checks during and after both decoding and encoding confirmed repeated keydown events send nothing, and one fresh Enter sends the image exactly once. All eight image tests passed again. Worker evidence shows lint and all 37 targeted tests passed. GUI layout remains unobserved.",
+        "findings": [],
+        "commit": "f0849bec00e4dd9a887cad7cfbc00e3041ff1841",
+        "baseCommit": "470d59dc7b96daa8936bf70bc684583ad1eebdda",
+        "submissionId": "9b39d8a8-79f1-4ff6-8257-e8ca2b2af78f",
+        "createdAt": "2026-12-21T14:57:40.238Z",
+        "finishedAt": "2026-12-21T14:58:03.874Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "03a046c3-9fc3-45b8-b3e2-ca727b63ebb2",
+          "owner": "codex-rv01",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T001 at 544640cf24b3 prevents composer submission during preparation, keeps Stop available, drops stale reads at both asynchronous boundaries and preserves image drafts on rejected Yammy commands. Verified the worker's lint and 37 passing tests, reran the eight image tests and checked limits, removal, cleanup and failure recovery with extra Node VM scenarios. GUI layout was not observed.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T001 vscode/chat/view/main.js:367-369",
+              "message": "Holding Enter during decoding can send on the first keyboard auto-repeat after preparation finishes. A VM keydown with repeat=true after completion sent one request. Consider ignoring repeated Enter events after preventDefault if each send should require a fresh key press."
+            }
+          ],
+          "commit": "544640cf24b3865144785d98813bfaf5f2a70ca6",
+          "baseCommit": "470d59dc7b96daa8936bf70bc684583ad1eebdda",
+          "submissionId": "798b28f4-0a42-4ad6-9fc5-09553cb3b844",
+          "createdAt": "2026-12-21T14:55:40.569Z",
+          "finishedAt": "2026-12-21T14:56:51.211Z",
+          "invalidatedAt": "2026-12-21T14:57:03.683Z",
+          "invalidationReason": "worker resumed or blocked"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T001",
+          "commit": "f0849bec00e4dd9a887cad7cfbc00e3041ff1841",
+          "at": "2026-12-21T14:57:37.605Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint && node --test test/vscode-images.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+              "startedAt": "2026-12-21T14:57:36.077Z",
+              "finishedAt": "2026-12-21T14:57:37.397Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node --test test/vscode-images.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+          "startedAt": "2026-12-21T14:57:36.077Z",
+          "finishedAt": "2026-12-21T14:57:37.397Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-21T14:58:11.555Z",
+          "finishedAt": "2026-12-21T14:58:11.664Z"
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "sequence": 1,
+      "at": "2026-12-21T14:52:44.259Z",
+      "type": "group",
+      "group": "vsux1",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "vsux1",
+        "branch": "yammy/uxv1221a/1",
+        "status": "preparing",
+        "createdAt": "2026-12-21T14:52:44.211Z",
+        "limits": {
+          "workers": 2,
+          "reviewers": 1,
+          "maxPending": 8
+        },
+        "push": null,
+        "review": "all",
+        "taskScope": [
+          "T001"
+        ]
+      }
+    },
+    {
+      "sequence": 2,
+      "at": "2026-12-21T14:52:44.327Z",
+      "type": "group",
+      "group": "vsux1",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 3,
+      "at": "2026-12-21T14:52:44.545Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+        "group": "vsux1",
+        "taskId": "T001",
+        "tasks": [
+          "T001"
+        ],
+        "lane": null,
+        "owner": "codex-ux01",
+        "contributors": [
+          "codex-ux01"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-21T14:52:44.545Z",
+        "startCommit": "470d59dc7b96daa8936bf70bc684583ad1eebdda"
+      }
+    },
+    {
+      "sequence": 4,
+      "at": "2026-12-21T14:52:45.173Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 5,
+      "at": "2026-12-21T14:55:04.595Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "reason": null
+      }
+    },
+    {
+      "sequence": 6,
+      "at": "2026-12-21T14:55:36.863Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 7,
+      "at": "2026-12-21T14:55:38.357Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "544640cf24b3865144785d98813bfaf5f2a70ca6",
+        "submittedBase": "470d59dc7b96daa8936bf70bc684583ad1eebdda",
+        "submissionId": "798b28f4-0a42-4ad6-9fc5-09553cb3b844",
+        "submittedAt": "2026-12-21T14:55:38.357Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T001",
+            "commit": "544640cf24b3865144785d98813bfaf5f2a70ca6",
+            "at": "2026-12-21T14:55:38.349Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint && node --test test/vscode-images.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+                "startedAt": "2026-12-21T14:55:36.986Z",
+                "finishedAt": "2026-12-21T14:55:38.215Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node --test test/vscode-images.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+            "startedAt": "2026-12-21T14:55:36.986Z",
+            "finishedAt": "2026-12-21T14:55:38.215Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 8,
+      "at": "2026-12-21T14:55:40.569Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "03a046c3-9fc3-45b8-b3e2-ca727b63ebb2",
+          "owner": "codex-rv01",
+          "status": "reviewing",
+          "commit": "544640cf24b3865144785d98813bfaf5f2a70ca6",
+          "baseCommit": "470d59dc7b96daa8936bf70bc684583ad1eebdda",
+          "submissionId": "798b28f4-0a42-4ad6-9fc5-09553cb3b844",
+          "createdAt": "2026-12-21T14:55:40.569Z"
+        }
+      }
+    },
+    {
+      "sequence": 9,
+      "at": "2026-12-21T14:56:51.211Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "03a046c3-9fc3-45b8-b3e2-ca727b63ebb2",
+          "owner": "codex-rv01",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T001 at 544640cf24b3 prevents composer submission during preparation, keeps Stop available, drops stale reads at both asynchronous boundaries and preserves image drafts on rejected Yammy commands. Verified the worker's lint and 37 passing tests, reran the eight image tests and checked limits, removal, cleanup and failure recovery with extra Node VM scenarios. GUI layout was not observed.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T001 vscode/chat/view/main.js:367-369",
+              "message": "Holding Enter during decoding can send on the first keyboard auto-repeat after preparation finishes. A VM keydown with repeat=true after completion sent one request. Consider ignoring repeated Enter events after preventDefault if each send should require a fresh key press."
+            }
+          ],
+          "commit": "544640cf24b3865144785d98813bfaf5f2a70ca6",
+          "baseCommit": "470d59dc7b96daa8936bf70bc684583ad1eebdda",
+          "submissionId": "798b28f4-0a42-4ad6-9fc5-09553cb3b844",
+          "createdAt": "2026-12-21T14:55:40.569Z",
+          "finishedAt": "2026-12-21T14:56:51.211Z"
+        }
+      }
+    },
+    {
+      "sequence": 10,
+      "at": "2026-12-21T14:57:03.683Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "approved",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "03a046c3-9fc3-45b8-b3e2-ca727b63ebb2",
+            "owner": "codex-rv01",
+            "status": "approved",
+            "verdict": "approved",
+            "summary": "T001 at 544640cf24b3 prevents composer submission during preparation, keeps Stop available, drops stale reads at both asynchronous boundaries and preserves image drafts on rejected Yammy commands. Verified the worker's lint and 37 passing tests, reran the eight image tests and checked limits, removal, cleanup and failure recovery with extra Node VM scenarios. GUI layout was not observed.",
+            "findings": [
+              {
+                "priority": "P3",
+                "where": "T001 vscode/chat/view/main.js:367-369",
+                "message": "Holding Enter during decoding can send on the first keyboard auto-repeat after preparation finishes. A VM keydown with repeat=true after completion sent one request. Consider ignoring repeated Enter events after preventDefault if each send should require a fresh key press."
+              }
+            ],
+            "commit": "544640cf24b3865144785d98813bfaf5f2a70ca6",
+            "baseCommit": "470d59dc7b96daa8936bf70bc684583ad1eebdda",
+            "submissionId": "798b28f4-0a42-4ad6-9fc5-09553cb3b844",
+            "createdAt": "2026-12-21T14:55:40.569Z",
+            "finishedAt": "2026-12-21T14:56:51.211Z",
+            "invalidatedAt": "2026-12-21T14:57:03.683Z",
+            "invalidationReason": "worker resumed or blocked"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 11,
+      "at": "2026-12-21T14:57:35.907Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 12,
+      "at": "2026-12-21T14:57:37.615Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "9b39d8a8-79f1-4ff6-8257-e8ca2b2af78f",
+        "submittedAt": "2026-12-21T14:57:37.615Z",
+        "steps": [
+          {
+            "taskId": "T001",
+            "commit": "f0849bec00e4dd9a887cad7cfbc00e3041ff1841",
+            "at": "2026-12-21T14:57:37.605Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint && node --test test/vscode-images.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+                "startedAt": "2026-12-21T14:57:36.077Z",
+                "finishedAt": "2026-12-21T14:57:37.397Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node --test test/vscode-images.test.mjs test/vscode-yammy.test.mjs test/vscode-chat.test.mjs",
+            "startedAt": "2026-12-21T14:57:36.077Z",
+            "finishedAt": "2026-12-21T14:57:37.397Z"
+          }
+        ],
+        "verifiedCommit": "f0849bec00e4dd9a887cad7cfbc00e3041ff1841"
+      }
+    },
+    {
+      "sequence": 13,
+      "at": "2026-12-21T14:57:40.238Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "2c9924a7-a850-41df-8ae8-e27dfd845b4e",
+          "owner": "codex-rv01",
+          "status": "reviewing",
+          "commit": "f0849bec00e4dd9a887cad7cfbc00e3041ff1841",
+          "baseCommit": "470d59dc7b96daa8936bf70bc684583ad1eebdda",
+          "submissionId": "9b39d8a8-79f1-4ff6-8257-e8ca2b2af78f",
+          "createdAt": "2026-12-21T14:57:40.238Z"
+        }
+      }
+    },
+    {
+      "sequence": 14,
+      "at": "2026-12-21T14:58:03.874Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "2c9924a7-a850-41df-8ae8-e27dfd845b4e",
+          "owner": "codex-rv01",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T001 at f0849bec00e4 meets the three acceptance criteria. The held Enter finding is resolved. Independent VM checks during and after both decoding and encoding confirmed repeated keydown events send nothing, and one fresh Enter sends the image exactly once. All eight image tests passed again. Worker evidence shows lint and all 37 targeted tests passed. GUI layout remains unobserved.",
+          "findings": [],
+          "commit": "f0849bec00e4dd9a887cad7cfbc00e3041ff1841",
+          "baseCommit": "470d59dc7b96daa8936bf70bc684583ad1eebdda",
+          "submissionId": "9b39d8a8-79f1-4ff6-8257-e8ca2b2af78f",
+          "createdAt": "2026-12-21T14:57:40.238Z",
+          "finishedAt": "2026-12-21T14:58:03.874Z"
+        }
+      }
+    },
+    {
+      "sequence": 15,
+      "at": "2026-12-21T14:58:10.582Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 16,
+      "at": "2026-12-21T14:58:11.817Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-21T14:58:11.555Z",
+            "finishedAt": "2026-12-21T14:58:11.664Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 17,
+      "at": "2026-12-21T14:58:12.020Z",
+      "type": "attempt",
+      "group": "vsux1",
+      "attemptId": "b10f74b0-734c-4adc-9b86-680d92f07b23",
+      "taskId": "T001",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "bdc4a618abcde9cc5b587523dbbca799274d16bc",
+        "integratedAt": "2026-12-21T14:58:12.020Z"
+      }
+    },
+    {
+      "sequence": 18,
+      "at": "2026-12-21T14:58:12.450Z",
+      "type": "group",
+      "group": "vsux1",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "bdc4a618abcde9cc5b587523dbbca799274d16bc",
+          "at": "2026-12-21T14:58:12.449Z",
+          "verified": false,
+          "owner": {
+            "tag": "uxv1221a",
+            "branch": "yammy/uxv1221a/1"
+          },
+          "checks": [
+            "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+          ],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "owning-session-working",
+          "candidate": null,
+          "verified": false,
+          "scope": null
+        }
+      }
+    }
+  ]
+}

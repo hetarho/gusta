@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-21T16:16:19.562Z",
+  "sourceCommit": "545c50616d88a49bef62d0559717fa0db09edb9d",
+  "group": {
+    "id": "vsux5",
+    "branch": "yammy/uxv1221a/5",
+    "status": "active",
+    "createdAt": "2026-12-21T16:13:37.098Z",
+    "limits": {
+      "workers": 2,
+      "reviewers": 1,
+      "maxPending": 8
+    },
+    "ready": {
+      "commit": "545c50616d88a49bef62d0559717fa0db09edb9d",
+      "at": "2026-12-21T16:16:19.308Z",
+      "verified": false,
+      "owner": {
+        "tag": "uxv1221a",
+        "branch": "yammy/uxv1221a/5"
+      },
+      "checks": [
+        "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+      ],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "owning-session-working",
+      "candidate": null,
+      "verified": false,
+      "scope": null
+    },
+    "push": null,
+    "review": "all",
+    "taskScope": [
+      "T005"
+    ]
+  },
+  "summary": {
+    "total": 1,
+    "completed": 1,
+    "remaining": 0,
+    "running": 0,
+    "review": 0,
+    "blocked": 0,
+    "unassigned": 0
+  },
+  "tasks": [],
+  "attempts": [
+    {
+      "id": "3cf14f94-bc60-440f-a05e-561c8bc0d52c",
+      "group": "vsux5",
+      "taskId": "T005",
+      "tasks": [
+        "T005"
+      ],
+      "lane": null,
+      "owner": "codex-ux05",
+      "contributors": [
+        "codex-ux05"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-21T16:13:37.317Z",
+      "startCommit": "d14ff415a361a7d8c24cabcd2daed8e258c4e0cf",
+      "verifiedCommit": "d32631d5b21864d2dc1fc26161c5db90491360b2",
+      "submittedBase": "d14ff415a361a7d8c24cabcd2daed8e258c4e0cf",
+      "submissionId": "47cf2d47-0cde-4c89-ad37-e2db162a0fc3",
+      "submittedAt": "2026-12-21T16:15:27.796Z",
+      "integratedCommit": "545c50616d88a49bef62d0559717fa0db09edb9d",
+      "integratedAt": "2026-12-21T16:16:19.031Z",
+      "risk": null,
+      "review": {
+        "id": "57b2d776-4fa0-48d6-9a01-d22e4c3bf6a8",
+        "owner": "codex-rv05",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T005 meets all three acceptance criteria at d32631d5b21864d2dc1fc26161c5db90491360b2. The existing buttons handle both click and Enter. Only a unique nonblank match activates from search. Arrow navigation, composition, key code 229, repeat, modifiers and current chat behavior are covered. Spec lint, diff checks and all 29 affected tests passed. An independent Node VM comparison confirmed one request for Enter on a unique Korean title after the change, zero before, and one for click in both versions. Native VS Code IME and focus behavior remain unobserved.",
+        "findings": [],
+        "commit": "d32631d5b21864d2dc1fc26161c5db90491360b2",
+        "baseCommit": "d14ff415a361a7d8c24cabcd2daed8e258c4e0cf",
+        "submissionId": "47cf2d47-0cde-4c89-ad37-e2db162a0fc3",
+        "createdAt": "2026-12-21T16:15:29.282Z",
+        "finishedAt": "2026-12-21T16:16:11.057Z"
+      },
+      "steps": [
+        {
+          "taskId": "T005",
+          "commit": "d32631d5b21864d2dc1fc26161c5db90491360b2",
+          "at": "2026-12-21T16:15:27.786Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint && node --test test/vscode-history.test.mjs test/vscode-chat.test.mjs",
+              "startedAt": "2026-12-21T16:15:26.408Z",
+              "finishedAt": "2026-12-21T16:15:27.647Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node --test test/vscode-history.test.mjs test/vscode-chat.test.mjs",
+          "startedAt": "2026-12-21T16:15:26.408Z",
+          "finishedAt": "2026-12-21T16:15:27.647Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-21T16:16:18.707Z",
+          "finishedAt": "2026-12-21T16:16:18.781Z"
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "sequence": 65,
+      "at": "2026-12-21T16:13:37.127Z",
+      "type": "group",
+      "group": "vsux5",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "vsux5",
+        "branch": "yammy/uxv1221a/5",
+        "status": "preparing",
+        "createdAt": "2026-12-21T16:13:37.098Z",
+        "limits": {
+          "workers": 2,
+          "reviewers": 1,
+          "maxPending": 8
+        },
+        "push": null,
+        "review": "all",
+        "taskScope": [
+          "T005"
+        ]
+      }
+    },
+    {
+      "sequence": 66,
+      "at": "2026-12-21T16:13:37.175Z",
+      "type": "group",
+      "group": "vsux5",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 67,
+      "at": "2026-12-21T16:13:37.317Z",
+      "type": "attempt",
+      "group": "vsux5",
+      "attemptId": "3cf14f94-bc60-440f-a05e-561c8bc0d52c",
+      "taskId": "T005",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "3cf14f94-bc60-440f-a05e-561c8bc0d52c",
+        "group": "vsux5",
+        "taskId": "T005",
+        "tasks": [
+          "T005"
+        ],
+        "lane": null,
+        "owner": "codex-ux05",
+        "contributors": [
+          "codex-ux05"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-21T16:13:37.317Z",
+        "startCommit": "d14ff415a361a7d8c24cabcd2daed8e258c4e0cf"
+      }
+    },
+    {
+      "sequence": 68,
+      "at": "2026-12-21T16:13:37.661Z",
+      "type": "attempt",
+      "group": "vsux5",
+      "attemptId": "3cf14f94-bc60-440f-a05e-561c8bc0d52c",
+      "taskId": "T005",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 69,
+      "at": "2026-12-21T16:15:26.273Z",
+      "type": "attempt",
+      "group": "vsux5",
+      "attemptId": "3cf14f94-bc60-440f-a05e-561c8bc0d52c",
+      "taskId": "T005",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 70,
+      "at": "2026-12-21T16:15:27.796Z",
+      "type": "attempt",
+      "group": "vsux5",
+      "attemptId": "3cf14f94-bc60-440f-a05e-561c8bc0d52c",
+      "taskId": "T005",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "reason": null,
+        "verifiedCommit": "d32631d5b21864d2dc1fc26161c5db90491360b2",
+        "submittedBase": "d14ff415a361a7d8c24cabcd2daed8e258c4e0cf",
+        "submissionId": "47cf2d47-0cde-4c89-ad37-e2db162a0fc3",
+        "submittedAt": "2026-12-21T16:15:27.796Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T005",
+            "commit": "d32631d5b21864d2dc1fc26161c5db90491360b2",
+            "at": "2026-12-21T16:15:27.786Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint && node --test test/vscode-history.test.mjs test/vscode-chat.test.mjs",
+                "startedAt": "2026-12-21T16:15:26.408Z",
+                "finishedAt": "2026-12-21T16:15:27.647Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node --test test/vscode-history.test.mjs test/vscode-chat.test.mjs",
+            "startedAt": "2026-12-21T16:15:26.408Z",
+            "finishedAt": "2026-12-21T16:15:27.647Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 71,
+      "at": "2026-12-21T16:15:29.282Z",
+      "type": "attempt",
+      "group": "vsux5",
+      "attemptId": "3cf14f94-bc60-440f-a05e-561c8bc0d52c",
+      "taskId": "T005",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "57b2d776-4fa0-48d6-9a01-d22e4c3bf6a8",
+          "owner": "codex-rv05",
+          "status": "reviewing",
+          "commit": "d32631d5b21864d2dc1fc26161c5db90491360b2",
+          "baseCommit": "d14ff415a361a7d8c24cabcd2daed8e258c4e0cf",
+          "submissionId": "47cf2d47-0cde-4c89-ad37-e2db162a0fc3",
+          "createdAt": "2026-12-21T16:15:29.282Z"
+        }
+      }
+    },
+    {
+      "sequence": 72,
+      "at": "2026-12-21T16:16:11.057Z",
+      "type": "attempt",
+      "group": "vsux5",
+      "attemptId": "3cf14f94-bc60-440f-a05e-561c8bc0d52c",
+      "taskId": "T005",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "57b2d776-4fa0-48d6-9a01-d22e4c3bf6a8",
+          "owner": "codex-rv05",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T005 meets all three acceptance criteria at d32631d5b21864d2dc1fc26161c5db90491360b2. The existing buttons handle both click and Enter. Only a unique nonblank match activates from search. Arrow navigation, composition, key code 229, repeat, modifiers and current chat behavior are covered. Spec lint, diff checks and all 29 affected tests passed. An independent Node VM comparison confirmed one request for Enter on a unique Korean title after the change, zero before, and one for click in both versions. Native VS Code IME and focus behavior remain unobserved.",
+          "findings": [],
+          "commit": "d32631d5b21864d2dc1fc26161c5db90491360b2",
+          "baseCommit": "d14ff415a361a7d8c24cabcd2daed8e258c4e0cf",
+          "submissionId": "47cf2d47-0cde-4c89-ad37-e2db162a0fc3",
+          "createdAt": "2026-12-21T16:15:29.282Z",
+          "finishedAt": "2026-12-21T16:16:11.057Z"
+        }
+      }
+    },
+    {
+      "sequence": 73,
+      "at": "2026-12-21T16:16:17.957Z",
+      "type": "attempt",
+      "group": "vsux5",
+      "attemptId": "3cf14f94-bc60-440f-a05e-561c8bc0d52c",
+      "taskId": "T005",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 74,
+      "at": "2026-12-21T16:16:18.898Z",
+      "type": "attempt",
+      "group": "vsux5",
+      "attemptId": "3cf14f94-bc60-440f-a05e-561c8bc0d52c",
+      "taskId": "T005",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-21T16:16:18.707Z",
+            "finishedAt": "2026-12-21T16:16:18.781Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 75,
+      "at": "2026-12-21T16:16:19.031Z",
+      "type": "attempt",
+      "group": "vsux5",
+      "attemptId": "3cf14f94-bc60-440f-a05e-561c8bc0d52c",
+      "taskId": "T005",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "545c50616d88a49bef62d0559717fa0db09edb9d",
+        "integratedAt": "2026-12-21T16:16:19.031Z"
+      }
+    },
+    {
+      "sequence": 76,
+      "at": "2026-12-21T16:16:19.310Z",
+      "type": "group",
+      "group": "vsux5",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "545c50616d88a49bef62d0559717fa0db09edb9d",
+          "at": "2026-12-21T16:16:19.308Z",
+          "verified": false,
+          "owner": {
+            "tag": "uxv1221a",
+            "branch": "yammy/uxv1221a/5"
+          },
+          "checks": [
+            "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+          ],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "owning-session-working",
+          "candidate": null,
+          "verified": false,
+          "scope": null
+        }
+      }
+    }
+  ]
+}
