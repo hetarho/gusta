@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| extmark | srv2304254 | autopilot | 2026-12-28T21:52Z | 2026-12-28T22:07Z | - | gusta-session-start-extmark-84fd0eef | eb0dfc03d0b4 | dbd474e556d2a0f8a2620f36 |
+| extmark | srv2304254 | autopilot | 2026-12-28T21:52Z | 2026-12-28T22:08Z | T725 | gusta-session-start-extmark-84fd0eef | 98bb1200d71e | dbd474e556d2a0f8a2620f36 |
 | shclose | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:06Z | - | gusta-session-start-shclose-0b841446 | 77b5fe3ba91a | 7e1bba74403acb01d4089ccb |
 | chatplus | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:08Z | T727 | gusta-session-start-chatplus-842fb4f8 | 9ce99154ef5c | f2107741a7efb0620210579b |
 | pasttab | srv2304254 | autopilot | 2026-12-28T22:07Z | 2026-12-28T22:07Z | - | gusta-session-start-pasttab-84f8cd9b | 48e62a853426 | 834fdede29e2213d5250006b |
