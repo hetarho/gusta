@@ -777,8 +777,10 @@ gusta-kind: sessions
 | T707 | work | gusta-session-start-strength-07913df8 | 3b71059962a8 | 2026-12-28T06:34Z |
 | T708 | work | gusta-session-start-strength-07913df8 | 3b71059962a8 | 2026-12-28T06:34Z |
 | T709 | work | gusta-session-start-strength-07913df8 | 56356b1ebd32 | 2026-12-28T06:40Z |
+| T710 | work | gusta-session-start-strength-07913df8 | d486471fe50a | 2026-12-28T06:57Z |
 
 ## log
+- 261228 T710 integrated
 - 261228 gusta-improve review/token-cost-261224: re-measured on 0.29.0 (27 loops), record and F7 on the plan branch at 958bb7f4, three suggest lines in the inbox
 - 261228 T709 integrated
 - 261228 T707 T708 integrated
@@ -798,4 +800,3 @@ gusta-kind: sessions
 - 261228 brandweb planning unit: its own parked line 82c3a12b re-added under ARCH-18, because a parked line that names T676 T687 would hold both tasks out of the loop (src/vibe-loop.mjs:1270) and only the policy question is parked
 - 261228 gusta-update-ssot ARCH r69 (ARCH-42✎ ARCH-43✎) HYPER r78 (HYPER-57✎ HYPER-59✎): third review round corrections; gusta-create-task T655 T657 T662 T665 T666 T668 T670 T674 T676 T685 T687 T695 revised, 13 more base only, tasked=rev
 - 261228 gusta-update-ssot HYPER r77 ARCH r68 SITE r8; gusta-create-task T655-T676 T685-T687 revised, T695 added (second review round of one brand, hyper renamed)
-- 261228 inbox: lines that named the removed T677-T680 closed or re-entered; Release 2 is ideation/installed-host-names-move, the picture is ideation/vps-place-picture
