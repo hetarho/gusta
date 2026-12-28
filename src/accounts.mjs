@@ -95,7 +95,7 @@ function sharedFolder(tool, label, place) {
   const name = `${tool}-${label}`, folder = status(path.join(place.look, name))
   if (!folder) return null
   // The project user can write here. A link could lead the tool of the service user to another file.
-  if (!folder.isDirectory() || status(path.join(place.look, name, SIGN_IN_FILES[tool]))?.isSymbolicLink()) throw new SkillPackageError(`The shared sign-in of ${tool}/${label} holds a link and is not used. Run gusta hyper doctor.`, [{ code: UNSAFE }])
+  if (!folder.isDirectory() || status(path.join(place.look, name, SIGN_IN_FILES[tool]))?.isSymbolicLink()) throw new SkillPackageError(`The shared sign-in of ${tool}/${label} holds a link and is not used. Run gusta vps doctor.`, [{ code: UNSAFE }])
   return path.join(place.folder, name)
 }
 

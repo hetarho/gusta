@@ -50,24 +50,24 @@ export async function serviceCLI(command, args = [], deps = {}) {
   const readServer = async () => { try { return JSON.parse(await fs.readFile(serverFile(env), 'utf8')) } catch { return null } }
   const address = server => server?.control?.host && server?.control?.port ? `http://${server.control.host.includes(':') ? `[${server.control.host}]` : server.control.host}:${server.control.port}` : null
   const linux = (deps.platform ?? process.platform) === 'linux'
-  if (command === 'start' && !linux) return fail('User services are unsupported here; use gusta hyper serve.')
+  if (command === 'start' && !linux) return fail('User services are unsupported here; use gusta vps serve.')
   if (command === 'start') {
     const { service, problems } = await inspectUsers({ call })
-    if (!service) return fail(problems.map(problem => problem.en).join('\n') || `The service user ${HYPER_USERS.service} does not exist. Run gusta hyper first.`)
+    if (!service) return fail(problems.map(problem => problem.en).join('\n') || `The service user ${HYPER_USERS.service} does not exist. Run gusta vps first.`)
   }
   // Without the service user, stop and status still reach a server of the caller's own account.
   if (['start', 'stop', 'status'].includes(command) && await handToServiceUser([command], { call, uid: deps.uid, platform: deps.platform, inTerminal: deps.inTerminal, cwd: root, env, output })) return
   if (command === 'start') {
     if ((await status()).code === 0) {
       const server = await readServer()
-      output(`Already running: ${address(server) ?? 'address unavailable'}\nPair a device: gusta hyper pair\n`)
+      output(`Already running: ${address(server) ?? 'address unavailable'}\nPair a device: gusta vps pair\n`)
       return
     }
     const existing = await readServer()
     if (address(existing)) {
       try {
         await (deps.callLocal ?? callLocal)('/local/devices', undefined, { env, signal: AbortSignal.timeout(1000) })
-        output(`Already running in the foreground: ${address(existing)}\nPair a device: gusta hyper pair\n`)
+        output(`Already running in the foreground: ${address(existing)}\nPair a device: gusta vps pair\n`)
         return
       } catch { /* stale server file */ }
     }
@@ -94,7 +94,7 @@ export async function serviceCLI(command, args = [], deps = {}) {
       if (address(server)) {
         try {
           await (deps.callLocal ?? callLocal)('/local/devices', undefined, { env, signal: AbortSignal.timeout(Math.max(1, deadline - now())) })
-          output(`Control: ${address(server)}\nPair a device: gusta hyper pair\n`); return
+          output(`Control: ${address(server)}\nPair a device: gusta vps pair\n`); return
         } catch { /* wait for the current server */ }
       }
       if (now() >= deadline) break

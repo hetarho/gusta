@@ -112,7 +112,7 @@ test('start installs a persistent unit, reports address and does not reinstall o
   assert.match(f.file(), /Restart=on-failure\nKillMode=mixed\nTimeoutStopSec=30\n\n\[Install\]/)
   assert.match(f.file(), /WantedBy=default.target/)
   assert.doesNotMatch(f.file(), /my bin/)
-  assert.match(f.output(), /127\.0\.0\.1:4600[\s\S]*gusta hyper pair/)
+  assert.match(f.output(), /127\.0\.0\.1:4600[\s\S]*gusta vps pair/)
   await serviceCLI('start', [], f.deps)
   assert.match(f.output(), /Already running/)
   assert.equal(f.calls.filter(call => call.includes('--now')).length, 1)
@@ -156,7 +156,7 @@ test('start is refused without the copy of GUSTA or while project sessions would
       const f = fixture()
       const call = async (cmd, args) => args.at(-1).endsWith('/version') ? { code: 1, stdout: '', stderr: '' } : f.deps.call(cmd, args)
       await serviceCLI('start', [], { ...f.deps, call, uid, inTerminal: () => assert.fail('nothing to hand to') })
-      assert.match(f.output(), /no copy of GUSTA of its own\. Run gusta hyper first/)
+      assert.match(f.output(), /no copy of GUSTA of its own\. Run gusta vps first/)
       assert.equal(f.file(), '')
     }
     const f = fixture()
@@ -192,16 +192,16 @@ test('serve on Linux without the two users needs a declared development run and 
     return cmd === 'cat' && names.includes(name) ? { code: 0, stdout: String(id), stderr: '' } : { code: 2, stdout: '', stderr: '' }
   }
   const serve = (uid, env, call = known()) => hyperCLI(['serve'], { env, load: async () => ({ serveCLI: () => 'served' }), serviceUser: { call, uid, platform: 'linux' } })
-  for (const uid of [0, 1000]) for (const env of [{}, { GUSTA_HOST_DEV: '0' }]) await assert.rejects(serve(uid, env), /Run gusta hyper, then/)
+  for (const uid of [0, 1000]) for (const env of [{}, { GUSTA_HOST_DEV: '0' }]) await assert.rejects(serve(uid, env), /Run gusta vps, then/)
   const dev = { GUSTA_HOST_DEV: '1' }
   assert.equal(await serve(1000, dev), 'served')
-  await assert.rejects(serve(0, dev), /Run gusta hyper, then/)
+  await assert.rejects(serve(0, dev), /Run gusta vps, then/)
   // A server set up in part or in full is no development machine.
-  for (const names of [['gusta'], ['gusta-work'], ['gusta', 'gusta-work']]) await assert.rejects(serve(1000, dev, known(...names)), /Run gusta hyper, then/)
+  for (const names of [['gusta'], ['gusta-work'], ['gusta', 'gusta-work']]) await assert.rejects(serve(1000, dev, known(...names)), /Run gusta vps, then/)
   // Neither is one with an account of that name that GUSTA has no record of.
   for (const name of ['gusta', 'gusta-work']) {
     const foreign = async (cmd, args) => cmd === 'cat' ? { code: 1, stdout: '', stderr: '' } : known(name)(cmd, args)
-    await assert.rejects(serve(1000, dev, foreign), new RegExp(`Run gusta hyper, then[^]*${name} exists and GUSTA did not create it`))
+    await assert.rejects(serve(1000, dev, foreign), new RegExp(`Run gusta vps, then[^]*${name} exists and GUSTA did not create it`))
   }
 })
 
@@ -210,7 +210,7 @@ test('without the service user start points to the first run and stop still work
   const call = async (cmd, args) => cmd === 'getent' ? { code: 2, stdout: '', stderr: '' } : f.deps.call(cmd, args)
   try {
     await serviceCLI('start', [], { ...f.deps, call })
-    assert.match(f.output(), /gusta does not exist\. Run gusta hyper first/)
+    assert.match(f.output(), /gusta does not exist\. Run gusta vps first/)
     assert.equal(process.exitCode, 1)
     assert.equal(f.calls.some(([command]) => command === 'systemctl'), false)
     await serviceCLI('stop', [], { ...f.deps, call })

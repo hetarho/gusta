@@ -68,7 +68,7 @@ export async function prepareContainers(options = {}) {
 
 export async function containersCLI(_command, args, deps = {}) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { json: { type: 'boolean' } } })
-  if (positionals.length !== 1 || !['prepare', 'status'].includes(positionals[0]) || (positionals[0] === 'prepare' && values.json)) throw new Error('Use gusta hyper containers prepare or status [--json].')
+  if (positionals.length !== 1 || !['prepare', 'status'].includes(positionals[0]) || (positionals[0] === 'prepare' && values.json)) throw new Error('Use gusta vps containers prepare or status [--json].')
   const result = positionals[0] === 'prepare' ? await prepareContainers(deps) : await containerStatus(deps)
   const output = { ready: result.ready, missing: result.missing, ...(result.socket ? { socket: result.socket } : {}) }
   process.stdout.write(values.json ? `${JSON.stringify(output)}\n` : `${output.ready ? 'ready' : `missing: ${output.missing.join(', ')}`}${output.socket ? ` (${output.socket})` : ''}\n`)

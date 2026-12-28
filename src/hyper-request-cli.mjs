@@ -39,8 +39,8 @@ export async function requestCLI(command, args, deps = {}) {
   let request = await call(route, { kind, reason, ...(conversation && { conversation }) }, options())
   if (!request) {
     throw new SkillPackageError(t(
-      'gusta web request works only in a project session of the hyper orchestrator: the coordinator of a room, or a session it starts.',
-      'gusta web request는 hyper orchestrator의 프로젝트 세션(방의 조정자와 조정자가 시작한 세션)에서만 실행됩니다.',
+      'gusta web request works only in a project session of the server: the coordinator of a room, or a session it starts.',
+      'gusta web request는 서버의 프로젝트 세션(방의 조정자와 조정자가 시작한 세션)에서만 실행됩니다.',
     ))
   }
   while (!RIGHTS_FINISHED.has(request.state)) {

@@ -135,7 +135,7 @@ async function start({ values, root, workspace, env, t, removeTree }) {
         if (!answer.ok) await sleep(Math.min(200, left))
       }
       const preview = await announce({ root, kind: 'branch', name: branch, port, stop: { pid } }, { env })
-      if (!preview) fail(t('The hyper orchestrator stopped meanwhile.', '그 사이 hyper orchestrator가 멈췄습니다.'))
+      if (!preview) fail(t('The always-on server stopped meanwhile.', '그 사이 상시 서버가 멈췄습니다.'))
       return preview
     } catch (error) {
       if (pid) await stopGroup(pid)
@@ -160,7 +160,7 @@ async function stop({ positionals: [wanted], root, env, t }) {
   const previews = await previewsOf(root, { env })
   const found = previews.find(({ id }) => id === wanted) ?? previews.find(({ kind, name }) => kind === 'branch' && name === wanted)
   if (!found) fail(t(`This project has no open preview ${wanted}.`, `이 프로젝트에 열린 미리보기 ${wanted}가 없습니다.`))
-  if (!(await withdraw({ root, id: found.id }, { env }))) fail(t(`The hyper orchestrator did not close ${wanted}.`, `hyper orchestrator가 ${wanted}를 닫지 못했습니다.`))
+  if (!(await withdraw({ root, id: found.id }, { env }))) fail(t(`The server did not close ${wanted}.`, `서버가 ${wanted}를 닫지 못했습니다.`))
   return found
 }
 

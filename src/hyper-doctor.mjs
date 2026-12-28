@@ -81,7 +81,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
     const linger = await call('loginctl', ['show-user', String(uid ?? ''), '--property=Linger', '--value'])
     const enabled = linger.code === 0 && linger.stdout.trim() === 'yes'
     row('linger', enabled ? 'ready' : 'missing', enabled ? 'Lingering is enabled.' : 'Enable lingering with loginctl enable-linger for this user.', enabled ? 'lingering이 활성화되었습니다.' : '이 사용자에게 loginctl enable-linger를 실행하세요.')
-  } else row('systemd', 'ready', 'User services are unsupported here; use gusta hyper serve.', '이 시스템은 사용자 서비스를 지원하지 않습니다. gusta hyper serve를 사용하세요.')
+  } else row('systemd', 'ready', 'User services are unsupported here; use gusta vps serve.', '이 시스템은 사용자 서비스를 지원하지 않습니다. gusta vps serve를 사용하세요.')
   if (platform === 'linux') {
     // An older ss refuses the option even when nothing uses the port.
     const [command, ...args] = portListing(1), listed = (await call(command, args)).code === 0
@@ -91,7 +91,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   const canAccess = deps.access ?? access
   const available = async (file, mode) => { try { await canAccess(file, mode); return true } catch { return false } }
   const client = await available(CLIENT_DIST, constants.R_OK)
-  row('client', client ? 'ready' : 'missing', client ? 'The built client is present.' : 'Install a GUSTA package containing the built hyper client.', client ? '빌드된 클라이언트가 있습니다.' : '빌드된 hyper 클라이언트가 포함된 GUSTA 패키지를 설치하세요.')
+  row('client', client ? 'ready' : 'missing', client ? 'The built client is present.' : 'Install a GUSTA package containing the built web client.', client ? '빌드된 클라이언트가 있습니다.' : '빌드된 웹 클라이언트가 포함된 GUSTA 패키지를 설치하세요.')
   const writable = await available(root, constants.W_OK)
   row('root', writable ? 'ready' : 'missing', writable ? 'The root folder is writable.' : 'Make the root folder writable by this user.', writable ? '루트 폴더에 쓸 수 있습니다.' : '이 사용자가 루트 폴더에 쓸 수 있게 설정하세요.')
   const accounts = platform === 'linux' ? await users?.inspectUsers({ call }) : null
@@ -118,7 +118,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   catch (error) { containers = { ready: false, missing: [error.message] } }
   const detail = containers.missing.join(', ')
   // Preparing containers is due only after an approved container request (HYPER-18).
-  row('containers', containers.ready ? 'ready' : 'owner-only', containers.ready ? 'Rootless containers are ready.' : `After an approved container request, run gusta hyper containers prepare. Missing: ${detail}`, containers.ready ? 'rootless 컨테이너가 준비되었습니다.' : `컨테이너 요청을 허용한 뒤 gusta hyper containers prepare를 실행하세요. 필요: ${detail}`, containers.ready ? {} : { later: true })
+  row('containers', containers.ready ? 'ready' : 'owner-only', containers.ready ? 'Rootless containers are ready.' : `After an approved container request, run gusta vps containers prepare. Missing: ${detail}`, containers.ready ? 'rootless 컨테이너가 준비되었습니다.' : `컨테이너 요청을 허용한 뒤 gusta vps containers prepare를 실행하세요. 필요: ${detail}`, containers.ready ? {} : { later: true })
   await gitRows({ call, platform, users, uid, row })
   row('web-hostnames', hosts ? 'ready' : 'owner-only', hosts ? 'web-hostnames is configured.' : `Owner: join the private network and run ${setHosts} with its HTTPS host name.`, hosts ? 'web-hostnames 설정됨.' : `소유자: 사설 네트워크에 연결하고 ${setHosts} 명령으로 HTTPS 호스트 이름을 설정하세요.`)
   // Off is as good as on, so this row is always ready (HYPER-30).
@@ -141,8 +141,8 @@ async function runtimeRow({ env, deps, call, uid, platform, users, row }) {
       env, uid, platform, ...((deps.call ?? deps.run) && { call }) })
     if (checked) row('project-runtime', 'ready', 'The project user can load the running version.', '프로젝트 사용자가 실행 중인 버전을 읽을 수 있습니다.')
   } catch (error) {
-    row('project-runtime', 'missing', `${error.message} Run gusta hyper stop, then gusta hyper start: the start renews the copy.`,
-      `프로젝트 사용자가 실행 중인 버전을 읽지 못합니다. gusta hyper stop 다음 gusta hyper start를 실행하면 사본을 갱신합니다. ${error.message}`)
+    row('project-runtime', 'missing', `${error.message} Run gusta vps stop, then gusta vps start: the start renews the copy.`,
+      `프로젝트 사용자가 실행 중인 버전을 읽지 못합니다. gusta vps stop 다음 gusta vps start를 실행하면 사본을 갱신합니다. ${error.message}`)
   }
 }
 
@@ -154,7 +154,7 @@ function userRows({ found, users, row }) {
   const absent = found ? ['service', 'project'].filter(role => !found[role]).map(role => users.HYPER_USERS[role]) : []
   const ready = Boolean(found) && !absent.length
   const which = absent.length ? ` (${absent.join(', ')})` : ''
-  for (const id of ['service-user', 'project-user']) row(id, ready ? 'ready' : 'missing', ready ? 'Both users of the server exist.' : `Run gusta hyper to create the users of the server${which}.`, ready ? '서버의 두 사용자가 있습니다.' : `gusta hyper를 실행해 서버 사용자를 만드세요${which}.`)
+  for (const id of ['service-user', 'project-user']) row(id, ready ? 'ready' : 'missing', ready ? 'Both users of the server exist.' : `Run gusta vps to create the users of the server${which}.`, ready ? '서버의 두 사용자가 있습니다.' : `gusta vps를 실행해 서버 사용자를 만드세요${which}.`)
 }
 
 // Whether one of the names resolves to an address of this machine other than loopback, which every machine has.
@@ -201,11 +201,11 @@ async function gitRows({ call, platform, users, uid, row }) {
   const project = users?.HYPER_USERS?.project
   if (!client) {
     const [en, ko] = !linux ? ['this user', '이 사용자'] : project ? [`the user ${project}`, `${project} 사용자`] : ['the project user', '프로젝트 사용자']
-    return row('git-auth', 'owner-only', `Owner: install the GitHub client (gh), then run gusta hyper doctor again for the sign-in command, or give ${en} an SSH key.`, `소유자: GitHub 클라이언트(gh)를 설치한 뒤 gusta hyper doctor를 다시 실행해 로그인 명령을 확인하거나 ${ko}에게 SSH 키를 만드세요.`)
+    return row('git-auth', 'owner-only', `Owner: install the GitHub client (gh), then run gusta vps doctor again for the sign-in command, or give ${en} an SSH key.`, `소유자: GitHub 클라이언트(gh)를 설치한 뒤 gusta vps doctor를 다시 실행해 로그인 명령을 확인하거나 ${ko}에게 SSH 키를 만드세요.`)
   }
   const login = (await asProject(['gh', 'auth', 'login'], { interactive: true }))?.join(' ') ?? (project ? `sudo -H -u ${project} -- gh auth login` : null)
   if (login) return row('git-auth', 'owner-only', `Owner: sign in to the Git host with ${login}, or give that user an SSH key.`, `소유자: ${login} 명령으로 Git 호스트에 로그인하거나 그 사용자에게 SSH 키를 만드세요.`)
-  return row('git-auth', 'owner-only', 'Owner: run gusta hyper to create the project user, then gusta hyper doctor shows the sign-in command.', '소유자: gusta hyper로 프로젝트 사용자를 만든 뒤 gusta hyper doctor가 보여 주는 로그인 명령을 실행하세요.')
+  return row('git-auth', 'owner-only', 'Owner: run gusta vps to create the project user, then gusta vps doctor shows the sign-in command.', '소유자: gusta vps로 프로젝트 사용자를 만든 뒤 gusta vps doctor가 보여 주는 로그인 명령을 실행하세요.')
 }
 
 // The rows that stop the server from starting. Without shared sign-ins the lobby still works; only project sessions

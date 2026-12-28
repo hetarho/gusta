@@ -280,7 +280,7 @@ eval(ends)
 
 // A development run is refused where the server's own users exist (ARCH-18), and this one is a process of its own.
 const serverMachine = process.platform === 'linux' && !(await inspectUsers()).absent
-test('gusta hyper serve serves the built client and the session', { timeout: 20000, skip: !existsSync(INDEX) ? 'The web client is not built. Run npm run build:hyper first.' : serverMachine && 'This machine is a hyper server: it refuses a development run.' }, async t => {
+test('gusta vps serve, called by its alias, serves the built client and the session', { timeout: 20000, skip: !existsSync(INDEX) ? 'The web client is not built. Run npm run build:hyper first.' : serverMachine && 'This machine runs the server: it refuses a development run.' }, async t => {
   const { root } = machine(t)
   const free = await Promise.all([0, 1].map(() => new Promise(resolve => {
     const probe = net.createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => resolve(port)) })

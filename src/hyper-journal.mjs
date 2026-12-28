@@ -97,7 +97,7 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
     while (next - files[0] > limit && files.length > 1) {
       try { fs.rmSync(fileOf(files[0]), { force: true }) }
       catch (error) {
-        if (undeletable !== files[0]) process.emitWarning(`The hyper journal cannot delete ${fileOf(files[0])}: ${error?.message}`)
+        if (undeletable !== files[0]) process.emitWarning(`The server's journal cannot delete ${fileOf(files[0])}: ${error?.message}`)
         undeletable = files[0]
         return
       }
@@ -115,7 +115,7 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
         for (const subscriber of to) {
           if (!subscribers.has(subscriber)) continue
           try { subscriber.fn(event) } catch (error) {
-            process.emitWarning(`A hyper journal subscriber failed: ${describe(error)}`)
+            process.emitWarning(`A subscriber of the server's journal failed: ${describe(error)}`)
           }
         }
       }

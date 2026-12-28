@@ -463,7 +463,7 @@ async function moveOwner({ owner, env, call, settings, deps, undo }) {
 export async function ownerCLI(_command, args = [], deps = {}) {
   const [action, ...rest] = args
   if (!['status', 'candidate', 'keep', 'drop', 'undo', '_watch'].includes(action) || rest.some(value => value !== '--json') || (rest.length && (action !== 'status' || rest.length !== 1))) {
-    throw new Error('gusta hyper owner status [--json] | candidate | keep | drop | undo')
+    throw new Error('gusta vps owner status [--json] | candidate | keep | drop | undo')
   }
   const env = deps.env ?? process.env, files = deps.fs ?? fs, call = deps.callLocal ?? callLocal
   if (action === '_watch') {
@@ -532,7 +532,7 @@ export async function ownerCLI(_command, args = [], deps = {}) {
       let previous = null
       try { previous = JSON.parse(await files.readFile(previousVersionFile(env), 'utf8')) } catch (error) { if (error.code !== 'ENOENT') throw error }
       if (action === 'undo' && candidate) throw new Error('Keep or drop the version candidate before undoing.')
-      if (action === 'keep' && candidate?.baseOnly) throw new Error('The upgrade did not finish. Run gusta hyper owner drop, then start the upgrade again.')
+      if (action === 'keep' && candidate?.baseOnly) throw new Error('The upgrade did not finish. Run gusta vps owner drop, then start the upgrade again.')
       if (action === 'keep' && candidate) {
         const { version: to, from } = candidate, run = await readUpgradeRun(env, files)
         const { report, address } = run?.to === to ? run : {}

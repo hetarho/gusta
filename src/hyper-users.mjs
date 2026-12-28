@@ -151,7 +151,7 @@ const SUDOERS = { file: '/etc/sudoers.d/gusta-hyper', line: `${HYPER_USERS.servi
 const CALLER_ENV = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'GH_CONFIG_DIR', 'SSH_AUTH_SOCK',
   'XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS']
 
-export const NO_COPY = 'The server has no copy of GUSTA of its own. Run gusta hyper first.'
+export const NO_COPY = 'The server has no copy of GUSTA of its own. Run gusta vps first.'
 
 const exec = promisify(execFile)
 // `input` is what the command reads: unlike an argument, no other user of the machine can read it.
@@ -251,7 +251,7 @@ export async function serveRefusal({ call = run, uid = process.getuid?.(), platf
   if (platform !== 'linux') return null
   const accounts = await inspectUsers({ call }), { service, project, problems } = accounts
   if (developmentRun({ dev, uid, accounts })) return null
-  if (uid !== service?.uid) return `The server runs only as ${HYPER_USERS.service}: project sessions would get administrator rights from this account. Run gusta hyper, then gusta hyper start.${problems.map(problem => `\n${problem.en}`).join('')}`
+  if (uid !== service?.uid) return `The server runs only as ${HYPER_USERS.service}: project sessions would get administrator rights from this account. Run gusta vps, then gusta vps start.${problems.map(problem => `\n${problem.en}`).join('')}`
   if (problems.length) return problems.map(problem => problem.en).join('\n')
   const launcher = await load('./hyper-launch.mjs')
   if (typeof launcher?.projectLauncher !== 'function') return `This build cannot run project sessions as ${HYPER_USERS.project} yet. The server does not start, because they would get administrator rights.`
@@ -298,7 +298,7 @@ export async function projectAccess({ env = process.env, call = run, uid = proce
   const accounts = await inspectUsers({ call }), { service, project, problems } = accounts
   if (developmentRun({ dev: readEnv(env, ENV.dev) === '1', uid, accounts })) return null
   if (!service || !project || service.uid !== uid || problems.length) {
-    throw new SkillPackageError([`No project session starts: it needs the server's own users ${HYPER_USERS.service} and ${HYPER_USERS.project}. Run gusta hyper.`, ...problems.map(problem => problem.en)].join('\n'))
+    throw new SkillPackageError([`No project session starts: it needs the server's own users ${HYPER_USERS.service} and ${HYPER_USERS.project}. Run gusta vps.`, ...problems.map(problem => problem.en)].join('\n'))
   }
   const copy = copyFor(from), modules = pathToFileURL(`${copy}/gusta/src/`)
   // sudo hands on nothing of the server's environment.
@@ -420,8 +420,8 @@ export async function profilesProblem({ call = run, uid = process.getuid?.() } =
   const { service, project } = await inspectUsers({ call })
   // A running server only shows its status, and the service user does not set up the server.
   const problem = why => ({
-    en: `Project sessions cannot use the signed-in accounts: ${why} Stop the server with gusta hyper stop, then run gusta hyper from your own account or as root.`,
-    ko: `프로젝트 세션이 로그인된 계정을 쓸 수 없습니다: ${why} gusta hyper stop으로 서버를 멈춘 뒤 소유자의 계정이나 root로 gusta hyper를 실행하세요.`,
+    en: `Project sessions cannot use the signed-in accounts: ${why} Stop the server with gusta vps stop, then run gusta vps from your own account or as root.`,
+    ko: `프로젝트 세션이 로그인된 계정을 쓸 수 없습니다: ${why} gusta vps stop으로 서버를 멈춘 뒤 소유자의 계정이나 root로 gusta vps를 실행하세요.`,
   })
   const [base, profiles, work] = await statOf(['', '/profiles', '/work'].map(name => SHARED_SIGN_INS + name), call) ?? []
   if (!(base?.uid === 0 && base.mode === '41ed' && profiles?.uid === service?.uid && work?.folder && work.uid === project?.uid)) {

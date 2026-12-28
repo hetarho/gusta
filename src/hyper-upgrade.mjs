@@ -433,7 +433,7 @@ function reportText(report) {
 
 export async function upgradeCLI(_command, args = [], deps = {}) {
   const [action, ...rest] = args, env = deps.env ?? process.env, files = deps.fs ?? fs
-  if (!['status', 'start', 'report'].includes(action) || (action === 'status' && rest.length) || (action === 'report' && rest.length && (rest.length !== 1 || rest[0] !== '--json')) || (action === 'start' && rest.length && (rest.length !== 2 || rest[0] !== '--to'))) throw new Error('gusta hyper upgrade status | start [--to <version>] | report [--json]')
+  if (!['status', 'start', 'report'].includes(action) || (action === 'status' && rest.length) || (action === 'report' && rest.length && (rest.length !== 1 || rest[0] !== '--json')) || (action === 'start' && rest.length && (rest.length !== 2 || rest[0] !== '--to'))) throw new Error('gusta vps upgrade status | start [--to <version>] | report [--json]')
   if (!deps.skipServiceUser && await (deps.handToServiceUser ?? handToServiceUser)(['upgrade', ...args], { ...deps.serviceUser, env, cwd: deps.root })) return
   const output = deps.output ?? (text => process.stdout.write(text))
   if (action === 'report') {
@@ -515,7 +515,7 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
           await files.rm(candidateFile, { force: true })
         }
       } catch {
-        error.cleanup = 'Cleanup did not finish: run gusta hyper owner drop.'
+        error.cleanup = 'Cleanup did not finish: run gusta vps owner drop.'
         error.message += ` ${error.cleanup}`
       }
       await tell({ state: 'failed', from: current, to: version, reason: failureReason(error, step) })
@@ -530,7 +530,7 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
     }
     // Said first: the restart of prod can end this command.
     output(`${reportText(report)}Prod moves to ${version} now. If it does not start, it returns to ${current} by itself.\n`)
-    const waits = 'The candidate waits for gusta hyper owner keep or drop.'
+    const waits = 'The candidate waits for gusta vps owner keep or drop.'
     try {
       const result = await reportMove({ tell, env, files, from: current, to: version, report, address: dev.address },
         () => (deps.keepVersion ?? keepVersion)({ candidate, owner, env, files, deps }))

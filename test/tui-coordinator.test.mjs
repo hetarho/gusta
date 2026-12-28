@@ -34,15 +34,15 @@ const marking = /^When you ask the user a yes\/no question or one that takes one
 // The parts without the time each answer was written: tests of the texts leave it to those of the times.
 const untimed = parts => parts.map(({ at, ...part }) => part)
 
-test('a coordinator under the hyper orchestrator learns the preview command once, on its first turn', async t => {
-  const line = /^This conversation runs under the hyper orchestrator\..*To show a branch's working screen as a showcase, run `gusta web preview start --branch <branch> --command '<serve command using \$PORT>'`.*address it prints\.\n/m
+test('a coordinator under the always-on server learns the preview command once, on its first turn', async t => {
+  const line = /^This conversation runs under the always-on server\..*To show a branch's working screen as a showcase, run `gusta web preview start --branch <branch> --command '<serve command using \$PORT>'`.*address it prints\.\n/m
   const [first, second] = await conversation(t, {}, { GUSTA_WEB: '1' })
   assert.match(first.prompt, line)
   const [told] = first.prompt.match(line)
   assert.match(told, /new worktree with tracked files only, so it supplies the environment values and API the screen needs\./)
   assert.match(told, /public HTTPS: the screen calls an API on its own origin or over HTTPS, never localhost\./)
   assert.match(told, /`\/api\/` and `\/local\/` paths are not answered\./)
-  assert.match(told, /binds to 127\.0\.0\.1 on `\$PORT` only\./)
+  assert.match(told, /The serve command binds to 127\.0\.0\.1 on `\$PORT` only\./)
   assert.doesNotMatch(told, /branch preview/)
   assert.equal(second.prompt, 'User: two')
   assert.match(first.prompt, marking)

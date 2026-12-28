@@ -87,7 +87,7 @@ export function create(context) {
     if (!place()) throw refusal(400, 'On this machine the rooms run under the same user as the lobby. One sign-in serves both: sign in without choosing rooms.')
     if (!twoSides(tool)) throw refusal(400, `${tool} shares one sign-in between the lobby and the rooms. Sign in to it once, without choosing rooms.`)
     const launcher = await launcherOf().catch(() => null)
-    if (!launcher) throw refusal(400, 'The rooms cannot run as their own user on this machine, so there is no sign-in for rooms. Run gusta hyper doctor.')
+    if (!launcher) throw refusal(400, 'The rooms cannot run as their own user on this machine, so there is no sign-in for rooms. Run gusta vps doctor.')
     await launcher.ensure(tool)
     return { command: { argv: await launcher.signInCommand(tool, label), env: { PATH: process.env.PATH } }, probe: () => launcher.signedIn(tool, label) }
   }
@@ -154,7 +154,7 @@ export function create(context) {
       // What the project user stored for it goes too: a removed account leaves no sign-in within reach of a project.
       if (twoSides(tool)) {
         await launcherOf().then(launcher => launcher.removeProfile(tool, label)).catch(error => {
-          throw refusal(500, `The account is removed, but what the rooms stored for it was not deleted: ${error.message} Run gusta hyper doctor.`)
+          throw refusal(500, `The account is removed, but what the rooms stored for it was not deleted: ${error.message} Run gusta vps doctor.`)
         })
       }
       return { tool, label, profileKept: true }

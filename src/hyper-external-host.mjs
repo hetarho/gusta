@@ -245,7 +245,7 @@ export function routes(_context, service) {
 
 export const externalCLI = (command, args, deps) => connectionCLI(args, {
   route: CONTRACT.localRoutes.external, field: 'host', statusSteps: true,
-  usage: 'gusta hyper external connect <host> --token-file <file | -> | disconnect | status',
+  usage: 'gusta vps external connect <host> --token-file <file | -> | disconnect | status',
   describe: ({ host, state }, t) => `${host === '-' ? t('No external host name', '외부 호스트 이름 없음') : host}  ${state}` +
     (state === 'manual' ? ` — ${t('set by hand: the channel is your own', '직접 설정함: 채널은 소유자가 관리합니다')}` : ''),
   incomplete: ['The external host name was not changed completely. See the failed step above.', '외부 호스트 이름 변경이 끝까지 되지 않았습니다. 위의 실패한 단계를 보세요.'],

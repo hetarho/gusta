@@ -439,7 +439,7 @@ export async function create({ env, root, settings: initial, journal, services, 
     // `channel`: the project's own session asks, over the project route.
     async open(input, { channel = false } = {}) {
       const preview = checkInput(input ?? undefined)
-      if (isOwnPort(preview.port)) throw refusal(400, `Port ${preview.port} belongs to the hyper orchestrator.`)
+      if (isOwnPort(preview.port)) throw refusal(400, `Port ${preview.port} belongs to the server.`)
       if (isProductPort(preview.port)) throw refusal(409, `Port ${preview.port} serves a hosted product.`)
       if (!previewAddress(settings, 'preview', listenPort)) throw refusal(409, 'A sketch or a showcase needs a host name. Set publish-preview-base or web-hostnames: gusta config --global')
       const project = services.projects ? await services.projects.find(preview.project) : { id: preview.project, name: preview.project }

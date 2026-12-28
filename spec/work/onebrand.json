@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T13:44:09.195Z",
-  "sourceCommit": "133901f17c8d4cc073e6a16bfae5d3ec6da4a238",
+  "snapshotAt": "2026-12-28T13:56:26.879Z",
+  "sourceCommit": "1504ef92ed454bed0a714bd0599cda2f25078dda",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,27 +113,14 @@
   },
   "summary": {
     "total": 19,
-    "completed": 10,
-    "remaining": 9,
-    "running": 1,
+    "completed": 11,
+    "remaining": 8,
+    "running": 0,
     "review": 0,
     "blocked": 0,
     "unassigned": 8
   },
   "tasks": [
-    {
-      "id": "T657",
-      "title": "The CLI's answers to a person spell `gusta vps`, and no visible string says hyper",
-      "dep": [
-        "T655",
-        "T656",
-        "T658",
-        "T662",
-        "T663",
-        "T664"
-      ],
-      "status": "doing"
-    },
     {
       "id": "T660",
       "title": "The site's start room shows the places agent and vps as tabs, with VS Code as a secondary line",
@@ -333,6 +320,7 @@
       "submittedAt": "2026-12-28T13:10:42.405Z",
       "integratedCommit": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
       "integratedAt": "2026-12-28T13:12:31.804Z",
+      "cleanedAt": "2026-12-28T13:53:33.230Z",
       "risk": null,
       "dispatch": {
         "id": "04523f69-c318-4136-851e-52e0c91c2c04",
@@ -680,6 +668,7 @@
       "submittedAt": "2026-12-28T13:16:46.053Z",
       "integratedCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
       "integratedAt": "2026-12-28T13:17:48.849Z",
+      "cleanedAt": "2026-12-28T13:53:33.601Z",
       "risk": null,
       "dispatch": {
         "id": "39e7571b-c0e9-4e54-ab51-b7ff34ecf1c3",
@@ -758,6 +747,7 @@
       "submittedAt": "2026-12-28T13:30:59.023Z",
       "integratedCommit": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
       "integratedAt": "2026-12-28T13:32:28.087Z",
+      "cleanedAt": "2026-12-28T13:53:33.965Z",
       "risk": null,
       "dispatch": {
         "id": "ac4a2930-7f22-4b19-ba88-56eda89d3548",
@@ -847,6 +837,7 @@
       "submittedAt": "2026-12-28T13:27:47.548Z",
       "integratedCommit": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
       "integratedAt": "2026-12-28T13:29:32.143Z",
+      "cleanedAt": "2026-12-28T13:53:34.330Z",
       "risk": null,
       "dispatch": {
         "id": "d3e65e3c-0a8d-4fd8-952b-4c6df7262160",
@@ -931,6 +922,7 @@
       "submittedAt": "2026-12-28T13:25:58.846Z",
       "integratedCommit": "e5e88025b3730bf11289c6c6c24a832ec51dcb1f",
       "integratedAt": "2026-12-28T13:26:47.751Z",
+      "cleanedAt": "2026-12-28T13:53:34.687Z",
       "risk": null,
       "dispatch": {
         "id": "9543aced-ea11-47d9-9737-7872a9e78ce4",
@@ -1015,6 +1007,7 @@
       "submittedAt": "2026-12-28T13:38:23.319Z",
       "integratedCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
       "integratedAt": "2026-12-28T13:39:11.073Z",
+      "cleanedAt": "2026-12-28T13:53:35.057Z",
       "risk": null,
       "dispatch": {
         "id": "49eb1cd9-0546-4367-8b99-3c1572576782",
@@ -1093,6 +1086,7 @@
       "submittedAt": "2026-12-28T13:40:03.471Z",
       "integratedCommit": "133901f17c8d4cc073e6a16bfae5d3ec6da4a238",
       "integratedAt": "2026-12-28T13:40:50.085Z",
+      "cleanedAt": "2026-12-28T13:53:35.416Z",
       "risk": null,
       "dispatch": {
         "id": "902e869d-cf72-4368-8cdf-0858e8fdc238",
@@ -1172,19 +1166,68 @@
       "contributors": [
         "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
       ],
-      "status": "doing",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-28T13:39:13.027Z",
       "startCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
+      "verifiedCommit": "c0fdd0de1c2e4f3569c80cd965589e59c0828e6d",
+      "submittedBase": "1504ef92ed454bed0a714bd0599cda2f25078dda",
+      "submissionId": "33737b2b-6bff-40e8-8144-ae6d119398f2",
+      "submittedAt": "2026-12-28T13:55:29.090Z",
+      "risk": null,
       "dispatch": {
-        "id": "1d1db4ee-9503-4ba1-8cb3-de3c2c3577d1",
+        "id": "69e2ebf7-d033-4a3b-8891-5e755cec34ea",
         "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
-        "role": "worker",
-        "slot": 2,
+        "role": "reviewer",
+        "slot": 1,
         "provider": "claude",
         "model": "opus",
-        "status": "running",
-        "startedAt": "2026-12-28T13:39:13.932Z"
-      }
+        "status": "finished",
+        "startedAt": "2026-12-28T13:55:29.928Z",
+        "finishedAt": "2026-12-28T13:56:25.963Z",
+        "error": null,
+        "summary": "T657 at c0fdd0de is approved against base 1504ef92. The answers of the CLI, the server and the terminal chat now spell `gusta vps` (`gusta web` in the session-only files) and call the always-on thing the server or 서버. The menu row is \"Always-on server\" / \"상시 서버\" with the command `/vps`. My own search of `src` and `bin/gusta.mjs` found only the listed exceptions, path segments and comments. The source diff changes string contents only, and the unit texts, the DNS mark, the hand-over argument and the preparation prompt's `hyper doctor` command are unchanged. No remaining test under `test/` pins an old text, and the merge with the base is clean with no overlap in src, bin, docs or test. I ran `test/command-spelling.test.mjs` (4 pass) and `gusta lint` (no errors, 1 warning). I did not rerun the other affected tests: the worker's record gives 1385 passes. The full suite, packaging and `test/hyper-e2e.test.mjs` were not run and stay with the final gate."
+      },
+      "review": {
+        "id": "10766069-95ce-445c-a8a3-dbf6645c2038",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T657 at c0fdd0de is approved against base 1504ef92. The answers of the CLI, the server and the terminal chat now spell `gusta vps` (`gusta web` in the session-only files) and call the always-on thing the server or 서버. The menu row is \"Always-on server\" / \"상시 서버\" with the command `/vps`. My own search of `src` and `bin/gusta.mjs` found only the listed exceptions, path segments and comments. The source diff changes string contents only, and the unit texts, the DNS mark, the hand-over argument and the preparation prompt's `hyper doctor` command are unchanged. No remaining test under `test/` pins an old text, and the merge with the base is clean with no overlap in src, bin, docs or test. I ran `test/command-spelling.test.mjs` (4 pass) and `gusta lint` (no errors, 1 warning). I did not rerun the other affected tests: the worker's record gives 1385 passes. The full suite, packaging and `test/hyper-e2e.test.mjs` were not run and stay with the final gate.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/hyper-service.mjs (`start` on a machine without Linux user services) and src/hyper-doctor.mjs (`systemd` row)",
+            "message": "T657: on macOS and Windows these two answers name `gusta vps serve`, while the refusals and first-run text of T655 name `gusta web serve` for the same machines (src/hyper-cli.mjs:165, :171). Both commands run, and HYPER-57 does not name these two answers, so this does not hold approval. The worker disclosed it. Hand-over to planning (gusta-update-ssot): choose one word for a machine without a host."
+          }
+        ],
+        "commit": "c0fdd0de1c2e4f3569c80cd965589e59c0828e6d",
+        "baseCommit": "1504ef92ed454bed0a714bd0599cda2f25078dda",
+        "submissionId": "33737b2b-6bff-40e8-8144-ae6d119398f2",
+        "createdAt": "2026-12-28T13:55:29.426Z",
+        "finishedAt": "2026-12-28T13:56:25.952Z"
+      },
+      "steps": [
+        {
+          "taskId": "T657",
+          "commit": "c0fdd0de1c2e4f3569c80cd965589e59c0828e6d",
+          "at": "2026-12-28T13:55:29.080Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T13:55:28.706Z",
+              "finishedAt": "2026-12-28T13:55:28.947Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:55:28.706Z",
+          "finishedAt": "2026-12-28T13:55:28.947Z"
+        }
+      ]
     },
     {
       "id": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
@@ -1206,6 +1249,9 @@
       "submittedBase": "133901f17c8d4cc073e6a16bfae5d3ec6da4a238",
       "submissionId": "69fc6337-ce8a-4e0b-9cdc-4cc996ee5236",
       "submittedAt": "2026-12-28T13:43:43.291Z",
+      "integratedCommit": "1504ef92ed454bed0a714bd0599cda2f25078dda",
+      "integratedAt": "2026-12-28T13:44:10.038Z",
+      "cleanedAt": "2026-12-28T13:53:35.764Z",
       "risk": null,
       "dispatch": {
         "id": "f104d5a8-ca26-4fca-85b5-14815d947c2c",
@@ -1252,6 +1298,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T13:43:42.886Z",
           "finishedAt": "2026-12-28T13:43:43.132Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:44:09.547Z",
+          "finishedAt": "2026-12-28T13:44:09.781Z"
         }
       ]
     }
@@ -8329,6 +8382,496 @@
       "group": "onebrand",
       "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
       "taskId": "T659",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 286,
+      "at": "2026-12-28T13:44:09.890Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:44:09.547Z",
+            "finishedAt": "2026-12-28T13:44:09.781Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 287,
+      "at": "2026-12-28T13:44:10.038Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "1504ef92ed454bed0a714bd0599cda2f25078dda",
+        "integratedAt": "2026-12-28T13:44:10.038Z"
+      }
+    },
+    {
+      "sequence": 288,
+      "at": "2026-12-28T13:53:32.341Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+      "taskId": "T674",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 289,
+      "at": "2026-12-28T13:53:33.230Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+      "taskId": "T674",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T13:53:33.230Z"
+      }
+    },
+    {
+      "sequence": 290,
+      "at": "2026-12-28T13:53:33.254Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 291,
+      "at": "2026-12-28T13:53:33.601Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T13:53:33.601Z"
+      }
+    },
+    {
+      "sequence": 292,
+      "at": "2026-12-28T13:53:33.630Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 293,
+      "at": "2026-12-28T13:53:33.965Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T13:53:33.965Z"
+      }
+    },
+    {
+      "sequence": 294,
+      "at": "2026-12-28T13:53:33.989Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 295,
+      "at": "2026-12-28T13:53:34.330Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T13:53:34.330Z"
+      }
+    },
+    {
+      "sequence": 296,
+      "at": "2026-12-28T13:53:34.355Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 297,
+      "at": "2026-12-28T13:53:34.687Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T13:53:34.687Z"
+      }
+    },
+    {
+      "sequence": 298,
+      "at": "2026-12-28T13:53:34.724Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 299,
+      "at": "2026-12-28T13:53:35.058Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T13:53:35.057Z"
+      }
+    },
+    {
+      "sequence": 300,
+      "at": "2026-12-28T13:53:35.083Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 301,
+      "at": "2026-12-28T13:53:35.416Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T13:53:35.416Z"
+      }
+    },
+    {
+      "sequence": 302,
+      "at": "2026-12-28T13:53:35.441Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 303,
+      "at": "2026-12-28T13:53:35.764Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-28T13:53:35.764Z"
+      }
+    },
+    {
+      "sequence": 304,
+      "at": "2026-12-28T13:55:28.319Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 305,
+      "at": "2026-12-28T13:55:28.545Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 306,
+      "at": "2026-12-28T13:55:28.577Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 307,
+      "at": "2026-12-28T13:55:29.090Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "c0fdd0de1c2e4f3569c80cd965589e59c0828e6d",
+        "submittedBase": "1504ef92ed454bed0a714bd0599cda2f25078dda",
+        "submissionId": "33737b2b-6bff-40e8-8144-ae6d119398f2",
+        "submittedAt": "2026-12-28T13:55:29.090Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T657",
+            "commit": "c0fdd0de1c2e4f3569c80cd965589e59c0828e6d",
+            "at": "2026-12-28T13:55:29.080Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T13:55:28.706Z",
+                "finishedAt": "2026-12-28T13:55:28.947Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:55:28.706Z",
+            "finishedAt": "2026-12-28T13:55:28.947Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 308,
+      "at": "2026-12-28T13:55:29.099Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "1d1db4ee-9503-4ba1-8cb3-de3c2c3577d1",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:39:13.932Z",
+          "finishedAt": "2026-12-28T13:55:29.099Z",
+          "error": null,
+          "summary": "T657을 구현했습니다. CLI·서버·터미널 채팅이 사람에게 보여 주는 글은 이제 명령을 `gusta vps`로 쓰고, 늘 켜져 있는 것을 영어로 the server, 한국어로 서버라고 부릅니다. 세션만 읽는 답은 `gusta web`을 그대로 씁니다. 터미널 채팅의 메뉴 줄은 \"Always-on server\" / \"상시 서버\"이고 명령은 `/vps`입니다.\n\n`src` 파일 35개에서 문자열 내용만 바뀌었습니다. 바꾸기 전후의 코드를 파싱해 비교했고 식별자와 주석은 같습니다. `test/command-spelling.test.mjs`는 `src` 전체와 `bin/gusta.mjs`에서 옛 이름을 찾습니다. 남겨야 하는 글은 파일과 이유를 적은 목록으로 둡니다.\n\n검증: `vibe check --tier task`로 lint와 테스트 파일 70개를 돌려 1385개가 모두 통과했습니다. 그 뒤 예외 목록의 이유 문구 두 곳을 고치고 그 테스트 파일만 다시 돌려 4개가 통과했습니다. 전체 테스트, 패키징, `test/hyper-e2e.test.mjs`(CI 전용)는 돌리지 않았습니다. 실제 서버에서도 확인하지 않았습니다.\n\n기획에서 정할 것: macOS·Windows에서 `start`의 거절과 doctor의 systemd 줄은 `gusta vps serve`를 안내하고, T655가 만든 답은 `gusta web serve`를 안내합니다. 둘 다 동작하지만 한 기기에서 두 단어가 보입니다.\n\n알릴 것: 작업 중 환경 변수를 나열하다가 이 세션의 로컬 프로젝트 토큰이 도구 출력에 찍혔습니다. 다른 곳에 쓰거나 적지 않았지만 이 세션의 대화 기록에는 남아 있습니다."
+        }
+      }
+    },
+    {
+      "sequence": 309,
+      "at": "2026-12-28T13:55:29.426Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "10766069-95ce-445c-a8a3-dbf6645c2038",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "c0fdd0de1c2e4f3569c80cd965589e59c0828e6d",
+          "baseCommit": "1504ef92ed454bed0a714bd0599cda2f25078dda",
+          "submissionId": "33737b2b-6bff-40e8-8144-ae6d119398f2",
+          "createdAt": "2026-12-28T13:55:29.426Z"
+        }
+      }
+    },
+    {
+      "sequence": 310,
+      "at": "2026-12-28T13:55:29.928Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "69e2ebf7-d033-4a3b-8891-5e755cec34ea",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:55:29.928Z"
+        }
+      }
+    },
+    {
+      "sequence": 311,
+      "at": "2026-12-28T13:55:29.941Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "69e2ebf7-d033-4a3b-8891-5e755cec34ea",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:55:29.928Z"
+        }
+      }
+    },
+    {
+      "sequence": 312,
+      "at": "2026-12-28T13:56:25.952Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "10766069-95ce-445c-a8a3-dbf6645c2038",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T657 at c0fdd0de is approved against base 1504ef92. The answers of the CLI, the server and the terminal chat now spell `gusta vps` (`gusta web` in the session-only files) and call the always-on thing the server or 서버. The menu row is \"Always-on server\" / \"상시 서버\" with the command `/vps`. My own search of `src` and `bin/gusta.mjs` found only the listed exceptions, path segments and comments. The source diff changes string contents only, and the unit texts, the DNS mark, the hand-over argument and the preparation prompt's `hyper doctor` command are unchanged. No remaining test under `test/` pins an old text, and the merge with the base is clean with no overlap in src, bin, docs or test. I ran `test/command-spelling.test.mjs` (4 pass) and `gusta lint` (no errors, 1 warning). I did not rerun the other affected tests: the worker's record gives 1385 passes. The full suite, packaging and `test/hyper-e2e.test.mjs` were not run and stay with the final gate.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/hyper-service.mjs (`start` on a machine without Linux user services) and src/hyper-doctor.mjs (`systemd` row)",
+              "message": "T657: on macOS and Windows these two answers name `gusta vps serve`, while the refusals and first-run text of T655 name `gusta web serve` for the same machines (src/hyper-cli.mjs:165, :171). Both commands run, and HYPER-57 does not name these two answers, so this does not hold approval. The worker disclosed it. Hand-over to planning (gusta-update-ssot): choose one word for a machine without a host."
+            }
+          ],
+          "commit": "c0fdd0de1c2e4f3569c80cd965589e59c0828e6d",
+          "baseCommit": "1504ef92ed454bed0a714bd0599cda2f25078dda",
+          "submissionId": "33737b2b-6bff-40e8-8144-ae6d119398f2",
+          "createdAt": "2026-12-28T13:55:29.426Z",
+          "finishedAt": "2026-12-28T13:56:25.952Z"
+        }
+      }
+    },
+    {
+      "sequence": 313,
+      "at": "2026-12-28T13:56:25.963Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "69e2ebf7-d033-4a3b-8891-5e755cec34ea",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:55:29.928Z",
+          "finishedAt": "2026-12-28T13:56:25.963Z",
+          "error": null,
+          "summary": "T657 at c0fdd0de is approved against base 1504ef92. The answers of the CLI, the server and the terminal chat now spell `gusta vps` (`gusta web` in the session-only files) and call the always-on thing the server or 서버. The menu row is \"Always-on server\" / \"상시 서버\" with the command `/vps`. My own search of `src` and `bin/gusta.mjs` found only the listed exceptions, path segments and comments. The source diff changes string contents only, and the unit texts, the DNS mark, the hand-over argument and the preparation prompt's `hyper doctor` command are unchanged. No remaining test under `test/` pins an old text, and the merge with the base is clean with no overlap in src, bin, docs or test. I ran `test/command-spelling.test.mjs` (4 pass) and `gusta lint` (no errors, 1 warning). I did not rerun the other affected tests: the worker's record gives 1385 passes. The full suite, packaging and `test/hyper-e2e.test.mjs` were not run and stay with the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 314,
+      "at": "2026-12-28T13:56:26.052Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

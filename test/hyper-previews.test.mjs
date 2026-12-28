@@ -612,8 +612,8 @@ test('the dev and external ports cannot be registered as a preview', async t => 
   const { world, start } = machine(t, { 'host-dev-port': '4602', 'publish-external-port': '4603' })
   world.ports.add(4602).add(4603)
   const { service } = await start()
-  await assert.rejects(service.open(branch('dev', 4602)), /belongs to the hyper orchestrator/)
-  await assert.rejects(service.open(branch('external', 4603)), /belongs to the hyper orchestrator/)
+  await assert.rejects(service.open(branch('dev', 4602)), /belongs to the server/)
+  await assert.rejects(service.open(branch('external', 4603)), /belongs to the server/)
 })
 
 test('with the two users the service reads and signals a project process and runs Git in the project as the project user', async t => {

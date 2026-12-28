@@ -59,20 +59,20 @@ async function usersStep(context) {
     const { project, problems } = await inspectUsers({ call })
     if (project && !problems.length) return { state: 'done' }
     return { state: 'failed', text: problems.map(({ en, ko }) => t(en, ko)).join('\n') || t(
-      `The user ${HYPER_USERS.project} is missing. Run gusta hyper from your own account or as root.`,
-      `${HYPER_USERS.project} 사용자가 없습니다. 소유자의 계정이나 root로 gusta hyper를 실행하세요.`) }
+      `The user ${HYPER_USERS.project} is missing. Run gusta vps from your own account or as root.`,
+      `${HYPER_USERS.project} 사용자가 없습니다. 소유자의 계정이나 root로 gusta vps를 실행하세요.`) }
   }
   if (!context.service && await earlierServer(context)) {
     const notice = t(
-      `This account already ran a hyper server. The server now runs as the dedicated user ${HYPER_USERS.service}, and you set up projects, devices and accounts again there. Nothing is moved or deleted. If the old server still runs, stop it first: systemctl --user disable --now ${UNIT}`,
-      `이 계정에서 하이퍼 서버를 실행한 적이 있습니다. 이제 서버는 전용 사용자 ${HYPER_USERS.service}로 실행되고, 프로젝트·기기·계정은 그 아래에서 다시 설정합니다. 옮기거나 지우는 것은 없습니다. 이전 서버가 실행 중이면 먼저 멈추세요: systemctl --user disable --now ${UNIT}`)
+      `This account already ran the server. The server now runs as the dedicated user ${HYPER_USERS.service}, and you set up projects, devices and accounts again there. Nothing is moved or deleted. If the old server still runs, stop it first: systemctl --user disable --now ${UNIT}`,
+      `이 계정에서 서버를 실행한 적이 있습니다. 이제 서버는 전용 사용자 ${HYPER_USERS.service}로 실행되고, 프로젝트·기기·계정은 그 아래에서 다시 설정합니다. 옮기거나 지우는 것은 없습니다. 이전 서버가 실행 중이면 먼저 멈추세요: systemctl --user disable --now ${UNIT}`)
     const answer = await context.choose(notice, [t('Stop here', '여기서 멈추기'), t('Continue', '계속하기')])
     if (answer !== 1) return { state: 'owner', text: answer === undefined ? `${notice}\n${context.needsTerminal}` : t('Nothing was changed.', '바꾼 것이 없습니다.') }
   }
   await context.administrator()
   const result = await (deps.ensureUsers ?? ensureUsers)({ call, uid, fs: deps.fs })
   if (result.failed) return { state: 'failed', text: result.failed }
-  if (result.ownerOnly) return { state: 'owner', text: [t('Run these as an administrator, then run gusta hyper again:', '관리자로 다음 명령을 실행한 뒤 gusta hyper를 다시 실행하세요:'), ...result.ownerOnly].join('\n') }
+  if (result.ownerOnly) return { state: 'owner', text: [t('Run these as an administrator, then run gusta vps again:', '관리자로 다음 명령을 실행한 뒤 gusta vps를 다시 실행하세요:'), ...result.ownerOnly].join('\n') }
   // The service user continues below this, and can tell only that the accounts are not shared, not what failed here.
   if (result.unshared) context.show(t(`Project sessions cannot use the signed-in accounts yet: ${result.unshared}`, `프로젝트 세션은 아직 로그인된 계정을 쓸 수 없습니다: ${result.unshared}`))
   // The service user has settings of its own, where the owner's language is not known yet.
@@ -110,7 +110,7 @@ async function toolStep(context) {
     const question = t('Which agent tool should this server use?', '이 서버에서 어떤 에이전트 도구를 쓸까요?')
     const label = tool => `${PROVIDERS[tool].label}${found(tool)?.installed ? t(' — installed', ' — 설치됨') : ''}`
     const picked = await context.choose(question, AGENT_TOOLS.map(label))
-    if (picked === undefined || picked === null) return { state: 'owner', text: picked === null ? t('Run gusta hyper again and choose an agent tool.', 'gusta hyper를 다시 실행해 에이전트 도구를 고르세요.') : `${question}\n${context.needsTerminal}` }
+    if (picked === undefined || picked === null) return { state: 'owner', text: picked === null ? t('Run gusta vps again and choose an agent tool.', 'gusta vps를 다시 실행해 에이전트 도구를 고르세요.') : `${question}\n${context.needsTerminal}` }
     name = AGENT_TOOLS[picked]
     // The signed-in agent installs these later.
     for (let rest; (rest = AGENT_TOOLS.filter(tool => tool !== name && !context.moreTools.includes(tool))).length;) {
@@ -140,7 +140,7 @@ async function signInStep(context) {
   if (context.signedIn) return { state: 'done' }
   context.ownerTurn(t(`Sign in to ${tool}: open the link it shows and follow it.`, `${tool}에 로그인하세요. 표시되는 링크를 열고 안내를 따르면 됩니다.`))
   if (await (deps.signIn ?? signInTerminal)({ tool, label: DEFAULT_ACCOUNT }) === true) return { state: 'done' }
-  return { state: 'failed', text: t(`${tool} is not signed in. Run gusta hyper again to retry.`, `${tool}에 로그인되지 않았습니다. gusta hyper를 다시 실행하세요.`) }
+  return { state: 'failed', text: t(`${tool} is not signed in. Run gusta vps again to retry.`, `${tool}에 로그인되지 않았습니다. gusta vps를 다시 실행하세요.`) }
 }
 
 async function prepareStep(context) {
@@ -389,7 +389,7 @@ export async function firstRunCLI(command, args = [], deps = {}) {
   }
   const context = {
     deps, env, uid, call, output, language, t, root, service, isService,
-    needsTerminal: t('Run gusta hyper in a terminal to answer.', '터미널에서 gusta hyper를 실행해 답하세요.'),
+    needsTerminal: t('Run gusta vps in a terminal to answer.', '터미널에서 gusta vps를 실행해 답하세요.'),
     serviceDeps: { root, env, uid, platform, call, home: service?.home, fs: deps.fs, now: deps.now, sleep: deps.sleep, load: deps.load, callLocal: deps.callLocal },
     inspect: () => (deps.inspect ?? inspect)({ env, deps: { root, uid, platform, language, ...(deps.call ? { call } : {}) } }),
     sleep: deps.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms))),

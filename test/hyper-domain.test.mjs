@@ -674,7 +674,7 @@ test('the command takes no token as an argument and does not repeat what was typ
     ['connect', BASE, TOKEN, '--token-file', '/tmp/token'], ['status', TOKEN], ['disconnect', '--token-file', '/tmp/token']]
   for (const args of wrong) {
     const { error, requests } = await command(args, machine())
-    assert.match(error.message, /gusta hyper domain connect <base> --token-file[\s\S]*Edit zone DNS/, args.join(' '))
+    assert.match(error.message, /gusta vps domain connect <base> --token-file[\s\S]*Edit zone DNS/, args.join(' '))
     assert.deepEqual(requests, [])
   }
 })

@@ -69,7 +69,7 @@ export function create({ env, journal, pairedDevices, deps = {} }) {
     const next = { ...state, subscriptions }
     try { save(next) } catch (error) {
       state = next
-      process.emitWarning(`The hyper orchestrator cannot update ${file}: ${error?.code}`)
+      process.emitWarning(`The server cannot update ${file}: ${error?.code}`)
     }
   }
 

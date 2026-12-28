@@ -28,7 +28,7 @@ async function send(root, body, { env = process.env, request } = {}) {
   catch (error) {
     if (error.code !== 'ECONNREFUSED') throw error
     const t = translator(await readUiLanguage())
-    throw Object.assign(new SkillPackageError(t('No hyper orchestrator answers on the project channel.', '프로젝트 채널에서 응답하는 hyper orchestrator가 없습니다.')), { code: 'HYPER_NOT_RUNNING' })
+    throw Object.assign(new SkillPackageError(t('No server answers on the project channel.', '프로젝트 채널에서 응답하는 서버가 없습니다.')), { code: 'HYPER_NOT_RUNNING' })
   }
 }
 

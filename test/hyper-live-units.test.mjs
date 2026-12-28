@@ -344,7 +344,7 @@ test('a unit holds a port while every socket that listens there was opened in it
   code = 1
   const refused = await units.holds(unit, 4710)
   assert.equal(refused.ok, false)
-  assert.match(refused.reason, /^ss failed: ss: no such option\. The server needs .*--cgroup.*iproute2.*gusta hyper doctor/)
+  assert.match(refused.reason, /^ss failed: ss: no such option\. The server needs .*--cgroup.*iproute2.*gusta vps doctor/)
   assert.equal((await units.holds('ssh.service', 22)).ok, false)
   // The administrator is not asked.
   assert.deepEqual(calls, [])

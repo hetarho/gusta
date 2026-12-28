@@ -524,7 +524,7 @@ export async function connectionCLI([action, ...args], { route, usage, field, fl
 
 export const domainCLI = (command, args, deps) => connectionCLI(args, {
   route: CONTRACT.localRoutes.domain, field: 'base', flags: { replace: { type: 'boolean' } },
-  usage: 'gusta hyper domain connect <base> --token-file <file | -> [--replace] | disconnect | status',
+  usage: 'gusta vps domain connect <base> --token-file <file | -> [--replace] | disconnect | status',
   describe: ({ base, state }, t) => `${base === '-' ? t('No preview domain', '미리보기 도메인 없음') : base}  ${state}`,
   incomplete: ['The preview domain was not changed completely. See the failed step above.', '미리보기 도메인 변경이 끝까지 되지 않았습니다. 위의 실패한 단계를 보세요.'],
 }, deps)

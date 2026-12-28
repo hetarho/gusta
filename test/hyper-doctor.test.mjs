@@ -111,7 +111,7 @@ test('account-profiles tells why project sessions cannot use the accounts and wh
     const row = await rowWhen(...answer)
     assert.equal(row.status, 'missing')
     assert.match(row.next, text)
-    assert.ok(row.next.endsWith('Stop the server with gusta hyper stop, then run gusta hyper from your own account or as root.'))
+    assert.ok(row.next.endsWith('Stop the server with gusta vps stop, then run gusta vps from your own account or as root.'))
   }
   assert.equal((await rowsWith({}, { 'getent passwd gusta-work': no(2) }))['account-profiles'], undefined)
 

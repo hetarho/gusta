@@ -86,7 +86,7 @@ async function previewRoute(step, { t, dev, call, uid = process.getuid?.(), plat
   if (platform !== 'linux' || !['start', 'list', 'stop'].includes(step)) return {}
   const accounts = await inspectUsers({ call }), { service, project } = accounts
   if (uid !== 0 && uid === project?.uid || (step === 'start' ? developmentRun({ dev, uid, accounts }) : !service)) return {}
-  if (step === 'start' && !service) return { refused: t('A preview runs the project\'s code, and this server has no user of its own for that yet. Run gusta hyper first.', '미리보기는 프로젝트의 코드를 실행하는데, 이 서버에는 아직 그 일을 맡을 전용 사용자가 없습니다. 먼저 gusta hyper를 실행하세요.') }
+  if (step === 'start' && !service) return { refused: t('A preview runs the project\'s code, and this server has no user of its own for that yet. Run gusta vps first.', '미리보기는 프로젝트의 코드를 실행하는데, 이 서버에는 아직 그 일을 맡을 전용 사용자가 없습니다. 먼저 gusta vps를 실행하세요.') }
   if (step === 'start') return { refused: t('A preview runs the project\'s code, so only the project\'s own session starts it. Ask for it in the project\'s room.', '미리보기는 프로젝트의 코드를 실행하므로 프로젝트 자신의 세션만 시작합니다. 프로젝트 방에서 요청하세요.') }
   return uid === service.uid ? { ownServer: true } : { handOver: true }
 }
@@ -119,7 +119,7 @@ async function serverPreviews([step, ...args], { t, load = loadModule, env = pro
   if (step === 'list') return print(previews, previews.map(({ id, kind, name, url }) => `${id}  ${kind}  ${name}  ${url}`).join('\n') || t('No open previews.', '열린 미리보기가 없습니다.'))
   const found = previews.find(({ id }) => id === wanted) ?? previews.find(({ kind, name }) => kind === 'branch' && name === wanted)
   if (!found) throw new SkillPackageError(t(`This project has no open preview ${wanted ?? ''}.`, `이 프로젝트에 열린 미리보기 ${wanted ?? ''}가 없습니다.`))
-  if (!await withdraw({ root, id: found.id }, { env })) throw new SkillPackageError(t(`The hyper orchestrator did not close ${wanted}.`, `hyper orchestrator가 ${wanted}를 닫지 못했습니다.`))
+  if (!await withdraw({ root, id: found.id }, { env })) throw new SkillPackageError(t(`The server did not close ${wanted}.`, `서버가 ${wanted}를 닫지 못했습니다.`))
   print(found, t(`Closed: ${found.name}`, `닫음: ${found.name}`))
 }
 
@@ -197,8 +197,8 @@ export async function hyperCLI(args, { word = 'vps', ...deps } = {}) {
 
 function notRunning(t) {
   const error = new SkillPackageError(t(
-    'The hyper orchestrator is not running. Start it with gusta hyper start, or gusta hyper serve in this terminal.',
-    'hyper orchestrator가 실행 중이 아닙니다. gusta hyper start로 시작하거나 이 터미널에서 gusta hyper serve를 실행하세요.',
+    'The server is not running. Start it with gusta vps start, or gusta vps serve in this terminal.',
+    '서버가 실행 중이 아닙니다. gusta vps start로 시작하거나 이 터미널에서 gusta vps serve를 실행하세요.',
   ))
   error.code = 'HYPER_NOT_RUNNING'
   return error
@@ -233,8 +233,8 @@ export async function callLocal(path, body, { env = process.env, request = http.
   const endpoint = controlEndpoint(server?.control)
   if (!endpoint || typeof server.localToken !== 'string' || !server.localToken) {
     throw new SkillPackageError(t(
-      `${serverFile(env)} has no local token or no usable control address. Restart the hyper orchestrator.`,
-      `${serverFile(env)}에 로컬 토큰이나 쓸 수 있는 제어 주소가 없습니다. hyper orchestrator를 다시 시작하세요.`,
+      `${serverFile(env)} has no local token or no usable control address. Restart the server.`,
+      `${serverFile(env)}에 로컬 토큰이나 쓸 수 있는 제어 주소가 없습니다. 서버를 다시 시작하세요.`,
     ))
   }
   const options = {
@@ -260,7 +260,7 @@ export async function callLocal(path, body, { env = process.env, request = http.
   let result = null
   try { result = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { /* The status decides. */ }
   if (response.statusCode < 200 || response.statusCode > 299) {
-    throw new SkillPackageError(result?.error ?? t(`The hyper orchestrator refused ${path} (${response.statusCode}).`, `hyper orchestrator가 ${path} 요청을 거절했습니다 (${response.statusCode}).`))
+    throw new SkillPackageError(result?.error ?? t(`The server refused ${path} (${response.statusCode}).`, `서버가 ${path} 요청을 거절했습니다 (${response.statusCode}).`))
   }
   return result
 }

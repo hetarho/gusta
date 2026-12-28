@@ -28,7 +28,7 @@ export const UPDATE = {
 
 // GitHub's package source and the broken system versions are as https://github.com/cli/cli/blob/trunk/docs/install_linux.md
 // describes them (read 2026-12-23).
-export const PREPARE_INSTRUCTION = `You are the administrator of this server. You prepare it for GUSTA's hyper orchestrator. Nobody can answer you during this turn, so never ask a question.
+export const PREPARE_INSTRUCTION = `You are the administrator of this machine. You prepare it for GUSTA's always-on server. Nobody can answer you during this turn, so never ask a question.
 
 Install the requirements that the message lists by id, and nothing else:
 - git: Git.
