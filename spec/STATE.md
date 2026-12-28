@@ -56,7 +56,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T731 | The end of a planning conversation and the status summary name the open comparisons | ARCH | T730 | doing@261228.shclose |
 | T740 | Repair a check that failed before T734 | ARCH | - | todo |
 | T735 | A loop commits nothing to its branch after its work has landed | ARCH | - | todo |
 | T736 | A conversation runs in the project's folder and its coordinator asks for a work folder | WEB ARCH | T739 | todo |
@@ -78,7 +77,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
-- gusta-implement-task T731
+- gusta-implement-task T735 T739
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
 - gusta-implement-task T693
