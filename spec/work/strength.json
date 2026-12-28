@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T11:47:30.239Z",
-  "sourceCommit": "2756d7f2343fc97759d2fb33ca182108ba77eacc",
+  "snapshotAt": "2026-12-28T11:52:43.333Z",
+  "sourceCommit": "bb0e12426c62ba7edb835c1f5d53a3a49d11ec16",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -11,6 +11,23 @@
       "workers": 8,
       "reviewers": 8,
       "maxPending": 16
+    },
+    "ready": {
+      "commit": "bb0e12426c62ba7edb835c1f5d53a3a49d11ec16",
+      "at": "2026-12-28T11:52:42.009Z",
+      "verified": false,
+      "owner": {
+        "tag": "strength",
+        "branch": "gusta-session-start-strength-07913df8"
+      },
+      "checks": [],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "owning-session-working",
+      "candidate": null,
+      "verified": false,
+      "scope": null
     },
     "review": "all",
     "taskScope": [
@@ -23135,6 +23152,33 @@
           "failures": [],
           "autopilot": true,
           "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2073,
+      "at": "2026-12-28T11:52:42.092Z",
+      "type": "group",
+      "group": "strength",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "bb0e12426c62ba7edb835c1f5d53a3a49d11ec16",
+          "at": "2026-12-28T11:52:42.009Z",
+          "verified": false,
+          "owner": {
+            "tag": "strength",
+            "branch": "gusta-session-start-strength-07913df8"
+          },
+          "checks": [],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "owning-session-working",
+          "candidate": null,
+          "verified": false,
+          "scope": null
         }
       }
     }
