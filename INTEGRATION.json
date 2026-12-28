@@ -1917,10 +1917,11 @@
       "branch": "gusta-session-start-shclose-0b841446",
       "head": "e979bc169a4ada06d369fec097a8dabc9d4ff642",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T23:12:54.108Z",
+      "status": "paused",
+      "at": "2026-12-28T23:12:55.835Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "f2107741a7efb0620210579b": {
       "id": "f2107741a7efb0620210579b",
