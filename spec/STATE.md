@@ -91,7 +91,6 @@ gusta-registered: true
 | T701 | `vibe loop` and `work run` take `--prefer` for their workers | ARCH | T699 | todo |
 | T702 | `vibe ab` takes `--prefer` where its first session fixes the combination | ARCH | T699 | todo |
 | T704 | `gusta agents brief` gives a coordinator the policy, the usage and the strengths in one answer | ARCH | T697 T703 | todo |
-| T706 | The skills that plan and delegate read the briefing and name preferences | ARCH | - | todo |
 | T707 | The CLI collects the rankings of the listed models from the Arena dataset | ARCH | T703 | todo |
 | T708 | One short session renews the strengths table, and the CLI checks, shows and can take back the result | ARCH | T707 | todo |
 | T709 | The first briefing after a week starts the renewal | ARCH | T704 T708 T711 | todo |
@@ -109,7 +108,7 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| strength | 8 | 17 | 4 | 13 | 4 | 0 | 0 | 2026-12-28T06:10:22.169Z | [history](work/strength.json) |
+| strength | 8 | 17 | 5 | 12 | 4 | 0 | 0 | 2026-12-28T06:14:54.442Z | [history](work/strength.json) |
 
 ## next
 - inspect work board for remaining tasks

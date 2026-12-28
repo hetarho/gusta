@@ -16,6 +16,9 @@ description: >-
 5. brief가 없으면 `vibe brief <ID> --summary`로 시작한다. sourceComplete·`next`를 확인해 필요한 블록만 통째로 읽는다. STATE·FORMAT·ARCH·큰 코드·tasks/done/을 통째로 읽지 않는다. 긴 출력은 파일에 남기고 요약·tail만 본다.
 
 - 도구를 지정하거나 병렬로 맡기면 [실행기 연결](references/runner.md)을 읽고 지정한 역할과 도구를 유지한다. 탐색만 맡길 때는 작업 묶음을 만들지 않는다.
+- 이 대화의 첫 맡김 전과 맡긴 세션이 한도에 걸린 뒤에 `gusta agents brief`를 읽는다. 고른 조합은 `--prefer <tool>[/<model>][@<effort>][,…]`로 넘기고, 다른 조합이 돌았으면 이유와 함께 보고한다.
+- `--prefer`는 실행 전체에서 태스크 `run:`보다 앞선다. `run:`대로 맡길 때는 붙이지 않는다.
+- `--provider`·`--model`·`--effort`는 사용자가 말한 것에만 쓴다.
 - 도구 지정이 없는 작은 단독 작업은 gusta-implement-task로 보낸다. 작업 묶음을 만들거나 운영할 때만 [전체 절차](references/workflow.md)를 읽는다.
 SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../gusta-start/references/usage.md)로 작업 전 기준선을 시작하고 마감 응답(실패·주차 포함)에 summary·로컬 artifact를 붙인다.
 
