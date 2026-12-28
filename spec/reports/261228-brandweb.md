@@ -619,12 +619,12 @@ gusta-kind: report
 - CI 1f4b9187d2596989e3305cef4029ef5f86380af6: unchecked (actions-not-run) https://github.com/hetarho/gusta/commit/1f4b9187d2596989e3305cef4029ef5f86380af6
 - CI bb75e169008132a4cc0ba49e3446495fd8b5a717: unchecked (actions-not-run) https://github.com/hetarho/gusta/commit/bb75e169008132a4cc0ba49e3446495fd8b5a717
 - CI 76e010617a22e7e924892cbc4d5031aa0f90bb15: unchecked (actions-not-run) https://github.com/hetarho/gusta/commit/76e010617a22e7e924892cbc4d5031aa0f90bb15
-- shared integration: landed (76e010617a22e7e924892cbc4d5031aa0f90bb15); full verification is not repeated automatically.
-- usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 6058349, output 124204, cache read 5788392, cache creation 269887; cache read / processed input 95.5%; USD 10.444590400000001 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/e32efa85-e5cf-4407-9f0c-66dab518699b/report.md>)
-- time: 16m — planning 16m/1 (model 16m, task checks 0m), gate 0m, CI 0m, host 0m; slowest T655 T656 T657 T658 T659 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 16m; input 8.0M tokens, cache read 97%
+- shared integration: merged into develop-next at 7959c037b0aebbf93a6d62ac1e84655482ca355d; no full check here: The work is on develop-next. strength@hq-dev1-pve2-vm2 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
+- time: 16m — planning 16m/1 (model 16m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T655 T656 T657 T658 T659 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 16m; input 8.0M tokens, cache read 97%
 - task checks: 1 runs, 0m
+- usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 7966879, output 92941, cache read 7742654, cache creation 224121; cache read / processed input 97.2%; USD 8.8529388 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/28b6ab50-3143-41de-97f1-921950ab3aed/report.md>)
 
 ## next
 - loop stopped: max-units
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at 9568a6d423b2e229fcbbc1df5de9b2400406260b
+- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at 7959c037b0aebbf93a6d62ac1e84655482ca355d
