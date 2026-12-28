@@ -114,7 +114,6 @@ gusta-registered: true
 - gusta-implement-task T655 T661
 - gusta-implement-task T697 (assignment by usage and strengths, T697–T712 with T689: at once T689 T697 T703 T705 T706 T711; then the lanes routing T698 T699 and renewal T707 T708, and T704; then T700 T701 T702 T709 T710; T712 last)
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
-- gusta-sketch review/token-cost-261224 (F4, F5 and F7 wait for the owner's choice; re-measured 261228 on 0.29.0, where F4 landed a failing result in one of three runs on one task)
 - gusta-implement-task T694 (a failed check that could not be compared holds the task in the loop too)
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
@@ -151,3 +150,4 @@ gusta-registered: true
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
 - gusta-implement-task T690
 - gusta-implement-task T689
+- gusta-sketch review/token-cost-261224 (F8 is adopted: ARCH-46 and T715-T717 are written on branch backup/token-cost-261228/gap-reading and go to the plan branch once work group strength has ended, with the decision's revision and the tasks' bases set to that day's; F4, F5, F7 and F9 wait for the owner's choice)
