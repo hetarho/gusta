@@ -1,7 +1,7 @@
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { accountKey } from './provider-limits.mjs'
 import { EFFORTS, parseRun } from './spec-format.mjs'
-import { capability, costOrder, familyTier, modelFamily, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
+import { capability, costOrder, familyTier, modelFamily, modelName, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
 import { BY_DIFFICULTY, OWN_SETTING } from './agent-policy.mjs'
 import { AGENT_TOOLS } from './settings.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -77,10 +77,13 @@ const modelEntry = (entry, model) => {
   const models = entry?.models ?? [], family = modelFamily(entry?.tool, model)
   return models.find((item) => item.model === model) ?? (family ? models.find((item) => modelFamily(entry.tool, item.model) === family) : null) ?? null
 }
-// Whether a tool can take a named model as far as its list tells: it lists that model, or it is Claude Code with the
-// alias of the family, which stands for its full model IDs. An unread list tells nothing.
-const mayTake = (entry, model) => !entry?.models?.length ||
-  entry.models.some((item) => item.model === model || (entry.tool === 'claude' && item.model === modelFamily('claude', model)))
+// Whether an alias of Claude Code stands for a named model: the alias itself with a suffix such as [1m], or a full model
+// ID of its family (modelName knows the version of such an ID and leaves any other name as it is).
+const aliasTakes = (alias, model) => model.replace(/\[[\w-]+\]$/, '') === alias || (modelName('claude', model) !== model && modelFamily('claude', model) === alias)
+// Whether a tool takes a named model by its list: it lists that model, or an alias that stands for it.
+const takes = (entry, model) => Boolean(entry?.models?.some((item) => item.model === model || (entry.tool === 'claude' && aliasTakes(item.model, model))))
+// The same as far as the list tells: an unread one tells nothing.
+const mayTake = (entry, model) => !entry?.models?.length || takes(entry, model)
 // Whether delegated sessions on a tool run at its own setting: models carries the mode and does not name it.
 const atOwnSetting = (models, tool) => Boolean(models[OWN_SETTING]) && !Object.hasOwn(models, tool)
 const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'model', 'effort'].filter((key) => pattern[key]).map((key) => [key, pattern[key]]))
@@ -225,8 +228,10 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   }
   const order = (tool) => ranked.includes(tool) ? ranked.indexOf(tool) : AGENT_TOOLS.length
   let scope = pin.tool ? (excluded(pin.tool) ? [] : [pin.tool]) : ranked
-  // A model pinned without its tool narrows the scope to the tools that list it.
-  if (pin.model && !pin.tool && scope.some((tool) => listed(tool, pin.model))) scope = scope.filter((tool) => listed(tool, pin.model))
+  // A model pinned without its tool narrows the scope to the tools that list it, for a reviewer to every tool that takes
+  // it. Which of them can run now is asked after that.
+  const takers = pin.model && !pin.tool ? scope.filter((tool) => reviewing ? takes(tools.get(tool), pin.model) : listed(tool, pin.model)) : []
+  if (takers.length) scope = takers
   // A reviewer's named model never goes to a tool whose list lacks it, also when that leaves no tool.
   const lacking = reviewing && pin.model ? scope.filter((tool) => !mayTake(tools.get(tool), pin.model)) : []
   scope = scope.filter((tool) => !lacking.includes(tool))
