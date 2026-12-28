@@ -55,7 +55,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T725 | The new-conversation press asks the server in a marked room also when an empty tab is shown | WEB ARCH | T724 | todo |
+| T725 | The new-conversation press asks the server in a marked room also when an empty tab is shown | WEB ARCH | T724 | doing@261228.extmark |
 | T727 | A room's new-conversation button stands in the Chat view only | WEB ARCH | - | todo |
 
 ## work

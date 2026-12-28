@@ -461,11 +461,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const pages = new Map<string, Loaded>();
   // By key, the reads of a page that failed in a row, and the next one.
   const failedReads = new Map<string, { count: number; timer?: ReturnType<typeof setTimeout> }>();
-  /** The request of a new conversation. `back` is the one shown before it. */
-  type Creation = { back?: string; request?: symbol; retry?: ReturnType<typeof setTimeout>; done: Promise<boolean>; resolve: (started: boolean) => void };
+  /**
+   * The request of a new conversation. `back` is the one shown before it. `instead`: the empty tab it was pressed on in a
+   * marked room. The server can answer another one in its place (WEB-33), and until then nothing is posted into it.
+   */
+  type Creation = { back?: string; instead?: string; request?: symbol; retry?: ReturnType<typeof setTimeout>; done: Promise<boolean>; resolve: (started: boolean) => void };
   const creations = new Map<string, Creation>();
-  // The key of a temporary conversation → the one its draft and messages went to.
+  // The key of a temporary or a replaced conversation → the one its draft and messages went to.
   const moved = new Map<string, string>();
+  // The photos being prepared, each with the conversation it goes to.
+  const picks = new Set<{ key: string }>();
   const retries = new Set<ReturnType<typeof setTimeout>>();
   // Keys this page opened, and the language each engine was last told (undefined = not sure).
   const opened = new Set<string>();
@@ -1348,8 +1353,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (state.phase !== 'home' || state.dev) return false;
     const current = generation;
     try {
-      const temporary = creationOf(stream);
-      if (temporary && !await temporary) return false;
+      const made = creationOf(stream);
+      if (made && !await made) return false;
       if (current !== generation) return false;
       await postTo(realKey(stream), frame);
       return current === generation;
@@ -1547,7 +1552,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function takeList(stream: string, list: ConversationList) {
     changePlace(stream, (place) => withList(place, list));
     for (const { id } of list.conversations) {
-      const page = pages.get(conversationKey(stream, id));
+      const key = conversationKey(stream, id);
+      moved.delete(key);
+      const page = pages.get(key);
       if (page) page.listed = true;
     }
     settleTemporary(stream);
@@ -1575,11 +1582,37 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }));
   }
 
+  // The server closed the empty tab and gave another conversation (WEB-33). The closed one keeps nothing of this page: opened
+  // again, it is read anew.
+  function replaceTab(stream: string, id: string, by: string) {
+    const from = conversationKey(stream, id), to = conversationKey(stream, by);
+    const { images, canWait } = state.conversations[from] ?? {};
+    set({
+      conversations: { [to]: { ...emptyConversation, images, canWait }, ...without(state.conversations, from) },
+      histories: without(state.histories, from),
+    });
+    const page = pages.get(from);
+    if (page) page.request = undefined;
+    pages.delete(from);
+    clearTimeout(failedReads.get(from)?.timer);
+    failedReads.delete(from);
+    told.delete(from);
+    opened.delete(from);
+    moveLocal(from, to);
+    changePlace(stream, ({ order, opening, records, shown }) => ({
+      order: order.filter((entry) => entry !== id), opening: opening.filter((entry) => entry !== id),
+      records: { ...records, [id]: { ...records[id]!, open: false } }, shown: shown === id ? by : shown,
+    }));
+  }
+
   // The draft, its photos and the messages on their way go along. What the other one holds comes first.
   function moveLocal(from: string, to: string) {
     const one = <T,>(record: Record<string, T>, join: (kept: T | undefined, added: T) => T) =>
       record[from] === undefined ? record : { ...without(record, from), [to]: join(record[to], record[from]) };
+    for (const [key, target] of moved) if (target === from) moved.set(key, to);
     moved.set(from, to);
+    moved.delete(to);
+    for (const pick of picks) if (pick.key === from) pick.key = to;
     const queue = imageQueues.get(from), other = imageQueues.get(to);
     imageQueues.delete(from);
     if (queue) imageQueues.set(to, Promise.all([other, queue]).then(() => {}));
@@ -1609,7 +1642,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   /** The key of a tab or of a past conversation. Showing one opens no session and no tab. */
   function showConversation(stream: string, id: string) {
     const place = state.places[stream];
-    if (!place?.records[id] || place.shown === id) return;
+    if (!place?.records[id]) return;
+    // One that was replaced and is shown again is itself.
+    moved.delete(conversationKey(stream, id));
+    if (place.shown === id) return;
     if (state.sheet) closeSheet();
     changePlace(stream, () => ({ shown: id }));
     if (!isTemporary(id) && placeTabs(place).some((record) => record.id === id)) keep(shownStorageKey(stream), id);
@@ -1963,6 +1999,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return id;
   }
 
+  // The room shows the external mark to a trusted device. A new conversation can end it, and only the server knows (WEB-33).
+  const showsMark = (stream: string) => stream !== lobbyStream && !state.external
+    && Boolean(state.rights[stream.slice(roomPrefix.length)]?.external);
+
   /** Shows an empty conversation at once. Resolves to whether the server has it. The others go on. */
   async function newConversation(stream: string) {
     if (!canPost()) return false;
@@ -1970,11 +2010,19 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (single) return newSingleConversation(stream);
     enter(stream);
     const place = state.places[stream]!;
-    const empty = placeTabs(place).find((record) => isEmpty(stream, record))?.id;
     const back = place.shown;
+    const running = creations.get(stream);
+    if (running?.instead) {
+      showConversation(stream, running.instead);
+      return running.done;
+    }
+    const marked = showsMark(stream);
+    const empties = placeTabs(place).filter((record) => isEmpty(stream, record)).map(({ id }) => id);
+    // What the owner typed is in the shown one. A request that is under way is of the temporary one.
+    const empty = (marked ? [running && place.temporary, back].find((id) => id && empties.includes(id)) : undefined) ?? empties[0];
     showConversation(stream, empty ?? addTemporary(stream));
-    if (empty && !isTemporary(empty)) return true;
-    return create(stream, back);
+    if (!empty || isTemporary(empty)) return create(stream, back);
+    return marked ? create(stream, back, empty) : true;
   }
 
   /** A new conversation with words in its input box, after what is typed there. Nothing is sent. */
@@ -2002,8 +2050,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   // Undefined for a conversation the server has. Else it is asked for, and the promise tells whether it was made.
+  // An empty tab that may be replaced is waited for: after the answer, or a refusal, the server has the one that counts.
   function creationOf(key: string): Promise<boolean> | undefined {
     const { stream, id } = splitKey(realKey(key));
+    const creation = creations.get(stream);
+    if (id && creation?.instead === id) return creation.done.then(() => true);
     if (!isTemporary(id)) return undefined;
     if (!state.places[stream]) return Promise.resolve(false);
     if (creations.has(stream) || state.places[stream]?.listed) return create(stream);
@@ -2017,12 +2068,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     });
   }
 
-  function create(stream: string, back?: string) {
+  function create(stream: string, back?: string, instead?: string) {
     const running = creations.get(stream);
     if (running) return running.done;
     let resolve!: Creation['resolve'];
     const done = new Promise<boolean>((settle) => { resolve = settle; });
-    creations.set(stream, { back, done, resolve });
+    creations.set(stream, { back, instead, done, resolve });
     void postCreation(stream);
     return done;
   }
@@ -2044,6 +2095,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         records: { ...records, [record.id]: record }, last: record.id,
         order: order.includes(record.id) ? order : [...order, record.id],
       }));
+      const { instead } = creation;
+      if (instead && instead !== record.id) replaceTab(stream, instead, record.id);
       replaceTemporary(stream, record.id);
       if (state.places[stream]?.shown === record.id) keep(shownStorageKey(stream), record.id);
       creation.resolve(true);
@@ -2063,6 +2116,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // The conversation shown before comes back. What was typed or sent into the new one returns to its input box.
   function refuseCreation(stream: string, creation: Creation, reason: true | string) {
     creations.delete(stream);
+    if (creation.instead) return keepEmptyTab(stream, creation, creation.instead, reason);
     const { temporary } = state.places[stream] ?? {};
     if (temporary) {
       const key = conversationKey(stream, temporary);
@@ -2076,6 +2130,17 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (creation.back) set({ conversationErrors: { ...state.conversationErrors, [stream]: reason } });
     creation.resolve(false);
     present(stream);
+  }
+
+  // The empty tab stays as it was, with its draft. A message that waited goes into it, and then it stays shown (WEB-35).
+  function keepEmptyTab(stream: string, { back, resolve }: Creation, id: string, reason: true | string) {
+    const key = conversationKey(stream, id);
+    if (back && state.places[stream]?.shown === id && !state.outbox[key]?.length) showConversation(stream, back);
+    set({ conversationErrors: { ...state.conversationErrors, [stream]: reason } });
+    resolve(false);
+    settleTemporary(stream);
+    present(stream);
+    for (const waiting of new Set([key, shownKey(state, stream)])) void postNextMessage(waiting);
   }
 
   function forgetPresses(stream: string, ended: (key: PressKey) => boolean) {
@@ -2438,6 +2503,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (state.places[place]?.listed) void create(place);
       return;
     }
+    // A message into a tab that is replaced would open it again, and mark the room again.
+    if (conversation && creations.get(place)?.instead === conversation) return;
     if (!isRead(stream)) return void loadPage(stream);
     cancelSettlement(stream);
     if (holdBack(stream, entry)) return;
@@ -2570,25 +2637,28 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     set({ imageIssues: { ...state.imageIssues, [stream]: issue } });
   }
 
-  function addImages(key: string, files: readonly Blob[]) {
+  function addImages(from: string, files: readonly Blob[]) {
     if (!files.length || state.phase !== 'home') return Promise.resolve();
     const current = generation;
+    const key = realKey(from);
+    const pick = { key };
+    picks.add(pick);
     set({ preparing: { ...state.preparing, [key]: (state.preparing[key] ?? 0) + files.length } });
     setImageIssue(key);
     // One file at a time, so successive picks cannot pass the count limit together.
     const run = (imageQueues.get(key) ?? Promise.resolve()).then(async () => {
       for (const file of files) {
-        const limit = imageLimit(realKey(key));
-        const full = () => (state.attachments[realKey(key)]?.length ?? 0) >= limit.count;
+        const limit = imageLimit(pick.key);
+        const full = () => (state.attachments[pick.key]?.length ?? 0) >= limit.count;
         const result = full() ? undefined : await prepare(file, limit).catch(() => ({ refused: 'type' as const }));
         if (current !== generation) return;
-        const stream = realKey(key);
+        const stream = pick.key;
         if (result && 'refused' in result) setImageIssue(stream, { kind: result.refused, limit });
         else if (!result || full()) setImageIssue(stream, { kind: 'count', limit });
         else set({ attachments: { ...state.attachments, [stream]: [...state.attachments[stream] ?? [], result.image] } });
         set({ preparing: { ...state.preparing, [stream]: (state.preparing[stream] ?? 1) - 1 } });
       }
-    });
+    }).finally(() => picks.delete(pick));
     imageQueues.set(key, run);
     return run;
   }
