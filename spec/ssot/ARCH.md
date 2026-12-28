@@ -106,7 +106,7 @@ gusta-first: [1, 3, 5]
 - ARCH-14 [o] The Chat coordinator changes settings only when the user asks for it in the conversation.
   - A message naming a key and value, or accepting values the coordinator has just proposed, is the ask. The coordinator writes them through the settings registry and reports the old and new values. ← the owner's command is the consent
   - It writes the project SETTINGS unless the user names all projects. It never changes a setting on its own initiative.
-  - On a server with the two users →=ARCH-18 a project session changes no value for every project. It says that the lobby does →=HYPER-44. ← the second user cannot write the server's settings
+  - On a server with the two users →=ARCH-18 a project session changes no value for every project. It says that the lobby does →=WEB-44. ← the second user cannot write the server's settings
   - A read-only coordinator names the access the change needs.
 - ARCH-15 [o] `agents` is a natural-language policy for the tools and models of every session GUSTA starts.
   - The default policy reads: "The session that started the conversation is the orchestrator. It starts suitable subagents from the signed-in tools whenever needed and mainly uses other tools once a tool's usage passes 90%." `agents` is never unset, so no run stops for it. ← the owner writes the policy freely instead of ordering tools
@@ -165,10 +165,10 @@ gusta-first: [1, 3, 5]
     - An effort that the session's model does not take runs as the highest effort below it that the model takes, else as the model's lowest. A tool whose models cannot be read gets the effort as set, and a tool that takes no effort runs without one. The setting never stops a run. ← a setting holds for many runs, unlike a pin on one command
     - At the tool's own setting the session is given the effort and no model. GUSTA does not know the model there, so the effort is given as set. It is left out with a warning only when no model the tool lists takes it.
     - A comparison takes the variant effort when its first session fixes the combination. A later change of the setting does not change that comparison, and its bench runs on the combination.
-    - The coordinator effort is given to the session of every conversation: the lobby and a room →~HYPER-38, Chat in the terminal and in the editor, and the terminal coordinator. The lobby reads the value for all projects, and every other conversation its project's. A change applies from the conversation's next turn.
+    - The coordinator effort is given to the session of every conversation: the lobby and a room →~WEB-38, Chat in the terminal and in the editor, and the terminal coordinator. The lobby reads the value for all projects, and every other conversation its project's. A change applies from the conversation's next turn.
     - The setting does not change probes or the sessions of a Yammy branch.
   - An effort named on `vibe loop` or `work run` holds for the workers and the reviewers of that run. A reviewer's effort named beside it wins for the reviewers. ← a review can need another depth than the work it reads
-  - A coordinator is never given a model or an effort by difficulty. It runs its tool's own setting, or the model the owner picks for it →~HYPER-38 and the effort the owner sets for coordinators.
+  - A coordinator is never given a model or an effort by difficulty. It runs its tool's own setting, or the model the owner picks for it →~WEB-38 and the effort the owner sets for coordinators.
   - A Chat coordinator delegates scouting, implementation and review to sessions the CLI starts. It tells the owner in its answer which sessions it started. ← the policy can only route sessions that the CLI starts
 - ARCH-16 [o] A tool can hold several signed-in accounts on one machine.
   - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
@@ -180,7 +180,7 @@ gusta-first: [1, 3, 5]
     - Where such a tool is signed in for the lobby alone, a project session reports it as not signed in for project sessions and names the accounts view. It never reports it as not installed. ← the owner sees the account signed in and needs the missing step
     - Removing the account ends it for both users, and what the second user stored for it is deleted. ← a removed account must leave no sign-in within reach of a project
   - The accounts view shows each account's label and the identifier the tool reports for it.
-  - `gusta agents` shows each account's usage with the time it resets, as the accounts view does →=HYPER-10.
+  - `gusta agents` shows each account's usage with the time it resets, as the accounts view does →=WEB-10.
   - Routing picks the tool by the `agents` interpretation →!ARCH-15, then among that tool's accounts under the switch rule the one with the highest pace. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
     - An account's pace is the unused share of its longest whole-tool window divided by the time left until that window resets. ← quota left unused at a reset is lost
     - A shorter window does not count for the pace. It still counts for the account's figure and the switch rule.
@@ -231,7 +231,7 @@ gusta-first: [1, 3, 5]
   - Project sessions, meaning a room's coordinator and every session it starts, and preview servers run as a second user. It has no administrator rights and no membership that equals them. It cannot read or write the service user's files or the owner's folder. ← text inside a project and requests from the public must not reach administrator rights
   - The first run creates both users. Started as root, `gusta hyper` creates them and continues as the service user. ← an agent tool refuses its unattended mode as root
   - On Linux the server starts no project session without the two users. A development run that its caller declares is the exception: there sessions run under the caller's account, and root never runs one. ← a server set up half-way must not give a project its owner's rights
-  - A project session reaches the server only through its project channel: its rights request →=HYPER-18, its previews →=HYPER-6 and its account events →=ARCH-16. The channel opens nothing of another project. The server never runs text from a request as a command.
+  - A project session reaches the server only through its project channel: its rights request →=WEB-18, its previews →=WEB-6 and its account events →=ARCH-16. The channel opens nothing of another project. The server never runs text from a request as a command.
   - Whatever of GUSTA the server runs or loads as the second user comes from a copy of the server's running version that root alone can change and every user can read. At each start the server brings that copy to its running version before it starts or continues a project session. This holds after an upgrade and after a return to the previous version →=ARCH-19. ← a version installed in the service user's home is closed to the second user
   - Both users use the same signed-in accounts →=ARCH-16: the server shares a tool's sign-in with the second user and nothing else of the account's profile. ← the rest of a profile holds settings that would give a project a way to administrator rights
     - A tool whose sign-in cannot be shared apart from its profile keeps two sign-ins for an account: one of the service user for the lobby and one of the second user for project sessions. Nothing of that account is shared between the two users. ← sharing its whole profile would share those settings
@@ -241,7 +241,7 @@ gusta-first: [1, 3, 5]
   - The server opens a file of a project's runtime folder, and changes a file of the project, as the second user, so that no file there needs a wider mode for it. ← a session writes private files there: the recent choices hold the owner's answers, and only the second user reads them
     - Exception: the server itself watches the work record (`state.json`), which is written readable for the group. ← it is looked at every few seconds, and a process for each look costs more than it protects
     - The preferences that open a room's conversation are read as the second user too, its global ones included. When they cannot be read, the turn runs without them and the owner is told so in one line without a path or a system error. ← they are context, and a turn must not fail for them
-  - Git host credentials belong to the second user alone: cloning, fetching and pushing a project run as it →=HYPER-7. ← the administrator never works in a project
+  - Git host credentials belong to the second user alone: cloning, fetching and pushing a project run as it →=WEB-7. ← the administrator never works in a project
   - Containers for a project run rootless under the second user. The second user never joins a group that controls a system-wide container daemon. ← that group equals administrator rights
 - ARCH-19 [o] The hyper orchestrator runs two instances of the control plane, prod and dev, and keeps the owner's additions outside the package.
   - prod serves the owner. dev serves a change being checked: changed theme values or screen definitions, or a new GUSTA version with the owner's additions migrated onto it.
@@ -270,30 +270,30 @@ gusta-first: [1, 3, 5]
   - The owner creates the DNS API token limited to DNS edits of the one zone. The server refuses a token that sees more than one zone or cannot edit DNS. It cannot see a token's other permissions: the connection screen and the command say so and name the provider's DNS-edit token template.
   - The token is kept in a file only the service user can read. It is never written to SETTINGS, the spec, a report or the owner's folder, and never enters a model's context.
   - Connecting a domain is a CLI command without a model call: it checks the token, creates the wildcard DNS record for the server's public address, installs and configures the proxy, waits for the certificate and sets the preview base. With a recorded SHA-256 for the server's architecture the owner takes no step outside the web client.
-  - On a server that has joined the private network the proxy listens only on the server's own addresses outside that network, loopback included. ← the control address holds port 443 on the private network's addresses →=HYPER-5
+  - On a server that has joined the private network the proxy listens only on the server's own addresses outside that network, loopback included. ← the control address holds port 443 on the private network's addresses →=WEB-5
     - The private network's client reports which addresses are the network's. No address is judged by its range or its interface name. ← other networks use the same ranges, and an interface can be renamed
     - The addresses need not be public: behind NAT the proxy listens on the server's local addresses.
     - On a server that has not joined, or whose client reports no address, the proxy listens on every address.
   - The server works the listening addresses out again when a domain is connected and each time it starts. It rewrites the proxy's configuration and restarts the proxy only when they changed. No timer watches the addresses.
-    - At a start where the client reports no address the configuration stays as written. Only connecting a domain widens a limited proxy to every address. ← the client can answer late after a boot, and a widened proxy would take port 443 of the control address →=HYPER-5
-  - The control listener is never served through this proxy →=HYPER-5. The proxy's only other site is the external host name →~ARCH-22.
-- ARCH-22 [o] External access is a third listener of prod that serves an allow-list of the control plane to an external session →~HYPER-30.
+    - At a start where the client reports no address the configuration stays as written. Only connecting a domain widens a limited proxy to every address. ← the client can answer late after a boot, and a widened proxy would take port 443 of the control address →=WEB-5
+  - The control listener is never served through this proxy →=WEB-5. The proxy's only other site is the external host name →~ARCH-22.
+- ARCH-22 [o] External access is a third listener of prod that serves an allow-list of the control plane to an external session →~WEB-30.
   - The listener binds loopback only, on the port of the `hyper-external-port` setting, 4603 by default. It exists only while the `hyper-external-host` setting names a host, and that setting names none by default. It accepts that host name alone. dev has no external listener →=ARCH-19.
   - It serves the same web client build and the same prod engine as the control listener: one set of rooms and one journal, no second instance →=ARCH-17. The client draws the external page from the session's state.
   - One module holds the allow-list: each route an external session may call with its check of the room, of the client frame's kind and of the answer's fields, and the streams and kinds of event it may receive. The listener mounts only what that list names. ← a deny-list would open every route, frame and event added later
   - Replayed and live events pass one filter. Each reconnection applies it again with the session's state at that time.
   - The listener mounts no pairing route, no `/local/` route and no `/project/` route, and never reads or sets the device cookie. The control listener never accepts an external session's cookie.
   - The session cookie carries the `__Host-` prefix and is HttpOnly, Secure and SameSite=Strict. Its value is random and the server keeps only its hash.
-    - It has a lifetime of its own: the session's idle time →=HYPER-31. The server sets it again at each action of the owner. ← a cookie without a lifetime is lost when the browser closes
+    - It has a lifetime of its own: the session's idle time →=WEB-31. The server sets it again at each action of the owner. ← a cookie without a lifetime is lost when the browser closes
     - The server alone decides whether it still works.
   - Every request that is not a read carries an `Origin` header equal to `https://` followed by the external host name. A request without it or with another is refused.
   - External codes, waiting approvals, sessions and reconnect rights live in the server's memory alone. They are never written to a file, the journal, a log or a notice. An event tells the trusted devices only that the list changed.
-  - The reconnect mark →~HYPER-52 is a second cookie with the session cookie's prefix and attributes and a random value of its own. The server keeps only its hash.
+  - The reconnect mark →~WEB-52 is a second cookie with the session cookie's prefix and attributes and a random value of its own. The server keeps only its hash.
     - It has a lifetime of its own that outlasts the longest idle time and the reconnect period after it. The server alone decides whether it still works.
     - The server sets it with the session cookie at the approval and clears it at log-out.
     - The allow-list names the reconnect request as a route that needs no session. It is answered for a valid mark alone, and it is no action of the owner.
     - An approved reconnection issues a new session cookie and a new mark. The earlier values work no more.
-  - A session's idle time starts again on a request the allow-list names as the owner's action. The event stream, the read of the session's state and a reconnection are never named so →~HYPER-31.
+  - A session's idle time starts again on a request the allow-list names as the owner's action. The event stream, the read of the session's state and a reconnection are never named so →~WEB-31.
     - The external page reports a press or a key of the owner at once, then at most every 10 seconds. The last one reaches the server within those 10 seconds, or at once when the page is hidden. ← an unreported action would end the session early
     - Such a report writes no event to the journal.
   - The automatic channel is the preview channel's proxy →=ARCH-21 with a second site: the external host name with a certificate of its own, issued through the DNS provider's API, forwarded to the external listener. It listens on the addresses that proxy listens on.
@@ -302,7 +302,7 @@ gusta-first: [1, 3, 5]
   - Connecting the external host name is a CLI command without a model call, the same from the terminal and from the web client.
   - By hand: the owner sets `hyper-external-host` and has a proxy of their own forward HTTPS for that name to the external listener. GUSTA then installs no proxy and creates no DNS record for it.
   - The certificate names the external host name, so that name is public in certificate logs. ← a wildcard of the parent domain would certify names the server does not serve
-  - A room's external mark →=HYPER-33 is kept in a file beside the room's rights state.
+  - A room's external mark →=WEB-33 is kept in a file beside the room's rights state.
 - ARCH-23 [o] The owner answers a Chat coordinator's yes/no question, or a question with one or several answers out of a few, with buttons.
   - The coordinator ends its answer with the question and its options as marked text, one option per line. This works for every tool and access mode, in the lobby and in a room. ← a read-only session cannot write a file, and the lobby has no turn folder
   - A question has 2 to 6 options of one line, at most 80 characters each. Options outside these limits are shown as a plain list without buttons.
@@ -323,12 +323,12 @@ gusta-first: [1, 3, 5]
   - No field for an answer outside the options, and no least or greatest number of ticks set by the question. The owner types such an answer.
 - ARCH-24 [o] Notifications to a device use the Web Push standard, sent by prod itself.
   - The server signs (VAPID, RFC 8292) and encrypts (RFC 8291) each message with Node.js built-ins →=ARCH-17. No push library and no account with a push provider.
-  - The browser's push service carries the message, so prod needs outbound HTTPS to it. That service sees the device's address there, the time and the size, never the content. The control plane stays closed to the internet →=HYPER-5.
+  - The browser's push service carries the message, so prod needs outbound HTTPS to it. That service sees the device's address there, the time and the size, never the content. The control plane stays closed to the internet →=WEB-5.
   - prod sends only to an HTTPS endpoint of the push service of a supported browser →=ARCH-1: `fcm.googleapis.com`. Any other endpoint is refused when a device subscribes. It follows no redirect. ← a device must not make the server call an address of its choice
   - The signing key and the subscriptions are in one file of the server's state folder with mode 0600. A subscription belongs to one paired device. Neither is ever written to the journal, a log or a notice.
   - A subscription that the push service reports as gone is deleted. A failed send never holds back a notice, a room or a run.
   - Only live events send. A restart sends nothing for events replayed from the journal.
-  - The client's service worker handles notifications only. It caches nothing and answers no request of the page. ← the client has no offline mode →~HYPER-11
+  - The client's service worker handles notifications only. It caches nothing and answers no request of the page. ← the client has no offline mode →~WEB-11
   - dev sends nothing and registers no device →=ARCH-19. The external page registers no service worker.
 - ARCH-25 [o] Where Git has no author to commit with, GUSTA commits as `GUSTA <noreply@gusta.haeram.me>`.
   - It applies only when Git itself refuses to name an author or a committer in that folder. A name or an address the owner configured is always used, and only the missing part is filled in.
@@ -398,7 +398,7 @@ gusta-first: [1, 3, 5]
     - `work scout`: when HEAD or the files differ after the scout, its result names the difference. The host reverts nothing. ← the owner and other sessions may write in the same checkout meanwhile
   - Limit: the host sees the checkout only. Nothing but the prompt stops a Codex reader from using the network, pushing or writing elsewhere on the machine.
   - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
-- ARCH-32 [o] A hosted product →~HYPER-48 runs in service units of its own and is reached through the preview listener.
+- ARCH-32 [o] A hosted product →~WEB-48 runs in service units of its own and is reached through the preview listener.
   - One module holds one record per project in the server's state, written atomically: the build and serve commands, the kept versions each with its commit, worktree, port and serve command, which one is published, whether the owner stopped it, and the host names.
     - A version always starts with the serve command it answered with, also when the owner returns to it or the server restarts. ← a release may change how it is served, and the newest command need not fit an earlier commit
     - A swap is one write: the version, the published name, the commands and the stopped flag change together. ← a restart between two writes would pair a version with another's command
@@ -414,7 +414,7 @@ gusta-first: [1, 3, 5]
   - No route, event, log or build record returns a value. A build record replaces each saved value by a mask before it is written, whatever the value's length.
     - One build record is kept per kept version, capped in size, in the server's state.
     - The process's output goes to one capped file per version that only the service user reads. Lines of it are returned only with every saved value masked.
-  - The preview listener routes a product by its exact host names and by the label `live--<project>` under the preview base. For those hosts alone it answers every path, keeps the Host and Origin the visitor sent and passes the visitor's address. What it refuses and rewrites for a preview →=HYPER-6 is unchanged.
+  - The preview listener routes a product by its exact host names and by the label `live--<project>` under the preview base. For those hosts alone it answers every path, keeps the Host and Origin the visitor sent and passes the visitor's address. What it refuses and rewrites for a preview →=WEB-6 is unchanged.
     - A request reaches the recorded port only while every process that listens on it belongs to the published version's unit. Otherwise, and when that cannot be told, the listener says that the product does not answer. ← a product that ended frees its port, and whatever takes it would be open to the public
     - The listener opens the connection first, checks that this connection is the unit's, and only then sends the request over it. ← a port can change hands between a check and a later connection
     - The setup check reports a server that cannot tell whose a port is, with what to install, and the first run installs it. The server starts without it, because only hosting needs it.
@@ -426,17 +426,17 @@ gusta-first: [1, 3, 5]
     - A configuration the proxy refuses is replaced by the one before it, and the name that caused it is not kept. ← one bad name must not close the previews and external access
     - Disconnecting the preview domain removes the DNS record and the certificate of every product name before the token is forgotten, and the names stay in the record. With no token, removing a name or a project removes the saved name alone.
     - After a domain is connected, a kept name inside its zone is connected again. One outside it stays unconnected, and the state says why.
-  - The coordinator asks for a publishing, with the commands when they are new or changed, and reads the state with `gusta hyper live` over the project's channel. The project is the token's, no step of it returns a value, and no step publishes or changes the kept commands →=HYPER-48.
-    - The asking step ends as a rights request's does →~HYPER-18: the session ends its turn, and the end of the publishing is told in its conversation.
+  - The coordinator asks for a publishing, with the commands when they are new or changed, and reads the state with `gusta hyper live` over the project's channel. The project is the token's, no step of it returns a value, and no step publishes or changes the kept commands →=WEB-48.
+    - The asking step ends as a rights request's does →~WEB-18: the session ends its turn, and the end of the publishing is told in its conversation.
   - dev starts, stops and routes no product. ← two servers must not hold one product →~ARCH-19
 - ARCH-33 [o] What GUSTA creates for a piece of work is removed once that work has landed, and nothing else is.
-  - It covers the worktrees GUSTA made and the branches it made for them: sessions, conversations →=HYPER-41, previews →=HYPER-6, integration candidates, comparison variants and Yammy candidates. A removed worktree takes its branch with it, here and on the remote. It also covers the worktree of a branch served as a showcase →=ARCH-43, whose branch is the user's and stays.
+  - It covers the worktrees GUSTA made and the branches it made for them: sessions, conversations →=WEB-41, previews →=WEB-6, integration candidates, comparison variants and Yammy candidates. A removed worktree takes its branch with it, here and on the remote. It also covers the worktree of a branch served as a showcase →=ARCH-43, whose branch is the user's and stays.
   - Work has landed when the land branch holds every commit of its branch, or holds the same changes after a landing that rewrote them (squash, rebase). A branch that holds nothing beyond the land branch has landed.
   - An integration candidate has also landed when the integration branch holds its commits →~ARCH-30. ← a failed closing leaves its repairs there, and the candidate adds nothing
   - Never removed:
     - a worktree with a changed or untracked file, or one in which a session, a turn or a run works
     - a branch or a worktree GUSTA did not create ← it can hold someone's work
-    - a candidate or a variant the owner has not decided on →~HYPER-6 ← the owner chooses what is adopted
+    - a candidate or a variant the owner has not decided on →~WEB-6 ← the owner chooses what is adopted
     - a remote branch whose tip moved since GUSTA pushed it
   - One removal covers every kind. It runs when a session, a loop or a comparison ends, whether it ended well or with an error, and for every project of a hyper server at its start and once an hour. ← measured 261226: `vibe prune` skipped loops that ended with an error and knew three of the seven kinds
   - The end of a planning conversation removes less: it closes the comparisons that its record settled →=ARCH-38, and removes a closed comparison that is past the time it is kept. It removes nothing of a session, a conversation, a candidate, a preview or a sketch. ← another session or clone may work in those, and this clone's record of them can be old
@@ -448,7 +448,7 @@ gusta-first: [1, 3, 5]
   - After a removal that freed something, Git's own maintenance runs on the clone: stale worktree entries are pruned and unreachable objects packed. ← nothing ran it before, and one clone held 3,900 loose objects after three days
 - ARCH-34 [o] No process and no temporary folder outlives the work it was started for.
   - A process GUSTA starts to ask a tool something (version, model list, sign-in state) has a time limit. At the limit it is ended, and killed when it has not ended two seconds later. ← a signal that can be ignored leaves it alive for days
-  - A server GUSTA starts for looking (sketch, comparison variant, preview) has an end: a recorded choice, a landing, a stop, or a time limit of its own →=HYPER-6.
+  - A server GUSTA starts for looking (sketch, comparison variant, preview) has an end: a recorded choice, a landing, a stop, or a time limit of its own →=WEB-6.
   - A temporary folder is removed by what made it, on success and on failure. At its start the hyper server removes GUSTA's temporary folders whose process no longer runs. ← a killed process removes nothing
   - A test removes its fixture folders and ends every process it started, also when it fails. A fixture process ends by itself when the test that started it is gone. ← measured 261226: 95 fixture processes held about 5 G on a server where sessions run the suite, and two test files removed no folder
 - ARCH-35 [o] The text of an inbox line is in the owner's language, cfg.lang.
@@ -458,7 +458,7 @@ gusta-first: [1, 3, 5]
   - Log lines are not covered.
   - The CLI never refuses a line for its language. ← no check without a model tells the language of a line for every cfg.lang; the rule is in the texts a writing session reads
   - Lines saved in another language are translated on the owner's request, never by themselves.
-    - A session translates. The read of the inbox stays without a model call →~HYPER-45.
+    - A session translates. The read of the inbox stays without a model call →~WEB-45.
     - Only the text changes. The date, the kind, the refs and the `until@<host>` clause stay, and the question, the choice, the alternatives and the reason all remain.
     - A line already in cfg.lang is left alone.
     - The CLI replaces the texts of one request in one coordination event. A line that was settled or changed since it was read is skipped and reported, and the other lines are still replaced.
@@ -484,7 +484,7 @@ gusta-first: [1, 3, 5]
     - Code that lands without a task gets one entry from the session that lands it.
     - A planning commit →~ARCH-26 adds no entry.
     - The entries land together with the code they describe. They change `spec/` alone, so they follow the rule of a planning commit →=ARCH-26.
-  - A release is a move of the release branch: by `vibe deploy`, or by the push of land where land is the release branch. Nothing else counts as released, not a passed CI, a published package or a hosted product →~HYPER-48. ← the move is the one event every project has
+  - A release is a move of the release branch: by `vibe deploy`, or by the push of land where land is the release branch. Nothing else counts as released, not a passed CI, a published package or a hosted product →~WEB-48. ← the move is the one event every project has
     - The CLI moves every waiting entry under the new release, with its date, in the same step as the move. The waiting part is empty after it.
     - A release is named by the version the CLI sets at that move, and by its date where it sets none.
     - A move with nothing waiting is recorded as a release without entries. ← the newest release of the record is the product's current version
@@ -527,11 +527,11 @@ gusta-first: [1, 3, 5]
     - The owner lists the defaults and the candidates, and removes any of them, at any time.
   - Candidates and defaults are files on the machine: the project's beside its choice record, shared by all its conversations and worktrees, and those of every project beside the global taste. They are never committed. ← a press applies at once, and how the owner has work done is no rule of the product
     - Another machine does not have them.
-    - On a server with the two users →=ARCH-18 a project session writes no default for every project: the server writes it on the owner's press. →=HYPER-56
-  - Where the client shows no card →=HYPER-56, the coordinator asks with the buttons of →=ARCH-23 and writes the answer through the CLI.
+    - On a server with the two users →=ARCH-18 a project session writes no default for every project: the server writes it on the owner's press. →=WEB-56
+  - Where the client shows no card →=WEB-56, the coordinator asks with the buttons of →=ARCH-23 and writes the answer through the CLI.
   - The lobby's conversations neither record candidates nor carry defaults. ← the lobby learns by its memory →=ARCH-20
 - ARCH-40 [o] The sketch commands tell the session at once when the room does not show what it made.
-  - The room's Sketch view exhibits a sketch from its saved record only →=HYPER-53: the planning document with its wireframes, published to the plan branch.
+  - The room's Sketch view exhibits a sketch from its saved record only →=WEB-53: the planning document with its wireframes, published to the plan branch.
   - `vibe sketch serve` serves and also says so when the sketch has no saved record, or when the saved wireframes differ from the served ones: the Sketch view does not show it yet, run `vibe sketch save`. ← a preview that opens looks like a sketch that is shown
   - `vibe sketch save` warns when it copied no wireframe. ← a record without a wireframe is no sketch →=ARCH-38
   - `vibe sketch save` reports the format errors of the document with their lines, and still commits and publishes. ← a refused save leaves no record, and the error otherwise appears only at `vibe push`
@@ -552,13 +552,13 @@ gusta-first: [1, 3, 5]
   - A task that changes files outside `spec/` and has recorded no task check besides the declared command is merged, and the report says so. ← which files need a test differs by project
   - It covers the units of `vibe loop` and the workers of a work group. The full check of the closing, the reviewer and CI are not changed.
 - ARCH-42 [o] GUSTA is one brand, and a name says the place or the responsibility of what it names. ← a name that says neither tells a user and a contributor nothing true
-  - No surface has a product name of its own. Guide pages alone name the places to use GUSTA →=SITE-3. The web client's visible name →=HYPER-60.
+  - No surface has a product name of its own. Guide pages alone name the places to use GUSTA →=SITE-3. The web client's visible name →=WEB-60.
   - The word hyper, also written 하이퍼, names nothing in the product or the repository: no command, module, folder, skill, setting, variable, cookie, identifier, constant, error code, menu entry or visible string.
   - The exceptions are these and no other:
     | kept | until |
     |---|---|
-    | what an installed host and its browsers hold under old names →=HYPER-59: the alias word with the one clause that sends a session to it →=HYPER-57, the old settings keys, which are the keys the settings file holds, the old variables and device cookie, the five module files with the names they exported, the browser keys, the mark of the server's DNS records, and the unit, folder and file names with the text of a unit file | the later release of →=HYPER-59 |
-    | the guide path `docs/hyper-setup.md`, as a stub that links to the guide | the later release of →=HYPER-59 ← the README of a published version links to it |
+    | what an installed host and its browsers hold under old names →=WEB-59: the alias word with the one clause that sends a session to it →=WEB-57, the old settings keys, which are the keys the settings file holds, the old variables and device cookie, the five module files with the names they exported, the browser keys, the mark of the server's DNS records, and the unit, folder and file names with the text of a unit file | the later release of →=WEB-59 |
+    | the guide path `docs/hyper-setup.md`, as a stub that links to the guide | the later release of →=WEB-59 ← the README of a published version links to it |
     | the tests that keep the old names out, which hold them as what they look for, and one of them in its file name | always |
     | history →=ARCH-44 | always |
     | the ids of a record: the slug of an ideation document and the name of a saved work group | always ← inbox lines and reports cite them |
@@ -571,7 +571,7 @@ gusta-first: [1, 3, 5]
   - A module that mixes responsibilities takes the prefix of what it mainly holds. A rename untangles no import.
   - In a name the word `host` means the always-on host alone. A host name is spelled `hostname`.
   - The prefix `publish-` means reaching the outside from a host. A session's push of its branch and the release of the package to npm are not that: `src/session-publish.mjs` and `scripts/prepare-publish.mjs` keep their names, and the test of the release scripts is named for the script it tests.
-  - The client package folder is `web/` and its package is named `gusta-web`. The assigning skill is `gusta-lobby`. Commands →=HYPER-57. Names on an installed host →=HYPER-58.
+  - The client package folder is `web/` and its package is named `gusta-web`. The assigning skill is `gusta-lobby`. Commands →=WEB-57. Names on an installed host →=WEB-58.
   - Settings keys and environment variables. For a settings key the new name is what a person types and sees, and the old one is the key the settings file holds:
     | old | new |
     |---|---|
@@ -591,16 +591,16 @@ gusta-first: [1, 3, 5]
     | `GUSTA_HYPER_CONTROL` | `GUSTA_WEB_CONTROL` |
     | `GUSTA_HYPER_DEV` | `GUSTA_HOST_DEV` |
     | `GUSTA_HYPER_INSTANCE` | `GUSTA_HOST_INSTANCE` |
-  - While a return to a version that reads the old name is supported →=HYPER-59, the settings file holds a renamed setting under its old key alone. The file keeps the old key names until the later release of →=HYPER-59. ← an older version reads, removes and keeps from a project session only the key it knows: a line under a name it does not know would bring back a value its owner removed, and would pass to a project session
+  - While a return to a version that reads the old name is supported →=WEB-59, the settings file holds a renamed setting under its old key alone. The file keeps the old key names until the later release of →=WEB-59. ← an older version reads, removes and keeps from a project session only the key it knows: a line under a name it does not know would bring back a value its owner removed, and would pass to a project session
     - The new name is what a person types and sees. A command and the settings sheet take it as input, and `vibe settings`, `gusta config`, the settings sheet and every help text show it alone. The old key is taken as input too.
     - A write under either name writes one line under the old key, also in a file that had none, and removes a line of the same setting under the new name. Removing the setting removes its line under either name.
     - Every write of the global settings file by this version, whatever setting it changes, leaves no line of a renamed setting under its new name: such a line is moved to its old key with its value, or removed where a line under the old key exists. ← the file then holds only what an older version reads, removes and keeps from a project session
     - A line under the new name gets into a file by hand only. Alone, it is read, with a warning that names the line and the key the file keeps and says that an older version does not read such a line. Beside a line under the old key it is not read, and the warning says so. ← the old line is the one every version reads
     - The warning is shown by `gusta config`, by `vibe settings` and by the doctor of the host. It never stops a reading. An owner's `doctor` is handed to the server's first copy, and a first copy of an older version shows no warning. ← that copy runs the older version's code
-    - A hand-written line that no write of this version touched before a return is a limit →=HYPER-59.
+    - A hand-written line that no write of this version touched before a return is a limit →=WEB-59.
     - One command keeps the old key in what it prints: the one the doctor gives for the server's first copy. ← that copy can be of an older version, and every version takes the old key
     - The settings handed to a project session →=ARCH-18 leave out the host's keys under both names. ← a rename must not widen what a project session reads
-  - A renamed environment variable is kept under both names while a return to a version that reads the old name is supported →=HYPER-59:
+  - A renamed environment variable is kept under both names while a return to a version that reads the old name is supported →=WEB-59:
     - A read takes the new name first and then the old one.
     - Whatever sets a variable sets both names with the same value. Nothing else gets one: no unit file, no project session and no unit that stays gets a variable it did not get under the old name.
     - What strips a variable strips both names. What looks for a variable in the environment of a running process accepts either name.
@@ -621,8 +621,8 @@ gusta-first: [1, 3, 5]
   - Without a host the core alone gives:
     - the removal at the end of a planning conversation →=ARCH-33
     - the open plans with the stage each has reached, in the full output of `vibe status` and in its summary section. The entry skill called with no request names them and their next stage when a plan is open and no task remains, instead of starting execution.
-    - the waiting comparisons with what each option says, from `gusta choices`: one reading, which the web backend uses too →~HYPER-53. `gusta choices list` keeps the groups and the fields it gives.
-    - one branch served as a showcase on this machine, with an end →=ARCH-34. Its public address stays with publishing →~HYPER-6.
+    - the waiting comparisons with what each option says, from `gusta choices`: one reading, which the web backend uses too →~WEB-53. `gusta choices list` keeps the groups and the fields it gives.
+    - one branch served as a showcase on this machine, with an end →=ARCH-34. Its public address stays with publishing →~WEB-6.
   - A branch that the core serves as a showcase:
     - On a machine with a host only the account that may run project code →=ARCH-18 starts, lists or stops one. The entry gives the core that check, and the check comes before the command reads or runs anything of the project, Git included. ← Git runs what a project's configuration names
     - On Linux a machine has no host for this command only when the caller is not root, neither of the server's accounts exists and their records raise no problem. A record that is partial, damaged or unreadable refuses. So does what the inspection could not establish: an account lookup that failed, a base path that could not be read, and a records folder that exists while neither account does. On macOS and Windows no machine has a host.

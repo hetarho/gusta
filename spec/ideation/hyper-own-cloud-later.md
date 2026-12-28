@@ -18,8 +18,8 @@ The own-cloud server is run from the web client. These directions were left out 
 - -
 
 ## domains
-- [?] HYPER: wider self-change
-- [o] HYPER: push notifications →HYPER
+- [?] WEB: wider self-change
+- [o] WEB: push notifications →WEB
 - [?] ARCH: more DNS providers in the automatic setup
 
 ## open

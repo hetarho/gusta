@@ -6,7 +6,7 @@ gusta-kind: ideation
 
 ## vision
 The owner: "Visualising the choice record and keeping it under past choices is worth trying, but it is not urgent."
-A comparison's previews close once its choice is recorded →~HYPER-6, so what was compared is no longer on screen. The choice record keeps the text only.
+A comparison's previews close once its choice is recorded →~WEB-6, so what was compared is no longer on screen. The choice record keeps the text only.
 Core value: the owner looks back at what was chosen and what it was chosen over, as it looked.
 
 ## explored
@@ -24,7 +24,7 @@ Core value: the owner looks back at what was chosen and what it was chosen over,
 - -
 
 ## domains
-- [?] HYPER: where past choices are shown and what is kept of each
+- [?] WEB: where past choices are shown and what is kept of each
 
 ## open
 - When does the owner want to take this up? It was left as not urgent on 261225.

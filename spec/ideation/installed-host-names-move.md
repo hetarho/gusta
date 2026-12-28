@@ -5,7 +5,7 @@ gusta-kind: ideation
 > st:open@261228 | stage:0 | The units, folders, files and browser keys of an installed host move to their new names in a release of their own
 
 ## vision
-The first release of the rename moves nothing on a host. The names of HYPER-58's table still hold the word hyper on every installed host and in every paired browser, the settings file keeps its old keys and the server's DNS records keep their old mark. A later release moves them without losing a device, a setting or a running product, and a host can return from it. HYPER-59 holds what such a plan must meet.
+The first release of the rename moves nothing on a host. The names of WEB-58's table still hold the word hyper on every installed host and in every paired browser, the settings file keeps its old keys and the server's DNS records keep their old mark. A later release moves them without losing a device, a setting or a running product, and a host can return from it. WEB-59 holds what such a plan must meet.
 
 ## explored
 - [?] The steps of the move and of the return, and the place and form of the step record
@@ -24,7 +24,7 @@ The first release of the rename moves nothing on a host. The names of HYPER-58's
 - -
 
 ## domains
-- [?] HYPER: the move as a transaction with its step record and its return
+- [?] WEB: the move as a transaction with its step record and its return
 - [?] ARCH: what the upgrade and the promotion read while a host is between the names
 
 ## open

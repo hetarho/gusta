@@ -21,7 +21,7 @@ An owner changes theme values and adds screens in the owner's folder today, and 
 - -
 
 ## domains
-- [?] HYPER: what an owner may reshape and how an upgrade keeps it
+- [?] WEB: what an owner may reshape and how an upgrade keeps it
 
 ## open
 - Does an owner get a wider way to reshape their own screens?

@@ -28,9 +28,9 @@ Measured on 261227 in this project: 560 finished tasks, 3 sketch choices, 0 show
 - -
 
 ## domains
-- [o] HYPER: the room's four views →HYPER-10
-- [o] HYPER: the Progress view removed, with a home for proposals, reports and running sessions →HYPER-54
-- [o] HYPER: the Previews view becomes Sketch and Showcase, and branch previews move to Live →HYPER-53
+- [o] WEB: the room's four views →WEB-10
+- [o] WEB: the Progress view removed, with a home for proposals, reports and running sessions →WEB-54
+- [o] WEB: the Previews view becomes Sketch and Showcase, and branch previews move to Live →WEB-53
 - [o] ARCH: a conversation sketches a screen change first; a showcase is proposed and starts on the go-ahead →ARCH-36
 
 ## open

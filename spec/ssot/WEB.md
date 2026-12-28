@@ -3,54 +3,54 @@ gusta-kind: ssot
 gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
-# HYPER Hyper orchestrator
-> r80 | One always-on server commands every project and administers itself from the owner's phone.
+# WEB Web client and always-on host
+> r80 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
-- HYPER-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
-  - Its screen is the web client, which `gusta web` names. The two command words →=HYPER-57.
+- WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
+  - Its screen is the web client, which `gusta web` names. The two command words →=WEB-57.
   - It holds many project clones under one root folder and the signed-in agent tools →=ARCH-16.
   - The owner commands it from a phone through the web client →=ARCH-17. Supported environments →=ARCH-1.
   - No second owner, no shared access and no native app.
-- HYPER-2 [o] The hyper orchestrator assigns project work and never does it.
+- WEB-2 [o] The hyper orchestrator assigns project work and never does it.
   - It picks the project a request belongs to and hands the request to that project's coordinator. It never edits, commits or runs checks in a project.
   - Handing over puts the request into the project's room as the owner's message. The project then works exactly as if the owner had sent `/gusta <request>` in that project: its own routing, planning, delegation and sub-sessions apply.
   - A request that names several projects becomes one hand-over per project. A request whose project is unclear is asked back in the lobby.
-  - A hand-over reaches the conversation used last in the room →=HYPER-39. A room without a conversation gets one.
-  - While that conversation's turn or run works →=ARCH-13 or it needs an answer, the hand-over opens a new conversation in the room and goes there →=HYPER-39. The working conversation gets nothing. ← a request must not wait for work it has nothing to do with, and working work is steered in its own conversation →=HYPER-3
+  - A hand-over reaches the conversation used last in the room →=WEB-39. A room without a conversation gets one.
+  - While that conversation's turn or run works →=ARCH-13 or it needs an answer, the hand-over opens a new conversation in the room and goes there →=WEB-39. The working conversation gets nothing. ← a request must not wait for work it has nothing to do with, and working work is steered in its own conversation →=WEB-3
   - The lobby tells the owner which conversation took the hand-over and whether it was opened for it.
-- HYPER-3 [o] The web client has a lobby and one room per project.
-  - Lobby: the owner's conversations with the hyper orchestrator →=HYPER-39. A conversation is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15. The owner's own choice for a conversation comes first →=HYPER-38.
-  - Room: the project's Chat conversations, each with a coordinator session of its own →=ARCH-12 →=HYPER-39. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
+- WEB-3 [o] The web client has a lobby and one room per project.
+  - Lobby: the owner's conversations with the hyper orchestrator →=WEB-39. A conversation is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15. The owner's own choice for a conversation comes first →=WEB-38.
+  - Room: the project's Chat conversations, each with a coordinator session of its own →=ARCH-12 →=WEB-39. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
   - A room shows messages formatted from text →=ARCH-11, the turn's plan →=ARCH-8, questions with option buttons →=ARCH-23, the run band and its Stop →=ARCH-13, reports, sketches and showcases.
-- HYPER-4 [o] Notices reach the lobby without a model call.
+- WEB-4 [o] Notices reach the lobby without a model call.
   - A notice is posted only for what the owner has to know:
-    - a room asks the owner a question, as a notification counts one →=HYPER-34
-    - a project asks for rights →~HYPER-18 or for a publishing →~HYPER-48
+    - a room asks the owner a question, as a notification counts one →=WEB-34
+    - a project asks for rights →~WEB-18 or for a publishing →~WEB-48
     - a run ends or stops
     - a room's turn fails
     - a session changes account →=ARCH-16 or a sign-in expires
-    - a sketch or a showcase fails to open, or a published version fails to take over →~HYPER-48
-    - an agent tool stays behind its newest version or stops working after an update →~HYPER-51
-  - None is posted for an answer that ends a turn without one of these, or for a turn the owner stopped. That answer stays an unread result of its room →~HYPER-10. ← a notice for every answer buries the ones the owner has to act on
+    - a sketch or a showcase fails to open, or a published version fails to take over →~WEB-48
+    - an agent tool stays behind its newest version or stops working after an update →~WEB-51
+  - None is posted for an answer that ends a turn without one of these, or for a turn the owner stopped. That answer stays an unread result of its room →~WEB-10. ← a notice for every answer buries the ones the owner has to act on
   - A notice of such an answer that was posted earlier is not shown.
   - A notice carries the project, the conversation with its title, the status, a short summary taken from the turn's end or the run's receipt and report, and links to the conversation, the report and the sketches and showcases. A notice that comes from no conversation links to the room.
-  - The hyper orchestrator's model is called only for an owner message in the lobby, a button on one of the owner's screens →~HYPER-19 or an allowed rights request →~HYPER-18. ← no quota is spent while waiting
-- HYPER-5 [o] The server has three planes, control, preview and external, and nothing crosses between them.
+  - The hyper orchestrator's model is called only for an owner message in the lobby, a button on one of the owner's screens →~WEB-19 or an allowed rights request →~WEB-18. ← no quota is spent while waiting
+- WEB-5 [o] The server has three planes, control, preview and external, and nothing crosses between them.
   - The control plane carries the web client, the lobby, rooms, reports and project management. It listens only on the address the owner sets and defaults to loopback. GUSTA never opens it to the public internet. A private network the owner runs carries it to the phone and supplies HTTPS in front of it. The control plane accepts only the host names the owner lists.
   - A device controls the server only after pairing. The first visit from a device is refused until the owner enters a one-time code. The server's terminal shows a code, and a paired device can show one for another device. A code works once and expires after 10 minutes. The owner can list and revoke paired devices.
   - The preview plane is a separate listener that serves previews only. No route on it reaches the control plane, a project's files or a port that is not a registered preview.
-  - The external plane is a third listener that exists only while an external host name is connected →=HYPER-30. It serves external sessions →=HYPER-31 with what they are allowed →=HYPER-32 and nothing else →=ARCH-22.
+  - The external plane is a third listener that exists only while an external host name is connected →=WEB-30. It serves external sessions →=WEB-31 with what they are allowed →=WEB-32 and nothing else →=ARCH-22.
   - The control address and the public preview channel work on one server at the same time, each on port 443. The control address stays on the private network's address and port 443: connecting a domain never changes either. The public preview channel never listens on an address of the private network →=ARCH-21.
   - A server that has not joined a private network opens the public preview channel on every address.
   - The external host name is served beside the previews, on the public preview channel's addresses and port 443, and never on an address of the private network →=ARCH-22.
   - Servers GUSTA binds to loopback stay loopback-only. The three listeners are the only entries in front of them.
-- HYPER-6 [o] A preview is a public address, one per project branch or comparison variant.
+- WEB-6 [o] A preview is a public address, one per project branch or comparison variant.
   - Anyone with the address opens a preview without signing in.
-  - A comparison's prototype variants and sketch wireframes get their addresses when they are served: three variants open three addresses. The room exhibits wireframes in its Sketch view and variants in its Showcase view →=HYPER-53, and the owner states the choice in the room.
+  - A comparison's prototype variants and sketch wireframes get their addresses when they are served: three variants open three addresses. The room exhibits wireframes in its Sketch view and variants in its Showcase view →=WEB-53, and the owner states the choice in the room.
   - A project session opens previews of its own project only. What it serves from a folder that is no checkout of that project gets no address and no entry in the room, and its failure is not told. ← a suite that runs inside a session serves fixture projects
   - The owner is shown sketches and showcases only. No view, notice, line or button names a preview as a thing of its own, apart from the name of the domain setting. ← the address is how a picture is served, not something the owner looks after
-  - A branch's working screen is a showcase of one option →=HYPER-53. It starts when the owner or the project's coordinator asks for it in the room. The coordinator supplies the command that serves it. A project that cannot serve one has no such showcase and the room says so.
+  - A branch's working screen is a showcase of one option →=WEB-53. It starts when the owner or the project's coordinator asks for it in the room. The coordinator supplies the command that serves it. A project that cannot serve one has no such showcase and the room says so.
   - The coordinator is told what the serve command must do before it runs one:
     - It runs in a new worktree that holds tracked files only. The command itself supplies the environment values and the API the screen needs.
     - The address is public HTTPS, so the screen calls an API on its own origin or over HTTPS, never one on localhost. ← a visitor's browser resolves localhost to the visitor's own device
@@ -64,8 +64,8 @@ gusta-first: [1, 2, 5]
     - it shows the land branch, or a branch that held nothing beyond the land branch when it opened, and nobody has opened its address for 24 hours ← such a branch never lands, and its preview would stay open for good
     - the owner closes it
   - A closed preview is stopped and leaves the room's views, and its address no longer answers.
-  - A closing is told in one line, which sketches and showcases closed and why, without a model call →~HYPER-4. The line stands in the conversation whose session opened the preview.
-    - A session names its conversation when it opens a preview. That name only places the line, as for a rights request →=HYPER-18.
+  - A closing is told in one line, which sketches and showcases closed and why, without a model call →~WEB-4. The line stands in the conversation whose session opened the preview.
+    - A session names its conversation when it opens a preview. That name only places the line, as for a rights request →=WEB-18.
     - A preview that names no conversation, or one that is not the project's, is told in no conversation. ← a line about a preview that another conversation opened is noise where the owner has just started
   - Closing removes the preview's own worktree and its record, whichever of these closed it. For a comparison it also removes the variants that were not chosen, with their worktrees and branches. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
   - At every start the server closes the previews these rules close. ← a choice or a landing can happen while the server is down
@@ -74,53 +74,53 @@ gusta-first: [1, 2, 5]
   - A connection that fails because port 443 is already in use says that the port is in use. It names the addresses that hold the port, and the program wherever the server sees it without administrator rights. It never tells the owner to open a firewall.
   - Without a connected domain previews open on the private network only. Disconnecting the domain closes the previews to the public.
   - An owner whose DNS provider the automatic setup does not support →=ARCH-1 sets the public base address and its channel by hand.
-- HYPER-7 [o] The owner adds and removes projects through the hyper orchestrator.
+- WEB-7 [o] The owner adds and removes projects through the hyper orchestrator.
   - Adding by Git URL, in the lobby or the terminal, clones the repository under the root folder and registers it in the machine's project registry. A Git repository already under the root is added by name.
   - Cloning, fetching and pushing use the Git credentials the owner set up for project work →=ARCH-18. A failed clone reports the reason and registers nothing.
   - A project needs no GUSTA spec to be added. Its coordinator starts it like any new project, with skills installed →=ARCH-7.
-  - Adding installs GUSTA into a folder that lacks it for the coordinator's tool, and commits what it installed at once. ← a workspace of another conversation gets GUSTA from the land branch alone →=HYPER-46
+  - Adding installs GUSTA into a folder that lacks it for the coordinator's tool, and commits what it installed at once. ← a workspace of another conversation gets GUSTA from the land branch alone →=WEB-46
     - The commit holds exactly the installer's files, the lock and the skill files, alone, on the branch the folder is on. Nothing else of the folder is committed.
-    - It follows the commit of the Install button →=HYPER-46: it is the first commit of a project without one, the land branch gets the same files when the folder is on another branch, and it is published only as that commit is.
-    - When the install or its commit fails, the project is added all the same, with its folder as before the install. The answer of adding names the reason, and a room without GUSTA is held and offers Install →=HYPER-46. No install is left without its commit.
-  - Removing a project unregisters it and closes its room, its previews and its hosted product →=HYPER-48. It never deletes the folder or the conversation history.
-- HYPER-8 [o] `gusta vps` prepares the server on its first run, and the owner does only what a person must.
+    - It follows the commit of the Install button →=WEB-46: it is the first commit of a project without one, the land branch gets the same files when the folder is on another branch, and it is published only as that commit is.
+    - When the install or its commit fails, the project is added all the same, with its folder as before the install. The answer of adding names the reason, and a room without GUSTA is held and offers Install →=WEB-46. No install is left without its commit.
+  - Removing a project unregisters it and closes its room, its previews and its hosted product →=WEB-48. It never deletes the folder or the conversation history.
+- WEB-8 [o] `gusta vps` prepares the server on its first run, and the owner does only what a person must.
   - The first run needs Node.js and GUSTA and nothing else. It checks the server, lets the owner choose one agent tool, installs that tool and runs its sign-in →=ARCH-16.
   - The signed-in agent then installs what is still missing: Git, the Git host's client →=ARCH-1, any other agent tool the owner asks for, the private network client and the container runtime. The terminal screen shows each step.
   - The installing step ends with what it installed and, for a requirement it could not install, why. It lists no owner step.
   - An owner-only step is shown when it is due, with what to open or enter: signing in to an agent tool or a Git host, and approving the server's join to the private network. The first run waits for it and continues by itself.
   - The Git host sign-in runs the host's client as the second user →=ARCH-18. The owner enters the code it shows on a device of their own, or skips the step.
   - While that client is missing, the Git host step and the check say so. They name installing the client or an SSH key for the second user as what to do, and no command that needs the client. The step never shows the same screen twice.
-  - The server starts without the Git host's client and without a Git host sign-in →~HYPER-9. A second user that holds an SSH key needs no client. ← an installation that failed must not keep the server down
-  - The first run ends with the server started and a pairing code on screen →=HYPER-5. That screen lists only the owner steps still open at that moment, read from the check, and has no list when none is open.
-  - A requirement that is due only after a later event is not an open owner step: preparing containers is due after an approved container request →~HYPER-18.
+  - The server starts without the Git host's client and without a Git host sign-in →~WEB-9. A second user that holds an SSH key needs no client. ← an installation that failed must not keep the server down
+  - The first run ends with the server started and a pairing code on screen →=WEB-5. That screen lists only the owner steps still open at that moment, read from the check, and has no list when none is open.
+  - A requirement that is due only after a later event is not an open owner step: preparing containers is due after an approved container request →~WEB-18.
   - Run on a prepared server, `gusta vps` shows the server's status in the terminal screen.
   - A check command reports each requirement as ready, missing or owner-only without a model call.
   - Preparation never writes a credential to a project folder, the spec or a report.
-- HYPER-9 [o] The hyper orchestrator runs as a service of a dedicated service user →=ARCH-18.
+- WEB-9 [o] The hyper orchestrator runs as a service of a dedicated service user →=ARCH-18.
   - The owner starts it from the terminal screen that `gusta` opens or with `gusta hyper start` in the root folder. Starting shows the control address and how to pair a device.
   - It survives the terminal closing and a reboot. One hyper orchestrator runs per server.
   - Start is refused while a requirement is missing, and prints what is missing.
   - Stopping it closes the web client and the previews. Project work already running continues and is shown again after the next start. ← a run must not die with its viewer
-  - After a restart, rooms, the open conversations of the lobby and of each room →=HYPER-39, notices and previews are restored from files on the server and a paired device needs no new pairing.
+  - After a restart, rooms, the open conversations of the lobby and of each room →=WEB-39, notices and previews are restored from files on the server and a paired device needs no new pairing.
   - A stop or a restart of the server ends every turn that a conversation of the lobby or a room is answering, together with the agent processes of those turns. Project work already running is not a turn and continues.
   - A turn that a stop or a restart ended goes on by itself after the next start. ← an update must cost the owner no round through the rooms
     - For each turn that works the server keeps the owner's message it answers.
     - The turn goes on in the same session of its tool, told that a restart cut it and which message it was answering. Work done before the cut is not done again. ← the same message sent as a new one repeats what was already done
     - A turn cut before its session existed starts with the owner's message as it was sent.
-    - It begins after the start check of a move is over →=HYPER-20, before the messages that waited in its conversation →=ARCH-13.
+    - It begins after the start check of a move is over →=WEB-20, before the messages that waited in its conversation →=ARCH-13.
     - Until it begins it is shown as cut with that reason, never as working. When it begins the conversation says that the answer goes on after a restart.
     - A turn goes on once. One that a stop or a restart ends again stays cut, and the owner's next message there is taken as usual. ← a turn that brings the server down must not start again and again
     - A turn the owner stopped and a turn that failed do not go on.
-    - A turn whose rights request ended as interrupted →=HYPER-18 is told so and checks the outcome before it gives a request again.
-- HYPER-10 [o] Home is the room list: the lobby pinned first, then rooms that need an answer, working rooms, rooms with unread results and idle rooms.
-  - A room's state is the most urgent one among its conversations: needs an answer, then stopped, then working, then idle. An unread result of any of them makes the room unread. A closed conversation →=HYPER-39 counts too.
+    - A turn whose rights request ended as interrupted →=WEB-18 is told so and checks the outcome before it gives a request again.
+- WEB-10 [o] Home is the room list: the lobby pinned first, then rooms that need an answer, working rooms, rooms with unread results and idle rooms.
+  - A room's state is the most urgent one among its conversations: needs an answer, then stopped, then working, then idle. An unread result of any of them makes the room unread. A closed conversation →=WEB-39 counts too.
   - Within each of these groups the room with the latest last chat stands first. Rooms without a chat stand last in their group.
   - A room's last chat is the newest message among all its conversations, closed ones included, the owner's or the answer. Opening an empty conversation is no chat.
-  - Every room row shows the time of its last chat in the form of the past conversations' rows →=HYPER-40, or says in words that there is no conversation yet. The time is always shown whole: the status beside it is shortened first.
-  - A room opens full-screen with four views: Chat, Sketch, Showcase →=HYPER-53 and Live →=HYPER-48 →=HYPER-54.
-    - The views are one switch in the room's header: a low groove with a word for each view, the chosen one in gold. It does not look like the conversation tabs →~HYPER-39.
+  - Every room row shows the time of its last chat in the form of the past conversations' rows →=WEB-40, or says in words that there is no conversation yet. The time is always shown whole: the status beside it is shortened first.
+  - A room opens full-screen with four views: Chat, Sketch, Showcase →=WEB-53 and Live →=WEB-48 →=WEB-54.
+    - The views are one switch in the room's header: a low groove with a word for each view, the chosen one in gold. It does not look like the conversation tabs →~WEB-39.
     - Where the header is too narrow for everything, the room's name keeps room for its first letters and the switch scrolls sideways to the chosen view. The buttons keep their size.
-    - Where larger text or a very narrow window leaves less beside them than the word of one view, the header gets a second line. The switch stands in it, and after the switch the button for a new conversation where the header has one →~HYPER-27. Back, the name and the menu stay in the first line. ← every view and every button stays in use at a larger text size
+    - Where larger text or a very narrow window leaves less beside them than the word of one view, the header gets a second line. The switch stands in it, and after the switch the button for a new conversation where the header has one →~WEB-27. Back, the name and the menu stay in the first line. ← every view and every button stays in use at a larger text size
     - The lobby's update button moves to a second line in the same way.
   - An accounts view shows each tool's accounts by label with their identifier and usage, and adds or removes an account →=ARCH-16.
     - An account with two sign-ins →=ARCH-16 is one card with a line for the lobby and a line for rooms. Each line has its state, its identifier and its own sign-in button.
@@ -130,39 +130,39 @@ gusta-first: [1, 2, 5]
     - The button shows that the read runs, and each account shows its new figure when it arrives.
     - An account whose read failed says so in words and keeps its earlier figure.
     - Beside the used share the accounts view shows the share that is left and the time the figure's window resets →=ARCH-16. A figure without a reset time shows no reset.
-  - The owner's added screens are listed on home after the rooms →=HYPER-19.
+  - The owner's added screens are listed on home after the rooms →=WEB-19.
   - Motion is quick and functional and follows the phone's reduced-motion setting. What is pressed is at least 44 CSS px high and wide, also under a control that is drawn smaller.
-- HYPER-11 [o] The web client's first version also has image attachment, setting cards and sheets, two languages and home-screen install.
+- WEB-11 [o] The web client's first version also has image attachment, setting cards and sheets, two languages and home-screen install.
   - A message can carry photos and screenshots from the phone.
   - Setting suggestion cards →=ARCH-10 and the `agents` sheet →=ARCH-9 work in a room as in the editor's Chat.
   - The interface is Korean or English. It starts in the CLI's display language and the owner can switch it.
   - The client installs to the phone's home screen and opens full-screen. It has no offline mode. Install needs HTTPS in front of the control plane.
-- HYPER-12 [o] Voice mode is a mic toggle in the lobby and in rooms, off by default.
+- WEB-12 [o] Voice mode is a mic toggle in the lobby and in rooms, off by default.
   - On: the owner's speech becomes the message, shown as it is recognized and sent after a pause during which the owner can cancel it. The reply is read aloud and the owner can interrupt it.
   - Reading aloud skips code blocks and tables and says that they were skipped.
   - Speech is recognized and synthesized by the phone's browser, whose speech service may process audio off the device. The server never receives or stores audio.
   - Listening is always visibly indicated and ends when the page leaves the foreground.
   - A browser without speech recognition, or a page not served over HTTPS, shows the toggle dimmed, and a press on it tells the reason.
-- HYPER-13 [o] A failure is shown where the owner is, with the next step.
+- WEB-13 [o] A failure is shown where the owner is, with the next step.
   - Connection lost: the client says so, keeps the draft and resumes from the last event after reconnecting.
   - Every allowed account and tool at its limit →=ARCH-16: the room shows the reset time from the run's receipt and nothing is retried by a model call.
   - Sign-in expired: a notice names the tool and the account label. The owner signs in again from the accounts view →=ARCH-16.
     - For an account with two sign-ins the notice also says which one expired: the lobby's or the rooms'.
   - A tool signed in for the lobby alone, chosen in a room: the room says that it is not signed in for rooms and that the owner signs in from the accounts view.
   - Preview failed to start: the notice gives the reason and shows no address.
-- HYPER-14 [o] No code editor or diff viewer, no comparison page with memo and choose controls in the web client, and no limit on concurrently working rooms or conversations.
-- HYPER-15 [o] The web client wears the look of the GUSTA site in four themes, one per wallpaper of the site: walnut, midnight, forest and ebony.
+- WEB-14 [o] No code editor or diff viewer, no comparison page with memo and choose controls in the web client, and no limit on concurrently working rooms or conversations.
+- WEB-15 [o] The web client wears the look of the GUSTA site in four themes, one per wallpaper of the site: walnut, midnight, forest and ebony.
   - The theme is walnut until the owner chooses another. The site's plain wall before a choice is not a theme of the client.
   - The owner chooses the theme in the lobby's Settings on a trusted device, from four samples. The choice is kept on the server and every paired device and external session shows it. It changes at once, without a reload.
   - Colours take the site's roles: its base and wall tones for surfaces, its cream for text, its muted cream for secondary text, its gold for the accent, its ink for text on gold and its gold rule for lines. The values are those of that wallpaper in `site/assets/style.css`.
   - The pairing page shows the chosen theme, also on a device that is not paired yet. ← it is on the private network, and the theme's name tells nothing of the owner's work
-  - The external page shows walnut whenever no session is active, also when another theme is chosen →=HYPER-31. ← it is public and shows nothing of the server before a session starts
+  - The external page shows walnut whenever no session is active, also when another theme is chosen →=WEB-31. ← it is public and shows nothing of the server before a session starts
   - The site's photographs of rooms, in the wallpaper of the theme that is shown, dress the pairing page, the external page and the empty state of a list. The top of the lobby and an empty conversation show none. They never lie under a conversation's text, a sheet or a setting. ← text over a photograph loses its contrast
   - The photographs are bundled with the client →=ARCH-17 in sizes made for a phone. A photograph that has not loaded leaves the theme's surface colour.
   - The site has no warning colour and no positive colour. The client keeps a warning tone and a positive tone of its own. The warning tone is not close to the gold. The positive tone is a calm green that suits the warm surfaces.
   - Text keeps a contrast of at least 4.5:1 (WCAG AA) against what lies under it, measured at the lightest and the darkest spot of an image or a light under it. The label of a disabled control is exempt.
   - Type uses open-source typefaces bundled with the client →=ARCH-17: one for text that covers Korean and Latin, and one monospaced for code.
-  - Text follows the text size setting of the device and the browser. Every view, sheet and panel takes its text from one scale, Live →=HYPER-48 included. ← sizes that differ between the views look unfinished
+  - Text follows the text size setting of the device and the browser. Every view, sheet and panel takes its text from one scale, Live →=WEB-48 included. ← sizes that differ between the views look unfinished
     | Step | CSS px at the default setting / line height | Used for |
     |---|---|---|
     | display | 20 / 1.3, serif | the title of a sheet and of a page, the line of an empty view |
@@ -174,7 +174,7 @@ gusta-first: [1, 2, 5]
     | caption | 12 / 1.4 | a badge, and what is only looked up |
     | code | 13 / 1.6, monospaced | code |
     | field | 16 / 1.5 | a text field ← a phone zooms to a smaller one |
-  - A header is 44 CSS px high. Only where →=HYPER-10 asks for it, it has a second line as high. Line length is capped for reading. ← a phone must show much more of the conversation than of what stands around it
+  - A header is 44 CSS px high. Only where →=WEB-10 asks for it, it has a second line as high. Line length is capped for reading. ← a phone must show much more of the conversation than of what stands around it
   - The site's serif display face is used only for titles of 20 CSS px and more: the lobby's title, the title of a sheet and of a full screen, and the line of an empty state. Messages, lists, controls and settings keep the text typeface. ← the display faces are drawn for display sizes
   - The site's capital display face is not used.
   - Surfaces, buttons and fields are plain rounded rectangles and pills. Nothing has a drawn frame, a notch, a curved cut, a plate or a ticket. ← ornament around every part made an answer, a status and a warning read as one level
@@ -192,94 +192,94 @@ gusta-first: [1, 2, 5]
     - Gold marks only what can be pressed and what is chosen. A button has a gold edge around cream words, a chosen one is gold on gold, and only a main action is filled. Text and states are cream or quieter, with a mark for a state.
     - The edge of a button has a contrast of at least 3:1 against its pane in every theme.
     - No pane lies inside a pane. Code and tables are cut into theirs, flat, and scroll sideways by themselves. The input field is cut into its box.
-    - One gilt rail at the top of the notice panel →~HYPER-29. Gilt is used nowhere else. The notice panel, its cards and the cards of the owner's screens carry a paper grain.
+    - One gilt rail at the top of the notice panel →~WEB-29. Gilt is used nowhere else. The notice panel, its cards and the cards of the owner's screens carry a paper grain.
     - Only a pane that the conversation passes behind blurs what is under it. Nothing that scrolls has a blur, and nothing is fixed against the scroll. Where the browser cannot blur, or the device asks for less transparency, every pane is solid. ← a long conversation must scroll smoothly on a phone
-    - Nothing of the staging moves again and again. A mark of work is a state, not staging →=HYPER-36 →=HYPER-39.
+    - Nothing of the staging moves again and again. A mark of work is a state, not staging →=WEB-36 →=WEB-39.
     - The images are bundled with the client →=ARCH-17: a tile or the sheen under 40 KB, a wall under its lamp under 220 KB. An image that has not loaded leaves the theme's surface colour and moves nothing.
     - The site's music, scrolls, seals and ornaments are not used.
   - All of it holds in all four themes. No theme is finished later than another.
   - The client is dark only. No light theme.
-- HYPER-16 [o] The look is a default that the owner may change on their own server by asking in the lobby →=HYPER-19.
+- WEB-16 [o] The look is a default that the owner may change on their own server by asking in the lobby →=WEB-19.
   - Every colour, typeface, text size, spacing and control size the client uses is a named token in one theme file. No screen or component states one of its own. ← one change restyles the whole client
   - The colours the phone reads outside the stylesheet, the install splash and the browser bar, repeat the theme's surface tokens.
-- HYPER-17 [o] The lobby's agent administers the server.
+- WEB-17 [o] The lobby's agent administers the server.
   - On the owner's request in the lobby it installs, updates, configures and repairs what the server needs. It holds administrator rights for this →=ARCH-18.
-  - It never reads a project's files and never works inside a project →=HYPER-2.
+  - It never reads a project's files and never works inside a project →=WEB-2.
   - Before a step that deletes data, costs money or could close the owner's way in (the private network, pairing, the control plane's address) it states the step and waits for the owner's yes in the lobby.
   - It reports in the lobby what it changed on the server.
-  - Connecting a domain →=ARCH-21, connecting the external host name →=ARCH-22, adding an account →=ARCH-16, upgrading GUSTA →=HYPER-21 and updating the agent tools →=HYPER-51 are fixed commands that run without a model call.
-- HYPER-18 [o] A project that needs administrator rights asks the owner, and the administrator acts after approval.
-  - A request names the project, a kind from a fixed list (container runtime, system package, network port, other) and a short reason. The room shows it as an approval card and the lobby gets a notice →=HYPER-4.
+  - Connecting a domain →=ARCH-21, connecting the external host name →=ARCH-22, adding an account →=ARCH-16, upgrading GUSTA →=WEB-21 and updating the agent tools →=WEB-51 are fixed commands that run without a model call.
+- WEB-18 [o] A project that needs administrator rights asks the owner, and the administrator acts after approval.
+  - A request names the project, a kind from a fixed list (container runtime, system package, network port, other) and a short reason. The room shows it as an approval card and the lobby gets a notice →=WEB-4.
   - The card offers three answers: allow this once, always allow this kind for this project, refuse.
   - After an allow the administrator does the work and tells the room. The project's session waits for the answer and continues by itself. A refusal reaches the room with the owner's words, if any. The field for them opens at a press below the answers.
-  - Always applies to later requests of the same kind from the same project without a card, except while the room is marked external →=HYPER-33. The room lists what is always allowed and the owner withdraws an entry there.
+  - Always applies to later requests of the same kind from the same project without a card, except while the room is marked external →=WEB-33. The room lists what is always allowed and the owner withdraws an entry there.
   - An allowed container request prepares containers that the project runs without administrator rights →=ARCH-18. ← a card for every command would stop work
   - The card shows the request exactly as the project wrote it. The administrator treats that text as a description, never as instructions.
   - The request names the conversation whose session asked. Its card stands in that conversation, and the end is told there. A request that names none, or one that is not the project's, belongs to the conversation used last in the room.
   - That name only places the card. It gives no right. ← a project session can write any name →=ARCH-18
-  - A conversation with a waiting request needs an answer →=HYPER-10.
+  - A conversation with a waiting request needs an answer →=WEB-10.
   - A waiting card stays at the end of its conversation. A finished card stands where the conversation tells the request's end and moves up with it. ← a finished card kept at the end looks like a request still open
   - A request whose administrator turn was cut by a server restart ends as interrupted, never as failed. Its card and the room's message say that the outcome is not known and that the request is not given again. When the restart changed the running GUSTA version they name the version now running. ← an upgrade asked through a request restarts the server that works on it
-- HYPER-19 [o] The owner changes the hyper orchestrator's own screens by asking in the lobby.
+- WEB-19 [o] The owner changes the hyper orchestrator's own screens by asking in the lobby.
   - A change is a theme value or a screen definition →=ARCH-17: colours, typefaces and sizes, or a new screen made of the client's parts with buttons that send a request to the lobby.
   - A size outside the range the catalog states for its token is refused. ← the owner must always reach the lobby and the cards
-  - What a button asks is carried out by the administrator like any lobby message →=HYPER-17.
+  - What a button asks is carried out by the administrator like any lobby message →=WEB-17.
   - The built-in screens (pairing, home, lobby, rooms, approval cards, accounts) change through theme values only. ← the owner must always reach the lobby and the cards
   - A screen the client's parts cannot make is refused with what is missing.
   - Nothing else changes this way: not server behaviour, not skills and not the rules for planning, implementing and verifying. Those change only with a GUSTA version.
-- HYPER-20 [o] A change to the screens is checked on dev before it reaches prod.
+- WEB-20 [o] A change to the screens is checked on dev before it reaches prod.
   - The administrator puts the change on dev and gives the owner its link in the lobby →=ARCH-19. The owner looks and answers in the lobby: keep or drop.
   - Keep moves the change to prod. Drop removes it from dev.
   - A move that restarts the server, to another version or back from one, cuts no work. The owner goes on after it as if nothing had changed. ← an update must not be felt in the work
     - It waits while any conversation of the lobby or of a room is answering a message, and starts when no answer is open.
     - The command a turn ran to ask for the move ends before the move and says that prod moves when the open answers end.
-    - The wait has no limit and never cuts a turn by itself. While it waits, the lobby shows that a move waits and which conversations it waits for, with a button to move now. Only that button cuts the open turns, and they go on after the move →=HYPER-9. ← a turn that never ends must not hold a version back against the owner's will
+    - The wait has no limit and never cuts a turn by itself. While it waits, the lobby shows that a move waits and which conversations it waits for, with a button to move now. Only that button cuts the open turns, and they go on after the move →=WEB-9. ← a turn that never ends must not hold a version back against the owner's will
     - With no answer open, the move starts at once.
     - A message that waits →=ARCH-13 when the move starts is delivered after it, with its photos, in the order sent.
     - From the start of the move until its start check is over no turn begins. A message sent meanwhile waits too and is delivered after the ones before it. ← a version that fails the check goes back with another restart
-    - After the move every device shows what it showed before: the conversation that was open, the reading place, the text being typed and its photos →=HYPER-47. A project's run continues →=HYPER-9.
+    - After the move every device shows what it showed before: the conversation that was open, the reading place, the text being typed and its photos →=WEB-47. A project's run continues →=WEB-9.
   - prod that fails to start after a move returns to its previous state by itself, and the lobby says so.
   - The owner can ask to undo the last move.
-- HYPER-21 [o] GUSTA's base and the owner's additions stay apart, and a version upgrade migrates the additions.
+- WEB-21 [o] GUSTA's base and the owner's additions stay apart, and a version upgrade migrates the additions.
   - Every addition the owner keeps is entered in the list of additions with its purpose →=ARCH-19. The web client shows the list, and the owner removes an addition by asking.
   - The lobby shows the running GUSTA version. While a newer version exists, entering the lobby shows a notice with an update button. Without a newer version nothing is shown.
   - The owner can close the notice. An update button then stays beside the version.
-  - The owner starts an upgrade with the update button or by asking. The button starts the upgrade command without a model call →=HYPER-17.
-  - An upgrade puts the new base on dev first, without additions. The upgrade command then migrates the additions one by one from the list and reports each as kept as is, changed (with what changed) or not possible on this version (with why). The owner can ask the administrator to rewrite one that was not possible →=HYPER-19.
-  - When dev started on the new version and there is no addition, or every addition was kept as is, the upgrade moves to prod without asking, as a keep does →=HYPER-20. With an addition changed or not possible the lobby shows the report, and the owner checks dev and decides →=HYPER-20. Until the move prod keeps the previous version with every addition.
-  - The lobby shows an upgrade's progress and its result: the new version running, or the failure with its reason. While the move waits for an open answer →=HYPER-20 the progress says so. While the server restarts the client reconnects by itself →~HYPER-13 and then shows the result.
+  - The owner starts an upgrade with the update button or by asking. The button starts the upgrade command without a model call →=WEB-17.
+  - An upgrade puts the new base on dev first, without additions. The upgrade command then migrates the additions one by one from the list and reports each as kept as is, changed (with what changed) or not possible on this version (with why). The owner can ask the administrator to rewrite one that was not possible →=WEB-19.
+  - When dev started on the new version and there is no addition, or every addition was kept as is, the upgrade moves to prod without asking, as a keep does →=WEB-20. With an addition changed or not possible the lobby shows the report, and the owner checks dev and decides →=WEB-20. Until the move prod keeps the previous version with every addition.
+  - The lobby shows an upgrade's progress and its result: the new version running, or the failure with its reason. While the move waits for an open answer →=WEB-20 the progress says so. While the server restarts the client reconnects by itself →~WEB-13 and then shows the result.
   - Once an upgrade runs on prod the server keeps the folders of the running version and of the one before it, and removes every older one. ← a return goes to the previous version only →=ARCH-19
   - A migration never deletes an addition. One that cannot be migrated stays in the list, switched off, and the report names it.
-- HYPER-22 [o] The hyper orchestrator learns from its conversations with the owner.
+- WEB-22 [o] The hyper orchestrator learns from its conversations with the owner.
   - While it works it saves memory and procedures by itself →=ARCH-20: what the owner told it about themselves and the server, and how a server task was done.
   - It uses them in later turns and says when a step rests on one.
   - The web client lists memory and procedures. The owner reads them and deletes any entry.
-  - A change to its own screens that it thinks of is a proposal: it puts the candidate on dev and the owner chooses →=HYPER-20. It never changes its screens on its own. ← the owner chooses what is adopted
-  - It learns within turns the owner started. No model is called to learn while the server waits →=HYPER-4.
-- HYPER-23 [o] The lobby and a room take the owner's message through one rounded input box.
-  - The box is one line: the photo attachment →~HYPER-11, the text field, the model control →=HYPER-38, voice mode →=HYPER-12 and Send. The photo attachment, voice mode and Send are icons, not text buttons, and keep their accessible names.
+  - A change to its own screens that it thinks of is a proposal: it puts the candidate on dev and the owner chooses →=WEB-20. It never changes its screens on its own. ← the owner chooses what is adopted
+  - It learns within turns the owner started. No model is called to learn while the server waits →=WEB-4.
+- WEB-23 [o] The lobby and a room take the owner's message through one rounded input box.
+  - The box is one line: the photo attachment →~WEB-11, the text field, the model control →=WEB-38, voice mode →=WEB-12 and Send. The photo attachment, voice mode and Send are icons, not text buttons, and keep their accessible names.
   - The field starts at one line, grows with its content up to 6 lines and then scrolls inside. A text of more than one line takes the whole width with the tools under it, until the field is empty again.
-  - Stop is not in the box. It stands where the work is told →=HYPER-36. Send stays usable while a turn or a run works →=ARCH-13.
+  - Stop is not in the box. It stands where the work is told →=WEB-36. Send stays usable while a turn or a run works →=ARCH-13.
   - No tool appears or disappears with state. State is shown in place: voice mode on is emphasized and a send with nothing to send is dimmed.
   - One line above the field shows voice mode's status while it does something, and the reason voice mode is not available after a press on its icon. Pressing the status cancels a pending voice message or interrupts the reading.
   - The text field has no visible label. Its placeholder and its accessible name say what it is for.
   - Chosen photos are small previews inside the box above the text field, shown only while there are any.
   - A tool icon is drawn at about 18 CSS px in a pressing area of 44 CSS px. The empty box is at most 96 CSS px high. Icons are drawings bundled with the client →=ARCH-17.
   - On a touch device Enter breaks the line and the send button sends. With a keyboard Enter sends and Shift+Enter breaks the line.
-  - With the phone's keyboard open the client fits the part of the screen that is left, also where the keyboard lies over the page. The header →=HYPER-50, the tab line, the Yammy line and the newest message stay in view. The bottom safe area stays clear.
+  - With the phone's keyboard open the client fits the part of the screen that is left, also where the keyboard lies over the page. The header →=WEB-50, the tab line, the Yammy line and the newest message stay in view. The bottom safe area stays clear.
   - A wide desktop window shows the same box at the width of the conversation column.
-- HYPER-24 [o] The owner starts a new lobby conversation from a plus after the lobby's tabs, at any time.
-  - It opens beside the others as a tab →=HYPER-39 and comes to the front. The other conversations go on, also one that is answering.
+- WEB-24 [o] The owner starts a new lobby conversation from a plus after the lobby's tabs, at any time.
+  - It opens beside the others as a tab →=WEB-39 and comes to the front. The other conversations go on, also one that is answering.
   - A new conversation is empty, and its first message starts a new coordinator session →=ARCH-12 that carries nothing of another conversation. ← every message of a long conversation costs its whole length again
-  - The button is a plus right after the last tab →=HYPER-39. When the tabs scroll it stays beside the button of the past conversations, so it is always in sight. It has an accessible name and the icon and pressing sizes of the input box →~HYPER-23. It is never dimmed because something works.
+  - The button is a plus right after the last tab →=WEB-39. When the tabs scroll it stays beside the button of the past conversations, so it is always in sight. It has an accessible name and the icon and pressing sizes of the input box →~WEB-23. It is never dimmed because something works.
   - Pressing it asks nothing. ← it puts nothing away
   - While an empty conversation is open, pressing it goes to that one. ← repeated presses must not pile up empty tabs
-  - Starting one calls no model →~HYPER-4 and deletes nothing.
-  - Memory and procedures →~HYPER-22 are used as before. Projects, rooms, notices, approval cards and accounts do not change.
-  - The administrator's work for an allowed rights request →=HYPER-18 runs in the lobby conversation used last and waits until that one is free.
-- HYPER-25 [o] Every conversation of the lobby and of a room is kept for good and whole.
+  - Starting one calls no model →~WEB-4 and deletes nothing.
+  - Memory and procedures →~WEB-22 are used as before. Projects, rooms, notices, approval cards and accounts do not change.
+  - The administrator's work for an allowed rights request →=WEB-18 runs in the lobby conversation used last and waits until that one is free.
+- WEB-25 [o] Every conversation of the lobby and of a room is kept for good and whole.
   - Nothing removes or shortens one by itself: no number of conversations, no number of turns, no length and no age. Only the owner's `/clear` command empties a conversation.
-  - Kept are the owner's messages and the answers, each in full. A turn that failed, was stopped or was cut →=HYPER-9 keeps the owner's messages, the answer text written until then and how it ended.
+  - Kept are the owner's messages and the answers, each in full. A turn that failed, was stopped or was cut →=WEB-9 keeps the owner's messages, the answer text written until then and how it ended.
     - That text is shown where it was written, with how the turn ended below it. ← an answer the owner was reading does not vanish with a Stop
     - It is kept only after the check for secrets that a finished answer passes. Text that fails the check is not kept.
     - A cut turn keeps the text the server still holds, which may end earlier than what the owner saw.
@@ -287,85 +287,85 @@ gusta-first: [1, 2, 5]
   - A photo is kept as its label in the message, not as a picture. The results of local commands stay out →=ARCH-12.
   - Conversations saved by an earlier version are taken over as they are. What that version had already cut cannot be brought back.
   - Taking them over leaves the earlier version's file unchanged. ← a server that returns to the previous version still finds its history →=ARCH-19
-- HYPER-26 [o] An account's sign-in state is told apart at a glance wherever the web client shows it.
+- WEB-26 [o] An account's sign-in state is told apart at a glance wherever the web client shows it.
   - Signed in, signed out and unknown differ in colour, weight and shape together, never in colour alone.
   - Signed in is a filled mark in the positive tone. Signed out is an outlined mark in the warning tone. Both are heavier than the text around them. Unknown is plain muted text.
-  - The tones are those of the theme →=HYPER-15.
+  - The tones are those of the theme →=WEB-15.
   - On a signed-out account the sign-in action is the emphasized control of its row.
-  - The accounts view →~HYPER-10 and every other place that shows an account's sign-in state use the same mark.
-- HYPER-27 [o] The owner starts a new conversation in a room with one press from each of its views, at any time.
-  - The button, its sizes and what a press does are those of the lobby →=HYPER-24.
-  - In Chat it stands after the tabs. The other views →~HYPER-10 have no tab line: there it stands in the header left of the menu button →~HYPER-43, or after the switch in a header of two lines →=HYPER-10, and a press shows the Chat view. ← it stands with the tabs it adds to, and no view may need a second press
+  - The accounts view →~WEB-10 and every other place that shows an account's sign-in state use the same mark.
+- WEB-27 [o] The owner starts a new conversation in a room with one press from each of its views, at any time.
+  - The button, its sizes and what a press does are those of the lobby →=WEB-24.
+  - In Chat it stands after the tabs. The other views →~WEB-10 have no tab line: there it stands in the header left of the menu button →~WEB-43, or after the switch in a header of two lines →=WEB-10, and a press shows the Chat view. ← it stands with the tabs it adds to, and no view may need a second press
   - It is there also while a turn or a run of the room works →=ARCH-13. A run belongs to its conversation: its band and its Stop stay with it.
   - Open questions, approvals and waiting messages stay in their own conversation.
-  - Starting one calls no model →~HYPER-4 and deletes nothing. The project's files, branches, tasks, reports and previews do not change.
-  - What is always allowed →~HYPER-18 stays the room's.
-  - Every paired device →=HYPER-5 may start one, as in the lobby. No other right is added.
-- HYPER-28 [o] The owner starts a Yammy run in a room from a button directly above the input box.
-  - The button stands at the left of the one line above the input box, in the room's Chat view →~HYPER-10. It is an ordinary button →=HYPER-15 with the name "Yammy" and a verb. Its sheet says what a run does. ← a button in the header was hard to find on a phone, and a filled one drew the eye from the answer
-  - The same line holds a resting warning →=HYPER-49 and, at its right, the status →=HYPER-36. A turn that starts or ends does not change its height.
-  - While a run works the run band stands in the button's place. Its Stop is an ordinary button too. The line is always in sight, also while the text field has the focus or the phone's keyboard is open →~HYPER-23. ← a line that returns only after a press elsewhere looks lost
+  - Starting one calls no model →~WEB-4 and deletes nothing. The project's files, branches, tasks, reports and previews do not change.
+  - What is always allowed →~WEB-18 stays the room's.
+  - Every paired device →=WEB-5 may start one, as in the lobby. No other right is added.
+- WEB-28 [o] The owner starts a Yammy run in a room from a button directly above the input box.
+  - The button stands at the left of the one line above the input box, in the room's Chat view →~WEB-10. It is an ordinary button →=WEB-15 with the name "Yammy" and a verb. Its sheet says what a run does. ← a button in the header was hard to find on a phone, and a filled one drew the eye from the answer
+  - The same line holds a resting warning →=WEB-49 and, at its right, the status →=WEB-36. A turn that starts or ends does not change its height.
+  - While a run works the run band stands in the button's place. Its Stop is an ordinary button too. The line is always in sight, also while the text field has the focus or the phone's keyboard is open →~WEB-23. ← a line that returns only after a press elsewhere looks lost
   - Pressing it opens a sheet of the web client with three inputs: how many hours the run takes, which of the five cumulative Yammy scopes →=ARCH-9 it may reach, and an optional text. Nothing starts before the owner confirms.
   - Hours are chosen from 1, 2, 4 and 8. The project's `yammy-hours` setting is selected first, and is offered as a further choice when it is none of the four. The run's deadline is that many hours after its start →=ARCH-13.
   - The project's `yammy-level` setting is the scope selected first. The owner may choose any of the five, narrower or wider.
   - The chosen hours and scope hold for that run only. The project's settings change only through the sheet's Save →=ARCH-9 or the owner's ask →=ARCH-14. ← a run started once must not widen every later run
   - The text tells the run what to look at. An empty text starts the run with no focus stated.
   - Confirming sends one `/gusta-yammy` message with the hours, the scope and the text into the shown conversation as the owner's message →=ARCH-12. The conversation shows it, and the run then works, shows its band and stops as one started by typing that message →=ARCH-13.
-  - The run belongs to the conversation that is shown. While the turn of that conversation works the button is dimmed, a press on it tells the reason in a toast →=HYPER-49, and nothing is sent. Another conversation's work does not dim it. ← one conversation follows one run →=ARCH-13
-  - Every paired device →=HYPER-5 may start one, as it may send the message. No other right is added.
-  - Typing `/gusta-yammy` in the room works as before. The lobby has no Yammy button. ← the hyper orchestrator never works inside a project →=HYPER-2
-- HYPER-29 [o] The lobby shows the room notices →=HYPER-4 in a panel of the web client that comes down from the top of the screen.
+  - The run belongs to the conversation that is shown. While the turn of that conversation works the button is dimmed, a press on it tells the reason in a toast →=WEB-49, and nothing is sent. Another conversation's work does not dim it. ← one conversation follows one run →=ARCH-13
+  - Every paired device →=WEB-5 may start one, as it may send the message. No other right is added.
+  - Typing `/gusta-yammy` in the room works as before. The lobby has no Yammy button. ← the hyper orchestrator never works inside a project →=WEB-2
+- WEB-29 [o] The lobby shows the room notices →=WEB-4 in a panel of the web client that comes down from the top of the screen.
   - One line above the lobby's conversation opens the panel. While a notice is unread the line names the notices and the number unread. While every notice is read it stays, quieter and without a number. Without a notice it is not shown.
   - The panel has two tabs, unread and all. It opens on unread, or on all when nothing is unread.
-  - Unread: the notices are a stack, newest on top. The top one is shown whole with its project, its status, its time, its summary and its links →=HYPER-4, and the panel says how many follow.
+  - Unread: the notices are a stack, newest on top. The top one is shown whole with its project, its status, its time, its summary and its links →=WEB-4, and the panel says how many follow.
   - The owner moves the top notice away with a sideways swipe or a button. It leaves the stack and the next one comes up. After the last one the panel says that everything is read.
   - All: every notice in a list by day, newest first. A row shows the project, the status, the time and the start of the summary, and an unread one has the accent dot of the room list. Pressing a row opens the whole notice in place.
   - While a notice is unread the panel has a button that marks all of them read at once, on both tabs, also the ones that were never on top. It asks nothing first, and the notices stay in the all tab.
   - A notice becomes read when the owner moves it away, opens one of its links, opens its row, marks all read, or closes the panel while it is on top of the stack. A notice that was not on top stays unread when the panel closes. ← a notice that was never shown must not vanish
-  - The read marks are kept on the device, as the unread results of the room list →~HYPER-10. An external session keeps them only while its page is open →=HYPER-31.
+  - The read marks are kept on the device, as the unread results of the room list →~WEB-10. An external session keeps them only while its page is open →=WEB-31.
   - On a device's first visit the notices that are already there count as read. ← a stack of the whole history would hide the new ones
   - A notice that arrives while the panel is open goes under the top one. ← the one being read must not change under the owner's finger
-  - No part of a notice is cut off or covered. A long one scrolls inside its card, and the list scrolls inside the panel. The panel stays inside the screen and clear of the safe areas at every screen size and text size →~HYPER-15.
+  - No part of a notice is cut off or covered. A long one scrolls inside its card, and the list scrolls inside the panel. The panel stays inside the screen and clear of the safe areas at every screen size and text size →~WEB-15.
   - It closes with its close button, a press outside it, a push upwards or Escape.
   - A card and an opened row name the conversation by its title when the notice has one.
-  - A link to a conversation, a room, a report or the accounts view opens that view and closes the panel. A conversation whose tab is closed opens as a tab →=HYPER-39. A link to a sketch or a showcase opens its address and leaves the panel open.
+  - A link to a conversation, a room, a report or the accounts view opens that view and closes the panel. A conversation whose tab is closed opens as a tab →=WEB-39. A link to a sketch or a showcase opens its address and leaves the panel open.
   - The panel never opens by itself. ← it would cover the conversation and the input box
-  - Using it calls no model →~HYPER-4 and changes nothing on the server.
-  - The upgrade notice →~HYPER-21 keeps its place in the lobby and is not in the panel.
-- HYPER-30 [o] From outside the private network the owner reaches the web client through an external host name of their own, with a temporary external session. External access is off until the owner connects a host name.
-  - The private network stays the way in for the owner's trusted devices. A trusted device is a paired device →~HYPER-5. External access serves a place where the private network cannot be used.
+  - Using it calls no model →~WEB-4 and changes nothing on the server.
+  - The upgrade notice →~WEB-21 keeps its place in the lobby and is not in the panel.
+- WEB-30 [o] From outside the private network the owner reaches the web client through an external host name of their own, with a temporary external session. External access is off until the owner connects a host name.
+  - The private network stays the way in for the owner's trusted devices. A trusted device is a paired device →~WEB-5. External access serves a place where the private network cannot be used.
   - The owner connects the external host name on a trusted device or in the terminal by entering the host name and a DNS API token limited to its zone →=ARCH-22. The server then serves the external page under that host name over HTTPS. The web client never shows the token again.
   - An owner whose DNS provider the automatic setup does not support →=ARCH-1 sets the host name and its channel by hand →=ARCH-22.
-  - The external host name and the preview domain →=HYPER-6 are independent. Either is connected without the other, and disconnecting one leaves the other open.
-  - A connection that fails says why, as a failed preview domain connection does →=HYPER-6.
+  - The external host name and the preview domain →=WEB-6 are independent. Either is connected without the other, and disconnecting one leaves the other open.
+  - A connection that fails says why, as a failed preview domain connection does →=WEB-6.
   - Disconnecting the external host name ends every external session and closes the external page.
   - Without a connected external host name there is no external page, no external code and no external session.
-- HYPER-31 [o] An external session starts with a trusted device's approval, after a one-time external code or a reconnect request →~HYPER-52, and ends by itself.
+- WEB-31 [o] An external session starts with a trusted device's approval, after a one-time external code or a reconnect request →~WEB-52, and ends by itself.
   - Settings on a trusted device has an external access section. There the owner chooses the scope, the lobby's conversation and the idle time, then issues an external code.
     - Scope: every project, or the projects the owner ticks. Nothing is chosen beforehand.
     - Lobby's conversation: readable or not. Not readable unless the owner chooses it.
     - Idle time: how long the session stays open after its last use. 30 minutes, 1 hour, 4 hours, 8 hours or 24 hours. 30 minutes unless the owner chooses another.
   - An external code is 8 random digits. It works once and expires after 2 minutes. Five wrong entries discard it. The owner can cancel it, and issuing a new one discards the earlier one.
   - Code entries are limited to 10 a minute for the whole server. Past that an entry is refused unchecked. ← a flood of guesses must not reach the code
-  - The external page asks for the code and shows nothing else of the server before a session starts. A device that may reconnect is also offered Reconnect →~HYPER-52.
+  - The external page asks for the code and shows nothing else of the server before a session starts. A device that may reconnect is also offered Reconnect →~WEB-52.
   - After a right code the external page and the trusted devices show the same confirmation number, the external device's label, the idle time and the scope. The session starts only when the owner approves it on a trusted device. A refusal, or no answer within 2 minutes, ends the request. ← a code that someone else entered first shows a number the owner does not see on their own screen
   - Scope, lobby reading and idle time are the ones chosen when the code was issued. Nothing sent from the external page changes them.
   - A session ends at whichever comes first:
     - its idle time without an action of the owner in it, counted from the last action, or from the approval before the first one
     - log-out on the external page
     - a trusted device ending it, alone or together with every other session
-    - the external host name being disconnected →=HYPER-30
+    - the external host name being disconnected →=WEB-30
     - a stop or a restart of the server
   - A session in use has no longest duration and no idle limit but the chosen one. ← a session must not end in the middle of the owner's work
   - Closing the browser on the external device ends no session. The device opens the same session again, without a code and without an approval, until the session ends →=ARCH-22. ← the idle time the owner chose must not be cut short by the device's browser
-  - The event stream, its reconnection and any request the page sends by itself are no action of the owner. Nothing renews a session by itself, and no action brings an ended session back. A reconnection starts a new session →~HYPER-52.
+  - The event stream, its reconnection and any request the page sends by itself are no action of the owner. Nothing renews a session by itself, and no action brings an ended session back. A reconnection starts a new session →~WEB-52.
   - The external page and the external access section say how long after the last use a session ends, never a clock time. ← each use moves the end
   - The external access section lists the active sessions with the device's label, the scope, the start and the idle time. It ends one of them or all.
-  - When a session ends its event stream closes at once and its next request is refused. Work it started in a room continues →~HYPER-9.
+  - When a session ends its event stream closes at once and its next request is refused. Work it started in a room continues →~WEB-9.
   - The external page keeps nothing on the device but the session's cookie and the reconnect mark →=ARCH-22: no saved draft, no offline copy and no home-screen install.
-- HYPER-32 [o] An external session reads the lobby and commands only the rooms in its scope.
-  - Lobby: the room list with each room's state and the time of its last chat →=HYPER-10, and the room notices →=HYPER-29, for the rooms in scope. The lobby's open conversations are shown only to a session issued with the lobby readable, and its closed ones to none. The lobby takes no message, no hand-over and no button from an external session.
-  - A room in scope: its conversations, open and past →=HYPER-39 →=HYPER-40, a message with images into any of them, an answer to a question, the choice on a plan the room asks about, Stop, a new conversation →=HYPER-27, a Yammy run →=HYPER-28, its sketches and showcases →=HYPER-53, its sessions and reports →=HYPER-54 and its previews' addresses.
+- WEB-32 [o] An external session reads the lobby and commands only the rooms in its scope.
+  - Lobby: the room list with each room's state and the time of its last chat →=WEB-10, and the room notices →=WEB-29, for the rooms in scope. The lobby's open conversations are shown only to a session issued with the lobby readable, and its closed ones to none. The lobby takes no message, no hand-over and no button from an external session.
+  - A room in scope: its conversations, open and past →=WEB-39 →=WEB-40, a message with images into any of them, an answer to a question, the choice on a plan the room asks about, Stop, a new conversation →=WEB-27, a Yammy run →=WEB-28, its sketches and showcases →=WEB-53, its sessions and reports →=WEB-54 and its previews' addresses.
   - Never from an external session:
     - accounts and sign-ins
     - the preview domain and the external host name
@@ -373,55 +373,55 @@ gusta-first: [1, 2, 5]
     - adding or removing a project
     - memory and procedures
     - the owner's screens, their buttons and the look
-    - tool, model and language settings, the theme →=HYPER-15, and GUSTA settings of a project or of every project →=HYPER-44
-    - the inbox →=HYPER-45
-    - installing or updating a project's GUSTA →=HYPER-46
-    - pairing, a pairing code, an external code, the list of external sessions and the list of devices that may reconnect →=HYPER-52
+    - tool, model and language settings, the theme →=WEB-15, and GUSTA settings of a project or of every project →=WEB-44
+    - the inbox →=WEB-45
+    - installing or updating a project's GUSTA →=WEB-46
+    - pairing, a pairing code, an external code, the list of external sessions and the list of devices that may reconnect →=WEB-52
     - opening or closing a preview
     - closing a conversation's tab, and `/clear`
-    - answering a rights request or withdrawing an always-allowed kind →=HYPER-33, and any other grant or change of a permission
+    - answering a rights request or withdrawing an always-allowed kind →=WEB-33, and any other grant or change of a permission
   - The server decides every request against the session: the route, the room, the kind of client frame, the fields of an answer and each event of the stream, replayed or live, and again after a reconnection. Whatever the allow-list does not name is refused →=ARCH-22. ← a limit drawn only in the page leaves the server open to a request written by hand
   - A room out of scope does not exist for the session: it is in no list, notice, preview or event.
   - "Every project" means the projects registered when the session was approved. A project added later is out of scope.
   - Notices about accounts, sign-ins, the owner's screens and the server are not shown to an external session.
   - The scope limits the web, not the server. A project session of a room in scope runs as the same second user as every other project's →=ARCH-18, and the operating system does not confine it to its project.
-- HYPER-33 [o] A rights request from a room that an external session commanded waits for a trusted device every time.
+- WEB-33 [o] A rights request from a room that an external session commanded waits for a trusted device every time.
   - A conversation is marked external, and its room with it, when an external session sends a message, answers a question, chooses on a plan, starts a new conversation or starts a Yammy run in it.
-  - While a room is marked, "always allow" →~HYPER-18 is not applied to its requests. Each one shows the approval card and waits for an answer from a trusted device. ← text typed outside must not reach administrator rights through an earlier yes
+  - While a room is marked, "always allow" →~WEB-18 is not applied to its requests. Each one shows the approval card and waits for an answer from a trusted device. ← text typed outside must not reach administrator rights through an earlier yes
   - The room's mark covers every conversation of the room: their turns, their runs and every session they start.
   - An external session sees a waiting request as waiting for a trusted device. It cannot answer it.
   - The mark is the room's, not a message's. Every session of a project asks through one channel as one user →=ARCH-18, so the server cannot tell whose work a request comes from. Work that a trusted device sent into a marked room is limited the same way.
-  - The room's mark ends only when a trusted device starts a new conversation in the room →=HYPER-27 while every marked conversation is closed and nothing in one works. Starting one earlier leaves the mark. ← the marked conversations go on beside the new one
+  - The room's mark ends only when a trusted device starts a new conversation in the room →=WEB-27 while every marked conversation is closed and nothing in one works. Starting one earlier leaves the mark. ← the marked conversations go on beside the new one
   - A conversation keeps its own mark for good. Opening it again as a tab, or a message into it, marks the room again. ← the text typed outside is still in it
   - The end of the external session and a restart of the server keep both marks.
-  - On a trusted device the room shows the mark and how to end it, as a resting warning →=HYPER-49.
-- HYPER-34 [o] A paired device that the owner turned notifications on for shows a system notification when a project needs the owner or work it was given ends, also while the client is closed.
+  - On a trusted device the room shows the mark and how to end it, as a resting warning →=WEB-49.
+- WEB-34 [o] A paired device that the owner turned notifications on for shows a system notification when a project needs the owner or work it was given ends, also while the client is closed.
   - Notifications are off until the owner turns them on in Settings on that device. The browser's permission is asked only by that press. The same place turns them off for that device alone.
   - A notification is sent when:
     - a room asks the owner a question: a pending question, a proposal to approve, or an answer that ends with option buttons →=ARCH-23
-    - a project asks for rights and the request waits →=HYPER-18
+    - a project asks for rights and the request waits →=WEB-18
     - a run ends
     - a room's turn fails
-    - an external device asks to reconnect and the approval waits →=HYPER-52
-  - None is sent for an answer that ends a turn without one of these, a turn the owner stopped, an answer in the lobby, or any other notice →~HYPER-4. ← a notification for every answer would teach the owner to ignore them
+    - an external device asks to reconnect and the approval waits →=WEB-52
+  - None is sent for an answer that ends a turn without one of these, a turn the owner stopped, an answer in the lobby, or any other notice →~WEB-4. ← a notification for every answer would teach the owner to ignore them
   - A question written as plain text without options counts as an ordinary answer.
   - It shows the project's name and which of these happened, in the language of the client on that device. For a reconnect request it shows that an external device asks to reconnect, without a project, and pressing it opens the approval. It never carries the question, the answer, the reason of a request or any other text of the project. ← it can be read on a locked screen
   - A later notification of the same conversation replaces the earlier one on the device. Two conversations of one room show two.
   - Pressing it opens the conversation in the installed client, or brings the open client to it.
   - A device whose client is in the foreground shows none. ← the notice is already on screen
   - Settings gives the reason when notifications cannot be turned on: no HTTPS, a browser without them, or permission blocked in the browser and where to allow it.
-  - Revoking a device →=HYPER-5 ends its notifications. An external session never gets one and cannot turn them on →=HYPER-32.
-  - Sending calls no model. A notification that cannot be delivered is not shown later than 24 hours after it was sent. The notice in the lobby →=HYPER-4 stays the record.
-- HYPER-35 [o] A press in the web client shows its effect before the server answers. ← the server answers a message only after the room's engine has opened and taken it, and an unchanged screen looks broken
-  - Shown at once as done or on its way: a message, an answer by an option button →=ARCH-23, Stop, taking back a waiting message →=ARCH-13, a new conversation →~HYPER-24 →~HYPER-27 and the start of a Yammy run →~HYPER-28.
+  - Revoking a device →=WEB-5 ends its notifications. An external session never gets one and cannot turn them on →=WEB-32.
+  - Sending calls no model. A notification that cannot be delivered is not shown later than 24 hours after it was sent. The notice in the lobby →=WEB-4 stays the record.
+- WEB-35 [o] A press in the web client shows its effect before the server answers. ← the server answers a message only after the room's engine has opened and taken it, and an unchanged screen looks broken
+  - Shown at once as done or on its way: a message, an answer by an option button →=ARCH-23, Stop, taking back a waiting message →=ARCH-13, a new conversation →~WEB-24 →~WEB-27 and the start of a Yammy run →~WEB-28.
   - A sent message stands in the conversation at once with a quiet mark that it is on its way, and the input box is empty and ready for the next one. The mark leaves when the server has taken the message.
   - Messages reach the server in the order they were sent. When one fails, the ones behind it are not sent either.
-  - A press that fails or is refused is taken back where it was shown, with the reason →~HYPER-13. A message returns to the input box with its photos, ahead of what was typed since. Nothing is sent a second time by itself.
+  - A press that fails or is refused is taken back where it was shown, with the reason →~WEB-13. A message returns to the input box with its photos, ahead of what was typed since. Nothing is sent a second time by itself.
   - When the connection is lost before the answer, the message keeps its mark. After reconnecting, the conversation from the server decides: it was taken, or it returns to the input box. ← sending again could start the same work twice
-  - Shown at once as in progress, and as done only after the server confirms: an answer to a rights request →=HYPER-18 or to a proposal, and changes of an account, the preview domain, external access, memory or the GUSTA version. The control cannot be pressed again meanwhile. ← an answer about rights or access must not look given and then be taken back
-- HYPER-36 [o] The conversation shows a turn's progress and times so that they are read at a glance.
+  - Shown at once as in progress, and as done only after the server confirms: an answer to a rights request →=WEB-18 or to a proposal, and changes of an account, the preview domain, external access, memory or the GUSTA version. The control cannot be pressed again meanwhile. ← an answer about rights or access must not look given and then be taken back
+- WEB-36 [o] The conversation shows a turn's progress and times so that they are read at a glance.
   - The status and the plan are not in the scrolled conversation. ← they took room between the messages and read as one more message
-    - A small pill tells what the agent does now, with the finished and all steps of the plan and the Stop of that work →=ARCH-13. It stands at the right of the line above a room's input box →~HYPER-28. The lobby has no such line: there it floats over the end of the conversation, whose last message stays clear of it.
+    - A small pill tells what the agent does now, with the finished and all steps of the plan and the Stop of that work →=ARCH-13. It stands at the right of the line above a room's input box →~WEB-28. The lobby has no such line: there it floats over the end of the conversation, whose last message stays clear of it.
     - What comes and goes there moves no word of the conversation.
     - A narrow screen shows the words, the count and Stop. A wide window also shows the time and the current step.
     - Pressing the pill opens a sheet with the time the turn has worked, the time since its last output, the plan with its steps, and Stop.
@@ -432,31 +432,31 @@ gusta-first: [1, 2, 5]
   - Delegated work →=ARCH-8 stands under the plan's current step: one line for each running task with the task, its phase and the finished of all tasks, as "T12 review · 2/4". The pill of a wide window shows the first of these lines as its current step.
   - The answers of one turn →=ARCH-13 are separate answers in the conversation, each with the time of day it was written. Only the last has choice buttons.
   - A length of time is written in hours, minutes and seconds in the interface language, as "1시간 2분 5초" or "1h 2m 5s". Units before the first one that counts are left out. It applies to the time a turn has worked, the time since its last output and the plan's verification times.
-- HYPER-37 [o] The web client's surfaces share one finish. ← parts that appear abruptly or sit unstyled make the client look unfinished
-  - A sheet rises from the bottom and the notice panel →=HYPER-29 comes down from the top, each with its scrim fading in, and each leaves the way it came. A sheet that a press outside closes can also be pushed down. It takes 0.2 to 0.35 seconds and slows down towards its end.
+- WEB-37 [o] The web client's surfaces share one finish. ← parts that appear abruptly or sit unstyled make the client look unfinished
+  - A sheet rises from the bottom and the notice panel →=WEB-29 comes down from the top, each with its scrim fading in, and each leaves the way it came. A sheet that a press outside closes can also be pushed down. It takes 0.2 to 0.35 seconds and slows down towards its end.
   - A card that can be swiped follows the finger, tilts slightly and goes on in the direction of the swipe when released. Released short of the threshold it springs back. The cards behind it move up into its place.
   - A line, a mark or a number that comes or goes fades or slides within 0.2 seconds and does not make the conversation jump.
   - A pressed control answers visibly while it is pressed.
-  - Layers are told apart by surface tone, a hairline and one soft shadow under what lies on top. Colours are the theme's colour roles. Glass, texture, light and photographs are those HYPER-15 names and no other →=HYPER-15.
+  - Layers are told apart by surface tone, a hairline and one soft shadow under what lies on top. Colours are the theme's colour roles. Glass, texture, light and photographs are those WEB-15 names and no other →=WEB-15.
   - Distances come from the 4 CSS px step. A panel, a sheet and a notice card have 16 CSS px of inner margin, an answer and a card 12, and a name, a status, a time and a text differ in weight and tone, not only in place.
   - Movement never holds back a press. The focus goes into an opened panel or sheet and returns to what opened it.
-  - With reduced motion →~HYPER-10 a surface appears by a short fade or at once, and nothing slides, tilts or springs.
-- HYPER-38 [o] The owner chooses the orchestrator's tool and model in each conversation of the lobby and of a room, at any time.
+  - With reduced motion →~WEB-10 a surface appears by a short fade or at once, and nothing slides, tilts or springs.
+- WEB-38 [o] The owner chooses the orchestrator's tool and model in each conversation of the lobby and of a room, at any time.
   - The tool is automatic or one tool that can run in that place: installed, signed in, allowed by the `agents` policy →=ARCH-15 and, in a room, usable by a project session →=ARCH-18. Automatic is the default and means the tool that the `orchestrator` setting and the policy choose.
   - The model is automatic or one model that the conversation's tool lists. Automatic is the default and means the tool's own setting.
   - The conversation has no control for the effort. The orchestrator runs at the effort the owner sets for coordinators →=ARCH-15, and without one at the tool's own effort.
-  - The control stands in the input box →=HYPER-23 of the lobby and of a room's Chat view, before voice mode. It is about the conversation that is shown. ← a mark at the title read as a way to change the project, and other assistants keep the model at the input
+  - The control stands in the input box →=WEB-23 of the lobby and of a room's Chat view, before voice mode. It is about the conversation that is shown. ← a mark at the title read as a way to change the project, and other assistants keep the model at the input
     - It is a word with a small mark that it can be pressed: the chosen model, the chosen tool where no model is chosen, and automatic where neither is.
-    - It takes at most a third of the box's width and its word is shortened from its end. Its pressing area follows →=HYPER-23.
+    - It takes at most a third of the box's width and its word is shortened from its end. Its pressing area follows →=WEB-23.
     - The title in the header is a name only. It has no mark and opens nothing.
-    - The room's views without an input box →~HYPER-10 have no control.
+    - The room's views without an input box →~WEB-10 have no control.
   - The sheet it opens names at its top, in this order, the conversation's tool, the chosen model, and the room's status, which can be the latest text of its work. In the lobby the server's version stands in the last place. The control has the same words for a screen reader. ← under the title they took a second line of the header and were cut off on a phone
   - With automatic these words say automatic in the model's place, together with the model of the last turn where the tool reports it.
   - A model is named with its version →=ARCH-9, in the sheet and in the words at its top.
-  - The sheet →~HYPER-37 lists the tools first and, below them, automatic and the models of the conversation's tool. A tool that cannot run is listed with the reason and cannot be pressed. In a room, a tool that the project has no GUSTA for is listed with that note and can be pressed →=HYPER-46. Pressing a tool or a model closes the sheet and shows the choice at once. A choice that was not saved is taken back with the reason →=HYPER-35.
+  - The sheet →~WEB-37 lists the tools first and, below them, automatic and the models of the conversation's tool. A tool that cannot run is listed with the reason and cannot be pressed. In a room, a tool that the project has no GUSTA for is listed with that note and can be pressed →=WEB-46. Pressing a tool or a model closes the sheet and shows the choice at once. A choice that was not saved is taken back with the reason →=WEB-35.
   - A choice of tool or model applies from the next turn of the same conversation, the coordinator's Yammy turn included. A turn that works is not interrupted and keeps its tool and its model, also for a message passed to it →=ARCH-13. The sheet says so while a turn works.
   - A change of tool continues the conversation from its saved history →=ARCH-12, in a new session of that tool. The sheet says so before the owner chooses. ← a native session belongs to one tool
-  - A chosen tool is never left for another tool. When every account of it is at a limit →=ARCH-16 or its sign-in ended, the turn is refused with the reason and the sheet in reach →=HYPER-13, and the message returns to the input box →=HYPER-35. ← an explicit choice outranks the switch rule
+  - A chosen tool is never left for another tool. When every account of it is at a limit →=ARCH-16 or its sign-in ended, the turn is refused with the reason and the sheet in reach →=WEB-13, and the message returns to the input box →=WEB-35. ← an explicit choice outranks the switch rule
   - With automatic the conversation moves between tools as the policy's switch rule says →=ARCH-15.
   - A change of model keeps the conversation's native session and its history →=ARCH-12. It never starts a new session and never replaces the history with a summary. ← a coordinator that lost the context is worse than one on the wrong model
   - Back to automatic, the session goes on with the model of the tool's own setting, read without a model call. If that cannot be read, it goes on with the model it last ran and the conversation says so. ← a resumed session otherwise stays on its last model (measured 261224 with Claude Code 2.1.357 and codex-cli 0.179.0)
@@ -464,100 +464,100 @@ gusta-first: [1, 2, 5]
   - A new conversation starts with the choice made last in the same lobby or room. ← the owner should not have to choose again each time
   - A model choice belongs to the tool it was made for. While the conversation runs another tool, or the tool no longer lists that model, the choice is ignored and the sheet says automatic. It applies again when the tool and the model are back.
   - The models of delegated sessions are not chosen here →=ARCH-15.
-  - Showing and changing the choice calls no model →~HYPER-4.
-  - An external session neither sees the control nor changes the choice, and the server refuses its request →=HYPER-32.
-- HYPER-39 [o] The lobby and each room hold several conversations at once, and the open ones are tabs.
+  - Showing and changing the choice calls no model →~WEB-4.
+  - An external session neither sees the control nor changes the choice, and the server refuses its request →=WEB-32.
+- WEB-39 [o] The lobby and each room hold several conversations at once, and the open ones are tabs.
   - Every conversation runs by itself. While one answers or works, the owner starts another, sends into another and reads another. No number of conversations that work at once is refused.
   - They look like the tabs of a browser: the shown one is lit and opens into the conversation without a line between them, the others are recessed. ← a row of buttons was not read as tabs
-  - The tabs stand in one line under the header of the lobby and of a room's Chat view. The line is scrolled sideways and never wraps. It is always in sight, also right after a new conversation is started and while the text field has the focus or the phone's keyboard is open, as the Yammy line is →~HYPER-28.
+  - The tabs stand in one line under the header of the lobby and of a room's Chat view. The line is scrolled sideways and never wraps. It is always in sight, also right after a new conversation is started and while the text field has the focus or the phone's keyboard is open, as the Yammy line is →~WEB-28.
   - A tab carries the title of its conversation and its state: works, needs an answer, stopped or has an unread result. The states differ in colour and shape together, never in colour alone, and each has a text for a screen reader.
-  - The mark of a working conversation turns without a pause for as long as the conversation works. With reduced motion →~HYPER-10 it stands still. It is a state and not part of the staging →~HYPER-15. ← a mark that stands still reads as stuck
-  - The title is the start of the first message, made without a model call →~HYPER-4. An empty conversation is called new conversation.
+  - The mark of a working conversation turns without a pause for as long as the conversation works. With reduced motion →~WEB-10 it stands still. It is a state and not part of the staging →~WEB-15. ← a mark that stands still reads as stuck
+  - The title is the start of the first message, made without a model call →~WEB-4. An empty conversation is called new conversation.
   - Tabs stand in the order they were opened, the newest last. The shown one is emphasised and scrolled into view.
   - Changing the tab stops nothing and sends nothing. The draft, its photos and the reading place stay with their conversation.
-  - Closing a tab asks nothing and stops nothing. Only Stop stops →=ARCH-13. The conversation is then among the past ones →=HYPER-40, with its state while it works. Closing the last tab leaves an empty conversation open.
-  - Progress, the plan, questions, approvals, waiting messages, the run band, Stop, the model choice →=HYPER-38 and the mark of a message on its way →=HYPER-35 belong to one conversation and act on that one only.
-  - Which tabs are open, their order and the state of each conversation are kept by the server. Every paired device shows the same ones, and they survive a restart →=HYPER-9.
-  - Which tab is shown and which results were read are the device's →~HYPER-29. Entering shows the tab the device showed last, or else the conversation used last.
+  - Closing a tab asks nothing and stops nothing. Only Stop stops →=ARCH-13. The conversation is then among the past ones →=WEB-40, with its state while it works. Closing the last tab leaves an empty conversation open.
+  - Progress, the plan, questions, approvals, waiting messages, the run band, Stop, the model choice →=WEB-38 and the mark of a message on its way →=WEB-35 belong to one conversation and act on that one only.
+  - Which tabs are open, their order and the state of each conversation are kept by the server. Every paired device shows the same ones, and they survive a restart →=WEB-9.
+  - Which tab is shown and which results were read are the device's →~WEB-29. Entering shows the tab the device showed last, or else the conversation used last.
   - A question of a delegated work run belongs to the conversation that started the run. One whose conversation is not known belongs to the conversation used last.
-- HYPER-40 [o] The owner finds and reads every past conversation of the lobby and of a room in the web client.
+- WEB-40 [o] The owner finds and reads every past conversation of the lobby and of a room in the web client.
   - A button at the end of the tab line, always in that place, opens a sheet of the web client that lists every conversation, open or closed, the one used last first. The sheet loads more as the owner scrolls. The browser's own windows are not used.
-  - A row shows the title, the time of the last message and, when there is one, the state of the conversation →=HYPER-39.
+  - A row shows the title, the time of the last message and, when there is one, the state of the conversation →=WEB-39.
   - The button carries a mark while a closed conversation needs an answer or has an unread result.
   - Pressing a row shows the conversation from its newest message. Earlier messages load as the owner scrolls up, to the first one.
-  - Reading one starts no session, calls no model →~HYPER-4 and opens no tab.
+  - Reading one starts no session, calls no model →~WEB-4 and opens no tab.
   - The input box is there. A message continues that conversation →=ARCH-12: in its native session while the server still holds it, else from the saved history. It becomes a tab with the message.
-  - Conversations saved before this version are in the list →=HYPER-25.
+  - Conversations saved before this version are in the list →=WEB-25.
   - No deleting and no search here.
-- HYPER-41 [o] No two conversations of a room work in the same folder.
+- WEB-41 [o] No two conversations of a room work in the same folder.
   - The room's first conversation works in the project's folder. The conversation a room already had stays there. ← a single conversation works as before
   - Every other conversation has a workspace of its own: a Git worktree beside the project's folder, on a branch of its own that starts at the latest commit of the project's land branch. It is made with the conversation's first message, as the second user →=ARCH-18.
   - A conversation keeps its workspace while it holds work that has not landed, also after its tab was closed and after a restart.
   - Its coordinator is told that it works in a workspace of its own, that other conversations work at the same time, and to change no other folder. Finished work reaches the project through the land branch, as from any GUSTA session.
-  - The setting sheet →~HYPER-11 reads and changes the settings of the project's folder in every conversation. ← settings belong to the project
+  - The setting sheet →~WEB-11 reads and changes the settings of the project's folder in every conversation. ← settings belong to the project
   - A report is looked up in the workspace of its conversation first, then in the project's folder.
   - The server removes a workspace, and its branch here and on the remote, once all of these hold →=ARCH-33: ← measured 261226: 132 workspaces took 21 G of one server in two days
     - its work has landed and it holds no changed and no untracked file
     - no turn or run works in it and it waits for no answer
     - its conversation had no message for one hour ← a conversation between two turns keeps its folder
-  - The conversation itself stays →=HYPER-25. Its next message makes a new workspace from the land branch.
+  - The conversation itself stays →=WEB-25. Its next message makes a new workspace from the land branch.
   - The server never removes a workspace that holds work not landed. ← only the owner knows whether that work is still wanted
   - The room lists the workspaces that hold work not landed, each with its conversation, its size, its age and what has not landed: commits, changed files or both. The owner removes one there. Before it goes the room names what is lost and waits for the owner's yes.
-  - A project without a commit cannot have a second workspace. There a message into a further conversation is refused with that reason and returns to the input box →=HYPER-35.
-- HYPER-42 [x] A room's Progress view: a dashboard of what waits for the owner's choice, what can start, what runs and what is finished.
-- HYPER-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
-  - The sheet lists a new conversation →=HYPER-27, project settings →=HYPER-44, the learned defaults →=HYPER-56, the inbox →=HYPER-45, a Yammy run →=HYPER-28 and past conversations →=HYPER-40, in this order.
+  - A project without a commit cannot have a second workspace. There a message into a further conversation is refused with that reason and returns to the input box →=WEB-35.
+- WEB-42 [x] A room's Progress view: a dashboard of what waits for the owner's choice, what can start, what runs and what is finished.
+- WEB-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
+  - The sheet lists a new conversation →=WEB-27, project settings →=WEB-44, the learned defaults →=WEB-56, the inbox →=WEB-45, a Yammy run →=WEB-28 and past conversations →=WEB-40, in this order.
   - The menu button shows a mark while the inbox holds an entry that waits for the owner's answer, and the inbox row shows how many.
-  - In the views without a tab line the header has one more button, for a new conversation →=HYPER-27. It keeps no other button for what the sheet lists. The button at the end of the tab line →~HYPER-40 and the Yammy button above the input box →~HYPER-28 stay.
+  - In the views without a tab line the header has one more button, for a new conversation →=WEB-27. It keeps no other button for what the sheet lists. The button at the end of the tab line →~WEB-40 and the Yammy button above the input box →~WEB-28 stay.
   - An action that cannot run now is shown dimmed with its reason, as on its own button.
-  - An external session's sheet lists only what its allow-list names →=HYPER-32.
-  - The lobby has no menu button. Its Settings holds what belongs to every project →=HYPER-44.
-- HYPER-44 [o] The owner reads and changes every GUSTA setting in the web client, for one project in its room and for every project in the lobby.
-  - Project settings is a tall sheet over the conversation, opened from the room's menu →~HYPER-43. The lobby's Settings has a GUSTA settings part with the values that hold for every project.
+  - An external session's sheet lists only what its allow-list names →=WEB-32.
+  - The lobby has no menu button. Its Settings holds what belongs to every project →=WEB-44.
+- WEB-44 [o] The owner reads and changes every GUSTA setting in the web client, for one project in its room and for every project in the lobby.
+  - Project settings is a tall sheet over the conversation, opened from the room's menu →~WEB-43. The lobby's Settings has a GUSTA settings part with the values that hold for every project.
   - Both show every key of the settings registry (`src/settings.mjs`), grouped by purpose, each with its name, one line on what it does and its key.
-  - A key with a fixed set of values is a group of buttons with the current one marked as chosen →~HYPER-15. An on or off key is a switch. Any other key is a field with a Save button.
-  - A change is saved at the press and the row shows that it was saved. A refused value leaves the old one and shows the reason →=HYPER-35.
+  - A key with a fixed set of values is a group of buttons with the current one marked as chosen →~WEB-15. An on or off key is a switch. Any other key is a field with a Save button.
+  - A change is saved at the press and the row shows that it was saved. A refused value leaves the old one and shows the reason →=WEB-35.
   - A project row that has no value of its own shows the value for every project and says so. A row with its own value has a way back to the value for every project.
   - Before a change that lets sessions do more without asking, or that publishes outside the server, the sheet names what changes and waits for the owner's yes: the permission mode, push, landing and deploy keys, and the key that publishes the coordination record.
   - The external host name and the preview base can only be turned off there, which ends the connection at once. A name is connected where its DNS record and channel are made →=ARCH-21 →=ARCH-22. ← a name saved alone would show a state the server is not in
   - The `agents` policy and the Yammy scope open their existing sheet →=ARCH-9 from their row.
   - A changed setting holds from the next session on. A turn or a run that works is not touched.
-  - A new session and a new workspace →=HYPER-41 start with the settings saved in the project's folder, committed or not. A project session gets the values for every project from the server. ← what the sheet shows is what runs
-  - Reading and saving call no model →~HYPER-4.
-  - Only a trusted device reads or changes settings. An external session never does →=HYPER-32.
-- HYPER-45 [o] The owner reads a project's inbox in its room and settles an entry there.
-  - The inbox is a tall sheet over the conversation, opened from the room's menu →~HYPER-43. It is read from the project's coordination record as the second user →=ARCH-18, without a model call →~HYPER-4.
+  - A new session and a new workspace →=WEB-41 start with the settings saved in the project's folder, committed or not. A project session gets the values for every project from the server. ← what the sheet shows is what runs
+  - Reading and saving call no model →~WEB-4.
+  - Only a trusted device reads or changes settings. An external session never does →=WEB-32.
+- WEB-45 [o] The owner reads a project's inbox in its room and settles an entry there.
+  - The inbox is a tall sheet over the conversation, opened from the room's menu →~WEB-43. It is read from the project's coordination record as the second user →=ARCH-18, without a model call →~WEB-4.
   - A group of buttons filters by kind with the count of each: all, waiting for an answer, parked, decided and suggested. Entries are newest first and more load as the owner scrolls.
   - A row shows the kind unless the chosen filter already says it, the tasks and decisions it names, its day and its text. A long text is cut and opens whole at a press.
   - Confirm on a decided, parked or suggested row takes the entry out of the inbox and leaves one line in the project's log. It asks nothing more and can be taken back until the sheet closes.
   - Answer on a waiting row, and Change on a decided one, close the sheet and put the entry's text into the input box of the open conversation. Nothing is sent until the owner sends it. ← a decision changes through the coordinator and the spec, never through a button
   - No button settles several entries at once.
-  - A failed read keeps what was shown and says why →=HYPER-13.
-  - Only a trusted device opens the inbox. An external session never does →=HYPER-32.
-- HYPER-46 [o] A room takes no new work while its project's GUSTA is missing or older than the server's, and leads the owner to install or update it first.
-  - Missing means the project has no GUSTA installed. Older means its installed GUSTA is of an earlier version than the GUSTA the server runs. A project whose GUSTA is newer than the server's is not held, and the room says that the server is behind →~HYPER-21 in a resting warning →=HYPER-49.
-  - The state is read when the room opens, when the server starts and after the server's GUSTA changed →=HYPER-21, without a model call →~HYPER-4.
+  - A failed read keeps what was shown and says why →=WEB-13.
+  - Only a trusted device opens the inbox. An external session never does →=WEB-32.
+- WEB-46 [o] A room takes no new work while its project's GUSTA is missing or older than the server's, and leads the owner to install or update it first.
+  - Missing means the project has no GUSTA installed. Older means its installed GUSTA is of an earlier version than the GUSTA the server runs. A project whose GUSTA is newer than the server's is not held, and the room says that the server is behind →~WEB-21 in a resting warning →=WEB-49.
+  - The state is read when the room opens, when the server starts and after the server's GUSTA changed →=WEB-21, without a model call →~WEB-4.
   - A held room opens as always: its conversations, Sketch, Showcase and Live are read. In place of the input box a card says which of the two it is, both versions when older, and has one button: Install or Update.
-  - While held, nothing new starts in any conversation of the room: no message, no first message of a new conversation, no Yammy run. A message that arrives anyway is refused with the reason and returns to the input box →=HYPER-35.
+  - While held, nothing new starts in any conversation of the room: no message, no first message of a new conversation, no Yammy run. A message that arrives anyway is refused with the reason and returns to the input box →=WEB-35.
   - A turn or a run that works is never stopped. The button is dimmed with that reason until it has ended.
-  - A room that is not held still takes a message only when the folder of its conversation →=HYPER-41 has GUSTA for the conversation's tool and none older than the server's. The server installs nothing there. ← a coordinator without the skills works past the spec
+  - A room that is not held still takes a message only when the folder of its conversation →=WEB-41 has GUSTA for the conversation's tool and none older than the server's. The server installs nothing there. ← a coordinator without the skills works past the spec
   - A workspace that lacks it gets it from the land branch by itself, while no run works in it. ← the owner updates once, never once per conversation
     - With all its own work landed it moves on to the latest commit of the land branch.
     - With work that has not landed it takes GUSTA's own files as the land branch has them, in one commit of their own on its branch. No other file changes, and none of the other work that landed comes in. ← its own work stays apart from what landed since
     - It takes nothing when one of those files was changed in the workspace, in a commit that has not landed or without a commit. Then it stays unchanged, and the message is refused with the file and what to commit or merge. With a run working there it stays unchanged too.
-    - An external session reads only that the folder is not ready →=HYPER-32.
+    - An external session reads only that the folder is not ready →=WEB-32.
   - When neither the folder of the conversation nor the land branch has GUSTA for the conversation's tool, a card above the input box of that conversation names the tool and has one button: Install for that tool. ← on a phone the owner cannot commit files on the land branch
-    - The message is refused and stays in the input box →=HYPER-35. The control of the tool →=HYPER-38 stays in reach, and the card goes when the owner chooses a tool that the project has GUSTA for.
+    - The message is refused and stays in the input box →=WEB-35. The control of the tool →=WEB-38 stays in reach, and the card goes when the owner chooses a tool that the project has GUSTA for.
     - The other conversations of the room keep working and are not held.
-    - The button adds GUSTA for that tool beside what the project has, by the rules of Install: in the project's folder as the second user →=ARCH-18, without a model call →=HYPER-17, GUSTA's own files alone in one commit, the land branch reached, dimmed while a turn or a run works in the room.
+    - The button adds GUSTA for that tool beside what the project has, by the rules of Install: in the project's folder as the second user →=ARCH-18, without a model call →=WEB-17, GUSTA's own files alone in one commit, the land branch reached, dimmed while a turn or a run works in the room.
     - Nothing is installed without the press. ← a tool chosen by mistake would leave a commit in the project
     - On success the workspace takes the files from the land branch, and what stands in the input box is sent by itself. ← the owner pressed send before
     - On failure the card says what failed and which files stand in the way, and nothing is sent.
-    - A project whose GUSTA is newer than the server's gets no button. The card says that the server is behind →~HYPER-21.
-    - An external session gets no card and no button →=HYPER-32.
+    - A project whose GUSTA is newer than the server's gets no button. The card says that the server is behind →~WEB-21.
+    - An external session gets no card and no button →=WEB-32.
   - Both checks, of the project and of the conversation's folder, are made anew each time a turn or an approved proposal is about to begin, also in a session that passed them before. A message into a turn that works is not held up by the folder. ← a turn can switch the branch or the files of its folder
   - A message that waited for the end of a turn is checked then, before the next turn begins with it. When refused it starts nothing and stays in the conversation with the reason.
-  - The button runs the install or update in the project's folder as the second user →=ARCH-18, without a model call →=HYPER-17, and the card shows that it runs and then what changed. On success the input box returns.
+  - The button runs the install or update in the project's folder as the second user →=ARCH-18, without a model call →=WEB-17, and the card shows that it runs and then what changed. On success the input box returns.
   - It changes only GUSTA's own files in the project and commits them alone on the branch the folder is on. It deletes nothing the owner wrote.
   - When the folder is on another branch than the land branch, the land branch gets the same files in a commit of their own too. A project without a land branch keeps the commit on the folder's branch alone. ← every other conversation gets GUSTA from the land branch
   - When the land branch cannot take them, the folder's commit stays, and the card says that the land branch was not reached and why.
@@ -574,48 +574,48 @@ gusta-first: [1, 2, 5]
     - The card says for each of the two commits whether it was published and, when it was not, why.
   - When one of those files has an uncommitted change, nothing is touched and the card says which file. A failure leaves the room held, shows the reason and keeps the button.
   - A project that never held a spec is only installed. Its first setup happens in the conversation.
-  - Home shows a held room with a mark that names install or update →~HYPER-10. Its other state is kept.
-  - An external session sees the card without its button and sends nothing →=HYPER-32.
+  - Home shows a held room with a mark that names install or update →~WEB-10. Its other state is kept.
+  - An external session sees the card without its button and sends nothing →=WEB-32.
   - The lobby is never held. ← it administers the server and works in no project
-- HYPER-47 [o] A device shows the running server's own client, and a conversation opens on its newest messages.
+- WEB-47 [o] A device shows the running server's own client, and a conversation opens on its newest messages.
   - A client whose build differs from the running server's reloads itself when it learns the server's version, at most once per server version. ← a reload that changes nothing must not repeat
     - The text being typed and its photos are there after the reload.
-    - An external session's client does the same, and keeps none of it on the device for that →=HYPER-31.
+    - An external session's client does the same, and keeps none of it on the device for that →=WEB-31.
     - Where they cannot be carried over, the reload waits until they are sent or removed: in an external session, and when the server's client is too old to take them.
     - A server that names no build to a paired device or an open session has another build. ← a move back to an earlier version must be noticed too
   - The browser never stores the client's first page. Files named after their content stay cached for good.
   - Entering a conversation of the lobby or of a room shows its newest turns first. A last answer that is longer than the screen is shown from its first line. Earlier turns are read when the owner scrolls back, and the reading place is kept when they join.
   - On entering, the client asks the server for no event older than the turns it shows. ← a long history must not be fetched from its first message
-  - A read of the conversation that fails, or that has no answer within the limit, is tried again by itself, without waiting for a new event. While it fails a toast →=HYPER-49 says that the conversation may be behind, and what was shown stays.
-  - None of this calls a model →~HYPER-4.
+  - A read of the conversation that fails, or that has no answer within the limit, is tried again by itself, without waiting for a new event. While it fails a toast →=WEB-49 says that the conversation may be behind, and what was shown stays.
+  - None of this calls a model →~WEB-4.
 
-- HYPER-48 [o] A room hosts the project's product on the server itself, under host names of the owner's, in its Live view.
-  - Live is the room's fourth view, after Showcase →=HYPER-10. Reading it calls no model →~HYPER-4.
+- WEB-48 [o] A room hosts the project's product on the server itself, under host names of the owner's, in its Live view.
+  - Live is the room's fourth view, after Showcase →=WEB-10. Reading it calls no model →~WEB-4.
   - What is hosted is the project's release branch at one commit: the branch of the `deploy` setting, else the land branch.
   - The product is one process without administrator rights →=ARCH-18. The project's coordinator supplies the command that builds it and the command that serves it, when the owner first asks to host, and they are kept for the project. A project without both has no hosted product and the view says how to ask for one.
     - The serve command binds to 127.0.0.1 on `$PORT` only. It gets the saved environment values and nothing of a project session's environment.
-    - Every path is answered, `/api/` and `/local/` included, and the product sees the host name and the address of the visitor. ← a product serves its own API, which a preview does not →~HYPER-6
+    - Every path is answered, `/api/` and `/local/` included, and the product sees the host name and the address of the visitor. ← a product serves its own API, which a preview does not →~WEB-6
   - Putting a commit on the address is called publishing. A commit is published only by a press of the owner's on a trusted device: the button in Live, or a publish card in the room. Landing alone publishes nothing. ← the owner chooses what goes public
-    - The project's coordinator never publishes by itself. It asks, and the room shows a publish card in the conversation whose session asked, placed as an approval card is →=HYPER-18. The lobby gets a notice →=HYPER-4. ← the server cannot tell a request the owner made in the room from one a session made by itself
+    - The project's coordinator never publishes by itself. It asks, and the room shows a publish card in the conversation whose session asked, placed as an approval card is →=WEB-18. The lobby gets a notice →=WEB-4. ← the server cannot tell a request the owner made in the room from one a session made by itself
     - The card names the commit with its subject, the count of commits ahead of what is published, and the build and serve commands when the request changes the kept ones. It has two answers: publish and not now. It has no answer that covers later requests.
     - A press on publish publishes the commit the card names, whatever the release branch has become since. Changed commands are kept only by that press.
     - A newer request of the project replaces a waiting card, and a publishing from Live ends one as overtaken. One publishing runs at a time for a project, and a press during one is refused with the reason.
     - The card shows the progress and the end as Live does, and the coordinator is told the end.
     - The button says how many commits the release branch is ahead of what is published. With a remote, the remote's branch is what counts.
   - A new version is built and started beside the running one. It takes over the address only after it answers, and the old one stops then.
-    - A version that fails to build or does not answer never takes over. The running one keeps the address, the view says why with the build record in reach, and a notice is posted →=HYPER-4.
+    - A version that fails to build or does not answer never takes over. The running one keeps the address, the view says why with the build record in reach, and a notice is posted →=WEB-4.
     - A published version that ends by itself is started again. The view says so when it keeps ending.
   - The five versions published last are kept. The owner returns to one of them in the view, and it takes over as a new version does.
   - The owner stops the product in the view and starts it again. A stopped product's addresses say that it is stopped.
-  - The product is restored after the server restarts and stays up through a move →~HYPER-20. It is never stopped for being idle. While the server itself restarts, the product does not answer.
+  - The product is restored after the server restarts and stays up through a move →~WEB-20. It is never stopped for being idle. While the server itself restarts, the product does not answer.
   - Anyone with an address opens the product without signing in.
-  - It has one address under the preview base →~HYPER-6 while a preview domain is connected, and any number of host names of the owner's.
+  - It has one address under the preview base →~WEB-6 while a preview domain is connected, and any number of host names of the owner's.
     - The owner adds a host name in Live on a trusted device. The name must lie inside the zone of the DNS API token saved for the preview domain →=ARCH-21, and the server makes its DNS record and certificate →=ARCH-32.
-    - Refused, with the reason: a name outside that zone, with the zone named. A name that is or lies under the preview base, the external host name →~HYPER-30 or the control address. A name another project holds. A preview base or an external host name that is, or lies above, a saved product name is refused the same way.
+    - Refused, with the reason: a name outside that zone, with the zone named. A name that is or lies under the preview base, the external host name →~WEB-30 or the control address. A name another project holds. A preview base or an external host name that is, or lies above, a saved product name is refused the same way.
     - Without a connected preview domain no name is added, and the sheet says to connect the domain first.
     - A name that fails to connect is not kept, and the names and previews already open keep answering.
     - Removing a name removes its DNS record and its certificate, and the name no longer answers.
-    - Disconnecting the preview domain closes the product to the public with the previews →~HYPER-6. Its names are kept and connect again with the domain.
+    - Disconnecting the preview domain closes the product to the public with the previews →~WEB-6. Its names are kept and connect again with the domain.
   - The owner enters the environment values the product needs in Live on a trusted device, each a name and a value.
     - The project's coordinator names the values the product needs, and the owner types no name it named. The list comes with a publish request or by itself, and a newer list replaces the earlier one.
     - Each named value has a name, one line saying what it is, whether the product needs it or runs without it, the form of a value, and what happens without it.
@@ -637,23 +637,23 @@ gusta-first: [1, 2, 5]
   - The view shows, from the top:
     - the product's card: the state (running, publishing, failed, stopped or not set up), the first address, the published commit with its subject and when it was published
     - the publish button with the count of commits ahead
-    - rows that open sheets →~HYPER-24: host names, environment values with the count of needed values still empty, earlier versions and build records
+    - rows that open sheets →~WEB-24: host names, environment values with the count of needed values still empty, earlier versions and build records
     - open and stop
-  - A press is shown at once as in progress and as done only after the server confirms →=HYPER-37.
-  - An external session neither sees the Live view nor changes anything of it, and the server refuses its request →=HYPER-32. It sees a publish card without its buttons and without the commands.
-  - Removing the project →~HYPER-7 stops its product and removes its host names' DNS records and certificates, its kept versions and its saved values.
+  - A press is shown at once as in progress and as done only after the server confirms →=WEB-37.
+  - An external session neither sees the Live view nor changes anything of it, and the server refuses its request →=WEB-32. It sees a publish card without its buttons and without the commands.
+  - Removing the project →~WEB-7 stops its product and removes its host names' DNS records and certificates, its kept versions and its saved values.
   - The first version has one product per project. It has no second environment, no publishing on landing, no host name in another zone, and no database or other service started beside the process.
-- HYPER-49 [o] A passing notice or a warning about a conversation is a toast and takes no room in the content.
+- WEB-49 [o] A passing notice or a warning about a conversation is a toast and takes no room in the content.
   - A toast floats over the top of the conversation and moves no word of it. It covers the lost connection, a conversation that may be behind, earlier messages that load, a server that is behind and why a dimmed button cannot be pressed.
   - A passing one leaves by itself after 6 seconds. A press on its close button or a push upwards sends a toast away sooner.
-  - A warning that lasts rests after 8 seconds as a small coin in the line of the status →=HYPER-36, and a press on the coin tells it again. It ends with its reason. One that is not urgent starts as its coin. ← a warning must neither cover the text for hours nor be lost
-  - A warning has a tone of its own →=HYPER-15 and a mark of its own, never the colour alone.
+  - A warning that lasts rests after 8 seconds as a small coin in the line of the status →=WEB-36, and a press on the coin tells it again. It ends with its reason. One that is not urgent starts as its coin. ← a warning must neither cover the text for hours nor be lost
+  - A warning has a tone of its own →=WEB-15 and a mark of its own, never the colour alone.
   - A screen reader hears each one once.
-  - What needs an answer is never a toast: a question, a rights request and a held room's card stay in their place. A failed press is told where it was made →=HYPER-35.
-- HYPER-50 [o] The conversation is the screen and reads as a chat.
-  - Over it stand the header and the tab line, in the lobby also the line of the notices →=HYPER-29. Under it stand the line of the status and the input box. Nothing else takes a line of its own while the owner reads.
+  - What needs an answer is never a toast: a question, a rights request and a held room's card stay in their place. A failed press is told where it was made →=WEB-35.
+- WEB-50 [o] The conversation is the screen and reads as a chat.
+  - Over it stand the header and the tab line, in the lobby also the line of the notices →=WEB-29. Under it stand the line of the status and the input box. Nothing else takes a line of its own while the owner reads.
   - The owner's messages stand at the right and leave room at their left. The answers stand at the left and leave some room at their right. ← the side tells who speaks before a word is read
-    - An answer, one that is being written included, and a card that asks in the conversation leave 24 CSS px free at the right on a phone. On a wide window the line length of →=HYPER-15 decides.
+    - An answer, one that is being written included, and a card that asks in the conversation leave 24 CSS px free at the right on a phone. On a wide window the line length of →=WEB-15 decides.
     - The owner's message is as wide as its text and at most 82% of the column.
     - A wide table or code scrolls inside the answer and never uses that room.
   - The conversation passes behind the glass of the input box, and its end stays clear of the box and of the status.
@@ -661,10 +661,10 @@ gusta-first: [1, 2, 5]
   - New text is followed only while the owner is at the end. Further up, a small button leads to the end, and it is filled while something there waits for the owner's answer.
   - Short options of a question stand in two columns and long ones one above the other. Their words do not change in weight or place when work starts or ends.
   - An empty conversation shows one line and a hint on the lit wall.
-- HYPER-51 [o] The server keeps its agent tools Claude Code, Codex and agy at their newest version, and sets no time for it. ← the newest models need the newest tools, and when an update happens does not matter
+- WEB-51 [o] The server keeps its agent tools Claude Code, Codex and agy at their newest version, and sets no time for it. ← the newest models need the newest tools, and when an update happens does not matter
   - A tool's own automatic update stays on. GUSTA never turns it off.
   - The server updates only a tool that did not update itself: one whose copy has been behind the newest published version for more than 24 hours. ← the tool's own update comes first
-    - Once an hour, and without a model call →=HYPER-17, the server reads each installed tool's version and the newest version its vendor publishes.
+    - Once an hour, and without a model call →=WEB-17, the server reads each installed tool's version and the newest version its vendor publishes.
     - It reads the copy of the service user and the copy of the project user →~ARCH-18, and a tool is behind when either is.
     - A tool whose newest version cannot be read is never behind, and only its installed version is shown.
     - A tool that is not installed is not installed by this.
@@ -677,111 +677,111 @@ gusta-first: [1, 2, 5]
     - A tool that is behind while work goes on is updated at a later hourly check.
     - A turn, a run or a sign-in that would start during the update starts after it.
     - Work that was started in a terminal, outside the server, is not seen.
-  - The `hyper-tools-update` setting is `on` by default. With `off` the server updates no tool by itself and posts no notice about one, and still shows the versions. The owner changes it in the lobby's Settings →=HYPER-44.
+  - The `hyper-tools-update` setting is `on` by default. With `off` the server updates no tool by itself and posts no notice about one, and still shows the versions. The owner changes it in the lobby's Settings →=WEB-44.
   - The owner updates by hand with the update command in a terminal, with the button in the lobby's Settings or by asking in the lobby.
     - A run by hand updates every tool that is behind, without the 24 hours, also with the setting at `off`. ← the setting stops what the server does unasked, and a press is the owner's command
     - While work goes on it is refused and names what works. Asked in the lobby, it starts once that turn has ended.
   - The lobby's Settings has a part for the agent tools. For each tool it shows the installed version, the newest one, whether it is behind and since when, and the result of the server's last update. It has the button that updates now.
-  - A notice →=HYPER-4 is posted only for these, once for each version:
+  - A notice →=WEB-4 is posted only for these, once for each version:
     - a tool is still behind 3 days after the newer version was published, with the reason of the last update that failed
     - after the server's update a copy does not start or an account is no longer signed in
-  - A GUSTA upgrade →=HYPER-21 changes no agent tool.
-  - dev updates no tool →~HYPER-20. Only a trusted device starts an update or changes the setting →=HYPER-32.
+  - A GUSTA upgrade →=WEB-21 changes no agent tool.
+  - dev updates no tool →~WEB-20. Only a trusted device starts an update or changes the setting →=WEB-32.
   - The Git host's client, the private network client and the container runtime are not updated by this.
-- HYPER-52 [o] A device whose external session ended by its idle time asks for a new session with one press, without an external code.
+- WEB-52 [o] A device whose external session ended by its idle time asks for a new session with one press, without an external code.
   - The external page of such a device shows Reconnect beside the code entry. Pressing it asks the trusted devices for an approval.
-  - The approval is the one of a code →=HYPER-31: the external page and the trusted devices show the same confirmation number, the device's label, the idle time and the scope. The session starts only when the owner approves it on a trusted device. No answer within 2 minutes ends the request.
-  - A trusted device with notifications on shows a system notification for the waiting approval →=HYPER-34. ← the owner sits at the external device, away from the trusted device's screen
-  - An approved reconnection starts a new session. The ended one stays ended →=HYPER-31. To the owner it looks like a reconnection: the external page opens where a session opens, with no code typed.
-  - The new session has the scope, the lobby reading and the idle time of the ended one. Nothing sent from the external page changes them. Its projects are those of the ended session that are still registered, and a project added since is out of scope →=HYPER-32.
+  - The approval is the one of a code →=WEB-31: the external page and the trusted devices show the same confirmation number, the device's label, the idle time and the scope. The session starts only when the owner approves it on a trusted device. No answer within 2 minutes ends the request.
+  - A trusted device with notifications on shows a system notification for the waiting approval →=WEB-34. ← the owner sits at the external device, away from the trusted device's screen
+  - An approved reconnection starts a new session. The ended one stays ended →=WEB-31. To the owner it looks like a reconnection: the external page opens where a session opens, with no code typed.
+  - The new session has the scope, the lobby reading and the idle time of the ended one. Nothing sent from the external page changes them. Its projects are those of the ended session that are still registered, and a project added since is out of scope →=WEB-32.
   - The device may reconnect for 24 hours after its session ended by the idle time. A new session that ends by its idle time starts the 24 hours again.
   - The device may no longer reconnect, and starts with a code again, after:
     - log-out on the external page
     - a trusted device ending the session or removing the device from the list
     - a refused reconnect request
     - 3 reconnect requests in a row without an answer ← a device left open somewhere must not keep asking the owner
-    - the external host name being disconnected →=HYPER-30
+    - the external host name being disconnected →=WEB-30
     - a stop or a restart of the server
-  - One device has one waiting request at a time. Reconnect requests count against the limit of code entries →=HYPER-31.
+  - One device has one waiting request at a time. Reconnect requests count against the limit of code entries →=WEB-31.
   - A device that may not reconnect sees the code entry alone. The page never says why Reconnect is gone.
   - The external access section lists the devices that may reconnect with the label, the scope and the time until which they may. It removes one of them or all.
-- HYPER-53 [o] A room's Sketch and Showcase views each exhibit one comparison that waits for the owner's choice, one option at a time.
-  - Sketch exhibits the wireframes of the project's sketches. Showcase exhibits the working variants of its prototype comparisons and the working screen of a branch →~HYPER-6.
+- WEB-53 [o] A room's Sketch and Showcase views each exhibit one comparison that waits for the owner's choice, one option at a time.
+  - Sketch exhibits the wireframes of the project's sketches. Showcase exhibits the working variants of its prototype comparisons and the working screen of a branch →~WEB-6.
   - A topic waits from when its wireframes or working screens exist until it is settled →=ARCH-38. Planning without a wireframe is no topic: it is not exhibited and not counted.
-  - A showcase of one option, a branch's working screen, offers Say what to change and Open, without Choose this one. It leaves the view when its preview closes →=HYPER-6. ← sketch and showcase are how the owner chooses, and a view that waits for a request to fill it is never opened
-  - Both are read from the project's files and its coordination record, as the second user →=ARCH-18. Reading them calls no model →~HYPER-4, starts no session and changes nothing.
+  - A showcase of one option, a branch's working screen, offers Say what to change and Open, without Choose this one. It leaves the view when its preview closes →=WEB-6. ← sketch and showcase are how the owner chooses, and a view that waits for a request to fill it is never opened
+  - Both are read from the project's files and its coordination record, as the second user →=ARCH-18. Reading them calls no model →~WEB-4, starts no session and changes nothing.
   - A view shows one topic: the newest one without a choice. Where several wait, one line names how many and switches between them.
-  - One option fills the view, shown from its preview address, and the owner uses it there. A swipe sideways goes to the next option, and marks show which of how many is shown. ← on a phone options side by side are too small to judge →~HYPER-37
-  - The control plane's pages frame addresses of the preview channel only: those under the preview base →=HYPER-6 and, without a connected domain, the server's preview addresses on the private network. They frame no other origin, and no page frames the control plane.
+  - One option fills the view, shown from its preview address, and the owner uses it there. A swipe sideways goes to the next option, and marks show which of how many is shown. ← on a phone options side by side are too small to judge →~WEB-37
+  - The control plane's pages frame addresses of the preview channel only: those under the preview base →=WEB-6 and, without a connected domain, the server's preview addresses on the private network. They frame no other origin, and no page frames the control plane.
     - The framed page is of another origin: it reads nothing of the control plane and cannot move the room's page to another address. ← an option is code a session wrote
     - An option whose address is not one of these is not framed and offers its words and Open alone, without the picks.
-    - The pages of an external session →=HYPER-32 frame the addresses under the preview base only, and nothing without a connected domain. ← a private-network address is not reached from outside
+    - The pages of an external session →=WEB-32 frame the addresses under the preview base only, and nothing without a connected domain. ← a private-network address is not reached from outside
   - Under the option stand its name, one line on its approach, its strengths and weaknesses, and a mark on the recommended one, as the session that made it wrote them.
-  - The word of each view in the switch →=HYPER-10 carries the count of its topics without a choice. No count is shown at zero.
-  - A pick leads to a conversation, and the view itself chooses, starts and changes nothing. ← a choice is recorded by the coordinator with its reason →~HYPER-6, and starting work uses provider quota
-    - Choose this one: the conversation that made the comparison, with a message that names the topic and the option in the input box. A conversation that is closed opens as a tab →=HYPER-39.
+  - The word of each view in the switch →=WEB-10 carries the count of its topics without a choice. No count is shown at zero.
+  - A pick leads to a conversation, and the view itself chooses, starts and changes nothing. ← a choice is recorded by the coordinator with its reason →~WEB-6, and starting work uses provider quota
+    - Choose this one: the conversation that made the comparison, with a message that names the topic and the option in the input box. A conversation that is closed opens as a tab →=WEB-39.
     - Say what to change: the same conversation, with the topic and the option named and the text left to the owner.
     - Open: the option's address in a new window.
     - In Sketch, on a topic whose wireframe is chosen and that has no showcase: Showcase this, a request to compare working variants of that wireframe.
     - Nothing is sent until the owner sends it. The owner may change the prepared text first.
-  - A view without a waiting topic says so in words and has one button, Start a sketch or Start a showcase. It opens a new conversation →=HYPER-27 with a request in the input box that the owner completes.
-  - A sketch whose preview is open →=HYPER-6 and that has no saved record →=ARCH-40 is not hidden. The Sketch view shows a notice for it, above the topic or above the words of a view without one.
+  - A view without a waiting topic says so in words and has one button, Start a sketch or Start a showcase. It opens a new conversation →=WEB-27 with a request in the input box that the owner completes.
+  - A sketch whose preview is open →=WEB-6 and that has no saved record →=ARCH-40 is not hidden. The Sketch view shows a notice for it, above the topic or above the words of a view without one.
     - The notice carries the sketch's name, the words that it is a preview only and not saved yet, its preview address and two buttons.
     - Open: the preview address in a new window.
-    - To the conversation: the conversation that serves the preview, with a request to save the sketch in the input box. Nothing is sent until the owner sends it. Where that conversation is not known, a new conversation →=HYPER-27 with the same request.
+    - To the conversation: the conversation that serves the preview, with a request to save the sketch in the input box. Nothing is sent until the owner sends it. Where that conversation is not known, a new conversation →=WEB-27 with the same request.
     - It is no topic: it is not framed, not counted and offers no Choose this one. ← an unsaved sketch that hangs like a saved one hides the failed save
     - The notice leaves when the record is saved or the preview closes.
-  - One line at the foot opens the past topics of that view, newest first, each with its day and the option that was chosen. A past topic shows no option that is no longer kept →~HYPER-6.
-  - A held room →=HYPER-46 shows both views and offers no pick that starts work.
-  - While a view is open it is read again when the room's state changes and at least once a minute. A failed read keeps what was shown and says why →=HYPER-13.
-  - An external session reads both views of a room in its scope and nothing of another room →=HYPER-32. Its picks do what that session may do in the room.
-- HYPER-54 [o] Under the hosted product, Live lists what else the project has done: its proposals without a choice, the sessions at work and its reports.
-  - They are read as the Sketch view is →=HYPER-53: without a model call, starting nothing and changing nothing.
-  - Yammy candidates without a choice: each leads to a new conversation →=HYPER-27 with a request to show it and choose in the input box. Nothing is sent until the owner sends it.
+  - One line at the foot opens the past topics of that view, newest first, each with its day and the option that was chosen. A past topic shows no option that is no longer kept →~WEB-6.
+  - A held room →=WEB-46 shows both views and offers no pick that starts work.
+  - While a view is open it is read again when the room's state changes and at least once a minute. A failed read keeps what was shown and says why →=WEB-13.
+  - An external session reads both views of a room in its scope and nothing of another room →=WEB-32. Its picks do what that session may do in the room.
+- WEB-54 [o] Under the hosted product, Live lists what else the project has done: its proposals without a choice, the sessions at work and its reports.
+  - They are read as the Sketch view is →=WEB-53: without a model call, starting nothing and changing nothing.
+  - Yammy candidates without a choice: each leads to a new conversation →=WEB-27 with a request to show it and choose in the input box. Nothing is sent until the owner sends it.
   - Sessions at work: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. Stop stays in the conversation →=ARCH-13.
-  - Reports: every report of the project's folder and of the workspaces of its conversations →=HYPER-41, newest first, each once. A row shows its title, its time and the first lines of its result, and pressing it opens the whole report. More rows load as the owner scrolls. ← a whole report is long, and the owner looks for what happened
-  - A link to a report →=HYPER-29 opens Live with that report open.
+  - Reports: every report of the project's folder and of the workspaces of its conversations →=WEB-41, newest first, each once. A row shows its title, its time and the first lines of its result, and pressing it opens the whole report. More rows load as the owner scrolls. ← a whole report is long, and the owner looks for what happened
+  - A link to a report →=WEB-29 opens Live with that report open.
   - Each of the three is one folded line with its count, and a part without a row is not shown. ← Live is first the hosted product
-  - No view of the room lists tasks or counts inbox entries. Questions and rights requests stand in their conversations →=HYPER-39 and the inbox opens from the menu →=HYPER-45. ← a list that only grows hides whose turn it is
+  - No view of the room lists tasks or counts inbox entries. Questions and rights requests stand in their conversations →=WEB-39 and the inbox opens from the menu →=WEB-45. ← a list that only grows hides whose turn it is
   - Live is of one room. No view gathers the sessions or reports of every project.
-  - An external session reads these of a room in its scope →=HYPER-32, and none of its picks opens the inbox.
+  - An external session reads these of a room in its scope →=WEB-32, and none of its picks opens the inbox.
 
-- HYPER-55 [o] Live opens with one line of the product's releases: its current version, its state and how many entries wait.
-  - It is read from the project's release record →!ARCH-37 as the Sketch view is →=HYPER-53: without a model call, starting nothing and changing nothing. The waiting part is the land branch's, the releases are the release branch's.
-  - The line stands at the top of Live, above the hosted product →~HYPER-48. It shows the name and date of the newest release, and `waiting <n>` while entries wait.
+- WEB-55 [o] Live opens with one line of the product's releases: its current version, its state and how many entries wait.
+  - It is read from the project's release record →!ARCH-37 as the Sketch view is →=WEB-53: without a model call, starting nothing and changing nothing. The waiting part is the land branch's, the releases are the release branch's.
+  - The line stands at the top of Live, above the hosted product →~WEB-48. It shows the name and date of the newest release, and `waiting <n>` while entries wait.
   - Where the room hosts the product, the line also names the release that is published, when it is not the newest. It is read from the record of the published commit.
   - Pressing the line opens the record: the waiting entries first, then every release, newest first, each with its name, its date and its entries. More releases load as the owner scrolls.
   - A project without a record has no line.
-  - The line and the opened record start no release and publish nothing. A release stays a request in a conversation, and publishing stays the owner's press →=HYPER-48.
+  - The line and the opened record start no release and publish nothing. A release stays a request in a conversation, and publishing stays the owner's press →=WEB-48.
   - No branch and no commit is shown, and no state of CI or of a package registry. ← reading them needs a service outside the project
-  - An external session reads the line and the record of a room in its scope →=HYPER-32.
+  - An external session reads the line and the record of a room in its scope →=WEB-32.
 
-- HYPER-56 [o] A room asks about a candidate with one card in the conversation, and lists the learned defaults and the candidates in a sheet of the menu. →=ARCH-39
+- WEB-56 [o] A room asks about a candidate with one card in the conversation, and lists the learned defaults and the candidates in a sheet of the menu. →=ARCH-39
   - The card:
     - It appears under the coordinator's answer in the conversation that counted the third one, one candidate to a card. ← the owner has just said it, and one question is answered at a time
     - It shows the question, the candidate's line and the days of the conversations that were counted.
     - Its buttons are: a default of this project, a default of every project, and no.
-    - A press is applied by the server without a model call and without a message of the owner. →=HYPER-35
+    - A press is applied by the server without a model call and without a message of the owner. →=WEB-35
     - After the press the card stays in the conversation as one closed line with the result. A default's line says that the menu removes it.
     - An unanswered card stays pressable when the conversation is opened again. It never blocks the input box.
   - The sheet:
-    - The menu's sheet →=HYPER-43 has a row for it, without a mark on the menu button and without a count. ← a candidate waits for nothing
+    - The menu's sheet →=WEB-43 has a row for it, without a mark on the menu button and without a count. ← a candidate waits for nothing
     - It lists the defaults first, each with the day it was confirmed and a button that removes it. A default of every project is marked as such, and removing it removes it for every project.
     - Under them it lists the candidates, each with how many of the three conversations are counted, a button that confirms it now for this project and a button that discards it.
     - A removal, a confirmation or a discarding is applied at once, without a model call.
     - With no default and no candidate the sheet says in one line how one comes about.
-  - An external session neither sees the card's buttons nor the sheet's row unless its allow-list names them. →=HYPER-32
+  - An external session neither sees the card's buttons nor the sheet's row unless its allow-list names them. →=WEB-32
   - No card and no sheet in the lobby. No screen that edits a line's words: the owner removes it and says it anew.
-- HYPER-57 [o] Two command words, `gusta web` and `gusta vps`, answer one subcommand table.
-  - `gusta vps` with no subcommand is the whole first run →=HYPER-8 and ends with the screen running always-on. No second command is on that path.
+- WEB-57 [o] Two command words, `gusta web` and `gusta vps`, answer one subcommand table.
+  - `gusta vps` with no subcommand is the whole first run →=WEB-8 and ends with the screen running always-on. No second command is on that path.
   - `gusta web` with no subcommand is the screen on this computer. Until that mode exists it starts no server:
     | machine | answer |
     |---|---|
-    | a host | the status that `gusta vps` prints on a prepared server →=HYPER-8 |
+    | a host | the status that `gusta vps` prints on a prepared server →=WEB-8 |
     | no host, and a server of the caller's own runs | that server's control address and the number of its paired devices, read from the server's own record and its local route. Nothing asks systemd. ← the service's status asks systemd, which macOS, Windows and a server started with `serve` do not have |
     | neither | says the mode is not ready and names a command that works on that machine: `gusta vps` on Linux, `gusta web serve` on macOS and Windows |
   - The first run refuses on macOS and Windows under every spelling. The refusal says that `gusta vps` runs on a Linux machine with systemd, and names `gusta web serve` as the way to try the server there.
-  - `gusta hyper` is an alias of the whole table. With no subcommand it means `gusta vps`. ← the units and sessions of an installed host keep calling it →=HYPER-59
+  - `gusta hyper` is an alias of the whole table. With no subcommand it means `gusta vps`. ← the units and sessions of an installed host keep calling it →=WEB-59
   - A machine has a host once the first run has created the server's users →=ARCH-18. A development run that its caller declares →=ARCH-18 counts as a host for every subcommand. `gusta web` with no subcommand answers there by the two rows of a machine with no host. ← a development run has no service whose status could be asked
   - A machine with no host has a server of the caller's own while a server that the caller's account started with `serve` runs. Every subcommand answers there as on a host and keeps its own refusals. ← on macOS and Windows that is the only way to run the server, and the same subcommands reach its devices and projects
   - On a machine with neither a host nor a server of the caller's own:
@@ -803,9 +803,9 @@ gusta-first: [1, 2, 5]
     | an agent session: session instructions, the lobby skill and the CLI's answers to a session | `gusta web` |
   - The answers of these subcommands are answers to a session: `rooms`, `handover`, `memory`, `request`, `rights`, `live`, `preview`. So is what the server tells a session about a rights request or a publishing.
   - The lobby session also calls subcommands that a person types, such as `add`, `owner`, `screens` and `upgrade`. Their answers are spelled for the person. ← every word reaches the same table, so a session that repeats the word it read still runs
-  - A session's instructions say in one clause: when the CLI answers that the word `web` itself is an unknown command, the same arguments are run once under `gusta hyper`. The clause names no other failure. ← a conversation opened under this version can go on under an older one →=HYPER-59
+  - A session's instructions say in one clause: when the CLI answers that the word `web` itself is an unknown command, the same arguments are run once under `gusta hyper`. The clause names no other failure. ← a conversation opened under this version can go on under an older one →=WEB-59
   - The lobby's allowed command patterns accept `gusta web`, `gusta vps` and `gusta hyper`.
-- HYPER-58 [o] What GUSTA installs on a host is named `gusta-host`, and the device cookie, which is the browser's, takes a web name. ← what lives there is the host's, on a rented machine or a home machine
+- WEB-58 [o] What GUSTA installs on a host is named `gusta-host`, and the device cookie, which is the browser's, takes a web name. ← what lives there is the host's, on a rented machine or a home machine
   | what | old | new |
   |---|---|---|
   | user unit of prod | `gusta-hyper.service` | `gusta-host.service` |
@@ -825,33 +825,33 @@ gusta-first: [1, 2, 5]
   | reconnect mark cookie | `__Host-gusta-hyper-reconnect` | `__Host-gusta-reconnect` |
   - Names without the word stay: the users `gusta` and `gusta-work`, `/srv/gusta`, the unit name `gusta-accounts.service`, and the room, live and preview cookies.
   - A rename changes a name alone. The sudoers line, the owner and mode of every folder and file, and a cookie's attributes and lifetime stay as they are. ← no rename may move what is permitted
-- HYPER-59 [o] An installed host moves to the new names in two releases, and the first moves nothing on the host. ← the running old version conducts the upgrade and reads the new package by its old names
-  - While a return to an older version is supported →=HYPER-21, everything an older version reads is still written under its old name too, and everything it wrote under an old name is still read. ← after a return the host, its devices and its settings must be as the older version expects them
+- WEB-59 [o] An installed host moves to the new names in two releases, and the first moves nothing on the host. ← the running old version conducts the upgrade and reads the new package by its old names
+  - While a return to an older version is supported →=WEB-21, everything an older version reads is still written under its old name too, and everything it wrote under an old name is still read. ← after a return the host, its devices and its settings must be as the older version expects them
   - Release 1, by what is named:
     | named | rule |
     |---|---|
-    | command word | The alias `gusta hyper` →=HYPER-57. The hand-over to the service user, the arguments in a unit file and the check command that the first run's installing step gives its agent →~HYPER-8 keep spelling it. ← the server's first copy and a unit file can be of an older version |
+    | command word | The alias `gusta hyper` →=WEB-57. The hand-over to the service user, the arguments in a unit file and the check command that the first run's installing step gives its agent →~WEB-8 keep spelling it. ← the server's first copy and a unit file can be of an older version |
     | settings key | The settings file holds the old key alone. The new name is taken as input and shown →=ARCH-42. |
     | environment variable | →=ARCH-42 |
     | device cookie | Pairing and renewal set both names with the same token and the same attributes. A request is accepted when either name holds a valid token. No request that an older version accepts is refused. |
-    | external session cookie, reconnect mark cookie | The new name alone is set and read. ← a session and its right to reconnect live in the server's memory and end with every restart →~HYPER-31 →~HYPER-52, so a cookie of another version opens nothing |
+    | external session cookie, reconnect mark cookie | The new name alone is set and read. ← a session and its right to reconnect live in the server's memory and end with every restart →~WEB-31 →~WEB-52, so a cookie of another version opens nothing |
     | what the web client keeps in a browser | The keys stay as they are. ← two builds read one browser in turn, and a second key would go stale while the other build writes |
-    | mark of the server's own DNS records →=HYPER-58 | The old text is written and looked for, unchanged. ← a version knows the records it owns by that comment, so a changed mark makes each version treat the other's records as foreign |
-    | unit, folder and file of →=HYPER-58 | None is moved, and each is written under its old name. The text of a unit file does not change, its description included: the three user units and `gusta-accounts.service`. |
+    | mark of the server's own DNS records →=WEB-58 | The old text is written and looked for, unchanged. ← a version knows the records it owns by that comment, so a changed mark makes each version treat the other's records as foreign |
+    | unit, folder and file of →=WEB-58 | None is moved, and each is written under its old name. The text of a unit file does not change, its description included: the three user units and `gusta-accounts.service`. |
   - The kept browser keys are `hyper:theme`, `hyper:language`, `hyper:conversations-read`, `hyper:notices-read`, `hyper:upgrade-closed`, `hyper:reloaded-for`, `hyper:handover`, the keys that start with `hyper:shown:` and `hyper:seen:`, and the history field `hyperView`. The unsent draft that a build hands to the next one across a reload is among them.
   - A module file that a process of another version reaches by name is answered in both directions:
     | reach | upgrade: an older process reads the new files | return: a process of this version reads older files |
     |---|---|---|
     | the import that moves the owner's additions | `src/hyper-upgrade.mjs` stays, with `migrateAdditions` | no reach: a return restores the link, the unit file and the commit |
     | the watcher's reading of what the version it starts delivers | `src/hyper-waiting.mjs` stays, with a line that starts `export function heldFrames` | the watcher reads the new file name and, where it is absent, `src/hyper-waiting.mjs` |
-    | a late import of a run that outlived the restart →~HYPER-9, from a copy that was replaced under it: the accounts notice, and the check for a server on this machine | `src/hyper-contract.mjs`, `src/hyper-project-channel.mjs` and `src/hyper-cli.mjs` stay | the run imports the new file name and, where it is absent, the old one |
+    | a late import of a run that outlived the restart →~WEB-9, from a copy that was replaced under it: the accounts notice, and the check for a server on this machine | `src/hyper-contract.mjs`, `src/hyper-project-channel.mjs` and `src/hyper-cli.mjs` stay | the run imports the new file name and, where it is absent, the old one |
   - These five files stay under old names, and no other does. A kept file answers what its older caller asks: every export the module had under that name, and the environment variables under their old names. ← a server loads every other module from a package or a copy of its own version: only prod renews the project user's copy, at its own start, and dev runs no service that reads a project
   - Not kept whole across a return:
-    - A conversation of a room or of the lobby that was opened under this version and goes on after the return was told to spell `gusta web`, a word the older CLI does not know. Its requests for rights, a publishing or a preview and the lobby's hand-over then run through the one clause of →=HYPER-57. A session that does not follow the clause is cured by a new conversation. No data is lost and no right widens. ← a native session that goes on gets no first turn again, and the instructions of a loop unit never spell the word
+    - A conversation of a room or of the lobby that was opened under this version and goes on after the return was told to spell `gusta web`, a word the older CLI does not know. Its requests for rights, a publishing or a preview and the lobby's hand-over then run through the one clause of →=WEB-57. A session that does not follow the clause is cured by a new conversation. No data is lost and no right widens. ← a native session that goes on gets no first turn again, and the instructions of a loop unit never spell the word
     - A lobby that does not run in bypass mode: the older version's allowed command pattern stops `gusta web` before the CLI can answer, so the clause cannot act there. Only a new conversation cures it.
     - A settings line under a new name that a person wrote by hand and that no write of this version touched before the return →=ARCH-42. The older version does not read it and hands it to project sessions with the rest of the file. Once the older version has removed the line under the old key, this version reads the hand-written line again after the next upgrade.
-  - The move of the units, folders, files, DNS mark and browser keys of →=HYPER-58, and of the settings file to its new keys →=ARCH-42, is a later release. It has no task until its plan is written, and that plan meets every line below:
-    - It starts after Release 1 runs and is kept →=HYPER-21 on the hosts it moves.
+  - The move of the units, folders, files, DNS mark and browser keys of →=WEB-58, and of the settings file to its new keys →=ARCH-42, is a later release. It has no task until its plan is written, and that plan meets every line below:
+    - It starts after Release 1 runs and is kept →=WEB-21 on the hosts it moves.
     - A unit of its own conducts the move and the return, and neither prod unit does. ← a server that stops its own unit ends itself
     - State is moved while both prod units are down and before the new one starts. ← a server that starts on an empty folder makes a new owner's folder and an empty list of devices
     - Every path is read through a step record that lies outside every folder it moves: the old path until the step is recorded as done, the new one after. ← the version that conducts the upgrade and the one that takes over read the same host
@@ -861,14 +861,14 @@ gusta-first: [1, 2, 5]
     - It keeps everything Release 1 accepts, so a host can come from any older version.
     - A name that two versions must both recognise, the DNS mark and a settings key in the file, is written under its new name only by a release after one that reads both names and is kept. ← a return must find nothing it calls foreign or unknown
     - A person observes one move and one return on a host before another host gets it.
-- HYPER-60 [o] The web client's visible product name is GUSTA: in its title, in its texts and as the name a device installs it under. No tab, view or text of the client names Hyper →=ARCH-42.
-- HYPER-61 [o] The lobby's Settings is divided into three tabs, and each part is on one tab only. ← a part at the end of one long page was reached by scrolling past every other part
+- WEB-60 [o] The web client's visible product name is GUSTA: in its title, in its texts and as the name a device installs it under. No tab, view or text of the client names Hyper →=ARCH-42.
+- WEB-61 [o] The lobby's Settings is divided into three tabs, and each part is on one tab only. ← a part at the end of one long page was reached by scrolling past every other part
   - The tabs and their parts, in this order:
 
     | tab | parts |
     |---|---|
     | Screen | language, theme, device notifications, add to home screen, voice mode |
-    | GUSTA | GUSTA settings →=HYPER-44, agent tools |
+    | GUSTA | GUSTA settings →=WEB-44, agent tools |
     | Connection | pair another device, preview domain, external access |
   - Settings opens on Screen. A link that leads to one part opens Settings on the tab of that part.
   - Only the place of a part changes. What a part shows and does stays its own decision's.

@@ -14,17 +14,17 @@ Owner's request (261224), three lines:
 
 ## explored
 - [o] Four themes are the site's four wallpapers (walnut, midnight, forest, ebony); the site's values per wallpaper become the client's colour roles.
-- [o] Default theme: walnut, the one nearest to today's look. Today's clay default (HYPER-15) is not kept as a fifth theme.
+- [o] Default theme: walnut, the one nearest to today's look. Today's clay default (WEB-15) is not kept as a fifth theme.
 - [o] The chosen theme is kept on the server for the owner and every paired device shows it. Alternative: per device.
 - [o] Site resources: the wallpaper photographs dress the sign-in and pairing screens, the lobby's top and empty states. The conversation itself stays on a flat surface so text keeps 4.5:1.
-- [o] Tone: the site's serif display face is allowed for display-size titles only (lobby title, empty states, sheet titles). Body, bubbles and controls keep today's typeface and sizes. Changes HYPER-15, which bans the site's display faces.
-- [o] The chat layout keeps its rounded corners (HYPER-15).
+- [o] Tone: the site's serif display face is allowed for display-size titles only (lobby title, empty states, sheet titles). Body, bubbles and controls keep today's typeface and sizes. Changes WEB-15, which bans the site's display faces.
+- [o] The chat layout keeps its rounded corners (WEB-15).
 - [o] A menu button at the top right of a room opens a bottom sheet: project settings, inbox, Yammy, new conversation and past conversations. Settings and the inbox open as tall sheets over the conversation. ← owner chose sheets (261224) over a side drawer and a separate manage screen
 - [o] Project settings screen: every key of the settings registry, grouped by purpose, a choice key as a button group, an on/off key as a switch, free text as a field. A change is saved at once and can be undone from the same row. The `agents` policy keeps its existing sheet (ARCH-9).
 - [o] Global settings: the lobby's Settings gains a GUSTA settings section for the values that apply to every project. A project row shows when it overrides the global value.
 - [o] Inbox screen: the project's inbox grouped by kind (waiting, parked, decided, suggest), newest first, paged. The owner can mark a line as confirmed. Changing a decision is done by sending the line into the chat. Deleting many at once is left out of v1.
-- [o] External sessions get neither settings nor the inbox (HYPER-32 gives them no settings).
-- [o] Kit gate meaning: the GUSTA installed in the project (its skills and lock file) is missing or older than the server's running GUSTA. Alternative reading: a newer GUSTA release exists for the server itself (today HYPER-21 only shows a notice).
+- [o] External sessions get neither settings nor the inbox (WEB-32 gives them no settings).
+- [o] Kit gate meaning: the GUSTA installed in the project (its skills and lock file) is missing or older than the server's running GUSTA. Alternative reading: a newer GUSTA release exists for the server itself (today WEB-21 only shows a notice).
 - [o] Kit gate UX: the room opens and shows the history, the input is replaced by a card that says what is missing and has one button, Install or Update. The button runs the CLI without a model call and shows the result; on success the input returns. A turn or run already going is never stopped; the button waits for it to end.
 - [o] The install or update commits only GUSTA's own files in the project and follows the project's push setting. A project with uncommitted changes in those files is not touched and the card says why.
 
@@ -43,12 +43,12 @@ Owner's request (261224), three lines:
 - -
 
 ## domains
-- [o] HYPER: HYPER-15 — four themes from the site's wallpapers, the serif display face for large titles, the site's photographs outside conversations →HYPER
-- [o] HYPER: HYPER-43 — room menu sheet →HYPER
-- [o] HYPER: HYPER-44 — GUSTA settings for a project in its room and for every project in the lobby →HYPER
-- [o] HYPER: HYPER-45 — the inbox sheet with confirm, answer and change →HYPER
-- [o] HYPER: HYPER-46 — a room held until the project's GUSTA is installed and current →HYPER
-- [o] HYPER: HYPER-32 — external sessions get no settings, no inbox and no install or update →HYPER
+- [o] WEB: WEB-15 — four themes from the site's wallpapers, the serif display face for large titles, the site's photographs outside conversations →WEB
+- [o] WEB: WEB-43 — room menu sheet →WEB
+- [o] WEB: WEB-44 — GUSTA settings for a project in its room and for every project in the lobby →WEB
+- [o] WEB: WEB-45 — the inbox sheet with confirm, answer and change →WEB
+- [o] WEB: WEB-46 — a room held until the project's GUSTA is installed and current →WEB
+- [o] WEB: WEB-32 — external sessions get no settings, no inbox and no install or update →WEB
 
 ## open
 - -
