@@ -1671,10 +1671,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-brandweb-8fe4f1ff",
-      "head": "c30fdfd1e6e913c5605f5a9a5d75372fe85ec1bb",
+      "head": "fddb33e97d84ab617ae30fc52a191e4db25e01b8",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-28T16:28:38.111Z",
+      "at": "2026-12-28T16:29:24.222Z",
       "agentChecks": [],
       "verificationCommands": [
         "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
