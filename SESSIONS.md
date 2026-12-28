@@ -670,15 +670,7 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T632 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | d57822274fbf | 2026-12-27T23:16Z |
-| T639 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | c63d9f214021 | 2026-12-27T23:19Z |
-| T633 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | 89a9609dd863 | 2026-12-27T23:24Z |
-| T640 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | 68fb879e1356 | 2026-12-27T23:29Z |
-| T641 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | 72d149b65eae | 2026-12-27T23:32Z |
-| T634 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | 200ce6c4eab5 | 2026-12-27T23:39Z |
 | T638 | t638a | gusta-session-start-t638a-2989a18a | 199223d21481 | 2026-12-27T23:40Z |
-| T635 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | b9e4abbcf39c | 2026-12-27T23:45Z |
-| T636 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | e88b06117d1e | 2026-12-27T23:49Z |
 | T642 | t638a | gusta-session-start-t638a-2989a18a | 0ce62231cbf5 | 2026-12-27T23:52Z |
 | T643 | kitpush | gusta-session-start-kitpush-b67cb147 | 5c360b2db98a | 2026-12-28T00:14Z |
 | T644 | kitpush | gusta-session-start-kitpush-b67cb147 | 25758a61d4af | 2026-12-28T00:16Z |
