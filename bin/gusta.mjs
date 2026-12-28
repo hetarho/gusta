@@ -39,6 +39,8 @@ A kit for product engineers who curate: AI makes the options, you choose.
   gusta agents [--target <path>] [--json]
                                  설치된 AI 도구별 로그인·모델·에포트와 조합별 능력 점수·비용 순서, SETTINGS agents 허용 여부,
                                  gusta를 여는 대화에 맞는 모델 특성(속도·균형·성능)과 권한 모드 (모델 호출 없음)
+  gusta agents brief [--json]    일을 맡기기 전에 읽는 요약: agents 정책, 계정별 사용량·리셋 시각, 모델별 강점 (모델 호출 없음)
+  gusta agents strengths [--json]  모델별 강점·약점·알맞은 작업과 근거 자료 보기
   gusta agents policy [--set <정책> [--tools <목록>] [--switch <n|->] [--exclude-account <tool>/<label>]] [--global | --target <path>] [--json]
                                  agents 정책과 저장된 해석을 표시하거나 함께 저장. 도구 목록이 아닌 문장은 --tools 필요,
                                  --switch를 빼면 사용량 전환 없음
@@ -94,6 +96,8 @@ Plan with /gusta, compare improvements with /gusta-yammy. In Codex use $gusta an
                                           Start a session (${COORDINATORS.join(', ')})
   gusta config [list|get|set|unset|path] [--global | --target <path>] [--json]
   gusta agents [--json]                   Check installed tools and available models
+  gusta agents brief [--json]             Read before assigning work: agents policy, usage, reset times and model strengths
+  gusta agents strengths [--json]         Show each model's strengths, weaknesses, suitable work and sources
   gusta agents policy [--set <text> [--tools <list>] [--switch <n|->] [--exclude-account <tool>/<label>]] [--global] [--json]
                                           Show the agents policy or save it with its interpretation
   gusta agents accounts list | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label> | refresh [--json]
@@ -258,6 +262,8 @@ async function main() {
     return (await import('../src/config-cli.mjs')).runConfigCLI(command === 'help' ? ['--help'] : rawArgs, command !== 'preference')
   }
   if (command === 'vibe') return (await import('../src/vibe-cli.mjs')).runVibeCLI(rawArgs)
+  if (command === 'agents' && rawArgs[0] === 'brief') return (await import('../src/agent-briefing.mjs')).briefingCLI(rawArgs.slice(1))
+  if (command === 'agents' && rawArgs[0] === 'strengths') return (await import('../src/agent-strengths-cli.mjs')).strengthsCLI(rawArgs.slice(1))
   if (command === 'agents' && rawArgs[0] === 'policy') return (await import('../src/agent-catalog.mjs')).agentsPolicyCLI(rawArgs.slice(1))
   // `gusta accounts` is the short form of `gusta agents accounts`.
   if (command === 'accounts' || (command === 'agents' && rawArgs[0] === 'accounts')) {

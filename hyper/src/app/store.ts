@@ -61,11 +61,15 @@ import { conversationRoom, emptyRecord, placeTabs, recordOf, shownKey, tabToShow
 import { UNNAMED_BUILD, type ClientBuild, type Handover } from './client-build';
 import { NOTICE_READ_KEY, markAllNoticesRead, markNoticeRead, noticeIsRead, parseNoticeMarks, type NoticeMarks } from './notice-read';
 
+/** The tabs of the lobby's Settings (HYPER-61). */
+export type SettingsTab = 'screen' | 'gusta' | 'connection';
 export type View = {
   stream: string; id?: string; title?: string; report?: string;
   /** The conversation a link leads to. It is opened and not kept with the view. */
   conversation?: string;
   screen?: 'accounts' | 'settings' | 'additions' | 'memory' | 'owner';
+  /** Of Settings: the tab to open on, for a link that leads to one part. */
+  tab?: SettingsTab;
   /** Of an owner's screen. `id` is a room's. */
   screenId?: string;
 };

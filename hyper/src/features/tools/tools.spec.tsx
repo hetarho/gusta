@@ -2,9 +2,8 @@ import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { HttpError } from '../../api/transport';
 import { tables } from '../../i18n/strings';
-import { mount } from '../../test/harness';
+import { mount, openSettings } from '../../test/harness';
 
-const settingsView = { stream: 'settings', screen: 'settings' } as const;
 // The harness's clock does not reach the part: ages are read against the real one.
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const DAY = 86_400_000;
@@ -25,7 +24,7 @@ afterEach(() => app.unmount());
 
 async function open(answer: unknown, options: Parameters<typeof mount>[0] = {}) {
   app = await mount({ ...options, answers: { '/api/tools': answer, ...options.answers } });
-  await app.open(settingsView as Parameters<typeof app.open>[0]);
+  await openSettings(app, 'GUSTA');
 }
 const section = () => app.host.querySelector('section[aria-label="Agent tools"]');
 const row = (name: string) => [...section()!.querySelectorAll(`[data-tool="${name}"] strong, [data-tool="${name}"] span, [data-tool="${name}"] p`)]
@@ -178,12 +177,15 @@ it('speaks Korean, and every text of the part exists in both languages', async (
 });
 
 it('shows no part to an external session and on a server without the route', async () => {
-  await open(mixed(), { answers: { '/api/session':
+  app = await mount({ answers: { '/api/tools': mixed(), '/api/session':
     { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, language: 'en' } } });
+  await app.open({ stream: 'settings', screen: 'settings' } as unknown as Parameters<typeof app.open>[0]);
+  // Neither part of the GUSTA tab is given to it.
+  expect([...app.host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).toEqual(['Screen', 'Connection']);
   expect(section()).toBeNull();
   expect(app.get.mock.calls.map(([path]) => path)).not.toContain('/api/tools');
   await app.unmount();
   app = await mount();
-  await app.open(settingsView as Parameters<typeof app.open>[0]);
+  await openSettings(app, 'GUSTA');
   expect(section()).toBeNull();
 });

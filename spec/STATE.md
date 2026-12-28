@@ -37,8 +37,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 71 | 71 | - | 0 |
-| HYPER | 79 | 79 | - | 0 |
+| ARCH | 72 | 72 | - | 0 |
+| HYPER | 80 | 80 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -73,28 +73,8 @@ gusta-registered: true
 | T685 | The web client's own identifiers and package name lose the word hyper, and its browser keys stay | ARCH HYPER | T661 T662 T665 | todo |
 | T686 | A test lists the core modules that import a module of the screen, the host or the publishing, and none joins | ARCH | T665 T666 | todo |
 | T687 | The host's preview command serves a branch through the core module, and `list` and `stop` keep their own path | ARCH HYPER | T656 T676 T695 | todo |
-| T689 | A reviewer starts at the class of its worker or of its task, with high effort | ARCH | - | todo |
-| T690 | A review fix task carries the `run:` of the task it fixes | ARCH | - | todo |
-| T691 | The CLI records how long a Claude loop unit waits between requests | ARCH | - | todo |
-| T692 | A Claude loop unit opens at the 5-minute cache lifetime after three quiet units | ARCH | T691 | todo |
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T695 | The removal stops a served branch past its limit and removes only what its own mark and record name | ARCH | T658 T676 | todo |
-| T697 | Antigravity's usage is read by group of models, and its own group is the account's figure | ARCH | - | todo |
-| T698 | Routing counts the window of a group for the models of that group, and a full window as a limit | ARCH | T689 T697 | todo |
-| T699 | The router takes a coordinator's preference and never fails because of it | ARCH | T698 | todo |
-| T700 | `work scout --prefer` names the tools and models a coordinator would like | ARCH | T699 | todo |
-| T701 | `vibe loop` and `work run` take `--prefer` for their workers | ARCH | T699 | todo |
-| T702 | `vibe ab` takes `--prefer` where its first session fixes the combination | ARCH | T699 | todo |
-| T703 | The package ships a table of what each model is good at, and one module reads it with the machine's own | ARCH | - | todo |
-| T704 | `gusta agents brief` gives a coordinator the policy, the usage and the strengths in one answer | ARCH | T697 T703 | todo |
-| T705 | The coordinators of the terminal, the editor and the server read the briefing and name preferences | ARCH | - | todo |
-| T706 | The skills that plan and delegate read the briefing and name preferences | ARCH | - | todo |
-| T707 | The CLI collects the rankings of the listed models from the Arena dataset | ARCH | T703 | todo |
-| T708 | One short session renews the strengths table, and the CLI checks, shows and can take back the result | ARCH | T707 | todo |
-| T709 | The first briefing after a week starts the renewal | ARCH | T704 T708 T711 | todo |
-| T710 | The server starts the weekly renewal, and its projects read the same table | ARCH | T708 T711 | todo |
-| T711 | A machine-wide setting turns the weekly renewal of the strengths off | ARCH | - | todo |
-| T712 | The CLI guide and the design notes describe the preference, the briefing and the strengths table | ARCH | T700 T701 T702 T704 T708 T711 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -107,13 +87,12 @@ gusta-registered: true
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 | onebrand | 4 | 19 | 2 | 17 | 0 | 0 | 1 | 2026-12-28T12:36:59.715Z | [history](work/onebrand.json) |
+| strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
 - inspect work board for remaining tasks
 - gusta-implement-task T674
-- gusta-implement-task T697 (assignment by usage and strengths, T697–T712 with T689: at once T689 T697 T703 T705 T706 T711; then the lanes routing T698 T699 and renewal T707 T708, and T704; then T700 T701 T702 T709 T710; T712 last)
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
-- gusta-sketch review/token-cost-261224 (F4, F5 and F7 wait for the owner's choice; re-measured 261228 on 0.29.0, where F4 landed a failing result in one of three runs on one task)
 - gusta-implement-task T694 (a failed check that could not be compared holds the task in the loop too)
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
@@ -141,12 +120,10 @@ gusta-registered: true
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
 - gusta-implement-task T646 (an unsaved sketch preview is told and shown: T646 and T647 are independent, T648 after T647)
 - gusta-implement-task T649 (a failed task check is compared before the merge: T649, T650, T651, T652 in this order, T653 last)
-- gusta-implement-task T662 (one brand and the names web, host and publish: T662 T671 T672 first; T662 then T655 T661 T669; T655 then T663, then T664 and T656, then T658, then T657; T658 then T659 T660; T669 and T672 then T674, then T675; T657 and T674 then T676, then T695, then T687; T675 then T673; T665 after every task on those files, then T685, and T666 after T660 too, then T686 T667, then T668; T667 and T669 run outside a work group; T665 and T670 return blocked while the coordination record or the remote cannot be read; T670 last and alone, in a run after the session that finished the others has landed, blocked while a task that another session is doing, or that any session, its own and an ended one too, has finished and not landed, cites HYPER)
 - gusta-doc-review ARCH WEB (the sentences of live decisions that still spell old names: after T670)
 - gusta-sketch installed-host-names-move (the move of installed names: waits for the first release kept on the hosts and for a person to observe one move)
 - gusta-sketch vps-place-picture (who captures the picture of the vps place: waits for the owner's answer)
 - gusta-sketch local-browser-mode (what `gusta web` starts on a personal computer: waits for the owner's answer)
 - gusta-sketch chat-surfaces-freeze (whether the VS Code chat and the terminal chat are frozen: waits for the owner's answer)
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
-- gusta-implement-task T690
-- gusta-implement-task T689
+- gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)

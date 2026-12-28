@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { HttpError } from '../api/transport';
 import { EXTERNAL_PAGE } from '../app/store';
-import { mount, roomView } from '../test/harness';
+import { mount, pressTab, roomView } from '../test/harness';
 import { clockLabel, durationLabel, fill, lengthLabel, t, tables } from './strings';
 
 it('has the same keys and placeholders in both tables', () => {
@@ -87,9 +87,13 @@ it('switches every visible string and keeps the choice on this device', async ()
   expect(app.host.querySelector('h1')!.textContent).toBe('Settings');
   expect(english(app.host)).toContain('Add');
   await app.click('한국어');
+  expect([...app.host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).toEqual(['화면', 'GUSTA', '연결']);
   expect(document.documentElement.lang).toBe('ko');
   expect(app.host.querySelector('h1')!.textContent).toBe('설정');
-  expect(english(app.host)).toEqual([]);
+  for (const tab of ['화면', 'GUSTA', '연결']) {
+    await pressTab(app.host, tab);
+    expect(english(app.host), tab).toEqual([]);
+  }
   expect(app.host.textContent).toContain('사용하지 않으면 끝나는 시간');
   expect(app.host.textContent).toContain('마지막 사용 후 30분이 지나면 끝납니다.');
   expect(app.host.textContent).toContain('마지막 사용 후 4시간이 지나면 끝납니다.');

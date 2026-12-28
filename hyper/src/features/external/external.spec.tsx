@@ -6,7 +6,7 @@ import { App } from '../../App';
 import type { External, ExternalRight, ExternalSession } from '../../api/external';
 import { HttpError, type Connection, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
-import { mount } from '../../test/harness';
+import { mount, openSettings } from '../../test/harness';
 
 const rooms = [
   { id: 'sample', name: 'Sample project', state: 'idle', status: '' },
@@ -65,7 +65,7 @@ async function open() {
   document.body.append(host);
   const root = createRoot(host);
   await act(async () => root.render(<App store={store} />));
-  const settings = () => act(async () => store.navigate({ stream: 'settings', screen: 'settings' }));
+  const settings = () => openSettings({ host, store }, 'Connection');
   await settings();
   const button = (name: string) => buttonsOf(host).find((element) => element.textContent === name);
   const view = {
@@ -254,7 +254,7 @@ it('follows the server’s external event without a reload', async () => {
   const answers: Record<string, unknown> = { '/api/external': on };
   const view = await mount({ answers, rooms });
   app = view;
-  await view.click('Settings');
+  await openSettings(view, 'Connection');
   expect(sectionOf(view.host).querySelectorAll('li')).toHaveLength(0);
 
   answers['/api/external'] = { ...on, sessions: [session('s1', 'Safari on iPhone')] };

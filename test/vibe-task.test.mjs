@@ -356,3 +356,29 @@ test('start is allowed for the start conversation while a work group is adopted 
   const claimed = await start(worker.workspace, 'T001', unread, 'ef56')
   assert.deepEqual([claimed.st, claimed.coordination], ['doing@261020.ef56', { skipped: 'worker-checkout' }])
 })
+
+test('the CLI takes several tasks for gaps, lists the command, and keeps its options off the other steps', async (t) => {
+  const { root } = await fixture(t)
+  const call = async (...args) => {
+    const { stdout, code = 0 } = await execute(process.execPath, [cli, 'vibe', ...args, '--target', root]).catch((error) => error)
+    return { code, stdout }
+  }
+  const refused = async (...args) => {
+    const { code, stdout } = await call('task', ...args)
+    assert.equal(code, 1)
+    return JSON.parse(stdout).error
+  }
+  // Both IDs arrive: the refusal names each.
+  assert.match(await refused('gaps', 'T098', 'T099'), /T098, T099/)
+  assert.match(await refused('gaps'), /vibe task gaps <T###>/)
+  assert.match(await refused('unknown'), /vibe task gaps <T###>/)
+  const before = await read(root, 'spec/tasks/T001.example.md')
+  assert.match(await refused('done', 'T001', '--tag', 'ab12', '--dry-run', '--timeout-ms', '5'), /--timeout-ms, --dry-run.*vibe task gaps/)
+  assert.equal(await read(root, 'spec/tasks/T001.example.md'), before)
+  const difficulty = await execute(process.execPath, [cli, 'vibe', 'task', 'gaps', 'T001', '--difficulty', 'hard']).catch((error) => error)
+  assert.equal(difficulty.code, 1)
+  assert.match(`${difficulty.stdout}${difficulty.stderr}`, /지원하지 않는 옵션: --difficulty/)
+  const help = (await execute(process.execPath, [cli, 'vibe', '--help'])).stdout
+  const docs = await readFile(new URL('../docs/cli.md', import.meta.url), 'utf8')
+  for (const text of [help, docs]) for (const word of ['vibe task gaps', '--provider', '--model', '--effort', '--parallel', '--timeout-ms', '--dry-run']) assert.ok(text.includes(word), word)
+})

@@ -286,7 +286,8 @@ function record(file, server, fs, t) {
  * Starts the control server and returns once it accepts requests and its server file is written.
  * `settings` maps each setting key to its value.
  * Of `deps` the server itself reads: fs, clock, randomBytes, lookup, createServer, loadModule, clientDist, uptime, alive, log,
- * renewRuntime, which prod awaits before it creates a service, and dailyUsageRead, which starts the accounts' daily read.
+ * renewRuntime, which prod awaits before it creates a service, dailyUsageRead, which starts the accounts' daily read, and
+ * keepStrengths, which starts the renewal and the sharing of the table of model strengths.
  */
 export async function createHyperServer({ env = process.env, root, settings, instance = env[INSTANCE_ENV] ?? 'prod', deps = {} }) {
   const {
@@ -478,6 +479,8 @@ export async function createHyperServer({ env = process.env, root, settings, ins
     if (deps.dailyUsageRead) Promise.resolve().then(() => accounts?.readDaily?.()).catch(told('The daily usage read did not start'))
     // Beside it, whatever the day: the projects' records get the figures the server already holds.
     if (deps.dailyUsageRead) Promise.resolve().then(() => accounts?.shareHeld?.()).catch(told('The usage figures did not reach the projects'))
+    // The table of model strengths (ARCH-45): a due renewal starts and the project user gets the table.
+    if (deps.keepStrengths) Promise.resolve().then(() => accounts?.keepStrengths?.()).catch(told('The model strengths are not kept up to date'))
     // They start turns, which a move that still can go back would cut (HYPER-20).
     Promise.resolve(owner?.moveOver?.()).then(() => closing || Promise.all([rooms?.deliverKept?.(), lobby?.deliverKept?.()]))
       .catch(told('What waited over the restart is not delivered yet'))
@@ -495,7 +498,8 @@ export async function serveCLI(command, args, deps = {}) {
   const { settings, errors } = effectiveSettings(null, null, await (deps.readGlobalSettings ?? readGlobalSettings)())
   if (errors.length) throw new SkillPackageError(t(`${globalSettingsFile()} has invalid values.`, `${globalSettingsFile()} 값이 잘못됐습니다.`), errors)
   const env = deps.env ?? process.env
-  const serverDeps = { dailyUsageRead: true, ...deps, renewRuntime: deps.renewRuntime ?? (() => renewRuntime({ env })), beforeDevRecord: async ({ port }) => {
+  // A declared development run, such as one that a test starts, renews no table and asks no ranking. It has no second user.
+  const serverDeps = { dailyUsageRead: true, keepStrengths: env.GUSTA_HYPER_DEV !== '1', ...deps, renewRuntime: deps.renewRuntime ?? (() => renewRuntime({ env })), beforeDevRecord: async ({ port }) => {
     const result = await (deps.serveHttps ?? serveHttps)({ port, httpsPort: port })
     if (result.state !== 'serving') throw new SkillPackageError(`Private HTTPS could not start: ${result.message ?? result.state}`)
   } }

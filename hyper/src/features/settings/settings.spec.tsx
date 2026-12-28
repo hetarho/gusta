@@ -5,7 +5,7 @@ import { SETTINGS } from '../../../../src/settings.mjs';
 import { HttpError, lobbyStream } from '../../api/transport';
 import type { SettingRow } from '../../api/settings';
 import { settingText } from '../../i18n/strings';
-import { mount, roomView } from '../../test/harness';
+import { mount, openSettings, roomView } from '../../test/harness';
 
 const ROOM = '/api/rooms/sample/settings';
 const EVERY = '/api/settings';
@@ -60,7 +60,7 @@ async function room(options: Parameters<typeof mount>[0] = {}) {
 }
 async function lobby(options: Parameters<typeof mount>[0] = {}) {
   app = await mount({ answers: { [EVERY]: list() }, ...options });
-  await app.open(settingsView);
+  await openSettings(app, 'GUSTA');
 }
 /** The next save waits until the returned function answers it. */
 function holdSave() {

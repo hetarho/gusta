@@ -1,19 +1,22 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Answer } from '../api/accounts';
 import type { SettingActions } from '../api/settings';
 import { THEMES, type Theme } from '../api/theme';
-import type { PairCode } from '../app/store';
+import type { PairCode, SettingsTab } from '../app/store';
 import { DomainSection, type DomainProps } from '../features/domain/DomainSection';
 import { Countdown, ExternalSection, type ExternalProps } from '../features/external/ExternalSection';
 import { PushSection, type PushProps } from '../features/push/PushSection';
 import { ToolsSection, type ToolsProps } from '../features/tools/ToolsSection';
 import { ProjectSettings } from '../features/settings/ProjectSettings';
-import { t, type Language } from '../i18n/strings';
+import { t, type Key, type Language } from '../i18n/strings';
+import { TabRow } from '../ui/TabRow';
 
 // Each language is offered under its own name.
 const languages = [['en', 'English'], ['ko', '한국어']] as const;
 
-// The code lives in this component only: leaving the screen or running out of time drops it.
+const tabNames: Record<SettingsTab, Key> = { screen: 'settingsScreen', gusta: 'settingsGusta', connection: 'settingsConnection' };
+
+// The code lives in this component only: leaving the tab or the screen, or running out of time drops it.
 type PairProps = { lang: Language; online: boolean; pairCode: () => Promise<Answer<PairCode>> };
 
 function PairDevice({ lang, online, pairCode }: PairProps) {
@@ -75,7 +78,8 @@ function ThemeSection({ lang, online, current, pending, error, choose }: ThemePr
   );
 }
 
-export function Settings({ lang, secure, setLanguage, online, pairCode, domain, external, notifications, theme, gusta, tools }: PairProps & {
+export function Settings({ lang, secure, setLanguage, online, pairCode, domain, external, notifications, theme, gusta, tools,
+  openOn = 'screen', connectionAsked = 0 }: PairProps & {
   secure: boolean; setLanguage: (lang: Language) => void; domain: DomainProps; external: ExternalProps;
   /** Absent on the external page. */
   notifications?: PushProps;
@@ -85,39 +89,71 @@ export function Settings({ lang, secure, setLanguage, online, pairCode, domain, 
   gusta?: { actions: SettingActions; openSetting: (key: string) => void };
   /** The agent tools and their updates. Absent on the external page. */
   tools?: ToolsProps;
+  /** The tab to open on, for a link that leads to one part. */
+  openOn?: SettingsTab;
+  /** Grows with each press that leads to the Connection tab while Settings is open. */
+  connectionAsked?: number;
 }) {
+  const id = useId();
+  const [chosen, setChosen] = useState(openOn);
+  const [answered, setAnswered] = useState(connectionAsked);
+  if (answered !== connectionAsked) {
+    setAnswered(connectionAsked);
+    // Back at 0 the view is a new one that nothing led to.
+    if (connectionAsked > 0) setChosen('connection');
+  }
+  // A tab without a part is not drawn.
+  const shown: SettingsTab[] = gusta || tools ? ['screen', 'gusta', 'connection'] : ['screen', 'connection'];
+  const tab = shown.includes(chosen) ? chosen : 'screen';
   return (
-    <div className="chat-scroll">
-      <section className="chat-card" aria-label={t(lang, 'language')}>
-        <strong>{t(lang, 'language')}</strong>
-        <div className="chat-actions">
-          {languages.map(([code, name]) => (
-            <button type="button" key={code} lang={code} aria-pressed={lang === code} onClick={() => setLanguage(code)}>
-              {name}
-            </button>
-          ))}
-        </div>
-      </section>
-      {theme && <ThemeSection lang={lang} online={online} {...theme} />}
-      {gusta && (
-        <section className="chat-card" aria-label={t(lang, 'gustaSettings')}>
-          <strong>{t(lang, 'gustaSettings')}</strong>
-          <ProjectSettings lang={lang} online={online} {...gusta} />
-        </section>
-      )}
-      {tools && <ToolsSection lang={lang} online={online} {...tools} />}
-      {notifications && <PushSection lang={lang} secure={secure} online={online} {...notifications} />}
-      <PairDevice lang={lang} online={online} pairCode={pairCode} />
-      <DomainSection lang={lang} online={online} {...domain} />
-      <ExternalSection lang={lang} online={online} {...external} />
-      <section className="chat-card" aria-label={t(lang, 'install')}>
-        <strong>{t(lang, 'install')}</strong>
-        <p>{t(lang, secure ? 'installHint' : 'installNeedsHttps')}</p>
-      </section>
-      <section className="chat-card" aria-label={t(lang, 'voiceMode')}>
-        <strong>{t(lang, 'voiceMode')}</strong>
-        <p>{t(lang, 'voiceNotice')}</p>
-      </section>
-    </div>
+    <>
+      <TabRow id={id} label={t(lang, 'settings')} className="mx-2 mt-3 mb-1" chosen={tab} choose={setChosen}
+        tabs={shown.map((name) => ({ name, text: t(lang, tabNames[name]) }))} />
+      {/* Each tab starts at its top. */}
+      <div key={tab} className="chat-scroll" role="tabpanel" id={`${id}-view`} aria-labelledby={`${id}-${tab}`}>
+        {tab === 'screen' && (
+          <>
+            <section className="chat-card" aria-label={t(lang, 'language')}>
+              <strong>{t(lang, 'language')}</strong>
+              <div className="chat-actions">
+                {languages.map(([code, name]) => (
+                  <button type="button" key={code} lang={code} aria-pressed={lang === code} onClick={() => setLanguage(code)}>
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </section>
+            {theme && <ThemeSection lang={lang} online={online} {...theme} />}
+            {notifications && <PushSection lang={lang} secure={secure} online={online} {...notifications} />}
+            <section className="chat-card" aria-label={t(lang, 'install')}>
+              <strong>{t(lang, 'install')}</strong>
+              <p>{t(lang, secure ? 'installHint' : 'installNeedsHttps')}</p>
+            </section>
+            <section className="chat-card" aria-label={t(lang, 'voiceMode')}>
+              <strong>{t(lang, 'voiceMode')}</strong>
+              <p>{t(lang, 'voiceNotice')}</p>
+            </section>
+          </>
+        )}
+        {tab === 'gusta' && (
+          <>
+            {gusta && (
+              <section className="chat-card" aria-label={t(lang, 'gustaSettings')}>
+                <strong>{t(lang, 'gustaSettings')}</strong>
+                <ProjectSettings lang={lang} online={online} {...gusta} />
+              </section>
+            )}
+            {tools && <ToolsSection lang={lang} online={online} {...tools} />}
+          </>
+        )}
+        {tab === 'connection' && (
+          <>
+            <PairDevice lang={lang} online={online} pairCode={pairCode} />
+            <DomainSection lang={lang} online={online} {...domain} />
+            <ExternalSection lang={lang} online={online} {...external} />
+          </>
+        )}
+      </div>
+    </>
   );
 }

@@ -425,7 +425,7 @@ it('scrolls a long notice and a long list inside a panel that stays on the scree
   // Sideways is the swipe's, also where the card scrolls.
   for (const swiped of ['.notice-card', '.notice-scroll']) expect(rule(swiped)).toContain('touch-action: pan-y');
   expect(rule('.notice-card')).toContain('select-none');
-  for (const fixed of ['.notice-bar', '.notice-tabs', '.notice-next', '.notice-grip']) expect(rule(fixed)).toContain('shrink-0');
+  for (const fixed of ['.notice-bar', '.tab-row', '.notice-next', '.notice-grip']) expect(rule(fixed)).toContain('shrink-0');
 });
 
 const depths = () => places().filter((place) => place.hasAttribute('inert')).map((place) => place.dataset.depth);
@@ -726,4 +726,6 @@ it('reads a notice about an agent tool in both languages and links it to the set
   await press(inPanel('Settings'));
   expect(panel()).toBeNull();
   expect(app!.store.getState().view).toMatchObject({ screen: 'settings' });
+  // The agent tools are on this tab.
+  expect(app!.host.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('GUSTA');
 });
