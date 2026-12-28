@@ -247,12 +247,12 @@ export const developmentRun = ({ dev, uid, accounts }) => Boolean(dev) && uid !=
 // Why an account may not run a project's code: this machine has no user for that yet, or the account is not that user.
 export const PROJECT_CODE = {
   noUser: {
-    en: 'A preview runs the project\'s code, and this server has no user of its own for that yet. Run gusta vps first.',
-    ko: '미리보기는 프로젝트의 코드를 실행하는데, 이 서버에는 아직 그 일을 맡을 전용 사용자가 없습니다. 먼저 gusta vps를 실행하세요.',
+    en: 'This runs the project\'s code, and this server has no user of its own for that yet. Run gusta vps first.',
+    ko: '이 명령은 프로젝트의 코드를 실행하는데, 이 서버에는 아직 그 일을 맡을 전용 사용자가 없습니다. 먼저 gusta vps를 실행하세요.',
   },
   notIts: {
-    en: 'A preview runs the project\'s code, so only the project\'s own session starts it. Ask for it in the project\'s room.',
-    ko: '미리보기는 프로젝트의 코드를 실행하므로 프로젝트 자신의 세션만 시작합니다. 프로젝트 방에서 요청하세요.',
+    en: 'This runs the project\'s code, so only the project\'s own session starts it. Ask for it in the project\'s room.',
+    ko: '이 명령은 프로젝트의 코드를 실행하므로 프로젝트 자신의 세션만 시작합니다. 프로젝트 방에서 요청하세요.',
   },
 }
 

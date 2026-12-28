@@ -194,8 +194,8 @@ async function previewBefore(step, { dev, call, uid, platform }) {
   if (platform !== 'linux') return 'runs'
   const accounts = await inspectUsers({ call }), { service, project } = accounts
   if (uid !== 0 && uid === project?.uid || (step === 'start' ? developmentRun({ dev, uid, accounts }) : !service)) return 'runs'
-  if (step === 'start' && !service) return "A preview runs the project's code, and this server has no user of its own for that yet. Run gusta vps first."
-  if (step === 'start') return "A preview runs the project's code, so only the project's own session starts it. Ask for it in the project's room."
+  if (step === 'start' && !service) return "This runs the project's code, and this server has no user of its own for that yet. Run gusta vps first."
+  if (step === 'start') return "This runs the project's code, so only the project's own session starts it. Ask for it in the project's room."
   return uid === service.uid ? 'asks the server' : 'is handed over'
 }
 

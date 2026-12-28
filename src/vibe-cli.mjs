@@ -245,7 +245,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 그 경로를 알린다(kept). 다음 serve가 남은 worktree 중 깨끗한 것을 다시 쓴다
   vibe workfolder [--name <name>] [--json]      파일을 바꿀 작업 폴더의 경로를 출력한다. 없으면 land 브랜치의 최신 커밋에서 새 브랜치와 worktree를 만들고, 있으면 그 폴더를 쓴다.
                                                 --name이 없으면 이 세션의 대화가 이름이다. 작업 폴더에 없는 것과 다음 할 일은 표준 오류로 알린다.
-                                                커밋이 없는 프로젝트에는 작업 폴더가 없으며, 경로 대신 그 사실을 한 문장으로 출력한다(--json은 folder: null)
+                                                커밋이 없는 프로젝트에는 작업 폴더가 없으며, 경로 대신 그 사실을 한 문장으로 출력한다(--json은 folder: null).
+                                                상시 서버가 있는 기기에서는 프로젝트 사용자만 쓸 수 있다
   vibe preflight [--probe <command> [--provider claude|codex] [--allow-tool <rule> ...]]
                                                 맡김 전 점검: push 권한·조정 브랜치(coord-push)·lint·절전 방지·CI 접근·헤드리스 워커 실측
                                                 (probe는 agents 정책 첫 도구의 가장 싼 조합). agents 행은 막지 않고 정책 출처를 알림(stale이면 warning true).
@@ -361,7 +362,7 @@ const actions = {
     if (!Object.hasOwn(SHOWCASE_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe showcase <${Object.keys(SHOWCASE_STEPS).join('|')}>`)
     return SHOWCASE_STEPS[options.step](options, { check })
   },
-  workfolder: async (options) => (await import('./work-folder.mjs')).vibeWorkFolder(options),
+  workfolder: async (options, { check }) => (await import('./work-folder.mjs')).vibeWorkFolder(options, { check }),
 }
 
 // Top-level gusta commands a session may reach for under vibe by mistake.

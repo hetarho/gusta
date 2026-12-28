@@ -94,7 +94,7 @@ ${Object.entries(answers).map(([name, answer]) => typeof answer === 'number' ? `
 esac; done
 `
 
-// Runs `gusta vibe showcase` as the account `uid`. `fails`: Git writes down where and how it was called, and fails.
+// Runs `gusta vibe showcase`, or `workfolder` when that is the first word, as the account `uid`. `fails`: Git writes down where and how it was called, and fails.
 async function entry(t, { machine = {}, uid = 1000, platform, fails = true, cwd, cli = path.join(pkg, 'bin/gusta.mjs') }) {
   const folder = await temporary(t), programs = path.join(folder, 'programs'), log = path.join(folder, 'git.log')
   await mkdir(programs)
@@ -104,11 +104,11 @@ async function entry(t, { machine = {}, uid = 1000, platform, fails = true, cwd,
   const caller = `process.getuid=()=>${uid}${platform ? `;Object.defineProperty(process,'platform',{value:'${platform}'})` : ''}`
   const env = { ...process.env, PATH: fails ? programs : `${programs}${path.delimiter}${process.env.PATH}` }
   return async (...args) => {
-    const { code = 0, stdout, stderr } = await execute(process.execPath, ['--import', `data:text/javascript,${caller}`, cli, 'vibe', 'showcase', ...args], { cwd: cwd ?? folder, env }).catch(error => error)
+    const { code = 0, stdout, stderr } = await execute(process.execPath, ['--import', `data:text/javascript,${caller}`, cli, 'vibe', ...(args[0] === 'workfolder' ? [] : ['showcase']), ...args], { cwd: cwd ?? folder, env }).catch(error => error)
     return { code, stdout, stderr, git: await readFile(log, 'utf8').catch(() => '') }
   }
 }
-const STEPS = [['serve', '--branch', branch, '--command', 'exit 0'], ['list'], ['stop', branch]]
+const STEPS = [['serve', '--branch', branch, '--command', 'exit 0'], ['list'], ['stop', branch]], WORK_FOLDER = ['workfolder', '--name', 'cart']
 
 test('one command serves a branch with no server running, and no branch moves', async t => {
   const { root, tip, command, options, records, store, trees, branches } = await project(t), before = await branches()
@@ -162,8 +162,8 @@ test('a serve command gets a port that no system gives to a program that asks fo
 })
 
 test('a caller that may not run project code is refused each step before any Git', LINUX, async t => {
-  const noUser = "A preview runs the project's code, and this server has no user of its own for that yet. Run gusta vps first."
-  const notIts = "A preview runs the project's code, so only the project's own session starts it. Ask for it in the project's room."
+  const noUser = "This runs the project's code, and this server has no user of its own for that yet. Run gusta vps first."
+  const notIts = "This runs the project's code, so only the project's own session starts it. Ask for it in the project's room."
   const refused = [
     ['the service user of a host', HOST, 990, notIts],
     ["an owner's account on a host", HOST, 1000, notIts],
@@ -185,7 +185,7 @@ test('a caller that may not run project code is refused each step before any Git
     ['a record that does not hold the id of its account', differing(HOST, 'cat', { [`${RECORDS}/gusta`]: '12' }), 991, noUser, /gusta exists and GUSTA did not create it/],
     ['a record that cannot be read', differing(HOST, 'cat', { [`${RECORDS}/gusta-work`]: 1 }), 991, notIts, /gusta-work exists and GUSTA did not create it/],
   ]
-  await readInOrder(refused.flatMap(row => STEPS.map(step => [row, step])), async ([[name, machine, uid, first, below = /^$/], step]) => {
+  await readInOrder(refused.flatMap(row => [...STEPS, WORK_FOLDER].map(step => [row, step])), async ([[name, machine, uid, first, below = /^$/], step]) => {
     const { code, stdout, stderr, git } = await (await entry(t, { machine, uid }))(...step), text = `${name}, ${step[0]}`
     const [reason, ...more] = JSON.parse(stdout).error.split('\n')
     assert.deepEqual([code, reason, stderr, git], [1, first, '', ''], text)
@@ -193,9 +193,9 @@ test('a caller that may not run project code is refused each step before any Git
   }, 8)
   // The same Git fails the run of every caller that may. On macOS and Windows no program is there to inspect an account.
   const permitted = [['the project user of a host', { machine: HOST, uid: 991 }], ['an account where there is no host', { machine: NO_HOST }], ['macOS', { platform: 'darwin' }], ['Windows', { platform: 'win32', uid: 0 }]]
-  await readInOrder(permitted.flatMap(row => STEPS.map(step => [row, step])), async ([[name, caller], step]) => {
+  await readInOrder(permitted.flatMap(row => [...STEPS, WORK_FOLDER].map(step => [row, step])), async ([[name, caller], step]) => {
     const { code, stdout, git } = await (await entry(t, caller))(...step), text = `${name}, ${step[0]}`
-    assert.deepEqual([code, stdout], [1, ''], text)
+    if (step !== WORK_FOLDER) assert.deepEqual([code, stdout], [1, ''], text)
     assert.match(git, /rev-parse/, text)
   }, 8)
 })

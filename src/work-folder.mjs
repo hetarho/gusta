@@ -5,7 +5,7 @@ import { realpath, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { conversationOfEnv } from './env-names.mjs'
-import { SkillPackageError } from './errors.mjs'
+import { SkillPackageError, permitted } from './errors.mjs'
 import { oneLine, takeFiles } from './kit-files.mjs'
 import { processAlive, readJSON } from './loop-control.mjs'
 import { branchPlan, carrySettings, defaultBranch, readSettings } from './settings.mjs'
@@ -158,8 +158,10 @@ async function leftBehind(root, land, t) {
 }
 
 // `gusta vibe workfolder`: { ok, name, folder, branch, created, project, notes }. Without a commit `folder` is null, and
-// `reason` and `message` say so. `name` falls back to the conversation of the environment.
-export async function vibeWorkFolder({ targetRoot = process.cwd(), name, env = process.env } = {}) {
+// `reason` and `message` say so. `name` falls back to the conversation of the environment. `check` comes first: a new folder
+// runs the project's `prepare` commands.
+export async function vibeWorkFolder({ targetRoot = process.cwd(), name, env = process.env } = {}, { check } = {}) {
+  permitted(check)
   const t = translator(await readUiLanguage()), chosen = name ?? conversationOfEnv(env)
   if (chosen === undefined) throw new SkillPackageError(t('Name the piece of work: gusta vibe workfolder --name <name>. No conversation is known here.',
     '작업 이름을 지정하세요: gusta vibe workfolder --name <name>. 이 환경에는 대화 정보가 없습니다.'))

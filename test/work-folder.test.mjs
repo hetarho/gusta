@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { vibeWorkFolder } from '../src/work-folder.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
 import { lockKit } from './helpers/kit.mjs'
 
@@ -125,4 +126,13 @@ test('a folder follows the land branch, but not under a run, and what could not 
   assert.match(taken.stderr, /^[^\n]+git merge [0-9a-f]{12}[^\n]*\n$/)
   assert.equal(await readFile(path.join(folder, '.claude/skills/gusta/SKILL.md'), 'utf8'), 'skill\n')
   await assert.rejects(readFile(path.join(folder, 'c.txt')), { code: 'ENOENT' })
+})
+
+test('without the answer of the entry nothing is read or made', async t => {
+  const { root, trees } = await setup(t)
+  for (const injected of [undefined, {}, { check: {} }, { check: { refused: '' } }]) {
+    await assert.rejects(vibeWorkFolder({ targetRoot: root, name: 'login' }, injected), /Nobody asked who may run project code/)
+  }
+  await assert.rejects(vibeWorkFolder({ targetRoot: path.join(root, 'none'), name: '' }, { check: { refused: 'Not you.' } }), { message: 'Not you.' })
+  assert.equal(await trees(), 1)
 })

@@ -243,10 +243,10 @@ async function applyIdentity(command, args) {
   process.stderr.write(`${identityNotice(filled, translator(await readUiLanguage()))}\n`)
 }
 
-// Whether this account may run a project's code, for the one command that needs the answer before anything reaches a project:
-// `vibe showcase` (ARCH-43). Git runs what a project's configuration names, so the answer comes before any Git too.
+// Whether this account may run a project's code, for the commands that need the answer before anything reaches a project:
+// `vibe showcase` and `vibe workfolder` (ARCH-18, ARCH-43). Git runs what a project's configuration names, so the answer comes before any Git too.
 async function projectCodeCheck([command, step]) {
-  if (command !== 'vibe' || step !== 'showcase') return undefined
+  if (command !== 'vibe' || !['showcase', 'workfolder'].includes(step)) return undefined
   const refusal = await (await import('../src/host-users.mjs')).projectCodeRefusal()
   if (!refusal) return { refused: null }
   const { readUiLanguage, translator } = await import('../src/ui-language.mjs')

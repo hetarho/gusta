@@ -8,7 +8,7 @@ import { uptime } from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
-import { SkillPackageError } from './errors.mjs'
+import { SkillPackageError, permitted } from './errors.mjs'
 import { worktreeClean } from './landed.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { readSetting } from './settings.mjs'
@@ -28,12 +28,6 @@ const there = file => access(file).then(() => true, () => false)
 // Git says on standard error why it failed.
 const reasonOf = error => (error.stderr || error.message).trim().split('\n')[0]
 const language = async () => translator(await readUiLanguage())
-
-// `check` is the answer the entry got on who may run project code here: {refused: null}, or {refused: why}. Serving runs the
-// project's code, and list and stop run Git in its folder, so every step asks for it before it reads anything (ARCH-43).
-function permitted(check) {
-  if (check?.refused !== null) fail(check?.refused || 'Nobody asked who may run project code on this machine, so nothing runs.')
-}
 
 async function context({ targetRoot }) {
   const t = await language(), workspace = await inspectWorkspace({ targetRoot })

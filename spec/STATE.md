@@ -61,7 +61,6 @@ gusta-registered: true
 | T738 | The guide and the room say work folder, made when a conversation changes files | WEB | T736 T737 | todo |
 | T741 | A session worktree whose branch differs from land in reports and STATE alone is removed | ARCH | - | todo |
 | T742 | Repair a check that failed before T739 | ARCH | - | todo |
-| T743 | Fix review findings of T739 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -77,7 +76,6 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
-- gusta-implement-task T743
 - gusta-implement-task T736 T740
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
