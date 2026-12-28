@@ -51,7 +51,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T652 | A failure older than the task gets one repair task from the loop | ARCH | T651 | todo |
 | T653 | A work group returns the work of a worker whose task check failure it added | ARCH | T650 T652 | todo |
-| T683 | Fix review findings of T682 | ARCH | - | doing@261228.tcgate |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -65,7 +64,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T683
 - gusta-implement-task T652
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
