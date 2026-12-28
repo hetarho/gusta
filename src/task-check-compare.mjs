@@ -8,7 +8,6 @@ import path from 'node:path'
 import { git, inspectWorkspace } from './workspace.mjs'
 import { canonicalDestination, runtimeRoot, worktreeHome } from './work-runtime.mjs'
 import { prepareFailure, prepareWorkspace } from './workspace-prepare.mjs'
-import { checkKey } from './check-cache.mjs'
 import { recordedCheck, runCheck } from './vibe-check.mjs'
 
 const COMPARE_MS = 60 * 60000, ANSWER_LIMIT = 200
@@ -41,9 +40,10 @@ export function answerStore(runtime) {
 
 // run: the failed last run after the task. earlier: { ok, failedNames } on the commit before it.
 // newFile(words): whether one of the words is a file only the task's side holds.
-// One { test, added } per failed test, or one with test null where the later output names none. Pure.
+// One { test, added } per failed test, or one with test null where the later output names none: that is
+// the earlier failure only when the earlier output named none either. Pure.
 export function compareRuns(run, earlier, newFile = () => false) {
-  if (!run.failedNames.length) return [{ test: null, added: earlier.ok || newFile(run.command.split(/[\s'"=;&|()]+/)) }]
+  if (!run.failedNames.length) return [{ test: null, added: earlier.ok || earlier.failedNames.length > 0 || newFile(run.command.split(/[\s'"=;&|()]+/)) }]
   const before = new Set(earlier.ok ? [] : earlier.failedNames)
   // A runner names a file that did not load, or the file before its test: `a.test.ts > total`, `a.py::test_x`.
   return run.failedNames.map((test) => ({ test, added: !before.has(test) || newFile([test.split(/::|\s|:\d/)[0]]) }))
@@ -94,7 +94,8 @@ export async function compareTaskChecks({ targetRoot, runs, before, timeoutMs = 
       // command that picks its tests from the diff would find none and pass: it gets the task's commit,
       // whose diff names the same files.
       const base = await resolve(run.diffBase ?? commit), diffBase = base === commit ? head : base
-      const key = checkKey(commit, run.command, { DIFF_BASE: diffBase })
+      // A script can read GUSTA_DIFF_BASE without its command saying so, so the base is always in the key.
+      const key = [commit, run.command, diffBase].join('\u0000')
       let earlier = await store.read(key)
       if (!earlier) {
         const directory = await workspaceOf()

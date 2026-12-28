@@ -62,6 +62,26 @@ test('without a named test the exit of the earlier run decides', async (t) => {
   assert.deepEqual((await compareTaskChecks({ targetRoot: added.root, runs: [added.run], before: added.before })).added, [{ command: added.command, test: null }])
 })
 
+test('a run that names no test is added where the earlier run named some', async (t) => {
+  const p = await project(t, ['old one'], ['silent'])
+  const answer = await compareTaskChecks({ targetRoot: p.root, runs: [p.run], before: p.before })
+  assert.deepEqual([answer.added, answer.older], [[{ command: p.command, test: null }], []])
+})
+
+test('an earlier answer is used again only for the same diff base, whatever the command says', async (t) => {
+  const p = await project(t, [], ['chosen'])
+  // The script selects by the base it reads itself: from the first commit it runs a test that fails.
+  const first = await git(p.root, 'rev-parse', `${p.before}~1`)
+  const names = (base) => base === first ? ['chosen'] : []
+  const asked = []
+  const check = async ({ diffBase }) => { asked.push(diffBase); return { result: { ok: !names(diffBase).length, exitCode: names(diffBase).length }, failedNames: names(diffBase) } }
+  const ask = (diffBase) => compareTaskChecks({ targetRoot: p.root, runs: [{ ...p.run, command: 'npm test', diffBase }], before: p.before }, { check })
+  assert.equal((await ask(first)).older.length, 1)
+  assert.equal((await ask(p.before)).added.length, 1)
+  assert.equal((await ask(first)).older.length, 1)
+  assert.deepEqual(asked, [first, p.head])
+})
+
 test('a failure in a test file the earlier commit does not hold is added', async (t) => {
   const p = await project(t, [], [])
   await writeFile(path.join(p.root, 'new.test.mjs'), "import test from 'node:test'\ntest('fresh', () => { throw new Error('no') })\n")
