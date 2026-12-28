@@ -682,3 +682,38 @@ test('a worker routed to a different profile replaces its coordinator’s inheri
   assert.equal(worker.CLAUDE_CONFIG_DIR, second.dir)
   assert.equal(worker.CODEX_HOME, undefined)
 })
+
+test('the strengths session gets no tool where its CLI allows that, reads only elsewhere and keeps the setting of the tool', () => {
+  const files = { schema: 'schema', result: 'result' }
+  const claude = providerArguments('claude', 'strengths', files, null, { headlessMcp: 'inherit' })
+  assert.deepEqual([flag(claude, '--tools'), flag(claude, '--permission-mode'), flag(claude, '--permission-prompts')], ['', 'plan', 'none'])
+  assert.ok(claude.includes('--strict-mcp-config') && !claude.includes('--allowedTools'))
+  const codex = providerArguments('codex', 'strengths', files, null)
+  assert.deepEqual([codex.slice(0, 2), flag(codex, '--sandbox')], [['-a', 'never'], 'read-only'])
+  for (const part of ['--skip-git-repo-check', 'features.shell_tool=false', 'features.apps=false', 'web_search="disabled"']) assert.ok(codex.includes(part), part)
+  const agy = providerArguments('agy', 'strengths', files, null)
+  assert.deepEqual([flag(agy, '--mode'), JSON.parse(flag(agy, '--settings'))], ['plan', { permissions: { allow: [] } }])
+  for (const args of [claude, codex, agy]) {
+    assert.ok(!args.some(value => ['--model', '--effort', 'danger-full-access', 'workspace-write'].includes(value)))
+  }
+  for (const provider of ['claude', 'codex', 'agy']) assert.throws(() => providerArguments(provider, 'strengths', files, null, { permissionMode: 'bypass' }), /permission mode/)
+})
+
+test('the strengths session gets its message alone, has one try and records its usage where its caller routes', async (t) => {
+  const answer = { entries: [{ family: 'opus', version: null, good: 'a', weak: 'b', fits: 'c', figures: ['id'] }] }
+  const stream = (output) => `const fs=require('node:fs'),path=require('node:path');let text='';process.stdin.on('data',chunk=>text+=chunk);process.stdin.on('end',()=>{fs.appendFileSync(path.join(__dirname,'prompts'),text+'\\0');console.log(JSON.stringify({type:'rate_limit_event',rate_limit_info:{status:'allowed',unifiedWindows:{five_hour:{utilization:0.4,resetsAt:4102444800}}}}));console.log(JSON.stringify({type:'result',is_error:false,structured_output:${JSON.stringify(output)}}))})`
+  const run = async (output) => {
+    const fixture = await stub(t, 'claude', stream(output))
+    const limitsDirectory = path.join(fixture.root, 'limits')
+    const job = { schemaVersion: 1, role: 'strengths', workspace: fixture.root, prompt: 'The rows.', limitsDirectory }
+    const result = await executeAgentAdapter({ provider: 'claude', job, env: fixture.env, log: () => {} }).catch((error) => error)
+    return { result, limits: await readLimits(limitsDirectory), prompts: (await readFile(path.join(fixture.root, 'prompts'), 'utf8')).split('\0').filter(Boolean) }
+  }
+  const good = await run(answer)
+  assert.deepEqual(good.result.entries, answer.entries)
+  assert.equal(good.limits.usage['claude/default'].percent, 40)
+  assert.match(good.prompts[0], /^Everything you need is in this message\. Use no tool, .*\n\nThe rows\.$/)
+  const bad = await run({ entries: [{ ...answer.entries[0], note: 'x' }] })
+  assert.match(bad.result.message, /form of the strengths table/)
+  assert.equal(bad.prompts.length, 1)
+})
