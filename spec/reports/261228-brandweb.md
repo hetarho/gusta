@@ -579,12 +579,14 @@ gusta-kind: report
 - 261228 parked T680: vps 장소의 그림을 다시 찍어야 한다: 지금 그림 첫 화면에 "GUSTA Hyper"가 보인다. loop 단위 세션은 브라우저를 띄우지 못하므로 T660·T661 뒤에 브라우저를 띄울 수 있는 세션(/gusta 대화)이 필요하다. 그때까지 SITE-13은 그림에서만 어긋난다
 
 ## checks
-- shared integration: merged into develop-next at bd4bf89c6caf5a5c9884aec3d909cbf17be31b99; no full check here: The work is on develop-next. tcgate@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
-- usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 13025903, output 173900, cache read 12685822, cache creation 339977; cache read / processed input 97.4%; USD 14.933628400000005 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/0a0c71af-503a-4398-bad7-f610be81321e/report.md>)
-- time: 21m — planning 21m/1 (model 21m, task checks 0m), gate 0m, CI 0m, host 0m; slowest T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 21m; input 7.0M tokens, cache read 96%
+- CI 1f4b9187d2596989e3305cef4029ef5f86380af6: unchecked (actions-not-run) https://github.com/hetarho/gusta/commit/1f4b9187d2596989e3305cef4029ef5f86380af6
+- shared integration: landed (1f4b9187d2596989e3305cef4029ef5f86380af6); full verification is not repeated automatically.
+- time: 31m — planning 21m/1 (model 21m, task checks 0m), gate 0m, CI 3m, host 8m; slowest T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T670 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 21m; input 7.0M tokens, cache read 96%
 - task checks: 1 runs, 0m
+- usage: Usage (complete, CLI adapter only): 1 sessions / 1/1 invocations; processed input 6977529, output 125296, cache read 6699240, cache creation 278223; cache read / processed input 96.0%; USD 10.803783999999998 (1/1 reported). Models: claude/claude-fable-5-2 1. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/55c25245-1075-404b-80ca-4fdb46342301/report.md>)
 
 ## next
 - loop stopped: max-units
-- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at a88f3a685e66fcbfe2c029b2136fe0af7d15371e
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: true
+- session branch on origin: gusta-session-start-brandweb-8fe4f1ff at 1f4b9187d2596989e3305cef4029ef5f86380af6
+- check CI later: 1f4b9187d2596989e3305cef4029ef5f86380af6 https://github.com/hetarho/gusta/commit/1f4b9187d2596989e3305cef4029ef5f86380af6 — GitHub answered an authenticated read and has no workflow run for this commit: Actions did not start (a trigger or branch filter, Actions disabled, or a queue delay longer than the wait).
