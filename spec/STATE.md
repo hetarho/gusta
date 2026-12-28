@@ -76,7 +76,6 @@ gusta-registered: true
 | T678 | Release 2: a return restores the units, the folders and the sudoers file with the version | HYPER ARCH | T677 | todo |
 | T679 | Release 2: the old sudoers file, the old copy and the guide stub go once no return needs them | HYPER ARCH | T678 | todo |
 | T680 | The vps place's picture is captured again from the web client that shows GUSTA | SITE HYPER | T660 T661 | todo |
-| T684 | Fix review findings of T652 | ARCH | - | doing@261228.tcgate |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -90,7 +89,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T684
 - gusta-implement-task T653 T655 T661
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
