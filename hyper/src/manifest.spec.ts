@@ -26,7 +26,7 @@ beforeAll(() => {
 
 it('ships a web app manifest that installs to the home screen', () => {
   const manifest = JSON.parse(built('manifest.webmanifest').toString('utf8'));
-  expect(manifest).toMatchObject({ name: 'GUSTA Hyper', short_name: 'GUSTA', start_url: './', display: 'standalone' });
+  expect(manifest).toMatchObject({ name: 'GUSTA', short_name: 'GUSTA', start_url: './', display: 'standalone' });
   // The phone reads these outside the stylesheet, so they are copies of the surface tokens.
   expect(manifest.background_color).toBe(token('canvas'));
   expect(manifest.theme_color).toBe(token('panel'));
@@ -38,6 +38,7 @@ it('ships a web app manifest that installs to the home screen', () => {
     expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(sizes);
   }
   const html = built('index.html').toString('utf8');
+  expect(html).toContain('<title>GUSTA</title>');
   expect(html).toContain('<link rel="manifest" href="./manifest.webmanifest" />');
   expect(html).toContain(`<meta name="theme-color" content="${token('panel')}" />`);
 });

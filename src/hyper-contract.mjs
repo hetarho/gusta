@@ -565,34 +565,43 @@ export const SERVICES = {
   theme: './hyper-theme.mjs',
 }
 
-// `gusta hyper <command>` calls the named export as run(command, args, deps).
-export const HYPER_COMMANDS = {
-  serve: { module: './hyper-server.mjs', run: 'serveCLI' },
-  pair: { module: './hyper-pairing.mjs', run: 'pairingCLI' },
-  devices: { module: './hyper-pairing.mjs', run: 'pairingCLI' },
-  doctor: { module: './hyper-doctor.mjs', run: 'doctorCLI' },
-  start: { module: './hyper-service.mjs', run: 'serviceCLI' },
-  stop: { module: './hyper-service.mjs', run: 'serviceCLI' },
-  status: { module: './hyper-service.mjs', run: 'serviceCLI' },
-  projects: { module: './hyper-projects.mjs', run: 'projectsCLI' },
-  add: { module: './hyper-projects.mjs', run: 'projectsCLI' },
-  remove: { module: './hyper-projects.mjs', run: 'projectsCLI' },
-  rooms: { module: './hyper-handover.mjs', run: 'handoverCLI' },
-  handover: { module: './hyper-handover.mjs', run: 'handoverCLI' },
-  preview: { module: './hyper-preview-cli.mjs', run: 'previewCLI' },
-  live: { module: './hyper-live-cli.mjs', run: 'liveCLI' },
-  setup: { module: './hyper-first-run.mjs', run: 'firstRunCLI' },
-  request: { module: './hyper-request-cli.mjs', run: 'requestCLI' },
-  rights: { module: './hyper-rights-cli.mjs', run: 'rightsCLI' },
-  containers: { module: './hyper-containers.mjs', run: 'containersCLI' },
-  domain: { module: './hyper-domain.mjs', run: 'domainCLI' },
-  external: { module: './hyper-external-host.mjs', run: 'externalCLI' },
-  screens: { module: './hyper-screens.mjs', run: 'screensCLI' },
-  owner: { module: './hyper-promote.mjs', run: 'ownerCLI' },
-  upgrade: { module: './hyper-upgrade.mjs', run: 'upgradeCLI' },
-  tools: { module: './hyper-tools-service.mjs', run: 'toolsCLI' },
-  memory: { module: './hyper-memory.mjs', run: 'memoryCLI' },
+// `gusta web <command>` and `gusta vps <command>` call the named export as run(command, args, deps). The groups and their
+// order are those of `--help` (HYPER-57). `anywhere`: the command also answers on a machine with neither a host nor a
+// server of the caller's own. Every other one refuses there.
+export const COMMAND_GROUPS = {
+  screen: {
+    serve: { module: './hyper-server.mjs', run: 'serveCLI', anywhere: true },
+    rooms: { module: './hyper-handover.mjs', run: 'handoverCLI' },
+    handover: { module: './hyper-handover.mjs', run: 'handoverCLI' },
+    memory: { module: './hyper-memory.mjs', run: 'memoryCLI' },
+    screens: { module: './hyper-screens.mjs', run: 'screensCLI', anywhere: true },
+  },
+  host: {
+    setup: { module: './hyper-first-run.mjs', run: 'firstRunCLI', anywhere: true },
+    doctor: { module: './hyper-doctor.mjs', run: 'doctorCLI', anywhere: true },
+    start: { module: './hyper-service.mjs', run: 'serviceCLI' },
+    stop: { module: './hyper-service.mjs', run: 'serviceCLI' },
+    status: { module: './hyper-service.mjs', run: 'serviceCLI' },
+    upgrade: { module: './hyper-upgrade.mjs', run: 'upgradeCLI' },
+    owner: { module: './hyper-promote.mjs', run: 'ownerCLI' },
+    tools: { module: './hyper-tools-service.mjs', run: 'toolsCLI' },
+    pair: { module: './hyper-pairing.mjs', run: 'pairingCLI' },
+    devices: { module: './hyper-pairing.mjs', run: 'pairingCLI' },
+    projects: { module: './hyper-projects.mjs', run: 'projectsCLI' },
+    add: { module: './hyper-projects.mjs', run: 'projectsCLI' },
+    remove: { module: './hyper-projects.mjs', run: 'projectsCLI' },
+    request: { module: './hyper-request-cli.mjs', run: 'requestCLI' },
+    rights: { module: './hyper-rights-cli.mjs', run: 'rightsCLI' },
+    containers: { module: './hyper-containers.mjs', run: 'containersCLI' },
+  },
+  publishing: {
+    preview: { module: './hyper-preview-cli.mjs', run: 'previewCLI' },
+    live: { module: './hyper-live-cli.mjs', run: 'liveCLI' },
+    domain: { module: './hyper-domain.mjs', run: 'domainCLI' },
+    external: { module: './hyper-external-host.mjs', run: 'externalCLI' },
+  },
 }
+export const HYPER_COMMANDS = Object.assign({}, ...Object.values(COMMAND_GROUPS))
 
 // null = the file is not in this build. A module that exists and fails to load still throws.
 export async function loadModule(specifier) {

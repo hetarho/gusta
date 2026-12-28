@@ -209,6 +209,47 @@ test('a running server shows its status and changes nothing', async t => {
   }
 })
 
+test('gusta web on a host shows the status of a prepared server and runs no step, also where the server is stopped', async t => {
+  for (const active of [true, false]) {
+    const s = await server(t, { users: true, active, uid: 990, missing: ['containers'] })
+    await firstRunCLI('web', [], s.deps)
+    const text = s.text()
+    assert.match(text, active ? /^Service: active\nControl: http:\/\/127\.0\.0\.1:4600\nPaired devices: 2\nready: node/ : /^Service: inactive\nControl: unavailable\nPaired devices: unavailable\nready: node/)
+    assert.deepEqual([s.names(), s.writes, s.asked, s.state.active, process.exitCode], [[], [], [], active, 0])
+    if (active) {
+      s.clear()
+      await firstRunCLI('setup', [], s.deps)
+      assert.equal(s.text(), text)
+    }
+    // Another account has the service user show it, with the words that a server copy of an older version knows.
+    for (const [uid, program] of [[0, 'runuser'], [1000, 'sudo']]) {
+      const other = await server(t, { users: true, active, uid }), handed = []
+      const ends = { status: 0, doctor: 1 } // A requirement is missing.
+      other.deps.inTerminal = async (command, args, { cwd }) => { handed.push([command, args.slice(-3).join(' '), cwd]); return ends[args.at(-1)] }
+      await firstRunCLI('web', [], other.deps)
+      assert.deepEqual(handed, ['status', 'doctor'].map(command => [program, `/opt/gusta-hyper/bin/gusta hyper ${command}`, HYPER_USERS.root]))
+      assert.deepEqual([other.text(), other.names(), other.writes, other.state.active, process.exitCode], ['', [], [], active, 0])
+      // A refused hand-over is not tried again.
+      ends.status = 1
+      handed.length = 0
+      await firstRunCLI('web', [], other.deps)
+      assert.deepEqual([handed.length, process.exitCode], [1, 1])
+    }
+  }
+})
+
+test('without systemd the first run refuses and names the way to try the server there', async t => {
+  const before = process.exitCode
+  t.after(() => { process.exitCode = before })
+  for (const platform of ['darwin', 'win32']) for (const language of ['en', 'ko']) {
+    let text = ''
+    process.exitCode = 0
+    await firstRunCLI('setup', [], { platform, language, output: { write: chunk => { text += chunk } }, call: () => assert.fail('nothing is asked') })
+    for (const part of ['gusta vps', 'Linux', 'systemd', 'gusta web serve']) assert.ok(text.includes(part), `${platform} ${language}: ${part}`)
+    assert.deepEqual([text.includes('gusta hyper'), process.exitCode], [false, 1])
+  }
+})
+
 test('without administrator rights the owner enters a password, or gets the commands to run', async t => {
   const s = await server(t, { uid: 1000, sudo: false })
   s.deps.ensureUsers = async () => ({ ownerOnly: ['sudo useradd gusta'] })
