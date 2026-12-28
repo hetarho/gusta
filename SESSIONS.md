@@ -786,11 +786,6 @@ gusta-kind: sessions
 - 261228 decided T723: T723 미리보기·쇼케이스·제품 서버가 쓸 포트를 어디서 찾을까? 선택: 운영체제가 스스로 나눠 주지 않는 20000~29999에서 임의의 번호부터 찾는다. 대안: 포트를 빼앗기면 다른 포트로 다시 시작한다. 이유: 세 곳이 함께 쓰는 함수 하나만 바뀐다. 다시 시작하려면 잠금·기록·시간 한도 감시까지 함께 고쳐야 한다.
 - 261228 decided T670 ARCH-44: 이름을 바꾼 도메인의 제목과 태스크 범위 → 제목은 `# WEB Web client and always-on host`로 정했다(대안: `WEB Always-on server`). 이유: ARCH-42가 이 도메인이 다루는 두 가지를 부르는 말이고, 옛 제목의 hyper는 이제 아무것도 가리키지 않는다. 또 `bin/gusta.mjs`를 touches에 더했다(대안: 완료기준의 검색에서 그 파일을 뺀다). 이유: 그 파일의 주석이 결정 ID 둘을 인용하고 검색은 저장소 전체를 본다
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T670 | brandd | gusta-session-start-brandd-63aafe74 | 11167a080d24 | 2026-12-28T17:36Z |
-
 ## log
 - 261228 T670 done
 - 261228 T723 done
