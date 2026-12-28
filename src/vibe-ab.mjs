@@ -6,7 +6,7 @@ import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { inspectWorkspace, git } from './workspace.mjs'
+import { inspectWorkspace, git, gitInput } from './workspace.mjs'
 import { runtimeRoot, canonicalDestination } from './work-runtime.mjs'
 import { atomicJSON, processAlive, controlTransaction } from './loop-control.mjs'
 import { executeAgentAdapter, compactUsage, agentPrompt } from './agent-adapter.mjs'
@@ -26,7 +26,8 @@ import { urlOf, readFeedback, approachLine } from './vibe-ab-hub.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { announceFailure, previewFields, withdraw } from './hyper-preview-sources.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
-import { publishComparison, fetchComparison, dropRemote, dropRemoteBranches, publishedTips, remoteRecord, mergeRecord, mergeFeedback } from './vibe-ab-remote.mjs'
+import { publishComparison, fetchComparison, dropRemote, dropRemoteBranches, publishedTips, remoteRecord, recordBranch, portable, mergeRecord, mergeFeedback } from './vibe-ab-remote.mjs'
+import { refuseSecrets } from './secret-guard.mjs'
 
 // A/B comparison: one problem, 2..6 variants, each on its own branch, sibling worktree and
 // port. Sessions build the variants; this host owns the mechanical parts a model should not
@@ -912,21 +913,16 @@ export async function abStatus(options = {}) {
 
 // The remote copy after a step: one publish at a time per comparison (a hub note may land while a run
 // ends). A push that fails is reported with the step's result and never undoes the step.
-// `closing` (leaveRemote) changes the record that goes up before this machine's own changes. While a removal holds the
-// comparison no other publish goes: it would put back on the remote what the removal just closed there.
-async function publish(ctx, slug, closing) {
+// While a removal holds the comparison (abHold) none goes: it would put back on the remote what the removal just closed there.
+async function publish(ctx, slug) {
   for (let attempt = 0; ; attempt++) {
     try {
       return await controlTransaction(`${recordFile(ctx, slug)}.publish`, async () => {
         const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
         if (!record) return { pushed: false, reason: 'no-record' }
-        if (!closing && processAlive(record.closing)) return { pushed: false, reason: 'being-closed', next: `vibe ab publish ${slug}` }
-        closing?.(record)
+        if (processAlive(record.closing)) return { pushed: false, reason: 'being-closed', next: `vibe ab publish ${slug}` }
         const { state, tree, ...result } = await publishComparison(ctx, { slug, record, feedback: await readFeedback(fileOf(ctx, slug, 'feedback.json')), branches: standing(record).map(([, entry]) => entry.branch) })
-        if (result.pushed) await update(ctx, slug, (live) => {
-          live.published = { remote: result.remote, state, tree, at: new Date().toISOString() }
-          if (closing) live.closed = record.closed
-        })
+        if (result.pushed) await update(ctx, slug, (live) => { live.published = { remote: result.remote, state, tree, at: new Date().toISOString() } })
         return result
       })
     } catch (error) {
@@ -1222,35 +1218,15 @@ async function settle(ctx, slug, record, { selected, why, prune, remote = true }
 
 // A closed record past its retention (src/prune.mjs decides when): it goes here and on the remote. One that still
 // holds a variant or a scaffold is no ended comparison and stays. Returns whether it went.
-// `remoteFirst` (vibe prune --comparisons): while the remote refuses, all of it stays here and the refusal is thrown.
+// `remote` false: it went there already (abRelease).
 export async function abForget(options = {}) {
   const ctx = await context(options), slug = slugOf(options)
   const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
   if (!record || !ended(record)) return false
-  if (options.remoteFirst) await forgetRemote(ctx, record)
   await rm(recordFile(ctx, slug), { force: true })
   await rm(dirOf(ctx, slug), { recursive: true, force: true })
-  if (!options.remoteFirst) await dropRemote(ctx, slug, record, { branches: true })
+  if (options.remote !== false) await dropRemote(ctx, slug, record, { branches: true })
   return true
-}
-// The remote copy goes as it stands there now, also one that another device put up after this one, once that is closed in
-// full. The branches go before the record: while that is there the next removal finds the comparison and asks for the rest.
-async function forgetRemote(ctx, record) {
-  const { slug } = record
-  if (!record.published?.state) return
-  const theirs = await fetchComparison(ctx, slug).catch((error) => notTaken(slug, { error: String(error.stderr || error.message).trim() }))
-  if (theirs && theirs.state !== record.published.state) {
-    if (standing(theirs.record).length) notTaken(slug, { reason: 'remote-ahead' })
-    record = { ...record, closed: theirs.record.closed, published: { ...record.published, state: theirs.state } }
-  }
-  const branches = await dropRemoteBranches(ctx, record, { ...record.closed?.tips, ...await publishedTips(ctx, record) })
-  const dropped = branches?.reason ? branches : await dropRemote(ctx, slug, record, { branches: true })
-  if (dropped?.reason) notTaken(slug, dropped)
-}
-// The remote refused a removal that asks it first.
-function notTaken(slug, { reason, error, ref }) {
-  const why = reason === 'remote-ahead' ? `다른 기기가 그사이 올렸습니다. vibe ab resume ${slug}로 받으세요.` : reason === 'secret-leak' ? `올릴 기록에 비밀 값이 있습니다: ${ref}` : error ?? reason
-  fail(`원격에서 비교 ${slug}를 정리하지 못해 이 기기의 것도 남겼습니다. 다음 정리에서 다시 합니다. ${why}`)
 }
 
 // A choice that is there and cannot be read may name a variant to keep. A drop would be recorded over it, and the
@@ -1438,8 +1414,8 @@ async function commitPending(variant, message) {
 // uncommitted work refuses the removal and nothing is removed. `only` narrows the removal to the names it lists, and takes
 // the scaffold the comparison made when `base` is one of them.
 // `keepBranches`: only the worktrees go, whatever prune-branches says, and the variants stand as branches without a
-// worktree (a showcase its planning record dropped keeps them for a while, ARCH-38). `remoteFirst` (leaveRemote): nothing
-// goes here before the remote let go of all of it, and its refusal is thrown. Returns the names removed.
+// worktree (a showcase its planning record dropped keeps them for a while, ARCH-38). `left` ({ <branch>: <commit> }): the
+// remote let go of them already (abRelease), each at the commit it is closed at. Returns the names removed.
 export async function abClose(options = {}) {
   const ctx = await context(options), slug = slugOf(options)
   const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
@@ -1448,7 +1424,6 @@ export async function abClose(options = {}) {
   const trees = made(record).filter(([name]) => !chosen.has(name) && (options.only ? options.only.includes(name) : name !== BASE))
   // Closing again after keep or an earlier closing changes nothing.
   if (!trees.some(([, tree]) => !tree.tip && (!options.keepBranches || tree.path))) return []
-  const left = options.remoteFirst && !options.keepBranches ? await leaveRemote(ctx, record, trees, options.remoteFirst) : null
   await update(ctx, slug, stopAll)
   if (options.keepBranches) {
     const standing = trees.filter(([, tree]) => tree.path)
@@ -1459,7 +1434,7 @@ export async function abClose(options = {}) {
   }
   if (!(await readSetting({ root: ctx.root }, 'prune-branches'))) return []
   const last = await publishedTips(ctx, record), tips = {}
-  for (const [, tree] of trees) tips[tree.branch] = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`], [1, 128]))?.trim() || left?.[tree.branch]
+  for (const [, tree] of trees) tips[tree.branch] = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`], [1, 128]))?.trim() || options.left?.[tree.branch]
   await removeWorktrees(ctx, trees)
   // A removed worktree has no path. The tip stays in the record: the recorded choice names the comparison by it, and
   // by the record commit it was made on once the record with the closed variants replaces that on the remote. That
@@ -1470,31 +1445,44 @@ export async function abClose(options = {}) {
   })
   await pruneBranches(ctx, trees)
   // A record that never went up is read from this machine, where the choice names it: publishing it now would rename it.
-  if (left || !live.published?.state) return trees.map(([name]) => name)
+  if (options.left || !live.published?.state) return trees.map(([name]) => name)
   if ((await publish(ctx, slug)).pushed) await dropRemoteBranches(ctx, live, Object.fromEntries(trees.map(([, tree]) => [tree.branch, last[tree.branch]])))
   return trees.map(([name]) => name)
 }
 
-// The remote part of a closing that asks the remote first (vibe prune --comparisons). Until the remote let go of all of
-// `trees` they stand here, and that is what the next removal goes by when it asks again. `published` is the record there as
-// the caller judged by it, null for one that never went up, and `source` the one the deciding choice names. The record that
-// goes up names it as well (closed.source): it may hold runs the choice never saw, and a choice that no longer decides
-// leaves the comparison to its planning record. → the commit each branch of `trees` was at there.
-async function leaveRemote(ctx, record, trees, { source, published }) {
-  const { slug } = record, at = Object.fromEntries(trees.map(([name, { branch }]) => [branch, (published && publishedAt(published, name, branch)) ?? record.base]))
-  if (!published) return at
-  await checkClean(trees)
-  // The remote can have closed all of them already: an end on another device did, or one here whose last step failed.
-  if (trees.some(([, { branch }]) => published.tips[branch])) {
-    const sent = await publish(ctx, slug, (next) => {
-      next.closed = { state: published.state, tips: { ...published.closed?.tips, ...published.tips }, source }
-      for (const [name, { branch }] of trees) Object.assign(treeOf(next, name), { path: null, tip: at[branch] })
-    })
-    if (!sent.pushed) notTaken(slug, sent)
-  } else if (published.closed) await update(ctx, slug, (live) => { live.closed = published.closed })
-  const dropped = await dropRemoteBranches(ctx, record, at)
-  if (dropped?.reason) notTaken(slug, dropped)
-  return at
+// The remote part of a removal by vibe prune --comparisons, before anything goes here. `take` (settleByRecord) moves what
+// changes there together with the choice the removal goes by. The remote takes all of it or nothing, and what it refuses
+// stands here too: that is what the next removal finds. What the caller judged by, from one reading of the remote:
+// - `published`: the record there with its commit, `source`: the one the deciding choice names
+// - `only`, `left`: the variants that are about to go here, and the commit each branch of them is closed at
+// - `drops`, `restores`: [branch, commit] of the branches that go there, and of one that stays but is missing there
+// - `again`: the record goes up as this closing leaves it. `forget`: the record goes instead.
+export async function abRelease({ published, source, only, left, drops, restores, again, forget, ...options }, take) {
+  const ctx = await context(options), slug = slugOf(options), name = recordBranch(slug)
+  const next = again ? await closedRecord(ctx, slug, { published, source, only, left }) : null
+  const moves = [...drops.map(([branch, from]) => [branch, from, '']), ...restores.map(([branch, to]) => [branch, '', to]),
+    ...(next ? [[name, published.state, next.state]] : forget && published.state ? [[name, published.state, '']] : [])]
+  await take(moves.map(([branch, from, to]) => ({ ref: `refs/heads/${branch}`, from, to })))
+  if (next) await update(ctx, slug, (live) => Object.assign(live, { closed: next.closed, published: { remote: ctx.remote, state: next.state, tree: next.tree, at: new Date().toISOString() } }))
+  // Another device closed them there. Its closed record names the choice, also once that record is gone (choices.mjs).
+  else if (only.length && published.closed) await update(ctx, slug, (live) => { live.closed = published.closed })
+}
+// The record commit of a comparison (vibe-ab-remote.mjs) with the variants `only` closed. It names the source of the
+// choice (closed.source): it may hold runs the choice never saw, and a choice that no longer decides leaves the comparison
+// to its planning record.
+async function closedRecord(ctx, slug, { published, source, only, left }) {
+  const { root } = ctx, record = await load(ctx, slug), tips = {}, entries = []
+  record.closed = { state: published.state, tips: { ...published.closed?.tips, ...published.tips }, source }
+  for (const [name, tree] of made(record)) {
+    if (only.includes(name)) Object.assign(tree, { path: null, tip: left[tree.branch] })
+    else if (!tree.tip) tips[tree.branch] = publishedAt(published, name, tree.branch)
+  }
+  const files = Object.entries({ 'record.json': portable(record), 'feedback.json': await readFeedback(fileOf(ctx, slug, 'feedback.json')), 'tips.json': tips })
+    .map(([file, value]) => [file, `${JSON.stringify(value, null, 2)}\n`])
+  await refuseSecrets(root, files.map(([, text]) => text).join('\n'), 'record')
+  for (const [file, text] of files) entries.push(`100644 blob ${String(await gitInput(root, ['hash-object', '-w', '--stdin'], text)).trim()}\t${file}`)
+  const tree = String(await gitInput(root, ['mktree'], `${entries.join('\n')}\n`)).trim()
+  return { closed: record.closed, tree, state: (await git(root, ['commit-tree', tree, '-m', `ab ${slug}: comparison record`])).trim() }
 }
 
 // Keep ends a comparison without touching this checkout: the chosen variant, its pending edits committed,
