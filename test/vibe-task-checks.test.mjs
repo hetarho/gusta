@@ -146,7 +146,7 @@ console.log('✖ failing tests:'); console.log('✖ ' + process.cwd() + '/a.test
   const commit = await git(root, 'rev-parse', 'HEAD'), names = [...Array.from({ length: 25 }, (_, n) => `case ${n}`), 'a.test.mjs']
   assert.deepEqual(unit.checks.last, [
     { command: 'old', ok: true, exitCode: null, commit: null, failedNames: [] },
-    { command: fail, ok: false, exitCode: 3, commit, failedNames: names },
+    { command: fail, ok: false, exitCode: 3, commit, failedNames: names, diffBase: initial },
     { command: pass, ok: true, exitCode: 0, commit, failedNames: [] },
   ])
   assert.deepEqual(unit.checks.task.map(({ command, runs }) => [command, runs]), [['old', 1], [fail, 1], [pass, 1]], 'the timing rows leave the cache hit out')

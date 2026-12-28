@@ -60,14 +60,16 @@ export function failedTestName(line) {
 }
 
 // The last task-tier run of each command, from the lines of GUSTA_CHECK_LOG in file order. A cached
-// run is the pass it stands for; a line written before the evidence fields has no failed tests. Pure.
+// run is the pass it stands for; a line written before the evidence fields has no failed tests.
+// The command is the one the last run had, since a comparison runs it again. Pure.
 export function lastTaskRuns(lines) {
   const by = new Map()
   for (const line of lines) {
     if (line?.tier !== 'task' || typeof line.command !== 'string') continue
-    by.set(normalized(line.command), { ok: line.ok === true, exitCode: line.exitCode ?? null, commit: line.commit ?? null, failedNames: line.failedNames ?? [] })
+    by.set(normalized(line.command), { command: line.command.trim(), ok: line.ok === true, exitCode: line.exitCode ?? null, commit: line.commit ?? null, failedNames: line.failedNames ?? [],
+      ...(line.ok !== true && line.diffBase ? { diffBase: line.diffBase } : {}) })
   }
-  return [...by].map(([command, last]) => ({ command, ...last }))
+  return [...by.values()]
 }
 const OUTSIDE = 'A problem found outside this failure is not fixed now: put it in the report limits and vibe inbox add --kind suggest.'
 
@@ -91,6 +93,24 @@ function sessionTag(options) {
 }
 
 export async function runVibeCheck(options = {}, command, injected = {}) {
+  const { result, failedNames, label } = await runCheck(options, command, injected)
+  // Inside a loop unit the host hands each session its own ledger, so the unit's time
+  // breakdown separates check time from model time. A run in which nothing ran is no check.
+  // The commit, the diff base and the names of the failed tests are what a later comparison of two runs reads.
+  if (process.env.GUSTA_CHECK_LOG && result.status !== 'skipped') await appendFile(process.env.GUSTA_CHECK_LOG, `${JSON.stringify({ tier: result.scope.TIER, command: label, ms: result.ms ?? 0, cached: result.cached, ok: result.ok, exitCode: result.exitCode, commit: result.commit,
+    ...(result.ok ? {} : { diffBase: result.scope.DIFF_BASE, ...(result.failure ? { failure: result.failure } : {}), failedTests: result.failedTests, failedNames }) })}\n`).catch(() => {})
+  return result
+}
+
+const PLAN_LABEL = 'verification-plan:'
+// What a recorded command runs again: the command itself, or the plan its label names. Pure.
+export function recordedCheck(command) {
+  const [, plan] = command.startsWith(PLAN_LABEL) ? /^(.+)#task$/s.exec(command.slice(PLAN_LABEL.length)) ?? [] : []
+  return plan ? { plan } : { command }
+}
+
+// The check itself, with the names of every failed test and without a line in the unit's ledger.
+export async function runCheck(options = {}, command, injected = {}) {
   if (options.plan && command?.trim()) throw new SkillPackageError('--plan과 별도 검사 명령을 함께 쓰지 않습니다.')
   const workspace = await inspectWorkspace(options)
   if (!workspace.git?.head) throw new SkillPackageError('커밋이 있는 Git checkout이 필요합니다.')
@@ -107,7 +127,7 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
   if (plan && !['task', 'batch'].includes(scope.TIER)) throw new SkillPackageError('검사 계획은 로컬 task 또는 batch 단계에서 실행합니다. CI 항목은 원격 검증용입니다.')
   const checks = plan ? plan.checks.filter((check) => check.tier === scope.TIER) : [{ command }]
   if (!checks.length) throw new SkillPackageError(`검사 계획에 ${scope.TIER} 단계의 검사가 없습니다.`)
-  const label = plan ? `verification-plan:${plan.source}#${scope.TIER}` : command
+  const label = plan ? `${PLAN_LABEL}${plan.source}#${scope.TIER}` : command
   // E2E policy (e2e-policy.mjs), judged on the command text before anything runs — the lowest point
   // every caller shares (a session's own check, the final gate, group verify).
   // refuse: outside the final gate. Thrown like the other refusals here, so it records no failed
@@ -280,12 +300,7 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
   // the first caller's receipt instead of queuing a duplicate browser run.
   // Nothing heavy runs when every check is skipped: no reason to wait for another check's lock.
   const result = (final || options.heavy) && !nothingRuns ? await (injected.withHeavyLock ?? withHeavyLock)(runtime, label, perform, { timeoutMs: timeout, signal: options.signal }) : await perform()
-  // Inside a loop unit the host hands each session its own ledger, so the unit's time
-  // breakdown separates check time from model time. A run in which nothing ran is no check.
-  // The commit and the names of the failed tests are what a later comparison of two runs reads.
-  if (process.env.GUSTA_CHECK_LOG && result.status !== 'skipped') await appendFile(process.env.GUSTA_CHECK_LOG, `${JSON.stringify({ tier: scope.TIER, command: label, ms: result.ms ?? 0, cached: result.cached, ok: result.ok, exitCode: result.exitCode, commit: result.commit,
-    ...(result.ok ? {} : { ...(result.failure ? { failure: result.failure } : {}), failedTests: result.failedTests, failedNames }) })}\n`).catch(() => {})
-  return result
+  return { result, failedNames, label }
 }
 
 // The shell and every child it leaves in the owned group share one lifecycle. A shell's exit
