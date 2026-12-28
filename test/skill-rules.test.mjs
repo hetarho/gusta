@@ -307,6 +307,10 @@ test('맡기는 스킬은 첫 맡김 전과 한도 뒤에 브리핑을 읽어 --
     for (const pattern of [/첫 맡김 전과 맡긴 세션이 한도에 걸린 뒤에 `gusta agents brief`를 읽는다/, /`--prefer <tool>\[\/<model>\]\[@<effort>\]\[,…\]`로 넘기고, 다른 조합이 돌았으면 이유와 함께 보고한다/,
       /^- `--provider`·(?:`--providers`·)?`--model`·`--effort`는 사용자가 말한 것에만 쓴다\.$/m]) assert.match(text, pattern, file)
   }
+  // A start without options reads the rule too: the step before the dry-run sends every loop run to it.
+  const start = await read('gusta-start/SKILL.md')
+  const step = start.search(/^\d+\. loop 실행이면 옵션이 없어도 \[세션 절차\]\(references\/session\.md\)의 loop 옵션을 먼저 읽는다\.[^\n]*`gusta agents brief`[^\n]*`--prefer`/m)
+  assert.ok(step >= 0 && step < start.indexOf('--dry-run --compact --json`'))
   assert.match(await read('gusta-hyper/SKILL.md'), /사용량·한도나 모델의 장단점을 물으면 `gusta agents brief`의 출력으로 답한다/)
   // A text that names no model cannot give one a kind of work. FORMAT, an asset, shows the form of `run:` with one.
   for (const entry of await readdir(skillsRoot, { withFileTypes: true, recursive: true })) {

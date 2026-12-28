@@ -33,19 +33,20 @@ CLI는 `gusta` 뒤에 붙인다.
    - route `design`: "디자인이 열려 있습니다 — /gusta design-mode로 마감한 뒤 다시 실행하세요".
 4. 쓰기 전에 아직 열지 않았으면 `vibe session open --kind start --tag <tag> --json`으로 전용 worktree·하위 브랜치를 확보하고 이후 cwd를 반환된 targetRoot로 둔다. 원래 checkout의 미커밋 작업은 건드리지 않는다. 열기가 거절되면 [세션 절차](references/session.md)를 읽는다.
 5. 규칙·동작을 바로 바꾸는 요청이면 [요청 실행](references/request.md)을 읽고 아래 dry-run에 `--request-file`을 넣는다.
-6. loop 실행만 `vibe loop --tag <tag> --dry-run --compact --json`으로 한 번 예고한다:
+6. loop 실행이면 옵션이 없어도 [세션 절차](references/session.md)의 loop 옵션을 먼저 읽는다. 거기서 정한 대로 `gusta agents brief`를 읽고 `--prefer`를 붙일지 정한다.
+7. loop 실행만 `vibe loop --tag <tag> --dry-run --compact --json`으로 한 번 예고한다:
    - 맨 위에 `vibe status`의 `attention`(붙여 넣을 명령까지)과 결정함 미확인 수.
    - 대상 태스크(`remaining` 표의 ID·제목), dep 순서·병렬(lane), 마감, 단위별 배정(`routing`의 `tasks`별).
    - 검증 단계, 반영 설정(land·land-via·push·sessionPush), 완료 알림 연결 여부.
    - 다른 세션·기기의 진행(`others` — `pushed:false`는 "아직 push 안 됨")과 건너뛸 태스크(`held`·`unlanded`).
    - ARCH의 제품 단계(`verify.stage`).
-7. 제품 단계가 미정이면 실행 정보 맨 위에 "제품 단계 미정 — /gusta sketch로 정하세요"를 올린다. 단계를 추측하거나 여기서 정하지 않는다.
-8. dry-run의 `verify`가 `declared:false`·`partial`이면 그 범위를 미연결로 밝힌다. 시작 대화는 ARCH·검사 계획을 고치지 않는다 — 연결은 /gusta update 몫이다.
-9. preflight가 사람만 고칠 수 있는 문제(needsUser: 권한 규칙·인증·원격)로 실패하면 목록과 고칠 방법을 한 번 묻는다. 고쳐지지 않으면 멈춘다.
+8. 제품 단계가 미정이면 실행 정보 맨 위에 "제품 단계 미정 — /gusta sketch로 정하세요"를 올린다. 단계를 추측하거나 여기서 정하지 않는다.
+9. dry-run의 `verify`가 `declared:false`·`partial`이면 그 범위를 미연결로 밝힌다. 시작 대화는 ARCH·검사 계획을 고치지 않는다 — 연결은 /gusta update 몫이다.
+10. preflight가 사람만 고칠 수 있는 문제(needsUser: 권한 규칙·인증·원격)로 실패하면 목록과 고칠 방법을 한 번 묻는다. 고쳐지지 않으면 멈춘다.
 
 ## 2. 실행 — 맡기고 기다린다
 - 아래 표에서 loop에 맡기는 일은 dry-run의 `launch.command`를 `launch.wait`대로 실행한다.
-- 실행 옵션(마감·`--tasks`·단위 상한·권한 모드 등)은 dry-run 전, 진행 보고·설정 변경·취소·정지는 제어 전에 [세션 절차](references/session.md)를 읽는다.
+- 실행 옵션(마감·`--tasks`·단위 상한·권한 모드 등)과 진행 보고·설정 변경·취소·정지는 [세션 절차](references/session.md)를 따른다.
 - 영수증을 받은 뒤 새 tag·새 마감으로 다시 시작하지 않는다 — 쓴 시도·마감·한도는 이어진다.
 - CLI 결함은 익명화해 보고서에 남긴다. 대상 프로젝트 작업에 패키지 수정을 끼워 넣지 않는다.
 - 작업 묶음은 사용자의 병렬 요청, 또는 독립 단위 2개 이상·각 태스크 3개 이상·touches 분리·explore 제외일 때만 쓴다. 그때 [조정자 절차](references/coordinator.md)를 읽는다.
