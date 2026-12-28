@@ -140,6 +140,25 @@ async function keepFiles(root, names) {
 
 const remoteTip = async (session, ref) => (await runRemote(session, ['ls-remote', session.remote, ref])).split('\t')[0] || null
 
+// Publishes `commit` on the branch `ref`, whatever the project's push setting says (HYPER-46), when the remote branch stands
+// at `before`, the commit under it. It never forces, creates no branch there and never throws. It answers {publish, detail?}:
+// one of CONTRACT.kitPublishing, with a line of Git for `failed`. Without a new commit `before` is `commit` itself.
+async function publishCommit(session, ref, commit, before) {
+  if (!session.remote) return { publish: 'off' }
+  try {
+    const tip = await remoteTip(session, ref)
+    if (!tip) return { publish: 'absent' }
+    if (tip === commit) return { publish: 'published' }
+    // Another commit on one side alone is not this action's to publish or to take in.
+    if (tip !== before) return { publish: 'apart' }
+    await runRemote(session, ['push', '--quiet', '--no-follow-tags', session.remote, `${commit}:${ref}`]).catch(async error => {
+      // The answer of a push can be lost after the remote took it.
+      if (await remoteTip(session, ref).catch(() => null) !== commit) throw error
+    })
+    return { publish: 'published' }
+  } catch (error) { return { publish: 'failed', detail: oneLine(error) } }
+}
+
 // Everything under here is where GUSTA's own files can be.
 const OWN_TOPS = [LOCK_FILE, ...new Set(skillRoots().map(folder => folder.split('/')[0]))]
 async function entriesOf(git, commit) {
@@ -185,9 +204,9 @@ async function followRemote(root, session) {
 }
 
 // Gives the land branch GUSTA's files as the folder's commit has them, in a commit of their own and without a checkout
-// (HYPER-46). `names`: the files of the folder's commit. It answers {land: 'committed' | 'same', landDetail?} or
-// {land: 'refused', landReason?, landFiles?, landDetail?}, and never throws. `landDetail` is a line of Git: with
-// `committed` it says why the commit was not published.
+// (HYPER-46). `names`: the files of the folder's commit. It answers
+// {land: 'committed', landPublish, landPublishDetail?} as publishCommit says, {land: 'same'} or
+// {land: 'refused', landReason?, landFiles?, landDetail?} with `landDetail` a line of Git, and never throws.
 async function reachLand(root, { session, commit, names, message, version }) {
   const { land } = session.branches, git = gitAt(root), ref = `refs/heads/${land}`
   const refused = (landReason, landFiles = []) => ({ land: 'refused', landReason, landFiles, landBranch: land })
@@ -240,11 +259,6 @@ async function reachLand(root, { session, commit, names, message, version }) {
     if (tree === await git(['rev-parse', '--verify', `${tip}^{tree}`])) return { land: 'same' }
     const next = await git(['commit-tree', tree, '-p', tip, '-m', message])
 
-    // Asked before the branch moves: another commit on one side alone is not this action's to publish.
-    let alone = false, unpublished
-    if (session.remote && session.target === land) {
-      try { alone = await remoteTip(session, ref) === tip } catch (error) { unpublished = oneLine(error) }
-    }
     const holder = session.workspace.git.worktrees.find(({ branch, prunable }) => branch === land && !prunable)
     if (!holder) await git(['update-ref', ref, next, tip])
     else {
@@ -257,10 +271,8 @@ async function reachLand(root, { session, commit, names, message, version }) {
         throw error
       }
     }
-    if (alone) await runRemote(session, ['push', '--quiet', '--no-follow-tags', session.remote, `${next}:${ref}`]).catch(async error => {
-      if (await remoteTip(session, ref).catch(() => null) !== next) unpublished = oneLine(error)
-    })
-    return { land: 'committed', ...unpublished && { landDetail: unpublished } }
+    const { publish, detail } = await publishCommit(session, ref, next, tip)
+    return { land: 'committed', landPublish: publish, ...detail && { landPublishDetail: detail } }
   } catch (error) {
     return { land: 'refused', landDetail: oneLine(error) }
   } finally {
@@ -354,7 +366,8 @@ export async function takeFiles(folder, land) {
 // another branch than the land branch, the land branch gets the same files too. Runs as the project user when there is
 // one. `layout` is for a project without GUSTA. A project that has it keeps the agents its lock names, and gets `layout`
 // beside them with `addLayout` alone (adding a project, HYPER-7). It answers
-// {commit, publish, land, ...} with `land` null or as reachLand says, or {refused, files?, detail?}. On the land branch
+// {commit, publish, publishDetail?, land, ...} with `publish` as publishCommit says and `land` null or as reachLand says,
+// or {refused, files?, detail?}. On the land branch
 // the folder first moves on to what the remote one carries: when that has the same lock and files, nothing is committed
 // and `commit` is that tip. A folder whose GUSTA is newer than `version`, as after such a move, keeps it: nothing is
 // installed or committed, and `installed` names its version. After a refusal, and after an error it throws, the folder
@@ -363,18 +376,20 @@ export async function takeFiles(folder, land) {
 export async function changeKit(root, { version, layout, addLayout = false }) {
   // The package on disk can be another version after an update of the server that waits for its restart.
   if ((await getPackageInfo()).version !== version) return { refused: 'version' }
-  const git = gitAt(root), session = await vibeSession({ targetRoot: root }, { unborn: true }), { branch, remote } = session
+  const git = gitAt(root), session = await vibeSession({ targetRoot: root }, { unborn: true }), { branch } = session
   if (!branch || await gitOperation(root)) return { refused: 'branch' }
   // Before the plan, which is made on the files the move leaves.
   const held = branch === session.branches.land ? await followRemote(root, session) : null
   if (held) return held.files.length ? { refused: 'uncommitted', files: held.files } : { refused: 'failed', detail: held.detail }
   const head = await git(['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => null), ref = `refs/heads/${branch}`
-  const publishes = Boolean(remote) && session.target === branch
+  const published = async commit => {
+    const { publish, detail } = await publishCommit(session, ref, commit, head)
+    return { publish, ...detail && { publishDetail: detail } }
+  }
   const { files, packageVersion } = await readLock(root), first = !Object.keys(files).length
   // The server's version would take the project back (HYPER-46: a newer one is not held).
   if (!first && SEMVER.test(packageVersion ?? '') && compareVersions(packageVersion, version) > 0) {
-    const alone = publishes && await remoteTip(session, ref).then(tip => tip === head, () => false)
-    return { commit: head, publish: alone ? 'published' : publishes ? 'apart' : 'off', land: null, installed: packageVersion }
+    return { commit: head, ...await published(head), land: null, installed: packageVersion }
   }
   const agents = !layout ? undefined : first ? [layout] : addLayout ? [...new Set([...await installedAgents(root), layout])] : undefined
   const options = { targetRoot: root, agents }
@@ -390,9 +405,6 @@ export async function changeKit(root, { version, layout, addLayout = false }) {
   const uncommitted = status.split('\0').map(row => row.slice(3)).filter(name => own.has(name))
   if (uncommitted.length) return { refused: 'uncommitted', files: uncommitted }
   if (plan.conflicts) return { refused: 'changed', files: plan.conflicts }
-
-  // Another commit on one side alone is not this action's to publish or to take in.
-  const alone = publishes && head !== null && await remoteTip(session, ref) === head
 
   const changes = plan.actions.filter(({ type }) => type !== 'unchanged').map(({ relativePath }) => relativePath)
   const restore = await keepFiles(root, [LOCK_FILE, ...changes])
@@ -412,10 +424,6 @@ export async function changeKit(root, { version, layout, addLayout = false }) {
       // --only leaves out what the owner has staged.
       await git(['commit', '--quiet', '--no-verify', '--no-gpg-sign', '--only', '-m', message, ...FROM_FILE], pathspecs(names))
       commit = await git(['rev-parse', '--verify', 'HEAD'])
-      if (alone) await runRemote(session, ['push', '--quiet', '--no-follow-tags', remote, `${commit}:${ref}`]).catch(async error => {
-        // The answer of a push can be lost after the remote took it.
-        if (await remoteTip(session, ref).catch(() => null) !== commit) throw error
-      })
     }
   } catch (error) {
     const detail = oneLine(error)
@@ -429,7 +437,7 @@ export async function changeKit(root, { version, layout, addLayout = false }) {
   const { land } = session.branches
   commit ??= head
   return {
-    commit, publish: alone ? 'published' : publishes ? 'apart' : 'off',
+    commit, ...await published(commit),
     ...land && land !== branch ? await reachLand(root, { session, commit, names, message, version }) : { land: null },
   }
 }
@@ -524,11 +532,14 @@ export function create({ env, services, journal, clock = Date.now, deps = {} }) 
     // The server's version would take the project back, so it has nothing to add there.
     if (tool && result.installed) result = { refused: 'newer', installed: result.installed, server }
     if (!result.refused) {
-      const { commit, publish, land } = result
+      const { commit, publish, publishDetail, land, landPublish, landPublishDetail } = result
       // The project had a newer GUSTA after all, and kept it.
       if (result.installed) change.to = result.installed
       const landDetail = result.landReason ? landText(translator(await readUiLanguage()), result, server) : result.landDetail
-      return tell(id, { state: 'done', ...change, commit, publish, land, ...landDetail && { landDetail } })
+      return tell(id, {
+        state: 'done', ...change, commit, publish, ...publishDetail && { publishDetail },
+        land, ...landPublish && { landPublish }, ...landPublishDetail && { landPublishDetail }, ...landDetail && { landDetail },
+      })
     }
     const reason = CONTRACT.kitRefusals.includes(result.refused) ? result.refused : 'failed', files = result.files ?? []
     const error = refusalText(translator(await readUiLanguage()), result)

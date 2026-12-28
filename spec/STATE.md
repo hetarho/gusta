@@ -49,7 +49,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T638 | A turn that a stop or a restart of the server ended goes on once by itself after the next start | HYPER ARCH | - | todo |
-| T643 | The commits of a GUSTA install or update are pushed whenever the project has a remote | HYPER ARCH | - | todo |
+| T643 | The commits of a GUSTA install or update are pushed whenever the project has a remote | HYPER ARCH | - | doing@261228.kitpush |
 | T644 | The card of a GUSTA install or update says for each commit whether it was published | HYPER | T643 | todo |
 
 ## work

@@ -5,7 +5,7 @@
   "moveStates": ["idle", "waiting", "starting"],
   "kitStates": ["current", "missing", "older", "newer"],
   "kitChanges": ["idle", "running", "done", "failed"],
-  "kitPublishing": ["published", "off", "apart"],
+  "kitPublishing": ["published", "off", "absent", "apart", "failed"],
   "kitRefusals": ["not-held", "working", "tool", "newer", "uncommitted", "changed", "branch", "version", "failed"],
   "messageRefusals": ["tool-kit"],
   "noticeKinds": ["done", "question", "stopped", "account-switch", "sign-in", "preview-failed", "rights", "screen-skipped", "owner-returned", "publish-request", "publish-failed", "keeps-ending", "tool-behind", "tool-not-working"],

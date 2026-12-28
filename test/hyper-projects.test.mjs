@@ -204,13 +204,19 @@ test('adding commits the files of the installer alone, and a refused commit leav
   out(seed, 'add', '.'); out(seed, 'commit', '-qm', 'first'); out(seed, 'push', '-q', bare, 'main')
   const service = create({ root, settings: { orchestrator: 'codex' }, env: {}, deps: { projectAccess: async () => null }, journal: { append() {} }, services: {} })
 
-  // A clone that lacks GUSTA: one new commit on the branch the folder is on.
+  // A clone that lacks GUSTA: one new commit on the branch the folder is on, and the remote gets it too.
+  const first = out(seed, 'rev-parse', 'HEAD')
   const cloned = await service.add({ url: bare })
   assert.equal(cloned.notInstalled, undefined)
   assert.deepEqual(out(cloned.root, 'log', '--format=%s').split('\n'), [`Install GUSTA ${SERVER_VERSION}`, 'first'])
   assert.equal(out(cloned.root, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main')
   assert.ok(installCommit(cloned.root).includes('.codex/skills/gusta/SKILL.md'))
   assert.equal(out(cloned.root, 'status', '--porcelain', '--untracked-files=all'), '')
+
+  assert.equal(out(bare, 'rev-parse', 'main'), out(cloned.root, 'rev-parse', 'HEAD'))
+  // The next ones are cloned without GUSTA again.
+  const withoutKit = () => out(bare, 'update-ref', 'refs/heads/main', first)
+  withoutKit()
 
   // A folder added by name: what the owner has uncommitted, staged or untracked is in no commit and stays as it is.
   const named = path.join(root, 'named')
@@ -228,6 +234,7 @@ test('adding commits the files of the installer alone, and a refused commit leav
   assert.deepEqual(await Promise.all(['app.txt', 'staged.txt', 'notes.txt'].map(file => readFile(path.join(named, file), 'utf8'))), ['changed\n', 'staged\n', 'untracked\n'])
 
   // A commit that Git refuses: the branch is locked.
+  withoutKit()
   const locked = path.join(root, 'locked')
   execFileSync('git', ['clone', '--quiet', bare, locked])
   await writeFile(path.join(locked, '.git/refs/heads/main.lock'), '')

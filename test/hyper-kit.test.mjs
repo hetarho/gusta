@@ -120,6 +120,14 @@ async function withRemote(t, options) {
   return { ...made, remote, tip: () => git(remote, 'rev-parse', 'main') }
 }
 
+// The remote refuses every push from now on.
+async function refusing({ remote }) {
+  const hook = path.join(remote, 'hooks/pre-receive')
+  await mkdir(path.dirname(hook), { recursive: true })
+  await writeFile(hook, '#!/bin/sh\nexit 1\n')
+  await chmod(hook, 0o755)
+}
+
 const refused = (reason, { words = /./, files = [] } = {}) => error => {
   assert.deepEqual([error.statusCode, error.data], [reason === 'failed' ? 424 : 409, { reason, files }], error.message)
   assert.ok(CONTRACT.kitRefusals.includes(reason))
@@ -253,25 +261,43 @@ test('a second press starts nothing and gets the same answer, and the room stays
   assert.deepEqual([told().length, (await send()).state], [2, 'working'])
 })
 
-test('the commit is published only where the push setting publishes the branch, and never with other commits', async t => {
-  const on = ['- push: true', '- land: main'], off = ['- push: false', '- land: main']
+// The project's `push` setting has no say in what an install or update publishes.
+const PUSHES = [[], ['- push: false'], ['- push: true'], ['- push: true', '- land-via: pr']]
+
+test('the commit on the land branch is published whatever the push setting says, and never with other commits', async t => {
   for (const [settings, prepare, publish] of [
-    [off, null, 'off'],
-    [on, null, 'published'],
-    [[...on, '- land-via: pr'], null, 'off'],
-    [on, ({ run }) => run('checkout', '--quiet', '-b', 'topic'), 'off'],
-    [on, async ({ put, run }) => { await put('app.txt', 'mine\n'); await run('commit', '--quiet', '-am', 'not published') }, 'apart'],
+    ...PUSHES.map(push => [push, null, 'published']),
+    [[], async ({ put, run }) => { await put('app.txt', 'mine\n'); await run('commit', '--quiet', '-am', 'not published') }, 'apart'],
     // A branch that is only behind the remote one moves on to it first, so the commit is alone on top of it.
-    [on, async ({ run }) => { await run('commit', '--quiet', '--allow-empty', '-m', 'elsewhere'); await run('push', '--quiet', 'origin', 'main'); await run('reset', '--quiet', '--hard', 'HEAD^') }, 'published'],
+    [[], async ({ run }) => { await run('commit', '--quiet', '--allow-empty', '-m', 'elsewhere'); await run('push', '--quiet', 'origin', 'main'); await run('reset', '--quiet', '--hard', 'HEAD^') }, 'published'],
+    [[], ({ remote }) => git(remote, 'update-ref', '-d', 'refs/heads/main'), 'absent'],
+    [[], ({ run }) => run('remote', 'remove', 'origin'), 'off'],
   ]) {
-    const made = await withRemote(t, { settings })
+    const made = await withRemote(t, { settings: [...settings, '- land: main'] })
     await prepare?.(made)
-    const before = await made.tip(), done = await made.change()
-    // From another branch than the land branch, what reaches the remote is the land branch's own commit.
-    const tip = publish === 'published' ? done.commit : done.land === 'committed' && settings.includes('- push: true') ? await made.run('rev-parse', 'main') : before
-    assert.deepEqual([done.publish, await made.tip()], [publish, tip], settings.join())
+    const tip = () => made.tip().catch(() => null), before = await tip(), done = await made.change()
+    assert.deepEqual([done.publish, done.publishDetail, done.land, await tip()], [publish, undefined, null, publish === 'published' ? done.commit : before], settings.join())
+    assert.equal(done.commit, await made.run('rev-parse', 'main'))
     assert.ok(CONTRACT.kitPublishing.includes(publish))
     assert.equal(await made.state(), 'current')
+  }
+})
+
+test('the commit on another branch is published only when the remote has that branch as it was before', async t => {
+  const push = ({ run }) => run('push', '--quiet', 'origin', 'topic')
+  for (const [prepare, publish] of [
+    [null, 'absent'],
+    [push, 'published'],
+    [async made => { await push(made); await made.run('commit', '--quiet', '--allow-empty', '-m', 'not published') }, 'apart'],
+    [async made => { await made.run('commit', '--quiet', '--allow-empty', '-m', 'elsewhere'); await push(made); await made.run('reset', '--quiet', '--hard', 'HEAD^') }, 'apart'],
+  ]) {
+    const made = await withRemote(t, { settings: ['- land: main'] }), topic = () => git(made.remote, 'rev-parse', '--verify', '--quiet', 'refs/heads/topic').catch(() => null)
+    await made.run('checkout', '--quiet', '-b', 'topic')
+    await prepare?.(made)
+    const before = await topic(), done = await made.change()
+    assert.deepEqual([done.publish, await topic()], [publish, publish === 'published' ? done.commit : before])
+    // The land branch has an answer of its own.
+    assert.deepEqual([done.land, done.landPublish, await made.tip()], ['committed', 'published', await made.run('rev-parse', 'main')])
   }
 })
 
@@ -292,10 +318,10 @@ async function ahead({ root, remote }, { update = false, file = 'other.txt' } = 
 const LAND = ['- push: false', '- land: main']
 
 test('on the land branch the update first moves on to the remote one, and commits nothing when that holds the update', async t => {
-  for (const [settings, publish] of [[LAND, 'off'], [['- push: true', '- land: main'], 'published']]) {
+  for (const settings of [LAND, ['- push: true', '- land: main']]) {
     const made = await withRemote(t, { settings }), theirs = await ahead(made, { update: true })
     const done = await made.change()
-    assert.deepEqual([done.state, done.commit, done.publish, done.land], ['done', theirs, publish, null])
+    assert.deepEqual([done.state, done.commit, done.publish, done.land], ['done', theirs, 'published', null])
     assert.deepEqual([await made.run('rev-parse', 'main'), await made.tip(), await made.run('status', '--porcelain')], [theirs, theirs, ''])
     assert.equal(await readFile(made.at('other.txt'), 'utf8'), 'other\n')
     assert.deepEqual([await made.state(), (await made.send()).state], ['current', 'working'])
@@ -303,7 +329,7 @@ test('on the land branch the update first moves on to the remote one, and commit
   // A remote commit without the update becomes the parent of the update's commit.
   const made = await withRemote(t, { settings: LAND }), theirs = await ahead(made)
   const done = await made.change()
-  assert.deepEqual([await made.run('rev-parse', 'main^'), await made.run('rev-parse', 'main'), await made.tip()], [theirs, done.commit, theirs])
+  assert.deepEqual([await made.run('rev-parse', 'main^'), await made.run('rev-parse', 'main'), await made.tip()], [theirs, done.commit, done.commit])
   assert.equal(await made.run('log', '-1', '--format=%s'), `Update GUSTA to ${SERVER_VERSION}`)
 })
 
@@ -379,10 +405,10 @@ test('a change in a file of the project in the way of the move is no reason to c
 
 test('a remote land branch with a newer GUSTA than the server\'s is taken and kept: nothing is installed, committed or published', async t => {
   const NEWER = '999.0.0'
-  for (const [settings, publish] of [[LAND, 'off'], [['- push: true', '- land: main'], 'published']]) {
+  for (const settings of [LAND, ['- push: true', '- land: main']]) {
     const made = await withRemote(t, { settings }), theirs = await ahead(made, { update: NEWER })
     const done = await made.change()
-    assert.deepEqual([done.state, done.commit, done.to, done.publish, done.land], ['done', theirs, NEWER, publish, null])
+    assert.deepEqual([done.state, done.commit, done.to, done.publish, done.land], ['done', theirs, NEWER, 'published', null])
     assert.deepEqual([await made.run('rev-parse', 'main'), await made.tip(), await made.run('status', '--porcelain')], [theirs, theirs, ''])
     assert.deepEqual([await installedVersion(made.root), await made.state(), (await made.send()).state], [NEWER, 'newer', 'working'])
   }
@@ -506,54 +532,52 @@ test('a land branch that has the files already gets no commit', async t => {
   assert.deepEqual([(await changeKit(root, { version: SERVER_VERSION })).land, await land()], ['same', before])
 })
 
-test('the commit on the land branch is published only where the push setting publishes it, and never with other commits', async t => {
-  const on = ['- push: true', '- land: main'], off = ['- push: false', '- land: main']
-  for (const [settings, prepare, published] of [
-    [off, null, false],
-    [on, null, true],
-    [[...on, '- land-via: pr'], null, false],
-    [on, async ({ run }) => { await run('checkout', '--quiet', 'main'); await run('commit', '--quiet', '--allow-empty', '-m', 'not published'); await run('checkout', '--quiet', 'topic') }, false],
+test('from another branch the commit on the land branch is published whatever the push setting says, and never with other commits', async t => {
+  for (const [settings, prepare, landPublish] of [
+    ...PUSHES.map(push => [push, null, 'published']),
+    [[], async ({ run }) => { await run('checkout', '--quiet', 'main'); await run('commit', '--quiet', '--allow-empty', '-m', 'not published'); await run('checkout', '--quiet', 'topic') }, 'apart'],
+    [[], ({ remote }) => git(remote, 'update-ref', '-d', 'refs/heads/main'), 'absent'],
+    [[], ({ run }) => run('remote', 'remove', 'origin'), 'off'],
   ]) {
-    const made = await withRemote(t, { settings })
+    const made = await withRemote(t, { settings: [...settings, '- land: main'] })
     await made.run('checkout', '--quiet', '-b', 'topic')
     await prepare?.(made)
-    const before = await made.tip(), done = await changeKit(made.root, { version: SERVER_VERSION })
-    assert.deepEqual([done.publish, done.land, done.landDetail], ['off', 'committed', undefined], settings.join())
-    assert.equal(await made.tip(), published ? await made.run('rev-parse', 'main') : before, settings.join())
+    const tip = () => made.tip().catch(() => null), before = await tip(), done = await made.change()
+    assert.deepEqual([done.publish, done.land, done.landPublish, done.landPublishDetail, done.landDetail],
+      [landPublish === 'off' ? 'off' : 'absent', 'committed', landPublish, undefined, undefined], settings.join())
+    assert.equal(await tip(), landPublish === 'published' ? await made.run('rev-parse', 'main') : before, settings.join())
   }
-  // A push the remote refuses leaves the commit on the local branch and says why.
-  const made = await withRemote(t, { settings: on }), hook = path.join(made.remote, 'hooks/pre-receive')
-  await mkdir(path.dirname(hook), { recursive: true })
-  await writeFile(hook, '#!/bin/sh\nexit 1\n')
-  await chmod(hook, 0o755)
-  await made.run('checkout', '--quiet', '-b', 'topic')
-  const before = await made.tip(), done = await changeKit(made.root, { version: SERVER_VERSION })
-  assert.deepEqual([done.land, await made.tip(), await made.run('rev-parse', 'main^')], ['committed', before, before])
-  assert.match(done.landDetail, /rejected/)
+})
+
+test('a push the remote refuses, or a remote that cannot be read, leaves both commits, and the answer has the line of Git', async t => {
+  for (const [prepare, words] of [
+    [refusing, /rejected/],
+    // Its address can carry a sign-in.
+    [({ run }) => run('remote', 'set-url', 'origin', 'https://user:secret@127.0.0.1:1/x.git'), /^(?!.*secret)./],
+  ]) {
+    const made = await withRemote(t, { settings: ['- land: main'] })
+    await made.run('checkout', '--quiet', '-b', 'topic')
+    await made.run('push', '--quiet', 'origin', 'topic')
+    await prepare(made)
+    const before = await made.tip(), done = await made.change()
+    assert.deepEqual([done.state, done.publish, done.land, done.landPublish, done.landDetail], ['done', 'failed', 'committed', 'failed', undefined])
+    for (const detail of [done.publishDetail, done.landPublishDetail]) {
+      assert.match(detail, words)
+      assert.ok(!detail.includes('\n'))
+    }
+    assert.deepEqual([await made.tip(), await git(made.remote, 'rev-parse', 'topic')], [before, before])
+    assert.deepEqual([await made.run('rev-parse', 'topic^'), await made.run('rev-parse', 'main^'), await made.run('rev-parse', 'topic')], [before, before, done.commit])
+    assert.deepEqual([await installedVersion(made.root), await made.run('status', '--porcelain'), await made.state()], [SERVER_VERSION, '', 'current'])
+  }
 })
 
 test('a step that fails leaves the room held, the folder as it was and no commit', async t => {
-  const settings = ['- push: true', '- land: main']
   const failing = async (made, words) => {
     const before = await made.folder()
     await assert.rejects(made.change(), refused('failed', { words }))
     assert.deepEqual([await made.folder(), await made.state()], [before, before[3] ? 'older' : 'missing'])
     assert.equal((await made.read()).state, 'failed')
   }
-  // The remote refuses the push.
-  const pushed = await withRemote(t, { settings }), hook = path.join(pushed.remote, 'hooks/pre-receive')
-  await mkdir(path.dirname(hook), { recursive: true })
-  await writeFile(hook, '#!/bin/sh\nexit 1\n')
-  await chmod(hook, 0o755)
-  await pushed.put('staged.txt', 'staged\n')
-  await pushed.run('add', 'staged.txt')
-  await failing(pushed, /Nothing was changed.*rejected/)
-  await rm(hook)
-  assert.equal((await pushed.change()).publish, 'published')
-  // The remote is gone, which shows before anything is written. Its address can carry a sign-in.
-  const lost = await withRemote(t, { settings })
-  await lost.run('remote', 'set-url', 'origin', 'https://user:secret@127.0.0.1:1/x.git')
-  await failing(lost, /^(?!.*secret)/s)
   // Git takes neither the files nor the commit.
   for (const options of [{}, { old: false }, { old: false, commit: false }]) for (const lock of ['.git/index.lock', '.git/refs/heads/main.lock']) {
     const made = await room(t, options)
@@ -601,7 +625,7 @@ test('in a room that is not held one call installs GUSTA for a tool beside what 
   await assert.rejects(change({}), refused('not-held'))
 
   const { at: time, ...done } = await change({ tool: 'codex' }), commit = await run('rev-parse', 'topic')
-  assert.deepEqual(done, { state: 'done', action: 'install', from: SERVER_VERSION, to: SERVER_VERSION, tool: 'codex', commit, publish: 'off', land: 'committed' })
+  assert.deepEqual(done, { state: 'done', action: 'install', from: SERVER_VERSION, to: SERVER_VERSION, tool: 'codex', commit, publish: 'off', land: 'committed', landPublish: 'off' })
   assert.deepEqual([await read(), told().map(({ state, tool }) => [state, tool])], [{ ...done, at: time }, [['running', 'codex'], ['done', 'codex']]])
   // One commit of GUSTA's own files on the folder's branch, and the land branch has the same files.
   assert.deepEqual([await run('rev-parse', 'topic^'), await run('rev-parse', 'main^')], [head, head])
@@ -615,6 +639,17 @@ test('in a room that is not held one call installs GUSTA for a tool beside what 
   const { at, ...again } = await change({ tool: 'codex' })
   assert.deepEqual([again, await run('rev-parse', 'topic'), await run('rev-parse', 'main^')], [{ state: 'done', action: 'install', from: SERVER_VERSION, to: SERVER_VERSION, tool: 'codex', land: null }, commit, head])
   assert.deepEqual([await state(), (await send()).state], ['current', 'working'])
+})
+
+test('the install for a tool publishes its commits as an update does', async t => {
+  const made = await forClaude(t), remote = path.join(path.dirname(made.root), 'remote.git')
+  await git(path.dirname(made.root), 'init', '--quiet', '--bare', '--initial-branch=main', remote)
+  await made.run('remote', 'add', 'origin', remote)
+  await made.run('push', '--quiet', 'origin', 'main')
+  await made.run('checkout', '--quiet', '-b', 'topic')
+  const done = await made.change({ tool: 'codex' })
+  assert.deepEqual([done.publish, done.land, done.landPublish], ['absent', 'committed', 'published'])
+  assert.equal(await git(remote, 'for-each-ref', '--format=%(refname) %(objectname)'), `refs/heads/main ${await made.run('rev-parse', 'main')}`)
 })
 
 test('the install for a tool is refused before anything starts for a tool that cannot run and while the room works, and a newer project gets nothing', async t => {

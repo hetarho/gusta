@@ -46,12 +46,17 @@ import { fileURLToPath } from 'node:url'
  * @property {string} to the server's version, or the newer one that the project turned out to have and kept
  * @property {string} at when it started or ended
  * @property {string} [commit] `done`: the commit with GUSTA's own files
- * @property {string} [publish] `done`: one of CONTRACT.kitPublishing. `off`: the project's push setting publishes nothing from
- *   this branch, or it has no remote. `apart`: the branch and the remote differ in other commits too, so it waits for the next publishing.
+ * @property {string} [publish] `done`: whether `commit` is on the remote, one of CONTRACT.kitPublishing. The project's push
+ *   setting has no say. `published`: it is. `off`: the project has no remote. `absent`: its branch is not on the remote, and
+ *   none was created there. `apart`: the branch and the remote one differ in other commits too, so nothing was pushed.
+ *   `failed`: the remote refused the push or could not be read. The commit stays in each case.
+ * @property {string} [publishDetail] `failed` in `publish`: why, as one line of Git
  * @property {'committed' | 'same' | 'refused' | null} [land] `done`: what the land branch got when the folder is on another
  *   one. `committed`: the same files in a commit of their own. `same`: it had them. `refused`: it could not take them, and
  *   the folder's commit stays. null: the folder is on the land branch, or the project names none.
- * @property {string} [landDetail] one line: why `refused`, or with `committed` why that commit was not published
+ * @property {string} [landPublish] `committed`: whether the land branch's own commit is on the remote, with the values of `publish`
+ * @property {string} [landPublishDetail] `failed` in `landPublish`: why, as one line of Git
+ * @property {string} [landDetail] `refused`: why, in one line
  * @property {string} [reason] `failed`: one of CONTRACT.kitRefusals
  * @property {string[]} [files] `failed`: the files that `uncommitted` and `changed` mean
  * @property {string} [error] `failed`: the reason in the owner's words
