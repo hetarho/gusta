@@ -773,8 +773,10 @@ gusta-kind: sessions
 | T704 | work | gusta-session-start-strength-07913df8 | 01b70c8b02a9 | 2026-12-28T06:25Z |
 | T707 | work | gusta-session-start-strength-07913df8 | 3b71059962a8 | 2026-12-28T06:34Z |
 | T708 | work | gusta-session-start-strength-07913df8 | 3b71059962a8 | 2026-12-28T06:34Z |
+| T709 | work | gusta-session-start-strength-07913df8 | 56356b1ebd32 | 2026-12-28T06:40Z |
 
 ## log
+- 261228 T709 integrated
 - 261228 T707 T708 integrated
 - 261228 T697 integrated
 - 261228 T711 integrated
@@ -794,4 +796,3 @@ gusta-kind: sessions
 - 261228 gusta-update-ssot HYPER r77 ARCH r68 SITE r8; gusta-create-task T655-T676 T685-T687 revised, T695 added (second review round of one brand, hyper renamed)
 - 261228 inbox: lines that named the removed T677-T680 closed or re-entered; Release 2 is ideation/installed-host-names-move, the picture is ideation/vps-place-picture
 - 261228 gusta-sketch review/token-cost-261224: converted, ARCH r67 (ARCH-15 changed, ARCH-29 new), tasks T689 to T693, plan-push develop b1a38b69; reference branches backup/token-cost-261224/*
-- 261228 gusta-update-ssot HYPER r79 HYPER-59✎, gusta-create-task T655-T676 T685-T687 T695 updated (fifth-round corrections; base ARCH@71 HYPER@79); plan commit bf852bcc, plan branch 113e425d
