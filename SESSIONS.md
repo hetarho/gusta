@@ -801,6 +801,7 @@ gusta-kind: sessions
 | T734 | shclose | gusta-session-start-shclose-0b841446 | 1279bbfb4c24 | 2026-12-28T22:49Z |
 
 ## log
+- 261228 ideation chat-without-workspace converted
 - 261228 sketch chat-without-workspace: WEB-41@86 ARCH-33@74 → T735 T736 T737 T738 T739; open: session worktrees kept by a report commit
 - 261228 T734 done
 - 261228 gusta-update-ssot WEB-41 ARCH-33 start
@@ -820,4 +821,3 @@ gusta-kind: sessions
 - 261228 gusta-create-task WEB done: T727 (WEB r83)
 - 261228 gusta-update-ssot ARCH WEB start
 - 261228 T726 done
-- 261228 gusta-create-task WEB r81: T724 T725
