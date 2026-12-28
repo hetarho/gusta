@@ -700,6 +700,7 @@ gusta-kind: sessions
 | T682 | tcgate | gusta-session-start-tcgate-1363fea2 | f0a778fd6cbb | 2026-12-28T01:32Z |
 
 ## log
+- 261228 gusta-update-ssot SITE r6 ARCH r63 HYPER r74 + gusta-create-task T655-T680 (request: one brand, hyper renamed to web, host and publish)
 - 261228 T682 done
 - 261228 T651 done
 - 261228 T681 done
@@ -719,4 +720,3 @@ gusta-kind: sessions
 - 261228 sketch sketch-preview-unsaved start
 - 261228 T645 done
 - 261228 gusta-create-task T645 planned (failed check of the integration branch)
-- 261228 sketch task-check-gate start
