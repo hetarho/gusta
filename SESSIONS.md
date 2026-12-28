@@ -693,7 +693,6 @@ gusta-kind: sessions
 - 261228 parked T677 T678 T679: Release 2(설치된 호스트의 unit·폴더·sudoers 이동, 복귀, 옛 이름 제거)는 Release 1(T655–T670)이 배포되어 호스트들이 그 버전을 유지하기로 한 뒤에 시작한다. 같은 실행에서 시작하지 않는다. 필요한 것: owner의 배포(`gusta vibe deploy`)와 호스트 업그레이드 확인, 그리고 실제 호스트에서 이동을 한 번 관찰할 사람
 - 261228 parked T680: vps 장소의 그림을 다시 찍어야 한다: 지금 그림 첫 화면에 "GUSTA Hyper"가 보인다. loop 단위 세션은 브라우저를 띄우지 못하므로 T660·T661 뒤에 브라우저를 띄울 수 있는 세션(/gusta 대화)이 필요하다. 그때까지 SITE-13은 그림에서만 어긋난다
 - 261228 decided T652: T652: 이전부터 실패하던 테스트의 수리 태스크가 그 실패를 남긴 채 닫히면 후속 수리 태스크를 또 만들까? 선택: 만들지 않고 보고서에만 적는다. 대안: 매번 새로 만든다. 이유: 남은 작업 전체를 도는 루프가 끝나지 않는다. 같은 실패인지는 명령이 아니라 테스트 이름으로 가린다(세션마다 고르는 테스트 파일이 달라서).
-- 261228 suggest ARCH-41: vibe loop도 실패한 태스크 검사를 이전 커밋과 비교하지 못하면 지금은 병합하고 보고서에만 남긴다(src/vibe-loop.mjs checkGate, test/vibe-loop-task-checks.test.mjs). 작업 묶음은 T688에서 보류로 바꿨다. 추천: loop도 ARCH-41대로 병합을 보류하는 태스크를 만든다
 - 261228 suggest ARCH-5: move task check `node --test test/task-check-compare.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-older.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop.test.mjs test/work-archived.test.mjs test/work-autopilot.test.mjs test/work-groups-e2e-policy.test.mjs test/work-groups-lane-runner.test.mjs test/work-groups-lanes.test.mjs test/work-groups-review.test.mjs test/work-groups-runner.test.mjs test/work-groups-scale.test.mjs test/work-groups-task-checks-older.test.mjs test/work-groups-task-checks.test.mjs test/work-groups.test.mjs test/work-handoff.test.mjs test/work-landing.test.mjs test/work-monitor.test.mjs test/work-remote.test.mjs test/work-run-detach.test.mjs test/work-run-target-lost.test.mjs test/work-run-turn.test.mjs test/work-runtime.test.mjs test/work-scope.test.mjs` to the final gate (ARCH batch): it averaged 187s over 2 runs
 - 261228 suggest ARCH-5: move task check `node --import ./test/helpers/hermetic-env.mjs --test test/vibe-loop-continuation.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-older.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop.test.mjs test/vibe-plan.test.mjs` to the final gate (ARCH batch): it averaged 125s over 2 runs
 - 261228 decided HYPER-59: 복귀 뒤에도 못 지키는 것 하나를 결정에 한계로 적었다: 이 버전의 loop가 복귀 뒤에 시작하는 세션은 gusta web이라고 쓰는데 옛 CLI는 그 단어를 모른다 (대안: Release 1 동안 세션 지시문을 gusta hyper로 유지 — 독자별 철자를 정한 첫 요청과 어긋난다). 세 리뷰에는 없던 것으로, 이번 대조에서 찾았다
@@ -727,6 +726,7 @@ gusta-kind: sessions
 | T694 | tcgate | gusta-session-start-tcgate-1363fea2 | cf63421bcdbe | 2026-12-28T02:26Z |
 
 ## log
+- 261228 T694: loop도 비교하지 못한 실패를 보류한다
 - 261228 T694 done
 - 261228 gusta-update-ssot ARCH r65 ARCH-41✎; gusta-create-task T694
 - 261228 gusta-update-ssot ARCH start
@@ -746,4 +746,3 @@ gusta-kind: sessions
 - 261228 T650 done
 - 261228 T649 done
 - 261228 T648 done
-- 261228 T647 done
