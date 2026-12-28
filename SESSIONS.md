@@ -698,6 +698,7 @@ gusta-kind: sessions
 - 261228 decided HYPER-59: 복귀 뒤에도 못 지키는 것 하나를 결정에 한계로 적었다: 이 버전의 loop가 복귀 뒤에 시작하는 세션은 gusta web이라고 쓰는데 옛 CLI는 그 단어를 모른다 (대안: Release 1 동안 세션 지시문을 gusta hyper로 유지 — 독자별 철자를 정한 첫 요청과 어긋난다). 세 리뷰에는 없던 것으로, 이번 대조에서 찾았다
 - 261228 decided HYPER-59 T664: 기기 쿠키는 연결·갱신 때 두 이름을 같은 토큰·같은 속성으로 심고 어느 이름이든 유효하면 받는다(요청대로). 외부 세션 쿠키와 재연결 표시 쿠키는 새 이름만 심고 읽는다 (대안: 옛 이름의 죽은 외부 쿠키도 지운다 | 외부 쿠키도 두 이름으로). 이유: 외부 세션과 재연결 권리는 서버 메모리에만 있고 멈출 때 모두 끝나므로(src/hyper-external.mjs:1-3, :345-349) 다른 버전이 심은 쿠키는 아무것도 열지 못한다. 기기 해제는 로컬 명령이라 쿠키를 지우는 응답이 지금도 없다(src/hyper-pairing.mjs:140-147, :175-176) — 지우는 줄을 뺐다
 - 261228 decided ARCH-42 T662: 옛 줄과 새 줄의 값이 다를 때 무엇을 읽나 → 옛 줄 (대안: r63대로 새 줄 먼저). 이유: 이 버전은 두 줄을 늘 같은 값으로 쓰므로 값이 다르면 옛 이름만 아는 버전이 복귀 중에 나중에 쓴 것이다. 새 줄을 먼저 읽으면 복귀했다가 다시 올라온 뒤 그 변경이 사라진다. 설정을 지우면 두 줄을 함께 지우고, 그 밖의 쓰기는 옛 줄을 지우지 않는다. doctor가 서버의 첫 사본으로 키를 쓰라고 안내하는 한 줄은 그 사본이 옛 버전일 수 있으면 옛 키를 남긴다
+- 261228 decided HYPER-59 T685: 브라우저 저장 키(hyper:theme·language·conversations-read·notices-read·upgrade-closed·reloaded-for·handover·shown:·seen:, 히스토리 필드 hyperView)는 Release 1에서 그대로 둔다 (대안: 옛 키를 읽고 두 키에 쓴다). 이유: 두 빌드가 한 브라우저를 번갈아 읽는데, 두 키를 쓰면 다른 빌드가 쓰는 동안 한쪽이 낡는다. 미전송 초안 인계(hyper/src/app/client-build.ts:14-15, :88-99)는 키가 같아야 양방향으로 이어진다. 키 옮기기는 뒤 릴리스 계획(ideation/installed-host-names-move)의 몫이다. 클라이언트 식별자와 패키지 이름은 새 태스크 T685가 맡는다: HyperEvent→ServerEvent, 패키지 gusta-web
 
 ## unlanded
 | id | tag | branch | commit | at |
