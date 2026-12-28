@@ -270,8 +270,8 @@ test('a run keeps the conversation that started it, and the watcher names it wit
   await commit(root)
   const conversation = '11111111-2222-3333-4444-555555555555'
   // As the coordinator's session does it, through the CLI.
-  await execute(process.execPath, [cli, 'work', 'start', 'asked','--verify', 'node -v'], { cwd: root, env: { ...process.env, GUSTA_HYPER_CONVERSATION: conversation } })
-  await startWork({ ...setup, name: 'forged', env: { GUSTA_HYPER_CONVERSATION: '../' + conversation } })
+  await execute(process.execPath, [cli, 'work', 'start', 'asked','--verify', 'node -v'], { cwd: root, env: { ...process.env, GUSTA_WEB_CONVERSATION: conversation } })
+  await startWork({ ...setup, name: 'forged', env: { GUSTA_WEB_CONVERSATION: '../' + conversation } })
   await startWork({ ...setup, name: 'plain', env: {} })
   const workspace = await inspectWorkspace(setup)
   const record = async () => JSON.parse(await readFile(path.join(runtimeRoot(workspace), 'state.json'), 'utf8')).groups

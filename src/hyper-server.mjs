@@ -9,6 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { IMAGE_LIMIT } from './editor-chat.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { readEnv } from './env-names.mjs'
 import { CLIENT_DIST, clientBuild, CONTRACT, hyperStateDir, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
 import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devLiveRoutes, devRefusal, forwardDevRead, PROTOCOL, validateHyperPorts } from './hyper-dev.mjs'
 import { createJournal } from './hyper-journal.mjs'
@@ -288,7 +289,7 @@ function record(file, server, fs, t) {
  * Of `deps` the server itself reads: fs, clock, randomBytes, lookup, createServer, loadModule, clientDist, uptime, alive, log,
  * renewRuntime, which prod awaits before it creates a service, and dailyUsageRead, which starts the accounts' daily read.
  */
-export async function createHyperServer({ env = process.env, root, settings, instance = env[INSTANCE_ENV] ?? 'prod', deps = {} }) {
+export async function createHyperServer({ env = process.env, root, settings, instance = readEnv(env, INSTANCE_ENV) ?? 'prod', deps = {} }) {
   const {
     fs = nodeFs, clock = Date.now, randomBytes: random = randomBytes, lookup = dnsLookup, createServer = http.createServer,
     loadModule: load = loadModule, clientDist = CLIENT_DIST, uptime = os.uptime, alive = processAlive,
@@ -500,7 +501,7 @@ export async function serveCLI(command, args, deps = {}) {
     if (result.state !== 'serving') throw new SkillPackageError(`Private HTTPS could not start: ${result.message ?? result.state}`)
   } }
   const server = await createHyperServer({
-    env, instance: args[1] ?? env[INSTANCE_ENV] ?? 'prod',
+    env, instance: args[1] ?? readEnv(env, INSTANCE_ENV) ?? 'prod',
     root: nodeFs.realpathSync(process.cwd()), settings: Object.fromEntries(settings.map(({ key, value }) => [key, value])), deps: serverDeps,
   })
   const stopped = deps.waitForStop ? deps.waitForStop() : new Promise(resolve => { for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, resolve) })

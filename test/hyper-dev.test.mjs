@@ -101,7 +101,7 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
     }
     return request
   }
-  const dev = await createHyperServer({ ...f, env: { ...f.env, GUSTA_HYPER_INSTANCE: 'dev' }, deps: {
+  const dev = await createHyperServer({ ...f, env: { ...f.env, GUSTA_HOST_INSTANCE: 'dev' }, deps: {
     clientDist: await dist('dev'), createServer: devListeners.createServer, prodRequest, loadModule: async () => assert.fail('dev must not create a service'),
   } })
   t.after(() => dev.close())

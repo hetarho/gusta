@@ -4,18 +4,40 @@ import { EventEmitter } from 'node:events'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { PassThrough } from 'node:stream'
+import { PassThrough, Readable } from 'node:stream'
 import test from 'node:test'
 import { addAccount } from '../src/accounts.mjs'
+import { ENV, envNames, underBothNames } from '../src/env-names.mjs'
+import { CONTRACT, conversationOfEnv } from '../src/hyper-contract.mjs'
 import { closedToProjects, projectLauncher } from '../src/hyper-launch.mjs'
+import { announce } from '../src/hyper-preview-sources.mjs'
+import { callProject } from '../src/hyper-project-channel.mjs'
+import { createHyperServer } from '../src/hyper-server.mjs'
+import { projectAccess } from '../src/hyper-users.mjs'
+import { announceSignIn } from '../src/loop-control.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 
 const linux = { skip: process.platform === 'win32' }
 const TOKEN = 'project-token'
+const CONVERSATION = '11111111-2222-4333-8444-555555555555'
+// What a room gives its session, and the lines of it in the environment file (ARCH-42).
+const OWN = { [ENV.mark]: '1', [ENV.token]: TOKEN, [ENV.control]: 'http://127.0.0.1:4600', [ENV.project]: 'aaa', [ENV.conversation]: CONVERSATION }
+const OWN_LINES = [
+  'GUSTA_HYPER="1"',
+  'GUSTA_HYPER_CONTROL="http://127.0.0.1:4600"',
+  `GUSTA_HYPER_CONVERSATION="${CONVERSATION}"`,
+  'GUSTA_HYPER_PROJECT="aaa"',
+  `GUSTA_HYPER_PROJECT_TOKEN="${TOKEN}"`,
+  'GUSTA_WEB="1"',
+  'GUSTA_WEB_CONTROL="http://127.0.0.1:4600"',
+  `GUSTA_WEB_CONVERSATION="${CONVERSATION}"`,
+  'GUSTA_WEB_PROJECT="aaa"',
+  `GUSTA_WEB_PROJECT_TOKEN="${TOKEN}"`,
+]
 
 // A server with the two users. No command runs: `commands` keeps what the runner received.
-function machine(t, { shared = ['claude-default', 'claude-team', 'codex-default'] } = {}) {
+function machine(t, { shared = ['claude-default', 'claude-team', 'codex-default'], own = underBothNames(OWN) } = {}) {
   const base = mkdtempSync(path.join(os.tmpdir(), 'gusta-launch-'))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   for (const name of ['work', ...shared.map(name => `profiles/${name}`)]) mkdirSync(path.join(base, 'shared', name), { recursive: true })
@@ -30,7 +52,7 @@ function machine(t, { shared = ['claude-default', 'claude-team', 'codex-default'
   }
   const env = {
     PATH: '/home/gusta/.local/bin', HOME: '/home/gusta', XDG_STATE_HOME: path.join(base, 'state'), LANG: 'ko_KR.UTF-8',
-    GUSTA_HYPER: '1', GUSTA_HYPER_PROJECT_TOKEN: TOKEN, GUSTA_HYPER_CONTROL: 'http://127.0.0.1:4600', GUSTA_HYPER_PROJECT: 'aaa',
+    ...own, ...underBothNames({ [ENV.dev]: '1', [ENV.instance]: 'prod' }),
     SSH_AUTH_SOCK: '/run/agent', GH_TOKEN: 'host-token', ANTHROPIC_API_KEY: 'key', GUSTA_YAMMY_ACCESS: 'server', LOCAL_TOKEN: 'local', OWNER: '/home/gusta/owner',
   }
   const launcher = projectLauncher({ users, env, shared: { base: path.join(base, 'shared') } })
@@ -61,10 +83,7 @@ test('a session starts as the project user, and its environment travels in a pri
     'GUSTA_GLOBAL_DEFAULTS="[\\"Every project line\\"]"',
     // The settings for every project, which the project user cannot read (HYPER-44).
     'GUSTA_GLOBAL_SETTINGS="{\\"file\\":\\"/home/gusta-work/.config/gusta/SETTINGS.md\\",\\"text\\":null}"',
-    'GUSTA_HYPER="1"',
-    'GUSTA_HYPER_CONTROL="http://127.0.0.1:4600"',
-    'GUSTA_HYPER_PROJECT="aaa"',
-    `GUSTA_HYPER_PROJECT_TOKEN="${TOKEN}"`,
+    ...OWN_LINES,
     'GUSTA_YAMMY_AGENTS="say \\"a\\\\b\\""',
     'HOME="/home/gusta-work"',
     'LANG="ko_KR.UTF-8"',
@@ -75,6 +94,56 @@ test('a session starts as the project user, and its environment travels in a pri
   assert.deepEqual(readdirSync(folder), [])
   await assert.rejects(prepare({ values: { X: 'a\nEVIL="1"' } }), /X has a line break/)
   assert.deepEqual(readdirSync(folder), [])
+})
+
+test('a session gets both names of its five variables with one value, whichever names the room\'s environment has', linux, async t => {
+  for (const pick of [([name]) => [name], ([, former]) => [former], names => names]) {
+    const own = Object.fromEntries(Object.entries(OWN).flatMap(([name, value]) => pick(envNames(name)).map(key => [key, value])))
+    const { folder, prepare } = machine(t, { own })
+    const launched = await prepare()
+    const lines = readFileSync(path.join(folder, readdirSync(folder)[0]), 'utf8').split('\n')
+    launched.release()
+    assert.deepEqual(lines.filter(line => /^GUSTA_(HYPER|WEB|HOST)/.test(line)).sort(), OWN_LINES)
+  }
+  // Two values never reach a session: the new name decides, as in every read.
+  const { folder, prepare } = machine(t, { own: { ...underBothNames(OWN), GUSTA_HYPER_PROJECT: 'bbb' } })
+  await prepare()
+  assert.deepEqual(readFileSync(path.join(folder, readdirSync(folder)[0]), 'utf8').match(/^GUSTA_\w+_PROJECT=.*$/mg).sort(), ['GUSTA_HYPER_PROJECT="aaa"', 'GUSTA_WEB_PROJECT="aaa"'])
+})
+
+// A session or a server that an older version started has the former names alone (ARCH-42).
+test('an environment with the former names alone is read as before, for each of the seven variables', async t => {
+  const base = mkdtempSync(path.join(os.tmpdir(), 'gusta-older-'))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const sent = []
+  const request = (options, respond) => Object.assign(new EventEmitter(), { end(body) {
+    sent.push([options.host, options.port, options.headers['x-gusta-project'], JSON.parse(body)])
+    respond(Object.assign(Readable.from([Buffer.from('{"url":"http://one.localhost"}')]), { statusCode: 200 }))
+  } })
+  const older = { GUSTA_HYPER_PROJECT_TOKEN: TOKEN, GUSTA_HYPER_CONTROL: 'http://127.0.0.1:4600' }
+  // The token and the control address.
+  await callProject('/project/rights', { kind: 'other' }, { env: older, request })
+  assert.deepEqual(sent.splice(0), [['127.0.0.1', 4600, TOKEN, { kind: 'other' }]])
+  // The project: a folder of another one sends nothing.
+  const preview = { root: base, kind: 'sketch', name: 'one', port: 5001 }
+  assert.equal(await announce(preview, { env: { ...older, GUSTA_HYPER_PROJECT: 'aaa' }, request }), null)
+  assert.deepEqual(sent, [])
+  assert.deepEqual(await announce(preview, { env: older, request }), { url: 'http://one.localhost' })
+  // The conversation.
+  assert.equal(conversationOfEnv({ GUSTA_HYPER_CONVERSATION: CONVERSATION }), CONVERSATION)
+  // The server's mark. The token leads the notice to the project channel.
+  const told = [], call = async (route, body) => { told.push([route, body]) }
+  const signIn = env => announceSignIn({ tool: 'claude', account: 'team' }, { root: base, env, call })
+  await signIn(older)
+  assert.deepEqual(told, [])
+  await signIn({ ...older, GUSTA_HYPER: '1', GUSTA_HYPER_CONVERSATION: CONVERSATION })
+  assert.deepEqual(told, [[CONTRACT.projectRoutes.accounts, { signIn: { tool: 'claude', account: 'team', project: undefined }, conversation: CONVERSATION }]])
+  // A declared development run, on a machine that knows neither user.
+  const access = env => projectAccess({ env, platform: 'linux', uid: 1000, call: async () => ({ code: 2, stdout: '', stderr: '' }) })
+  assert.equal(await access({ GUSTA_HYPER_DEV: '1' }), null)
+  await assert.rejects(access({}), /No project session starts/)
+  // The instance.
+  await assert.rejects(createHyperServer({ env: { GUSTA_HYPER_INSTANCE: 'other' }, root: base, settings: {} }), /Unknown hyper instance: other/)
 })
 
 test('the preferences of a project are read by the project user', linux, async t => {
@@ -235,7 +304,7 @@ test('images a tool opens are handed to the project user for the turn', linux, a
 
 test('the service user never starts a project session itself', () => {
   const open = env => cliCoordinator({ root: '/srv/gusta/app', provider: 'claude', env, progress() {}, user: 'gusta' })
-  assert.throws(() => open({ GUSTA_HYPER_PROJECT_TOKEN: TOKEN }), /does not start as gusta/)
+  for (const name of envNames(ENV.token)) assert.throws(() => open({ [name]: TOKEN }), /does not start as gusta/)
   assert.ok(open({}), 'the lobby has no project token')
 })
 

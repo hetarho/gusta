@@ -11,6 +11,7 @@ import { skillBody } from './agent-adapter.mjs'
 import { readSetup } from './chat-setup.mjs'
 import { ownSetting } from './own-model.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
+import { ENV, envNames, underBothNames } from './env-names.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { waitsForTools } from './hyper-owner-view.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
@@ -26,8 +27,8 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 const STREAM = 'lobby'
 // How long a stop waits for the agent of an open turn to end. The engine kills it after 1.5 seconds.
 const STOP_MS = 5000
-// A nested session refuses to open. GUSTA_HYPER marks a project's room, which the lobby is not.
-const NOT_INHERITED = ['GUSTA_ORCHESTRATOR', 'GUSTA_VIBE_UNIT', 'GUSTA_ROLE', 'GUSTA_HYPER']
+// A nested session refuses to open. The server's mark is that of a project's room, which the lobby is not.
+const NOT_INHERITED = ['GUSTA_ORCHESTRATOR', 'GUSTA_VIBE_UNIT', 'GUSTA_ROLE', ...envNames(ENV.mark)]
 const CLIENT_FRAMES = ['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'withdraw', 'language', 'setup', 'saveSetup', 'models']
 
 // `route`: for the server only, the tool a refused turn would have run on.
@@ -348,7 +349,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   async function open(talk) {
     const [{ route }, skill, language] = await Promise.all([nextRoute(talk),
       readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage(), cut.saved])
-    const opened = await openChat({ targetRoot: root, env: { ...cleaned, [CONVERSATION_ENV]: talk.id }, emit: frame => emit(talk, frame), language, instructions: skillBody(skill),
+    const opened = await openChat({ targetRoot: root, env: { ...cleaned, ...underBothNames({ [CONVERSATION_ENV]: talk.id }) }, emit: frame => emit(talk, frame), language, instructions: skillBody(skill),
       // The journal keeps the native session for the server after this one (HYPER-9). A stop of this server clears none.
       onSession: named => { if (!disposed) journal.append(STREAM, 'session', named, talk.id) },
       provider: route.tool, account: route.account,

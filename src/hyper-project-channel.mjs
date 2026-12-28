@@ -1,6 +1,7 @@
 // A project session's one way to the server (ARCH-18): the routes of its own project, opened by its token.
 import http from 'node:http'
 import { isIP } from 'node:net'
+import { readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { PROJECT_ENV, PROJECT_TOKEN_HEADER } from './hyper-contract.mjs'
 
@@ -19,9 +20,9 @@ function endpoint(control) {
  * As `callLocal` it uses no proxy, looks up no name and follows no redirect.
  */
 export async function callProject(path, body, { env = process.env, request = http.request, signal, method = body === undefined ? 'GET' : 'POST' } = {}) {
-  const token = env[PROJECT_ENV.token]
+  const token = readEnv(env, PROJECT_ENV.token)
   if (!token) return null
-  const target = endpoint(env[PROJECT_ENV.control])
+  const target = endpoint(readEnv(env, PROJECT_ENV.control))
   if (!target) throw new SkillPackageError(`${PROJECT_ENV.control} holds no usable control address.`)
   const options = {
     ...target,

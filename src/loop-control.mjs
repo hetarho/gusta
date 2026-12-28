@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import os from 'node:os'
 import path from 'node:path'
+import { ENV, readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { sections, tableRows, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 
@@ -12,10 +13,10 @@ import { sections, tableRows, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 // A project session uses its project channel, where its token names the project (ARCH-18).
 // A session of a conversation names it beside that body, so that the event counts for it.
 async function announceAccounts(body, { root, env = process.env, lobby = false, call } = {}) {
-  if (!lobby && !env.GUSTA_HYPER) return
+  if (!lobby && !readEnv(env, ENV.mark)) return
   try {
-    const { CONTRACT, PROJECT_ENV, conversationOfEnv, projectId } = await import('./hyper-contract.mjs')
-    const channel = !lobby && Boolean(env[PROJECT_ENV.token])
+    const { CONTRACT, conversationOfEnv, projectId } = await import('./hyper-contract.mjs')
+    const channel = !lobby && Boolean(readEnv(env, ENV.token))
     const send = call ?? (channel ? (await import('./hyper-project-channel.mjs')).callProject : (await import('./hyper-cli.mjs')).callLocal)
     const project = lobby ? null : channel ? undefined : projectId((await (await import('./project-registry.mjs')).projectPaths(root)).root)
     const conversation = conversationOfEnv(env)

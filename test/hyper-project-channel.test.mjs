@@ -5,6 +5,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { underBothNames } from '../src/env-names.mjs'
 import * as accountsModule from '../src/hyper-accounts-view.mjs'
 import { CONTRACT, LOCAL_TOKEN_HEADER, PROJECT_ENV, PROJECT_TOKEN_HEADER, projectId, serverFile, SERVICES } from '../src/hyper-contract.mjs'
 import * as liveModule from '../src/hyper-live.mjs'
@@ -82,7 +83,7 @@ test('a session announces its previews and account changes with its project toke
   assert.equal(await announce({ root: other.root, kind: 'variant', name: 'cart-a', port }, whole), null)
   assert.deepEqual(await previews.list(), [])
   // The server trusts no such check: whatever a request names, the token alone names the project.
-  const options = { env: { ...whole.env, [PROJECT_ENV.project]: undefined } }
+  const options = { env: { ...whole.env, ...underBothNames({ [PROJECT_ENV.project]: undefined }) } }
   const opened = await announce({ root: other.root, kind: 'variant', name: 'cart-a', port }, options)
   assert.equal(opened.project, app.id)
   assert.deepEqual(await previewsOf(other.root, options), [opened])

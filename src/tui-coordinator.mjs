@@ -10,6 +10,7 @@ import { classifyFailure, limitTimes, reportedUsage, BLOCKING } from './provider
 import { claudeEffort, providerEnvironment } from './agent-adapter.mjs'
 import { accountArguments } from './accounts.mjs'
 import { policyFromSettings, policyStamp } from './agent-policy.mjs'
+import { ENV, readEnv, underBothNames } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { agyArguments, agyConversation, agyInput, readOnlyNote } from './agy.mjs'
 import { framed, withoutEnd } from './chat.mjs'
@@ -63,7 +64,7 @@ async function stageImages(images) {
 const routing = cli => `Use the bundled GUSTA CLI (node ${JSON.stringify(cli)}) for all GUSTA commands. Delegate scouting that needs more than a few source files via work scout. Delegate implementation and independent review via the loop or work run the routed skill names, with --review all on vibe loop or work start. Leave provider, model, effort and reviewer selection to project SETTINGS agents and task run: routing, except where a learned default names one: pass it as the option of the command that starts the session. Add work scout --difficulty hard only when the question needs a design judgement across modules or an earlier scout's answer was not good enough. Never launch subagents directly. When you started sessions, name each in your answer: loop, scout, worker or reviewer, its task or question, and its tool and model once known. ${settingRule} If blocked, report the reason.`
 const editSettings = cli => `${settingRule} Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, name Bypass access for the change.`
 
-// A room under the hyper orchestrator (GUSTA_HYPER) can put a branch on a public address.
+// A room under the hyper orchestrator (the server's mark) can put a branch on a public address.
 // ARCH-39: what the command prints at the repeat that asks is its own instruction, so this names no count.
 export const learnedNote = "When the owner's own message gives a standing instruction (how to work from now on, beyond this request), record it: compare it by meaning with the `candidates` given above first, then run gusta taste note --repeat <id> for a match or gusta taste note --line '<instruction>' for a new one. Write the line in the owner's language, without a credential or personal data. Do what the command prints."
 // Without Bypass the session may be unable to run the command: the owner hears which access records it.
@@ -266,7 +267,7 @@ function writtenText(now = () => new Date().toISOString()) {
 export function cliCoordinator({ root, project = root, provider, model, account, access = 'plan', skill, instructions, env, progress, conversation: saved, onPlan, onModel, onSession, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user, now }) {
   const t = translator(language)
   // The service user has administrator rights, and a project session must never get them (ARCH-18).
-  if (!launcher && env[PROJECT_ENV.token] && (user ?? userInfo().username) === HYPER_USERS.service) throw new SkillPackageError(`A project session does not start as ${HYPER_USERS.service}.`)
+  if (!launcher && readEnv(env, PROJECT_ENV.token) && (user ?? userInfo().username) === HYPER_USERS.service) throw new SkillPackageError(`A project session does not start as ${HYPER_USERS.service}.`)
   // The server's own package may be in a home that is closed to the project user, who runs the launcher's copy.
   const cli = launcher?.cli ?? ownCli
   // The CLI reads and saves these keys there by itself (src/settings.mjs).
@@ -296,7 +297,8 @@ export function cliCoordinator({ root, project = root, provider, model, account,
   // it is the id of the saved conversation `saved`, which outlives this coordinator: opening the conversation again, another
   // account and /clear keep it. Without one the conversation gets an id here, kept beside `session`.
   const kept = CONVERSATION_ID.test(saved?.id ?? '') ? saved.id : undefined
-  let conversation = env[PROJECT_ENV.conversation] ? undefined : kept ?? randomUUID()
+  const served = readEnv(env, PROJECT_ENV.conversation)
+  let conversation = served ? undefined : kept ?? randomUUID()
   // The model of the next turns, undefined for the tool's own setting (HYPER-38).
   let chosen = model
   // The model this native session was last given, and whether the owner had chosen it. Claude and Codex stay on it when
@@ -332,7 +334,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     if (instructions) return instructions.trimEnd() + '\n\n' + roleCommands(cli) + '\n' + choiceInstruction + '\n'
     const context = await preferences({ interactive: true })
     const rules = bypass ? direct + '\n' + routing(cli) : writes ? direct + ' ' + editOnly + ' ' + editSettings(cli) : agy ? plan + ' ' + readOnlyNote : plan
-    return context + rules + ownPlace + (writes ? settingsPlace : '') + '\n' + guide + '\n' + learnedNote + (bypass ? '' : ' ' + learnedAccess(writes ? null : cli)) + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' + hyperRights + '\n' + hyperLive + '\n' : '')
+    return context + rules + ownPlace + (writes ? settingsPlace : '') + '\n' + guide + '\n' + learnedNote + (bypass ? '' : ' ' + learnedAccess(writes ? null : cli)) + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (readEnv(env, ENV.mark) ? hyperPreview + '\n' + hyperRights + '\n' + hyperLive + '\n' : '')
   }
   async function ask(request, shared, signal, history = [], images = []) {
     // Set before anything is awaited: a message can come before the process runs.
@@ -443,6 +445,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
           '--skip-git-repo-check', '--json', ...selection, ...depth, '-']
     const turn = {
       ...(project !== root && { [SETTINGS_PROJECT]: project }),
+      ...(served && underBothNames({ [PROJECT_ENV.conversation]: served })),
       ...(conversation && { [CONVERSATION_ENV]: conversation }),
       ...(tracker && { GUSTA_CHAT_PROGRESS: tracker.directory }),
       // It outranks --effort, so one left in the owner's environment would win over the setting.

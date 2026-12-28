@@ -2,6 +2,7 @@ import { createInterface } from 'node:readline/promises'
 import { signInTerminal } from './account-sign-in.mjs'
 import { accounts, addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount, signInPlace } from './accounts.mjs'
 import { accountIdentity, accountSignIn } from './agent-catalog.mjs'
+import { ENV, underBothNames } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { limitsRuntime, readLimits, resetLabel, usageFigure, usageStatement } from './provider-limits.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
@@ -38,7 +39,7 @@ async function askTerminal(question) {
 async function projectSignIn(tool, label, { identity }) {
   try {
     const [{ projectLauncher }, { projectAccess }] = await Promise.all([import('./hyper-launch.mjs'), import('./hyper-users.mjs')])
-    const status = await projectLauncher({ users: await projectAccess(), env: { ...process.env, GUSTA_HYPER: '1' } }).status(tool, label)
+    const status = await projectLauncher({ users: await projectAccess(), env: { ...process.env, ...underBothNames({ [ENV.mark]: '1' }) } }).status(tool, label)
     return { signedIn: status.code === 0, identifier: status.code === 0 ? await identity(tool, label, { call: async () => status }) : null }
   } catch { return { signedIn: null, identifier: null } }
 }

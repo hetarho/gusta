@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { ENV, underBothNames } from '../src/env-names.mjs'
 import { hyperCLI } from '../src/hyper-cli.mjs'
 import { serviceCLI, SERVICE, writeHyperUnit } from '../src/hyper-service.mjs'
 import { devAddress, startDev, stopDev } from '../src/hyper-dev.mjs'
@@ -51,6 +53,51 @@ test('dev uses its own temporary unit and refuses collisions before starting', a
     await assert.rejects(startDev({ ...deps, settings: { ...settings, [a]: settings[b] } }), /(?:web|host-dev|publish-preview)-port and .* must differ/)
     assert.equal(calls.length, prior)
   }
+})
+
+const ACCOUNTS_UNIT = [
+  '[Unit]',
+  'Description=Shared agent sign-ins of the GUSTA hyper server',
+  'ConditionPathIsMountPoint=!/var/lib/gusta-accounts/work',
+  'RequiresMountsFor=/var/lib/gusta-accounts',
+  'Before=user@990.service',
+  '',
+  '[Service]',
+  'Type=oneshot',
+  'RemainAfterExit=yes',
+  'ExecStart=mount --bind -o "nosuid,nodev,X-mount.idmap=u:990:991:1 g:980:981:1" /var/lib/gusta-accounts/profiles /var/lib/gusta-accounts/work',
+  '',
+  '[Install]',
+  'WantedBy=multi-user.target',
+  '',
+].join('\n')
+
+// The text of each unit as versions before the rename of the variables wrote it (HYPER-59). Nothing the caller has enters it.
+test('the text of every unit file is unchanged, and no variable of the caller gets into one', { skip: process.platform === 'win32' }, async () => {
+  const variables = underBothNames(Object.fromEntries(Object.values(ENV).map(name => [name, 'dev'])))
+  const env = { XDG_CONFIG_HOME: '/config%path', XDG_STATE_HOME: '/state path', XDG_DATA_HOME: '/data path', ...variables }
+  const text = (description, type, args, stopping) => `[Unit]\nDescription=${description}\n\n[Service]\n${type}WorkingDirectory=/work space\nEnvironment="PATH=/usr/bin:/bin"\nEnvironment="XDG_CONFIG_HOME=/config%%path"\nEnvironment="XDG_STATE_HOME=/state path"\nEnvironment="XDG_DATA_HOME=/data path"\nExecStart="/opt/gusta-hyper/bin/gusta" hyper ${args}\nRestart=on-failure\n${stopping}\n[Install]\nWantedBy=default.target\n`
+  const expected = {
+    prod: text('GUSTA hyper orchestrator', '', 'serve', 'KillMode=mixed\nTimeoutStopSec=30\n'),
+    dev: text('GUSTA hyper dev control plane', '', 'serve --instance dev', 'KillMode=process\n'),
+    watcher: text('GUSTA hyper promotion recovery', 'Type=oneshot\n', 'owner _watch', 'KillMode=process\n'),
+  }
+  for (const [instance, unit] of Object.entries(expected)) {
+    let written
+    await writeHyperUnit({ name: 'x.service', root: '/work space', home: '/home/test', env, PATH: '/usr/bin:/bin', executable: '/opt/gusta-hyper/bin/gusta', instance, fs: { mkdir: async () => {}, writeFile: async (_file, text) => { written = text } } })
+    assert.equal(written, unit, instance)
+  }
+
+  // The unit of the shared sign-ins: the statement of the users script that prints it, run alone.
+  const { deps } = fixture()
+  let script
+  await users.ensureProfiles({ uid: 0, call: async (command, args) => {
+    if (args[3] === '/var/lib/gusta-accounts') script = args[1]
+    return args.at(-1).endsWith('/gusta/accounts') ? { code: 1, stdout: '', stderr: '' } : deps.call(command, args)
+  } })
+  const [map] = script.match(/^map=.*$/m), [, print] = script.match(/^(printf [^]*?) > "\$unit"$/m)
+  const accounts = execFileSync('sh', ['-c', `inner=990:980 outer=991:981 base=/var/lib/gusta-accounts\nprofiles=$base/profiles work=$base/work\n${map}\n${print}`], { encoding: 'utf8', env: { PATH: process.env.PATH, ...variables } })
+  assert.equal(accounts, ACCOUNTS_UNIT)
 })
 
 test('start installs a persistent unit, reports address and does not reinstall on second start', async () => {
@@ -145,8 +192,8 @@ test('serve on Linux without the two users needs a declared development run and 
     return cmd === 'cat' && names.includes(name) ? { code: 0, stdout: String(id), stderr: '' } : { code: 2, stdout: '', stderr: '' }
   }
   const serve = (uid, env, call = known()) => hyperCLI(['serve'], { env, load: async () => ({ serveCLI: () => 'served' }), serviceUser: { call, uid, platform: 'linux' } })
-  for (const uid of [0, 1000]) for (const env of [{}, { GUSTA_HYPER_DEV: '0' }]) await assert.rejects(serve(uid, env), /Run gusta hyper, then/)
-  const dev = { GUSTA_HYPER_DEV: '1' }
+  for (const uid of [0, 1000]) for (const env of [{}, { GUSTA_HOST_DEV: '0' }]) await assert.rejects(serve(uid, env), /Run gusta hyper, then/)
+  const dev = { GUSTA_HOST_DEV: '1' }
   assert.equal(await serve(1000, dev), 'served')
   await assert.rejects(serve(0, dev), /Run gusta hyper, then/)
   // A server set up in part or in full is no development machine.
