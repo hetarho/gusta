@@ -285,11 +285,11 @@ test('text that is hard to read passes with a warning', () => {
   assert.equal(pairs({ 'color-ink': 'rgb(255 255 255 / 0.1)' }).length, 3)
 })
 
-test('gusta hyper screens check prints ok or the missing list per file and exits 1 on a refusal', async t => {
+test('gusta vps screens check prints ok or the missing list per file and exits 1 on a refusal', async t => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-screens-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const file = async (name, content) => { await writeFile(path.join(dir, name), typeof content === 'string' ? content : JSON.stringify(content)); return name }
-  const run = (...args) => new Promise(resolve => execFile(process.execPath, [CLI, 'hyper', 'screens', ...args], { cwd: dir }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stdout, stderr })))
+  const run = (...args) => new Promise(resolve => execFile(process.execPath, [CLI, 'vps', 'screens', ...args], { cwd: dir }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stdout, stderr })))
 
   const good = await file('good.json', screen())
   const theme = await file('theme.json', { format: 1, values: { 'color-on-accent': '#fff' } })
@@ -323,12 +323,12 @@ test('gusta hyper screens check prints ok or the missing list per file and exits
   assert.match(rest.stdout, /^refused {2}spaced\.json\n {2}- limit "maxBytes": .*\nrefused {2}deep\.json\n {2}- format ".*": expected a JSON object\nok {2}good\.json\n$/)
 })
 
-test('gusta hyper screens note, list and remove work on the working tree and leave prod as it is', async t => {
+test('gusta vps screens note, list and remove work on the working tree and leave prod as it is', async t => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-additions-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const env = { ...process.env, XDG_DATA_HOME: path.join(dir, 'data'), XDG_CONFIG_HOME: path.join(dir, 'config'), XDG_STATE_HOME: path.join(dir, 'state') }
   const owner = await openOwner({ env })
-  const run = (...args) => new Promise(resolve => execFile(process.execPath, [CLI, 'hyper', 'screens', ...args], { cwd: dir, env }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stdout, stderr })))
+  const run = (...args) => new Promise(resolve => execFile(process.execPath, [CLI, 'vps', 'screens', ...args], { cwd: dir, env }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stdout, stderr })))
   await mkdir(path.join(owner.dir, 'screens'), { recursive: true })
   for (const name of ['a', 'b']) await writeFile(path.join(owner.dir, 'screens', `${name}.json`), JSON.stringify({ ...screen(), id: name }))
 

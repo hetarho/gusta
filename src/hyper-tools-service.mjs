@@ -190,7 +190,7 @@ export function routes(_context, service) {
   ]
 }
 
-const USAGE = 'gusta hyper tools status | update [--after-turn]'
+const USAGE = 'gusta vps tools status | update [--after-turn]'
 
 function statusText({ setting, running, waiting, tools }, t) {
   const when = text => text ? text.slice(0, 16).replace('T', ' ') : ''

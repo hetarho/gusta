@@ -473,7 +473,7 @@ const ADDITIONS_STEPS = {
 
 async function additionsCLI(step, args, stdout, t) {
   const { usage, options } = ADDITIONS_STEPS[step]
-  const use = () => new SkillPackageError(t(`Use: gusta hyper screens ${usage}`, `사용법: gusta hyper screens ${usage}`))
+  const use = () => new SkillPackageError(t(`Use: gusta vps screens ${usage}`, `사용법: gusta vps screens ${usage}`))
   let values, positionals
   try { ({ values, positionals } = parseArgs({ args, options, allowPositionals: true })) }
   catch (error) { throw new SkillPackageError(printable(error.message)) }
@@ -507,7 +507,7 @@ export async function screensCLI(_command, [step, ...args], { stdout = process.s
   let files = []
   try { files = parseArgs({ args, options: {}, allowPositionals: true }).positionals }
   catch (error) { throw new SkillPackageError(printable(error.message)) }
-  if (step !== 'check' || !files.length) throw new SkillPackageError(t('Use: gusta hyper screens check <file>...', '사용법: gusta hyper screens check <file>...'))
+  if (step !== 'check' || !files.length) throw new SkillPackageError(t('Use: gusta vps screens check <file>...', '사용법: gusta vps screens check <file>...'))
   for (const file of files) {
     const { missing, warnings = [] } = await checkFile(file)
     // An agent reads these lines, so they keep one language.

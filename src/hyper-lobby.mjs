@@ -493,7 +493,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       }
       await ready(talk)
     } finally { arriving.delete(way) }
-    if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
+    if (disposed) refuse(409, 'The server is stopping.')
     // The engine that opened for it has begun the turn of what waited longer, and would refuse a command into it.
     if (again && talk.working) return HELD
     if (['send', 'attach'].includes(frame.type)) talk.attached = frame.type === 'attach'
@@ -563,7 +563,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     },
     // A new, empty conversation beside the others, or the open empty one (HYPER-24). Its first message opens an engine.
     async newConversation() {
-      if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
+      if (disposed) refuse(409, 'The server is stopping.')
       const record = await conversations.create(STREAM)
       // An open page of an earlier client shows one conversation. These frames empty it.
       journal.append(STREAM, 'frame', { ...lastReady, conversation: record.id }, record.id)

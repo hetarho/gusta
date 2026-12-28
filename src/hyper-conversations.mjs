@@ -78,7 +78,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
       fs.writeFileSync(`${file}.tmp`, JSON.stringify({ format: 1, places: Object.fromEntries(saved) }) + '\n', { mode: 0o600 })
       fs.renameSync(`${file}.tmp`, file)
-    } catch (error) { process.emitWarning(`The hyper orchestrator cannot write ${file}: ${error.code}`) }
+    } catch (error) { process.emitWarning(`The server cannot write ${file}: ${error.code}`) }
   }
 
   function placeOf(place) {
@@ -214,7 +214,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       if (text === entry.announced) return
       entry.announced = text
       journal.append(place, 'conversations', now, id)
-    }).catch(error => process.emitWarning(`The hyper orchestrator cannot announce a conversation: ${error?.message}`))
+    }).catch(error => process.emitWarning(`The server cannot announce a conversation: ${error?.message}`))
   }
 
   async function storeOf(place) {

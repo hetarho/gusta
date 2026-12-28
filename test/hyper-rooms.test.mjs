@@ -1080,7 +1080,7 @@ test('without the two users a room starts under the caller elsewhere and in a de
   const call = async () => ({ code: 2, stdout: '', stderr: '' }) // This machine knows neither account.
   const started = async (platform, dev) => {
     const { id, rooms, log } = setup(t, { projectAccess: ({ env }) => projectAccess({ env: { ...env, ...dev }, platform, uid: 1000, call }) })
-    await rooms.receive(id, { type: 'models' }).catch(error => assert.match(error.message, /No project session starts.*Run gusta hyper/))
+    await rooms.receive(id, { type: 'models' }).catch(error => assert.match(error.message, /No project session starts.*Run gusta vps/))
     return log.filter(([what, options]) => what === 'open' && !options.launcher).length
   }
   const dev = { GUSTA_HOST_DEV: '1' }

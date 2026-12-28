@@ -325,17 +325,21 @@ test('Track work works with coordination off and answers a live question only af
   await assert.rejects(calls(), { code: 'ENOENT' })
 })
 
-test('hyper entry leaves the menu with the selected root', async t => {
+test('the entry of the always-on server leaves the menu with the selected root, in both languages', async t => {
   const root = await project(t)
-  const ui = await createMenu({ targetRoot: root })
-  ui.page.filter('/hyper')
-  await keys(ui, 'return')
-  assert.equal(ui.hyperRoot, root)
-  assert.equal(ui.done, true)
-  assert.equal(ui.launch, undefined)
+  for (const [language, label] of [['en', 'Always-on server'], ['ko', '상시 서버']]) {
+    await setUiLanguage(language)
+    const ui = await createMenu({ targetRoot: root })
+    ui.page.filter('/vps')
+    assert.deepEqual(ui.page.items.map(item => [item.label, item.command]), [[label, '/vps']])
+    await keys(ui, 'return')
+    assert.equal(ui.hyperRoot, root)
+    assert.equal(ui.done, true)
+    assert.equal(ui.launch, undefined)
+  }
 })
 
-test('the hyper entry gives the terminal back and runs the first run', async t => {
+test('the entry of the always-on server gives the terminal back and runs the first run', async t => {
   const root = await project(t)
   const input = new PassThrough(), output = new PassThrough()
   input.isTTY = output.isTTY = true
@@ -347,8 +351,8 @@ test('the hyper entry gives the terminal back and runs the first run', async t =
   const session = runTUI({ targetRoot: root, choiceRequest, firstRun: async command => { runs.push([command, input.isRaw, screen.endsWith('\x1b[?1049l')]) } }, { input, output })
   await shown(/\x1b\[\?1049h/)
   screen = ''
-  input.write('/hyper')
-  await shown(/Hyper orchestrator/)
+  input.write('/vps')
+  await shown(/Always-on server/)
   input.write('\r')
   await session
   assert.deepEqual(runs, [['setup', false, true]])

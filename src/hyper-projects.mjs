@@ -52,7 +52,7 @@ export function create(context) {
     const variables = Object.entries(remoteEnv({})).map(([name, value]) => `${name}=${value}`)
     try { await asProject(users, ['env', ...variables, 'git', 'clone', '--', url, folder], { timeout: 0 }) }
     catch (error) {
-      if (SIGN_IN.test(error.stderr)) error.stderr = `${error.stderr.trim()}\nThe project user has no sign-in that may read this repository. See the git-auth row of gusta hyper doctor.`
+      if (SIGN_IN.test(error.stderr)) error.stderr = `${error.stderr.trim()}\nThe project user has no sign-in that may read this repository. See the git-auth row of gusta vps doctor.`
       throw error
     }
   }

@@ -325,7 +325,7 @@ test('a clone that needs a sign-in names the check that settles it', async t => 
   const users = { admin: async argv => { await mkdir(argv.at(-1), { recursive: true }); return { code: 0 } },
     as: async argv => argv[0] === 'env' ? { code: 128, stderr: "fatal: could not read Username for 'https://example.invalid': terminal prompts disabled\n" } : { code: 0 } }
   const service = create({ root, settings: { orchestrator: 'codex' }, env: {}, deps: { projectAccess: async () => users }, services: {}, journal: { append() {} } })
-  await assert.rejects(service.add({ url: 'https://example.invalid/app.git' }), /could not read Username[^]*git-auth row of gusta hyper doctor/)
+  await assert.rejects(service.add({ url: 'https://example.invalid/app.git' }), /could not read Username[^]*git-auth row of gusta vps doctor/)
   assert.deepEqual(await readdir(root), ['.gusta-worktrees'])
 })
 

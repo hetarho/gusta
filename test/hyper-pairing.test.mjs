@@ -209,7 +209,7 @@ test('a paired device gets a code for one more device, and no code is written do
   }
 })
 
-test('gusta hyper devices lists, revokes and refuses other arguments', async () => {
+test('gusta vps devices lists, revokes and refuses other arguments', async () => {
   const calls = []
   const device = { id: 'ab', label: 'Chrome on Android', pairedAt: 'then', lastSeenAt: 'now' }
   let out = ''
@@ -219,5 +219,5 @@ test('gusta hyper devices lists, revokes and refuses other arguments', async () 
   assert.deepEqual(calls, [['/local/devices', undefined], ['/local/devices', { revoke: 'ab' }]])
   assert.match(out, /ab {2}Chrome on Android/)
   await assert.rejects(pairingCLI('devices', ['revoke'], deps), /devices \[revoke <id>\]/)
-  await assert.rejects(pairingCLI('pair', ['x'], deps), /gusta hyper pair/)
+  await assert.rejects(pairingCLI('pair', ['x'], deps), /gusta vps pair/)
 })

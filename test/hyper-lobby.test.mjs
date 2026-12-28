@@ -545,7 +545,7 @@ test('the real engine opens on a folder that is not a Git repository, gives the 
   await ask(frames, post, '/gusta-yammy shop')
   const [first, second] = await calls()
   assert.ok(first.prompt.startsWith(role))
-  assert.doesNotMatch(first.prompt, /You coordinate GUSTA inside a chat|GUSTA_CHAT_PROGRESS|hyper preview start/)
+  assert.doesNotMatch(first.prompt, /You coordinate GUSTA inside a chat|GUSTA_CHAT_PROGRESS|web preview start/)
   assert.equal(first.args[first.args.indexOf('--permission-mode') + 1], 'bypassPermissions')
   assert.equal(second.prompt, 'User: /gusta-yammy shop')
   assert.ok(second.args.includes('--resume'))

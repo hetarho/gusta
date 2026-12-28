@@ -51,7 +51,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
   function changed() {
     schedule()
     try { journal.append('system', 'external') }
-    catch (error) { process.emitWarning(`The hyper orchestrator cannot record an external access event: ${error?.code}`) }
+    catch (error) { process.emitWarning(`The server cannot record an external access event: ${error?.code}`) }
   }
 
   function drop(ended) {
@@ -210,7 +210,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
         changed()
         // The owner sits at this device, away from the trusted ones (HYPER-52). The request waits all the same.
         try { services.push?.reconnectAsked() }
-        catch (error) { process.emitWarning(`The hyper orchestrator cannot send the reconnect notification: ${error?.code}`) }
+        catch (error) { process.emitWarning(`The server cannot send the reconnect notification: ${error?.code}`) }
       }
       return { token, mark: next, minutes: right.minutes, confirm: right.request.confirm, expiresAt: iso(right.request.expiresAt) }
     },

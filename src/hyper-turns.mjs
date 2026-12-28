@@ -79,7 +79,7 @@ export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }
   const t = translatorNow(), goesOn = []
   const stays = t('This turn was cut because the server restarted. Send a message to go on.', '서버가 재시작되어 이 턴이 끊겼습니다. 이어 가려면 메시지를 보내세요.')
   const goes = t('This turn was cut because the server restarted. It goes on by itself.', '서버가 재시작되어 이 턴이 끊겼습니다. 스스로 이어 갑니다.')
-  const warned = done => done.catch(error => process.emitWarning(`The hyper orchestrator cannot save a cut turn: ${error.code ?? error.name}`))
+  const warned = done => done.catch(error => process.emitWarning(`The server cannot save a cut turn: ${error.code ?? error.name}`))
   const shown = [], saved = []
   for (const turn of turns) {
     const { stream, request, messages, [WRITTEN]: written } = turn

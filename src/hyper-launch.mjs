@@ -53,7 +53,7 @@ function signIn(tool, label, project, shared) {
   if (!sharedSignIn(tool)) return ownAccount(tool, label, project)
   const place = projectSignInPlace(project, shared)
   const folder = place && lstatSync(path.join(place.look, `${tool}-${label}`), { throwIfNoEntry: false })
-  if (!folder?.isDirectory()) throw new SkillPackageError(`The account ${tool}/${label} is not shared with project sessions. Run gusta hyper doctor.`)
+  if (!folder?.isDirectory()) throw new SkillPackageError(`The account ${tool}/${label} is not shared with project sessions. Run gusta vps doctor.`)
   return { variables: accountEnvironment(tool, label, {}, accounts(tool, place), place), options: [] }
 }
 
@@ -97,7 +97,7 @@ export function projectLauncher({ users, env, shared, command = asProjectUser })
         if (code !== 0) throw new SkillPackageError(`The profile of ${tool}/${label} could not be created for project sessions: ${stderr?.trim().slice(-500) || `exit code ${code}`}`)
       }
       const argv = await command(['env', `PATH=${await users.path()}`, ...start, ...args, ...remote])
-      if (!argv) throw new SkillPackageError(`The server's user ${project} is missing. Run gusta hyper.`)
+      if (!argv) throw new SkillPackageError(`The server's user ${project} is missing. Run gusta vps.`)
       return argv
     },
     // Deletes what the project user stored for a removed account, its sign-in included (ARCH-16).

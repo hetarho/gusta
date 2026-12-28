@@ -43,7 +43,7 @@ const ENDS = { [PUBLISHING]: ['published', 'failed'], [STOPPING]: ['stopped', 's
 const HASH = /^[0-9a-f]{7,64}$/
 // The build record of a publishing that failed. Version ids never have a dot.
 const FAILED = 'failed.attempt'
-const NO_USERS = `This server has no ${HYPER_USERS.project} user, so it hosts nothing. Run gusta hyper.`
+const NO_USERS = `This server has no ${HYPER_USERS.project} user, so it hosts nothing. Run gusta vps.`
 const NOTHING = 'Nothing is published yet.'
 
 // Git as the project user from its first call (ARCH-18). `git` of src/workspace.mjs is not used here: it asks as the

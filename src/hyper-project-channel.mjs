@@ -40,7 +40,7 @@ export async function callProject(path, body, { env = process.env, request = htt
   let result = null
   try { result = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { /* The status decides. */ }
   if (response.statusCode < 200 || response.statusCode > 299) {
-    const error = new SkillPackageError(result?.error ?? `The hyper orchestrator refused the request (${response.statusCode}).`)
+    const error = new SkillPackageError(result?.error ?? `The server refused the request (${response.statusCode}).`)
     error.statusCode = response.statusCode
     throw error
   }

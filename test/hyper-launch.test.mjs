@@ -143,7 +143,7 @@ test('an environment with the former names alone is read as before, for each of 
   assert.equal(await access({ GUSTA_HYPER_DEV: '1' }), null)
   await assert.rejects(access({}), /No project session starts/)
   // The instance.
-  await assert.rejects(createHyperServer({ env: { GUSTA_HYPER_INSTANCE: 'other' }, root: base, settings: {} }), /Unknown hyper instance: other/)
+  await assert.rejects(createHyperServer({ env: { GUSTA_HYPER_INSTANCE: 'other' }, root: base, settings: {} }), /Unknown server instance: other/)
 })
 
 test('the preferences of a project are read by the project user', linux, async t => {

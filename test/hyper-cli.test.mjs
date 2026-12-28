@@ -238,9 +238,9 @@ test('local commands re-run as the service user from any other account', async t
     for (const step of ['list', 'stop']) for (const uid of [0, 1000]) assert.deepEqual((await typed('preview', { uid }, { ...token, rest: [step] })).handed[0][1].slice(-3), ['hyper', 'preview', step])
     // Without the two users a preview would run with the caller's rights, so only a declared development run starts one.
     const dev = { rest: ['start'], env: { ...own.env, GUSTA_HOST_DEV: '1' } }
-    await assert.rejects(typed('preview', noUser, { ...dev, env: own.env }), /gusta hyper/)
+    await assert.rejects(typed('preview', noUser, { ...dev, env: own.env }), /gusta vps/)
     assert.deepEqual(await typed('preview', noUser, dev), direct)
-    await assert.rejects(typed('preview', { ...noUser, uid: 0 }, dev), /gusta hyper/)
+    await assert.rejects(typed('preview', { ...noUser, uid: 0 }, dev), /gusta vps/)
     await assert.rejects(typed('preview', { uid: 1000 }, dev), /project's room|프로젝트 방/)
     assert.deepEqual(await typed('preview', noUser, { rest: ['list'], env: own.env }), direct)
   } finally { process.exitCode = before }
@@ -330,7 +330,7 @@ test('a local call carries the token of the server file and is refused without i
   const { request, sent } = transport(({ headers }) => headers['x-gusta-local'] === 'secret' ? [200, '{"ok":true}'] : [401, '{"error":"local token required"}'])
   const call = body => callLocal('/local/status', body, { env, request })
 
-  await assert.rejects(call(), error => error.code === 'HYPER_NOT_RUNNING' && /gusta hyper start/.test(error.message))
+  await assert.rejects(call(), error => error.code === 'HYPER_NOT_RUNNING' && /gusta vps start/.test(error.message))
   for (const server of [null, { control }, { control, localToken: '' }]) {
     await save(server)
     await assert.rejects(call(), /server\.json/)

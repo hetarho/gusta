@@ -17,8 +17,8 @@ const STOP_SEC = 10
 const LISTED_MS = 5_000
 // Every TCP socket of this machine on a port, each with the control group it was opened in. No administrator rights.
 export const portListing = port => ['ss', '-H', '-tan', '--cgroup', `sport = :${port}`]
-const NO_LISTING = 'The server needs `ss` with its --cgroup option to tell whose the port of a product is. Install or update the system package iproute2 (iproute on Fedora). gusta hyper doctor checks it.'
-const NO_USERS = `This server has no ${HYPER_USERS.project} user, so it hosts nothing. Run gusta hyper.`
+const NO_LISTING = 'The server needs `ss` with its --cgroup option to tell whose the port of a product is. Install or update the system package iproute2 (iproute on Fedora). gusta vps doctor checks it.'
+const NO_USERS = `This server has no ${HYPER_USERS.project} user, so it hosts nothing. Run gusta vps.`
 
 // Ids as the store checks them (src/hyper-live-store.mjs). None has a dot, which separates the parts of a unit name.
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/

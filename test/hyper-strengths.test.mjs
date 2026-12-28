@@ -279,7 +279,7 @@ test('a server starts its part only where its caller asks, does not wait for it 
   assert.deepEqual([logs, warnings], [[], ['The table of model strengths did not reach the project sessions: no such user']])
 })
 
-test('gusta hyper serve keeps the table, but not as the development run that a test starts', async t => {
+test('gusta vps serve keeps the table, but not as the development run that a test starts', async t => {
   warningsOf(t)
   const world = await machine(t), calls = []
   // The port of the setting may be in use here.

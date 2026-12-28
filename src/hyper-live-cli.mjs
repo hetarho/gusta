@@ -105,8 +105,8 @@ export async function liveCLI(command, args, deps = {}) {
     const answer = await ask(route, body, { env, signal: AbortSignal.timeout(limitMs), ...(method && { method }) })
     if (answer) return answer
     throw new SkillPackageError(t(
-      'gusta web live works only in a project session of the hyper orchestrator: the coordinator of a room, or a session it starts.',
-      'gusta web live는 hyper orchestrator의 프로젝트 세션(방의 조정자와 조정자가 시작한 세션)에서만 실행됩니다.',
+      'gusta web live works only in a project session of the server: the coordinator of a room, or a session it starts.',
+      'gusta web live는 서버의 프로젝트 세션(방의 조정자와 조정자가 시작한 세션)에서만 실행됩니다.',
     ))
   }
   if (step === 'publish') return publish({ ...commands, ...(named && { values: named }) }, { env, call, clock, sleep, write, exit, t })

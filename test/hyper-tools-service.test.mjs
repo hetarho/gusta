@@ -292,7 +292,7 @@ test('the routes give the state and start by hand, and the command asks the runn
   await toolsCLI('tools', ['update', '--after-turn'], deps)
   assert.match(out.pop(), /starts when this lobby turn has ended/)
   assert.deepEqual(asked, [['/local/tools', undefined], ['/local/tools', { update: true, afterTurn: false }], ['/local/tools', { update: true, afterTurn: true }]])
-  for (const args of [[], ['now'], ['status', '--after-turn'], ['update', '--force']]) await assert.rejects(toolsCLI('tools', args, deps), { message: 'gusta hyper tools status | update [--after-turn]' })
+  for (const args of [[], ['now'], ['status', '--after-turn'], ['update', '--force']]) await assert.rejects(toolsCLI('tools', args, deps), { message: 'gusta vps tools status | update [--after-turn]' })
 })
 
 test('neither route is open to an external session, and dev checks nothing and starts nothing', () => {

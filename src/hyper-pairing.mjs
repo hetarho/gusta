@@ -113,7 +113,7 @@ export async function create({ env, clock, deps, instance = 'prod' }) {
         throw refuse(400, `Enter the ${PAIRING.codeLength}-digit code.`)
       }
       if (pending && clock() >= pending.expiresAt) pending = null
-      if (!pending) throw refuse(403, 'No code is active. Run gusta hyper pair on the server for a new one.', { triesLeft: 0 })
+      if (!pending) throw refuse(403, 'No code is active. Run gusta vps pair on the server for a new one.', { triesLeft: 0 })
       if (!timingSafeEqual(digest(code), pending.digest)) {
         const triesLeft = pending.triesLeft -= 1
         if (!triesLeft) pending = null
@@ -131,7 +131,7 @@ export async function create({ env, clock, deps, instance = 'prod' }) {
       if (!device) return null
       if (instance !== 'dev' && clock() - Date.parse(device.lastSeenAt) >= PAIRING.touchMs) {
         try { save(devices.map(other => other === device ? { ...device, lastSeenAt: now() } : other)) }
-        catch (error) { process.emitWarning(`The hyper orchestrator cannot update ${file}: ${error.code}`) }
+        catch (error) { process.emitWarning(`The server cannot update ${file}: ${error.code}`) }
       }
       return device.id
     },
@@ -185,7 +185,7 @@ export async function pairingCLI(command, args, { env = process.env, call = call
   const t = translator(await readUiLanguage())
   const { pairCode, devices } = CONTRACT.localRoutes
   if (command === 'pair') {
-    if (args.length) throw new SkillPackageError('gusta hyper pair')
+    if (args.length) throw new SkillPackageError('gusta vps pair')
     const { code } = await call(pairCode, {}, { env })
     const { host, port } = JSON.parse(nodeFs.readFileSync(serverFile(env), 'utf8')).control
     const address = `http://${host.includes(':') ? `[${host}]` : host}:${port}`
@@ -198,13 +198,13 @@ export async function pairingCLI(command, args, { env = process.env, call = call
   }
   if (!args.length) {
     const { devices: list } = await call(devices, undefined, { env })
-    if (!list.length) return write(t('No paired devices. Pair one with gusta hyper pair.\n', '연결된 기기가 없습니다. gusta hyper pair로 연결하세요.\n'))
+    if (!list.length) return write(t('No paired devices. Pair one with gusta vps pair.\n', '연결된 기기가 없습니다. gusta vps pair로 연결하세요.\n'))
     for (const { id, label, pairedAt, lastSeenAt } of list) {
       write(t(`${id}  ${label}  paired ${pairedAt}  last seen ${lastSeenAt}\n`, `${id}  ${label}  연결 ${pairedAt}  마지막 사용 ${lastSeenAt}\n`))
     }
     return
   }
-  if (args.length !== 2 || args[0] !== 'revoke') throw new SkillPackageError('gusta hyper devices [revoke <id>]')
+  if (args.length !== 2 || args[0] !== 'revoke') throw new SkillPackageError('gusta vps devices [revoke <id>]')
   const { revoked } = await call(devices, { revoke: args[1] }, { env })
   write(t(`Revoked ${revoked.id} (${revoked.label}).\n`, `${revoked.id} (${revoked.label}) 연결을 해제했습니다.\n`))
 }

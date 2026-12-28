@@ -416,7 +416,7 @@ test('the command connects, shows the state and the steps, and disconnects', asy
   assert.ok(failed.error)
   for (const args of [[], ['connect', HOST], ['connect', HOST, TOKEN], ['connect', HOST, '--token-file', '/tmp/token', '--replace'], ['status', TOKEN]]) {
     const wrong = await command(args, machine())
-    assert.match(wrong.error.message, /gusta hyper external connect <host> --token-file/)
+    assert.match(wrong.error.message, /gusta vps external connect <host> --token-file/)
     assert.deepEqual(wrong.requests, [])
   }
 })

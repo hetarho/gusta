@@ -266,8 +266,8 @@ function refuseSecondServer(file, { fs, clock, uptime, alive, t }) {
 }
 
 const alreadyRunning = (file, pid, t) => new SkillPackageError(t(
-  `A hyper orchestrator is already running (pid ${pid}). Stop it first. If that process is something else, delete ${file}.`,
-  `hyper orchestrator가 이미 실행 중입니다 (pid ${pid}). 먼저 중지하세요. 그 프로세스가 다른 프로그램이면 ${file} 파일을 지우세요.`,
+  `The server is already running (pid ${pid}). Stop it first. If that process is something else, delete ${file}.`,
+  `서버가 이미 실행 중입니다 (pid ${pid}). 먼저 중지하세요. 그 프로세스가 다른 프로그램이면 ${file} 파일을 지우세요.`,
 ))
 
 // A link fails when the file exists, so of two servers that start together only one records itself.
@@ -297,7 +297,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
     log = text => process.stderr.write(text),
   } = deps
   const t = translator(await readUiLanguage())
-  if (!CONTRACT.instances.includes(instance)) throw new SkillPackageError(`Unknown hyper instance: ${instance}`)
+  if (!CONTRACT.instances.includes(instance)) throw new SkillPackageError(`Unknown server instance: ${instance}`)
   validateHyperPorts(settings)
   const file = instance === 'dev' ? path.join(hyperStateDir(env), 'server-dev.json') : serverFile(env)
   const bind = await resolveBind(settings['web-bind'], lookup, t)
@@ -405,7 +405,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
     await context.externalListener?.close()
     for (const listener of [loopback, server]) await closeListener(listener)
     for (const service of started.reverse()) {
-      try { await service?.dispose?.() } catch (error) { log(`A hyper service did not stop cleanly: ${error?.name} ${error?.code ?? ''}\n`) }
+      try { await service?.dispose?.() } catch (error) { log(`A service of the server did not stop cleanly: ${error?.name} ${error?.code ?? ''}\n`) }
     }
     try {
       // Another server's file stays.
@@ -493,7 +493,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
 }
 
 export async function serveCLI(command, args, deps = {}) {
-  if (args.length && (args.length !== 2 || args[0] !== '--instance' || !CONTRACT.instances.includes(args[1]))) throw new SkillPackageError('gusta hyper serve [--instance prod|dev]')
+  if (args.length && (args.length !== 2 || args[0] !== '--instance' || !CONTRACT.instances.includes(args[1]))) throw new SkillPackageError('gusta vps serve [--instance prod|dev]')
   const t = translator(await readUiLanguage())
   // The server belongs to the machine, so a project's settings do not count.
   const { settings, errors } = effectiveSettings(null, null, await (deps.readGlobalSettings ?? readGlobalSettings)())
@@ -512,8 +512,8 @@ export async function serveCLI(command, args, deps = {}) {
   const address = server.context.controlUrl
   const write = deps.write ?? (text => process.stdout.write(text))
   write(server.context.instance === 'dev' ? `The dev control plane is running at ${address} (view-only).\n` : t(
-    `The hyper orchestrator is running at ${address}\nPair a device: run gusta hyper pair in another terminal.\n`,
-    `hyper orchestrator 실행 중: ${address}\n기기 연결: 다른 터미널에서 gusta hyper pair를 실행하세요.\n`,
+    `The server is running at ${address}\nPair a device: run gusta vps pair in another terminal.\n`,
+    `서버 실행 중: ${address}\n기기 연결: 다른 터미널에서 gusta vps pair를 실행하세요.\n`,
   ))
   await stopped
   await server.close()
