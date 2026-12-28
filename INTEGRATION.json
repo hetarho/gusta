@@ -1754,10 +1754,11 @@
       "branch": "gusta-session-start-strength-07913df8",
       "head": "a678bf9edc371a1f5eafe2f78872df5bf70f6fb0",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T05:55:35.512Z",
+      "status": "paused",
+      "at": "2026-12-28T05:55:38.128Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     }
   },
   "gate": null,
