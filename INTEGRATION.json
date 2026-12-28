@@ -1771,10 +1771,11 @@
       "branch": "gusta-session-start-brandb-ba40d7b2",
       "head": "84140e6791343d24fe405ac052365bece4ac7864",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T07:21:38.393Z",
+      "status": "paused",
+      "at": "2026-12-28T07:21:40.070Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": null,
