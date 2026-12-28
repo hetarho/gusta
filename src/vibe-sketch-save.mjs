@@ -131,7 +131,7 @@ async function saveWireframes(root, slug, { kept, stage }) {
 }
 
 // The sketch stage of a record: the last stage finished (absent means 1) and the wireframe pages it keeps.
-function sketchStage(text, slug) {
+export function sketchStage(text, slug) {
   const stage = quoteFields(quoteLine(text) ?? '').get('stage') ?? ''
   return { stage: /^[0-3]$/.test(stage) ? Number(stage) : 1, pages: [...keptViews(text, slug)].filter((file) => file.endsWith('.html')).sort() }
 }

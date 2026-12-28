@@ -632,6 +632,16 @@ const timeboxesOf = (tasks, fields) => tasks.flatMap(({ id }) => {
 })
 // explore timeboxes of the STATE rows, in row order.
 export const exploreTimeboxes = async (root, tasks) => timeboxesOf(tasks, await taskFields(root))
+// The open plans with the stage each has reached (ARCH-43): the last one its document here says was finished or
+// skipped, null when that document cannot be read. The reader loads late, so a status with no open plan pays nothing.
+async function openPlans(root, ideation) {
+  if (!ideation.length) return []
+  const { sketchStage } = await import('./vibe-sketch-save.mjs')
+  return readInOrder(ideation, async ({ id, st }) => {
+    const text = await readFile(path.join(root, 'spec/ideation', `${id}.md`), 'utf8').catch(() => null)
+    return { id, st, stage: text === null ? null : sketchStage(text, id).stage }
+  })
+}
 const stIssues = (tasks, fields) => {
   const rows = new Set(tasks.map(({ id }) => id))
   const issues = tasks.flatMap((task) => {
@@ -722,7 +732,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     if (options.section === 'inbox') return { ...result, inbox }
     if (options.section === 'summary') {
       const { route, design, issues, local } = await routing()
-      return { ...result, route, design, counts: { inbox: inbox.length, remaining: local.tasks.length, issues: issues.length },
+      return { ...result, route, design, counts: { inbox: inbox.length, remaining: local.tasks.length, issues: issues.length }, ideation: await openPlans(root, local.ideation),
         ...(coordination?.error ? { coordination: { error: coordination.error } } : {}) }
     }
     // Only what picking a skill needs: no code fetch, no other sessions, no task list.
@@ -779,8 +789,8 @@ export async function vibeStatus(options = {}, injected = {}) {
   // Untasked planning input: SSOT deltas (rev > tasked), adopted reviews and legacy open/ready
   // ideation. Only the user-invoked gusta-sketch turns it into tasks; execution never plans it, so it
   // makes no route or unit and only ends a loop as needs-sketch. (Formerly implementation.pending,
-  // implementation.reviews and planning.ideation, with the same entries.)
-  const sketch = { pending: local.pending, reviews: local.reviews, ideation: local.ideation }
+  // implementation.reviews and planning.ideation.)
+  const sketch = { pending: local.pending, reviews: local.reviews, ideation: await openPlans(root, local.ideation) }
   const untasked = sketch.pending.length + sketch.reviews.length + sketch.ideation.length > 0
   const inbox = view ? inboxEntries(view.doc.inbox) : local.inbox
   // parked for the owner, or waiting on work outside any session: neither is started.
