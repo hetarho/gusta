@@ -32,9 +32,11 @@ test('a repair task whose worker leaves its failure gets no successor', async (t
   assert.match(notes[1], /T002 was to repair it and closed with it left$/)
 })
 
-test('a comparison that did not run submits the work and says so, and unchecked code is named', async (t) => {
-  const { status, notes } = await project(t, [['T001', '-', 'one'], ['T002', '-', 'two']], { T001: [[run(false, 'adds')]], T002: [[]] },
+test('a failure that could not be compared holds the work with its command and cause, and unchecked code is named', async (t) => {
+  const { read, status, notes } = await project(t, [['T001', '-', 'one'], ['T002', '-', 'two']], { T001: [[run(false, 'adds')]], T002: [[]] },
     { compare: ({ runs, before }) => ({ before, added: [], older: [], notCompared: runs.map(({ command }) => ({ command, reason: 'no workspace' })) }) })
-  assert.deepEqual([status.T001.status, status.T002.status], ['integrated', 'integrated'])
+  assert.deepEqual([status.T001.status, status.T002.status], ['blocked', 'integrated'])
+  assert.ok(status.T001.reason.includes(`\`${COMMAND}\` (no workspace)`))
+  assert.equal((await read()).filter(({ taskId }) => taskId === 'T001').length, 1)
   assert.deepEqual(notes, [`T001 failed check not compared with the commit before the task: \`${COMMAND}\` (no workspace)`, 'T002 changed files outside spec/ with no task check besides the declared command'])
 })

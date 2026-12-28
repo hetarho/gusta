@@ -908,7 +908,8 @@ const TASK_CHECK = 'task-check'
 const returnedOnce = (attempt) => [attempt.review, attempt.correction, ...(attempt.reviewHistory ?? [])].some((review) => review?.owner === TASK_CHECK && review.tasks.includes(attempt.taskId))
 
 // injected.taskGate({ workspace, base, commit, taskId }): the failures the work added to its base, in words,
-// null when it compared and found none, undefined when no comparison ran. An added failure keeps the work from
+// null when it compared and found none, undefined when nothing failed. It throws when a failure could not be
+// compared, which blocks the work. An added failure keeps the work from
 // being submitted: it goes back to its worker once, and is then blocked.
 // Task-level checks are optional: the worker runs the tests its change touches, while
 // full suites belong to unit integration and group finish.
@@ -956,9 +957,11 @@ export async function submitWork(options, injected = {}) {
     const merged = (attempt) => [...(attempt.steps ?? []).filter((entry) => !covered.includes(entry.taskId)), ...recorded]
     if (current.reach < ids.length - 1) {
       // A lane step hands the same workspace its next task without waiting for review.
-      return await finishOperation(context, reservation, (attempt) => Object.assign(attempt, {
-        status: 'doing', taskId: ids[current.reach + 1], steps: merged(attempt), reason: null,
-      }))
+      return await finishOperation(context, reservation, (attempt) => {
+        // The repair it asked for is done; reviewHistory keeps the return.
+        if (attempt.correction?.owner === TASK_CHECK) delete attempt.correction
+        Object.assign(attempt, { status: 'doing', taskId: ids[current.reach + 1], steps: merged(attempt), reason: null })
+      })
     }
     await git(context.cwd, ['update-ref', `refs/gusta/attempts/${reservation.attempt.id}`, current.workerCommit])
     const risk = (reservation.group.review ?? 'all') === 'risky' ? await assessRisk(context, reservation.group, attempt, current, latest.commit) : null

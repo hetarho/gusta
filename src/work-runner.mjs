@@ -627,7 +627,10 @@ async function runGroup(options, deps, taken) {
       const { added, older, notCompared } = await (deps.compare ?? compareTaskChecks)({ targetRoot: workspace, runs: failed, before: base, signal: abort.signal })
       if (abort.signal.aborted) return undefined
       Object.assign(found, { older, base })
-      for (const { command, reason } of notCompared) noteTask(job, `failed check not compared with the commit before the task: \`${command}\` (${reason.replace(/\s+/g, ' ').slice(0, 200)})`)
+      const unknown = notCompared.map(({ command, reason }) => `\`${command}\` (${reason.replace(/\s+/g, ' ').slice(0, 200)})`)
+      for (const each of unknown) noteTask(job, `failed check not compared with the commit before the task: ${each}`)
+      // Without an answer the failure may be the task's own. A repair turn could not tell either, so the work is held.
+      if (!added.length && unknown.length) fail(`실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: ${unknown.join(', ')}`)
       if (!added.length) return null
       const failures = failureText(added)
       noteTask(job, `failure added by the task: ${failures}`)

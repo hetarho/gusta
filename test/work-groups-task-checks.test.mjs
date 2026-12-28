@@ -53,3 +53,13 @@ test('a failure added by a review fix is compared with the reviewed commit, also
   assert.deepEqual(compared.map(({ before }) => before), [reviewed, reviewed])
   assert.equal(status.T001.status, 'blocked')
 })
+
+test('the next task of a lane does not get the repaired failure of the task before it', async (t) => {
+  const { read, status } = await project(t, [['T001', '-', 'one'], ['T002', 'T001', 'one']], { T001: [[run(false, 'mine')], [run(true)]], T002: [[run(true)]] })
+  const jobs = await read()
+  assert.deepEqual(jobs.map(({ taskId, finding }) => [taskId, Boolean(finding)]), [['T001', false], ['T001', true], ['T002', false]])
+  assert.equal(new Set(jobs.map(({ attempt }) => attempt)).size, 1)
+  const attempt = status.T001 ?? status.T002
+  assert.equal(attempt.status, 'integrated')
+  assert.ok(attempt.reviewHistory.some(({ owner, tasks }) => owner === 'task-check' && tasks.includes('T001')))
+})
