@@ -59,7 +59,6 @@ gusta-registered: true
 | T736 | A conversation runs in the project's folder and its coordinator asks for a work folder | WEB ARCH | T739 | todo |
 | T737 | A work folder is removed at the end of the turn in which its work has landed | WEB ARCH | T736 T739 | todo |
 | T738 | The guide and the room say work folder, made when a conversation changes files | WEB | T736 T737 | todo |
-| T739 | A core command makes and names the work folder of a named piece of work | WEB ARCH | - | doing@261228.chatws |
 | T741 | A session worktree whose branch differs from land in reports and STATE alone is removed | ARCH | - | todo |
 | T742 | Repair a check that failed before T739 | ARCH | - | todo |
 
@@ -77,7 +76,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
-- gusta-implement-task T739
+- gusta-implement-task T736 T740
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
 - gusta-implement-task T693
@@ -118,4 +117,3 @@ gusta-registered: true
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
 - gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)
 - gusta-implement-task T739 (a conversation without a folder of its own: T739 first, then T736, T737, T738 last; T735 and T741 are independent)
-- gusta-implement-task T739
