@@ -71,6 +71,13 @@ const fitEffort = (efforts, wanted) => {
   const known = EFFORTS.filter((effort) => efforts.includes(effort))
   return known.filter((effort) => EFFORTS.indexOf(effort) <= EFFORTS.indexOf(wanted)).at(-1) ?? known[0] ?? null
 }
+// The model of a tool's list that a named one is: itself, else (a full model ID) one of its family.
+const modelEntry = (entry, model) => {
+  const models = entry?.models ?? [], family = modelFamily(entry?.tool, model)
+  return models.find((item) => item.model === model) ?? (family ? models.find((item) => modelFamily(entry.tool, item.model) === family) : null) ?? null
+}
+// Whether a tool can take a named model as far as its list tells. An unread list tells nothing.
+const mayTake = (entry, model) => !entry?.models?.length || Boolean(modelEntry(entry, model))
 // Whether delegated sessions on a tool run at its own setting: models carries the mode and does not name it.
 const atOwnSetting = (models, tool) => Boolean(models[OWN_SETTING]) && !Object.hasOwn(models, tool)
 const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'model', 'effort'].filter((key) => pattern[key]).map((key) => [key, pattern[key]]))
@@ -217,7 +224,10 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   let scope = pin.tool ? (excluded(pin.tool) ? [] : [pin.tool]) : ranked
   // A model pinned without its tool narrows the scope to the tools that list it.
   if (pin.model && !pin.tool && scope.some((tool) => listed(tool, pin.model))) scope = scope.filter((tool) => listed(tool, pin.model))
-  const skipped = [...refused, ...scope.filter(stateOf).map((tool) => ({ option: { tool }, reason: stateOf(tool) }))]
+  // A reviewer's named model never goes to a tool whose list lacks it, also when that leaves no tool.
+  const lacking = reviewing && pin.model ? scope.filter((tool) => !mayTake(tools.get(tool), pin.model)) : []
+  scope = scope.filter((tool) => !lacking.includes(tool))
+  const skipped = [...refused, ...lacking.map((tool) => ({ option: { tool, model: pin.model }, reason: 'model-unavailable' })), ...scope.filter(stateOf).map((tool) => ({ option: { tool }, reason: stateOf(tool) }))]
   const ready = scope.filter((tool) => !stateOf(tool))
   // A reviewer has one option per model: at its start's effort, or the nearest that model takes. A pinned effort and
   // the owner's one for the role replace it later.
@@ -269,19 +279,18 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   // option of a reviewer.
   const pool = !reviewing && available && !open.some((option) => same(option, available)) ? [...open, { ...available, cost: costOf(available) }] : open
   const ordered = [...pool].sort(compare)
-  let candidates = []
-  // The effort of the pinned model on a tool: the wanted one as its list (or its family's) takes it. null = no such list.
-  const pinnedEffort = (tool, wantedEffort) => {
-    const models = tools.get(tool)?.models ?? [], family = modelFamily(tool, pin.model)
-    const entry = models.find((item) => item.model === pin.model) ?? (family && models.find((item) => modelFamily(tool, item.model) === family))
-    return entry ? { effort: fitEffort(entry.efforts, wantedEffort) } : null
+  const candidates = []
+  // The wanted effort as the pinned model takes it on a tool. null = the tool does not list the model.
+  const pinnedEffort = (tool) => {
+    const entry = modelEntry(tools.get(tool), pin.model)
+    return entry ? fitEffort(entry.efforts, wanted.effort) : null
   }
   // One tool's first route: a pinned model at the effort its list (or its family's) takes, else the
   // combination nearest the start, else (nothing listed) the tool's own setting. A blocked one is left
   // out, so the next tool's start comes before another combination of this tool.
   const first = (tool) => {
     if (!wanted || own(tool)) return withPin(tool)
-    if (pin.model) return { ...withPin(tool), effort: pin.effort ?? pinnedEffort(tool, wanted.effort)?.effort ?? null }
+    if (pin.model) return { ...withPin(tool), effort: pin.effort ?? pinnedEffort(tool) }
     const options = usable.filter((option) => option.tool === tool).sort(compare)
     if (!options.length) return withPin(tool)
     const nearest = (pin.effort && !reviewing && (options.find((option) => option.effort === pin.effort) ??
@@ -290,25 +299,28 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   }
   // What each candidate's option lacks: a chosen model stands for the option that brought its tool in.
   const lacks = new Map()
-  const add = (option, asked = option) => {
+  const add = (option, asked = option, missing = lack(option)) => {
     const next = settle(asked)
     if (isBlocked(next) || candidates.some((entry) => same(entry, next))) return
     const candidate = { ...next, score: scoreOf(next) }
-    lacks.set(candidate, lack(option))
+    lacks.set(candidate, missing)
     candidates.push(candidate)
   }
-  const addFirst = (tool) => add(first(tool))
-  if (defaulted) [...ready].sort((a, b) => (other({ tool: a }) ? 0 : 1) - (other({ tool: b }) ? 0 : 1)).forEach(addFirst)
+  if (defaulted) [...ready].sort((a, b) => (other({ tool: a }) ? 0 : 1) - (other({ tool: b }) ? 0 : 1)).forEach((tool) => add(first(tool)))
   for (const option of ordered) {
     // A reviewer's named model runs at the start's effort, not at that of the option it replaces.
-    const effort = reviewing && pin.model ? (pinnedEffort(option.tool, start.effort) ?? start).effort : option.effort
+    const effort = reviewing && pin.model ? pinnedEffort(option.tool) : option.effort
     add(option, { tool: option.tool, model: pin.model ?? option.model, effort: pin.effort ?? effort })
   }
-  // A tool whose models could not be read still runs, behind the readable ones.
-  if (defaulted && wanted) scope.filter((tool) => stateOf(tool) === 'unknown').forEach(addFirst)
+  // First routes precede the explicit combinations, so the floor, usage and the other tool order the two groups
+  // together (stable sorts, the last rule first).
+  if (defaulted) candidates.sort((a, b) => Number(other(b)) - Number(other(a)))
+  // A tool whose models could not be read still runs, behind the readable ones: also the author's, and also one
+  // without the class of a reviewer.
+  const least = lacks.size ? Math.min(...lacks.values()) : 0
+  if (defaulted && wanted) scope.filter((tool) => stateOf(tool) === 'unknown').forEach((tool) => add(first(tool), undefined, least))
   if (!candidates.length) return result(null, 'none', [], skipped)
-  // First routes precede the explicit combinations, so the floor, usage and the other tool order the two groups together.
-  if (defaulted) candidates = [...candidates].sort((a, b) => lacks.get(a) - lacks.get(b) || behind(a.tool, b.tool) || Number(other(b)) - Number(other(a)))
+  if (defaulted) candidates.sort((a, b) => lacks.get(a) - lacks.get(b) || behind(a.tool, b.tool))
   const [chain, source] = escalate(candidates, pinned ? 'explicit' : !rec ? 'default' : why === 'not-in-policy' ? why : available && same(candidates[0], settle(available)) ? 'task' : 'nearest')
   const { score, ...chosen } = chain[0]
   if (available && over(rec.tool) && chosen.tool !== rec.tool) skipped.unshift({ option: rec, reason: 'over-switch' })
@@ -320,7 +332,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
 // effort. read() is called when the tool is not at its own setting, there is no run: to take as written (a
 // reviewer takes none) and the pin leaves one of the two open, and when the owner's effort for the role
 // (agents-efforts) applies: that effort is checked against the tool's list and never changes the tool or the model
-// of the route as written.
+// of the route as written. A reviewer's named model that the tool's list lacks gets no route.
 export async function routeNamed(options, read) {
   const { role = 'worker', recommended = null, explicit = {}, models = {}, efforts = {} } = options
   const planned = typeof recommended === 'string' ? parseRun(recommended) : recommended
@@ -328,7 +340,8 @@ export async function routeNamed(options, read) {
   const written = (planned && role !== 'reviewer') || atOwnSetting(models, explicit.tool) || (explicit.model && explicit.effort)
   const catalog = written && !roleEffort ? null : await read()
   const filled = catalog ? routeAgent({ ...options, catalog }) : null
-  if (!written) return filled?.chosen ? filled : routeAgent({ ...options, catalog: null })
+  const refused = role === 'reviewer' && explicit.model && catalog && !mayTake(catalog.tools.find((entry) => entry.tool === explicit.tool), explicit.model)
+  if (!written) return filled?.chosen || refused ? filled : routeAgent({ ...options, catalog: null })
   const asWritten = routeAgent({ ...options, catalog: null })
   const kept = filled?.chosen && asWritten.chosen && filled.chosen.tool === asWritten.chosen.tool && (filled.chosen.model ?? null) === (asWritten.chosen.model ?? null)
   return kept ? filled : asWritten

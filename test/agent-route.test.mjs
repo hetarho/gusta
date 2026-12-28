@@ -152,6 +152,10 @@ test('도구를 고정한 실행: 카탈로그는 비어 있는 모델·에포�
   assert.equal(label(await review({ explicit: { tool: 'codex', model: 'astra' } })), 'codex/astra@high')
   assert.equal(label(await review({ explicit: { tool: 'codex', model: 'astra', effort: 'low' } }, unread)), 'codex/astra@low')
   assert.equal(label(await review({ models: chosen('-') }, unread)), 'codex')
+  // A named model that the named tool's list lacks gets no route. An unread list tells nothing: as named.
+  const lacking = await review({ explicit: { tool: 'codex', model: 'haiku' } })
+  assert.deepEqual([lacking.chosen, lacking.skipped.at(-1)], [null, { option: { tool: 'codex', model: 'haiku' }, reason: 'model-unavailable' }])
+  assert.equal(label(await review({ explicit: { tool: 'codex', model: 'haiku' } }, () => catalog(BOTH, { codex: { ...CODEX, models: [], error: 'help-unparsed' } }))), 'codex/haiku')
   // Signed out, not installed or without a readable model list: the tool as named.
   for (const probe of [{ ...CLAUDE, loggedIn: false }, { installed: false }, { installed: true, loggedIn: true, models: [], error: 'help-unparsed' }]) {
     const route = await named({ explicit: { tool: 'claude' } }, () => catalog(BOTH, { claude: probe }))
@@ -281,6 +285,26 @@ test('에포트 없이 지정한 리뷰어 모델은 워커의 에포트와 관�
   }
   // Named alone, a model of the author's tool stays on that tool.
   assert.equal(route({ worker: { tool: 'claude', model: 'opus', effort: 'high' }, recommended: 'codex/sol@high', explicit: { model: 'haiku' } }), 'claude/haiku@high')
+  // A full model ID runs on the tool that lists its family.
+  assert.equal(route({ worker: { tool: 'claude', model: 'opus', effort: 'high' }, explicit: { model: 'claude-opus-9' } }), 'claude/claude-opus-9@high')
+})
+
+test('지정한 리뷰어 모델이 목록에 없는 도구에는 배정하지 않고, 남는 도구가 없으면 이유와 함께 배정하지 않는다', () => {
+  // Codex lists terra: outside the policy, signed out, or not the named tool.
+  const cases = [{ policy: policy(['claude']) }, { policy: policy(['claude']), models: chosen('-') }, { catalog: catalog(BOTH, { codex: { ...CODEX, loggedIn: false } }) }, { explicit: { tool: 'claude', model: 'terra' } }]
+  for (const input of cases) for (const worker of [{ tool: 'claude', model: 'opus', effort: 'high' }, null]) for (const recommended of ['claude/opus@high', null]) {
+    const got = routeAgent({ role: 'reviewer', policy: policy(BOTH), catalog: catalog(BOTH), explicit: { model: 'terra' }, worker, recommended, ...input })
+    assert.deepEqual([got.chosen, got.candidates, got.skipped.length > 0], [null, [], true], JSON.stringify({ worker, recommended }))
+  }
+})
+
+test('모델 목록을 읽지 못한 도구는 리뷰어에서도 읽을 수 있는 도구 뒤에 돈다', () => {
+  const unread = (claude = CLAUDE) => catalog(BOTH, { claude, codex: { ...CODEX, models: [], error: 'help-unparsed' } })
+  const route = (input) => label(routeAgent({ role: 'reviewer', policy: policy(BOTH), catalog: unread(), worker: { tool: 'claude', model: null, effort: null }, ...input }))
+  assert.deepEqual([route({ models: chosen('codex:difficulty') }), route({})], ['claude', 'claude/opus@high'])
+  // Also behind a tool that lists only a smaller class. Past the switch the readable tool yields.
+  assert.equal(route({ catalog: unread({ ...CLAUDE, models: CLAUDE.models.slice(0, 2) }) }), 'claude/sonnet@high')
+  assert.equal(route({ usage: { claude: 95 } }), 'codex')
 })
 
 test('정책에 도구가 둘 이상이면 리뷰어는 다른 도구를 고르되, 그 도구가 switchAt 이상이면 아래 도구가 리뷰한다', () => {

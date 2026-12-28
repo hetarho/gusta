@@ -464,7 +464,7 @@ async function runGroup(options, deps, taken) {
       if (role === 'worker') {
         entry.resumes = resume ? (entry.resumes ?? 0) + 1 : 0
         delete entry.directive
-        // The reviewer of this attempt matches the capability it ran on.
+        // The reviewer of this attempt takes the model class it ran on.
         if (route) entry.workerRoute = route
       }
       return true

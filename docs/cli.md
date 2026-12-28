@@ -418,7 +418,7 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 
 - 난이도 이름은 `simple`(가장 작은 계열@high)·`normal`(위 표)·`hard`(순위 3@high)입니다. `work scout --difficulty <이름>`으로 넘기며 `--providers`의 모든 슬롯에 적용합니다. 비교는 `vibe ab start`·`run`의 `--difficulty <이름>`으로 넘기며 첫 세션에만 적용합니다. 다른 값은 거절합니다. 자체 설정으로 도는 도구에는 적용하지 않고 알림을 한 줄 냅니다.
 - 리뷰어는 그 계열이나 더 큰 계열의 모델로만 돕니다. 다른 도구에 그런 모델이 없으면 그런 모델이 있는 도구가, 어디에도 없으면 가장 가까운 계열이 리뷰합니다.
-- 리뷰어의 모델이 high를 받지 않으면 그 아래 가장 높은 에포트, 없으면 가장 낮은 에포트로 돕니다. `--reviewer-model`만 주면 그 모델도 high입니다. `--reviewer-effort`·`--effort`와 `agents-efforts`의 `reviewer`는 high 대신 적용됩니다.
+- 리뷰어의 모델이 high를 받지 않으면 그 아래 가장 높은 에포트, 없으면 가장 낮은 에포트로 돕니다. `--reviewer-model`만 주면 그 모델도 high이고, 모델 목록에 그 모델이 없는 도구에는 배정하지 않습니다(남는 도구가 없으면 `model-unavailable`). `--reviewer-effort`·`--effort`와 `agents-efforts`의 `reviewer`는 high 대신 적용됩니다.
 - 그 도구에 정확한 조합이 없으면 score가 가장 가까운 조합입니다. 같으면 같은 계열, 그다음 싼 쪽입니다.
 - 그 도구를 쓸 수 없으면 다른 도구의 같은 난이도 조합, 그다음 score가 가까운 조합 순서입니다.
 - `--provider`만 주면 그 도구에서 난이도에 맞는 모델을 고릅니다. `--model`만 주면 그 모델에 난이도의 에포트를 맞춥니다.
