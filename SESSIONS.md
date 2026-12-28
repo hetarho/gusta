@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | brandweb | srv2304254 | autopilot | 2026-12-28T05:08Z | 2026-12-28T05:08Z | - | gusta-session-start-brandweb-8fe4f1ff | 693f6869fbfc | ac55cb7c221b2cc542ea6f05 |
-| cifix | srv2304254 | autopilot | 2026-12-28T05:11Z | 2026-12-28T05:12Z | T696 | gusta-session-start-cifix-d5838f65 | ed80a7dba13e | 6cafe50e891b34021bd6968b |
+| cifix | srv2304254 | autopilot | 2026-12-28T05:11Z | 2026-12-28T05:13Z | - | gusta-session-start-cifix-d5838f65 | 83d96da3330d | 6cafe50e891b34021bd6968b |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -742,7 +742,13 @@ gusta-kind: sessions
 - 261228 decided T696: CI에서 실패한 테스트를 어디서 고칠까: 테스트의 대역이 프로젝트 사용자의 HOME을 직접 정하게 한다(T696, 제품 코드 변경 없음). 대안: src/의 invoke가 HOME을 넘기게 바꾸기. 이유: 원인은 세션의 전달 변수가 아니라 테스트를 돌리는 계정의 홈 폴더였고, 실제 서버는 sudo -H가 홈을 정하므로 제품은 맞게 동작한다.
 - 261228 decided T696: 반영 커밋의 CI 통과 기준을 이 단위에서 어떻게 닫을까 → 호스트의 반영 뒤 확인(post-land, not-run)으로 넘긴다고 고쳐 쓰고 태스크를 닫는다 (alt: CI가 돌 때까지 열어 둔다). 이유: CI는 반영 뒤에만 돌아 이 세션에서 관찰할 수 없다. 통과로 적지 않았다
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T696 | cifix | gusta-session-start-cifix-d5838f65 | 83d96da3330d | 2026-12-28T05:13Z |
+
 ## log
+- 261228 T696 done
 - 261228 gusta-create-task T696 (CI failure of the invoke test)
 - 261228 brandweb planning unit: its own parked line 82c3a12b re-added under ARCH-18, because a parked line that names T676 T687 would hold both tasks out of the loop (src/vibe-loop.mjs:1270) and only the policy question is parked
 - 261228 gusta-update-ssot ARCH r69 (ARCH-42✎ ARCH-43✎) HYPER r78 (HYPER-57✎ HYPER-59✎): third review round corrections; gusta-create-task T655 T657 T662 T665 T666 T668 T670 T674 T676 T685 T687 T695 revised, 13 more base only, tasked=rev
@@ -762,4 +768,3 @@ gusta-kind: sessions
 - 261228 T683 done
 - 261228 gusta-update-ssot HYPER r75: HYPER-59 keeps only the two files an older version looks for; tasks T665 T666 T675 follow
 - 261228 warning: ARCH r63 and HYPER r74 moved past the base of T651 T652 T653 (ARCH@62): check freshness before implementing
-- 261228 gusta-update-ssot SITE r6 ARCH r63 HYPER r74 + gusta-create-task T655-T680 (request: one brand, hyper renamed to web, host and publish)
