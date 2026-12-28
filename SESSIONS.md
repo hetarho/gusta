@@ -781,6 +781,7 @@ gusta-kind: sessions
 - 261228 suggest T718 ARCH-5: 태스크 단계 검사는 바뀐 테스트 파일만 돌려, T705가 바꾼 안내문을 옛 문장으로 검사하던 test/editor-chat.test.mjs의 실패를 놓쳤다. 통합 전에 바뀐 모듈을 쓰는 테스트까지 돌려 찾았고 T718로 고친다. 묶음의 단위 검사에 `바뀐 src 모듈을 쓰는 테스트`를 넣기를 권한다(161개 파일, 세 갈래로 가장 긴 갈래 6.0분).
 
 ## log
+- 261228 gusta-update-ssot WEB start
 - 261228 web client: confirmed parked HYPER-61
 - 261228 web client: confirmed decided T707 ARCH-45
 - 261228 web client: confirmed decided T701 ARCH-15
@@ -800,4 +801,3 @@ gusta-kind: sessions
 - 261228 T687 integrated
 - 261228 T695 integrated
 - 261228 T676 integrated
-- 261228 T660 integrated
