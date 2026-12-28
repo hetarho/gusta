@@ -13,6 +13,10 @@ it('has the same keys and placeholders in both tables', () => {
   }
 });
 
+it('names the product GUSTA in both languages', () => {
+  expect([t('en', 'product'), t('ko', 'product')]).toEqual(['GUSTA', 'GUSTA']);
+});
+
 it('names the half of the day in the language whatever the runtime calls it', () => {
   const morning = new Date(2026, 0, 5, 0, 30);
   const evening = new Date(2026, 0, 5, 14, 30);
@@ -54,7 +58,7 @@ function english(host: HTMLElement) {
   for (const element of host.querySelectorAll('[aria-label], [alt], [title], [placeholder]')) {
     for (const name of ['aria-label', 'alt', 'title', 'placeholder']) found.push(element.getAttribute(name) ?? '');
   }
-  return found.join(' ').replace(/GUSTA Hyper|GUSTA|English|Claude|Codex|DNS|HTTPS|Yammy/g, '').match(/[A-Za-z]{2,}/g) ?? [];
+  return found.join(' ').replace(/GUSTA|English|Claude|Codex|DNS|HTTPS|Yammy/g, '').match(/[A-Za-z]{2,}/g) ?? [];
 }
 
 const room = { id: 'sample', name: '샘플', state: 'idle', status: '' };
