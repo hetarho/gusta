@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| shclose | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:17Z | T729 | gusta-session-start-shclose-0b841446 | 23d63f39ed21 | 7e1bba74403acb01d4089ccb |
+| shclose | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:21Z | - | gusta-session-start-shclose-0b841446 | 06ef1930dad1 | 7e1bba74403acb01d4089ccb |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -802,8 +802,10 @@ gusta-kind: sessions
 | T725 | extmark | gusta-session-start-extmark-84fd0eef | b37a015e77eb | 2026-12-28T22:12Z |
 | T732 | pasttab | gusta-session-start-pasttab-84f8cd9b | 9ea3b21736e7 | 2026-12-28T22:12Z |
 | T728 | shclose | gusta-session-start-shclose-0b841446 | 861943c78226 | 2026-12-28T22:16Z |
+| T729 | shclose | gusta-session-start-shclose-0b841446 | 06ef1930dad1 | 2026-12-28T22:21Z |
 
 ## log
+- 261228 T729 done
 - 261228 T728 done
 - 261228 T732 done
 - 261228 T725 done
@@ -823,4 +825,3 @@ gusta-kind: sessions
 - 261228 web client: confirmed decided T707 ARCH-45
 - 261228 web client: confirmed decided T701 ARCH-15
 - 261228 web client: confirmed suggest T714 T718
-- 261228 web client: confirmed suggest HYPER-57 T668
