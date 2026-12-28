@@ -10,7 +10,7 @@ const EXCEPTIONS = { 1: ['gusta-create-architecture', 'gusta-sketch'] }
 // Skills that write no spec documents carry no common rules: the router only picks a skill, the four meta skills
 // work on this skill set itself, the toolkit author reads a project to write a package outside it, and the
 // lobby hands requests to projects and administers the server.
-const META = ['gusta', 'gusta-yammy', 'gusta-send-issue', 'gusta-config', 'gusta-init', 'gusta-update', 'gusta-create-toolkit', 'gusta-hyper']
+const META = ['gusta', 'gusta-yammy', 'gusta-send-issue', 'gusta-config', 'gusta-init', 'gusta-update', 'gusta-create-toolkit', 'gusta-lobby']
 
 async function commonRules() {
   const result = new Map()
@@ -311,7 +311,7 @@ test('맡기는 스킬은 첫 맡김 전과 한도 뒤에 브리핑을 읽어 --
   const start = await read('gusta-start/SKILL.md')
   const step = start.search(/^\d+\. loop 실행이면 옵션이 없어도 \[세션 절차\]\(references\/session\.md\)의 loop 옵션을 먼저 읽는다\.[^\n]*`gusta agents brief`[^\n]*`--prefer`/m)
   assert.ok(step >= 0 && step < start.indexOf('--dry-run --compact --json`'))
-  assert.match(await read('gusta-hyper/SKILL.md'), /사용량·한도나 모델의 장단점을 물으면 `gusta agents brief`의 출력으로 답한다/)
+  assert.match(await read('gusta-lobby/SKILL.md'), /사용량·한도나 모델의 장단점을 물으면 `gusta agents brief`의 출력으로 답한다/)
   // A text that names no model cannot give one a kind of work. FORMAT, an asset, shows the form of `run:` with one.
   for (const entry of await readdir(skillsRoot, { withFileTypes: true, recursive: true })) {
     const file = `${entry.parentPath ?? entry.path}/${entry.name}`

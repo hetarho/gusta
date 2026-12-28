@@ -26,6 +26,9 @@ const SESSION = [
   'src/host-request-cli.mjs',
   'src/host-rights-cli.mjs',
   'src/host-rights.mjs',
+  'skills/gusta-lobby/SKILL.md',
+  'skills/gusta-lobby/references/rights.md',
+  'skills/gusta-lobby/references/screens.md',
 ]
 const SOURCE = ['bin/gusta.mjs', ...readdirSync(path.join(ROOT, 'src'), { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile()).map(entry => path.relative(ROOT, path.join(entry.parentPath, entry.name)))]
@@ -45,6 +48,8 @@ const KEPT = [
   { why: 'by this mark each version knows its own DNS records', file: 'src/publish-dns.mjs', texts: ["const MARK = 'gusta hyper preview'"] },
   { why: 'the lobby may run each of the three words', file: 'src/tui-coordinator.mjs', texts: ['Bash(gusta vps:*)', 'Bash(gusta hyper:*)', 'Bash(${node} hyper:*)'] },
   { why: 'a conversation can go on under an older version, and this clause sends its session to the alias', file: 'src/tui-coordinator.mjs', texts: ['run the same arguments once under `gusta hyper`.'] },
+  { why: 'the same clause for a conversation of the lobby', file: 'skills/gusta-lobby/SKILL.md',
+    texts: ['- CLI가 명령 `web` 자체를 모른다고 답할 때만(이전 버전은 `web` 다음 단어를 알 수 없는 옵션이라고 한다) 같은 인자로 `gusta hyper`를 한 번 실행한다.'] },
 ]
 
 // What counts of a line: neither a comment nor what is kept. Markdown has no such comments: there a line that begins with
@@ -64,8 +69,8 @@ test("no file spells a command with a word that is not its reader's, or says the
   for (const [reader, { files }] of Object.entries(READERS)) {
     assert.deepEqual(files.flatMap(file => misspelled(reader, file, read(file))), [], reader)
   }
-  // A text that is gone leaves the list.
-  for (const { why, file, texts } of KEPT) for (const text of texts) assert.ok(read(file).includes(text), `${file}: ${why}: ${text}`)
+  // Each stands once: one that is gone leaves the list, and a second one counts.
+  for (const { why, file, texts } of KEPT) for (const text of texts) assert.equal(read(file).split(text).length - 1, 1, `${file}: ${why}: ${text}`)
 })
 
 test('the subcommands that a session calls are spelled gusta web', () => {

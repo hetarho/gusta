@@ -24,7 +24,7 @@ import { claudeLine, fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
 import { runningPlan } from './helpers/running-plan.mjs'
 
-const role = skillBody(await readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8')).trimEnd()
+const role = skillBody(await readFile(new URL('../skills/gusta-lobby/SKILL.md', import.meta.url), 'utf8')).trimEnd()
 const ready = (...names) => names.map(tool => ({ tool, available: true, usage: null }))
 const setup = { policy: { tools: ['claude', 'codex', 'agy'], switchAt: 90 }, tools: ready('claude', 'codex', 'agy') }
 

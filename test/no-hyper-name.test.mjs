@@ -20,8 +20,8 @@ const web = (...names) => names.map(name => `web/${name}`)
 const KEYS = 'bind|port|hosts|dev-port|tools-update|preview-port|preview-base|external-host|external-port'
 const RELEASE = 'the later release of HYPER-59'
 
-// Each expression that may hold the name, in its files and with its reason. The rest of its line counts. A file name that ends
-// with `/` is a folder, and an entry without `files` allows its expression in every file. `until` says what removes the entry.
+// Each expression that may hold the name, in its files and with its reason. The rest of its line counts. An entry without
+// `files` allows its expression in every file. `until` says what removes the entry.
 const ALLOWED = [
   // Names on an installed host and in its browsers (HYPER-58).
   { until: RELEASE, why: 'the user units',
@@ -43,7 +43,7 @@ const ALLOWED = [
     files: [...src('host-users'), ...tests('host-users')] },
   { until: RELEASE, why: "the state folder and the owner's folder",
     allows: /'gusta', 'hyper'|gusta\/hyper(?![\w-])/,
-    files: ['skills/gusta-hyper/references/screens.md', ...src('web-contract'), ...tests('host-bridges', 'host-launch', 'host-rights', 'publish-external',
+    files: ['skills/gusta-lobby/references/screens.md', ...src('web-contract'), ...tests('host-bridges', 'host-launch', 'host-rights', 'publish-external',
       'publish-external-listener', 'publish-live-store', 'publish-previews', 'web-cli', 'web-pairing', 'web-rooms')] },
   { until: RELEASE, why: 'the files of the DNS tokens',
     allows: /hyper-(?:external-)?dns-token/,
@@ -76,6 +76,9 @@ const ALLOWED = [
   { until: RELEASE, why: 'the alias in the clause for an older CLI and in what the lobby may run',
     allows: /under `gusta hyper`\.|Bash\((?:gusta|\$\{node\}) hyper:\*\)/,
     files: src('tui-coordinator') },
+  { until: RELEASE, why: 'the alias in the same clause of the lobby skill (HYPER-57)',
+    allows: /같은 인자로 `gusta hyper`를 한 번 실행한다\./,
+    files: ['skills/gusta-lobby/SKILL.md'] },
   { until: RELEASE, why: 'a test that calls or pins the alias in a command',
     allows: /gusta(?:\\?\.mjs)?"? hyper(?![\w-])|hyper owner _watch|gusta \(\?:(?:web\|)?vps\|hyper\)/,
     files: tests('host-first-run', 'host-prepare', 'host-service', 'host-upgrade', 'host-users', 'tui-coordinator') },
@@ -91,8 +94,6 @@ const ALLOWED = [
   { until: RELEASE, why: 'the test of those export names', allows: /\b(?:hyperCLI|HYPER_COMMANDS|hyperStateDir)\b/, files: tests('host-bridges') },
 
   // What a later task renames.
-  { until: 'T668', why: 'the skill that takes its new name there', allows: /.+/, files: ['skills/gusta-hyper/'] },
-  { until: 'T668', why: 'a line that names this skill', allows: /['/]gusta-hyper(?:'|\/SKILL\.md)/, files: [...src('web-lobby'), ...tests('skill-rules', 'web-lobby')] },
   { until: 'T670', why: 'the ids of decisions', allows: /\bHYPER-\d+/ },
 
   // The tests that keep the name out hold it as what they look for.
@@ -110,12 +111,11 @@ const FILES = new Map(execFileSync('git', ['ls-files', '-z', '-c', '-o', '--excl
   .split('\0').filter(file => statSync(path.join(ROOT, file), { throwIfNoEntry: false })?.isFile())
   .map(file => [file, [file, ...readFileSync(path.join(ROOT, file), 'utf8').split('\n')]]))
 
-const covers = (name, file) => name.endsWith('/') ? file.startsWith(name) : file === name
 const spans = (expression, line) => [...line.matchAll(new RegExp(expression, `${expression.flags}g`))].map(({ 0: text, index }) => [index, index + text.length])
 
 // Each line of a file that holds the name outside what is allowed there, as `file:line`.
 function stray(file, lines) {
-  const allowed = ALLOWED.filter(({ files }) => !files || files.some(name => covers(name, file)))
+  const allowed = ALLOWED.filter(({ files }) => !files || files.includes(file))
   return lines.flatMap((line, number) => {
     const kept = WORD.test(line) ? allowed.flatMap(({ allows }) => spans(allows, line)) : []
     return spans(WORD, line).every(([start, end]) => kept.some(([from, to]) => from <= start && end <= to)) ? [] : [`${file}:${number}`]
@@ -130,20 +130,20 @@ test('the former name stands in no line and in no file name but where the list a
 
 test('what is gone leaves the list', () => {
   for (const { why, allows, files = [''] } of ALLOWED) for (const name of files) {
-    const lines = [...FILES].flatMap(([file, lines]) => !name || covers(name, file) ? lines : [])
+    const lines = name ? FILES.get(name) ?? [] : [...FILES.values()].flat()
     assert.ok(lines.some(line => WORD.test(line.match(allows)?.[0])), `${why}: ${name}`)
   }
 })
 
-test('a title, a comment and any other line count in every file, and one folder alone is allowed whole', () => {
+test('a title, a comment and any other line count in every file', () => {
   const lines = [`test('the ${word} server answers', () => {`, `// The ${word} server.`, `const ${word}Server = 1`, `  // ${korean} 서버`]
   const passes = [...FILES.keys()].filter(file => stray(file, lines).length < lines.length)
-  assert.deepEqual(passes, [...FILES.keys()].filter(file => file.startsWith(`skills/gusta-${word}/`)))
+  assert.deepEqual(passes, [])
 })
 
 test('what is allowed in one file counts in the others, and the rest of its line counts', () => {
   for (const { why, allows, files } of ALLOWED.filter(entry => entry.files)) {
-    const lines = [...FILES].flatMap(([file, lines]) => files.some(name => covers(name, file)) ? lines : [])
+    const lines = files.flatMap(file => FILES.get(file))
     const text = lines.map(line => line.match(allows)?.[0]).find(text => WORD.test(text))
     assert.deepEqual(stray('src/other.mjs', [text]), ['src/other.mjs:0'], why)
   }
