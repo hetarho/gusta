@@ -93,7 +93,6 @@ gusta-registered: true
 | T702 | `vibe ab` takes `--prefer` where its first session fixes the combination | ARCH | T699 | todo |
 | T703 | The package ships a table of what each model is good at, and one module reads it with the machine's own | ARCH | - | todo |
 | T704 | `gusta agents brief` gives a coordinator the policy, the usage and the strengths in one answer | ARCH | T697 T703 | todo |
-| T705 | The coordinators of the terminal, the editor and the server read the briefing and name preferences | ARCH | - | todo |
 | T706 | The skills that plan and delegate read the briefing and name preferences | ARCH | - | todo |
 | T707 | The CLI collects the rankings of the listed models from the Arena dataset | ARCH | T703 | todo |
 | T708 | One short session renews the strengths table, and the CLI checks, shows and can take back the result | ARCH | T707 | todo |
@@ -112,8 +111,10 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
+| strength | 8 | 17 | 1 | 16 | 4 | 0 | 0 | 2026-12-28T06:01:42.191Z | [history](work/strength.json) |
 
 ## next
+- inspect work board for remaining tasks
 - gusta-implement-task T697 (assignment by usage and strengths, T697–T712 with T689: at once T689 T697 T703 T705 T706 T711; then the lanes routing T698 T699 and renewal T707 T708, and T704; then T700 T701 T702 T709 T710; T712 last)
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
 - gusta-sketch review/token-cost-261224 (F4 and F5 wait for the owner's choice; F4 holds only with T689 landed)

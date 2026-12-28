@@ -1,0 +1,1117 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-28T06:01:42.191Z",
+  "sourceCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+  "group": {
+    "id": "strength",
+    "branch": "gusta-session-start-strength-07913df8",
+    "status": "active",
+    "createdAt": "2026-12-28T05:58:05.462Z",
+    "limits": {
+      "workers": 8,
+      "reviewers": 8,
+      "maxPending": 16
+    },
+    "review": "all",
+    "taskScope": [
+      "T689",
+      "T697",
+      "T698",
+      "T699",
+      "T700",
+      "T701",
+      "T702",
+      "T703",
+      "T704",
+      "T705",
+      "T706",
+      "T707",
+      "T708",
+      "T709",
+      "T710",
+      "T711",
+      "T712"
+    ],
+    "runner": {
+      "id": "27735033-fbe2-443b-a781-1c658936f88f",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-28T05:58:13.439Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    }
+  },
+  "summary": {
+    "total": 17,
+    "completed": 1,
+    "remaining": 16,
+    "running": 4,
+    "review": 0,
+    "blocked": 0,
+    "unassigned": 12
+  },
+  "tasks": [
+    {
+      "id": "T689",
+      "title": "A reviewer starts at the class of its worker or of its task, with high effort",
+      "dep": [],
+      "status": "doing"
+    },
+    {
+      "id": "T697",
+      "title": "Antigravity's usage is read by group of models, and its own group is the account's figure",
+      "dep": [],
+      "status": "doing"
+    },
+    {
+      "id": "T698",
+      "title": "Routing counts the window of a group for the models of that group, and a full window as a limit",
+      "dep": [
+        "T689",
+        "T697"
+      ],
+      "lane": "routing",
+      "status": "todo"
+    },
+    {
+      "id": "T699",
+      "title": "The router takes a coordinator's preference and never fails because of it",
+      "dep": [
+        "T698"
+      ],
+      "lane": "routing",
+      "status": "todo"
+    },
+    {
+      "id": "T700",
+      "title": "`work scout --prefer` names the tools and models a coordinator would like",
+      "dep": [
+        "T699"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T701",
+      "title": "`vibe loop` and `work run` take `--prefer` for their workers",
+      "dep": [
+        "T699"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T702",
+      "title": "`vibe ab` takes `--prefer` where its first session fixes the combination",
+      "dep": [
+        "T699"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T703",
+      "title": "The package ships a table of what each model is good at, and one module reads it with the machine's own",
+      "dep": [],
+      "status": "doing"
+    },
+    {
+      "id": "T704",
+      "title": "`gusta agents brief` gives a coordinator the policy, the usage and the strengths in one answer",
+      "dep": [
+        "T697",
+        "T703"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T706",
+      "title": "The skills that plan and delegate read the briefing and name preferences",
+      "dep": [],
+      "status": "todo"
+    },
+    {
+      "id": "T707",
+      "title": "The CLI collects the rankings of the listed models from the Arena dataset",
+      "dep": [
+        "T703"
+      ],
+      "lane": "renewal",
+      "status": "todo"
+    },
+    {
+      "id": "T708",
+      "title": "One short session renews the strengths table, and the CLI checks, shows and can take back the result",
+      "dep": [
+        "T707"
+      ],
+      "lane": "renewal",
+      "status": "todo"
+    },
+    {
+      "id": "T709",
+      "title": "The first briefing after a week starts the renewal",
+      "dep": [
+        "T704",
+        "T708",
+        "T711"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T710",
+      "title": "The server starts the weekly renewal, and its projects read the same table",
+      "dep": [
+        "T708",
+        "T711"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T711",
+      "title": "A machine-wide setting turns the weekly renewal of the strengths off",
+      "dep": [],
+      "status": "doing"
+    },
+    {
+      "id": "T712",
+      "title": "The CLI guide and the design notes describe the preference, the briefing and the strengths table",
+      "dep": [
+        "T700",
+        "T701",
+        "T702",
+        "T704",
+        "T708",
+        "T711"
+      ],
+      "status": "todo"
+    }
+  ],
+  "attempts": [
+    {
+      "id": "412e715a-bd7f-4258-994f-d19191e31844",
+      "group": "strength",
+      "taskId": "T697",
+      "tasks": [
+        "T697"
+      ],
+      "lane": null,
+      "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-1",
+      "contributors": [
+        "27735033-fbe2-443b-a781-1c658936f88f/worker-1"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T05:58:14.468Z",
+      "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+      "dispatch": {
+        "id": "bb28831e-ee37-4bb8-a7a2-1ab03fc068e7",
+        "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": null,
+        "status": "running",
+        "startedAt": "2026-12-28T05:58:21.790Z"
+      }
+    },
+    {
+      "id": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "group": "strength",
+      "taskId": "T689",
+      "tasks": [
+        "T689"
+      ],
+      "lane": null,
+      "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-2",
+      "contributors": [
+        "27735033-fbe2-443b-a781-1c658936f88f/worker-2"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T05:58:22.595Z",
+      "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+      "dispatch": {
+        "id": "9b9fdfe0-bea2-4689-9fa3-928c6ef3d424",
+        "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": null,
+        "status": "running",
+        "startedAt": "2026-12-28T05:58:24.520Z"
+      }
+    },
+    {
+      "id": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "group": "strength",
+      "taskId": "T703",
+      "tasks": [
+        "T703"
+      ],
+      "lane": null,
+      "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-3",
+      "contributors": [
+        "27735033-fbe2-443b-a781-1c658936f88f/worker-3"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T05:58:25.319Z",
+      "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+      "dispatch": {
+        "id": "ef6a5c4c-4b58-4811-86bb-a26008c826c9",
+        "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+        "role": "worker",
+        "slot": 3,
+        "provider": "codex",
+        "model": null,
+        "status": "running",
+        "startedAt": "2026-12-28T05:58:27.691Z"
+      }
+    },
+    {
+      "id": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "group": "strength",
+      "taskId": "T711",
+      "tasks": [
+        "T711"
+      ],
+      "lane": null,
+      "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-4",
+      "contributors": [
+        "27735033-fbe2-443b-a781-1c658936f88f/worker-4"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T05:58:28.339Z",
+      "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+      "dispatch": {
+        "id": "1dbfb244-5e77-4bb8-9cce-48145b930e85",
+        "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+        "role": "worker",
+        "slot": 4,
+        "provider": "codex",
+        "model": null,
+        "status": "running",
+        "startedAt": "2026-12-28T05:58:30.947Z"
+      }
+    },
+    {
+      "id": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "group": "strength",
+      "taskId": "T705",
+      "tasks": [
+        "T705"
+      ],
+      "lane": null,
+      "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-5",
+      "contributors": [
+        "27735033-fbe2-443b-a781-1c658936f88f/worker-5"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-28T05:58:31.636Z",
+      "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+      "verifiedCommit": "8d9834c2710b9a7727586c3fec050cba2cd0f095",
+      "submittedBase": "90791a843e03af008e39a59e60b2597139da2fd0",
+      "submissionId": "c0291c0a-9106-44d9-85d4-447fb6e9be7a",
+      "submittedAt": "2026-12-28T06:00:18.496Z",
+      "risk": null,
+      "dispatch": {
+        "id": "0bb7637c-d315-493b-928a-b9b70e4a7c0d",
+        "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
+        "model": null,
+        "status": "finished",
+        "startedAt": "2026-12-28T06:00:21.675Z",
+        "finishedAt": "2026-12-28T06:01:38.145Z",
+        "error": null,
+        "summary": "T705 커밋 8d9834c2를 승인합니다. 공통 지침이 ARCH-45·ARCH-15의 브리핑 조회, 순서 있는 선호 지정, 사용자 지정 옵션, 대체 실행 보고 요건을 충족합니다. 읽기 전용 경로에서는 해당 지침이 제외됩니다. 워커 테스트 55건 통과를 확인했으며, 검사한 트리와 제출 커밋의 차이는 태스크 결과 기록뿐입니다. 실제 CLI 연동과 최종 검증은 별도 태스크와 호스트에 남아 있습니다."
+      },
+      "review": {
+        "id": "1fa089cf-6610-4047-b409-3194549db982",
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T705 커밋 8d9834c2를 승인합니다. 공통 지침이 ARCH-45·ARCH-15의 브리핑 조회, 순서 있는 선호 지정, 사용자 지정 옵션, 대체 실행 보고 요건을 충족합니다. 읽기 전용 경로에서는 해당 지침이 제외됩니다. 워커 테스트 55건 통과를 확인했으며, 검사한 트리와 제출 커밋의 차이는 태스크 결과 기록뿐입니다. 실제 CLI 연동과 최종 검증은 별도 태스크와 호스트에 남아 있습니다.",
+        "findings": [],
+        "commit": "8d9834c2710b9a7727586c3fec050cba2cd0f095",
+        "baseCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+        "submissionId": "c0291c0a-9106-44d9-85d4-447fb6e9be7a",
+        "createdAt": "2026-12-28T06:00:20.566Z",
+        "finishedAt": "2026-12-28T06:01:37.882Z"
+      },
+      "steps": [
+        {
+          "taskId": "T705",
+          "commit": "8d9834c2710b9a7727586c3fec050cba2cd0f095",
+          "at": "2026-12-28T06:00:18.394Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T06:00:17.556Z",
+              "finishedAt": "2026-12-28T06:00:18.143Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T06:00:17.556Z",
+          "finishedAt": "2026-12-28T06:00:18.143Z"
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "sequence": 1346,
+      "at": "2026-12-28T05:58:05.649Z",
+      "type": "group",
+      "group": "strength",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "strength",
+        "branch": "gusta-session-start-strength-07913df8",
+        "status": "preparing",
+        "createdAt": "2026-12-28T05:58:05.462Z",
+        "limits": {
+          "workers": 8,
+          "reviewers": 8,
+          "maxPending": 16
+        },
+        "review": "all",
+        "taskScope": [
+          "T689",
+          "T697",
+          "T698",
+          "T699",
+          "T700",
+          "T701",
+          "T702",
+          "T703",
+          "T704",
+          "T705",
+          "T706",
+          "T707",
+          "T708",
+          "T709",
+          "T710",
+          "T711",
+          "T712"
+        ]
+      }
+    },
+    {
+      "sequence": 1347,
+      "at": "2026-12-28T05:58:05.924Z",
+      "type": "group",
+      "group": "strength",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 1348,
+      "at": "2026-12-28T05:58:13.632Z",
+      "type": "group",
+      "group": "strength",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "27735033-fbe2-443b-a781-1c658936f88f",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-28T05:58:13.439Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1349,
+      "at": "2026-12-28T05:58:14.468Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "412e715a-bd7f-4258-994f-d19191e31844",
+        "group": "strength",
+        "taskId": "T697",
+        "tasks": [
+          "T697"
+        ],
+        "lane": null,
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-1",
+        "contributors": [
+          "27735033-fbe2-443b-a781-1c658936f88f/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T05:58:14.468Z",
+        "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0"
+      }
+    },
+    {
+      "sequence": 1350,
+      "at": "2026-12-28T05:58:15.634Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1351,
+      "at": "2026-12-28T05:58:21.790Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bb28831e-ee37-4bb8-a7a2-1ab03fc068e7",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T05:58:21.790Z"
+        }
+      }
+    },
+    {
+      "sequence": 1352,
+      "at": "2026-12-28T05:58:21.965Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bb28831e-ee37-4bb8-a7a2-1ab03fc068e7",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T05:58:21.790Z"
+        }
+      }
+    },
+    {
+      "sequence": 1353,
+      "at": "2026-12-28T05:58:22.595Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+        "group": "strength",
+        "taskId": "T689",
+        "tasks": [
+          "T689"
+        ],
+        "lane": null,
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-2",
+        "contributors": [
+          "27735033-fbe2-443b-a781-1c658936f88f/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T05:58:22.595Z",
+        "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0"
+      }
+    },
+    {
+      "sequence": 1354,
+      "at": "2026-12-28T05:58:23.645Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1355,
+      "at": "2026-12-28T05:58:24.520Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9b9fdfe0-bea2-4689-9fa3-928c6ef3d424",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T05:58:24.520Z"
+        }
+      }
+    },
+    {
+      "sequence": 1356,
+      "at": "2026-12-28T05:58:24.687Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9b9fdfe0-bea2-4689-9fa3-928c6ef3d424",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T05:58:24.520Z"
+        }
+      }
+    },
+    {
+      "sequence": 1357,
+      "at": "2026-12-28T05:58:25.319Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+        "group": "strength",
+        "taskId": "T703",
+        "tasks": [
+          "T703"
+        ],
+        "lane": null,
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-3",
+        "contributors": [
+          "27735033-fbe2-443b-a781-1c658936f88f/worker-3"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T05:58:25.319Z",
+        "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0"
+      }
+    },
+    {
+      "sequence": 1358,
+      "at": "2026-12-28T05:58:26.543Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1359,
+      "at": "2026-12-28T05:58:27.691Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "ef6a5c4c-4b58-4811-86bb-a26008c826c9",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T05:58:27.691Z"
+        }
+      }
+    },
+    {
+      "sequence": 1360,
+      "at": "2026-12-28T05:58:27.860Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "ef6a5c4c-4b58-4811-86bb-a26008c826c9",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T05:58:27.691Z"
+        }
+      }
+    },
+    {
+      "sequence": 1361,
+      "at": "2026-12-28T05:58:28.339Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+        "group": "strength",
+        "taskId": "T711",
+        "tasks": [
+          "T711"
+        ],
+        "lane": null,
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-4",
+        "contributors": [
+          "27735033-fbe2-443b-a781-1c658936f88f/worker-4"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T05:58:28.339Z",
+        "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0"
+      }
+    },
+    {
+      "sequence": 1362,
+      "at": "2026-12-28T05:58:29.774Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1363,
+      "at": "2026-12-28T05:58:30.947Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1dbfb244-5e77-4bb8-9cce-48145b930e85",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 4,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T05:58:30.947Z"
+        }
+      }
+    },
+    {
+      "sequence": 1364,
+      "at": "2026-12-28T05:58:31.101Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1dbfb244-5e77-4bb8-9cce-48145b930e85",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 4,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T05:58:30.947Z"
+        }
+      }
+    },
+    {
+      "sequence": 1365,
+      "at": "2026-12-28T05:58:31.636Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "db80e082-d097-4bfa-8d16-d87958aedfee",
+        "group": "strength",
+        "taskId": "T705",
+        "tasks": [
+          "T705"
+        ],
+        "lane": null,
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-5",
+        "contributors": [
+          "27735033-fbe2-443b-a781-1c658936f88f/worker-5"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T05:58:31.636Z",
+        "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0"
+      }
+    },
+    {
+      "sequence": 1366,
+      "at": "2026-12-28T05:58:32.976Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1367,
+      "at": "2026-12-28T05:58:34.028Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "90d9abcf-8b1b-40d3-a10e-c03652240941",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 5,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T05:58:34.028Z"
+        }
+      }
+    },
+    {
+      "sequence": 1368,
+      "at": "2026-12-28T05:58:34.192Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "90d9abcf-8b1b-40d3-a10e-c03652240941",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 5,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T05:58:34.028Z"
+        }
+      }
+    },
+    {
+      "sequence": 1369,
+      "at": "2026-12-28T06:00:16.508Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1370,
+      "at": "2026-12-28T06:00:17.045Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1371,
+      "at": "2026-12-28T06:00:17.305Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1372,
+      "at": "2026-12-28T06:00:18.496Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "8d9834c2710b9a7727586c3fec050cba2cd0f095",
+        "submittedBase": "90791a843e03af008e39a59e60b2597139da2fd0",
+        "submissionId": "c0291c0a-9106-44d9-85d4-447fb6e9be7a",
+        "submittedAt": "2026-12-28T06:00:18.496Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T705",
+            "commit": "8d9834c2710b9a7727586c3fec050cba2cd0f095",
+            "at": "2026-12-28T06:00:18.394Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T06:00:17.556Z",
+                "finishedAt": "2026-12-28T06:00:18.143Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T06:00:17.556Z",
+            "finishedAt": "2026-12-28T06:00:18.143Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1373,
+      "at": "2026-12-28T06:00:18.605Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "90d9abcf-8b1b-40d3-a10e-c03652240941",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 5,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T05:58:34.028Z",
+          "finishedAt": "2026-12-28T06:00:18.605Z",
+          "error": null,
+          "summary": "T705를 구현했습니다. Bypass 권한의 조정자는 첫 메시지에서 네 가지를 안내받습니다.\n- 첫 위임 전과 세션이 한도에 걸린 뒤에 `gusta agents brief`를 실행한다.\n- 고른 도구·모델은 `--prefer`로, 여러 개면 순서대로 적는다.\n- `--provider`·`--model`·`--effort`는 사용자가 지정한 것(학습된 기본값 포함)에만 쓴다.\n- 선호와 다른 것이 돌았으면 무엇이 왜 돌았는지 사용자에게 알린다.\n\n문구는 `src/tui-coordinator.mjs`의 상수 `assignment` 하나에 있고, 터미널·에디터·서버 방이 같이 씁니다. 464자이며, 설정에 맡기라던 기존 206자 문장을 대신합니다. 모델 이름은 없고, 작업 종류를 특정 도구에 묶지도 않습니다. 리뷰어는 계속 CLI가 고릅니다.\n\n검증: `vibe check --tier task`로 lint와 `test/tui-coordinator.test.mjs`를 돌려 55개가 모두 통과했습니다. 새 테스트는 세 곳의 옵션 조합마다 Bypass에는 같은 문구가 한 번 있고 Plan·Edit에는 없는지 확인합니다.\n\n한계:\n- `gusta agents brief`와 `--prefer`는 이 커밋에 아직 없고 T699~T704에서 들어옵니다. 새 문구로 실제 세션을 돌려 보지는 않았습니다.\n- Yammy 턴은 기존 문장처럼 Bypass와 Edit 권한 모두에서 새 문구를 받습니다.\n- 전체 테스트는 최종 관문에 넘깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1374,
+      "at": "2026-12-28T06:00:20.566Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "1fa089cf-6610-4047-b409-3194549db982",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "reviewing",
+          "commit": "8d9834c2710b9a7727586c3fec050cba2cd0f095",
+          "baseCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+          "submissionId": "c0291c0a-9106-44d9-85d4-447fb6e9be7a",
+          "createdAt": "2026-12-28T06:00:20.566Z"
+        }
+      }
+    },
+    {
+      "sequence": 1375,
+      "at": "2026-12-28T06:00:21.675Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "0bb7637c-d315-493b-928a-b9b70e4a7c0d",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:00:21.675Z"
+        }
+      }
+    },
+    {
+      "sequence": 1376,
+      "at": "2026-12-28T06:00:21.841Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "0bb7637c-d315-493b-928a-b9b70e4a7c0d",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:00:21.675Z"
+        }
+      }
+    },
+    {
+      "sequence": 1377,
+      "at": "2026-12-28T06:01:37.882Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "1fa089cf-6610-4047-b409-3194549db982",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T705 커밋 8d9834c2를 승인합니다. 공통 지침이 ARCH-45·ARCH-15의 브리핑 조회, 순서 있는 선호 지정, 사용자 지정 옵션, 대체 실행 보고 요건을 충족합니다. 읽기 전용 경로에서는 해당 지침이 제외됩니다. 워커 테스트 55건 통과를 확인했으며, 검사한 트리와 제출 커밋의 차이는 태스크 결과 기록뿐입니다. 실제 CLI 연동과 최종 검증은 별도 태스크와 호스트에 남아 있습니다.",
+          "findings": [],
+          "commit": "8d9834c2710b9a7727586c3fec050cba2cd0f095",
+          "baseCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+          "submissionId": "c0291c0a-9106-44d9-85d4-447fb6e9be7a",
+          "createdAt": "2026-12-28T06:00:20.566Z",
+          "finishedAt": "2026-12-28T06:01:37.882Z"
+        }
+      }
+    },
+    {
+      "sequence": 1378,
+      "at": "2026-12-28T06:01:38.145Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "0bb7637c-d315-493b-928a-b9b70e4a7c0d",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:00:21.675Z",
+          "finishedAt": "2026-12-28T06:01:38.145Z",
+          "error": null,
+          "summary": "T705 커밋 8d9834c2를 승인합니다. 공통 지침이 ARCH-45·ARCH-15의 브리핑 조회, 순서 있는 선호 지정, 사용자 지정 옵션, 대체 실행 보고 요건을 충족합니다. 읽기 전용 경로에서는 해당 지침이 제외됩니다. 워커 테스트 55건 통과를 확인했으며, 검사한 트리와 제출 커밋의 차이는 태스크 결과 기록뿐입니다. 실제 CLI 연동과 최종 검증은 별도 태스크와 호스트에 남아 있습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1379,
+      "at": "2026-12-28T06:01:39.272Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "db80e082-d097-4bfa-8d16-d87958aedfee",
+      "taskId": "T705",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    }
+  ]
+}
