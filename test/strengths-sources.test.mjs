@@ -18,6 +18,7 @@ const other = row('Claude Sonnet 5.6 (High)', 1)
 const answers = {
   agent: [row('Claude Opus 5.6 (High)', 4), row('GPT-6.3 Astra (Max)', 2), row('GPT-6.3 Astra (Medium)', 8), other],
   webdev: [row('Gemini Helium (xHigh)', 11), row('Gemini 4 Neon', 9, { score: undefined, rating: 1200 })],
+  agent_task_outcome: [row('Claude Opus 5.6 (High)', 4, { score: undefined, index_score: 1412.5, raw_score: null })],
   text: [row('GPT-6.3 Astra (Max)', 1, { leaderboard_publish_date: '2026-12-24' }), row('GPT-6.4 Astra (Max)', 3)],
   vision: [row('Claude Unknown 5.6', 1), row('Claude Opus 5.6 extra', 2), row('GPT-6.3 Astra (Max) extra', 3)],
   document: [row('Gemini Helium (ignore)', 1), row('Gemini Helium', 101)],
@@ -34,6 +35,7 @@ test('only listed versions and whole model names yield figures, one per board an
     assert.ok(typeof id === 'string' && id.length)
     return figure
   }), [
+    { source: 'arena', board: 'agent_task_outcome', family: 'opus', version: '5.6', effort: 'high', rank: 4, date },
     { source: 'arena', board: 'agent', family: 'astra', version: '6.3', effort: 'max', rank: 2, date },
     { source: 'arena', board: 'agent', family: 'astra', version: '6.3', effort: 'medium', rank: 8, date },
     { source: 'arena', board: 'agent', family: 'opus', version: '5.6', effort: 'high', rank: 4, date },

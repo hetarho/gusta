@@ -44,10 +44,11 @@ function boardRows(text, source, board) {
     throw new Error('invalid page')
   }
   const figures = new Map()
+  // A board names its figure `score`, `rating` or `index_score`. Only the rank is kept.
   for (const item of rows) {
-    const { model_name: name, organization, license, rank, category, leaderboard_publish_date: date, score, rating } = item?.row ?? {}
+    const { model_name: name, organization, license, rank, category, leaderboard_publish_date: date, score, rating, index_score: index } = item?.row ?? {}
     if (![name, organization, license].every(shortText) || category !== 'overall' ||
-        !Number.isSafeInteger(rank) || rank < 1 || !Number.isFinite(score ?? rating) ||
+        !Number.isSafeInteger(rank) || rank < 1 || !Number.isFinite(score ?? rating ?? index) ||
         typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date).toJSON()?.slice(0, 10) !== date) {
       throw new Error('invalid row')
     }
