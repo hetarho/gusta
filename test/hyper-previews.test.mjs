@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
+import { BRANCH_SERVE, SHOWCASE_STEPS } from '../src/branch-serve.mjs'
 import { choices } from '../src/choices.mjs'
 import { ENV, envNames } from '../src/env-names.mjs'
 import { PROJECT_ENV } from '../src/hyper-contract.mjs'
 import { previewCLI } from '../src/hyper-preview-cli.mjs'
-import { choiceStates, create, dropTree, markTree, PREVIEW, PREVIEW_IDLE_MS, removeOrphans, removeTree, removeUnchosen, routes } from '../src/hyper-previews.mjs'
+import { choiceStates, create, dropTree, PREVIEW, PREVIEW_IDLE_MS, removeOrphans, removeTree, removeUnchosen, routes } from '../src/hyper-previews.mjs'
+import { vibePrune } from '../src/prune.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { fakeHyper } from './helpers/fake-hyper.mjs'
@@ -224,12 +226,14 @@ test('without a public base the address opens through the private listener', asy
   assert.equal(text, 'screen')
 })
 
-// A repository whose land branch is `trunk`. `serve` does what `gusta hyper preview start` leaves behind.
+// A repository whose land branch is `trunk`. `serve` does what `gusta web preview start` leaves behind, the mark included, as
+// a running host has it on disk.
 async function repository(t) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-branches-')))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const root = path.join(base, 'shop')
   const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { encoding: 'utf8' })
+  const ownGit = tree => git('-C', tree, 'rev-parse', '--absolute-git-dir').trim()
   // Each commit changes a file of its own: a branch of empty commits changes nothing, and so counts as landed.
   const commit = message => {
     writeFileSync(path.join(root, `${message}.txt`), message)
@@ -248,14 +252,22 @@ async function repository(t) {
   const serve = async (name, port) => {
     const tree = path.join(worktreeHome(workspace), `preview-${name}`), record = path.join(records, `${name}.json`)
     git('worktree', 'add', '-q', '--detach', tree, name)
-    await markTree(tree)
+    writeFileSync(path.join(ownGit(tree), 'gusta-preview'), '')
     mkdirSync(path.join(tree, 'node_modules'))
     writeFileSync(path.join(tree, 'node_modules/installed.txt'), '')
     writeFileSync(record, JSON.stringify({ branch: name, path: tree, port, pid: 1 }))
     return { tree, record }
   }
-  return { base, root, git, commit, serve, home: worktreeHome(workspace) }
+  return { base, root, git, commit, serve, ownGit, records, home: worktreeHome(workspace) }
 }
+// A fake orchestrator. Run inside a project session, the command would call that session's own over its project channel.
+async function orchestrator(t) {
+  const hyper = await fakeHyper(t)
+  for (const name of Object.values(PROJECT_ENV).flatMap(envNames)) delete hyper.env[name]
+  return hyper
+}
+const startPreview = (root, name, command, { env }, more) =>
+  previewCLI('preview', ['start', '--branch', name, '--command', command, '--target', root], { env, stdout: { write() {} }, check: { refused: null }, ...more })
 const settled = async check => { for (let n = 0; !check(); n++) { assert.ok(n < 200, 'it did not happen'); await delay(20) } }
 
 test('a branch preview closes when its branch lands or is gone, and only its own worktree goes', async t => {
@@ -399,11 +411,8 @@ test('a worktree with changed or untracked files, one under prune-branches false
 test('a start that failed leaves no worktree, record or log', async t => {
   const { root, git, commit } = await repository(t)
   git('checkout', '-q', '-b', 'broken'); commit('broken'); git('checkout', '-q', 'trunk')
-  const { env, bodies } = await fakeHyper(t)
-  // Run inside a project session, the command would call that session's orchestrator over its project channel.
-  for (const name of Object.values(PROJECT_ENV).flatMap(envNames)) delete env[name]
-  const removed = []
-  const run = removeTree => previewCLI('preview', ['start', '--branch', 'broken', '--command', 'echo boom >&2; exit 3', '--target', root], { env, stdout: { write() {} }, removeTree })
+  const hyper = await orchestrator(t), { bodies } = hyper, removed = []
+  const run = removeTree => startPreview(root, 'broken', 'echo boom >&2; exit 3', hyper, { removeTree })
   let failure
   await assert.rejects(run(async (...args) => { removed.push(args); await dropTree(...args) }), error => { failure = error; return true })
   const [[asked, { file, tree }]] = removed
@@ -417,6 +426,37 @@ test('a start that failed leaves no worktree, record or log', async t => {
   assert.equal(bodies.at(-1).failed.name, 'broken')
   // A removal that fails is said, and the failure of the start stays the error.
   await assert.rejects(run(async () => { throw new Error('busy') }), error => /did not start/.test(error.message) && error.details.some(line => /busy/.test(line)))
+})
+
+test('a branch preview gets no time limit from the core, and the removal leaves it to the server', async t => {
+  const { root, git, commit, ownGit, records, home } = await repository(t)
+  git('checkout', '-q', '-b', 'mine'); commit('mine'); git('checkout', '-q', 'trunk')
+  const hyper = await orchestrator(t), { limitMs } = BRANCH_SERVE
+  // Whatever the core gives a limit is over at once.
+  BRANCH_SERVE.limitMs = 1
+  t.after(() => { BRANCH_SERVE.limitMs = limitMs })
+  await startPreview(root, 'mine', `node -e "setInterval(()=>{try{process.kill(${process.pid},0)}catch{process.exit()}},200);require('http').createServer((q,s)=>s.end('up')).listen(process.env.PORT,'127.0.0.1')"`, hyper)
+  const [{ port, stop: { pid } }] = hyper.open.values()
+  t.after(() => { try { process.kill(-pid, 'SIGKILL') } catch { /* It ended. */ } })
+
+  // On disk it is what a running host has: the names, the record and the mark.
+  const file = readdirSync(records).find(name => name.endsWith('.json')), record = JSON.parse(readFileSync(path.join(records, file), 'utf8'))
+  assert.match(file, /^mine-[0-9a-f]{8}\.json$/)
+  const tree = path.join(home, `preview-${path.basename(file, '.json')}`), log = path.join(records, file.replace(/json$/, 'log'))
+  assert.deepEqual(record, { branch: 'mine', path: tree, port, pid, log, startedAt: new Date(record.startedAt).toISOString() })
+  assert.deepEqual(readdirSync(ownGit(tree)).filter(name => name.startsWith('gusta-')), ['gusta-preview'])
+
+  // `vibe showcase` does not know it, and `vibe prune` takes nothing of it a year later, running or not.
+  const later = () => Date.now() + 365 * 24 * 60 * 60 * 1000, preview = { tree, record: path.join(records, file) }
+  const pruned = async () => { const { stopped, pruned, kept } = await vibePrune({ targetRoot: root, now: later }); return [stopped, pruned, kept] }
+  assert.deepEqual((await SHOWCASE_STEPS.list({ targetRoot: root }, { check: { refused: null } })).showcases, [])
+  assert.deepEqual(await pruned(), [undefined, [], []])
+  assert.equal(await (await fetch(`http://127.0.0.1:${port}/`)).text(), 'up')
+  process.kill(-pid, 'SIGKILL')
+  assert.deepEqual(await pruned(), [undefined, [], []])
+  assert.equal(left(preview).length, 3)
+  // The server's own closing does.
+  assert.deepEqual([await removeTree(root, { name: 'mine', port }), left(preview)], [[], []])
 })
 
 test('a branch landed by a squash closes, also when its preview opened after the landing', async t => {

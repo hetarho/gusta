@@ -78,21 +78,23 @@ const LOCAL_COMMANDS = {
   doctor: { withoutCopy: true, cwd: HYPER_USERS.root },
 }
 
-// How `gusta hyper preview` runs on this account: {refused: message}, {handOver: true} to the service user,
-// {ownServer: true} as the service user, or {} as usual.
+// How `gusta web preview` runs on this account: {refused: message}, {handOver: true} to the service user,
+// {ownServer: true} as the service user, or {} as usual. A start that may run is {refused: null}: the core serves nothing
+// without that answer (src/branch-serve.mjs).
 // Starting one runs the project's code, so only the project user does, or the caller in a declared development run (ARCH-18).
 // Who runs this counts, not what the environment holds: anyone can set a project token there.
 async function previewRoute(step, { t, dev, call, uid = process.getuid?.(), platform = process.platform }) {
-  if (platform !== 'linux' || !['start', 'list', 'stop'].includes(step)) return {}
+  const passed = step === 'start' ? { refused: null } : {}
+  if (platform !== 'linux' || !['start', 'list', 'stop'].includes(step)) return passed
   const accounts = await inspectUsers({ call }), { service, project, problems } = accounts
   const refused = ({ en, ko }) => ({ refused: t(en, ko) })
   // On a sound host one rule says who runs project code, here and for `vibe showcase` (ARCH-43). Any other machine keeps the
   // answers below, which let through callers that the rule refuses.
   if (step === 'start' && service && project && !problems.length) {
     const refusal = await projectCodeRefusal({ call, uid, platform, accounts })
-    return refusal ? refused(refusal) : {}
+    return refusal ? refused(refusal) : passed
   }
-  if (uid !== 0 && uid === project?.uid || (step === 'start' ? developmentRun({ dev, uid, accounts }) : !service)) return {}
+  if (uid !== 0 && uid === project?.uid || (step === 'start' ? developmentRun({ dev, uid, accounts }) : !service)) return passed
   if (step === 'start') return refused(service ? PROJECT_CODE.notIts : PROJECT_CODE.noUser)
   return uid === service.uid ? { ownServer: true } : { handOver: true }
 }
@@ -198,7 +200,8 @@ export async function hyperCLI(args, { word = 'vps', ...deps } = {}) {
   const refused = command === 'serve' ? await serveRefusal({ dev, ...deps.serviceUser }) : preview.refused
   if (refused) throw new SkillPackageError(refused)
   if (preview.ownServer) return serverPreviews(rest, { t, ...deps })
-  return runModule(`gusta ${word} ${command}`, HYPER_COMMANDS[command], [command, rest, deps], deps.load)
+  // The preview command gets the answer too, for the core that its start serves with.
+  return runModule(`gusta ${word} ${command}`, HYPER_COMMANDS[command], [command, rest, command === 'preview' ? { ...deps, check: preview } : deps], deps.load)
 }
 
 function notRunning(t) {

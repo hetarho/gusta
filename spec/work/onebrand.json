@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T15:03:19.192Z",
-  "sourceCommit": "c9b3a58fb6a7b88d773cc0646e475a9f8672c5a8",
+  "snapshotAt": "2026-12-28T15:28:50.004Z",
+  "sourceCommit": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,12 +113,12 @@
   },
   "summary": {
     "total": 19,
-    "completed": 14,
-    "remaining": 5,
+    "completed": 15,
+    "remaining": 4,
     "running": 0,
     "review": 0,
     "blocked": 0,
-    "unassigned": 5
+    "unassigned": 4
   },
   "tasks": [
     {
@@ -166,16 +166,6 @@
       "dep": [
         "T665",
         "T666"
-      ],
-      "status": "todo"
-    },
-    {
-      "id": "T687",
-      "title": "The host's preview command serves a branch through the core module, and `list` and `stop` keep their own path",
-      "dep": [
-        "T656",
-        "T676",
-        "T695"
       ],
       "status": "todo"
     }
@@ -1475,6 +1465,8 @@
       "submittedBase": "c9b3a58fb6a7b88d773cc0646e475a9f8672c5a8",
       "submissionId": "4f1e37b0-c421-40d2-9b24-c4c775d14531",
       "submittedAt": "2026-12-28T15:02:22.826Z",
+      "integratedCommit": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb",
+      "integratedAt": "2026-12-28T15:03:19.994Z",
       "risk": null,
       "dispatch": {
         "id": "36c49bbf-2d1d-4665-b382-bd8d448c045e",
@@ -1537,6 +1529,88 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T15:02:22.410Z",
           "finishedAt": "2026-12-28T15:02:22.660Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T15:03:19.529Z",
+          "finishedAt": "2026-12-28T15:03:19.747Z"
+        }
+      ]
+    },
+    {
+      "id": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "group": "onebrand",
+      "taskId": "T687",
+      "tasks": [
+        "T687"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-28T15:03:21.917Z",
+      "startCommit": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb",
+      "verifiedCommit": "55c8ef8b2b848cc3baecca2d39b05d2fbe4c3158",
+      "submittedBase": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb",
+      "submissionId": "f53ddcea-48e8-4384-82be-62e6b7ec80f1",
+      "submittedAt": "2026-12-28T15:27:57.283Z",
+      "risk": null,
+      "dispatch": {
+        "id": "34369645-aa4a-44ec-a9ee-d95a533854b6",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-28T15:27:58.256Z",
+        "finishedAt": "2026-12-28T15:28:49.042Z",
+        "error": null,
+        "summary": "T687 at 55c8ef8b meets its five acceptance items by reading the diff against 7ddef33a. `start` takes tipOf, checkOut, launch, answered and stopGroup from the core through `serveSteps(check)`, which refuses before any Git runs in the project when the route's answer is missing. `previewRoute` passes and refuses the same callers as before, and `hyperCLI` overrides any `check` its own caller supplies. `list` and `stop` use only the registry. The worktree prefix, the mark, the record and the log names are unchanged on disk, and a preview gets no limit and no watcher. The behaviour differences I found (reuse of any clean marked worktree, 50 ms polling, the wait after SIGKILL, taskkill on Windows, orphan clearing past a missing folder) are all stated in the task result and conflict with no cited decision. I ran no tests: the host's submission record holds only the lint run, and the 852 passing tests and the parent-commit comparisons are the worker's report. The full suite, including test/hyper-e2e.test.mjs, is left to the final gate. macOS and Windows were not run, as the task says."
+      },
+      "review": {
+        "id": "0171ad2a-c80a-4406-9650-dfb4a0283483",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T687 at 55c8ef8b meets its five acceptance items by reading the diff against 7ddef33a. `start` takes tipOf, checkOut, launch, answered and stopGroup from the core through `serveSteps(check)`, which refuses before any Git runs in the project when the route's answer is missing. `previewRoute` passes and refuses the same callers as before, and `hyperCLI` overrides any `check` its own caller supplies. `list` and `stop` use only the registry. The worktree prefix, the mark, the record and the log names are unchanged on disk, and a preview gets no limit and no watcher. The behaviour differences I found (reuse of any clean marked worktree, 50 ms polling, the wait after SIGKILL, taskkill on Windows, orphan clearing past a missing folder) are all stated in the task result and conflict with no cited decision. I ran no tests: the host's submission record holds only the lint run, and the 852 passing tests and the parent-commit comparisons are the worker's report. The full suite, including test/hyper-e2e.test.mjs, is left to the final gate. macOS and Windows were not run, as the task says.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T687 · src/branch-serve.mjs:302-303",
+            "message": "`serve` still takes `takenPorts` and `limitMs: null`, which were added for this task. The preview command now uses `serveSteps` instead, so no production caller passes either one; only test/branch-serve.test.mjs and test/branch-serve-prune.test.mjs do. The comment 'another end is the caller's' describes a caller that does not exist. Optional: in a later task that may touch those tests, drop `takenPorts` and test the port exclusion through the exported `freePort(taken)`, and decide whether `limitMs: null` stays as a test-only option. The task result already states this limit, so it does not block."
+          }
+        ],
+        "commit": "55c8ef8b2b848cc3baecca2d39b05d2fbe4c3158",
+        "baseCommit": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb",
+        "submissionId": "f53ddcea-48e8-4384-82be-62e6b7ec80f1",
+        "createdAt": "2026-12-28T15:27:57.761Z",
+        "finishedAt": "2026-12-28T15:28:49.023Z"
+      },
+      "steps": [
+        {
+          "taskId": "T687",
+          "commit": "55c8ef8b2b848cc3baecca2d39b05d2fbe4c3158",
+          "at": "2026-12-28T15:27:57.270Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T15:27:56.815Z",
+              "finishedAt": "2026-12-28T15:27:57.065Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T15:27:56.815Z",
+          "finishedAt": "2026-12-28T15:27:57.065Z"
         }
       ]
     }
@@ -10260,6 +10334,363 @@
       "group": "onebrand",
       "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
       "taskId": "T695",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 372,
+      "at": "2026-12-28T15:03:19.850Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T15:03:19.529Z",
+            "finishedAt": "2026-12-28T15:03:19.747Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 373,
+      "at": "2026-12-28T15:03:19.994Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6101e4fc-361e-4f14-8174-e6272c81a8b6",
+      "taskId": "T695",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb",
+        "integratedAt": "2026-12-28T15:03:19.994Z"
+      }
+    },
+    {
+      "sequence": 374,
+      "at": "2026-12-28T15:03:21.917Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+        "group": "onebrand",
+        "taskId": "T687",
+        "tasks": [
+          "T687"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T15:03:21.917Z",
+        "startCommit": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb"
+      }
+    },
+    {
+      "sequence": 375,
+      "at": "2026-12-28T15:03:22.399Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 376,
+      "at": "2026-12-28T15:03:22.642Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c66f1511-1015-46d9-8494-1848e6a6e31a",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T15:03:22.642Z"
+        }
+      }
+    },
+    {
+      "sequence": 377,
+      "at": "2026-12-28T15:03:22.663Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c66f1511-1015-46d9-8494-1848e6a6e31a",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T15:03:22.642Z"
+        }
+      }
+    },
+    {
+      "sequence": 378,
+      "at": "2026-12-28T15:27:56.410Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 379,
+      "at": "2026-12-28T15:27:56.629Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 380,
+      "at": "2026-12-28T15:27:56.670Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 381,
+      "at": "2026-12-28T15:27:57.283Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "55c8ef8b2b848cc3baecca2d39b05d2fbe4c3158",
+        "submittedBase": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb",
+        "submissionId": "f53ddcea-48e8-4384-82be-62e6b7ec80f1",
+        "submittedAt": "2026-12-28T15:27:57.283Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T687",
+            "commit": "55c8ef8b2b848cc3baecca2d39b05d2fbe4c3158",
+            "at": "2026-12-28T15:27:57.270Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T15:27:56.815Z",
+                "finishedAt": "2026-12-28T15:27:57.065Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T15:27:56.815Z",
+            "finishedAt": "2026-12-28T15:27:57.065Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 382,
+      "at": "2026-12-28T15:27:57.298Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "c66f1511-1015-46d9-8494-1848e6a6e31a",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T15:03:22.642Z",
+          "finishedAt": "2026-12-28T15:27:57.298Z",
+          "error": null,
+          "summary": "T687 is done: on a host, `gusta web preview start` now serves a branch with the core's functions in `src/branch-serve.mjs`. The preview command adds only the registry, the address and its own record. All five acceptance items are ticked and the task's result is filled in. Nothing is committed or staged.\n\nWhat changed:\n- **Core:** `serveSteps(check)` hands out the branch lookup, worktree, start, wait and group stop that `vibe showcase serve` also runs. It refuses without an answer on who may run project code.\n- **Preview command:** its own copies are gone. Only `start` asks the core for these functions, before any Git runs in the project; `list` and `stop` never do. `freePort(env)` stays for Live and calls the core's port function.\n- **Entry:** `previewRoute` passes the same callers as before. For a start its answer is now `{ refused: null }`, and `hyperCLI` hands that on.\n- **On disk:** preview names, records and the `gusta-preview` mark are unchanged.\n\nChecks:\n- `vibe check --tier task` passed: the lint, then 852 tests in 46 affected files, none failed or skipped. The lint passed again after the result was written.\n- 49 command scenarios gave the same output, records and refs as the parent commit.\n- 36 rules were broken one at a time in a copy, and a test caught each.\n- Previews started by either version could be taken over and removed by the other.\n- A real start, list, stop and failed start as the project user, against a stand-in server, printed what the parent commit prints.\n\nA few small differences show in no answer, such as a faster check for the screen and `taskkill` on Windows. The task's result lists them.\n\nNot run, left to the final gate: the full suite (including `test/hyper-e2e.test.mjs`), builds and packaging. macOS, Windows and accounts other than the project user were only simulated.\n\nOne leftover: the core's `serve` still accepts `takenPorts` and `limitMs: null`, which only `test/branch-serve.test.mjs` passes now. That file is outside this task's touches."
+        }
+      }
+    },
+    {
+      "sequence": 383,
+      "at": "2026-12-28T15:27:57.761Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "0171ad2a-c80a-4406-9650-dfb4a0283483",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "55c8ef8b2b848cc3baecca2d39b05d2fbe4c3158",
+          "baseCommit": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb",
+          "submissionId": "f53ddcea-48e8-4384-82be-62e6b7ec80f1",
+          "createdAt": "2026-12-28T15:27:57.761Z"
+        }
+      }
+    },
+    {
+      "sequence": 384,
+      "at": "2026-12-28T15:27:58.256Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "34369645-aa4a-44ec-a9ee-d95a533854b6",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T15:27:58.256Z"
+        }
+      }
+    },
+    {
+      "sequence": 385,
+      "at": "2026-12-28T15:27:58.275Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "34369645-aa4a-44ec-a9ee-d95a533854b6",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T15:27:58.256Z"
+        }
+      }
+    },
+    {
+      "sequence": 386,
+      "at": "2026-12-28T15:28:49.023Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "0171ad2a-c80a-4406-9650-dfb4a0283483",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T687 at 55c8ef8b meets its five acceptance items by reading the diff against 7ddef33a. `start` takes tipOf, checkOut, launch, answered and stopGroup from the core through `serveSteps(check)`, which refuses before any Git runs in the project when the route's answer is missing. `previewRoute` passes and refuses the same callers as before, and `hyperCLI` overrides any `check` its own caller supplies. `list` and `stop` use only the registry. The worktree prefix, the mark, the record and the log names are unchanged on disk, and a preview gets no limit and no watcher. The behaviour differences I found (reuse of any clean marked worktree, 50 ms polling, the wait after SIGKILL, taskkill on Windows, orphan clearing past a missing folder) are all stated in the task result and conflict with no cited decision. I ran no tests: the host's submission record holds only the lint run, and the 852 passing tests and the parent-commit comparisons are the worker's report. The full suite, including test/hyper-e2e.test.mjs, is left to the final gate. macOS and Windows were not run, as the task says.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T687 · src/branch-serve.mjs:302-303",
+              "message": "`serve` still takes `takenPorts` and `limitMs: null`, which were added for this task. The preview command now uses `serveSteps` instead, so no production caller passes either one; only test/branch-serve.test.mjs and test/branch-serve-prune.test.mjs do. The comment 'another end is the caller's' describes a caller that does not exist. Optional: in a later task that may touch those tests, drop `takenPorts` and test the port exclusion through the exported `freePort(taken)`, and decide whether `limitMs: null` stays as a test-only option. The task result already states this limit, so it does not block."
+            }
+          ],
+          "commit": "55c8ef8b2b848cc3baecca2d39b05d2fbe4c3158",
+          "baseCommit": "7ddef33ad4ecd292d94bb9613d850a1f7ac1aedb",
+          "submissionId": "f53ddcea-48e8-4384-82be-62e6b7ec80f1",
+          "createdAt": "2026-12-28T15:27:57.761Z",
+          "finishedAt": "2026-12-28T15:28:49.023Z"
+        }
+      }
+    },
+    {
+      "sequence": 387,
+      "at": "2026-12-28T15:28:49.042Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "34369645-aa4a-44ec-a9ee-d95a533854b6",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T15:27:58.256Z",
+          "finishedAt": "2026-12-28T15:28:49.042Z",
+          "error": null,
+          "summary": "T687 at 55c8ef8b meets its five acceptance items by reading the diff against 7ddef33a. `start` takes tipOf, checkOut, launch, answered and stopGroup from the core through `serveSteps(check)`, which refuses before any Git runs in the project when the route's answer is missing. `previewRoute` passes and refuses the same callers as before, and `hyperCLI` overrides any `check` its own caller supplies. `list` and `stop` use only the registry. The worktree prefix, the mark, the record and the log names are unchanged on disk, and a preview gets no limit and no watcher. The behaviour differences I found (reuse of any clean marked worktree, 50 ms polling, the wait after SIGKILL, taskkill on Windows, orphan clearing past a missing folder) are all stated in the task result and conflict with no cited decision. I ran no tests: the host's submission record holds only the lint run, and the 852 passing tests and the parent-commit comparisons are the worker's report. The full suite, including test/hyper-e2e.test.mjs, is left to the final gate. macOS and Windows were not run, as the task says."
+        }
+      }
+    },
+    {
+      "sequence": 388,
+      "at": "2026-12-28T15:28:49.158Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "23341b03-4428-4dd3-9c0c-bf5dfbbf909c",
+      "taskId": "T687",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

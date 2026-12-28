@@ -1,5 +1,6 @@
-// `vibe showcase`: one branch of a project served on this machine (ARCH-43), with no server beside it. The branch is the
-// user's: its tip is shown from a detached worktree made for it, and nothing here creates, moves or deletes a branch.
+// One branch of a project served on this machine (ARCH-43): `vibe showcase`, which needs no server, and the steps that
+// `gusta web preview start` serves with. The branch is the user's: its tip is shown from a detached worktree made for it, and
+// nothing here creates, moves or deletes a branch.
 import { execFile, spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { access, lstat, mkdir, open, readFile, readdir, rm, writeFile } from 'node:fs/promises'
@@ -56,6 +57,13 @@ async function detach(command, args, options) {
   return child.pid
 }
 
+// Starts the serve command in a shell, with its port as $PORT and what it prints in the file `log`.
+async function launch(command, { cwd, port, log, env = process.env }) {
+  const file = await open(log, 'w', 0o600)
+  try { return await detach(command, [], { cwd, shell: true, env: { ...env, PORT: String(port) }, stdio: ['ignore', file.fd, file.fd] }) }
+  finally { await file.close() }
+}
+
 // Signals the group: 'told', 'gone' when nothing of it runs, or 'foreign' when it is another account's.
 function tell(pid, signal) {
   try { process.kill(WINDOWS ? pid : -pid, signal); return 'told' }
@@ -90,7 +98,7 @@ async function running({ pid, born, startedAt }) {
 }
 
 // A free port of 127.0.0.1. `taken` names ports that a program holds on another address, which leaves them free here.
-async function freePort(taken) {
+export async function freePort(taken) {
   for (;;) {
     const port = await new Promise((resolve, reject) => {
       const probe = net.createServer().once('error', reject).listen(0, '127.0.0.1', () => {
@@ -102,29 +110,33 @@ async function freePort(taken) {
   }
 }
 
-async function answered({ t }, { pid, port }, readyMs, probe) {
+// Waits until the screen answers. Returns null then, and otherwise {ended: true} or, when the time is over, the last `status`
+// it gave. `alive` says whether the command still runs: by default while anything of its group does. The watcher needs none
+// of what the probe loads.
+async function answered({ pid, port }, readyMs, { alive = pid => tell(pid, 0) !== 'gone', probe } = {}) {
+  probe ??= (await import('./vibe-ab.mjs')).probeView
   const until = Date.now() + readyMs
   for (let answer; !answer?.ok;) {
-    if (tell(pid, 0) === 'gone') fail(t('the serve command ended before the screen answered.', '화면이 응답하기 전에 서빙 명령이 끝났습니다.'))
+    if (!alive(pid)) return { ended: true }
     const left = until - Date.now()
-    if (left <= 0) fail(t(
-      `the screen did not answer on 127.0.0.1:$PORT within ${readyMs} ms${answer?.status ? ` (last status ${answer.status})` : ''}.`,
-      `화면이 ${readyMs}ms 안에 127.0.0.1:$PORT에서 응답하지 않았습니다${answer?.status ? `(마지막 상태 ${answer.status})` : ''}.`))
+    if (left <= 0) return { status: answer?.status }
     answer = await probe(`http://127.0.0.1:${port}/`, left)
     if (!answer.ok) await sleep(Math.min(50, left))
   }
+  return null
 }
 
 // ---- The worktree and the record ----
 
-// The mark of a worktree made here, in that worktree's own Git folder. Other work can stand beside it under a name that
-// starts the same way, so without the mark a worktree is nobody's to check out or remove here.
-const MARK = 'gusta-showcase'
-const markOf = async tree => path.join((await git(tree, ['rev-parse', '--absolute-git-dir'])).trim(), MARK)
-const marked = tree => markOf(tree).then(there, () => false)
+// The worktrees of one kind have names that start with `prefix`, and each carries the `mark`, a file in its own Git folder.
+// Other work can stand beside them under a name that starts the same way, so without the mark a worktree is nobody's to
+// check out or remove here.
+const TREES = { prefix: 'showcase-', mark: 'gusta-showcase' }
+const markOf = async (tree, mark) => path.join((await git(tree, ['rev-parse', '--absolute-git-dir'])).trim(), mark)
+export const isMarked = (tree, mark) => markOf(tree, mark).then(there, () => false)
 
-const PREFIX = 'showcase-'
-const nameOf = branch => `${branch.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${createHash('sha256').update(branch).digest('hex').slice(0, 8)}`
+// What a branch is called in the names of its worktrees and records.
+export const nameOf = branch => `${branch.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${createHash('sha256').update(branch).digest('hex').slice(0, 8)}`
 const locked = (ctx, branch, run) => controlTransaction(path.join(ctx.records, `${nameOf(branch)}.lock`), run, { wait: BRANCH_SERVE.lockMs })
 const logOf = ({ file }) => file.replace(/json$/, 'log')
 const save = ({ file, ...run }) => atomicJSON(file, run)
@@ -156,26 +168,31 @@ async function tipOf(root, branch) {
 
 const withFiles = t => t('it holds changed or untracked files', '바뀐 파일이나 추적하지 않는 파일이 있습니다')
 
-// Checks the tip out, detached so that the branch can stay checked out where it is. A worktree that an earlier run left is
-// used again when nothing in it can be lost, `last` before the others. One that holds a changed or untracked file is left as
-// it is, and the next free name beside it is taken. Returns the worktree and those that stay for their files.
-async function checkOut(ctx, branch, tip, last) {
-  await git(ctx.root, ['worktree', 'prune'])
-  const base = path.join(ctx.home, PREFIX + nameOf(branch)), found = []
-  for (const name of (await readdir(ctx.home).catch(() => [])).sort()) {
-    const tree = path.join(ctx.home, name)
-    if ((tree === base || tree.startsWith(`${base}.`)) && await marked(tree)) found.push({ tree, clean: await worktreeClean({ cwd: tree, git }) })
+// Checks the tip out in the folder `home`, detached so that the branch can stay checked out where it is. A worktree that an
+// earlier run left is used again when nothing in it can be lost, `last` before the others. One that holds a changed or
+// untracked file is left as it is, and the next free name beside it is taken. With `force` it is `last` that is used again,
+// whatever tools changed in it. Returns the worktree and the paths of those that stay for their files.
+async function checkOut({ root, home, prefix, mark }, branch, tip, { last, force = false } = {}) {
+  if (force && last && path.dirname(last) === home && await there(path.join(last, '.git'))) {
+    await git(last, ['checkout', '--quiet', '--force', '--detach', tip])
+    return { tree: last, kept: [] }
   }
-  const kept = found.filter(({ clean }) => !clean).map(({ tree }) => ({ path: tree, why: withFiles(ctx.t) }))
+  await git(root, ['worktree', 'prune'])
+  const base = path.join(home, prefix + nameOf(branch)), found = []
+  for (const name of (await readdir(home).catch(() => [])).sort()) {
+    const tree = path.join(home, name)
+    if ((tree === base || tree.startsWith(`${base}.`)) && await isMarked(tree, mark)) found.push({ tree, clean: await worktreeClean({ cwd: tree, git }) })
+  }
+  const kept = found.filter(({ clean }) => !clean).map(({ tree }) => tree)
   const free = found.filter(({ clean }) => clean).map(({ tree }) => tree)
   let tree = free.includes(last) ? last : free[0]
   if (tree) await git(tree, ['checkout', '--quiet', '--detach', tip])
   else {
     tree = base
     for (let next = 2; await there(tree); next++) tree = `${base}.${next}`
-    await mkdir(ctx.home, { recursive: true })
-    await git(ctx.root, ['worktree', 'add', '--quiet', '--detach', tree, tip])
-    await writeFile(await markOf(tree), '')
+    await mkdir(home, { recursive: true })
+    await git(root, ['worktree', 'add', '--quiet', '--detach', tree, tip])
+    await writeFile(await markOf(tree, mark), '')
   }
   return { tree, kept }
 }
@@ -184,7 +201,7 @@ async function checkOut(ctx, branch, tip, last) {
 // {bytes}. `here`, `prunes` and `measure` of the context are the removal's (pruneServed).
 async function removeTree(ctx, tree) {
   if (!await there(tree)) return { bytes: 0 }
-  if (!await marked(tree)) return { why: ctx.t('it is not the worktree of a served branch', '띄운 브랜치의 worktree가 아닙니다') }
+  if (!await isMarked(tree, TREES.mark)) return { why: ctx.t('it is not the worktree of a served branch', '띄운 브랜치의 worktree가 아닙니다') }
   if (path.resolve(tree) === ctx.here) return { why: ctx.t('this command runs in it', '지금 이 worktree에서 실행 중입니다') }
   if (!(ctx.prunes ?? await readSetting({ root: ctx.root }, 'prune-branches'))) return { why: 'SETTINGS prune-branches: false' }
   if (!await worktreeClean({ cwd: tree, git })) return { why: withFiles(ctx.t) }
@@ -258,7 +275,7 @@ export async function pruneServed({ workspace, root, prunes, uid, measure, now =
     await locked(ctx, found.branch, async () => {
       // Read again: a serve or a stop that held the lock may have changed the record.
       const run = await runIn(file), stood = await there(run.path)
-      if (!run.branch || (stood && !await marked(run.path))) return
+      if (!run.branch || (stood && !await isMarked(run.path, TREES.mark))) return
       if (await running(run) && !(Date.parse(run.endsAt) <= now())) return keep(run, '시간 한도 안에서 돌고 있습니다', false)
       const { ran, kept, bytes } = await end(ctx, run)
       if (ran) result.stopped.push(run.branch)
@@ -272,6 +289,13 @@ export async function pruneServed({ workspace, root, prunes, uid, measure, now =
 }
 
 // ---- The steps ----
+
+// What serves a branch, for a command that has a record and ends of its own: a host's preview (HYPER-6). No time limit and no
+// watcher come with it.
+export function serveSteps(check) {
+  permitted(check)
+  return { tipOf, checkOut, launch, answered, stopGroup }
+}
 
 const shown = ({ branch, port, pid, path, commit, startedAt, endsAt }) => ({ branch, url: `http://127.0.0.1:${port}`, port, pid, path, commit, startedAt, endsAt })
 
@@ -297,22 +321,23 @@ async function serve(options = {}, { check, limitMs = BRANCH_SERVE.limitMs, take
         await save({ ...before, pid: null })
         last = before.path
       }
-      const place = await checkOut(ctx, branch, tip, last)
-      kept = place.kept
-      run = { schemaVersion: 1, id: randomUUID(), branch, commit: tip, path: place.tree, file: path.join(ctx.records, `${path.basename(place.tree).slice(PREFIX.length)}.json`) }
+      const place = await checkOut({ ...ctx, ...TREES }, branch, tip, { last })
+      kept = place.kept.map(path => ({ path, why: withFiles(t) }))
+      run = { schemaVersion: 1, id: randomUUID(), branch, commit: tip, path: place.tree, file: path.join(ctx.records, `${path.basename(place.tree).slice(TREES.prefix.length)}.json`) }
       // From here on the worktree has a record, whatever cuts this start.
       await save(run)
-      const port = await freePort(takenPorts), log = await open(logOf(run), 'w', 0o600)
-      try {
-        const pid = await detach(command, [], { cwd: run.path, shell: true, env: { ...process.env, PORT: String(port) }, stdio: ['ignore', log.fd, log.fd] })
-        const start = now(), iso = time => new Date(time).toISOString()
-        run = { ...run, port, pid, born: await bornAt(pid), startedAt: iso(start), ...(limitMs ? { endsAt: iso(start + limitMs) } : {}) }
-      } finally { await log.close() }
+      const port = await freePort(takenPorts), pid = await launch(command, { cwd: run.path, port, log: logOf(run) })
+      const start = now(), iso = time => new Date(time).toISOString()
+      run = { ...run, port, pid, born: await bornAt(pid), startedAt: iso(start), ...(limitMs ? { endsAt: iso(start + limitMs) } : {}) }
       await save(run)
       if (limitMs) await startWatcher(ctx, run)
     })
-    // Outside the lock, so that a stop can end a start that does not answer. The watcher needs none of what this loads.
-    await answered(ctx, run, readyMs, probe ?? (await import('./vibe-ab.mjs')).probeView)
+    // Outside the lock, so that a stop can end a start that does not answer.
+    const missed = await answered(run, readyMs, { probe })
+    if (missed) fail(missed.ended
+      ? t('the serve command ended before the screen answered.', '화면이 응답하기 전에 서빙 명령이 끝났습니다.')
+      : t(`the screen did not answer on 127.0.0.1:$PORT within ${readyMs} ms${missed.status ? ` (last status ${missed.status})` : ''}.`,
+        `화면이 ${readyMs}ms 안에 127.0.0.1:$PORT에서 응답하지 않았습니다${missed.status ? `(마지막 상태 ${missed.status})` : ''}.`))
   } catch (error) {
     const details = [...error.details ?? []]
     if (run) {
