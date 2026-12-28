@@ -49,7 +49,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T646 | The sketch commands say at once when the room does not show the sketch | ARCH | - | todo |
+| T646 | The sketch commands say at once when the room does not show the sketch | ARCH | - | doing@261228.spu1 |
 | T647 | The exhibits of a room name the sketch previews that have no saved record | HYPER ARCH | - | todo |
 | T648 | The Sketch view shows a notice for a sketch preview that is not saved | HYPER | T647 | todo |
 

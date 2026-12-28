@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, readdir, rm, rmdir, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, readdir, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { inspectWorkspace, git } from './workspace.mjs'
@@ -6,7 +6,8 @@ import { designOf } from './interactive-state.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { vibePlanPush } from './vibe-plan.mjs'
 import { parseState, renderState } from './state-doc.mjs'
-import { sections, quoteLine, quoteFields, rowCells } from './spec-format.mjs'
+import { sections, quoteLine, quoteFields, rowCells, tableRows } from './spec-format.mjs'
+import { metadata } from './frontmatter.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { settleChoice, settleByRecord } from './choices.mjs'
@@ -73,13 +74,43 @@ export async function restoreWireframes(root, slug) {
   return { restored: restored.sort(), removed: removed.sort(), conflicts: conflicts.sort() }
 }
 
+// What a save keeps of the drafts: while stage 2 is open every file, once it has ended the kept views and their css·svg.
+const keeps = (kept, stage) => (file) => stage < 2 || (kept.size > 0 && (!file.endsWith('.html') || kept.has(file)))
+const isPage = (file) => file.endsWith('.html')
+
+// The line that says the Sketch view does not show what .tmp/sketch/<slug>/ serves (ARCH-40), or null when it does. Asked
+// after restoreWireframes: a saved file missing here was deleted here. A settled record hangs nothing more, so no line.
+export async function unsavedNotice(root, slug) {
+  const read = (file) => readFile(path.join(root, 'spec', 'ideation', file), 'utf8').catch(() => null)
+  const text = await read(`${slug}.md`)
+  if (text === null && await read(`done/${slug}.md`) !== null) return null
+  const { stage } = sketchStage(text ?? '', slug), kept = keptViews(text ?? '', slug)
+  if (stage >= 3 || /^(ready|converted)@/.test(quoteFields(quoteLine(text ?? '') ?? '').get('st') ?? '') || (stage === 2 && !kept.size)) return null
+  const theirs = await wireframes(viewsOf(root, slug)), ours = await wireframes(draftsOf(root, slug))
+  if (text === null || ![...theirs.keys()].some(isPage)) return `저장된 기록이 없어 Sketch 뷰에 아직 보이지 않습니다. 와이어프레임을 그린 뒤 vibe sketch save ${slug}를 실행하세요.`
+  const changed = [...new Set([...ours.keys(), ...theirs.keys()])].filter((file) => keeps(kept, stage)(file) && ours.get(file) !== theirs.get(file)).sort()
+  return changed.length ? `저장된 것과 다른 와이어프레임은 Sketch 뷰에 아직 보이지 않습니다(${changed.join(', ')}). vibe sketch save ${slug}를 실행하세요.` : null
+}
+
+// The format errors `gusta lint` would give for this one document, as saved with its wireframes.
+async function formatErrors({ root, slug, text, state }) {
+  const { ideationChecks } = await import('./spec-lint.mjs')
+  const file = `ideation/${slug}.md`, errors = metadata(text, 'ideation').errors.map((message) => `${file}: ${message}`)
+  const ssotInfo = new Map()
+  for (const [id] of tableRows(sections(state).get('ssot'))) {
+    if (/^[A-Z]{2,6}$/.test(id ?? '')) ssotInfo.set(id, { doc: await stat(path.join(root, 'spec', 'ssot', `${id}.md`)).then(() => true, () => false) })
+  }
+  ideationChecks({ content: text, file, slug, archived: false, folder: new Set((await wireframes(viewsOf(root, slug))).keys()), ssotInfo, errors, warnings: [] })
+  return errors
+}
+
 // .tmp/sketch/<slug>/ → spec/ideation/<slug>/. While stage 2 is open every draft goes; once it has
 // ended only the kept views (and their css·svg) stay, so a dropped draft leaves the document's folder.
 // A stage that ended keeping no view leaves no file there.
 async function saveWireframes(root, slug, { kept, stage }) {
   const drafts = draftsOf(root, slug), views = viewsOf(root, slug)
   const [ours, theirs, synced] = [await wireframes(drafts), await wireframes(views), await readSynced(drafts)]
-  const wanted = (file) => stage < 2 || (kept.size > 0 && (!file.endsWith('.html') || kept.has(file)))
+  const wanted = keeps(kept, stage)
   const missing = [...kept].filter((file) => !ours.has(file) && !theirs.has(file))
   if (missing.length) fail(`## views의 [o] 줄이 가리키는 와이어프레임이 없습니다. .tmp/sketch/${slug}/에 그리거나 줄을 고친 뒤 다시 실행하세요.`, missing.map((file) => `${slug}/${file}`))
   const copied = [], removed = [], next = {}
@@ -139,7 +170,9 @@ async function closeShowcase(root, slug, deps) {
 // choice of sketch:<slug>, none kept as dropped — also over the choice an earlier save of this record made. `settled`
 // is then { selected, recorded, shared }: the choice that stands, `recorded` false when no choice was written (no
 // wireframe was ever saved, or the write failed: the record itself still settles it). `kept: true` marks a drop that left
-// the choice another device made since standing. `showcase` is what closeShowcase did, when the record is past that stage.
+// the choice another device made since standing. Two notices never refuse a save (ARCH-40): `noWireframe` says that an open
+// record holds no wireframe page, `formatErrors` lists what `gusta lint` refuses in the document.
+// `showcase` is what closeShowcase did, when the record is past that stage.
 export async function sketchSave(input = {}) {
   const options = { settle: settleChoice, settleShowcase: settleByRecord, ...input }
   const slug = options.slug
@@ -167,6 +200,8 @@ export async function sketchSave(input = {}) {
   const saved = await saveWireframes(root, slug, { kept: keptViews(text, slug), stage })
   const rowed = /^(open|ready)@\d{6}$/.test(st) ? withIdeationRow(state, slug, st) : state
   if (rowed !== state) await writeFile(path.join(root, stateFile), rowed)
+  const invalid = await formatErrors({ root, slug, text, state })
+  const bare = stage < 2 && !/^(ready|converted)@/.test(st) && ![...(await wireframes(viewsOf(root, slug))).keys()].some(isPage)
   // The folder is a path only while a file of it exists here or in the index.
   const paths = [doc, stateFile, ...((await wireframes(viewsOf(root, slug))).size || (await git(root, ['ls-files', '--', folder])).trim() ? [folder] : [])]
   await git(root, ['add', '-A', '--', ...paths])
@@ -188,7 +223,9 @@ export async function sketchSave(input = {}) {
   const past = stage >= 3 || /^(ready|converted)@/.test(st) || (sections(text).get('prototype') ?? []).some((line) => /^-\s+\[o\]\s/.test(line))
   const showcase = past ? await closeShowcase(root, slug, options) : null
   const settled = ends ? { selected: choice?.selected ?? pages, recorded: Boolean(choice), shared: Boolean(choice?.shared), ...(choice?.kept ? { kept: true } : {}) } : null
-  return { schemaVersion: 1, ok: plan.ok !== false, slug, stage, commit, changed: Boolean(commit), wireframes: saved, settled, ...(showcase ? { showcase } : {}), plan, ...await published(session, plan, [doc, folder]) }
+  return { schemaVersion: 1, ok: plan.ok !== false, slug, stage, commit, changed: Boolean(commit), wireframes: saved, settled,
+    ...(bare ? { noWireframe: `저장한 와이어프레임이 없어 Sketch 뷰에 보이지 않습니다. .tmp/sketch/${slug}/에 html을 그린 뒤 vibe sketch save ${slug}를 다시 실행하세요.` } : {}),
+    ...(invalid.length ? { formatErrors: invalid } : {}), ...(showcase ? { showcase } : {}), plan, ...await published(session, plan, [doc, folder]) }
 }
 
 // Where the saved state is on the remote: the planning branch as last fetched holds the same document and wireframes.

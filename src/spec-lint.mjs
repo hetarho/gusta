@@ -155,7 +155,7 @@ function keptLines({ lines = [], section, file, errors }) {
 
 // folder: ideation/<slug>/ 안 파일의 상대 경로(없으면 null). 남긴 화면 파일은 활성 문서일 때만 확인한다 —
 // 전환하면 폴더째 지운다. 2단계를 끝내기 전의 폴더에는 고르는 중인 초안이 함께 있다.
-function ideationChecks({ content, file, slug, archived, folder = null, ssotInfo, errors, warnings }) {
+export function ideationChecks({ content, file, slug, archived, folder = null, ssotInfo, errors, warnings }) {
   const fields = quoteFields(quoteLine(content) ?? '')
   const st = fields.get('st')
   const converted = /^converted@\d{6}$/.test(st ?? '')

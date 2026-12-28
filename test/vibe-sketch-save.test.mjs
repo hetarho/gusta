@@ -391,3 +391,31 @@ test('a save past the showcase stage that keeps no variant records the showcase 
     assert.deepEqual([choice.selected, choice.discarded, choice.by, await standing(made)], [[], true, 'record', [false, false]])
   }
 })
+
+test('a save warns when it holds no wireframe and reports the format errors of the document, and still commits and publishes', async (t) => {
+  const { a, remote } = await machines(t)
+  await mkdir(path.join(a, 'spec/ideation'), { recursive: true })
+  await writeFile(path.join(a, DOC), ideation({ stage: 1 }))
+  const run = async (...args) => (await execute(process.execPath, [cli, 'vibe', 'sketch', 'save', SLUG, ...args, '--target', a], { encoding: 'utf8' })).stdout
+  const bare = JSON.parse(await run('--json'))
+  assert.deepEqual([bare.ok, bare.changed, bare.remote, bare.formatErrors], [true, true, 'origin/main', undefined], JSON.stringify(bare))
+  assert.match(bare.noWireframe, /저장한 와이어프레임이 없어 Sketch 뷰에 보이지 않습니다.*vibe sketch save tag-filter/)
+  assert.match(await run(), /올렸습니다.*\n  저장한 와이어프레임이 없어/)
+
+  // A domains line that names a decision ID instead of a domain: what `gusta lint` refuses is told here.
+  await draw(a, { 'cards.html': '<main>cards</main>\n' })
+  await writeFile(path.join(a, DOC), ideation({ stage: 1 }).replace('- [?] TAG:', '- [?] TAG-3:'))
+  const wrong = JSON.parse(await run('--json'))
+  assert.deepEqual([wrong.ok, wrong.changed, wrong.remote, wrong.noWireframe], [true, true, 'origin/main', undefined], JSON.stringify(wrong))
+  assert.equal(wrong.formatErrors.length, 1); assert.match(wrong.formatErrors[0], /domains 줄 형식 오류: "- \[\?\] TAG-3: tags and filtering"/)
+  assert.deepEqual((await lintSpec({ targetRoot: a })).errors, wrong.formatErrors)
+  assert.match(await git(remote, 'show', `main:${DOC}`), /TAG-3/)
+  assert.match(await run(), /형식 오류가 있습니다.*TAG-3/)
+  // Saved again unchanged: the wireframe is there although nothing was copied now.
+  assert.equal((await save(a)).noWireframe, undefined)
+  // An arrow to a domain the spec does not have is an error too, as lint reads it.
+  await writeFile(path.join(a, DOC), ideation({ stage: 1 }).replace('tags and filtering', 'tags and filtering →NOPE'))
+  assert.deepEqual((await save(a)).formatErrors, (await lintSpec({ targetRoot: a })).errors)
+  await writeFile(path.join(a, DOC), ideation({ stage: 1 }))
+  assert.equal((await save(a)).formatErrors, undefined)
+})

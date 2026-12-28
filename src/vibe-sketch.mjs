@@ -8,7 +8,7 @@ import { runtimeRoot } from './work-runtime.mjs'
 import { atomicJSON, processAlive, readJSON, controlTransaction } from './loop-control.mjs'
 import { mainRoot, previewFields, withdraw } from './hyper-preview-sources.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { sketchSave, restoreWireframes } from './vibe-sketch-save.mjs'
+import { sketchSave, restoreWireframes, unsavedNotice } from './vibe-sketch-save.mjs'
 
 // Sketches: a planning skill (gusta-sketch) writes one self-contained HTML page under the checkout's
 // .tmp/sketch/<slug>/ and this host serves it on one loopback port, so no session hand-rolls a server.
@@ -24,8 +24,10 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif',
 }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const typeOf = (file) => TYPES[path.extname(file).toLowerCase()]
 export const sketchUrl = (port) => `http://127.0.0.1:${port}/`
 
 // Static files under dir only: `/` (and any `…/`) is index.html, a directory is never listed, an
@@ -49,7 +51,7 @@ export function sketchHandler(dir) {
       if (route.endsWith('/')) route += 'index.html'
       base ??= await realpath(path.resolve(dir))
       const inside = (file) => file.startsWith(`${base}${path.sep}`)
-      const file = path.resolve(base, `.${route}`), type = TYPES[path.extname(file).toLowerCase()]
+      const file = path.resolve(base, `.${route}`), type = typeOf(file)
       if (!type || !inside(file)) return text(404, 'not found')
       const real = await realpath(file).catch(() => null)
       if (!real || !inside(real) || !(await stat(real)).isFile()) return text(404, 'not found')
@@ -57,6 +59,23 @@ export function sketchHandler(dir) {
       send(200, { 'content-type': type, 'content-length': body.length }, body)
     } catch (error) { text(500, error.message) }
   }
+}
+
+// The files under dir of a type the server does not answer, by relative path. A link counts only when it leads to a file inside
+// dir; GUSTA's own `.synced` is no part of the sketch.
+async function unansweredFiles(dir) {
+  const base = await realpath(dir), found = []
+  const walk = async (prefix) => {
+    for (const entry of await readdir(path.join(base, prefix), { withFileTypes: true }).catch(() => [])) {
+      const name = path.join(prefix, entry.name)
+      if (entry.isDirectory()) { await walk(name); continue }
+      if (typeOf(name) || name === '.synced') continue
+      const real = entry.isSymbolicLink() ? await realpath(path.join(base, name)).catch(() => null) : path.join(base, name)
+      if (real?.startsWith(`${base}${path.sep}`) && (await stat(real).catch(() => null))?.isFile()) found.push(name.split(path.sep).join('/'))
+    }
+  }
+  await walk('')
+  return found.sort()
 }
 
 // Detached entry (bin/gusta-sketch-serve.mjs): binds 127.0.0.1 only (port 0: any free one), tells the CLI
@@ -205,6 +224,8 @@ export async function sketchServe(options = {}, injected = {}) {
   await ensureIgnored(ctx.root, deps.git)
   // Wireframes another device saved (they came with the planning branch) are drawn on from here.
   const received = await restoreWireframes(ctx.root, slug)
+  // Notices, never refusals (ARCH-40): `unsaved` is the line for a sketch the room does not show, `unanswered` the files answered 404.
+  const unsaved = await unsavedNotice(ctx.root, slug), unanswered = await unansweredFiles(dir)
   const file = recordFile(ctx, slug)
   const result = await locked(ctx, slug, async () => {
     const current = await readJSON(file).catch(() => null)
@@ -220,7 +241,7 @@ export async function sketchServe(options = {}, injected = {}) {
     return served(record, false, received)
   })
   // With a hyper orchestrator running, the sketch has a preview address too.
-  return { ...result, ...await previewFields({ root: ctx.main, kind: 'sketch', name: slug, port: result.port, stop: { pid: result.pid } }, { env: options.env }) }
+  return { ...result, ...(unsaved ? { unsaved } : {}), ...(unanswered.length ? { unanswered } : {}), ...await previewFields({ root: ctx.main, kind: 'sketch', name: slug, port: result.port, stop: { pid: result.pid } }, { env: options.env }) }
 }
 
 // Stops the recorded server of a sketch and removes its record and log. False when none is recorded.
@@ -284,11 +305,15 @@ export function renderSketch(step, result) {
     + (result.preview ? `  미리보기 주소: ${result.preview}\n` : result.previewError ? `  미리보기 주소를 열지 못했습니다: ${result.previewError}\n` : '')
     + (result.restored ? `  spec/ideation/${result.slug}/에 저장된 와이어프레임을 받았습니다: ${[...result.restored, ...result.removed.map((file) => `-${file}`)].join(', ')}\n` : '')
     + (result.conflicts ? `  여기서 고친 초안은 그대로 뒀습니다(저장된 것과 다름): ${result.conflicts.join(', ')}\n` : '')
+    + (result.unsaved ? `  ${result.unsaved}\n` : '')
+    + (result.unanswered ? `  이 서버가 답하지 않는 형식이라 화면에서 404가 됩니다. png·jpg·gif·webp·avif·svg 등으로 바꾸세요: ${result.unanswered.join(', ')}\n` : '')
   const settled = result.settled?.kept ? `스케치 ${result.slug}: 다른 기기에서 고른 최신 선택이 유지됐습니다(${result.settled.selected.join(', ')}) — 여기서 버린 것은 선택으로 기록하지 않았습니다.\n`
     : result.settled?.recorded ? `스케치 ${result.slug}: ${result.settled.selected.length ? `고른 와이어프레임을 선택으로 기록했습니다(${result.settled.selected.join(', ')})` : '버린 것으로 기록했습니다'}${result.settled.shared ? '' : ' — 이 기기에만'}.\n` : ''
   if (step === 'save') return settled + (result.remote ? `스케치 ${result.slug} 저장: ${result.remote}${result.backup ? '(기획 사본)' : ''}에 올렸습니다${result.commit ? ` (${result.commit.slice(0, 12)})` : ''}.\n`
     : ['plan-disabled', 'no-remote', 'plan-branch-not-on-remote'].includes(result.reason) ? `스케치 ${result.slug} 저장: 이 기기에만 저장했습니다(${result.reason}).\n`
       : `스케치 ${result.slug} 저장: 원격에 올리지 못했습니다(${result.plan.error ?? result.reason}) — 다른 기기에서 이어 갈 수 없다고 보고하세요.\n${(result.plan.details ?? []).map((line) => `  ${line}\n`).join('')}${result.plan.nextAction ? `  ${result.plan.nextAction}\n` : ''}`)
+    + (result.noWireframe ? `  ${result.noWireframe}\n` : '')
+    + (result.formatErrors ? `  문서에 형식 오류가 있습니다. 고친 뒤 다시 저장하세요: ${result.formatErrors.join(' / ')}\n` : '')
   if (step === 'stop') return result.stopped.length ? `정지: ${result.stopped.join(', ')}\n` : '정지할 스케치 서버가 없습니다.\n'
   if (!result.sketches.length) return '기록된 스케치 서버가 없습니다.\n'
   return result.sketches.map((entry) => `${entry.slug}  ${entry.url}  ${entry.alive ? '실행 중' : '멈춤'}  ${entry.dir}`).join('\n') + '\n'

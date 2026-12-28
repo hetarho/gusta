@@ -48,7 +48,7 @@ test('the server serves only static files under its folder, never a listing or a
   t.after(() => rm(temporary, { recursive: true, force: true }))
   const dir = path.join(temporary, 'home')
   await mkdir(path.join(dir, 'sub'), { recursive: true })
-  const files = { 'index.html': '<h1>home</h1>', 'style.css': 'h1{}', 'app.js': 'void 0', 'logo.svg': '<svg/>', 'data.json': '{}', 'photo.png': 'png', 'photo.jpg': 'jpg', 'notes.txt': 'secret', 'sub/index.html': '<p>sub</p>' }
+  const files = { 'index.html': '<h1>home</h1>', 'style.css': 'h1{}', 'app.js': 'void 0', 'logo.svg': '<svg/>', 'data.json': '{}', 'photo.png': 'png', 'photo.jpg': 'jpg', 'move.gif': 'gif', 'photo.webp': 'webp', 'photo.avif': 'avif', 'notes.txt': 'secret', 'sub/index.html': '<p>sub</p>' }
   for (const [name, text] of Object.entries(files)) await writeFile(path.join(dir, name), text)
   await writeFile(path.join(temporary, 'outside.html'), 'outside')
   await symlink(path.join(temporary, 'outside.html'), path.join(dir, 'link.html'))
@@ -61,7 +61,7 @@ test('the server serves only static files under its folder, never a listing or a
   assert.equal(root.status, 200); assert.equal(root.body, '<h1>home</h1>')
   assert.equal(root.headers['content-type'], 'text/html; charset=utf-8'); assert.equal(root.headers['cache-control'], 'no-store')
   assert.equal(root.headers['x-gusta-sketch'], String(process.pid))
-  const types = { '/style.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/logo.svg': 'image/svg+xml', '/data.json': 'application/json; charset=utf-8', '/photo.png': 'image/png', '/photo.jpg': 'image/jpeg', '/sub/': 'text/html; charset=utf-8' }
+  const types = { '/style.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/logo.svg': 'image/svg+xml', '/data.json': 'application/json; charset=utf-8', '/photo.png': 'image/png', '/photo.jpg': 'image/jpeg', '/move.gif': 'image/gif', '/photo.webp': 'image/webp', '/photo.avif': 'image/avif', '/sub/': 'text/html; charset=utf-8' }
   for (const [route, type] of Object.entries(types)) {
     const answer = await request(server.port, route)
     assert.equal(answer.status, 200, route); assert.equal(answer.headers['content-type'], type, route); assert.equal(answer.headers['cache-control'], 'no-store', route)
@@ -103,7 +103,7 @@ test('serve starts one detached server per slug, reuses it, keeps .tmp/ out of g
   await rm(exclude, { force: true }) // a clone without the template file still gets one
   const first = await sketchServe({ targetRoot: root, slug: 'home' })
   const dir = path.join(root, '.tmp', 'sketch', 'home')
-  assert.deepEqual(first, { schemaVersion: 1, ok: true, slug: 'home', dir, url: `http://127.0.0.1:${first.port}/`, port: first.port, pid: first.pid, reused: false })
+  assert.deepEqual(first, { schemaVersion: 1, ok: true, slug: 'home', dir, url: `http://127.0.0.1:${first.port}/`, port: first.port, pid: first.pid, reused: false, unsaved: first.unsaved })
   assert.ok(processAlive(first.pid))
   const record = JSON.parse(await readFile(path.join(common, 'gusta', 'v1', 'sketch', 'home.json'), 'utf8'))
   assert.deepEqual(Object.keys(record).sort(), ['dir', 'pid', 'port', 'schemaVersion', 'slug', 'startedAt'])
@@ -294,4 +294,56 @@ test('serve and save refuse a description file that is not the form with what is
   assert.deepEqual(await readSketchOptions(dir), [{ name: 'cards', approach: 'One card for each room', strengths: ['Reads at a glance'], recommended: true }])
   await Promise.all(steps().map(step => step()))
   assert.deepEqual([started, saved], [[1], ['home']])
+})
+
+// A served sketch without a server: only what the call says is under test. An empty env: no orchestrator is told.
+const quiet = { start: async () => ({ pid: 2 ** 30 + 1, port: 5999 }), alive: () => false }
+const put = async (root, files) => { for (const [name, text] of Object.entries(files)) { await mkdir(path.dirname(path.join(root, name)), { recursive: true }); await writeFile(path.join(root, name), text) } }
+
+test('serve says when the Sketch view does not show the sketch: no saved record, or served wireframes that differ from the saved ones', async (t) => {
+  const { root } = await repo(t)
+  const unsaved = async () => (await sketchServe({ targetRoot: root, slug: 'home', env: {} }, quiet)).unsaved
+  const doc = (quote, views = '- -') => put(root, { 'spec/ideation/home.md': `# IDEATION home\n> ${quote} | want\n\n## views\n${views}\n` })
+  // On the command line: served with exit 0, the line in the text and the field with --json.
+  const run = (...args) => execute(process.execPath, [cli, 'vibe', 'sketch', 'serve', 'home', ...args, '--target', root], { encoding: 'utf8' })
+  assert.match(JSON.parse((await run('--json')).stdout).unsaved, /저장된 기록이 없어 .*vibe sketch save home/)
+  assert.match((await run()).stdout, /\n  저장된 기록이 없어 Sketch 뷰에 아직 보이지 않습니다.*vibe sketch save home를 실행하세요\.\n/)
+
+  await put(root, { '.tmp/sketch/home/cards.html': 'cards', '.tmp/sketch/home/photo.png': 'png', '.tmp/sketch/home/options.json': '[]' })
+  await doc('st:open@261216 | stage:1')
+  assert.match(await unsaved(), /저장된 기록이 없어/) // a document without a wireframe is no record
+  await put(root, { 'spec/ideation/home/cards.html': 'cards' })
+  assert.equal(await unsaved(), undefined) // the picture and the description are no difference
+  await put(root, { '.tmp/sketch/home/cards.html': 'cards v2', '.tmp/sketch/home/table.html': 'table' })
+  assert.match(await unsaved(), /저장된 것과 다른 와이어프레임.*\(cards\.html, table\.html\).*vibe sketch save home/)
+  await put(root, { 'spec/ideation/home/cards.html': 'cards v2' })
+  assert.match(await unsaved(), /\(table\.html\)/)
+
+  // Once the stage ended only the kept pages are saved: a draft that was not kept is no difference.
+  await doc('st:open@261216 | stage:2', '- [o] cards: grid → home/cards.html\n- [x] table: dense ← slow')
+  assert.equal(await unsaved(), undefined)
+  await put(root, { '.tmp/sketch/home/cards.html': 'cards v3' })
+  assert.match(await unsaved(), /\(cards\.html\)/)
+  // A settled record gets no line.
+  for (const quote of ['st:open@261216 | stage:3', 'st:ready@261216 | stage:1']) { await doc(quote); assert.equal(await unsaved(), undefined, quote) }
+  await rm(path.join(root, 'spec/ideation'), { recursive: true })
+  assert.match(await unsaved(), /저장된 기록이 없어/)
+  await put(root, { 'spec/ideation/done/home.md': '# IDEATION home\n> st:converted@261216 | want\n' })
+  assert.equal(await unsaved(), undefined)
+})
+
+test('serve names every file of a type it does not answer, and none when all are answered', async (t) => {
+  const { root, temporary } = await repo(t)
+  const serve = () => sketchServe({ targetRoot: root, slug: 'home', env: {} }, quiet)
+  const dir = path.join(root, '.tmp/sketch/home')
+  await put(dir, { 'index.html': '', 'a.css': '', 'a.JPG': '', 'img/b.webp': '', '.synced': '{}' })
+  const clean = await serve()
+  assert.equal(clean.unanswered, undefined); assert.doesNotMatch(renderSketch('serve', clean), /404/)
+  await put(dir, { 'photo.bmp': '', 'img/deep/clip.mp4': '', 'LICENSE': '' })
+  // A link out of the folder is not followed, neither a file nor a folder.
+  await put(temporary, { 'out/private.txt': 'x' })
+  await symlink(path.join(temporary, 'out'), path.join(dir, 'out')); await symlink(path.join(temporary, 'out/private.txt'), path.join(dir, 'private.txt'))
+  const named = await serve()
+  assert.equal(named.ok, true); assert.deepEqual(named.unanswered, ['LICENSE', 'img/deep/clip.mp4', 'photo.bmp'])
+  assert.match(renderSketch('serve', named), /답하지 않는 형식.*: LICENSE, img\/deep\/clip\.mp4, photo\.bmp\n/)
 })
