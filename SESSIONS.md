@@ -798,8 +798,11 @@ gusta-kind: sessions
 | T661 | work | gusta-session-start-brandweb-8fe4f1ff | 4ebbfb31b105 | 2026-12-28T08:20Z |
 | T655 | work | gusta-session-start-brandweb-8fe4f1ff | 06188b99c3ec | 2026-12-28T08:33Z |
 | T718 | work | gusta-session-start-strength-07913df8 | 9440df4a4727 | 2026-12-28T09:45Z |
+| T698 | work | gusta-session-start-strength-07913df8 | c2ab1cf21e5c | 2026-12-28T10:38Z |
+| T699 | work | gusta-session-start-strength-07913df8 | c2ab1cf21e5c | 2026-12-28T10:38Z |
 
 ## log
+- 261228 T698 T699 integrated
 - 261228 strength in progress: T698+T699 (branch gusta-session-start-strength-07913df8)
 - 261228 T718 integrated
 - 261228 strength in progress: T698+T699 T718 (branch gusta-session-start-strength-07913df8)
@@ -819,4 +822,3 @@ gusta-kind: sessions
 - 261228 gusta-update-ssot HYPER start
 - 261228 fix ideation/settings-tabs: views lines marked [?] replaced by a dash; lint refused every loop start
 - 261228 sketch settings-tabs start
-- 261228 T655 integrated
