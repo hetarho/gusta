@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r69 | Development and verification rules for the GUSTA kit.
+> r70 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -617,8 +617,8 @@ gusta-first: [1, 3, 5]
     - A task that gives a screen a feature names the command or the skill step that gives it without the screen, or the row of the table above that it falls under.
 - ARCH-44 [o] A renamed SSOT domain keeps its decision numbers, and history is not rewritten.
   - A decision keeps its number under the new domain ID, and the document stays one document.
-  - Live documents are rewritten to the new ID: SSOT, STATE, active tasks and ideation, code and test comments, design notes and the agent instruction files.
-  - `tasks/done/`, `ideation/done/`, `reports/`, the saved history of a work group under `work/`, RELEASES entries, the entries of `CHANGELOG.md` for released versions, `docs/history/`, the chg lines written before the rename and commit messages keep the old ID and the old names. ← they record what was true when written
+  - Live documents are rewritten to the new ID: SSOT, STATE, active tasks and ideation, a review document that is open or ready, code and test comments, design notes and the agent instruction files.
+  - `tasks/done/`, `ideation/done/`, a review document in st converted, `reports/`, the saved history of a work group under `work/`, RELEASES entries, the entries of `CHANGELOG.md` for released versions, `docs/history/`, the chg lines written before the rename and commit messages keep the old ID and the old names. ← they record what was true when written
   - The head of the renamed document names the old ID and the rev up to which it was used. That note cites no decision: lint and a search for old IDs allow it.
   - The rename waits while a task that another session is doing, or has finished and not landed, cites the domain. No doing task is rewritten. ← a doing task is its implementer's alone, and a session that still works would cite a document that is gone
   - This repository's rename of a domain adds no entry to `src/migrate.mjs`. ← a target project has no such domain
@@ -626,6 +626,7 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
+- r70 261228 ARCH-44✎ Review documents named neither as live nor as history → one in st converted keeps the old ID, and one that is open or ready is rewritten.
 - r69 261228 ARCH-42✎ ARCH-43✎ A new-named settings line removed by a write of its own setting → moved to the old key or removed by every write of the global file. One test that keeps old names out → the tests, and a kept file keeps the names it exported. No host by absent accounts without a problem → refused too where the inspection could not establish it.
 - r68 261228 ARCH-33✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ A renamed settings key written under both names → the file holds the old key alone, the new name is input and output, and a hand-written new line is read with a warning only when alone. Exceptions → also the DNS mark, the guide stub, the alias clause and the test of old names. Pairing and the lobby with the always-on host → with the screen. A served branch checked at its start → at start, list and stop before any Git, and removed by its own mark with no branch deleted. The planning end → a comparison that is active or unclear is left whole. A domain rename → waits for doing tasks, and `work/` is history.
 - r67 261228 ARCH-15✎ ARCH-29+ A reviewer at the capability of its worker or of its task `run:`, effort included → at their class, at least balanced, with high effort. A review fix task without `run:` → with the `run:` of the task it fixes. A Claude loop unit at the tool's own cache lifetime → at the 5-minute one after three recorded units without a wait over five minutes.
