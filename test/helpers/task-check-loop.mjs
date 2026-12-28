@@ -18,12 +18,14 @@ async function replan(cwd, id, dep) {
 
 // A project with an integration branch in this clone. units: per task, what each of its units does in turn:
 // { last, file, outcome, blocker, behind }. behind: the unit replans its task to todo behind that one.
-// compare: the answer of the comparison, which no test here runs for real.
-export async function project(t, count, units, compare = added) {
+// compare: the answer of the comparison, which no test here runs for real. plan: a planning branch apart from
+// land. injected: more of the loop's outside world to replace.
+export async function project(t, count, units, compare = added, { plan, injected = {} } = {}) {
   const { root } = await fixture(t, count)
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- push: false\n')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- land: delivery\n- push: false\n${plan ? `- plan: ${plan}\n` : ''}`)
   await writeFile(path.join(root, 'spec/ssot/ARCH.md'), `# ARCH Architecture\n> r1 | Architecture\n\n## decisions\n- ARCH-1 [o] Verification.\n  - task: \`${DECLARED}\`.\n  - batch: \`${DECLARED}\`.\n  - CI: workflow.\n\n## chg\n- r1 261101 initial\n`)
   await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'project'); await git(root, 'branch', 'delivery')
+  if (plan) await git(root, 'branch', plan)
   const jobs = [], compared = [], turns = {}
   const deps = { preflight: async () => ({ ok: true, checks: [] }), catalog: async () => null,
     compare: async (asked) => { compared.push(asked); return compare(asked) },
@@ -36,7 +38,7 @@ export async function project(t, count, units, compare = added) {
       await writeFile(path.join(cwd, file), `${id} ${turn}`)
       await git(cwd, 'add', '-A'); await git(cwd, 'commit', '-qm', `${id} unit ${turn}`)
       return { exitCode: 0, checks: { runs: last.length, cached: 0, ms: 1, last }, result: { kind: behind ? 'planning' : 'task', id, outcome, pushed: false, next: 'the rest', ...(blocker ? { blocker } : {}) } }
-    } }
+    }, ...injected }
   const shows = (ref, file) => git(root, 'show', `${ref}:${file}`).catch(() => null)
   const loop = (options = {}) => vibeLoop({ targetRoot: root, tag: 'gate0001', provider: 'codex', integrationWait: false, ...options }, deps)
   return { root, jobs, compared, loop, shows, report: (result) => readFile(path.join(result.cwd, result.report), 'utf8') }

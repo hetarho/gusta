@@ -76,7 +76,7 @@ gusta-registered: true
 | T678 | Release 2: a return restores the units, the folders and the sudoers file with the version | HYPER ARCH | T677 | todo |
 | T679 | Release 2: the old sudoers file, the old copy and the guide stub go once no return needs them | HYPER ARCH | T678 | todo |
 | T680 | The vps place's picture is captured again from the web client that shows GUSTA | SITE HYPER | T660 T661 | todo |
-| T684 | Fix review findings of T652 | ARCH | - | todo |
+| T684 | Fix review findings of T652 | ARCH | - | doing@261228.tcgate |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

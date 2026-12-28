@@ -36,6 +36,8 @@ test('a failure whose output names no test is found again by its command', async
 
 test('a repair task that closes with its failure left gets no successor', async (t) => {
   const { root, jobs, loop, report } = await project(t, 1, { T001: [{ last: [failed('adds')] }], T002: [{ last: [failed('adds')] }] }, older)
+  const first = await loop()
+  assert.deepEqual([first.error, jobs.map(({ id }) => id), await repairs(root)], [null, ['T001'], ['T002.older-failure.md']])
   const result = await loop()
   assert.deepEqual([result.error, jobs.map(({ id }) => id), await repairs(root)], [null, ['T001', 'T002'], []])
   assert.match(await report(result), /task check T002 .*; T002 was to repair it and closed with it left$/m)
