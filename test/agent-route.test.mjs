@@ -1016,6 +1016,38 @@ test('a named tool at its own setting leaves the model of a run: that is at a li
   assert.equal(label(await codex({ efforts: set('worker:low') }, async () => catalog(ALL, { codex: { ...CODEX, loggedIn: false } }))), 'codex/sol@low')
 })
 
+test('at its own setting a run: hands no effort to another model that is pinned, nor its model to a pinned effort that it does not take', async () => {
+  const agy = { ...AGY, models: [['gemini-4-neon', ['low']], ['claude-opus-5-5', ['low', 'high']]].map(([model, efforts]) => ({ model, efforts, context: null })) }
+  const listing = catalog(ALL, { agy }), opus = 'agy/claude-opus-5-5@high', neon = 'agy/gemini-4-neon@low'
+  const input = (recommended, pin, more) => ({ policy: policy(ALL), models: chosen('-'), explicit: { tool: 'agy', ...pin }, recommended, ...more })
+  const both = async (...args) => [label(routeAgent({ ...input(...args), catalog: listing })), label(await routeNamed(input(...args), async () => listing))]
+  for (const [recommended, pin, expected] of [
+    [opus, { model: 'gemini-4-neon' }, 'agy/gemini-4-neon'], [opus, { model: 'claude-opus-5-5' }, opus], [opus, { model: 'gemini-4-neon', effort: 'low' }, neon],
+    [neon, { effort: 'high' }, 'agy@high'], [opus, { effort: 'low' }, 'agy/claude-opus-5-5@low'], ['codex/sol@high', { model: 'gemini-4-neon' }, 'agy/gemini-4-neon']]) {
+    assert.deepEqual(await both(recommended, pin), [expected, expected], `${recommended} ${JSON.stringify(pin)}`)
+  }
+  assert.equal(label(await routeNamed(input(opus, { effort: 'high' }), () => assert.fail('no catalog read'))), opus)
+  // The owner's effort for the role is fitted to the pinned model.
+  assert.deepEqual(await both(opus, { model: 'gemini-4-neon' }, { efforts: set('worker:high') }), [neon, neon])
+  // The same without a catalog, which cannot tell the efforts of a model.
+  assert.equal(label(routeAgent(input(opus, { model: 'gemini-4-neon' }))), 'agy/gemini-4-neon')
+  // A limit names the run: with its own reason, with the list read and without it.
+  const group = dispatch({ 'agy/default': figure(10, 100) })
+  for (const read of [listing, null]) {
+    const got = routeAgent({ ...input(opus, {}, group), catalog: read })
+    assert.deepEqual([label(got), got.skipped], ['agy', [{ option: { tool: 'agy', model: 'claude-opus-5-5', effort: 'high' }, reason: 'usage-limit' }]])
+  }
+})
+
+test('a named tool whose every listed model is at a limit gets no route without a model', async () => {
+  const agy = { ...GROUPED, models: GROUPED.models.filter(({ model }) => model.startsWith('claude-')) }
+  const named = (figures, probe = agy) => routeNamed({ policy: policy(ALL), explicit: { tool: 'agy' }, ...dispatch({ 'agy/default': figures }) }, async () => catalog(ALL, { agy: probe }))
+  const held = await named(figure(10, 100))
+  assert.deepEqual([held.chosen, held.skipped.map(({ reason }) => reason)], [null, ['usage-limit']])
+  assert.equal(label(await named(figure(10, 10))), 'agy/claude-opus-5-5@high')
+  assert.equal(label(await named(figure(10, 100), { ...agy, loggedIn: false })), 'agy')
+})
+
 test('the switch rule compares only what may follow a session with nothing to show', () => {
   // Claude is under the switch, but its run: just ended with nothing to show. agy can run with its other group alone, past the switch.
   const usage = routingUsage({ entries: [], usage: { 'claude/default': figure(10), 'agy/default': figure(100, 95) } }, ALL, NOW)

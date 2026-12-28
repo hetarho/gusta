@@ -1,5 +1,5 @@
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
-import { accountKey, limitHolds, modelGroup } from './provider-limits.mjs'
+import { accountKey, BLOCKING, limitHolds, modelGroup } from './provider-limits.mjs'
 import { EFFORTS, parseRun } from './spec-format.mjs'
 import { capability, costOrder, familyTier, modelFamily, modelName, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
 import { BY_DIFFICULTY, OWN_SETTING } from './agent-policy.mjs'
@@ -137,6 +137,9 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     // Its own setting needs no model list.
     return state === 'unknown' && own(tool) ? null : state
   }
+  // Whether a tool leaves the whole run: at its own setting: a reviewer's does, and one with another model pinned, which
+  // the effort of the run: was not written for.
+  const leavesRun = (tool) => own(tool) && (reviewing || Boolean(pin.model && pin.model !== rec?.model))
   // The effort of a model that was named without one.
   const openEffort = (reviewing ? startEffort : null) ?? rec?.effort ?? startEffort
   const chosenModels = new Map(), stale = []
@@ -299,8 +302,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     // tools at their own setting.
     const first = pin.tool ?? rec?.tool ?? null
     const planned = rec?.tool === first ? rec : null
-    // The run: of a reviewer's task names what the worker runs: at its own setting the reviewer's tool gets none of it.
-    const written = reviewing && own(first) ? null : planned
+    const written = leavesRun(first) ? null : planned
     const asked = { tool: first, model: pin.model ?? written?.model ?? null, effort: pin.effort ?? written?.effort ?? null }, bare = withPin(first)
     // At its own setting a tool goes on without the model of its run: when only that one is at a limit or past the switch.
     const alone = !pin.model && written && own(first) && !isBlocked(bare)
@@ -368,12 +370,12 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   // setting the tool still comes first when only that model or effort cannot run.
   let available = null, why = null
   if (rec) {
-    // A reviewer does not take the run: as written, and at its own setting a tool gives it no model.
-    const atOwn = own(rec.tool), bare = withPin(rec.tool), runs = atOwn && reviewing ? bare : rec
+    const atOwn = own(rec.tool), bare = withPin(rec.tool), runs = leavesRun(rec.tool) ? bare : rec
     // With a choice for its tool the run:'s own model does not run and need not be listed.
     const model = listed(rec.tool, rec.model), replaced = runs === bare || chosenModels.has(rec.tool)
     const closed = pin.tool && rec.tool !== pin.tool ? 'pinned-tool' : excluded(rec.tool) || (!pin.tool && !listedTools.includes(rec.tool)) ? 'not-in-policy' : stateOf(rec.tool)
-    why = closed ?? (!replaced && !model ? 'model-unavailable' : !replaced && !model.efforts.includes(rec.effort) ? 'effort-unsupported' : isBlocked(runs) ? 'blocked' : null)
+    why = closed ?? (!replaced && !model ? 'model-unavailable' : !replaced && !model.efforts.includes((atOwn && pin.effort) || rec.effort) ? 'effort-unsupported'
+      : isBlocked(runs) ? (atOwn && blockOf(settle(runs))?.reason) || 'blocked' : null)
     if (why) skipped.unshift({ option: rec, reason: why })
     if (!why) available = atOwn ? settle(runs) : { ...rec, score: scoreOf(rec) }
     else if (atOwn && !closed && !isBlocked(bare)) available = settle(bare)
@@ -456,22 +458,29 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
 
 // The route of a run that names its tool (--provider) under the default policy. That tool runs whatever the
 // catalog says of it (not installed, signed out, no model list): the catalog only fills in the model and the
-// effort. read() is called when the tool is not at its own setting, there is no run: to take as written (a
-// reviewer takes none) and the pin leaves one of the two open, and when the owner's effort for the role
-// (agents-efforts) applies: that effort is checked against the tool's list and never changes the tool or the model
-// of the route as written, but for a run: at the tool's own setting whose model the list lacks: nobody pinned that one,
-// and the tool runs without it. A reviewer's named model that the tool's list lacks gets no route.
+// effort. A list whose every model that could run is at a limit holds the tool too. read() is called when the tool
+// is not at its own setting, there is no run: to take as written (a reviewer takes none) and the pin leaves one of the
+// two open, when the owner's effort for the role (agents-efforts) applies, and when another effort is pinned beside the
+// model of a run: at the tool's own setting. The effort is checked against the tool's list and never changes the tool or the
+// model of the route as written, but for that run:. Nobody pinned its model, and the tool runs without it when the list
+// lacks it or it does not take the pinned effort. A reviewer's named model that the tool's list lacks gets no route.
 export async function routeNamed(options, read) {
-  const { role = 'worker', recommended = null, explicit = {}, models = {}, efforts = {} } = options
+  const { role = 'worker', recommended = null, explicit = {}, models = {}, efforts = {}, blocked = [] } = options
   const planned = typeof recommended === 'string' ? parseRun(recommended) : recommended
   const roleEffort = role !== 'probe' && !explicit.effort && Boolean(efforts[role])
   const atOwn = atOwnSetting(models, explicit.tool)
   const written = (planned && role !== 'reviewer') || atOwn || (explicit.model && explicit.effort)
-  const catalog = written && !roleEffort ? null : await read()
+  // The run: gives the tool its model, here at another effort than its own.
+  const ofRun = atOwn && role !== 'reviewer' && planned?.tool === explicit.tool && !explicit.model
+  const refitted = ofRun && explicit.effort && explicit.effort !== planned.effort
+  const catalog = written && !roleEffort && !refitted ? null : await read()
   const filled = catalog ? routeAgent({ ...options, catalog }) : null, listed = catalog?.tools.find((entry) => entry.tool === explicit.tool)
   const refused = role === 'reviewer' && explicit.model && catalog && !mayTake(listed, explicit.model)
-  if (!written) return filled?.chosen || refused ? filled : routeAgent({ ...options, catalog: null })
-  if (atOwn && role !== 'reviewer' && planned?.tool === explicit.tool && !explicit.model && !toolState(listed) && !listed.models.some(({ model, superseded }) => model === planned.model && !superseded)) return filled
+  if (!written) {
+    const limited = () => catalog && routeAgent({ ...options, catalog, blocked: blocked.filter(({ reason }) => !BLOCKING.includes(reason)) }).chosen
+    return filled?.chosen || refused || limited() ? filled : routeAgent({ ...options, catalog: null })
+  }
+  if (ofRun && !toolState(listed) && !listed.models.some(({ model, efforts: known, superseded }) => model === planned.model && !superseded && (!explicit.effort || known.includes(explicit.effort)))) return filled
   const asWritten = routeAgent({ ...options, catalog: null })
   const kept = filled?.chosen && asWritten.chosen && filled.chosen.tool === asWritten.chosen.tool && (filled.chosen.model ?? null) === (asWritten.chosen.model ?? null)
   return kept ? filled : asWritten

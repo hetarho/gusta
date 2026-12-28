@@ -166,6 +166,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   const limits = runtime ? await readLimits(runtime) : null
   const active = (part) => limits ? activeLimits({ ...limits, ...part }, now()) : []
   const held = active(asNamed ? { entries: [] } : {})
+  // The named tool as it is, for what the list says nothing of.
   const asGiven = (limits) => asNamed && !limits.some((limit) => (limit.account ?? DEFAULT_ACCOUNT) === DEFAULT_ACCOUNT && limitHolds(limit, asNamed)) ? asNamed : null
   if (options.model && options.effort && !effort && asGiven(held)) return asNamed
   const incompatible = AGENT_TOOLS.filter((tool) => !inspection.providers.some((entry) => entry.provider === tool && entry.compatible)).map((tool) => ({ tool, reason: 'incompatible' }))
@@ -190,14 +191,17 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
     offered = { ...offered, options: offered.options.filter((option) => option.effort === effort &&
       (!classes.has(option.tool) || familyTier(option.tool, option.model).tier === classes.get(option.tool))) }
   }
-  // A recorded limit on some models of a tool that runs as named leaves the others: it only counts for the model.
+  // A recorded limit on some models of a tool that runs as named turns it to the others, where one of them could run.
   const narrow = asNamed ? active({ usage: {} }).filter((limit) => limit.family || limit.families) : []
-  const outside = [...incompatible, ...unfit.map(({ tool }) => ({ tool, reason: 'effort-unsupported' })), ...limitBlocks(narrow)]
+  const outside = [...incompatible, ...unfit.map(({ tool }) => ({ tool, reason: 'effort-unsupported' }))]
   const during = (limits) => routeAgent({ role, difficulty: options.difficulty, preferred, avoid, policy, usage, catalog: offered, models, efforts, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null },
     blocked: [...outside, ...limitBlocks(limits)] })
+  if (narrow.length && during(narrow).chosen) outside.push(...limitBlocks(narrow))
   const routed = during(held), refusals = () => routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`)
+  // A list that has a route once no limit holds it stands: the tool without a model is none in its place.
+  const unlisted = !routed.chosen && !unfit.length && !during([]).chosen
+  const unrouted = (limits) => unlisted ? asGiven(limits) : null
   // Stopped by limits alone: when the first of them ends.
-  const unrouted = (limits) => unfit.length ? null : asGiven(limits)
   const release = routed.chosen ?? unrouted(held) ? [] : firstRelease(held, (limits) => during(limits).chosen ?? unrouted(limits))
   if (release.length) throw new SkillPackageError(`${asNamed ? asNamed.tool : 'SETTINGS agents의 도구'}가 사용량 한도라 지금 실행할 수 없습니다 — ${limitTimes(release, now())}에 한도가 풀리면 실행할 수 있습니다.`, refusals())
   if (!routed.chosen && unfit.length) {

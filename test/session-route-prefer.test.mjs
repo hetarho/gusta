@@ -103,6 +103,31 @@ test('with one sign-in a full window holds a tool that the caller names until it
   await assert.rejects(run({ provider: 'claude' }), /^SkillPackageError: claude가 사용량 한도라/)
 })
 
+test('a named tool routed by difficulty never runs without a model in place of the one that a limit holds', async (t) => {
+  const { root, route } = await setup(t)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: agy:difficulty\n')
+  const runtime = runtimeRoot({ git: { commonDir: path.join(root, '.git') } }), now = Date.now(), resetAt = new Date(now + 3600000).toISOString()
+  const model = (name, efforts, priority) => ({ model: name, efforts, context: null, priority }), opus = model('claude-opus-5-5', ['high'], 1), family = 'haiku+sonnet+opus+fable'
+  const run = (options, role, models, more) => route({ provider: 'agy', ...options }, role, { runtime, now: () => now, inspect: async () => ({ providers: [{ provider: 'agy', compatible: true }] }),
+    catalog: async () => buildCatalog({ agy: { installed: true, loggedIn: true, models, ...more } }, ['agy']) })
+  const figures = (percent) => recordUsage(runtime, { tool: 'agy', percent: 10, resetAt, groups: [{ id: '3p', percent, resetAt }] })
+  // The only model that takes the effort, and the only model at all.
+  const cases = [[{ effort: 'high' }, [model('gemini-4-neon', ['low'], 0), opus]], [{}, [opus]]]
+  await figures(100)
+  for (const role of ['scout', 'variant']) {
+    for (const [options, models] of cases) await assert.rejects(run(options, role, models), (error) => error.message.startsWith(`agy가 사용량 한도라 지금 실행할 수 없습니다 — ${limitTimes([{ tool: 'agy', account: 'default', family, resetAt }], now)}에`), role)
+    // What the list says of the tool still does not stop it.
+    assert.equal(label(await run({}, role, [opus], { loggedIn: false })), 'agy')
+  }
+  // A recorded limit does not stop a named tool: the model that it holds runs, and not the tool without one.
+  await figures(10)
+  await recordLimit(runtime, { kind: 'usage-limit', tool: 'agy', family, families: family.split('+'), resetAt })
+  for (const role of ['scout', 'variant']) for (const [options, models] of cases) assert.equal(label(await run(options, role, models)), 'agy/claude-opus-5-5@high')
+  // While another model could run, the recorded limit stands, and the full window of that model names the reset.
+  await recordUsage(runtime, { tool: 'agy', percent: 100, resetAt, groups: [{ id: '3p', percent: 10, resetAt }] })
+  await assert.rejects(run({}, 'scout', cases[0][1]), /agy가 사용량 한도라/)
+})
+
 test('a pinned effort and a difficulty go with a preference, and neither is refused because of it', async (t) => {
   const { settings, route } = await setup(t)
   await settings('claude:difficulty,codex:difficulty')
