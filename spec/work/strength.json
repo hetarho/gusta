@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T07:33:33.084Z",
-  "sourceCommit": "8c5822ace0f12f4f3f7f3ab0fd15dd9180deacd5",
+  "snapshotAt": "2026-12-28T07:34:40.333Z",
+  "sourceCommit": "fed03f9975715591ea3fa4e8309b350e07f2d540",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -33,7 +33,7 @@
       "T712"
     ],
     "lastRun": {
-      "id": "474eb76e-2735-4649-b7ab-c31799651a02",
+      "id": "2d9c3e0d-5244-435b-a06e-614c9490730e",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -54,15 +54,15 @@
           "version": null
         }
       ],
-      "startedAt": "2026-12-28T06:54:47.780Z",
-      "stoppedAt": "2026-12-28T07:33:32.245Z",
-      "dispatched": 5,
+      "startedAt": "2026-12-28T07:34:34.316Z",
+      "stoppedAt": "2026-12-28T07:34:39.429Z",
+      "dispatched": 0,
       "outcome": "needs-attention",
       "failures": [
         {
           "attempt": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
           "role": "worker",
-          "error": "T699: 태스크 result에 verified 기록이 필요합니다."
+          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
         }
       ],
       "autopilot": true,
@@ -1302,12 +1302,13 @@
         "T699"
       ],
       "lane": "routing",
-      "owner": "474eb76e-2735-4649-b7ab-c31799651a02/worker-1",
+      "owner": "2d9c3e0d-5244-435b-a06e-614c9490730e/worker-1",
       "contributors": [
-        "474eb76e-2735-4649-b7ab-c31799651a02/worker-1"
+        "474eb76e-2735-4649-b7ab-c31799651a02/worker-1",
+        "2d9c3e0d-5244-435b-a06e-614c9490730e/worker-1"
       ],
       "status": "blocked",
-      "reason": "T699: 태스크 result에 verified 기록이 필요합니다.",
+      "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요.",
       "createdAt": "2026-12-28T07:01:22.822Z",
       "startCommit": "8c5822ace0f12f4f3f7f3ab0fd15dd9180deacd5",
       "dispatch": {
@@ -9294,6 +9295,146 @@
               "attempt": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
               "role": "worker",
               "error": "T699: 태스크 result에 verified 기록이 필요합니다."
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1683,
+      "at": "2026-12-28T07:34:13.139Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1684,
+      "at": "2026-12-28T07:34:34.379Z",
+      "type": "group",
+      "group": "strength",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "2d9c3e0d-5244-435b-a06e-614c9490730e",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-28T07:34:34.316Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1685,
+      "at": "2026-12-28T07:34:34.582Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "2d9c3e0d-5244-435b-a06e-614c9490730e/worker-1",
+        "contributors": [
+          "474eb76e-2735-4649-b7ab-c31799651a02/worker-1",
+          "2d9c3e0d-5244-435b-a06e-614c9490730e/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 1686,
+      "at": "2026-12-28T07:34:34.760Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+      "taskId": "T699",
+      "tasks": [
+        "T698",
+        "T699"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+      }
+    },
+    {
+      "sequence": 1687,
+      "at": "2026-12-28T07:34:39.429Z",
+      "type": "group",
+      "group": "strength",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "2d9c3e0d-5244-435b-a06e-614c9490730e",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-28T07:34:34.316Z",
+          "stoppedAt": "2026-12-28T07:34:39.429Z",
+          "dispatched": 0,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "c8bce990-4cfa-499f-b723-c5b9f32a3f0a",
+              "role": "worker",
+              "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
             }
           ],
           "autopilot": true,
