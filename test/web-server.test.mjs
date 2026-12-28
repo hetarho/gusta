@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { callLocal } from '../src/web-cli.mjs'
 import { CONTRACT, serverFile, SERVICES } from '../src/web-contract.mjs'
 import { createConversations, routes as conversationRoutes } from '../src/web-conversations.mjs'
@@ -407,7 +408,7 @@ test('client files are served without pairing, with the security headers and not
   const { call, dir } = await start(t)
   const missing = await call('GET', '/')
   assert.equal(missing.status, 503)
-  assert.match(missing.text, /npm run build:hyper/)
+  assert.match(missing.text, /npm run build:web/)
   mkdirSync(path.join(dir, 'dist/assets'), { recursive: true })
   writeFileSync(path.join(dir, 'dist/index.html'), 'index')
   writeFileSync(path.join(dir, 'dist/assets/a.js'), 'script')
@@ -439,6 +440,14 @@ test('client files are served without pairing, with the security headers and not
     assert.equal(response.headers['referrer-policy'], 'no-referrer')
     assert.equal(response.headers['access-control-allow-origin'], undefined)
   }
+})
+
+test('the server serves the built client from web/dist of its own package', async t => {
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  // A client file answers with its own path here, so nothing has to be built.
+  const readFile = (file, ...rest) => file.startsWith(root) ? Promise.resolve(path.relative(root, file)) : fs.promises.readFile(file, ...rest)
+  const { call } = await start(t, { deps: { clientDist: undefined, fs: { ...fs, promises: { ...fs.promises, readFile } } } })
+  for (const file of ['index.html', 'sw.js']) assert.equal((await call('GET', `/${file}`)).text, path.join('web', 'dist', file))
 })
 
 test('the session names the served client build to a paired device only', async t => {

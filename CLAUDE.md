@@ -31,7 +31,7 @@
 - 세션 조정: `coord-doc`·`coord-branch`·`vibe-coord` — 조정 전용 orphan 브랜치의 SESSIONS.md를 CLI만 쓴다.
 - 통합: `integration-branch`(세션의 병합)·`integration-closing`(마지막 세션의 마감)·`task-choice`(겹치지 않는 태스크 선택).
 - 실행: `vibe-loop`·`loop-*`·`external-wait`·`secret-guard`·`provider-limits`, `work-*`(작업 묶음), `agent-catalog`·`agent-route`(도구·모델 선택).
-- 늘 켜진 서버(`gusta vps`): 화면의 백엔드는 `web-*`(계약은 `web-contract`), 호스트는 `host-*`, 외부 공개는 `publish-*`, 계정은 `accounts`·`accounts-cli`. 웹 클라이언트는 `hyper/`(별도 패키지).
+- 늘 켜진 서버(`gusta vps`): 화면의 백엔드는 `web-*`(계약은 `web-contract`), 호스트는 `host-*`, 외부 공개는 `publish-*`, 계정은 `accounts`·`accounts-cli`. 웹 클라이언트는 `web/`(별도 패키지).
 - 그 밖: `agent-block`(대상 CLAUDE.md·AGENTS.md 관리 블록), `migrate`(spec/ 구조 이관 — 구조를 바꾸면 이관 하나를 추가), `prune`, `version-bump`, `verification-plan`·`e2e-policy`, `workspace-prepare`, `toolkit*`, `vibe-ab*`·`vibe-sketch`·`vibe-design`.
 - `site/`: 웹사이트. README와 맞춘다.
 - 모듈별 설계 결정과 그 이유: [설계 노트](docs/design-notes.md) — 그 모듈을 바꿀 때만 해당 절을 읽는다.

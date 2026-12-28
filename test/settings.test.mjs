@@ -164,7 +164,7 @@ test('renamed settings: no text of the CLI, the server, the client or a skill ha
   const root = fileURLToPath(new URL('..', import.meta.url)), found = []
   const former = new RegExp(`(?<![\\w-])(?:${Object.values(STORED).join('|')})(?![\\w-])`)
   assert.ok(former.test('hyper-hosts를 설정하세요.'))
-  for (const folder of ['bin', 'src', 'hyper/src', 'skills']) {
+  for (const folder of ['bin', 'src', 'web/src', 'skills']) {
     for (const entry of await readdir(path.join(root, folder), { recursive: true, withFileTypes: true })) {
       if (!entry.isFile() || !/\.(?:mjs|tsx?|md|yaml)$/.test(entry.name)) continue
       const file = path.join(entry.parentPath, entry.name), lines = (await readFile(file, 'utf8')).split('\n')

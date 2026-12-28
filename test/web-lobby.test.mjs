@@ -437,7 +437,7 @@ test('the lobby shows what an earlier version left as cut, gives it to no engine
 })
 
 test('an engine that opens leaves what an earlier version left in the client\'s waiting list', { skip: !process.features.typescript }, async t => {
-  const { reduceConversation } = await import('../hyper/src/chat/reduce.ts')
+  const { reduceConversation } = await import('../web/src/chat/reduce.ts')
   const { opened, editorChat: open } = fakeEngine(), carried = [], owner = { on: true, paused: () => owner.on }
   const { frames, start } = await lobby(t, { editorChat: async options => ({ ...await open(options), carry: async ({ entries = [] } = {}) => {
     carried.push(entries.map(({ text }) => text))
@@ -1163,7 +1163,7 @@ test('a lobby turn a stop cut ends once at the next start, says why, and the nex
 
 test('the web client ends a cut turn and shows its text', { skip: !process.features.typescript }, async t => {
   const { start, frames } = await restarted(t, [{ type: 'start', text: 'one', speaker: 'claude' }, { type: 'progress', text: 'Half' }])
-  const { reduceConversation } = await import('../hyper/src/chat/reduce.ts')
+  const { reduceConversation } = await import('../web/src/chat/reduce.ts')
   const shown = () => frames().reduce((state, frame) => reduceConversation(state, frame), { messages: [], active: false, partial: '' })
   assert.equal(shown().active, true)
   await start().cutShown

@@ -197,8 +197,8 @@ test('the copy script replaces the copy only from a source that the project user
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const from = path.join(dir, '.nvm', 'package'), copy = path.join(dir, 'copy'), node = path.join(dir, 'fake node'), tools = path.join(dir, 'tools')
   // The installed package is readable for everyone, whatever the umask of the session that runs this.
-  for (const folder of [tools, path.join(from, 'bin'), path.join(from, 'hyper', 'dist')]) { mkdirSync(folder, { recursive: true }); chmodSync(folder, 0o755) }
-  for (const file of ['bin/gusta.mjs', 'hyper/dist/index.html', 'bin/.env']) { writeFileSync(path.join(from, file), ''); chmodSync(path.join(from, file), 0o644) }
+  for (const folder of [tools, path.join(from, 'bin'), path.join(from, 'web', 'dist')]) { mkdirSync(folder, { recursive: true }); chmodSync(folder, 0o755) }
+  for (const file of ['bin/gusta.mjs', 'web/dist/index.html', 'bin/.env']) { writeFileSync(path.join(from, file), ''); chmodSync(path.join(from, file), 0o644) }
   const executable = (file, text) => { writeFileSync(file, `#!/bin/sh\n${text}\n`); chmodSync(file, 0o700) }
   executable(node, 'echo "$@"')
   // Only root may give files to root or become another user.
@@ -207,16 +207,16 @@ test('the copy script replaces the copy only from a source that the project user
   const m = machine()
   await ensureUsers({ ...m, uid: 0 })
   const [flag, script, name, , , launcher, , probe] = m.state.copyArgs.map(arg => arg.replaceAll('/opt/gusta-hyper', copy))
-  const make = version => execFileSync('sh', [flag, script, name, node, from, launcher, version, probe, 'bin', 'hyper/dist', 'absent'], { env: { ...process.env, PATH: `${tools}:${process.env.PATH}` }, stdio: 'pipe' })
+  const make = version => execFileSync('sh', [flag, script, name, node, from, launcher, version, probe, 'bin', 'web/dist', 'absent'], { env: { ...process.env, PATH: `${tools}:${process.env.PATH}` }, stdio: 'pipe' })
   // Root names every file and folder for the probe, whatever the project user may list.
   probed(`cat > "${dir}/list"; echo checked`)
   // Folders of someone else beside the copy stay.
   for (const suffix of ['new', 'old']) mkdirSync(`${copy}.${suffix}`)
   for (const version of ['one', 'two']) make(version)
   const listed = readFileSync(path.join(dir, 'list'), 'utf8').split('\0')
-  for (const file of ['/', dir, node, from, `${from}/hyper`, `${from}/bin`, `${from}/bin/gusta.mjs`, `${from}/hyper/dist/index.html`]) assert.ok(listed.includes(file), file)
+  for (const file of ['/', dir, node, from, `${from}/web`, `${from}/bin`, `${from}/bin/gusta.mjs`, `${from}/web/dist/index.html`]) assert.ok(listed.includes(file), file)
   assert.equal(execFileSync(path.join(copy, 'bin', 'gusta'), ['hyper', 'a b'], { encoding: 'utf8' }), `${copy}/gusta/bin/gusta.mjs hyper a b\n`)
-  assert.deepEqual([readdirSync(path.join(copy, 'gusta')).sort(), readdirSync(path.join(copy, 'gusta', 'bin'))], [['bin', 'hyper'], ['gusta.mjs']])
+  assert.deepEqual([readdirSync(path.join(copy, 'gusta')).sort(), readdirSync(path.join(copy, 'gusta', 'bin'))], [['bin', 'web'], ['gusta.mjs']])
   assert.equal(execFileSync('find', [copy, '-perm', '/022', '-o', '!', '-perm', '-044'], { encoding: 'utf8' }), '')
 
   // The probe runs here as the user who owns the source, so it finds something to change.

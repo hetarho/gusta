@@ -50,7 +50,7 @@ const TYPES = {
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webp': 'image/webp',
 }
-const NOT_BUILT = 'The web client is not built. Run npm run build:hyper in the GUSTA package, then reload.\n'
+const NOT_BUILT = 'The web client is not built. Run npm run build:web in the GUSTA package, then reload.\n'
 // The only /api/ routes a device may call before it is paired.
 const OPEN = new Set([CONTRACT.routes.session, CONTRACT.routes.pair].map(({ method, path }) => `${method} ${path}`))
 

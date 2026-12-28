@@ -9,5 +9,5 @@ coverage/
 
 /dist/
 
-/hyper/node_modules/
-/hyper/dist/
+/web/node_modules/
+/web/dist/

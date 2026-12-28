@@ -350,7 +350,7 @@ const luminance = color => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-// Every ground the client can show, as { top, color }: hyper/src nests its surfaces like this, and each see-through one
+// Every ground the client can show, as { top, color }: web/src nests its surfaces like this, and each see-through one
 // lets the ones below it through. Black lies under the page, because the client is dark. `only` names the one text that
 // is drawn on a ground, where not every text is.
 function grounds(colors) {
@@ -364,7 +364,7 @@ function grounds(colors) {
   const screens = [shell, conversation].flatMap(filled)
   // An attached image can have any colour. The greys reach every brightness.
   const images = Array.from({ length: 256 }, (_, grey) => ({ color: [grey, grey, grey] }))
-  // The button that removes it lies on it with 80% of the canvas (hyper/src/theme.css).
+  // The button that removes it lies on it with 80% of the canvas (web/src/theme.css).
   const [r, g, b, alpha] = colors['color-canvas']
   const removers = images.map(({ color }) => ({ top: 'color-canvas', color: over([r, g, b, alpha * 0.8], color), only: 'color-ink' }))
   // A sheet covers a screen, with the images on it, with the scrim and lies on it.

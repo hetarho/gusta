@@ -23,7 +23,7 @@ gusta-first: [1, 3, 5]
     - A lock that differs for another version or other files has no merge rule of its own. ← the installed files differ then too, and only a new install makes both agree
   - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
   - `vscode/` packages the editor client separately. Keep `site/` consistent with the README.
-  - `hyper/` is the hyper orchestrator's web client: a separate package with its own dependencies and build. The npm package ships its built files, so installing the CLI needs no build tool.
+  - `web/` is the server's web client: a separate package with its own dependencies and build. The npm package ships its built files, so installing the CLI needs no build tool.
 - ARCH-3 [o] Update the spec before changing behavior. Keep project-specific data out of reusable kit files and anonymize external measurements.
   - Write spec documents in English and skill instructions in Korean. Follow the skill contracts in CLAUDE.md.
   - Separate policy from I/O and inject external dependencies at module boundaries.
@@ -39,7 +39,7 @@ gusta-first: [1, 3, 5]
   - Isolate test settings and state in the verification worktree so the developer's agent list and language cannot affect fixtures.
   - CI runs Rust formatting, Clippy, tests and the native build before the package checks. Exclude automated E2E at alpha.
   - At alpha a review asks for a change only for a defect that is both likely and serious: wrong behaviour on a main path, a security hole or lost data. Narrow hardening and unlikely inputs are written as notes and never hold integration. Workers fix the same set and no more. ← the owner spends alpha on what breaks, not on what could
-  - A session that changes `hyper/` installs its locked dependencies with `npm --prefix hyper ci` and runs `npm --prefix hyper run check` (type check, unit tests and build) before the done commit. The batch check and CI run the same command.
+  - A session that changes `web/` installs its locked dependencies with `npm --prefix web ci` and runs `npm --prefix web run check` (type check, unit tests and build) before the done commit. The batch check and CI run the same command.
 - ARCH-6 [o] Publish packages through their existing release workflows after CI passes. Internal setup leaves both package versions unchanged.
 - ARCH-7 [o] Install Chat skills for the selected coordinator in the same project root used by the conversation.
   - Use the same target and layout for preview and confirmed installation. Keep plain CLI installs scoped to existing installations. A missing Yammy entry names a working installation command.
@@ -219,7 +219,7 @@ gusta-first: [1, 3, 5]
 - ARCH-17 [o] The hyper orchestrator's server reuses the Chat engine, and its web client is a separate app with its own stack.
   - The server uses Node.js built-ins only and the CLI keeps no runtime dependency. Output reaches the client as server-sent events and input arrives as POST requests. ← a phone that reconnects resumes from the last event id
   - Every room runs the same Chat engine and frame protocol as the editor's Chat. The web client renders the frames with its own components and shares no view code with the editor. ← the phone UI differs from the editor panel in layout, motion and features
-  - Web client stack: React and TypeScript built with Vite, Tailwind CSS for styling and Motion for animation. Further UI libraries stay inside `hyper/`.
+  - Web client stack: React and TypeScript built with Vite, Tailwind CSS for styling and Motion for animation. Further UI libraries stay inside `web/`.
   - Typefaces are open-source files bundled in the client. The client loads nothing from another host. ← the control plane is private and a page must not depend on an outside service
   - The client draws the owner's screens from screen definitions: declarative data that names catalog parts, their placement, the values bound to them and named actions. A definition carries no code and the client draws only parts in its catalog. ← an agent writes definitions, and data cannot run on the owner's device
   - A screen definition follows the A2UI model: a flat list of parts with ids, bound data and actions sent to the agent. Wire compatibility with A2UI is not required.

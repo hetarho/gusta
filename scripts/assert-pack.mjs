@@ -21,8 +21,8 @@ if (result.status !== 0) {
 const report = JSON.parse(result.stdout)
 const packedFiles = new Set(report[0].files.map((file) => file.path))
 const requiredCoreFiles = [
-  'hyper/dist/index.html',
-  'hyper/dist/build.json',
+  'web/dist/index.html',
+  'web/dist/build.json',
   'bin/gusta.mjs',
   'bin/gusta-maintain.mjs',
   'src/project-registry.mjs',
@@ -125,7 +125,7 @@ if (missing.length > 0) {
   process.exit(1)
 }
 
-const forbidden = [...packedFiles].filter((file) => file.startsWith('hyper/src/') || file.startsWith('hyper/node_modules/'))
+const forbidden = [...packedFiles].filter((file) => file.startsWith('web/src/') || file.startsWith('web/node_modules/'))
 if (forbidden.length > 0) {
   process.stderr.write(`npm 패키지에 포함되면 안 되는 파일:\n${forbidden.map((file) => `  - ${file}`).join('\n')}\n`)
   process.exit(1)

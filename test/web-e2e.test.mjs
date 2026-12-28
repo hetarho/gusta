@@ -280,7 +280,7 @@ eval(ends)
 
 // A development run is refused where the server's own users exist (ARCH-18), and this one is a process of its own.
 const serverMachine = process.platform === 'linux' && !(await inspectUsers()).absent
-test('gusta vps serve, called by its alias, serves the built client and the session', { timeout: 20000, skip: !existsSync(INDEX) ? 'The web client is not built. Run npm run build:hyper first.' : serverMachine && 'This machine runs the server: it refuses a development run.' }, async t => {
+test('gusta vps serve, called by its alias, serves the built client and the session', { timeout: 20000, skip: !existsSync(INDEX) ? 'The web client is not built. Run npm run build:web first.' : serverMachine && 'This machine runs the server: it refuses a development run.' }, async t => {
   const { root } = machine(t)
   const free = await Promise.all([0, 1].map(() => new Promise(resolve => {
     const probe = net.createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => resolve(port)) })
@@ -321,7 +321,7 @@ const twoAccounts = async () => buildCatalog({
   agy: { installed: true, loggedIn: null, models: [], accounts: [{ label: 'default', loggedIn: null }] },
 })
 
-const FIXTURE = fileURLToPath(new URL('../hyper/src/api/__fixtures__/server.json', import.meta.url))
+const FIXTURE = fileURLToPath(new URL('../web/src/api/__fixtures__/server.json', import.meta.url))
 // The client's spec reads what the server answered here. Ids, ports and times differ on every run.
 function capture(answers, replacements) {
   let text = JSON.stringify(answers, null, 2) + '\n'

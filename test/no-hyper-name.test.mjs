@@ -10,10 +10,11 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 // The product's former name, in either case and in Korean (ARCH-42). In these folders it stands only where ALLOWED says so.
 // The documents are read by test/command-spelling.test.mjs, which looks for the name as a word of its own.
 const WORD = /hyper|하이퍼/i
-const FOLDERS = ['src', 'bin', 'test', 'scripts', 'skills', 'vscode']
+const FOLDERS = ['src', 'bin', 'test', 'scripts', 'skills', 'vscode', 'web']
 
 const src = (...names) => names.map(name => `src/${name}.mjs`)
 const tests = (...names) => names.map(name => `test/${name}.test.mjs`)
+const web = (...names) => names.map(name => `web/${name}`)
 
 // The renamed settings, without the start that their former keys share.
 const KEYS = 'bind|port|hosts|dev-port|tools-update|preview-port|preview-base|external-host|external-port'
@@ -49,6 +50,11 @@ const ALLOWED = [
     files: [...src('publish-sites'), ...tests('publish-domain', 'publish-proxy')] },
   { until: RELEASE, why: "the mark of the server's DNS records", allows: /MARK = 'gusta hyper preview'/, files: [...src('publish-dns'), ...tests('publish-dns')] },
   { until: RELEASE, why: 'the device cookie', allows: /gusta-hyper-device/, files: [...src('web-pairing'), ...tests('web-pairing')] },
+  { until: RELEASE, why: 'what the web client keeps in a browser: its keys and the field of a history entry (HYPER-59)',
+    allows: /hyper:(?:theme|language|conversations-read|notices-read|upgrade-closed|reloaded-for|handover)(?![\w:-])|hyper:(?:shown|seen):|\bhyperView\b/,
+    files: web('public/theme.js', 'src/App.tsx', 'src/api/theme.ts', 'src/app/browser-keys.spec.ts', 'src/app/client-build.ts', 'src/app/conversation-read.ts',
+      'src/app/notice-read.ts', 'src/app/store.spec.ts', 'src/app/store.ts', 'src/chat/Chat.spec.tsx', 'src/features/upgrade/upgrade.spec.tsx',
+      'src/screens/Settings.spec.tsx', 'src/screens/external-mode.spec.tsx') },
 
   // What an older version reads and sets.
   { until: RELEASE, why: 'the settings keys, where the registry stores them', allows: new RegExp(`stored: 'hyper-(?:${KEYS})'`), files: src('settings') },
@@ -85,10 +91,6 @@ const ALLOWED = [
   { until: RELEASE, why: 'the test of those export names', allows: /\b(?:hyperCLI|HYPER_COMMANDS|hyperStateDir)\b/, files: tests('host-bridges') },
 
   // What a later task renames.
-  { until: 'T667', why: 'the folder of the web client',
-    allows: /hyper\/(?:dist|src|node_modules)\b|'hyper', 'dist'|\$\{from\}\/hyper`|\['bin', 'hyper'\]|build:hyper\b/,
-    files: ['scripts/assert-pack.mjs', ...src('web-contract', 'web-screens', 'web-server'),
-      ...tests('host-users', 'settings', 'web-e2e', 'web-lobby', 'web-screens', 'web-server')] },
   { until: 'T668', why: 'the skill that takes its new name there', allows: /.+/, files: ['skills/gusta-hyper/'] },
   { until: 'T668', why: 'a line that names this skill', allows: /['/]gusta-hyper(?:'|\/SKILL\.md)/, files: [...src('web-lobby'), ...tests('skill-rules', 'web-lobby')] },
   { until: 'T670', why: 'the ids of decisions', allows: /\bHYPER-\d+/ },

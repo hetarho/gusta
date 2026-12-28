@@ -200,7 +200,7 @@ test('the parts form one tree within the limits', () => {
 })
 
 test('the catalog holds the tokens, defaults and typefaces of the client\'s theme file', async () => {
-  const theme = await readFile(new URL('../hyper/src/theme.css', import.meta.url), 'utf8')
+  const theme = await readFile(new URL('../web/src/theme.css', import.meta.url), 'utf8')
   const block = theme.match(/@theme \{([^}]*)\}/)[1]
   const tokens = [...block.matchAll(/--((?:color|font|text|leading|size|space)-[\w-]+|spacing):\s*([^;]+);/g)].map(([, name, value]) => [name, value])
   assert.ok(tokens.length)

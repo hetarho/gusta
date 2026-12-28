@@ -518,7 +518,7 @@ export const notHosting = reason => ({
   hosting: false, reason, state: 'not set up', running: false, addresses: [], commands: false, commit: null, ahead: null,
   versions: [], lastBuild: null, valuesNewer: false, neededEmpty: 0, keepsEnding: false, publishing: null, changing: null,
 })
-export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
+export const CLIENT_DIST = path.join(packageRoot, 'web', 'dist')
 // The name of the client build in `dist`, which that client also holds (HYPER-47). Undefined when it was built without one.
 export async function clientBuild(dist, fs) {
   try {

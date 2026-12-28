@@ -13,7 +13,7 @@
     "bin",
     "src",
     "skills",
-    "hyper/dist",
+    "web/dist",
     "CHANGELOG.md"
   ],
   "scripts": {
@@ -23,11 +23,11 @@
     "validate": "node ./bin/gusta.mjs validate --allow-empty",
     "pack:check": "node ./scripts/assert-pack.mjs",
     "package:vscode": "node ./scripts/package-vscode.mjs",
-    "check": "npm run build:hyper && npm test && npm run validate && npm run pack:check",
-    "release:check": "npm run build:hyper && npm test && node ./bin/gusta.mjs validate && npm run pack:check",
+    "check": "npm run build:web && npm test && npm run validate && npm run pack:check",
+    "release:check": "npm run build:web && npm test && node ./bin/gusta.mjs validate && npm run pack:check",
     "prepublishOnly": "npm run release:check",
     "postinstall": "node ./bin/gusta-maintain.mjs",
-    "build:hyper": "npm --prefix hyper ci --prefer-offline --no-audit --no-fund && npm --prefix hyper run check"
+    "build:web": "npm --prefix web ci --prefer-offline --no-audit --no-fund && npm --prefix web run check"
   },
   "engines": {
     "node": ">=20"
