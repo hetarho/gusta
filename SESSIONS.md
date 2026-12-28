@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| lrndef1 | srv2304254 | autopilot | 2026-12-28T00:38Z | 2026-12-28T00:40Z | T645 | gusta-session-start-lrndef1-2090dc68 | 1af4251cfa42 | 9186c6c8dcfaae55cbd615dc |
+| lrndef1 | srv2304254 | autopilot | 2026-12-28T00:38Z | 2026-12-28T00:41Z | - | gusta-session-start-lrndef1-2090dc68 | c698b4e8be74 | 9186c6c8dcfaae55cbd615dc |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -680,8 +680,10 @@ gusta-kind: sessions
 | T642 | t638a | gusta-session-start-t638a-2989a18a | 0ce62231cbf5 | 2026-12-27T23:52Z |
 | T643 | kitpush | gusta-session-start-kitpush-b67cb147 | 5c360b2db98a | 2026-12-28T00:14Z |
 | T644 | kitpush | gusta-session-start-kitpush-b67cb147 | 25758a61d4af | 2026-12-28T00:16Z |
+| T645 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | c698b4e8be74 | 2026-12-28T00:41Z |
 
 ## log
+- 261228 T645 done
 - 261228 gusta-create-task T645 planned (failed check of the integration branch)
 - 261228 sketch task-check-gate start
 - 261228 T644 done
@@ -701,4 +703,3 @@ gusta-kind: sessions
 - 261227 T639 done
 - 261227 T632 done
 - 261227 sketch resume-after-restart: HYPER-9 HYPER-20 r71, T638 created, plan pushed
-- 261227 ideation resume-after-restart converted
