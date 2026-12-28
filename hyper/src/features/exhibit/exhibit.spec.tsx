@@ -241,6 +241,77 @@ it('opens the past topics from the line at the foot, and offers a showcase of a 
   expect(app!.post.mock.calls.map(([path]) => path)).toEqual([newConversationPath(roomView.stream)]);
 });
 
+const DRAFT = { slug: 'draft', address: 'https://draft.example.test/', day: '2026-01-06' };
+const notices = () => [...host().querySelectorAll('.exhibit-unsaved')];
+/** `first` stands before `second` in the page. */
+const above = (first: Element, second: Element | null) =>
+  Boolean(first.compareDocumentPosition(second!) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+it('shows a notice for each unsaved preview above the words of the empty view, which opens in a new window and has no frame', async () => {
+  await start({ sketch: { ...NONE, unsaved: [DRAFT, { ...DRAFT, slug: 'older' }] }, showcase: { ...NONE, unsaved: [DRAFT] } });
+  expect(tab('Sketch').querySelector('.view-count')).toBeNull();
+  await press(tab('Sketch'));
+  expect(notices().map((notice) => notice.querySelector('strong')!.textContent)).toEqual(['draft', 'older']);
+  const [notice] = notices();
+  for (const text of [t('en', 'exhibitPreviewOnly'), t('en', 'exhibitUnsaved'), DRAFT.address]) expect(notice!.textContent).toContain(text);
+  expect(above(notices()[1]!, host().querySelector('.exhibit .empty-line'))).toBe(true);
+  expect(buttons()).toEqual(['Open', 'To the conversation', 'Open', 'To the conversation', 'Start a sketch']);
+  const link = notice!.querySelector('a')!;
+  expect([link.href, link.target, link.rel]).toEqual([DRAFT.address, '_blank', 'noopener noreferrer']);
+  expect(host().querySelector('iframe')).toBeNull();
+  await press(tab('Showcase'));
+  expect(notices()).toEqual([]);
+});
+
+it('shows the notice above a waiting topic, which is exhibited and counted as before', async () => {
+  const { tell } = await start({ sketch: { waiting: [LIST], past: [], unsaved: [DRAFT] } });
+  expect(tab('Sketch').querySelector('.view-count')!.textContent).toBe('1 waiting for your choice');
+  await press(tab('Sketch'));
+  expect(notices()).toHaveLength(1);
+  expect(above(notices()[0]!, host().querySelector('.exhibit-topic'))).toBe(true);
+  expect(host().querySelector('.exhibit-several')).toBeNull();
+  expect(host().querySelector('iframe.exhibit-frame')!.getAttribute('src')).toBe(LIST.options[0]!.address);
+  expect(buttons()).toEqual(['Open', 'To the conversation', '', '', 'Choose this one', 'Say what to change', 'Open']);
+
+  // The record was saved or the preview closed.
+  tell({ sketch: { waiting: [LIST], past: [], unsaved: [] }, showcase: NONE });
+  await press(tab('Chat'));
+  await press(tab('Sketch'));
+  await expect.poll(notices).toEqual([]);
+});
+
+it('leads from the notice to the conversation that serves the preview, a closed one as a tab, with the request and sends nothing', async () => {
+  const { key, closed, tell } = await start();
+  tell({ sketch: { ...NONE, unsaved: [{ ...DRAFT, conversation: closed }] }, showcase: NONE });
+  await press(tab('Sketch'));
+  await expect.poll(() => notices().length).toBe(1);
+  await app!.click('To the conversation');
+  await expect.poll(shown).toBe(key(closed));
+  expect(pressed()).toBe('Chat');
+  const request = fill(t('en', 'requestSketchSave'), { slug: 'draft' });
+  expect(request).toContain('draft');
+  await expect.poll(() => box().value).toBe(request);
+  expect(app!.post.mock.calls.map(([path]) => path)).toEqual([`/api/rooms/${project.id}/conversations/${closed}`]);
+});
+
+it('leads from the notice to a new conversation where none is named', async () => {
+  const { key, open } = await start({ sketch: { ...NONE, unsaved: [DRAFT] } });
+  await press(tab('Sketch'));
+  await app!.click('To the conversation');
+  expect(pressed()).toBe('Chat');
+  expect(shown()).not.toBe(key(open));
+  expect(box().value).toBe(fill(t('en', 'requestSketchSave'), { slug: 'draft' }));
+  expect(app!.post.mock.calls.map(([path]) => path)).toEqual([newConversationPath(roomView.stream)]);
+});
+
+it('shows the notice in a held room with Open alone', async () => {
+  await start({ sketch: { ...NONE, unsaved: [{ ...DRAFT, conversation: 'c1' }] },
+    room: { kit: { state: 'older', installed: '1.2.0', server: '1.3.0' } } });
+  await press(tab('Sketch'));
+  expect(notices()).toHaveLength(1);
+  expect(buttons()).toEqual(['Open']);
+});
+
 it('shows both views in a held room without the buttons that start work', async () => {
   await start({ made: true, room: { kit: { state: 'older', installed: '1.2.0', server: '1.3.0' } } });
   await press(tab('Sketch'));
@@ -316,7 +387,8 @@ it('does not say to ask for an option to be opened again where no option of the 
 
 it('has every text of the views in both languages', () => {
   for (const key of ['sketch', 'showcase', 'exhibitChoose', 'exhibitChange', 'exhibitStartSketch', 'exhibitStartShowcase',
-    'exhibitNotServed', 'exhibitNotServedAsk', 'requestExhibitChoose', 'requestSketch'] as const) {
+    'exhibitNotServed', 'exhibitNotServedAsk', 'requestExhibitChoose', 'requestSketch',
+    'exhibitPreviewOnly', 'exhibitUnsaved', 'exhibitToConversation', 'requestSketchSave'] as const) {
     expect(t('ko', key)).not.toBe(t('en', key));
   }
 });
