@@ -50,7 +50,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T647 | The exhibits of a room name the sketch previews that have no saved record | HYPER ARCH | - | todo |
 | T648 | The Sketch view shows a notice for a sketch preview that is not saved | HYPER | T647 | todo |
-| T654 | Fix review findings of T646 | ARCH | - | todo |
 | T649 | The record of a task check carries the commit and the failed tests, and the host keeps the last run of each command | ARCH | - | todo |
 | T650 | A failed task check is compared with a run on the commit before the task | ARCH | T649 | todo |
 | T651 | The loop keeps a task out of the integration branch for a failure it added | ARCH | T650 | todo |
@@ -69,7 +68,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T654
+- gusta-implement-task T649
 - gusta-implement-task T647
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
