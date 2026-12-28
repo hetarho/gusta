@@ -808,6 +808,7 @@ gusta-kind: sessions
 | T701 | work | gusta-session-start-strength-07913df8 | 238ae3537f85 | 2026-12-28T11:44Z |
 
 ## log
+- 261228 strength in progress: T712 (branch gusta-session-start-strength-07913df8)
 - 261228 T701 integrated
 - 261228 strength in progress: T701 (branch gusta-session-start-strength-07913df8)
 - 261228 T714 integrated
@@ -827,4 +828,3 @@ gusta-kind: sessions
 - 261228 T692 done
 - 261228 T691 done
 - 261228 T719 done
-- 261228 T690 done
