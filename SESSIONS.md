@@ -747,6 +747,7 @@ gusta-kind: sessions
 | T696 | cifix | gusta-session-start-cifix-d5838f65 | 83d96da3330d | 2026-12-28T05:13Z |
 
 ## log
+- 261228 gusta-update-ssot ARCH start
 - 261228 sketch agent-strengths start
 - 261228 T696 done
 - 261228 gusta-create-task T696 (CI failure of the invoke test)
@@ -766,4 +767,3 @@ gusta-kind: sessions
 - 261228 T684 done
 - 261228 T652 done
 - 261228 T683 done
-- 261228 gusta-update-ssot HYPER r75: HYPER-59 keeps only the two files an older version looks for; tasks T665 T666 T675 follow
