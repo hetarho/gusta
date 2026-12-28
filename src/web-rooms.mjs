@@ -1352,13 +1352,15 @@ export function create(context) {
       return message
     },
     // A new, empty conversation beside the others, or the open empty one (WEB-27). Its first message opens an engine.
-    // One from an external session is marked, and one from a trusted device can end the mark of the room (WEB-33).
+    // One from an external session is marked. One from a trusted device can end the mark of the room, so it closes an
+    // open empty conversation that is marked and never answers it (WEB-33).
     // `handover`: the lobby opened it for a hand-over, not a trusted device, so the mark of the room stays.
     async newConversation(id, { external = false, handover = false } = {}) {
-      const room = await roomOf(id)
+      const room = await roomOf(id), trusted = !external && !handover
       // Marked before the change, so a failure in between leaves the mark on.
       if (external) context.services.rights?.markExternal(id)
-      const record = await inOrder(room, () => conversations.create(room.place))
+      const passOver = conversation => Boolean(context.services.rights?.commanded(id).includes(conversation))
+      const record = await inOrder(room, () => conversations.create(room.place, trusted ? { passOver } : {}))
       if (external) context.services.rights?.markExternal(id, record.id)
       const talk = room.talks.get(record.id)
       // An engine that opened without a message keeps the tool of that time. The message opens one with the settings of now.
@@ -1368,7 +1370,7 @@ export function create(context) {
       if (!talk?.session) journal.append(room.place, 'frame', { ...room.ready, conversation: record.id }, record.id)
       journal.append(room.place, 'frame', { type: 'history', messages: [] }, record.id)
       // The conversation is there. A mark that cannot be ended now stays.
-      if (!external && !handover) await endMark(room).catch(error => process.emitWarning(`The external mark of a room stays: ${error.code ?? error.message}`))
+      if (trusted) await endMark(room).catch(error => process.emitWarning(`The external mark of a room stays: ${error.code ?? error.message}`))
       return record
     },
     // The tool and the model the owner chose for the coordinator of a conversation (WEB-38): a ModelState.
