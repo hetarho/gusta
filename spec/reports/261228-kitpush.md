@@ -528,10 +528,12 @@ gusta-kind: report
 ## checks
 - review T643 (unit 2): approved by codex, 1 findings
 - review T644 (unit 3): approved by codex, 1 findings
-- time: 7m — implementation 6m/3 (model 5m, task checks 1m), gate 0m, CI 0m, host 2m; slowest T643 4m; input 1.8M tokens, cache read 89%
+- shared integration: merged into develop-next at b43c72dcdb720692402e4d1716e92e069452942b; no full check here: The work is on develop-next. lrndef1 closes an earlier state of it now (checking); after that, vibe integration finish lands the rest.
+- time: 8m — implementation 6m/3 (model 5m, task checks 1m), gate 0m, CI 0m, host 2m; slowest T643 4m; input 1.8M tokens, cache read 89%
 - task checks: 3 runs, 1m
+- usage: Usage (complete, CLI adapter only): 3 sessions / 3/3 invocations; processed input 1838647, output 23097, cache read 1641522, cache creation 197065; cache read / processed input 89.3%; USD 2.3670044 (3/3 reported). Models: claude/claude-opus-5-6 3. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/505405b8-0f29-4355-b013-9a87576598a9/report.md>)
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-kitpush-b67cb147 at 53516e256ea16bd0e088140427f0a87a3c45b481
+- session branch on origin: gusta-session-start-kitpush-b67cb147 at b43c72dcdb720692402e4d1716e92e069452942b
