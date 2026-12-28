@@ -1930,8 +1930,8 @@
       "branch": "gusta-session-start-chatplus-842fb4f8",
       "head": "40c722adbbd7daa259184497a676cd38d8865d0d",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T22:36:49.167Z",
+      "status": "paused",
+      "at": "2026-12-28T22:36:51.046Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
