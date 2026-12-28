@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T06:14:54.442Z",
-  "sourceCommit": "e13c4e7318feb87a666c5f46035d6f5817311416",
+  "snapshotAt": "2026-12-28T06:25:34.192Z",
+  "sourceCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -61,10 +61,10 @@
   },
   "summary": {
     "total": 17,
-    "completed": 5,
-    "remaining": 12,
-    "running": 4,
-    "review": 0,
+    "completed": 6,
+    "remaining": 11,
+    "running": 2,
+    "review": 1,
     "blocked": 0,
     "unassigned": 8
   },
@@ -73,7 +73,7 @@
       "id": "T689",
       "title": "A reviewer starts at the class of its worker or of its task, with high effort",
       "dep": [],
-      "status": "doing"
+      "status": "reviewing"
     },
     {
       "id": "T698",
@@ -117,15 +117,6 @@
         "T699"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T704",
-      "title": "`gusta agents brief` gives a coordinator the policy, the usage and the strengths in one answer",
-      "dep": [
-        "T697",
-        "T703"
-      ],
-      "status": "doing"
     },
     {
       "id": "T707",
@@ -276,23 +267,33 @@
         "27735033-fbe2-443b-a781-1c658936f88f/worker-2",
         "27735033-fbe2-443b-a781-1c658936f88f/worker-1"
       ],
-      "status": "doing",
-      "reason": "T689 커밋 1e87159f의 관련 검사 176건과 lint 성공 기록을 확인했습니다. 리뷰어의 등급과 high 기본값은 대체로 충족하지만, 지정한 모델을 지원하지 않는 도구에 배정하는 문제가 재현돼 수정이 필요합니다. 전체 검증은 조정자 호스트에 남겼습니다.",
+      "status": "reviewing",
+      "reason": null,
       "createdAt": "2026-12-28T05:58:22.595Z",
       "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
-      "submittedBase": "e13c4e7318feb87a666c5f46035d6f5817311416",
-      "submissionId": "5d0c9144-1fca-424a-bb23-3fdfa4f4d41c",
-      "submittedAt": "2026-12-28T06:10:34.313Z",
+      "verifiedCommit": "e0fbe59e14b29132ddf2af95a9e7808cefffbf02",
+      "submittedBase": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+      "submissionId": "ceb6f651-4ee6-475f-9380-833e804714e6",
+      "submittedAt": "2026-12-28T06:22:43.858Z",
       "risk": null,
       "dispatch": {
-        "id": "37294242-0abb-439c-9f13-105e0f1273d2",
+        "id": "07fae485-3c17-42e7-a964-80946d6fd1ec",
         "runner": "27735033-fbe2-443b-a781-1c658936f88f",
-        "role": "worker",
-        "slot": 1,
-        "provider": "claude",
+        "role": "reviewer",
+        "slot": 2,
+        "provider": "codex",
         "model": null,
         "status": "running",
-        "startedAt": "2026-12-28T06:13:30.167Z"
+        "startedAt": "2026-12-28T06:22:49.964Z"
+      },
+      "review": {
+        "id": "4758a650-c866-4cea-ac53-87fec843c191",
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-2",
+        "status": "reviewing",
+        "commit": "e0fbe59e14b29132ddf2af95a9e7808cefffbf02",
+        "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+        "submissionId": "ceb6f651-4ee6-475f-9380-833e804714e6",
+        "createdAt": "2026-12-28T06:22:48.644Z"
       },
       "reviewHistory": [
         {
@@ -320,18 +321,38 @@
           "finishedAt": "2026-12-28T06:13:28.561Z",
           "invalidatedAt": "2026-12-28T06:13:29.201Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "2dc602fe-6a47-4598-8a26-522ba4aa17c8",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `node --test --test-concurrency=2 --import ./test/helpers/hermetic-env.mjs test/vibe-ab.test.mjs test/scout-pool.test.mjs` (with a hyper orchestrator each served variant gets a preview address, and stop and keep close them; a reused --scaffold skips the session; a scaffold edit is flagged by run, and keep then keeps the variant with its scaffold)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `node --test --test-concurrency=2 --import ./test/helpers/hermetic-env.mjs test/vibe-ab.test.mjs test/scout-pool.test.mjs` (with a hyper orchestrator each served variant gets a preview address, and stop and keep close them; a reused --scaffold skips the session; a scaffold edit is flagged by run, and keep then keeps the variant with its scaffold). These failures are absent on 1e87159f5433b39242383990a6f65db8a5fb1d1e, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "67e1290bc3be07c081ad1a7b38c674d3ba1b53e2",
+          "baseCommit": "1e87159f5433b39242383990a6f65db8a5fb1d1e",
+          "createdAt": "2026-12-28T06:20:28.708Z",
+          "finishedAt": "2026-12-28T06:20:28.708Z",
+          "invalidatedAt": "2026-12-28T06:20:31.030Z",
+          "invalidationReason": "correction assigned"
         }
       ],
       "steps": [
         {
           "taskId": "T689",
-          "commit": "1e87159f5433b39242383990a6f65db8a5fb1d1e",
-          "at": "2026-12-28T06:10:34.247Z",
+          "commit": "e0fbe59e14b29132ddf2af95a9e7808cefffbf02",
+          "at": "2026-12-28T06:22:43.734Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-28T06:10:33.449Z",
-              "finishedAt": "2026-12-28T06:10:34.005Z"
+              "startedAt": "2026-12-28T06:22:42.719Z",
+              "finishedAt": "2026-12-28T06:22:43.451Z"
             }
           ]
         }
@@ -339,8 +360,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-28T06:10:33.449Z",
-          "finishedAt": "2026-12-28T06:10:34.005Z"
+          "startedAt": "2026-12-28T06:22:42.719Z",
+          "finishedAt": "2026-12-28T06:22:43.451Z"
         }
       ]
     },
@@ -604,24 +625,72 @@
         "T708"
       ],
       "lane": "renewal",
-      "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-3",
+      "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-1",
       "contributors": [
-        "27735033-fbe2-443b-a781-1c658936f88f/worker-3"
+        "27735033-fbe2-443b-a781-1c658936f88f/worker-3",
+        "27735033-fbe2-443b-a781-1c658936f88f/worker-1"
       ],
       "status": "doing",
-      "reason": null,
+      "reason": "6de35f5b의 T707·T708을 검토했습니다. 작업자가 기록한 단위 테스트는 통과했지만, 갱신 세션의 도구 격리와 실행 불가능한 도구의 대체 경로에 수정이 필요합니다. 통합·전체 검증은 호스트에 남겼습니다.",
       "createdAt": "2026-12-28T06:05:09.167Z",
       "startCommit": "ede1ddf18c6a95078d601772db4cec65c0d9b02c",
+      "submittedBase": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+      "submissionId": "eb8568f5-796a-4b76-803d-f24e6995e838",
+      "submittedAt": "2026-12-28T06:20:45.312Z",
+      "risk": null,
       "dispatch": {
-        "id": "015a32d2-adc8-4df1-84f5-10fe995fa242",
+        "id": "10911996-9a02-4764-852c-b8ec6bd48a61",
         "runner": "27735033-fbe2-443b-a781-1c658936f88f",
         "role": "worker",
-        "slot": 3,
+        "slot": 1,
         "provider": "claude",
         "model": null,
         "status": "running",
-        "startedAt": "2026-12-28T06:09:35.940Z"
+        "startedAt": "2026-12-28T06:23:35.980Z"
       },
+      "reviewHistory": [
+        {
+          "id": "4f86b411-df25-4f67-93c5-e6e961504416",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "6de35f5b의 T707·T708을 검토했습니다. 작업자가 기록한 단위 테스트는 통과했지만, 갱신 세션의 도구 격리와 실행 불가능한 도구의 대체 경로에 수정이 필요합니다. 통합·전체 검증은 호스트에 남겼습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T708 · src/agent-adapter.mjs:391–408",
+              "message": "Codex 사용자 설정에 MCP 서버가 있으면 갱신 세션에도 그대로 로드됩니다. 작업자도 이 제한을 결과에 기록했습니다. 내장 기능을 끄고 파일 샌드박스를 읽기 전용으로 지정해도 MCP 도구의 접근은 차단되지 않아 ARCH-45의 격리 조건을 충족하지 못합니다. 모델 설정은 유지하면서 MCP 서버를 제외하고, 격리할 수 없는 도구는 건너뛰도록 수정하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T708 · src/strengths-renew.mjs:174–189, src/agent-adapter.mjs:419–422",
+              "message": "일반 호환성 검사에 통과해도 갱신 전용 옵션을 지원하지 않는 CLI가 선택될 수 있습니다. 예를 들어 Claude의 --strict-mcp-config는 기존 검사에서 선택 옵션인데 갱신에서는 항상 전달합니다. 옵션 거절은 LIMIT_KINDS에 해당하지 않아 다음 허용 도구가 있어도 갱신 전체가 실패합니다. 갱신에 필요한 기능을 사전에 확인하거나 실행 전 호환성 오류를 구분해 다음 도구로 넘기고, 이 경로를 검증하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T708 · src/strengths-renew.mjs:205",
+              "message": "TMPDIR가 프로젝트 내부를 가리키면 realpath를 거쳐도 갱신 폴더가 그 프로젝트 안에 만들어집니다. 상위 프로젝트 설정을 읽을 수 있으므로 임시 경로가 프로젝트 밖인지 확인하는 편이 안전합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T708 · src/strengths-renew.mjs:89–90, 210–212, 245–247",
+              "message": "restore 뒤 같은 순위로 다시 갱신하면 명령은 same-figures를 반환하지만 이후 조회는 changes가 비어 있다는 이유로 계속 restored를 표시합니다. 복원 상태와 최근 시도의 결과를 구분하면 최근 시각과 결과가 일치합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T707·T708 · src/strengths-sources.mjs:116",
+              "message": "모델 키 생성 함수가 src/agent-strengths.mjs:37의 modelKey와 중복됩니다. 공개된 함수를 함께 사용하면 수집과 갱신의 모델 식별 규칙이 어긋날 여지를 줄일 수 있습니다."
+            }
+          ],
+          "commit": "6de35f5b2c0ce73ae5a47bf981e12eb63c2861aa",
+          "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+          "submissionId": "eb8568f5-796a-4b76-803d-f24e6995e838",
+          "createdAt": "2026-12-28T06:20:50.579Z",
+          "finishedAt": "2026-12-28T06:23:34.937Z",
+          "invalidatedAt": "2026-12-28T06:23:35.397Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
       "steps": [
         {
           "taskId": "T707",
@@ -634,6 +703,25 @@
               "finishedAt": "2026-12-28T06:09:34.689Z"
             }
           ]
+        },
+        {
+          "taskId": "T708",
+          "commit": "6de35f5b2c0ce73ae5a47bf981e12eb63c2861aa",
+          "at": "2026-12-28T06:20:45.154Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T06:20:43.608Z",
+              "finishedAt": "2026-12-28T06:20:44.732Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T06:20:43.608Z",
+          "finishedAt": "2026-12-28T06:20:44.732Z"
         }
       ]
     },
@@ -657,6 +745,8 @@
       "submittedBase": "e13c4e7318feb87a666c5f46035d6f5817311416",
       "submissionId": "90445d89-afbe-40ed-a13a-f73b8a56917e",
       "submittedAt": "2026-12-28T06:13:03.317Z",
+      "integratedCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+      "integratedAt": "2026-12-28T06:15:02.145Z",
       "risk": null,
       "dispatch": {
         "id": "15f5ed09-6220-4f50-ae4b-314f7356e4f6",
@@ -733,6 +823,13 @@
           "startedAt": "2026-12-28T06:13:02.179Z",
           "finishedAt": "2026-12-28T06:13:02.902Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+          "startedAt": "2026-12-28T06:14:56.179Z",
+          "finishedAt": "2026-12-28T06:15:00.767Z"
+        }
       ]
     },
     {
@@ -747,19 +844,106 @@
       "contributors": [
         "27735033-fbe2-443b-a781-1c658936f88f/worker-2"
       ],
-      "status": "doing",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-28T06:10:35.001Z",
       "startCommit": "e13c4e7318feb87a666c5f46035d6f5817311416",
+      "verifiedCommit": "db3d08ac663a53d7461ed190f8a700d406948287",
+      "submittedBase": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+      "submissionId": "68905eb7-fe08-492f-b684-9fa3e2938e9b",
+      "submittedAt": "2026-12-28T06:22:54.961Z",
+      "risk": null,
       "dispatch": {
-        "id": "569bf81b-1769-4ca6-9ec0-736f9736b615",
+        "id": "332fe0ad-7b7b-4698-bdc6-3416526eedd5",
         "runner": "27735033-fbe2-443b-a781-1c658936f88f",
-        "role": "worker",
-        "slot": 2,
-        "provider": "claude",
+        "role": "reviewer",
+        "slot": 3,
+        "provider": "codex",
         "model": null,
-        "status": "running",
-        "startedAt": "2026-12-28T06:10:36.473Z"
-      }
+        "status": "finished",
+        "startedAt": "2026-12-28T06:23:01.104Z",
+        "finishedAt": "2026-12-28T06:25:32.574Z",
+        "error": null,
+        "summary": "T704 커밋 db3d08ac의 이전 수정 요청과 작업자 테스트 77개 및 lint 통과 기록을 확인했습니다. 주요 동작은 충족하며, 남은 두 경계 사례는 ARCH-5의 알파 기준에 따라 비차단 의견으로 남깁니다. 최종 통합 검증은 조정자에게 맡깁니다."
+      },
+      "review": {
+        "id": "849e7f60-cc59-4dcd-b803-3a7421fed141",
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-3",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T704 커밋 db3d08ac의 이전 수정 요청과 작업자 테스트 77개 및 lint 통과 기록을 확인했습니다. 주요 동작은 충족하며, 남은 두 경계 사례는 ARCH-5의 알파 기준에 따라 비차단 의견으로 남깁니다. 최종 통합 검증은 조정자에게 맡깁니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T704 · src/agent-briefing.mjs:74-76",
+            "message": "agy만 로그인하고 Gemini 모델만 나열된 상태에서 자체 사용량이 95%, 별도 그룹이 20%이면 실제 대체 모델이 없어도 othersFirst가 true가 됩니다. ARCH-16에 따라 전환 판단에는 목록의 모델과 연결되는 그룹만 포함하면 됩니다."
+          },
+          {
+            "priority": "P3",
+            "where": "T704 · src/agent-briefing.mjs:130-133",
+            "message": "기본 정책과 배포 강점 표에서 도구별 계정 6개가 모두 100%이고 5시간 전 수치의 갱신에 실패하면 6,221자가 출력됩니다. 계정이 많은 환경에서도 6,000자 상한을 지키려면 강점 문구를 줄인 뒤에도 길이가 넘을 때 사용량의 반복 표현을 압축하는 처리가 필요합니다."
+          }
+        ],
+        "commit": "db3d08ac663a53d7461ed190f8a700d406948287",
+        "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+        "submissionId": "68905eb7-fe08-492f-b684-9fa3e2938e9b",
+        "createdAt": "2026-12-28T06:22:59.783Z",
+        "finishedAt": "2026-12-28T06:25:32.459Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "56bdc226-edce-4e03-ba3d-068fdbc177ea",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T704 커밋 a7585f6e의 lint와 작업자 테스트 75개 통과를 확인했습니다. 별도 메모리 검사에서 배정 가능 여부가 잘못 표시되고 6,000자 상한도 초과해 수정을 요청합니다. 최종 통합 검증은 조정자에게 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T704 · src/agent-briefing.mjs:31,88",
+              "message": "기본 정책에서 유일하게 로그인한 계정의 사용량이 95%이면 배정기는 해당 계정을 선택하지만 브리핑은 리셋까지 실행할 수 없다고 표시합니다. ARCH-15에 따라 전환 기준 초과는 다른 선택지가 있을 때 우선순위를 낮추는 조건입니다. 텍스트와 JSON에서 실제 실행 불가 상태와 구분하고, 대체 계정이 없는 경우를 검증해 주세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T704 · src/agent-briefing.mjs:93-103",
+              "message": "갱신된 강점 표의 길이를 고려하지 않아 출력 상한을 지키지 못합니다. 테스트의 19개 모델과 도구별 기본 계정 하나에 검증을 통과하는 90·95·94자짜리 good·weak·fits를 적용하면 6,112자가 나옵니다. 필수 정보와 출처를 유지하면서 6,000자 이내로 출력하고 유효한 갱신 표로 검증해 주세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T704 · src/agent-briefing.mjs:66-67, src/usage-read.mjs:36",
+              "message": "두 사용자 서버에서 프로젝트 쪽 agy가 미설치 상태이면 서버가 기록한 계정 사용량은 표시되지만 모델 그룹 사용량은 사라집니다. 계정 42%, 별도 그룹 78%인 기록으로 재현했습니다. 카탈로그 행을 대신 사용할 때도 프로젝트 기록의 유효한 그룹을 함께 읽으면 별도 사용량과 리셋 시각을 보존할 수 있습니다."
+            }
+          ],
+          "commit": "a7585f6e29504b46d362c9c907537a3f98fa0c4e",
+          "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+          "submissionId": "feac730a-ad77-4400-9945-0abaac35361b",
+          "createdAt": "2026-12-28T06:17:00.171Z",
+          "finishedAt": "2026-12-28T06:20:30.173Z",
+          "invalidatedAt": "2026-12-28T06:20:32.561Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T704",
+          "commit": "db3d08ac663a53d7461ed190f8a700d406948287",
+          "at": "2026-12-28T06:22:54.876Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T06:22:53.890Z",
+              "finishedAt": "2026-12-28T06:22:54.454Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T06:22:53.890Z",
+          "finishedAt": "2026-12-28T06:22:54.454Z"
+        }
+      ]
     }
   ],
   "history": [
@@ -3657,6 +3841,1403 @@
       "group": "strength",
       "attemptId": "172f0fe2-e53d-412d-8ad8-479899a216b1",
       "taskId": "T706",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1477,
+      "at": "2026-12-28T06:15:01.189Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "172f0fe2-e53d-412d-8ad8-479899a216b1",
+      "taskId": "T706",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+            "startedAt": "2026-12-28T06:14:56.179Z",
+            "finishedAt": "2026-12-28T06:15:00.767Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1478,
+      "at": "2026-12-28T06:15:02.145Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "172f0fe2-e53d-412d-8ad8-479899a216b1",
+      "taskId": "T706",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+        "integratedAt": "2026-12-28T06:15:02.145Z"
+      }
+    },
+    {
+      "sequence": 1479,
+      "at": "2026-12-28T06:16:47.714Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1480,
+      "at": "2026-12-28T06:16:49.024Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1481,
+      "at": "2026-12-28T06:16:49.671Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1482,
+      "at": "2026-12-28T06:16:52.982Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "a7585f6e29504b46d362c9c907537a3f98fa0c4e",
+        "submittedBase": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+        "submissionId": "feac730a-ad77-4400-9945-0abaac35361b",
+        "submittedAt": "2026-12-28T06:16:52.982Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T704",
+            "commit": "a7585f6e29504b46d362c9c907537a3f98fa0c4e",
+            "at": "2026-12-28T06:16:52.727Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T06:16:50.321Z",
+                "finishedAt": "2026-12-28T06:16:52.042Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T06:16:50.321Z",
+            "finishedAt": "2026-12-28T06:16:52.042Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1483,
+      "at": "2026-12-28T06:16:53.380Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "569bf81b-1769-4ca6-9ec0-736f9736b615",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:10:36.473Z",
+          "finishedAt": "2026-12-28T06:16:53.380Z",
+          "error": null,
+          "summary": "`gusta agents brief [--json]`가 동작합니다. 답에는 agents 정책 인용, 허용된 계정별 사용량·리셋·읽은 시각, 지금 못 쓰는 이유와 돌아오는 시각, 자체 한도가 있는 모델 묶음, 모델별 강점, 선호를 적는 법과 출처가 담깁니다.\n\n**구현**\n- 새 모듈은 `src/agent-briefing.mjs`입니다.\n- `src/usage-read.mjs`의 `refreshUsage`는 이제 `maxAgeMs`를 받아 10분이 지난 수치만 다시 읽습니다. 행에는 모델 묶음(`groups`)이 실리고, `hyperServes`를 내보냅니다.\n- `bin/gusta.mjs`에는 명령 연결과 도움말 줄을 더했습니다.\n\n**검증**\n- `vibe check --tier task`에서 lint와 관련 테스트 파일 7개가 통과했습니다(75개 통과, 실패 0).\n- 그 뒤 `test/agent-briefing.test.mjs`에 단언 하나를 더했고, 그 파일(4개 통과)과 lint만 다시 돌려 통과했습니다.\n- 이 기기의 실제 도구로도 실행했습니다. 사용량 기록은 임시 폴더에 썼습니다. 모델 20개에 3,484자였고 약 10초 걸렸습니다. claude 사용량 읽기는 실패했지만 답은 끝까지 나왔습니다.\n\n**한계**\n- 6,000자 상한은 배포된 강점 표 기준입니다. 갱신된 표의 문장이 모두 160자를 채우면 넘을 수 있습니다(T708이 그 문장을 씁니다).\n- 도구가 대체됨으로 표시한 모델은 배정기가 고르지 않으므로 목록에서 뺐습니다.\n- 두 사용자를 쓰는 서버에서는 실행해 보지 않았습니다.\n- 전체 스위트, `npm run check`, 통합은 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1484,
+      "at": "2026-12-28T06:17:00.172Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "56bdc226-edce-4e03-ba3d-068fdbc177ea",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "reviewing",
+          "commit": "a7585f6e29504b46d362c9c907537a3f98fa0c4e",
+          "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+          "submissionId": "feac730a-ad77-4400-9945-0abaac35361b",
+          "createdAt": "2026-12-28T06:17:00.171Z"
+        }
+      }
+    },
+    {
+      "sequence": 1485,
+      "at": "2026-12-28T06:17:03.040Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "e582f659-91cf-4503-bc92-ddc263aa21a4",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:17:03.040Z"
+        }
+      }
+    },
+    {
+      "sequence": 1486,
+      "at": "2026-12-28T06:17:03.279Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "e582f659-91cf-4503-bc92-ddc263aa21a4",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:17:03.040Z"
+        }
+      }
+    },
+    {
+      "sequence": 1487,
+      "at": "2026-12-28T06:19:04.964Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1488,
+      "at": "2026-12-28T06:19:06.296Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1489,
+      "at": "2026-12-28T06:19:06.718Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1490,
+      "at": "2026-12-28T06:20:28.908Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "verifying",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "The task added a check failure: `node --test --test-concurrency=2 --import ./test/helpers/hermetic-env.mjs test/vibe-ab.test.mjs test/scout-pool.test.mjs` (with a hyper orchestrator each served variant gets a preview address, and stop and keep close them; a reused --scaffold skips the session; a scaffold edit is flagged by run, and keep then keeps the variant with its scaffold)",
+        "review": {
+          "id": "2dc602fe-6a47-4598-8a26-522ba4aa17c8",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `node --test --test-concurrency=2 --import ./test/helpers/hermetic-env.mjs test/vibe-ab.test.mjs test/scout-pool.test.mjs` (with a hyper orchestrator each served variant gets a preview address, and stop and keep close them; a reused --scaffold skips the session; a scaffold edit is flagged by run, and keep then keeps the variant with its scaffold)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `node --test --test-concurrency=2 --import ./test/helpers/hermetic-env.mjs test/vibe-ab.test.mjs test/scout-pool.test.mjs` (with a hyper orchestrator each served variant gets a preview address, and stop and keep close them; a reused --scaffold skips the session; a scaffold edit is flagged by run, and keep then keeps the variant with its scaffold). These failures are absent on 1e87159f5433b39242383990a6f65db8a5fb1d1e, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "67e1290bc3be07c081ad1a7b38c674d3ba1b53e2",
+          "baseCommit": "1e87159f5433b39242383990a6f65db8a5fb1d1e",
+          "createdAt": "2026-12-28T06:20:28.708Z",
+          "finishedAt": "2026-12-28T06:20:28.708Z"
+        }
+      }
+    },
+    {
+      "sequence": 1491,
+      "at": "2026-12-28T06:20:29.176Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "37294242-0abb-439c-9f13-105e0f1273d2",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:13:30.167Z",
+          "finishedAt": "2026-12-28T06:20:29.176Z",
+          "error": null,
+          "summary": "리뷰 지적 두 건을 모두 고쳤고, 관련 검사는 통과했습니다.\n\n**P2: 모델이 없는 도구에 배정하던 문제**\n- 지정한 리뷰어 모델이 도구의 모델 목록에 없으면 그 도구를 후보에서 뺍니다. 남는 도구가 없으면 `model-unavailable` 이유와 함께 배정하지 않습니다.\n- 리뷰어 도구를 고정한 실행(`routeNamed`)도 같습니다. 목록을 읽지 못한 도구는 지금처럼 지정한 대로 돕니다.\n- 테스트는 네 경우를 봅니다: 정책이 그 도구를 제외함, 자체 설정 도구만 허용함, 그 도구가 로그인되지 않음, 지정한 도구에 모델이 없음.\n\n**P3: 목록을 읽지 못한 도구가 앞서던 문제**\n- 그런 도구는 다시 읽을 수 있는 도구 뒤에 섭니다. 읽을 수 있는 도구가 사용량 전환 비율을 넘었을 때만 앞섭니다. 이 순서도 테스트로 고정했습니다.\n\n**검증**\n- `vibe check --tier task`를 나눠 돌렸고 lint와 관련 테스트 178건이 최종 통과했습니다.\n- `vibe-ab` 테스트 2건은 처음에 실패했습니다. 다른 프로세스가 4841, 4851 포트를 쓰고 있었고, 그 2건만 다시 돌려 통과했습니다.\n- T689 이전 라우터와 대조했습니다. 이 규칙 밖의 요청 32,446건은 결과가 같았습니다. 워커 모델도 `run:`도 없는 리뷰어 72,576건 중에서는 모델이 없는 도구를 피하게 된 경우만 배정이 달라졌습니다.\n\n**남은 점**\n- 기본 정책에서 도구를 고정하고 모델과 에포트를 함께 지정하면, 태스크 메모대로 목록을 읽지 않고 적은 대로 돕니다.\n- 전체 모델 ID는 같은 계열을 제공하는 도구라면 지원하는 것으로 봅니다.\n- `docs/design-notes.md` 38행과 `docs/parallel-work.md` 201행의 옛 설명은 touches 밖이라 그대로입니다.\n- 전체 테스트(ARCH batch)는 돌리지 않았고 최종 관문에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1492,
+      "at": "2026-12-28T06:20:30.173Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T704 커밋 a7585f6e의 lint와 작업자 테스트 75개 통과를 확인했습니다. 별도 메모리 검사에서 배정 가능 여부가 잘못 표시되고 6,000자 상한도 초과해 수정을 요청합니다. 최종 통합 검증은 조정자에게 맡깁니다.",
+        "review": {
+          "id": "56bdc226-edce-4e03-ba3d-068fdbc177ea",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T704 커밋 a7585f6e의 lint와 작업자 테스트 75개 통과를 확인했습니다. 별도 메모리 검사에서 배정 가능 여부가 잘못 표시되고 6,000자 상한도 초과해 수정을 요청합니다. 최종 통합 검증은 조정자에게 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T704 · src/agent-briefing.mjs:31,88",
+              "message": "기본 정책에서 유일하게 로그인한 계정의 사용량이 95%이면 배정기는 해당 계정을 선택하지만 브리핑은 리셋까지 실행할 수 없다고 표시합니다. ARCH-15에 따라 전환 기준 초과는 다른 선택지가 있을 때 우선순위를 낮추는 조건입니다. 텍스트와 JSON에서 실제 실행 불가 상태와 구분하고, 대체 계정이 없는 경우를 검증해 주세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T704 · src/agent-briefing.mjs:93-103",
+              "message": "갱신된 강점 표의 길이를 고려하지 않아 출력 상한을 지키지 못합니다. 테스트의 19개 모델과 도구별 기본 계정 하나에 검증을 통과하는 90·95·94자짜리 good·weak·fits를 적용하면 6,112자가 나옵니다. 필수 정보와 출처를 유지하면서 6,000자 이내로 출력하고 유효한 갱신 표로 검증해 주세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T704 · src/agent-briefing.mjs:66-67, src/usage-read.mjs:36",
+              "message": "두 사용자 서버에서 프로젝트 쪽 agy가 미설치 상태이면 서버가 기록한 계정 사용량은 표시되지만 모델 그룹 사용량은 사라집니다. 계정 42%, 별도 그룹 78%인 기록으로 재현했습니다. 카탈로그 행을 대신 사용할 때도 프로젝트 기록의 유효한 그룹을 함께 읽으면 별도 사용량과 리셋 시각을 보존할 수 있습니다."
+            }
+          ],
+          "commit": "a7585f6e29504b46d362c9c907537a3f98fa0c4e",
+          "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+          "submissionId": "feac730a-ad77-4400-9945-0abaac35361b",
+          "createdAt": "2026-12-28T06:17:00.171Z",
+          "finishedAt": "2026-12-28T06:20:30.173Z"
+        }
+      }
+    },
+    {
+      "sequence": 1493,
+      "at": "2026-12-28T06:20:30.382Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "e582f659-91cf-4503-bc92-ddc263aa21a4",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:17:03.040Z",
+          "finishedAt": "2026-12-28T06:20:30.382Z",
+          "error": null,
+          "summary": "T704 커밋 a7585f6e의 lint와 작업자 테스트 75개 통과를 확인했습니다. 별도 메모리 검사에서 배정 가능 여부가 잘못 표시되고 6,000자 상한도 초과해 수정을 요청합니다. 최종 통합 검증은 조정자에게 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1494,
+      "at": "2026-12-28T06:20:31.030Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "d1385e1c-52a0-4fd0-8ba2-ce110e3c161e",
+            "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T689 커밋 1e87159f의 관련 검사 176건과 lint 성공 기록을 확인했습니다. 리뷰어의 등급과 high 기본값은 대체로 충족하지만, 지정한 모델을 지원하지 않는 도구에 배정하는 문제가 재현돼 수정이 필요합니다. 전체 검증은 조정자 호스트에 남겼습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T689 · src/agent-route.mjs:217–219, 274–277, 302–305",
+                "message": "Claude만 허용한 정책에서 Codex에만 있는 terra를 리뷰어 모델로 지정하면 claude/terra@high가 선택됩니다. 목록에 일치하는 모델이 하나도 없으면 도구 범위를 좁히지 않고, pinnedEffort가 실패해도 high를 붙여 후보로 만듭니다. 지원하는 도구만 후보에 남기고 없으면 배정 불가로 처리하세요. 정책에서 해당 도구가 제외된 경우와 지정한 도구가 모델을 지원하지 않는 경우를 검증해야 합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "T689 · src/agent-route.mjs:307–311",
+                "message": "워커가 Claude 자체 설정으로 실행됐고 run:이 없으며 난이도 배정 대상인 Codex의 모델 목록을 읽지 못하면, 기준 커밋은 Claude를 고르지만 제출물은 Codex를 먼저 고릅니다. 마지막 정렬에서 다른 도구 선호가 목록 조회 실패 후보까지 앞당깁니다. 이번 태스크에서 유지하기로 한 동작이므로 읽을 수 있는 후보 뒤에 두는 기존 순서를 보존하는 편이 좋습니다."
+              }
+            ],
+            "commit": "1e87159f5433b39242383990a6f65db8a5fb1d1e",
+            "baseCommit": "e13c4e7318feb87a666c5f46035d6f5817311416",
+            "submissionId": "5d0c9144-1fca-424a-bb23-3fdfa4f4d41c",
+            "createdAt": "2026-12-28T06:10:38.641Z",
+            "finishedAt": "2026-12-28T06:13:28.561Z",
+            "invalidatedAt": "2026-12-28T06:13:29.201Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "2dc602fe-6a47-4598-8a26-522ba4aa17c8",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node --test --test-concurrency=2 --import ./test/helpers/hermetic-env.mjs test/vibe-ab.test.mjs test/scout-pool.test.mjs` (with a hyper orchestrator each served variant gets a preview address, and stop and keep close them; a reused --scaffold skips the session; a scaffold edit is flagged by run, and keep then keeps the variant with its scaffold)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node --test --test-concurrency=2 --import ./test/helpers/hermetic-env.mjs test/vibe-ab.test.mjs test/scout-pool.test.mjs` (with a hyper orchestrator each served variant gets a preview address, and stop and keep close them; a reused --scaffold skips the session; a scaffold edit is flagged by run, and keep then keeps the variant with its scaffold). These failures are absent on 1e87159f5433b39242383990a6f65db8a5fb1d1e, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "67e1290bc3be07c081ad1a7b38c674d3ba1b53e2",
+            "baseCommit": "1e87159f5433b39242383990a6f65db8a5fb1d1e",
+            "createdAt": "2026-12-28T06:20:28.708Z",
+            "finishedAt": "2026-12-28T06:20:28.708Z",
+            "invalidatedAt": "2026-12-28T06:20:31.030Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1495,
+      "at": "2026-12-28T06:20:32.047Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "0c4175dd-236b-4724-b7e4-0f48f55138a3",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:20:32.047Z"
+        }
+      }
+    },
+    {
+      "sequence": 1496,
+      "at": "2026-12-28T06:20:32.283Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "0c4175dd-236b-4724-b7e4-0f48f55138a3",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:20:32.047Z"
+        }
+      }
+    },
+    {
+      "sequence": 1497,
+      "at": "2026-12-28T06:20:32.561Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "56bdc226-edce-4e03-ba3d-068fdbc177ea",
+            "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T704 커밋 a7585f6e의 lint와 작업자 테스트 75개 통과를 확인했습니다. 별도 메모리 검사에서 배정 가능 여부가 잘못 표시되고 6,000자 상한도 초과해 수정을 요청합니다. 최종 통합 검증은 조정자에게 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T704 · src/agent-briefing.mjs:31,88",
+                "message": "기본 정책에서 유일하게 로그인한 계정의 사용량이 95%이면 배정기는 해당 계정을 선택하지만 브리핑은 리셋까지 실행할 수 없다고 표시합니다. ARCH-15에 따라 전환 기준 초과는 다른 선택지가 있을 때 우선순위를 낮추는 조건입니다. 텍스트와 JSON에서 실제 실행 불가 상태와 구분하고, 대체 계정이 없는 경우를 검증해 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T704 · src/agent-briefing.mjs:93-103",
+                "message": "갱신된 강점 표의 길이를 고려하지 않아 출력 상한을 지키지 못합니다. 테스트의 19개 모델과 도구별 기본 계정 하나에 검증을 통과하는 90·95·94자짜리 good·weak·fits를 적용하면 6,112자가 나옵니다. 필수 정보와 출처를 유지하면서 6,000자 이내로 출력하고 유효한 갱신 표로 검증해 주세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T704 · src/agent-briefing.mjs:66-67, src/usage-read.mjs:36",
+                "message": "두 사용자 서버에서 프로젝트 쪽 agy가 미설치 상태이면 서버가 기록한 계정 사용량은 표시되지만 모델 그룹 사용량은 사라집니다. 계정 42%, 별도 그룹 78%인 기록으로 재현했습니다. 카탈로그 행을 대신 사용할 때도 프로젝트 기록의 유효한 그룹을 함께 읽으면 별도 사용량과 리셋 시각을 보존할 수 있습니다."
+              }
+            ],
+            "commit": "a7585f6e29504b46d362c9c907537a3f98fa0c4e",
+            "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+            "submissionId": "feac730a-ad77-4400-9945-0abaac35361b",
+            "createdAt": "2026-12-28T06:17:00.171Z",
+            "finishedAt": "2026-12-28T06:20:30.173Z",
+            "invalidatedAt": "2026-12-28T06:20:32.561Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1498,
+      "at": "2026-12-28T06:20:33.551Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "cdbbc896-9c33-4f7a-88c2-275ccd97d4ee",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:20:33.551Z"
+        }
+      }
+    },
+    {
+      "sequence": 1499,
+      "at": "2026-12-28T06:20:33.851Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "cdbbc896-9c33-4f7a-88c2-275ccd97d4ee",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:20:33.551Z"
+        }
+      }
+    },
+    {
+      "sequence": 1500,
+      "at": "2026-12-28T06:20:41.731Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1501,
+      "at": "2026-12-28T06:20:42.806Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1502,
+      "at": "2026-12-28T06:20:43.154Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1503,
+      "at": "2026-12-28T06:20:45.312Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "steps": [
+          {
+            "taskId": "T707",
+            "commit": "74931ae96fe34fda8f1637cec6ddd5f99a62a7ca",
+            "at": "2026-12-28T06:09:35.001Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T06:09:34.089Z",
+                "finishedAt": "2026-12-28T06:09:34.689Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T708",
+            "commit": "6de35f5b2c0ce73ae5a47bf981e12eb63c2861aa",
+            "at": "2026-12-28T06:20:45.154Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T06:20:43.608Z",
+                "finishedAt": "2026-12-28T06:20:44.732Z"
+              }
+            ]
+          }
+        ],
+        "verifiedCommit": "6de35f5b2c0ce73ae5a47bf981e12eb63c2861aa",
+        "submittedBase": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+        "submissionId": "eb8568f5-796a-4b76-803d-f24e6995e838",
+        "submittedAt": "2026-12-28T06:20:45.312Z",
+        "risk": null,
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T06:20:43.608Z",
+            "finishedAt": "2026-12-28T06:20:44.732Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1504,
+      "at": "2026-12-28T06:20:45.500Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "015a32d2-adc8-4df1-84f5-10fe995fa242",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:09:35.940Z",
+          "finishedAt": "2026-12-28T06:20:45.500Z",
+          "error": null,
+          "summary": "T708 구현을 마쳤습니다. `gusta agents strengths renew`가 순위를 모으고, 세션 하나를 띄워 답 전체를 검사한 뒤 표를 바꿉니다. 지난 갱신과 수치가 같으면 세션을 띄우지 않고 그렇게 알립니다.\n\n**동작**\n- 도구 선택: 기기 전체 설정의 `orchestrator`, 없으면 정책의 첫 도구를 씁니다. 실행할 수 없거나 시작하자마자 한도에 걸리면 다음 허용 도구로 넘어갑니다.\n- 세션: 프로젝트 밖의 빈 임시 폴더에서 읽기 전용으로 한 번만 돕니다. Claude는 도구 없이, Codex는 셸·웹·앱 도구를 끄고, agy는 허용된 명령 없이 돕니다.\n- 답 검사: 하나라도 어긋나면 답 전체를 거절하고 표를 그대로 둡니다. 이유와 하루 뒤의 다음 시도 시각이 남습니다.\n- 보기와 되돌리기: `gusta agents strengths`가 마지막 시도, 결과, 바뀐 내용을 보여 줍니다. `restore`는 이전 표를 되돌리고, 같은 수치로는 다시 갱신하지 않습니다.\n- 뒤 태스크용: `src/strengths-renew.mjs`가 `renewalDue`, `startRenewal`, `RENEW_EVERY_MS`, `RETRY_AFTER_MS`를 내보냅니다.\n\n**검증**\n- `vibe check --tier task`를 한 번 실행했습니다. lint와 테스트 파일 10개의 107개 테스트가 모두 통과했습니다.\n- 빌드, 통합, 전체 스위트는 돌리지 않았고 최종 관문에 맡깁니다.\n\n**한계**\n- 실제 세션과 실제 순위 수집은 돌리지 않았습니다. Claude Code가 빈 `--tools`에서도 스키마대로 답하는지는 재지 않았습니다.\n- Codex는 소유자 설정의 MCP 서버를 그대로 싣습니다. agy는 plan 모드의 파일 도구가 남습니다.\n- 끄려는 기능 이름을 모르는 Codex 버전은 시작을 거절하며, 이는 실패한 시도로 기록됩니다.\n- 배포된 표와 같은 날의 갱신은 기록에 `checkedAt`이 있을 때만 우선합니다. T710에서 표를 넘길 때 이 필드도 함께 넘겨야 합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1505,
+      "at": "2026-12-28T06:20:50.579Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "4f86b411-df25-4f67-93c5-e6e961504416",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "reviewing",
+          "commit": "6de35f5b2c0ce73ae5a47bf981e12eb63c2861aa",
+          "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+          "submissionId": "eb8568f5-796a-4b76-803d-f24e6995e838",
+          "createdAt": "2026-12-28T06:20:50.579Z"
+        }
+      }
+    },
+    {
+      "sequence": 1506,
+      "at": "2026-12-28T06:20:52.152Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "1f63e9d3-0b75-4656-aca6-421dfcb70560",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:20:52.152Z"
+        }
+      }
+    },
+    {
+      "sequence": 1507,
+      "at": "2026-12-28T06:20:52.384Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "1f63e9d3-0b75-4656-aca6-421dfcb70560",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:20:52.152Z"
+        }
+      }
+    },
+    {
+      "sequence": 1508,
+      "at": "2026-12-28T06:22:40.971Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1509,
+      "at": "2026-12-28T06:22:42.030Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1510,
+      "at": "2026-12-28T06:22:42.348Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1511,
+      "at": "2026-12-28T06:22:43.858Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+        "submissionId": "ceb6f651-4ee6-475f-9380-833e804714e6",
+        "submittedAt": "2026-12-28T06:22:43.858Z",
+        "steps": [
+          {
+            "taskId": "T689",
+            "commit": "e0fbe59e14b29132ddf2af95a9e7808cefffbf02",
+            "at": "2026-12-28T06:22:43.734Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T06:22:42.719Z",
+                "finishedAt": "2026-12-28T06:22:43.451Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T06:22:42.719Z",
+            "finishedAt": "2026-12-28T06:22:43.451Z"
+          }
+        ],
+        "verifiedCommit": "e0fbe59e14b29132ddf2af95a9e7808cefffbf02"
+      }
+    },
+    {
+      "sequence": 1512,
+      "at": "2026-12-28T06:22:44.073Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "0c4175dd-236b-4724-b7e4-0f48f55138a3",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:20:32.047Z",
+          "finishedAt": "2026-12-28T06:22:44.073Z",
+          "error": null,
+          "summary": "지적된 검사 실패는 T689 코드 때문이 아니었고, 같은 명령을 적힌 그대로 다시 돌려 60건이 모두 통과했습니다. 코드는 바꾸지 않았습니다.\n\n**원인**\n- 실패한 두 테스트의 오류는 모두 \"포트를 다른 프로세스가 쓰고 있습니다\"였습니다(4841, 4851).\n- `test/vibe-ab.test.mjs`는 포트 번호가 고정돼 있습니다. 확인해 보니 이 기계에서 다른 세션들이 전체 테스트를 동시에 돌리고 있어, 그쪽과 겹친 것으로 보입니다. 당시 포트를 잡고 있던 프로세스를 직접 확인하지는 못했습니다.\n- 직전 커밋에서 실패가 없었던 것도 그때 포트가 비어 있었기 때문으로 보입니다. 이번 변경은 `vibe-ab` 코드나 포트를 건드리지 않습니다.\n\n**검증**\n- `node --test --test-concurrency=2 --import ./test/helpers/hermetic-env.mjs test/vibe-ab.test.mjs test/scout-pool.test.mjs`를 `vibe check --tier task`로 커밋 67e1290b에서 돌렸습니다. 60건 통과, 실패 0건이고 캐시를 쓰지 않은 실행입니다.\n- lint도 통과했습니다. 나머지 관련 테스트 118건은 앞선 실행에서 통과했고 그 뒤로 코드가 그대로라 다시 돌리지 않았습니다.\n- 태스크 결과의 검증 기록과 한계를 이 내용으로 고쳤습니다.\n\n**남은 점**\n- 다른 세션이 같은 테스트를 동시에 돌리면 이 실패가 다시 날 수 있습니다. 빈 포트를 골라 쓰도록 테스트를 고치면 없어지지만, 그 파일은 이 태스크의 touches 밖이라 고치지 않고 한계로 남겼습니다.\n- 전체 테스트(ARCH batch)는 돌리지 않았고 최종 관문에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1513,
+      "at": "2026-12-28T06:22:48.644Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "4758a650-c866-4cea-ac53-87fec843c191",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-2",
+          "status": "reviewing",
+          "commit": "e0fbe59e14b29132ddf2af95a9e7808cefffbf02",
+          "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+          "submissionId": "ceb6f651-4ee6-475f-9380-833e804714e6",
+          "createdAt": "2026-12-28T06:22:48.644Z"
+        }
+      }
+    },
+    {
+      "sequence": 1514,
+      "at": "2026-12-28T06:22:49.964Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "07fae485-3c17-42e7-a964-80946d6fd1ec",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:22:49.964Z"
+        }
+      }
+    },
+    {
+      "sequence": 1515,
+      "at": "2026-12-28T06:22:50.176Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "8a123506-bef8-4f06-804c-84018ac2d7ec",
+      "taskId": "T689",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "07fae485-3c17-42e7-a964-80946d6fd1ec",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:22:49.964Z"
+        }
+      }
+    },
+    {
+      "sequence": 1516,
+      "at": "2026-12-28T06:22:52.460Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1517,
+      "at": "2026-12-28T06:22:53.300Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1518,
+      "at": "2026-12-28T06:22:53.561Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1519,
+      "at": "2026-12-28T06:22:54.961Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "68905eb7-fe08-492f-b684-9fa3e2938e9b",
+        "submittedAt": "2026-12-28T06:22:54.961Z",
+        "steps": [
+          {
+            "taskId": "T704",
+            "commit": "db3d08ac663a53d7461ed190f8a700d406948287",
+            "at": "2026-12-28T06:22:54.876Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T06:22:53.890Z",
+                "finishedAt": "2026-12-28T06:22:54.454Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T06:22:53.890Z",
+            "finishedAt": "2026-12-28T06:22:54.454Z"
+          }
+        ],
+        "verifiedCommit": "db3d08ac663a53d7461ed190f8a700d406948287"
+      }
+    },
+    {
+      "sequence": 1520,
+      "at": "2026-12-28T06:22:55.124Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "cdbbc896-9c33-4f7a-88c2-275ccd97d4ee",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:20:33.551Z",
+          "finishedAt": "2026-12-28T06:22:55.124Z",
+          "error": null,
+          "summary": "리뷰 지적 세 건을 모두 고치고, 건마다 테스트를 더했습니다.\n\n**고친 것**\n- **P2 전환 기준:** 전환 기준을 넘은 계정은 이제 실행 불가(`blocked`)가 아니라 `behind`로 따로 표시합니다. 기준 아래에서 돌 수 있는 다른 계정이 있으면 \"after the others\", 없으면 \"can run … but no other is under it\"로 나옵니다. JSON에서는 `othersFirst`로 구분합니다. 로그인한 계정이 95%인 하나뿐인 경우 등을 실제 `routeAgent`의 선택과 비교하는 테스트를 넣었습니다.\n- **P2 6,000자 상한:** 같은 모델을 두 도구가 제공하면 강점을 한 번만 쓰고 다음 줄은 \"as claude/opus\"로 가리킵니다. 그래도 넘칠 때만 강점 문장을 줄이고, 전문을 보는 명령을 알려 줍니다. 지적하신 90·95·94자 표는 자르지 않고 상한 안에 들어갑니다. 모든 문장이 160자인 유효한 표도 모델과 출처를 모두 유지한 채 상한 안에 들어갑니다.\n- **P3 모델 그룹 사용량:** 도구가 설치되지 않은 경우에도 프로젝트 기록에서 계정과 그룹의 사용량·리셋 시각을 함께 읽습니다. 지적하신 42%·78% 사례로 확인했습니다.\n\n**검증**\n- `vibe check --tier task`에서 lint와 관련 테스트 파일 7개가 통과했습니다(77개 통과, 실패 0).\n- 그 뒤에는 태스크 문서의 결과만 고쳤고, lint를 다시 돌려 통과했습니다.\n\n**한계**\n- 줄이는 것은 강점 문장뿐이라 계정이 아주 많으면 6,000자를 넘을 수 있습니다. 서로 다른 160자 항목 20개, 계정 6개, 계정마다 그룹 줄을 둔 인위적인 경우가 6,081자였습니다.\n- T698이 들어오기 전까지는 브리핑이 한도에 닿았다고 알리는 100% 계정을 배정기가 아직 건너뛰지 않습니다.\n- 두 사용자를 쓰는 서버에서는 실행해 보지 않았습니다. 고친 뒤에는 실제 도구로 다시 실행하지 않았습니다.\n- 전체 스위트, `npm run check`, 통합은 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1521,
+      "at": "2026-12-28T06:22:59.783Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "849e7f60-cc59-4dcd-b803-3a7421fed141",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-3",
+          "status": "reviewing",
+          "commit": "db3d08ac663a53d7461ed190f8a700d406948287",
+          "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+          "submissionId": "68905eb7-fe08-492f-b684-9fa3e2938e9b",
+          "createdAt": "2026-12-28T06:22:59.783Z"
+        }
+      }
+    },
+    {
+      "sequence": 1522,
+      "at": "2026-12-28T06:23:01.104Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "332fe0ad-7b7b-4698-bdc6-3416526eedd5",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:23:01.104Z"
+        }
+      }
+    },
+    {
+      "sequence": 1523,
+      "at": "2026-12-28T06:23:01.322Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "332fe0ad-7b7b-4698-bdc6-3416526eedd5",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:23:01.104Z"
+        }
+      }
+    },
+    {
+      "sequence": 1524,
+      "at": "2026-12-28T06:23:34.937Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "6de35f5b의 T707·T708을 검토했습니다. 작업자가 기록한 단위 테스트는 통과했지만, 갱신 세션의 도구 격리와 실행 불가능한 도구의 대체 경로에 수정이 필요합니다. 통합·전체 검증은 호스트에 남겼습니다.",
+        "review": {
+          "id": "4f86b411-df25-4f67-93c5-e6e961504416",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "6de35f5b의 T707·T708을 검토했습니다. 작업자가 기록한 단위 테스트는 통과했지만, 갱신 세션의 도구 격리와 실행 불가능한 도구의 대체 경로에 수정이 필요합니다. 통합·전체 검증은 호스트에 남겼습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T708 · src/agent-adapter.mjs:391–408",
+              "message": "Codex 사용자 설정에 MCP 서버가 있으면 갱신 세션에도 그대로 로드됩니다. 작업자도 이 제한을 결과에 기록했습니다. 내장 기능을 끄고 파일 샌드박스를 읽기 전용으로 지정해도 MCP 도구의 접근은 차단되지 않아 ARCH-45의 격리 조건을 충족하지 못합니다. 모델 설정은 유지하면서 MCP 서버를 제외하고, 격리할 수 없는 도구는 건너뛰도록 수정하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T708 · src/strengths-renew.mjs:174–189, src/agent-adapter.mjs:419–422",
+              "message": "일반 호환성 검사에 통과해도 갱신 전용 옵션을 지원하지 않는 CLI가 선택될 수 있습니다. 예를 들어 Claude의 --strict-mcp-config는 기존 검사에서 선택 옵션인데 갱신에서는 항상 전달합니다. 옵션 거절은 LIMIT_KINDS에 해당하지 않아 다음 허용 도구가 있어도 갱신 전체가 실패합니다. 갱신에 필요한 기능을 사전에 확인하거나 실행 전 호환성 오류를 구분해 다음 도구로 넘기고, 이 경로를 검증하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T708 · src/strengths-renew.mjs:205",
+              "message": "TMPDIR가 프로젝트 내부를 가리키면 realpath를 거쳐도 갱신 폴더가 그 프로젝트 안에 만들어집니다. 상위 프로젝트 설정을 읽을 수 있으므로 임시 경로가 프로젝트 밖인지 확인하는 편이 안전합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T708 · src/strengths-renew.mjs:89–90, 210–212, 245–247",
+              "message": "restore 뒤 같은 순위로 다시 갱신하면 명령은 same-figures를 반환하지만 이후 조회는 changes가 비어 있다는 이유로 계속 restored를 표시합니다. 복원 상태와 최근 시도의 결과를 구분하면 최근 시각과 결과가 일치합니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T707·T708 · src/strengths-sources.mjs:116",
+              "message": "모델 키 생성 함수가 src/agent-strengths.mjs:37의 modelKey와 중복됩니다. 공개된 함수를 함께 사용하면 수집과 갱신의 모델 식별 규칙이 어긋날 여지를 줄일 수 있습니다."
+            }
+          ],
+          "commit": "6de35f5b2c0ce73ae5a47bf981e12eb63c2861aa",
+          "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+          "submissionId": "eb8568f5-796a-4b76-803d-f24e6995e838",
+          "createdAt": "2026-12-28T06:20:50.579Z",
+          "finishedAt": "2026-12-28T06:23:34.937Z"
+        }
+      }
+    },
+    {
+      "sequence": 1525,
+      "at": "2026-12-28T06:23:35.063Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "1f63e9d3-0b75-4656-aca6-421dfcb70560",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:20:52.152Z",
+          "finishedAt": "2026-12-28T06:23:35.063Z",
+          "error": null,
+          "summary": "6de35f5b의 T707·T708을 검토했습니다. 작업자가 기록한 단위 테스트는 통과했지만, 갱신 세션의 도구 격리와 실행 불가능한 도구의 대체 경로에 수정이 필요합니다. 통합·전체 검증은 호스트에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1526,
+      "at": "2026-12-28T06:23:35.397Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-1",
+        "contributors": [
+          "27735033-fbe2-443b-a781-1c658936f88f/worker-3",
+          "27735033-fbe2-443b-a781-1c658936f88f/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "4f86b411-df25-4f67-93c5-e6e961504416",
+            "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "6de35f5b의 T707·T708을 검토했습니다. 작업자가 기록한 단위 테스트는 통과했지만, 갱신 세션의 도구 격리와 실행 불가능한 도구의 대체 경로에 수정이 필요합니다. 통합·전체 검증은 호스트에 남겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T708 · src/agent-adapter.mjs:391–408",
+                "message": "Codex 사용자 설정에 MCP 서버가 있으면 갱신 세션에도 그대로 로드됩니다. 작업자도 이 제한을 결과에 기록했습니다. 내장 기능을 끄고 파일 샌드박스를 읽기 전용으로 지정해도 MCP 도구의 접근은 차단되지 않아 ARCH-45의 격리 조건을 충족하지 못합니다. 모델 설정은 유지하면서 MCP 서버를 제외하고, 격리할 수 없는 도구는 건너뛰도록 수정하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T708 · src/strengths-renew.mjs:174–189, src/agent-adapter.mjs:419–422",
+                "message": "일반 호환성 검사에 통과해도 갱신 전용 옵션을 지원하지 않는 CLI가 선택될 수 있습니다. 예를 들어 Claude의 --strict-mcp-config는 기존 검사에서 선택 옵션인데 갱신에서는 항상 전달합니다. 옵션 거절은 LIMIT_KINDS에 해당하지 않아 다음 허용 도구가 있어도 갱신 전체가 실패합니다. 갱신에 필요한 기능을 사전에 확인하거나 실행 전 호환성 오류를 구분해 다음 도구로 넘기고, 이 경로를 검증하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T708 · src/strengths-renew.mjs:205",
+                "message": "TMPDIR가 프로젝트 내부를 가리키면 realpath를 거쳐도 갱신 폴더가 그 프로젝트 안에 만들어집니다. 상위 프로젝트 설정을 읽을 수 있으므로 임시 경로가 프로젝트 밖인지 확인하는 편이 안전합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "T708 · src/strengths-renew.mjs:89–90, 210–212, 245–247",
+                "message": "restore 뒤 같은 순위로 다시 갱신하면 명령은 same-figures를 반환하지만 이후 조회는 changes가 비어 있다는 이유로 계속 restored를 표시합니다. 복원 상태와 최근 시도의 결과를 구분하면 최근 시각과 결과가 일치합니다."
+              },
+              {
+                "priority": "P3",
+                "where": "T707·T708 · src/strengths-sources.mjs:116",
+                "message": "모델 키 생성 함수가 src/agent-strengths.mjs:37의 modelKey와 중복됩니다. 공개된 함수를 함께 사용하면 수집과 갱신의 모델 식별 규칙이 어긋날 여지를 줄일 수 있습니다."
+              }
+            ],
+            "commit": "6de35f5b2c0ce73ae5a47bf981e12eb63c2861aa",
+            "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+            "submissionId": "eb8568f5-796a-4b76-803d-f24e6995e838",
+            "createdAt": "2026-12-28T06:20:50.579Z",
+            "finishedAt": "2026-12-28T06:23:34.937Z",
+            "invalidatedAt": "2026-12-28T06:23:35.397Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1527,
+      "at": "2026-12-28T06:23:35.980Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "10911996-9a02-4764-852c-b8ec6bd48a61",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:23:35.980Z"
+        }
+      }
+    },
+    {
+      "sequence": 1528,
+      "at": "2026-12-28T06:23:36.130Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T708",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "10911996-9a02-4764-852c-b8ec6bd48a61",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:23:35.980Z"
+        }
+      }
+    },
+    {
+      "sequence": 1529,
+      "at": "2026-12-28T06:25:32.459Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "849e7f60-cc59-4dcd-b803-3a7421fed141",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-3",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T704 커밋 db3d08ac의 이전 수정 요청과 작업자 테스트 77개 및 lint 통과 기록을 확인했습니다. 주요 동작은 충족하며, 남은 두 경계 사례는 ARCH-5의 알파 기준에 따라 비차단 의견으로 남깁니다. 최종 통합 검증은 조정자에게 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T704 · src/agent-briefing.mjs:74-76",
+              "message": "agy만 로그인하고 Gemini 모델만 나열된 상태에서 자체 사용량이 95%, 별도 그룹이 20%이면 실제 대체 모델이 없어도 othersFirst가 true가 됩니다. ARCH-16에 따라 전환 판단에는 목록의 모델과 연결되는 그룹만 포함하면 됩니다."
+            },
+            {
+              "priority": "P3",
+              "where": "T704 · src/agent-briefing.mjs:130-133",
+              "message": "기본 정책과 배포 강점 표에서 도구별 계정 6개가 모두 100%이고 5시간 전 수치의 갱신에 실패하면 6,221자가 출력됩니다. 계정이 많은 환경에서도 6,000자 상한을 지키려면 강점 문구를 줄인 뒤에도 길이가 넘을 때 사용량의 반복 표현을 압축하는 처리가 필요합니다."
+            }
+          ],
+          "commit": "db3d08ac663a53d7461ed190f8a700d406948287",
+          "baseCommit": "fb95fcca02e9db3a224ab9f30070555ee37017ee",
+          "submissionId": "68905eb7-fe08-492f-b684-9fa3e2938e9b",
+          "createdAt": "2026-12-28T06:22:59.783Z",
+          "finishedAt": "2026-12-28T06:25:32.459Z"
+        }
+      }
+    },
+    {
+      "sequence": 1530,
+      "at": "2026-12-28T06:25:32.574Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "332fe0ad-7b7b-4698-bdc6-3416526eedd5",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:23:01.104Z",
+          "finishedAt": "2026-12-28T06:25:32.574Z",
+          "error": null,
+          "summary": "T704 커밋 db3d08ac의 이전 수정 요청과 작업자 테스트 77개 및 lint 통과 기록을 확인했습니다. 주요 동작은 충족하며, 남은 두 경계 사례는 ARCH-5의 알파 기준에 따라 비차단 의견으로 남깁니다. 최종 통합 검증은 조정자에게 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1531,
+      "at": "2026-12-28T06:25:32.938Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "7acb55c4-756a-4504-b555-96be623d521d",
+      "taskId": "T704",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
