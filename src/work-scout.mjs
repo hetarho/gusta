@@ -189,8 +189,8 @@ export async function workScout(options = {}, injected = {}) {
 }
 
 // HEAD, the branch, what git status lists and the contents behind it. Writes nothing to the checkout
-// (workingTree stages into a copy of the index). null when Git cannot answer: the scout still counts.
-async function checkoutState(root) {
+// (workingTree stages into a copy of the index). null when Git cannot answer: the reading still counts.
+export async function checkoutState(root) {
   try {
     const [head, branch, status, tree] = await Promise.all([
       git(root, ['rev-parse', '--verify', '--quiet', 'HEAD'], [1]),
@@ -206,7 +206,7 @@ async function checkoutState(root) {
   }
 }
 
-async function checkoutChange(root, before) {
+export async function checkoutChange(root, before) {
   const after = await checkoutState(root)
   if (!after) return null
   const paths = new Set([...before.listed.keys(), ...after.listed.keys()].filter(file => before.listed.get(file) !== after.listed.get(file)))

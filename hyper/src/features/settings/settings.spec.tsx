@@ -5,7 +5,7 @@ import { SETTINGS } from '../../../../src/settings.mjs';
 import { HttpError, lobbyStream } from '../../api/transport';
 import type { SettingRow } from '../../api/settings';
 import { settingText } from '../../i18n/strings';
-import { mount, roomView } from '../../test/harness';
+import { mount, openSettings, roomView } from '../../test/harness';
 
 const ROOM = '/api/rooms/sample/settings';
 const EVERY = '/api/settings';
@@ -15,7 +15,7 @@ const row = (key: string, group: string, kind: SettingRow['kind'], value: string
   ({ key, group, kind, values: null, value, own: false, inherited: value, confirm: null, lobbyOnly: false, note: `note of ${key}`, ...more });
 const PUSH_CONFIRM = 'Finished work is published to the remote.';
 const rows = [
-  row('hyper-port', 'server', 'text', '4600', { lobbyOnly: true }),
+  row('web-port', 'server', 'text', '4600', { lobbyOnly: true }),
   row('yammy-level', 'yammy', 'sheet', 'performance'),
   row('push', 'landing', 'switch', false, { confirm: PUSH_CONFIRM }),
   row('land', 'landing', 'text', 'main', { own: true, inherited: 'trunk' }),
@@ -60,7 +60,7 @@ async function room(options: Parameters<typeof mount>[0] = {}) {
 }
 async function lobby(options: Parameters<typeof mount>[0] = {}) {
   app = await mount({ answers: { [EVERY]: list() }, ...options });
-  await app.open(settingsView);
+  await openSettings(app, 'GUSTA');
 }
 /** The next save waits until the returned function answers it. */
 function holdSave() {
@@ -76,8 +76,8 @@ it('has a name and a line in both languages for every key of the registry', () =
   for (const key of Object.keys(SETTINGS)) {
     for (const lang of ['en', 'ko'] as const) expect(settingText(lang, key)?.every(Boolean), `${lang} ${key}`).toBe(true);
   }
-  expect(settingText('en', 'hyper-tools-update')?.[1]).toContain('own automatic update is not affected');
-  expect(settingText('ko', 'hyper-tools-update')?.[1]).toContain('자동 업데이트에는 영향 없음');
+  expect(settingText('en', 'host-tools-update')?.[1]).toContain('own automatic update is not affected');
+  expect(settingText('ko', 'host-tools-update')?.[1]).toContain('자동 업데이트에는 영향 없음');
 });
 
 it('lists the keys by purpose over the room, each with its name, line, key and control', async () => {
@@ -97,9 +97,9 @@ it('lists the keys by purpose over the room, each with its name, line, key and c
   expect(setting('later-key').querySelector('strong')!.textContent).toBe('later-key');
   expect(setting('later-key').textContent).toContain('note of later-key');
   // A setting of the server is only read in a project.
-  expect(setting('hyper-port').querySelector('input, button')).toBeNull();
-  expect(setting('hyper-port').textContent).toContain('4600');
-  expect(setting('hyper-port').textContent).toContain('Change it in the lobby.');
+  expect(setting('web-port').querySelector('input, button')).toBeNull();
+  expect(setting('web-port').textContent).toContain('4600');
+  expect(setting('web-port').textContent).toContain('Change it in the lobby.');
 });
 
 it('shows a press at once, saves it and says that it was saved', async () => {
@@ -219,11 +219,11 @@ it('shows the same rows for every project in the lobby Settings', async () => {
   expect(section.querySelectorAll('[data-key]')).toHaveLength(rows.length);
   expect(setting('ab-mode').textContent).toContain('Default value');
   expect(named('land', 'Use the default (trunk)')).toBeDefined();
-  app.post.mockResolvedValueOnce(changed('hyper-port', { value: '4700', own: true, lobbyOnly: false }));
-  await type('hyper-port', '4700');
-  await press(named('hyper-port', 'Save'));
-  expect(saves()).toEqual([[EVERY, { key: 'hyper-port', value: '4700' }]]);
-  expect(statusOf('hyper-port')).toBe('Saved');
+  app.post.mockResolvedValueOnce(changed('web-port', { value: '4700', own: true, lobbyOnly: false }));
+  await type('web-port', '4700');
+  await press(named('web-port', 'Save'));
+  expect(saves()).toEqual([[EVERY, { key: 'web-port', value: '4700' }]]);
+  expect(statusOf('web-port')).toBe('Saved');
 });
 
 it('opens the sheet of a lobby row over the lobby conversation, for every project', async () => {

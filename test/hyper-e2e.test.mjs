@@ -32,7 +32,7 @@ import { checks, fixture as workFixture, providerStubs } from './helpers/work-fi
 const CLI = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const INDEX = path.join(CLIENT_DIST, 'index.html')
 const SETTINGS = {
-  'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': '-',
+  'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '0', 'publish-preview-base': '-',
   orchestrator: 'claude', 'permission-mode': 'bypass',
 }
 

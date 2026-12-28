@@ -217,8 +217,8 @@ export async function create({ env, root, settings: initial, journal, services, 
     const other = await access()
     return other ? other.invoke('./hyper-previews.mjs', name, ...args) : deps[name](...args)
   }
-  let base = initial['hyper-preview-base']
-  const settings = { ...initial, get 'hyper-preview-base'() { return base } }
+  let base = initial['publish-preview-base']
+  const settings = { ...initial, get 'publish-preview-base'() { return base } }
   const file = path.join(hyperStateDir(env), 'previews.json')
   const entries = new Map((await readJSON(file) ?? []).map(entry => [entry.id, entry]))
   const now = () => new Date(clock()).toISOString()
@@ -231,7 +231,7 @@ export async function create({ env, root, settings: initial, journal, services, 
     return saved
   }
 
-  const isOwnPort = port => port === listenPort || ['hyper-port', 'hyper-dev-port', 'hyper-preview-port', 'hyper-external-port'].some(key => port === Number(settings[key]))
+  const isOwnPort = port => port === listenPort || ['web-port', 'host-dev-port', 'publish-preview-port', 'publish-external-port'].some(key => port === Number(settings[key]))
   // A hosted product answers paths that a preview refuses, so its port is never a preview's.
   const isProductPort = port => Boolean(services.live?.holdsPort?.(port))
   // The group when `pid` leads one, else the process. null = neither runs, or it is not ours to signal.
@@ -438,7 +438,7 @@ export async function create({ env, root, settings: initial, journal, services, 
       const preview = checkInput(input ?? undefined)
       if (isOwnPort(preview.port)) throw refusal(400, `Port ${preview.port} belongs to the hyper orchestrator.`)
       if (isProductPort(preview.port)) throw refusal(409, `Port ${preview.port} serves a hosted product.`)
-      if (!previewAddress(settings, 'preview', listenPort)) throw refusal(409, 'A sketch or a showcase needs a host name. Set hyper-preview-base or hyper-hosts: gusta config --global')
+      if (!previewAddress(settings, 'preview', listenPort)) throw refusal(409, 'A sketch or a showcase needs a host name. Set publish-preview-base or web-hostnames: gusta config --global')
       const project = services.projects ? await services.projects.find(preview.project) : { id: preview.project, name: preview.project }
       if (!project) throw refusal(404, `This server has no project ${preview.project}.`)
       if (!(await deps.connects(preview.port))) throw refusal(409, `Nothing answers on 127.0.0.1:${preview.port}.`)

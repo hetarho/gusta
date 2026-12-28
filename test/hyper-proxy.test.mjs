@@ -538,8 +538,8 @@ test('a site is connected with its setting and its own token file, not with a na
   const paths = siteFiles(env)
   const token = { [paths.previewToken]: `CF_API_TOKEN=${TOKEN}\n`, [paths.previewSaved]: '{"base":"preview.example.com"}\n' }
   const externalToken = { [paths.externalToken]: `${EXTERNAL_TOKEN_VARIABLE}=${TOKEN}\n`, [paths.externalSaved]: '{"host":"home.example.net"}\n' }
-  const sites = (base, host, files) => connectedSites({ env, settings: { 'hyper-preview-port': '4602', 'hyper-external-port': '4603' } }, {
-    readSettings: async () => ({ 'hyper-preview-base': base, 'hyper-external-host': host }),
+  const sites = (base, host, files) => connectedSites({ env, settings: { 'publish-preview-port': '4602', 'publish-external-port': '4603' } }, {
+    readSettings: async () => ({ 'publish-preview-base': base, 'publish-external-hostname': host }),
     fs: { readFile: async file => files[file] ?? Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })) },
   })
   const both = {
@@ -558,8 +558,8 @@ test('the saved product names are sites while the preview domain is connected, t
   const env = { XDG_STATE_HOME: '/state' }
   const paths = siteFiles(env)
   const files = { [paths.previewToken]: `CF_API_TOKEN=${TOKEN}\n`, [paths.previewSaved]: '{"base":"preview.example.com","zone":{"id":"z1","name":"example.com"}}\n' }
-  const sites = (base, readHosts) => connectedSites({ env, settings: { 'hyper-preview-port': '4602', 'hyper-external-port': '4603' } }, {
-    readSettings: async () => ({ 'hyper-preview-base': base, 'hyper-external-host': '-' }), readHosts,
+  const sites = (base, readHosts) => connectedSites({ env, settings: { 'publish-preview-port': '4602', 'publish-external-port': '4603' } }, {
+    readSettings: async () => ({ 'publish-preview-base': base, 'publish-external-hostname': '-' }), readHosts,
     fs: { readFile: async file => files[file] ?? Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })) },
   })
   const listener = { port: 4602, tokenFile: paths.previewToken }
@@ -580,8 +580,8 @@ test('the product names are read from the records of the hosted products', async
   store.write('four', { ...store.read('four'), hosts: ['failed.example.com', 'ready.example.com'], hostStates: { 'failed.example.com': { reason: 'No DNS.' }, 'ready.example.com': { connected: true } } })
   const paths = siteFiles(env)
   const files = { [paths.previewToken]: `CF_API_TOKEN=${TOKEN}\n`, [paths.previewSaved]: '{"base":"preview.example.com","zone":{"id":"z1","name":"example.com"}}\n' }
-  const names = async connecting => (await connectedSites({ env, settings: { 'hyper-preview-port': '4602' }, connecting }, {
-    readSettings: async () => ({ 'hyper-preview-base': 'preview.example.com', 'hyper-external-host': '-' }),
+  const names = async connecting => (await connectedSites({ env, settings: { 'publish-preview-port': '4602' }, connecting }, {
+    readSettings: async () => ({ 'publish-preview-base': 'preview.example.com', 'publish-external-hostname': '-' }),
     fs: { readFile: async file => files[file] ?? Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })) },
   })).products.map(({ host }) => host).sort()
   assert.deepEqual(await names(), ['ready.example.com', 'shop.example.com', 'www.example.com'], 'a name that failed to connect is no site')

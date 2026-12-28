@@ -10,7 +10,7 @@ import {
 import { SETTINGS } from './settings.mjs'
 
 const OWN_BODY_BYTES = 4096 // the listener's own routes take a code at most, and one is open to anyone
-const PORT_KEY = 'hyper-external-port'
+const PORT_KEY = 'publish-external-port'
 const LOBBY = 'lobby'
 const ROOM = 'room:'
 // The owner's look and the home-screen install are not offered outside (HYPER-31, HYPER-32).

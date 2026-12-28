@@ -18,7 +18,7 @@ export type ToolsState = {
   waiting: boolean; tools: Tool[];
 };
 /** The setting a ToolsState's `setting` is the saved value of. */
-export const TOOLS_UPDATE_SETTING = 'hyper-tools-update';
+export const TOOLS_UPDATE_SETTING = 'host-tools-update';
 export type ToolsActions = { load(): void; update(): Promise<Answer> };
 
 const text = (value: unknown) => typeof value === 'string' && value ? value : null;

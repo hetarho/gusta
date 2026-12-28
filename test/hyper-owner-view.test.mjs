@@ -105,7 +105,7 @@ test('a running server serves a changed reference after the local route says so'
   const made = await folder(t)
   const server = await createHyperServer({
     env: made.env, root: made.root,
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601' },
+    settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
     deps: { loadModule: async specifier => specifier === SERVICES.owner ? view : null, clientDist: path.join(made.root, 'dist'), log: text => assert.fail(text) },
   })
   t.after(() => server.close())

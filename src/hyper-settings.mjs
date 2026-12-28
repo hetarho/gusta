@@ -5,12 +5,12 @@ import path from 'node:path'
 import { CONTRACT } from './hyper-contract.mjs'
 import { validateHyperPorts } from './hyper-dev.mjs'
 import { projectAccess } from './hyper-users.mjs'
-import { effectiveSettings, parseSettings, projectFilesEdit, readGlobalSettings, SETTINGS, SETTINGS_FILE, vibeSettings } from './settings.mjs'
+import { effectiveSettings, parseSettings, projectFilesEdit, readGlobalSettings, settingName, SETTINGS, SETTINGS_FILE, vibeSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const REASON_CHARS = 300
 // Public names of a running server: the service that ends such a connection, and the field of its answer.
-const CONNECTIONS = { 'hyper-external-host': ['externalHost', 'host'], 'hyper-preview-base': ['domain', 'base'] }
+const CONNECTIONS = { 'publish-external-hostname': ['externalHost', 'host'], 'publish-preview-base': ['domain', 'base'] }
 // These have a sheet of their own (ARCH-9).
 const SHEETS = ['agents', 'yammy-level']
 
@@ -102,9 +102,10 @@ export function create({ env, services, deps = {} }) {
     return settingRows({ global, project }, t)
   }
 
-  // Everything that needs no file is decided first. `value` null removes the value of this place.
+  // Everything that needs no file is decided first. `value` null removes the value of this place. A page of an earlier
+  // build names a renamed setting by its former key.
   async function check(body, inProject) {
-    const { key, value, confirmed } = body ?? {}, t = await words()
+    const { value, confirmed } = body ?? {}, key = settingName(body?.key), t = await words()
     if (typeof key !== 'string' || !Object.hasOwn(SETTINGS, key)) throw refuse(400, t('There is no such setting.', '그런 설정은 없습니다.'), 'value')
     if (value !== null && typeof value !== 'boolean' && (typeof value !== 'string' || /[\x00-\x1f\x7f]/.test(value))) {
       throw refuse(400, t('The value must be one line of text, or on or off.', '값은 한 줄 글이거나 켬·끔이어야 합니다.'), 'value')

@@ -183,7 +183,7 @@ async function registry(t) {
   } }
   const previews = await createPreviews({
     env: { XDG_STATE_HOME: dir }, root: '/srv', clock: () => 0,
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com' },
+    settings: { 'web-bind': '127.0.0.1', 'web-hostnames': '-', 'web-port': '4600', 'publish-preview-port': '0', 'publish-preview-base': 'preview.example.com' },
     journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
     services: { projects, conversations, rooms: { tell: async (...told) => { world.told.push(told) } } },
     deps: { projectAccess: async () => null, previews: {

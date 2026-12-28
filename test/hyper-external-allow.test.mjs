@@ -98,7 +98,7 @@ test('a frame passes by its kind, with its action and mark', () => {
 
 test('a message runs a named command only', () => {
   for (const text of ['', 'read /config', '/gusta-yammy 2h', '/reply plan T1 yes', '/stop plan']) assert.ok(allowFrame({ type: 'send', text }), text)
-  for (const text of ['/clear', ' /clear ', '/clear\nx', '/config', ' /config hyper-external-host', '/agents', '/approve', '/unknown', '/', undefined, {}]) assert.equal(allowFrame({ type: 'send', text }), null, String(text))
+  for (const text of ['/clear', ' /clear ', '/clear\nx', '/config', ' /config publish-external-hostname', '/agents', '/approve', '/unknown', '/', undefined, {}]) assert.equal(allowFrame({ type: 'send', text }), null, String(text))
 })
 
 test('a decision passes only for a known proposal', () => {

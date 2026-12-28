@@ -67,7 +67,7 @@ function open(t, { dir = folder(t), paired = ['one', 'two'], answer = () => ({ s
 test('a paired device turns its own notifications on and off through the three routes', { timeout: 10000 }, async t => {
   const dir = folder(t), env = { XDG_STATE_HOME: dir }
   const server = await createHyperServer({
-    env, root: dir, settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601' },
+    env, root: dir, settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
     deps: { loadModule: async specifier => specifier === SERVICES.push ? pushModule : null, clientDist: path.join(dir, 'dist'), log: () => {} },
   })
   t.after(() => server.close())

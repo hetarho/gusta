@@ -279,7 +279,7 @@ test('the join waits for the owner without a model call, then HTTPS and the host
 
 test('a server its owner reaches another way keeps its network until the owner agrees', async t => {
   const s = await server(t, ready), saved = () => readFile(path.join(s.config, 'gusta/SETTINGS.md'), 'utf8')
-  await vibeSettings({ global: true, set: ['hyper-hosts=box.example'] })
+  await vibeSettings({ global: true, set: ['web-hostnames=box.example'] })
   await firstRunCLI('setup', [], s.deps)
   assert.match(s.asked[0][0], /already reached another way \(box\.example\)/)
   assert.deepEqual(s.names(), ['service', 'pair'])
@@ -287,7 +287,7 @@ test('a server its owner reaches another way keeps its network until the owner a
   s.deps.answers['another way'] = 1
   await firstRunCLI('setup', [], s.deps)
   assert.match(await saved(), /hyper-hosts: box\.example,box\.tail-example\.ts\.net/)
-  await vibeSettings({ global: true, set: ['hyper-bind=10.0.0.5'] })
+  await vibeSettings({ global: true, set: ['web-bind=10.0.0.5'] })
   s.state.active = false
   s.clear()
   await firstRunCLI('setup', [], s.deps)
@@ -381,7 +381,7 @@ test('another tool the owner asked for is installed by the agent and its sign-in
 })
 
 // The owner rows of the check follow what the run did, as the real check does. The agent reports owner steps anyway.
-const REPORT = 'Installed them.\nStill open, all owner-only: private-network, hyper-hosts, git-auth, containers'
+const REPORT = 'Installed them.\nStill open, all owner-only: private-network, web-hostnames, git-auth, containers'
 async function firstUse(t, options = {}) {
   const s = await server(t, { users: true, uid: 990, installed: ['codex'], signedIn: ['codex'], missing: ['git', 'private-network'], network: [backend('NeedsLogin'), backend('NeedsLogin'), ok(), joined], ...options })
   const inspect = s.deps.inspect, install = s.deps.prepare
@@ -392,7 +392,7 @@ async function firstUse(t, options = {}) {
     const owner = (id, later) => ({ id, status: 'owner-only', next: `Owner: ${id}.`, ...(later ? { later } : {}) })
     return [...rows,
       ...(ids.has('private-network') || s.events.some(([name]) => name === 'https') ? [] : [owner('private-network')]),
-      ...(saved.includes('hyper-hosts: box.') ? [] : [owner('hyper-hosts')]),
+      ...(saved.includes('hyper-hosts: box.') ? [] : [owner('web-hostnames')]),
       owner('containers', true)]
   }
   return s

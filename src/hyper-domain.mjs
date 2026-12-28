@@ -27,7 +27,7 @@ import { connectedSites, siteFiles, tokenIn } from './hyper-sites.mjs'
 import { effectiveSettings, readGlobalSettings, SETTINGS, vibeSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
-const KEY = 'hyper-preview-base'
+const KEY = 'publish-preview-base'
 const POLL_MS = 1000
 
 export const refusal = (statusCode, message) => Object.assign(new Error(message), { statusCode })
@@ -99,7 +99,7 @@ export async function dropRecord({ token, name, work }, t) {
 
 export const noPublicAddress = (key, t) => ({ ok: false, reason: t(
   `No network interface of this server has a public address, so it is probably behind address translation. Set up the DNS record and the HTTPS channel by hand, then set ${key}: gusta config --global`,
-  `이 서버의 네트워크 인터페이스에 공개 주소가 없습니다. 주소 변환(NAT) 뒤에 있는 것으로 보입니다. DNS 레코드와 HTTPS 채널을 직접 만든 뒤 ${key}를 설정하세요: gusta config --global`) })
+  `이 서버의 네트워크 인터페이스에 공개 주소가 없습니다. 주소 변환(NAT) 뒤에 있는 것으로 보입니다. DNS 레코드와 HTTPS 채널을 직접 만든 뒤 ${key}을(를) 설정하세요: gusta config --global`) })
 
 // Both connections write the configuration of the one proxy, so a server changes one of them at a time.
 const lines = new WeakMap() // the server's services → {busy: the subject of the run, tail: the last job}

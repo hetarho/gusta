@@ -34,7 +34,7 @@ function machine({ base = '-', answers = {} } = {}) {
   }
   const context = {
     env: { XDG_STATE_HOME: '/state', XDG_DATA_HOME: '/data' },
-    settings: { 'hyper-preview-port': '4601' },
+    settings: { 'publish-preview-port': '4601' },
     journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }), since: () => world.events },
     services: { previews: { port: 4601, rebase: async next => { await world.answers.rebase?.(next); world.listening = next } } },
     deps: { domain: {
@@ -49,7 +49,7 @@ function machine({ base = '-', answers = {} } = {}) {
       refresh: call('refresh', { ok: true, changed: false }),
       waitCertificate: call('waitCertificate'), remove: call('remove'),
       connectedSites: async context => ({
-        ...await connectedSites(context, { fs, readSettings: async () => ({ 'hyper-preview-base': world.base, 'hyper-external-host': '-' }), readHosts: () => openHosts({ hosts: world.hosts ?? [], hostStates: world.hostStates }) }),
+        ...await connectedSites(context, { fs, readSettings: async () => ({ 'publish-preview-base': world.base, 'publish-external-hostname': '-' }), readHosts: () => openHosts({ hosts: world.hosts ?? [], hostStates: world.hostStates }) }),
         ...(world.external && { external: world.external }),
       }),
       writtenAddresses: async () => world.written ?? null,
@@ -81,7 +81,7 @@ test('connecting runs the steps in order, reports each and gives previews their 
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-domain-'))
   const previews = await createPreviews({
     ...context, env: { XDG_STATE_HOME: dir }, root: '/srv', clock: Date.now, services: {},
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': '-' },
+    settings: { 'web-bind': '127.0.0.1', 'web-hostnames': '-', 'web-port': '4600', 'publish-preview-port': '0', 'publish-preview-base': '-' },
     deps: { previews: { connects: async () => true } },
   })
   t.after(async () => { await previews.dispose(); rmSync(dir, { recursive: true, force: true }) })
@@ -581,7 +581,7 @@ test('the base is kept in the global settings, and a change made there counts at
   const text = readFileSync(path.join(dir, 'gusta', 'SETTINGS.md'), 'utf8')
   assert.ok(text.includes(`- hyper-preview-base: ${BASE} `) && !text.includes(TOKEN))
   assert.deepEqual(await service.disconnect(), { base: '-', state: 'none' })
-  await vibeSettings({ global: true, set: ['hyper-preview-base=old.example.net'] })
+  await vibeSettings({ global: true, set: ['publish-preview-base=old.example.net'] })
   assert.deepEqual(await service.status(), { base: 'old.example.net', state: 'manual' })
 })
 

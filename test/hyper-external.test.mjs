@@ -13,7 +13,7 @@ const PHONE = { 'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/53
 const MINUTE = 60_000
 const DEFAULT = { projects: ['a'], lobby: false, minutes: 30 }
 
-function setup(t, settings = { 'hyper-external-host': 'remote.example.com' }) {
+function setup(t, settings = { 'publish-external-hostname': 'remote.example.com' }) {
   const time = { now: 1_000_000 }
   const projects = [{ id: 'a' }, { id: 'b' }]
   const events = [], ended = [], touchedFiles = []
@@ -262,10 +262,10 @@ test('without a host name no code is issued, and a code or request in flight die
   await assert.rejects(off.service.issue(DEFAULT), error => error.statusCode === 409 && /Connect an external host name/.test(error.message))
   assert.equal(off.service.view().host, null)
 
-  const settings = { 'hyper-external-host': 'remote.example.com' }
+  const settings = { 'publish-external-hostname': 'remote.example.com' }
   const { service } = setup(t, settings)
   const { code } = await service.issue(DEFAULT)
-  settings['hyper-external-host'] = '-'
+  settings['publish-external-hostname'] = '-'
   assert.throws(() => service.enter(code), { statusCode: 403 })
   assert.equal(service.view().code, null)
 })
@@ -281,7 +281,7 @@ test('the trusted routes serve paired devices only, and dev has none of them', a
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const server = await createHyperServer({
     env: { XDG_STATE_HOME: dir }, root: dir,
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601', 'hyper-external-host': 'remote.example.com', 'hyper-external-port': '0' },
+    settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601', 'publish-external-hostname': 'remote.example.com', 'publish-external-port': '0' },
     deps: {
       loadModule: async specifier => specifier === SERVICES.external ? externalModule
         : specifier === SERVICES.projects ? { create: () => ({ list: async () => [{ id: 'a' }] }) } : null,
@@ -329,8 +329,8 @@ test('the trusted routes serve paired devices only, and dev has none of them', a
 
 test('the external port differs from the other hyper ports', () => {
   assert.doesNotThrow(() => validateHyperPorts({}))
-  for (const key of ['hyper-port', 'hyper-dev-port', 'hyper-preview-port']) {
-    assert.throws(() => validateHyperPorts({ [key]: '4700', 'hyper-external-port': '4700' }), /hyper-external-port and .* must differ/)
+  for (const key of ['web-port', 'host-dev-port', 'publish-preview-port']) {
+    assert.throws(() => validateHyperPorts({ [key]: '4700', 'publish-external-port': '4700' }), /publish-external-port and .* must differ/)
   }
 })
 
@@ -450,9 +450,9 @@ test('the right to reconnect ends with its period and with each way of losing it
   lost(mark)
 
   const unplugged = await idle()
-  context.settings['hyper-external-host'] = '-'
+  context.settings['publish-external-hostname'] = '-'
   lost(unplugged.mark)
-  context.settings['hyper-external-host'] = 'remote.example.com'
+  context.settings['publish-external-hostname'] = 'remote.example.com'
   lost(unplugged.mark)
 
   const stopped = await idle()

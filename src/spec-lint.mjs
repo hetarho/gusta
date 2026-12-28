@@ -11,7 +11,7 @@ import { sections, repeatedSections, tableRows, quoteLine, quoteFields, splitRef
 import { touchesErrors, isTestPath, TASK_BUDGET } from './work-policy.mjs'
 import { dependencyErrors, laneErrors, laneValue } from './task-graph.mjs'
 import { parseSettings } from './settings.mjs'
-import { lintKits } from './toolkit-doc.mjs'
+import { lintKits, readKits } from './toolkit-doc.mjs'
 import { parseReleases } from './release-doc.mjs'
 
 const DOMAIN_ID = /^[A-Z]{2,6}$/
@@ -289,6 +289,41 @@ function referenceChecks({ ssotInfo, cfg, format, errors, warnings, reviewHints 
   }
 }
 
+// FORMAT "renamed SSOT domain": old ID → { id, rev }, the document it names now and the last rev
+// written under it. An ID some document has now, or two had, is refused: it would name two documents.
+function renamedDomains({ ssotInfo, ssotIds, errors }) {
+  const renamed = new Map()
+  for (const [id, { rev, doc }] of ssotInfo) for (const was of doc.was) {
+    const where = `ssot/${id}.md: 인용줄 was:${was.raw}`
+    if (!was.id) errors.push(`${where} 형식 오류 (was:<OLD>@<rev>)`)
+    else if (ssotIds.has(was.id) || renamed.has(was.id)) errors.push(`${where} — 지금 있는 도메인이거나 다른 문서의 옛 ID입니다. 옛 ID 하나는 문서 하나만 가리킵니다.`)
+    else {
+      if (was.rev > rev) errors.push(`${where} — 현재 rev(r${rev})보다 큽니다.`)
+      renamed.set(was.id, { id, rev: was.rev })
+    }
+  }
+  return renamed
+}
+
+// The old IDs a document still cites: `STORE-3`, `→STORE`, `STORE@2`, and `named`, the domains its
+// structure names alone (a table cell, a title). As in every reference, code spans are not read.
+function citedAs(old, { text, named = [] }) {
+  const revs = text.replace(/`[^`\n]*`/g, ' ').match(new RegExp(`(?<![A-Za-z0-9_])${old}@\\d+`, 'g')) ?? []
+  return [...new Set([...named.filter((id) => id === old), ...references(text).filter((ref) => ref.domain === old).map(refId), ...revs])]
+}
+
+// Live documents cite the new ID; `live` holds them. Of chg, only the renamed document's own lines
+// after the noted rev count: another document's revs do not tell whether a line is older than the rename.
+function renameChecks({ renamed, ssotInfo, live, warnings }) {
+  for (const [old, { id, rev }] of renamed) {
+    const later = (ssotInfo.get(id).doc.sections.get('chg')?.text ?? '').split('\n').filter((line) => Number(line.match(/^-\s+r(\d+)\b/)?.[1]) > rev)
+    for (const entry of [...live, { file: `ssot/${id}.md chg`, text: later.join('\n') }]) {
+      const cited = citedAs(old, entry)
+      if (cited.length) warnings.push(`${entry.file}: 이름을 바꾼 도메인을 옛 ID로 인용합니다: ${cited.slice(0, 5).join(' ')}${cited.length > 5 ? ` 외 ${cited.length - 5}개` : ''} — 새 ID: ${id} (번호는 그대로)`)
+    }
+  }
+}
+
 export async function lintSpec({ targetRoot, readSource } = {}) {
   const specRoot = path.join(path.resolve(targetRoot ?? process.cwd()), 'spec')
   const errors = []
@@ -345,6 +380,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   const ssotRows = tableRows(stateSections.get('ssot'))
   const ssotIds = new Set(ssotRows.map((row) => row[0]))
   const ssotInfo = new Map()
+  const live = [] // the documents that state what holds now: { file, text, named }
   const ssotFiles = [...ssotIds].filter(id => DOMAIN_ID.test(id)).map(id => `${id}.md`)
   const ssotDocs = await nativeDocuments(path.join(specRoot, 'ssot'), ssotFiles)
   for (const row of ssotRows) {
@@ -510,6 +546,8 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       if (doc.decisions.get(id + '-' + n)?.status !== 'decided') errors.push(id + ': gusta-first requires an active decision: ' + n)
     }
     ssotInfo.set(id, { rev, tasked, chgRevs, decisions, doc })
+    live.push({ file: `ssot/${id}.md`, named: [doc.title, header.parent],
+      text: [quote?.split('|')[1], ...[...doc.sections.values()].filter((section) => section.name !== 'chg').map((section) => section.text)].join('\n') })
   }
   for (const file of (await listIfExists(path.join(specRoot, 'ssot'))).filter((f) => f.endsWith('.md'))) {
     const id = file.replace(/\.md$/, '')
@@ -520,10 +558,12 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     try { ancestors(id, parents) } catch (error) { errors.push(id + ': ' + error.message) }
   }
   referenceChecks({ ssotInfo, cfg, format, errors, warnings, reviewHints })
+  const renamed = renamedDomains({ ssotInfo, ssotIds, errors })
 
   // tasks
   const taskRows = tableRows(stateSections.get('tasks'))
   const taskIds = new Set(taskRows.map((row) => row[0]))
+  live.push({ file: 'STATE.md', text: state, named: [...splitRefs(cfg.get('always')), ...taskRows.flatMap((row) => splitRefs(row[2]))] })
   if (taskIds.size !== taskRows.length) errors.push('STATE tasks 표에 중복된 task ID가 있습니다.')
   const taskGraph = new Map()
   const taskLanes = new Map()
@@ -596,6 +636,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     }
     const content = activeDocs?.get(file) ?? await readIfExists(path.join(specRoot, 'tasks', file))
     if (content) checkHeader(content, 'task', file)
+    live.push({ file: `tasks/${file}`, text: content ?? '' })
     errors.push(...repeatedErrors(content ?? '', `tasks/${file}`))
     const quote = quoteLine(content ?? '')
     if (!quote) {
@@ -727,6 +768,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     }
     const content = await readFile(path.join(specRoot, 'ideation', file), 'utf8')
     checkHeader(content, 'ideation', file)
+    live.push({ file: `ideation/${file}`, text: content, named: (sections(content).get('domains') ?? []).map((line) => line.match(IDEATION_DOMAIN)?.[2]) })
     const st = ideationChecks({ content, file: `ideation/${file}`, slug: id, archived: false, folder: ideationFolders.get(id), ssotInfo, errors, warnings })
     if (ideationState.has(id) && ideationState.get(id) !== st) warnings.push(`ideation ${id}: 파일 st(${st})와 STATE st(${ideationState.get(id)})가 다릅니다.`)
     if (ideationFolders.has(id) && /^converted@/.test(st ?? '')) errors.push(`ideation/${id}/: converted 문서의 화면 폴더가 남아 있습니다 — 전환 때 지웁니다.`)
@@ -757,6 +799,10 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       continue
     }
     checkHeader(content, 'review', 'review/' + id + '.md')
+    // A converted review keeps the IDs of its time: there an old ID means the document it names now.
+    const converted = (st ?? '').startsWith('converted@')
+    const domainInfo = (domain) => ssotInfo.get(converted ? renamed.get(domain)?.id ?? domain : domain)
+    if (!converted) live.push({ file: `review/${id}.md`, text: content })
     const fields = quoteFields(quoteLine(content) ?? '')
     for (const key of ['st', 'scope', 'at', 'base']) {
       if (!fields.has(key)) errors.push(`review/${id}.md: 인용줄에 ${key}: 필드가 없습니다.`)
@@ -767,9 +813,9 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     const base = fields.get('base')?.match(/^([A-Z]{2,6})@(\d+)$/)
     if (fields.has('base') && !base) errors.push(`review/${id}.md: base 형식 오류: ${fields.get('base')} (ARCH@rev)`)
     else if (base) {
-      const info = ssotInfo.get(base[1])
+      const info = domainInfo(base[1])
       if (!info) errors.push(`review/${id}.md: base 도메인 ${base[1]}이 없습니다.`)
-      else if (Number(base[2]) < info.rev && !(st ?? '').startsWith('converted@')) {
+      else if (Number(base[2]) < info.rev && !converted) {
         warnings.push(`review ${id}: base ${base[0]} < 현재 r${info.rev} — ARCH가 바뀐 뒤의 리뷰가 아닙니다.`)
       }
     }
@@ -793,13 +839,13 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
       const adoptedBy = trimmed.match(/(?:\s→(?:T\d{3,}|[A-Z]{2,6}-\d+|cfg:[\w-]+))+$/)?.[0].trim().split(/\s+/).map((token) => token.slice(1)).filter((target) => !TASK_ID.test(target)) ?? []
       for (const target of adoptedBy) {
         const decision = target.match(/^([A-Z]{2,6})-(\d+)$/)
-        if (decision ? !ssotInfo.get(decision[1])?.decisions.has(Number(decision[2])) : !cfg.has(target.slice(4))) {
+        if (decision ? !domainInfo(decision[1])?.decisions.has(Number(decision[2])) : !cfg.has(target.slice(4))) {
           errors.push(`review/${id}.md F${finding[1]}: →${target}가 ${decision ? 'SSOT 결정' : 'STATE cfg'}에 없습니다.`)
         }
       }
       if (finding[2] === 'o' && !taskRef && !adoptedBy.length) untasked += 1
     }
-    if ((st ?? '').startsWith('converted@') && untasked > 0) {
+    if (converted && untasked > 0) {
       errors.push(`review ${id}: converted인데 닫히지 않은 [o] finding이 ${untasked}개 있습니다 — 태스크면 →T###, 기획 커밋만으로 반영했으면 →<ID>-n 또는 →cfg:<key>.`)
     }
   }
@@ -869,6 +915,10 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   const kits = await lintKits({ specRoot, taskIds, doneIds, decisionExists: (id) => { const [domain, number] = id.split('-'); return Boolean(ssotInfo.get(domain)?.decisions.has(Number(number))) } })
   errors.push(...kits.errors)
   warnings.push(...kits.warnings)
+  if (renamed.size) {
+    for (const { name, kit } of await readKits(path.dirname(specRoot))) live.push({ file: `kits/${name}/KIT.md`, text: kit?.ssot ?? '' })
+    renameChecks({ renamed, ssotInfo, live, warnings })
+  }
 
   // reports (optional): 맡김 세션마다 owner가 읽는 보고서. 골격만 검사한다(본문은 cfg.lang 산문).
   const reportRoot = path.join(specRoot, 'reports')

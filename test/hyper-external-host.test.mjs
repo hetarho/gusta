@@ -42,7 +42,7 @@ function machine({ host = '-', base = '-', hosts = '-', answers = {} } = {}) {
     rename: async (from, to) => { world.files.set(to, world.files.get(from)); world.files.delete(from); world.writes.find(write => write.file === from).file = to },
     rm: async file => { world.files.delete(file) },
   }
-  const settings = { 'hyper-external-host': host, 'hyper-external-port': '4603', 'hyper-preview-port': '4601', 'hyper-hosts': '-' }
+  const settings = { 'publish-external-hostname': host, 'publish-external-port': '4603', 'publish-preview-port': '4601', 'web-hostnames': '-' }
   const sitesOf = ({ preview, external, products }) => ({ ...(preview && { preview }), ...(external && { external }), ...(products && { products }) })
   const proxy = {
     fs, networkInterfaces: () => ({ eth0: [{ address: '203.0.113.7' }], tailscale0: [{ address: '100.101.102.103' }] }),
@@ -54,7 +54,7 @@ function machine({ host = '-', base = '-', hosts = '-', answers = {} } = {}) {
     remove: call('remove', { ok: true }, input => { const left = sitesOf(input); world.sites = Object.keys(left).length ? left : null }),
     waitCertificate: call('waitCertificate'),
     writtenAddresses: async () => ['127.0.0.1', '203.0.113.7'],
-    connectedSites: context => connectedSites(context, { fs, readSettings: async () => ({ 'hyper-preview-base': world.base, 'hyper-external-host': world.host }), readHosts: () => world.products ?? [] }),
+    connectedSites: context => connectedSites(context, { fs, readSettings: async () => ({ 'publish-preview-base': world.base, 'publish-external-hostname': world.host }), readHosts: () => world.products ?? [] }),
   }
   const context = {
     env: ENV, settings, clock: Date.now,
@@ -296,9 +296,9 @@ test('a server that stops undoes a connection in progress and leaves the listene
 
 test('a preview name, a control host name and bad input are refused before anything runs', async () => {
   const { world, context, start } = machine({ base: 'example.org', hosts: 'box.tail.example.net, Control.example.net' })
-  context.settings['hyper-hosts'] = 'started.example.net'
+  context.settings['web-hostnames'] = 'started.example.net'
   const service = start(), TAKEN = /(preview base|기준 이름) example\.org/
-  for (const [host, words] of [['example.org', TAKEN], ['a.b.example.org', TAKEN], ['control.example.net', /hyper-hosts/], ['started.example.net', /hyper-hosts/]]) {
+  for (const [host, words] of [['example.org', TAKEN], ['a.b.example.org', TAKEN], ['control.example.net', /web-hostnames/], ['started.example.net', /web-hostnames/]]) {
     await assert.rejects(service.connect({ host, token: TOKEN }), { statusCode: 409, message: words })
   }
   for (const input of [undefined, { host: HOST }, { host: '-', token: TOKEN }, { host: 'localhost', token: TOKEN }, { host: '*.example.net', token: TOKEN }, { host: HOST, token: `${TOKEN}\nX=1` }]) {
@@ -312,7 +312,7 @@ test('a name set by hand is the owner\'s own: nothing is installed, recorded or 
   const service = all.start()
   assert.deepEqual(await service.status(), { host: 'own.example.org', state: 'manual', steps: [] })
   for (const change of [() => service.connect({ host: HOST, token: TOKEN }), () => service.disconnect()]) {
-    await assert.rejects(change(), error => error.statusCode === 409 && error.message.includes('gusta config set --global hyper-external-host -'))
+    await assert.rejects(change(), error => error.statusCode === 409 && error.message.includes('gusta config set --global publish-external-hostname -'))
   }
   const domain = domainModule.create(all.context) // The refresh of a start.
   await domain.dispose()
@@ -424,11 +424,11 @@ test('the command connects, shows the state and the steps, and disconnects', asy
 // The control server with the real external modules and nothing else.
 async function serve(t, settings, instance) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-external-host-'))
-  const { world, context } = machine({ host: settings['hyper-external-host'] })
+  const { world, context } = machine({ host: settings['publish-external-hostname'] })
   const modules = { [SERVICES.external]: externalModule, [SERVICES.externalHost]: hostModule }
   const server = await createHyperServer({
     env: { XDG_STATE_HOME: dir }, root: dir, instance,
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-dev-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601', 'hyper-external-port': '0', ...settings },
+    settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'host-dev-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601', 'publish-external-port': '0', ...settings },
     deps: { loadModule: async specifier => modules[specifier] ?? null, createDevOwner: async () => ({}), externalHost: context.deps.externalHost, log: () => {} },
   })
   t.after(async () => { await server.close(); rmSync(dir, { recursive: true, force: true }) })
@@ -440,12 +440,12 @@ async function serve(t, settings, instance) {
 }
 
 test('a server that starts with a name set by hand opens the listener alone, and one without a name opens it on connect', async t => {
-  const own = await serve(t, { 'hyper-external-host': 'own.example.org' })
+  const own = await serve(t, { 'publish-external-hostname': 'own.example.org' })
   assert.ok(own.server.context.externalListener.port)
   assert.equal((await own.server.context.services.externalHost.status()).state, 'manual')
   assert.deepEqual([own.world.log, own.world.writes], [[], []])
 
-  const { server: { context } } = await serve(t, { 'hyper-external-host': '-' })
+  const { server: { context } } = await serve(t, { 'publish-external-hostname': '-' })
   const { externalListener: listener, services: { externalHost } } = context
   assert.equal(listener.port, null)
   await externalHost.connect({ host: HOST, token: TOKEN })
@@ -456,6 +456,6 @@ test('a server that starts with a name set by hand opens the listener alone, and
 })
 
 test('the routes need a paired device and are refused on dev', async t => {
-  const prod = await serve(t, { 'hyper-external-host': '-' }), dev = await serve(t, { 'hyper-external-host': '-' }, 'dev')
+  const prod = await serve(t, { 'publish-external-hostname': '-' }), dev = await serve(t, { 'publish-external-hostname': '-' }, 'dev')
   for (const method of ['GET', 'POST', 'DELETE']) assert.deepEqual([await prod.ask(method), await dev.ask(method)], [401, 409], method)
 })

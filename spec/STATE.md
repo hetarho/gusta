@@ -37,8 +37,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 71 | 71 | - | 0 |
-| HYPER | 79 | 79 | - | 0 |
+| ARCH | 72 | 72 | - | 0 |
+| HYPER | 80 | 80 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -61,17 +61,13 @@ gusta-registered: true
 | T659 | README and README.ko name the places to use GUSTA, and the host install block ends with `gusta vps` | SITE HYPER | T658 | todo |
 | T660 | The site's start room shows the places agent and vps as tabs, with VS Code as a secondary line | SITE | T658 T659 | todo |
 | T661 | The web client's visible product name is GUSTA | HYPER ARCH | T662 | todo |
-| T662 | The nine server settings take their new names as input and in every output, and the settings file keeps the old keys | ARCH HYPER | - | todo |
 | T663 | The seven environment variables take their new names, and each is set, stripped and looked for under both | ARCH HYPER | T655 T662 | todo |
 | T664 | The device cookie is set under both names and accepted under either, and the two external cookies take their new names | HYPER ARCH | T662 T663 | todo |
 | T665 | The `src/hyper-*` files and their tests take the prefixes `web-`, `host-` and `publish-`, with the five files and three reads that another version still needs | ARCH HYPER | T653 T655 T656 T657 T661 T662 T663 T664 T671 T673 T675 T676 T687 | todo |
 | T666 | Identifiers and comments in the renamed modules lose the word hyper, and a test keeps it out | ARCH HYPER | T660 T665 | todo |
 | T667 | The client package folder `hyper/` becomes `web/` | ARCH HYPER | T661 T662 T665 T666 T685 | todo |
 | T668 | The assigning skill `gusta-hyper` becomes `gusta-lobby` and spells `gusta web` | ARCH HYPER | T655 T666 T667 T673 | todo |
-| T669 | FORMAT carries the rule for a renamed SSOT domain, and lint and brief read a renamed document | ARCH | T662 | todo |
 | T670 | This repository's live documents cite `WEB-n`: `spec/ssot/HYPER.md` becomes `WEB.md` | ARCH | T655 T656 T657 T658 T659 T660 T661 T662 T663 T664 T665 T666 T667 T668 T669 T671 T672 T673 T674 T675 T676 T685 T686 T687 T695 | todo |
-| T671 | CLAUDE.md's skill design principles say where project state and lifecycle live | ARCH | - | todo |
-| T672 | `vibe status` gives the stage each open plan has reached, in its full output and in its summary section | ARCH | - | todo |
 | T673 | The entry skill called with no request names the open plans when no task remains | ARCH | T672 T675 | todo |
 | T674 | The end of a planning conversation closes its settled comparisons and removes the closed ones past their keep time | ARCH | T669 T672 | todo |
 | T675 | The reading of waiting comparisons moves to a core module that `gusta choices` and the web backend share | ARCH HYPER | T674 | todo |
@@ -79,9 +75,6 @@ gusta-registered: true
 | T685 | The web client's own identifiers and package name lose the word hyper, and its browser keys stay | ARCH HYPER | T661 T662 T665 | todo |
 | T686 | A test lists the core modules that import a module of the screen, the host or the publishing, and none joins | ARCH | T665 T666 | todo |
 | T687 | The host's preview command serves a branch through the core module, and `list` and `stop` keep their own path | ARCH HYPER | T656 T676 T695 | todo |
-| T690 | A review fix task carries the `run:` of the task it fixes | ARCH | - | todo |
-| T691 | The CLI records how long a Claude loop unit waits between requests | ARCH | - | todo |
-| T692 | A Claude loop unit opens at the 5-minute cache lifetime after three quiet units | ARCH | T691 | todo |
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T695 | The removal stops a served branch past its limit and removes only what its own mark and record name | ARCH | T658 T676 | todo |
 | T701 | `vibe loop` and `work run` take `--prefer` for their workers | ARCH | T699 | todo |
@@ -101,7 +94,8 @@ gusta-registered: true
 | strength | 8 | 20 | 18 | 2 | 0 | 0 | 1 | 2026-12-28T11:33:06.812Z | [history](work/strength.json) |
 
 ## next
-- inspect work board for remaining tasks
+- gusta-implement-task T674
+- gusta-implement-task T655 T661
 - gusta-implement-task T697 (assignment by usage and strengths, T697–T712 with T689: at once T689 T697 T703 T705 T706 T711; then the lanes routing T698 T699 and renewal T707 T708, and T704; then T700 T701 T702 T709 T710; T712 last)
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
 - gusta-implement-task T694 (a failed check that could not be compared holds the task in the loop too)
@@ -137,5 +131,4 @@ gusta-registered: true
 - gusta-sketch local-browser-mode (what `gusta web` starts on a personal computer: waits for the owner's answer)
 - gusta-sketch chat-surfaces-freeze (whether the VS Code chat and the terminal chat are frozen: waits for the owner's answer)
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
-- gusta-sketch review/token-cost-261224 (F4, F5 and F7 wait for the owner's choice; re-measured 261228 on 0.29.0, where F4 landed a failing result in one of three runs on one task)
-- gusta-implement-task T662 (one brand and the names web, host and publish: T662 T671 T672 first; T662 then T655 T661 T669; T655 then T663, then T664 and T656, then T658, then T657; T658 then T659 T660; T669 and T672 then T674, then T675; T657 and T674 then T676, then T695, then T687; T675 then T673; T665 after every task on those files, then T685, and T666 after T660 too, then T686 T667, then T668; T667 and T669 run outside a work group; T665 and T670 return blocked while the coordination record or the remote cannot be read; T670 last and alone, in a run after the session that finished the others has landed, blocked while a task that another session is doing, or that any session, its own and an ended one too, has finished and not landed, cites HYPER)
+- gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)

@@ -1276,7 +1276,7 @@ test('only the local token settles a request', { timeout: 10000 }, async t => {
     [SERVICES.rights]: rightsModule,
   }
   const server = await createHyperServer({
-    env, root: dir, settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601' },
+    env, root: dir, settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
     deps: { loadModule: async specifier => modules[specifier] ?? null },
   })
   t.after(() => server.close())

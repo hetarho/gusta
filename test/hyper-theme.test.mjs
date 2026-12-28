@@ -22,7 +22,7 @@ function folder(t) {
 async function start(t, dir = folder(t)) {
   const server = await createHyperServer({
     env: { XDG_STATE_HOME: dir }, root: dir,
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601', 'hyper-external-host': HOST, 'hyper-external-port': '0' },
+    settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601', 'publish-external-hostname': HOST, 'publish-external-port': '0' },
     deps: {
       clientDist: dir, log: () => {},
       loadModule: async specifier => ({

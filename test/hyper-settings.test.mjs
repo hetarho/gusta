@@ -63,7 +63,8 @@ test('a project lists every key with its kind, its value and where the value com
   assert.deepEqual([abMode.kind, abMode.values, abMode.value, abMode.own, abMode.inherited, abMode.confirm], ['choice', ['speed', 'balanced', 'tokens'], 'speed', false, 'speed', null])
   assert.deepEqual(['land', 'yammy-hours', 'agents', 'yammy-level', 'agent-block'].map(key => rowOf(list, key).kind), ['text', 'text', 'sheet', 'sheet', 'choice'])
   assert.deepEqual(list.settings.filter(row => row.confirm).map(({ key }) => key), ['land', 'land-via', 'push', 'session-push', 'deploy', 'permission-mode', 'coord-push'])
-  const port = rowOf(list, 'hyper-port')
+  assert.ok(list.settings.every(({ key, note }) => !/hyper/i.test(key + note)), 'the new names alone')
+  const port = rowOf(list, 'web-port')
   assert.deepEqual([port.value, port.own, port.lobbyOnly], ['4700', false, true])
   await assert.rejects(other(), { statusCode: 404 })
 })
@@ -90,7 +91,7 @@ test('a project value is saved as the project user, refused with the reason of t
   await assert.rejects(saveRoom({ key: 'integration', value: 'main' }), refused(400, 'value', /same branch as land/))
   for (const body of [undefined, { key: 'color', value: 'x' }, { key: 'toString', value: 'x' }, { key: 'observe' }, { key: 'observe', value: 1 }]) await assert.rejects(saveRoom(body), refused(400, 'value'))
   await assert.rejects(saveRoom({ key: 'agents', value: 'claude' }), refused(409, 'sheet'))
-  await assert.rejects(saveRoom({ key: 'hyper-port', value: '4700' }), refused(409, 'lobby-only'))
+  for (const key of ['web-port', 'hyper-port']) await assert.rejects(saveRoom({ key, value: '4700' }), refused(409, 'lobby-only'))
   assert.equal(await file(), text)
   const back = rowOf(await saveRoom({ key: 'ab-mode', value: null }), 'ab-mode')
   assert.deepEqual([back.value, back.own], ['speed', false])
@@ -124,12 +125,14 @@ test('a key that needs a yes is saved only with it', async t => {
 test('a value for every project is saved in the settings of the server alone, whose sessions get it from there', async t => {
   const { saveEvery, every, global, invoked } = await setup(t, { users: true })
   assert.equal(rowOf(await saveEvery({ key: 'ab-mode', value: 'speed' }), 'ab-mode').value, 'speed')
-  await saveEvery({ key: 'hyper-preview-port', value: '8080' })
-  assert.match(await global('server'), /- ab-mode: speed[^]*hyper-preview-port: 8080/)
+  assert.equal(rowOf(await saveEvery({ key: 'publish-preview-port', value: '8080' }), 'publish-preview-port').value, '8080')
+  assert.match(await global('server'), /- ab-mode: speed[^]*- hyper-preview-port: 8080/)
   assert.deepEqual([await global('project'), invoked], [null, []])
-  await assert.rejects(saveEvery({ key: 'hyper-port', value: SETTINGS['hyper-dev-port'].default }), refused(400, 'value', /must differ/))
+  await assert.rejects(saveEvery({ key: 'web-port', value: SETTINGS['host-dev-port'].default }), refused(400, 'value', /^host-dev-port and web-port must differ/))
   assert.equal(rowOf(await saveEvery({ key: 'ab-mode', value: null }), 'ab-mode').value, 'balanced')
-  assert.equal(rowOf(await every(), 'hyper-preview-port').value, '8080')
+  assert.equal(rowOf(await every(), 'publish-preview-port').value, '8080')
+  // A page of an earlier build sends the former key.
+  assert.equal(rowOf(await saveEvery({ key: 'hyper-preview-port', value: '8081' }), 'publish-preview-port').value, '8081')
 })
 
 test('a project file that cannot be written is told and changes nothing', async t => {
@@ -145,13 +148,13 @@ test('a public name is turned off through its connection, and a name is connecte
   const services = Object.fromEntries(Object.keys(answers).map(name => [name, { turnOff: async () => { off.push(name); return answers[name] } }]))
   const { saveEvery, global } = await setup(t, { services, global: ['- hyper-external-host: remote.example.com', '- hyper-preview-base: preview.example.com'] })
   const text = await global('server')
-  for (const key of ['hyper-external-host', 'hyper-preview-base']) await assert.rejects(saveEvery({ key, value: 'other.example.com' }), refused(409, 'sheet', /Connect this name/))
+  for (const key of ['publish-external-hostname', 'publish-preview-base', 'hyper-external-host']) await assert.rejects(saveEvery({ key, value: 'other.example.com' }), refused(409, 'sheet', /Connect this name/))
   assert.deepEqual(off, [])
-  await saveEvery({ key: 'hyper-external-host', value: '-' })
-  await saveEvery({ key: 'hyper-preview-base', value: null })
+  await saveEvery({ key: 'publish-external-hostname', value: '-' })
+  await saveEvery({ key: 'publish-preview-base', value: null })
   assert.deepEqual([off, await global('server')], [['externalHost', 'domain'], text], 'the connection writes the setting')
   answers.externalHost = { host: 'remote.example.com' }
-  await assert.rejects(saveEvery({ key: 'hyper-external-host', value: '-' }), refused(424, 'failed', /still connected/))
+  await assert.rejects(saveEvery({ key: 'publish-external-hostname', value: '-' }), refused(424, 'failed', /still connected/))
 })
 
 test('a key held by the legacy cfg of STATE goes back to the value for every project', async t => {
@@ -174,14 +177,14 @@ test('saves that arrive together are all kept', async t => {
 
 test('the agent tool update is a switch of the lobby, saved as on or off for every project only', async t => {
   const { room, saveRoom, saveEvery, every, global } = await setup(t, { users: true })
-  const row = async list => { const { kind, values, value, inherited, lobbyOnly } = rowOf(await list, 'hyper-tools-update'); return [kind, values, value, inherited, lobbyOnly] }
+  const row = async list => { const { kind, values, value, inherited, lobbyOnly } = rowOf(await list, 'host-tools-update'); return [kind, values, value, inherited, lobbyOnly] }
   assert.deepEqual(await row(every()), ['switch', null, true, true, false])
-  assert.deepEqual(await row(saveEvery({ key: 'hyper-tools-update', value: false })), ['switch', null, false, true, false])
+  assert.deepEqual(await row(saveEvery({ key: 'host-tools-update', value: false })), ['switch', null, false, true, false])
   assert.match(await global('server'), /- hyper-tools-update: off/)
   assert.equal(await global('project'), null)
   assert.deepEqual(await row(room()), ['switch', null, false, false, true])
-  await assert.rejects(saveRoom({ key: 'hyper-tools-update', value: true }), refused(409, 'lobby-only'))
-  await assert.rejects(saveEvery({ key: 'hyper-tools-update', value: 'sometimes' }), refused(400, 'value'))
-  assert.deepEqual(await row(saveEvery({ key: 'hyper-tools-update', value: true })), ['switch', null, true, true, false])
+  await assert.rejects(saveRoom({ key: 'host-tools-update', value: true }), refused(409, 'lobby-only'))
+  await assert.rejects(saveEvery({ key: 'host-tools-update', value: 'sometimes' }), refused(400, 'value'))
+  assert.deepEqual(await row(saveEvery({ key: 'host-tools-update', value: true })), ['switch', null, true, true, false])
   assert.match(await global('server'), /- hyper-tools-update: on/)
 })

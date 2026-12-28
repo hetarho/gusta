@@ -25,7 +25,7 @@ function fixture() {
 
 test('dev uses its own temporary unit and refuses collisions before starting', async () => {
   const writes = [], calls = []
-  const settings = { 'hyper-bind': '127.0.0.1', 'hyper-hosts': 'phone.example', 'hyper-port': '4600', 'hyper-dev-port': '4602', 'hyper-preview-port': '4601' }
+  const settings = { 'web-bind': '127.0.0.1', 'web-hostnames': 'phone.example', 'web-port': '4600', 'host-dev-port': '4602', 'publish-preview-port': '4601' }
   const deps = { settings, root: '/work', home: '/home/test', env: { XDG_DATA_HOME: '/data' }, PATH: '/bin', executable: '/candidate/bin/gusta.mjs', waitForDev: async () => true,
     fs: { mkdir: async () => {}, writeFile: async (...args) => writes.push(args) },
     call: async (command, args) => { calls.push([command, ...args]); return { code: 0, stdout: '', stderr: '' } },
@@ -46,9 +46,9 @@ test('dev uses its own temporary unit and refuses collisions before starting', a
   await assert.rejects(stopDev({ ...deps, call: async (command) => ({ code: command === 'systemctl' ? 1 : 0, stderr: 'refused' }) }), /Could not stop dev/)
   await assert.rejects(startDev({ ...deps, waitForDev: async () => false }), /did not become ready/)
   assert.deepEqual(calls.at(-1), ['systemctl', '--user', 'stop', 'gusta-hyper-dev.service'])
-  for (const [a, b] of [['hyper-port', 'hyper-dev-port'], ['hyper-port', 'hyper-preview-port'], ['hyper-dev-port', 'hyper-preview-port']]) {
+  for (const [a, b] of [['web-port', 'host-dev-port'], ['web-port', 'publish-preview-port'], ['host-dev-port', 'publish-preview-port']]) {
     const prior = calls.length
-    await assert.rejects(startDev({ ...deps, settings: { ...settings, [a]: settings[b] } }), /hyper-(?:dev-|preview-)?port.*must differ/)
+    await assert.rejects(startDev({ ...deps, settings: { ...settings, [a]: settings[b] } }), /(?:web|host-dev|publish-preview)-port and .* must differ/)
     assert.equal(calls.length, prior)
   }
 })
@@ -93,7 +93,7 @@ test('missing prerequisites refuse start and readiness has a deadline', async ()
 test('a server without a preview base passes the start check', async () => {
   const f = fixture()
   const probes = { language: 'en', platform: 'linux', uid: 42, nodeVersion: '20.0.0', access: async () => {},
-    settings: { agents: 'claude', 'agents-route': '-', 'hyper-hosts': '-', 'hyper-preview-base': '-' },
+    settings: { agents: 'claude', 'agents-route': '-', 'web-hostnames': '-', 'publish-preview-base': '-' },
     catalog: async () => ({ tools: [{ tool: 'claude', installed: true, loggedIn: true }] }),
     users: { ...users, inspectUsers: async () => ({ service: {}, project: {}, problems: [] }), asProjectUser: async () => null },
     call: async (cmd, args) => ({ code: 0, stderr: '', stdout: cmd === 'tailscale' ? '{"BackendState":"Running","Self":{"DNSName":"box.example."}}' : args.includes('--property=Linger') ? 'yes' : '' }) }

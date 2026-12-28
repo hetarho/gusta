@@ -129,7 +129,7 @@ test('a paired device gets a code for one more device, and no code is written do
   const logs = []
   const server = await createHyperServer({
     env, root: dir,
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601' },
+    settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
     deps: { loadModule: async () => null, clientDist: path.join(dir, 'dist'), clock: () => time.now, log: text => logs.push(text) },
   })
   t.after(() => server.close())

@@ -2,9 +2,8 @@ import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { HttpError } from '../../api/transport';
 import { tables } from '../../i18n/strings';
-import { mount } from '../../test/harness';
+import { mount, openSettings } from '../../test/harness';
 
-const settingsView = { stream: 'settings', screen: 'settings' } as const;
 // The harness's clock does not reach the part: ages are read against the real one.
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const DAY = 86_400_000;
@@ -25,7 +24,7 @@ afterEach(() => app.unmount());
 
 async function open(answer: unknown, options: Parameters<typeof mount>[0] = {}) {
   app = await mount({ ...options, answers: { '/api/tools': answer, ...options.answers } });
-  await app.open(settingsView as Parameters<typeof app.open>[0]);
+  await openSettings(app, 'GUSTA');
 }
 const section = () => app.host.querySelector('section[aria-label="Agent tools"]');
 const row = (name: string) => [...section()!.querySelectorAll(`[data-tool="${name}"] strong, [data-tool="${name}"] span, [data-tool="${name}"] p`)]
@@ -98,7 +97,7 @@ it('dims the button with the reason while an update runs or waits for the lobby 
 it('says that the server updates no tool with the setting off and still shows the versions', async () => {
   await open(state([tool('claude')], { setting: 'off' }));
   expect(section()!.querySelector('[role="note"]')!.textContent)
-    .toBe('The server updates no tool by itself: hyper-tools-update is off. The button still updates now.');
+    .toBe('The server updates no tool by itself: host-tools-update is off. The button still updates now.');
   expect(row('claude')).toContain('Installed 2.1.0');
 });
 
@@ -115,11 +114,11 @@ it('keeps the button usable with the setting off, and a press starts an update',
 
 it('follows the setting saved in the same Settings, off and on again, without opening the screen again', async () => {
   const EVERY = '/api/settings';
-  const setting = (value: boolean) => ({ errors: [], settings: [{ key: 'hyper-tools-update', group: 'server', kind: 'switch', values: null,
+  const setting = (value: boolean) => ({ errors: [], settings: [{ key: 'host-tools-update', group: 'server', kind: 'switch', values: null,
     value, own: !value, inherited: true, confirm: null, lobbyOnly: false, note: '' }] });
   await open(state([tool('claude')]), { answers: { [EVERY]: setting(true) } });
   const note = () => section()!.querySelector('[role="note"]');
-  const toggle = () => app.host.querySelector<HTMLButtonElement>('[data-key="hyper-tools-update"] [role="switch"]')!;
+  const toggle = () => app.host.querySelector<HTMLButtonElement>('[data-key="host-tools-update"] [role="switch"]')!;
   // The server sends no event for the setting: the state comes from the read after the save.
   const save = async (value: boolean) => {
     app.get.mockImplementation(async (path: string) => {
@@ -128,11 +127,11 @@ it('follows the setting saved in the same Settings, off and on again, without op
     });
     app.post.mockResolvedValueOnce(setting(value));
     await act(async () => toggle().click());
-    expect(app.post).toHaveBeenLastCalledWith(EVERY, { key: 'hyper-tools-update', value });
+    expect(app.post).toHaveBeenLastCalledWith(EVERY, { key: 'host-tools-update', value });
   };
   expect(note()).toBeNull();
   await save(false);
-  expect(note()!.textContent).toContain('hyper-tools-update is off');
+  expect(note()!.textContent).toContain('host-tools-update is off');
   await save(true);
   expect(note()).toBeNull();
 
@@ -146,7 +145,7 @@ it('follows the setting saved in the same Settings, off and on again, without op
 
 it('reads once more when the setting is saved before the first answer, which may carry the value from before', async () => {
   const EVERY = '/api/settings';
-  const setting = (value: boolean) => ({ errors: [], settings: [{ key: 'hyper-tools-update', group: 'server', kind: 'switch', values: null,
+  const setting = (value: boolean) => ({ errors: [], settings: [{ key: 'host-tools-update', group: 'server', kind: 'switch', values: null,
     value, own: !value, inherited: true, confirm: null, lobbyOnly: false, note: '' }] });
   let first!: (value: unknown) => void;
   await open(new Promise((resolve) => { first = resolve; }), { answers: { [EVERY]: setting(true) } });
@@ -158,12 +157,12 @@ it('reads once more when the setting is saved before the first answer, which may
     throw new HttpError(404, null);
   });
   app.post.mockResolvedValueOnce(setting(false));
-  await act(async () => app.host.querySelector<HTMLButtonElement>('[data-key="hyper-tools-update"] [role="switch"]')!.click());
-  expect(app.post).toHaveBeenLastCalledWith(EVERY, { key: 'hyper-tools-update', value: false });
+  await act(async () => app.host.querySelector<HTMLButtonElement>('[data-key="host-tools-update"] [role="switch"]')!.click());
+  expect(app.post).toHaveBeenLastCalledWith(EVERY, { key: 'host-tools-update', value: false });
   // The server read the setting before the save: the first answer still says on.
   await act(async () => first(state([tool('claude')])));
   expect(reads()).toBe(2);
-  expect(section()!.querySelector('[role="note"]')!.textContent).toContain('hyper-tools-update is off');
+  expect(section()!.querySelector('[role="note"]')!.textContent).toContain('host-tools-update is off');
 });
 
 it('speaks Korean, and every text of the part exists in both languages', async () => {
@@ -178,12 +177,15 @@ it('speaks Korean, and every text of the part exists in both languages', async (
 });
 
 it('shows no part to an external session and on a server without the route', async () => {
-  await open(mixed(), { answers: { '/api/session':
+  app = await mount({ answers: { '/api/tools': mixed(), '/api/session':
     { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, language: 'en' } } });
+  await app.open({ stream: 'settings', screen: 'settings' } as unknown as Parameters<typeof app.open>[0]);
+  // Neither part of the GUSTA tab is given to it.
+  expect([...app.host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).toEqual(['Screen', 'Connection']);
   expect(section()).toBeNull();
   expect(app.get.mock.calls.map(([path]) => path)).not.toContain('/api/tools');
   await app.unmount();
   app = await mount();
-  await app.open(settingsView as Parameters<typeof app.open>[0]);
+  await openSettings(app, 'GUSTA');
   expect(section()).toBeNull();
 });

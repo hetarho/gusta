@@ -47,8 +47,8 @@ report({ config, state, before, settings, own: globalSettingsFile() })`
 
 test('the test script starts each test file without the run scope of the gate that called it', async (t) => {
   const inside = await runProbe(await folder(t), 'report(process.env)',
-    { GUSTA_TIER: 'batch', GUSTA_DIFF_BASE: 'f'.repeat(40), GUSTA_TASKS: 'T001', GUSTA_VIBE_UNIT: '1', GUSTA_NATIVE: '0', PROBE_KEPT: 'yes' })
-  for (const key of ['GUSTA_TIER', 'GUSTA_DIFF_BASE', 'GUSTA_TASKS', 'GUSTA_VIBE_UNIT']) assert.equal(inside[key], undefined, key)
+    { GUSTA_TIER: 'batch', GUSTA_DIFF_BASE: 'f'.repeat(40), GUSTA_TASKS: 'T001', GUSTA_VIBE_UNIT: '1', GUSTA_NATIVE: '0', CLAUDE_CODE_PROMPT_CACHE_TTL: '5m', PROBE_KEPT: 'yes' })
+  for (const key of ['GUSTA_TIER', 'GUSTA_DIFF_BASE', 'GUSTA_TASKS', 'GUSTA_VIBE_UNIT', 'CLAUDE_CODE_PROMPT_CACHE_TTL']) assert.equal(inside[key], undefined, key)
   assert.equal(inside.GUSTA_NATIVE, '0')
   assert.equal(inside.PROBE_KEPT, 'yes')
 })

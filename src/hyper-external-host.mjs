@@ -17,14 +17,14 @@ import { connectedSites, globalSettings, siteFiles, tokenIn } from './hyper-site
 import { SETTINGS } from './settings.mjs'
 import { readUiLanguage } from './ui-language.mjs'
 
-const KEY = 'hyper-external-host'
-const PORT_KEY = 'hyper-external-port'
+const KEY = 'publish-external-hostname'
+const PORT_KEY = 'publish-external-port'
 
 const names = {
   // Read each time: the owner can change them with `gusta config` while the server runs.
   async read() {
     const settings = await globalSettings()
-    return { host: settings[KEY].toLowerCase(), base: settings['hyper-preview-base'].toLowerCase(), hosts: settings['hyper-hosts'] }
+    return { host: settings[KEY].toLowerCase(), base: settings['publish-preview-base'].toLowerCase(), hosts: settings['web-hostnames'] }
   },
   write: host => writeGlobalSetting(KEY, host),
 }
@@ -172,9 +172,9 @@ export function create(context) {
     if (base !== '-' && (host === base || host.endsWith(`.${base}`))) throw refusal(409, t(
       `${host} belongs to the preview base ${base}. Choose a name outside it.`, `${host}은(는) 미리보기 기준 이름 ${base}에 속합니다. 그 밖의 이름을 고르세요.`))
     // The server goes by the names it started with, the next start by the saved ones.
-    const control = [hosts, live['hyper-hosts']].flatMap(list => (list ?? '-').split(',')).map(name => name.trim().toLowerCase())
+    const control = [hosts, live['web-hostnames']].flatMap(list => (list ?? '-').split(',')).map(name => name.trim().toLowerCase())
     if (control.includes(host)) throw refusal(409, t(
-      `${host} is a host name of the control address (hyper-hosts). Choose another name.`, `${host}은(는) 제어 주소의 호스트 이름(hyper-hosts)입니다. 다른 이름을 고르세요.`))
+      `${host} is a host name of the control address (web-hostnames). Choose another name.`, `${host}은(는) 제어 주소의 호스트 이름(web-hostnames)입니다. 다른 이름을 고르세요.`))
   }
 
   const setByHand = (host, t) => refusal(409, t(

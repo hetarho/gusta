@@ -24,7 +24,7 @@ async function fixture(t) {
     returnToPrevious: async () => { operations.push('return'); const next = state.previous; state.prod = next; state.previous = null; return next },
     drop: async () => { operations.push('drop'); state.commit = null },
   }
-  const settings = { 'hyper-bind': '127.0.0.1', 'hyper-hosts': 'phone.example', 'hyper-dev-port': '4602' }
+  const settings = { 'web-bind': '127.0.0.1', 'web-hostnames': 'phone.example', 'host-dev-port': '4602' }
   const deps = { env, owner, settings, alive: () => true, deliversWaiting: async () => true, now: () => clock, sleep: async ms => { clock += ms }, output: text => { output += text },
     startDev: async () => { operations.push('startDev'); await mkdir(hyperStateDir(env), { recursive: true }); await writeFile(path.join(hyperStateDir(env), 'server-dev.json'), JSON.stringify({ control: {} })); return { address: 'https://phone.example:4602' } },
     stopDev: async () => { operations.push('stopDev') },

@@ -9,7 +9,7 @@ import * as realUsers from '../src/hyper-users.mjs'
 
 const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
 const no = (code = 1) => ({ code, stdout: '', stderr: '' })
-const settings = { agents: 'claude,codex,agy', 'agents-route': '-', 'hyper-hosts': '-' }
+const settings = { agents: 'claude,codex,agy', 'agents-route': '-', 'web-hostnames': '-' }
 const asProject = 'runuser -u gusta-work --'
 const clean = 'env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u GH_CONFIG_DIR -u XDG_CONFIG_HOME'
 const ghProbe = `${asProject} ${clean} gh auth status`
@@ -34,13 +34,13 @@ test('status probes are local commands, start no session and owner steps do not 
   const rows = await inspect({ deps })
   assert.ok(rows.every(row => ['ready', 'missing', 'owner-only'].includes(row.status) && !row.next.includes('\n')))
   assert.equal(rows.some(row => row.status === 'missing'), false)
-  for (const id of ['agent-sign-in', 'git-auth', 'hyper-hosts']) assert.equal(rows.find(row => row.id === id).status, 'owner-only')
-  assert.equal(rows.some(row => row.id === 'hyper-preview-base' || /preview/i.test(row.next)), false)
+  for (const id of ['agent-sign-in', 'git-auth', 'web-hostnames']) assert.equal(rows.find(row => row.id === id).status, 'owner-only')
+  assert.equal(rows.some(row => row.id === 'publish-preview-base' || /preview/i.test(row.next)), false)
   assert.deepEqual([...commands].sort(), Object.keys(answers).sort())
 })
 
 test('external access is off, connected or set by hand, and never missing', async () => {
-  const env = { ...settings, 'hyper-external-host': 'remote.example.com' }
+  const env = { ...settings, 'publish-external-hostname': 'remote.example.com' }
   for (const [more, text] of [
     [{}, /is off/],
     [{ settings: env, connectedSites: async () => ({ external: { host: 'remote.example.com' } }) }, /connected under remote\.example\.com/],
@@ -139,12 +139,15 @@ test('private network and container rows follow their probes', async () => {
     ['old.example.test,gone.example.test', 'owner-only', /\(old\.example\.test, gone\.example\.test\)/],
     ['localhost', 'owner-only', /Check the names/],
   ]) {
-    const own = (await rowsWith({ settings: { ...settings, 'hyper-hosts': names }, resolve, interfaces }, { 'tailscale status --json': { ...no(), missing: true } }))['private-network']
+    const own = (await rowsWith({ settings: { ...settings, 'web-hostnames': names }, resolve, interfaces }, { 'tailscale status --json': { ...no(), missing: true } }))['private-network']
     assert.equal(own.status, expected, names)
     assert.match(own.next, text)
   }
-  assert.ok((await rowsWith())['hyper-hosts'].next.includes('run sudo -H -u gusta -- /opt/gusta-hyper/bin/gusta config set --global hyper-hosts <name>'))
-  assert.ok((await rowsWith({ users: null }, { 'gh --version': ok() }))['hyper-hosts'].next.includes('run gusta config set --global hyper-hosts <name>'))
+  // The server's first copy can be of a version that knows the former key alone. The caller's own CLI is of this one.
+  assert.ok((await rowsWith())['web-hostnames'].next.includes('run sudo -H -u gusta -- /opt/gusta-hyper/bin/gusta config set --global hyper-hosts <name>'))
+  assert.ok((await rowsWith({ users: null }, { 'gh --version': ok() }))['web-hostnames'].next.includes('run gusta config set --global web-hostnames <name>'))
+  const named = async language => (await rowsWith({ language, settings: { ...settings, 'web-hostnames': 'box.example.test' } }))['web-hostnames']
+  assert.deepEqual([(await named('en')).next, (await named('ko')).next], ['web-hostnames is configured.', 'web-hostnames 설정됨.'])
   const waiting = await status(ok(JSON.stringify({ BackendState: 'NeedsLogin', AuthURL: link })))
   assert.equal(waiting.status, 'owner-only')
   assert.ok(waiting.next.includes(link))
@@ -187,7 +190,7 @@ test('unprepared containers are marked as not due, and only the JSON output show
   assert.equal(Object.hasOwn((await rowsWith()).containers, 'later'), false)
   // Open for the owner: the other owner-only rows, and the missing row the agent never gets.
   const open = openOwnerRows(rows).map(row => row.id)
-  assert.deepEqual([open.includes('containers'), open.includes('git-auth'), open.includes('hyper-hosts')], [false, true, true])
+  assert.deepEqual([open.includes('containers'), open.includes('git-auth'), open.includes('web-hostnames')], [false, true, true])
   assert.deepEqual(openOwnerRows([{ id: 'account-profiles', status: 'missing' }, { id: 'git', status: 'missing' }, { id: 'node', status: 'ready' }]).map(row => row.id), ['account-profiles'])
   const previous = process.exitCode
   let output = ''
@@ -324,10 +327,23 @@ test('server settings ignore project values and use global values', async () => 
     await writeFile(path.join(dir, 'project', 'spec', 'SETTINGS.md'), '- hyper-hosts: local.example.test\n')
     const options = { ...deps, root: path.join(dir, 'project'), settings: undefined }
     let rows = await inspect({ deps: options })
-    assert.equal(rows.find(row => row.id === 'hyper-hosts').status, 'owner-only')
+    assert.equal(rows.find(row => row.id === 'web-hostnames').status, 'owner-only')
     await writeFile(path.join(dir, 'config', 'gusta', 'SETTINGS.md'), '- hyper-hosts: global.example.test\n')
     rows = await inspect({ deps: options })
-    assert.equal(rows.find(row => row.id === 'hyper-hosts').status, 'ready')
+    assert.equal(rows.find(row => row.id === 'web-hostnames').status, 'ready')
+    assert.equal(rows.some(row => row.id.startsWith('setting-')), false)
+    // A line under a new name is told, read or not, and stops neither the server nor the first run.
+    const file = path.join(dir, 'config', 'gusta', 'SETTINGS.md')
+    await writeFile(file, '# SETTINGS\n- web-hostnames: global.example.test\n- web-port: 4700\n- hyper-port: 4800\n')
+    rows = await inspect({ deps: options })
+    assert.equal(rows.find(row => row.id === 'web-hostnames').status, 'ready')
+    assert.deepEqual(rows.filter(row => row.id.startsWith('setting-')).map(({ id, status, next }) => [id, status, next.split('. ')[0]]), [
+      ['setting-web-hostnames', 'owner-only', `${file}: the line web-hostnames is read, but an older version does not read such a line`],
+      ['setting-web-port', 'owner-only', `${file}: the line web-port is not read`],
+    ])
+    assert.deepEqual([blockingRows(rows), agentRows(rows), openOwnerRows(rows).filter(row => row.id.startsWith('setting-')).length], [[], [], 2])
+    const korean = await inspect({ deps: { ...options, language: 'ko' } })
+    assert.match(korean.find(row => row.id === 'setting-web-port').next, /web-port 줄은 읽지 않습니다.*hyper-port 줄/)
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = previous

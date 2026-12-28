@@ -23,7 +23,7 @@ async function start(t) {
   const modules = { [SERVICES.lobby]: { create: () => ({ turn: conversation => open.turns[conversation] ?? null }) }, [SERVICES.memory]: memoryModule }
   const server = await createHyperServer({
     env, root,
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601' },
+    settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
     deps: { loadModule: async specifier => modules[specifier] ?? null, clientDist: path.join(root, 'dist'), clock: () => AT, log: text => assert.fail(text) },
   })
   t.after(() => server.close())

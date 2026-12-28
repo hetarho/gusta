@@ -9,7 +9,7 @@ import { COPIES, due, readTools, serverDeps, TOOLS_UPDATE, updateTools } from '.
 import { effectiveSettings, readGlobalSettings, SETTINGS } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
-const SETTING = 'hyper-tools-update'
+const SETTING = 'host-tools-update'
 export const TOOLS_CHECK_MS = TOOLS_UPDATE.checkMinutes * 60000
 // How often a start that waits for a lobby turn looks whether it ended.
 const TURN_POLL_MS = 1000

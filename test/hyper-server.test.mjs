@@ -29,7 +29,7 @@ async function start(t, { dir = folder(t), settings, services = {}, deps, instan
   const logs = []
   const server = await createHyperServer({
     env, root: dir, instance,
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601', ...settings },
+    settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601', ...settings },
     deps: {
       loadModule: async specifier => services[Object.keys(SERVICES).find(name => SERVICES[name] === specifier)] ?? null,
       clientDist: path.join(dir, 'dist'), log: text => logs.push(text), ...deps,
@@ -150,7 +150,7 @@ test('prod renews the copy for project sessions before any service, and a failur
 })
 
 test('the dev instance never renews the copy', async t => {
-  const { server } = await start(t, { settings: { 'hyper-dev-port': '0' }, instance: 'dev', deps: {
+  const { server } = await start(t, { settings: { 'host-dev-port': '0' }, instance: 'dev', deps: {
     renewRuntime: async () => assert.fail('dev renewed the copy'), createDevOwner: async () => ({}),
   } })
   assert.equal(server.context.instance, 'dev')
@@ -273,7 +273,7 @@ test('a paired device survives a restart, and revoking it cuts its stream and it
 })
 
 test('only the listener address, localhost and the listed names are accepted as host', async t => {
-  const { call, server } = await start(t, { settings: { 'hyper-hosts': 'Box.example, 100.64.0.1' } })
+  const { call, server } = await start(t, { settings: { 'web-hostnames': 'Box.example, 100.64.0.1' } })
   const { port } = server.control
   const status = async (host, target = '/api/session') => (await call('GET', target, { headers: { host } })).status
   for (const host of [`127.0.0.1:${port}`, 'localhost', `LOCALHOST:${port}`, 'box.example', 'box.example:443', '100.64.0.1']) assert.equal(await status(host), 200, host)
@@ -285,7 +285,7 @@ test('only the listener address, localhost and the listed names are accepted as 
 })
 
 test('a request that changes something is refused from another origin', async t => {
-  const { call } = await start(t, { settings: { 'hyper-hosts': 'box.example' } })
+  const { call } = await start(t, { settings: { 'web-hostnames': 'box.example' } })
   const post = async (host, origin, method = 'POST') => (await call(method, '/api/pair', { headers: { host, origin }, body: method === 'POST' ? { code: '000000' } : undefined })).text
   for (const [host, origin] of [['box.example', 'https://box.example'], ['box.example:443', 'https://box.example'], ['localhost:4600', 'http://localhost:4600']]) {
     assert.match(await post(host, origin), /No code is active/, origin)
@@ -296,9 +296,9 @@ test('a request that changes something is refused from another origin', async t 
   }
 })
 
-test('the server file holds the bound address, also when hyper-bind is a name', async t => {
+test('the server file holds the bound address, also when web-bind is a name', async t => {
   for (const [bind, deps] of [['127.0.0.1'], ['localhost'], ['box.example', { lookup: async () => ({ address: '127.0.0.1', family: 4 }) }]]) {
-    const { server, env, recorded } = await start(t, { settings: { 'hyper-bind': bind }, deps })
+    const { server, env, recorded } = await start(t, { settings: { 'web-bind': bind }, deps })
     const { control, pid, localToken, preview } = recorded()
     assert.deepEqual(control, server.control)
     assert.match(control.host, /^(127\.0\.0\.1|::1)$/)
@@ -315,7 +315,7 @@ test('an address that means every interface is refused before anything listens',
   const createServer = () => assert.fail('must not listen')
   for (const address of ['0.0.0.0', '::', '0:0::0', '::ffff:0.0.0.0', '::%lo']) {
     for (const [bind, lookup] of [['every.example', async () => ({ address })], [address]]) {
-      await assert.rejects(start(t, { settings: { 'hyper-bind': bind }, deps: { createServer, lookup } }), /hyper-bind/, `${bind} ${address}`)
+      await assert.rejects(start(t, { settings: { 'web-bind': bind }, deps: { createServer, lookup } }), /web-bind/, `${bind} ${address}`)
     }
   }
 })
@@ -387,7 +387,7 @@ test('the preview listener sends a project path to the preview and never to the 
   const upstream = http.createServer((req, res) => res.end(`preview ${req.url}`))
   await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
   const plane = createPreviewServer({
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com' },
+    settings: { 'web-bind': '127.0.0.1', 'web-hostnames': '-', 'publish-preview-port': '0', 'publish-preview-base': 'preview.example.com' },
     previews: { route: label => label === 'shop' ? { id: 'p', port: upstream.address().port } : undefined, touch() {} },
   })
   const port = await plane.listen()
@@ -490,7 +490,7 @@ test('closing disposes the services once, last first', async t => {
 test('the external cookie opens nothing on the control listener, and closing ends the external listener with its streams', { timeout: 10000 }, async t => {
   const projects = { create: () => ({ list: async () => [{ id: 'a', name: 'One' }] }), routes: () => [{ ...CONTRACT.routes.rooms, handler: () => [] }] }
   const { server, call } = await start(t, {
-    services: { projects, external: externalModule }, settings: { 'hyper-external-host': 'remote.example.com', 'hyper-external-port': '0' },
+    services: { projects, external: externalModule }, settings: { 'publish-external-hostname': 'remote.example.com', 'publish-external-port': '0' },
   })
   const { services: { external }, externalListener: { port } } = server.context
   const { code } = await external.issue({ projects: 'all', lobby: false, minutes: 30 })
@@ -552,7 +552,7 @@ test('the control plane frames the preview channel alone, and its header follows
   let base = null
   const previews = { create: () => ({ productAddress: label => base && `https://${label}.${base}` }) }
   const exhibits = { create: () => ({}), routes: () => [{ ...CONTRACT.routes.roomExhibits, handler: () => ({ sketch: {}, showcase: {} }) }] }
-  const { call, pair } = await start(t, { settings: { 'hyper-hosts': 'Box.Net.Example', 'hyper-preview-base': 'stale.example' }, services: { previews, exhibits } })
+  const { call, pair } = await start(t, { settings: { 'web-hostnames': 'Box.Net.Example', 'publish-preview-base': 'stale.example' }, services: { previews, exhibits } })
   const page = async () => (await call('GET', '/')).headers
   const local = 'http://*.box.net.example:4601 http://*.localhost:4601'
   // The base the server started with is not the one that counts: the previews service holds the connected one.
@@ -567,8 +567,8 @@ test('the control plane frames the preview channel alone, and its header follows
   assert.equal((await page())['content-security-policy'], policy(local))
 
   // Without the service the setting counts, and an address that carries no label frames nothing.
-  assert.deepEqual(frameSources({ 'hyper-bind': '192.0.2.7', 'hyper-preview-port': '4601', 'hyper-preview-base': 'p.example' }), ['https://*.p.example'])
-  assert.deepEqual(frameSources({ 'hyper-bind': '192.0.2.7', 'hyper-preview-port': '4601' }), [])
+  assert.deepEqual(frameSources({ 'web-bind': '192.0.2.7', 'publish-preview-port': '4601', 'publish-preview-base': 'p.example' }), ['https://*.p.example'])
+  assert.deepEqual(frameSources({ 'web-bind': '192.0.2.7', 'publish-preview-port': '4601' }), [])
   assert.equal(securityHeaders([])['content-security-policy'], policy("'none'"))
   assert.equal(securityHeaders()['content-security-policy'], policy("'none'"))
 })

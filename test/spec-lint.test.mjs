@@ -1022,3 +1022,70 @@ test('릴리스 기록은 없어도 통과하고, 골격을 지키면 통과하�
     for (const pattern of [/RELEASES\.md: .*before ## waiting/, /RELEASES\.md: .*YYMMDD/]) assert.ok(errors.some((error) => pattern.test(error)), `${pattern} not in ${errors.join('\n')}`)
   })
 })
+
+// STORE, used up to r2, is SHOP by FORMAT's rename rule: live documents say SHOP, history still says STORE.
+const SHOP = `# SHOP shop
+> r3 | what the shop sells | was:STORE@2
+
+## decisions
+- SHOP-1 [o] one cart per visitor
+- SHOP-2 [o] prices include tax
+
+## chg
+- r3 260907 SHOP-1✎ two carts→one cart
+- r2 260906 STORE-2✎ tax excluded→tax included
+- r1 260905 initial, STORE-1 first
+`
+const RENAMED = {
+  state: REVIEW_STATE.replace('| ARCH | 2 | 2 | - | 1 |', '| ARCH | 3 | 3 | - | 1 |\n| SHOP | 3 | 3 | - | 0 |').replace('| T002 | api | ARCH |', '| T002 | api | ARCH SHOP |')
+    .replace('| api-260906 | ready@260906 |', '| api-260906 | converted@260906 |\n| cart-260907 | open@260907 |')
+    .replace('## ssot\n', '## ideation\n| id | st |\n|---|---|\n| outline | ready@260906 |\n\n## ssot\n'),
+  arch: ARCH.replace('> r2', '> r3').replace('## chg\n', '## chg\n- r3 260906 ARCH-1✎ next 14→next 15, as STORE-1 needs\n'),
+  tasks: { 'T002.api.md': T002.replace('ssot:ARCH-1 ARCH-2 | base:ARCH@2', 'ssot:ARCH-1 SHOP-1 | base:ARCH@3 SHOP@3').replace('- hono', '- hono, see SHOP-2') },
+  done: { 'T001.scaffold.md': T001.replace('ssot:ARCH-1 | base:ARCH@1', 'ssot:STORE-1 | base:STORE@1').replace('- pnpm', '- pnpm, see STORE-2') },
+  review: {
+    'api-260906.md': REVIEW.replace('st:ready@', 'st:converted@').replace('base:ARCH@2', 'base:STORE@2').replace('handlers duplicate', 'STORE-2: handlers duplicate').replace('3 times', '3 times →STORE-1'),
+    'cart-260907.md': REVIEW.replace('api-260906', 'cart-260907').replace('st:ready@260906', 'st:open@260907').replace('base:ARCH@2', 'base:ARCH@3').replace('3 times', '3 times →SHOP-1'),
+  },
+  ideation: { 'outline.md': IDEATION.replace('- -', '- does SHOP-1 stay?'), 'done/first.md': CONVERTED_IDEATION.replaceAll('ARCH', 'STORE') },
+}
+const lintRenamed = (overrides, shop = SHOP, more = {}) => withFixture({ ...RENAMED, ...overrides }, async (root) => {
+  for (const [file, text] of Object.entries({ 'ssot/SHOP.md': shop, ...more })) {
+    await mkdir(path.dirname(path.join(root, 'spec', file)), { recursive: true })
+    await writeFile(path.join(root, 'spec', file), text)
+  }
+  return lintSpec({ targetRoot: root })
+})
+
+test('이름을 바꾼 도메인: 살아 있는 문서가 새 ID를, 역사가 옛 ID를 쓰면 오류도 경고도 없다', async () => {
+  const { errors, warnings } = await lintRenamed({})
+  assert.deepEqual([errors, warnings], [[], []])
+  // The note has the form FORMAT gives it (CLAUDE.md principle 4).
+  const format = await readFile(new URL('../skills/gusta-create-architecture/assets/FORMAT.md', import.meta.url), 'utf8')
+  assert.match(format, /\n- ssot: `# <ID> <name>` \/ `> rN \| <one-line purpose> \| was:<OLD>@<rev>\(opt\)` \//)
+})
+
+test('이름을 바꾼 도메인: 옛 ID를 인용하는 살아 있는 문서는 새 ID와 함께 보고한다 — was 주석, 그 rev까지의 chg, converted 리뷰는 아니다', async () => {
+  const old = (text) => text.replaceAll('SHOP', 'STORE')
+  const { warnings } = await lintRenamed({
+    state: RENAMED.state.replace('| ARCH SHOP |', '| ARCH STORE |').replace('- gusta-implement-task T002', '- gusta-implement-task T002 (STORE-2)'),
+    arch: RENAMED.arch.replace('← ecosystem', '← ecosystem, →STORE-1'),
+    tasks: { 'T002.api.md': old(RENAMED.tasks['T002.api.md']).replace('first api', 'first api, not `STORE-9`') },
+    review: { ...RENAMED.review, 'cart-260907.md': old(RENAMED.review['cart-260907.md']) },
+    ideation: { ...RENAMED.ideation, 'outline.md': old(RENAMED.ideation['outline.md']).replace('- [o] ARCH:', '- [?] STORE: the cart\n- [o] ARCH:') },
+  }, SHOP.replace('# SHOP', '# STORE').replace('r3 260907 SHOP-1', 'r3 260907 STORE-1'), { 'kits/pay/KIT.md': '# KIT pay\n> v:1.0.0 | ssot:STORE-1\n' })
+  const reported = warnings.map((warning) => warning.match(/^(.+): 이름을 바꾼 도메인을 옛 ID로 인용합니다: (.+) — 새 ID: SHOP /)).filter(Boolean).map(([, file, cited]) => `${file}: ${cited}`)
+  assert.deepEqual(reported, ['ssot/ARCH.md: STORE-1', 'ssot/SHOP.md: STORE', 'STATE.md: STORE STORE-2', 'tasks/T002.api.md: STORE-1 STORE-2 STORE@3',
+    'ideation/outline.md: STORE STORE-1', 'review/cart-260907.md: STORE-1', 'kits/pay/KIT.md: STORE-1', 'ssot/SHOP.md chg: STORE-1'])
+})
+
+test('이름을 바꾼 도메인: was 주석은 형식·rev를 지키고, 옛 ID 하나는 문서 하나만 가리킨다', async () => {
+  const noted = (was, chg = (text) => text) => lintRenamed({}, chg(SHOP.replace('was:STORE@2', `was:${was}`)))
+  assert.deepEqual((await noted('STORE')).errors.filter((error) => error.includes('was:')), ['ssot/SHOP.md: 인용줄 was:STORE 형식 오류 (was:<OLD>@<rev>)'])
+  assert.deepEqual((await noted('STORE@4')).errors, ['ssot/SHOP.md: 인용줄 was:STORE@4 — 현재 rev(r3)보다 큽니다.'])
+  for (const was of ['STORE@2 ARCH@2', 'STORE@2 STORE@1']) assert.match((await noted(was)).errors.join('\n'), /^ssot\/SHOP\.md: 인용줄 was:(ARCH@2|STORE@1) — 지금 있는 도메인이거나 다른 문서의 옛 ID입니다/)
+  // Renamed twice: each old ID holds up to its own rev.
+  const twice = (id) => noted('STORE@1 MART@2', (text) => text.replace('r2 260906 STORE-2', `r2 260906 ${id}-2`))
+  assert.deepEqual([(await twice('MART')).errors, (await twice('MART')).warnings], [[], []])
+  assert.deepEqual((await twice('STORE')).warnings, ['ssot/SHOP.md chg: 이름을 바꾼 도메인을 옛 ID로 인용합니다: STORE-2 — 새 ID: SHOP (번호는 그대로)'])
+})

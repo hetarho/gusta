@@ -105,6 +105,16 @@ test('난이도: 역할의 시작 조합, simple·hard는 그 조합이고 모�
   assert.equal(label(route({ avoid, policy: policy(['claude']) })), 'claude/opus@xhigh')
 })
 
+test('a gap reading starts at the smallest class with high effort, and at the tool\'s own setting without a model', () => {
+  const route = (input) => routeAgent({ role: 'gaps', policy: policy(BOTH), catalog: catalog(BOTH), models: chosen('claude:difficulty,codex:difficulty'), ...input })
+  assert.equal(label(route({ recommended: 'claude/fable@max' })), 'claude/haiku@high')
+  assert.equal(label(route({ explicit: { tool: 'codex' } })), 'codex/luna-mini@high')
+  assert.deepEqual([label(route({ explicit: { model: 'opus' } })), label(route({ explicit: { effort: 'low' } }))], ['claude/opus@high', 'claude/haiku@low'])
+  const own = chosen('-')
+  assert.deepEqual([label(route({ models: own })), route({ models: own }).source], ['claude', 'own'])
+  assert.equal(label(route({ models: own, explicit: { tool: 'claude', model: 'opus', effort: 'low' } })), 'claude/opus@low')
+})
+
 test('난이도: 정확한 조합이 없으면 가까운 score, 같으면 같은 계열, 그다음 싼 쪽이다', () => {
   const only = (models) => ({ policy: policy(['claude']), catalog: catalog(['claude'], { claude: { ...CLAUDE, models: models.map(([model, ...efforts]) => ({ model, efforts, context: null })) } }) })
   // From sonnet@medium (5): opus@low (7) is farther than haiku@max (5).

@@ -15,7 +15,7 @@ import { connectedSites, globalSettings } from './hyper-sites.mjs'
 import { SETTINGS } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
-const EXTERNAL = 'hyper-external-host', CONTROL = 'hyper-hosts'
+const EXTERNAL = 'publish-external-hostname', CONTROL = 'web-hostnames'
 
 const DEFAULTS = { settings: globalSettings, networkInterfaces, networkAddresses, publicAddresses, putRecord, removeRecord, configure, waitCertificate, dropCertificate, writtenAddresses, connectedSites }
 
@@ -112,7 +112,7 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
     await runs.connect({
       async address() {
         addresses = await deps.publicAddresses(deps.networkInterfaces())
-        if (!addresses.length) return noPublicAddress('hyper-preview-base', t)
+        if (!addresses.length) return noPublicAddress('publish-preview-base', t)
       },
       record() {
         stage = 1
@@ -198,7 +198,7 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
     for (const { project, host } of inside) changing.set(host, { project, state: 'connecting' })
     const recorded = await pass(inside, async ({ host }) => {
       const addresses = await deps.publicAddresses(deps.networkInterfaces())
-      if (!addresses.length) return noPublicAddress('hyper-preview-base', t)
+      if (!addresses.length) return noPublicAddress('publish-preview-base', t)
       return deps.putRecord({ token: connection.token, zone: connection.zone, host, addresses }, outside)
     })
     const failedBefore = recorded.filter(({ known }) => known?.reason)

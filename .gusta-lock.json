@@ -21,7 +21,7 @@
       "sha256": "0e4499fbed6e5f9c2e440560a132cf9e0f63c506a5f5dbe005ae6e4e567bdaa2"
     },
     ".agents/gusta/gusta-create-architecture/assets/FORMAT.md": {
-      "sha256": "f948ac46e326f90e188f4900039852c644c7552890b62b27f0b46b0000639fff"
+      "sha256": "71ca53754e79f3a3833aa2af290d9f41c08e215c6a3ba1193cce85e0cfbd3b7e"
     },
     ".agents/gusta/gusta-create-architecture/assets/STATE.md": {
       "sha256": "3fe27bd63418ec619becb74356bc2b330df4ead5cd1fc71e9ac240e6fe79100c"
@@ -75,7 +75,7 @@
       "sha256": "0f590742c3aeaa64fad9bf680313c1a951ebf2c135df79d830358babda351bf1"
     },
     ".agents/gusta/gusta-create-task/SKILL.md": {
-      "sha256": "31da557b6879a076919978dc5a453e1294afd5672e412a8c844cd9f05f81bc3b"
+      "sha256": "1e3865a3b3aba490d1f6bb7bcffd43e6d2f17975ff6e2c81f422799c86e1239a"
     },
     ".agents/gusta/gusta-create-toolkit/agents/openai.yaml": {
       "sha256": "4505fe1cbc7bd5324dd40dc7eed26b4171ab78c1eb30dece0dad8230b79eadb7"
@@ -342,7 +342,7 @@
       "sha256": "998bb7e8463a9537777b8f978acaf9e0e842caad51b9c69e6d58eca6fe7951d5"
     },
     ".claude/skills/gusta-create-architecture/assets/FORMAT.md": {
-      "sha256": "f948ac46e326f90e188f4900039852c644c7552890b62b27f0b46b0000639fff"
+      "sha256": "71ca53754e79f3a3833aa2af290d9f41c08e215c6a3ba1193cce85e0cfbd3b7e"
     },
     ".claude/skills/gusta-create-architecture/assets/STATE.md": {
       "sha256": "3fe27bd63418ec619becb74356bc2b330df4ead5cd1fc71e9ac240e6fe79100c"
@@ -387,7 +387,7 @@
       "sha256": "0f590742c3aeaa64fad9bf680313c1a951ebf2c135df79d830358babda351bf1"
     },
     ".claude/skills/gusta-create-task/SKILL.md": {
-      "sha256": "521bd6a61f53823057a947f0edf990617d6facd4a74dc12941d2a050d2b62edf"
+      "sha256": "ce7dbf4e5f5c523ab886d45879176019991c1c3f4928f9e979b392b01d418979"
     },
     ".claude/skills/gusta-create-toolkit/assets/kit/files/rules.md": {
       "sha256": "5c07b891b72060e54a2cb34a1011c9b3f05cadc235c42656bdb571e8587f4934"

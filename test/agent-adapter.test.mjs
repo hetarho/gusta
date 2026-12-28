@@ -17,7 +17,9 @@ async function stub(t, name, body) {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-provider-test-')))
   t.after(() => rm(root, { recursive: true, force: true }))
   await writeFile(path.join(root, name), `#!${process.execPath}\n${body}`, { mode: 0o755 })
-  return { root, env: { ...process.env, PATH: root } }
+  // A 5-minute unit that runs this file has the lifetime in its own environment.
+  const { CLAUDE_CODE_PROMPT_CACHE_TTL, ...env } = process.env
+  return { root, env: { ...env, PATH: root } }
 }
 const job = (workspace, role = 'worker') => ({ schemaVersion: 1, role, workspace, attempt: 'attempt-test', taskId: 'T001' })
 const flag = (args, key) => args[args.indexOf(key) + 1]
@@ -114,7 +116,7 @@ test('리뷰어는 읽기 정책으로 실행하며 모델 이름은 해석 없�
 
 test('Codex 읽기 세션은 새 세션과 resume 모두 샌드박스 없이 승인 요청 없이 뜬다', () => {
   const files = { schema: 'schema', result: 'result' }
-  for (const role of ['reviewer', 'scout']) for (const resume of [null, 'thread-1']) {
+  for (const role of ['reviewer', 'scout', 'gaps']) for (const resume of [null, 'thread-1']) {
     const args = providerArguments('codex', role, files, null, { resume })
     assert.deepEqual(args.slice(0, 2), ['-a', 'never'])
     assert.equal(flag(args, '--sandbox'), 'danger-full-access')
@@ -240,7 +242,7 @@ const sentArgs = async (root) => JSON.parse(await readFile(path.join(root, 'rece
 test('헤드리스 Claude 세션은 MCP 서버를 하나도 싣지 않는다 — 사용자·계정 서버도 checkout의 .mcp.json도 (headless-mcp)', async (t) => {
   const files = { schema: 'schema', result: 'result' }
   // Isolated by default for every role: the strict flag and never an --mcp-config.
-  for (const role of ['unit', 'worker', 'reviewer', 'scout', 'variant', 'scaffold']) {
+  for (const role of ['unit', 'worker', 'reviewer', 'scout', 'gaps', 'variant', 'scaffold']) {
     const args = providerArguments('claude', role, files, null, { flags: [SHARED_PROMPT, STRICT_MCP] })
     assert.deepEqual(args.slice(-2), [SHARED_PROMPT, STRICT_MCP], role); assert.ok(!args.includes('--mcp-config'), role)
   }
@@ -403,6 +405,51 @@ test('탐색 세션은 읽기 전용으로 실행되고 제안 JSON만 돌려준
   await assert.rejects(executeAgentAdapter({ provider: 'claude', job: { schemaVersion: 1, role: 'scout', workspace: fixture.root, prompt: ' ' }, env: fixture.env }), /prompt/)
 })
 
+test('a gap reading asks the fixed question about one task and starts outside plan mode without a shell', async (t) => {
+  const answer = { open: [{ what: 'field name', options: ['a', 'b'], pick: 'a', observer: 'T002' }], conflicts: [{ what: 'limit', task: '3', decision: '5' }] }
+  const fixture = await stub(t, 'claude', `const fs=require('node:fs');let text='';process.stdin.on('data',chunk=>text+=chunk);process.stdin.on('end',()=>{fs.writeFileSync('received.json',JSON.stringify({args:process.argv.slice(2),text}));console.log(JSON.stringify({type:'result',is_error:false,usage:{output_tokens:7},structured_output:${JSON.stringify(answer)}}));});`)
+  const input = { schemaVersion: 1, role: 'gaps', workspace: fixture.root, task: 'spec/tasks/T001.sample.md' }
+  const result = await executeAgentAdapter({ provider: 'claude', job: input, env: fixture.env, log: () => {} })
+  assert.deepEqual([result.open, result.conflicts, result.usage.output_tokens], [answer.open, answer.conflicts, 7])
+  const { args, text } = JSON.parse(await readFile(path.join(fixture.root, 'received.json'), 'utf8'))
+  assert.deepEqual(['--permission-mode', '--tools', '--allowedTools'].map((key) => flag(args, key)), ['default', 'Read,Glob,Grep', 'Read,Glob,Grep'])
+  assert.match(text, /implement the task in spec\/tasks\/T001\.sample\.md in this repository\. Do not write or change anything\./)
+  assert.match(text, /decisions it cites under spec\/ssot\//)
+  assert.match(text, /leaves to its implementer and that would change what something outside the task observes/)
+  assert.match(text, /the task document and a decision it cites say different things/)
+  for (const broken of [{ workspace: undefined }, { task: undefined }, { task: ' ' }, { resume: 'session' }]) await assert.rejects(agentPrompt({ ...input, ...broken }), /빈틈 읽기는/)
+  // Not a writing role: no bypass, and the other tools start it as a scout.
+  const files = { schema: 'schema', result: 'result' }
+  assert.throws(() => providerArguments('claude', 'gaps', files, null, { permissionMode: 'bypass' }), /permission mode/)
+  for (const provider of ['codex', 'agy']) assert.deepEqual(providerArguments(provider, 'gaps', files, 'm', { effort: 'high' }), providerArguments(provider, 'scout', files, 'm', { effort: 'high' }))
+})
+
+test('a gap reading carries the learned defaults as a scout does, and nothing else of the taste', async (t) => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-provider-test-')))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  execFileSync('git', ['init', '-q', root])
+  const { defaultAdd } = await import('../src/learned-defaults.mjs')
+  const { inspectWorkspace } = await import('../src/workspace.mjs')
+  const { runtimeRoot } = await import('../src/work-runtime.mjs')
+  await defaultAdd({ runtime: runtimeRoot(await inspectWorkspace({ targetRoot: root })), machine: path.join(root, 'LEARNED.json'), conversation: 'c1' }, { line: 'Project line' })
+  const [gaps, scout] = await Promise.all([{ role: 'gaps', task: 'spec/tasks/T001.sample.md' }, { role: 'scout', prompt: 'look' }].map((input) => agentPrompt({ ...input, workspace: root })))
+  assert.match(gaps, /Project line/)
+  assert.equal(gaps.slice(0, gaps.indexOf('You are about to')), scout.slice(0, scout.indexOf('You are a read-only')))
+})
+
+test('a gap reading answers with two lists, and every item says what it is about', async () => {
+  const { validateAgentResult } = await import('../src/agent-adapter.mjs')
+  assert.deepEqual(validateAgentResult('gaps', { open: [], conflicts: [] }), { open: [], conflicts: [] })
+  const open = { what: 'w', options: [], pick: '', observer: '' }, conflict = { what: 'w', task: '', decision: '' }
+  assert.deepEqual(validateAgentResult('gaps', { open: [{ ...open, extra: 1 }], conflicts: [{ ...conflict, extra: 1 }] }), { open: [open], conflicts: [conflict] })
+  for (const broken of [null, { open: [] }, { conflicts: [] }]) assert.throws(() => validateAgentResult('gaps', broken), /open\/conflicts/)
+  for (const what of [undefined, ' ']) {
+    assert.throws(() => validateAgentResult('gaps', { open: [{ ...open, what }], conflicts: [] }), /항목 형식/)
+    assert.throws(() => validateAgentResult('gaps', { open: [], conflicts: [{ ...conflict, what }] }), /항목 형식/)
+  }
+  assert.throws(() => validateAgentResult('gaps', { open: [{ ...open, options: 'a' }], conflicts: [] }), /options/)
+})
+
 test('탐색 세션은 timeout에 끝나고 work scout는 실행기 확인·프롬프트 파일만 다룬다', async (t) => {
   const fixture = await stub(t, 'claude', `setInterval(() => {}, 1000)`)
   await assert.rejects(executeAgentAdapter({ provider: 'claude', job: { schemaVersion: 1, role: 'scout', workspace: fixture.root, prompt: 'look', timeoutMs: 200 }, env: fixture.env, log: () => {} }), /timeout/)
@@ -560,6 +607,17 @@ test('a second rejected result outside agentChecks is final: the unit fails with
   const fixture = await stub(t, 'claude', `const fs=require('node:fs');let text='';process.stdin.on('data',c=>text+=c);process.stdin.on('end',()=>{fs.appendFileSync('calls.txt','x');console.log(JSON.stringify({type:'result',is_error:false,structured_output:{outcome:'completed',summary:'',decision:{question:'',options:[],recommendation:''},agentChecks:[]}}));});`)
   await assert.rejects(executeAgentAdapter({ provider: 'claude', job: job(fixture.root), env: fixture.env, log: () => {} }), /summary/)
   assert.equal(await readFile(path.join(fixture.root, 'calls.txt'), 'utf8'), 'xx')
+})
+
+test('a gap reading whose answer breaks its form fails at once: its session is not asked again', async (t) => {
+  const gaps = (root) => ({ schemaVersion: 1, role: 'gaps', workspace: root, task: 'spec/tasks/T001.sample.md' })
+  const calls = (root) => readFile(path.join(root, 'calls.txt'), 'utf8')
+  const claude = await stub(t, 'claude', `process.stdin.resume();process.stdin.on('end',()=>{require('node:fs').appendFileSync('calls.txt','x');console.log(JSON.stringify({type:'result',is_error:false,structured_output:{open:[]}}));});`)
+  await assert.rejects(executeAgentAdapter({ provider: 'claude', job: gaps(claude.root), env: claude.env, log: () => {} }), /open\/conflicts/)
+  assert.equal(await calls(claude.root), 'x')
+  const codex = await stub(t, 'codex', `const fs=require('node:fs');process.stdin.resume();process.stdin.on('end',()=>{fs.appendFileSync('calls.txt','x');console.log(JSON.stringify({type:'thread.started',thread_id:'thread-1'}));fs.writeFileSync(process.argv[process.argv.indexOf('--output-last-message')+1],'not json');});`)
+  await assert.rejects(executeAgentAdapter({ provider: 'codex', job: gaps(codex.root), env: codex.env, log: () => {} }), /codex 결과 JSON/)
+  assert.equal(await calls(codex.root), 'x')
 })
 
 test('a request planning unit carries the request and points at request.md under its own tool root, without a task skill', async () => {
@@ -740,4 +798,102 @@ test('a strengths session runs only where its CLI has the options and leaves the
   assert.deepEqual([await flags('agy', agy(none)), await flags('agy', agy(table('disabled')))], [[], []])
   for (const [mcp, plugin] of [[table('enabled')], [none, 'NAME\nhelper'], ['']]) assert.equal(await flags('agy', agy(mcp, plugin)), null)
   assert.equal(await strengthsFlags('codex', { env: { PATH: path.join(os.tmpdir(), 'none') } }), null)
+})
+
+const unitAnswer = { kind: 'task', id: 'T001', outcome: 'completed', pushed: false, next: 'implementation' }
+const timed = (minutes) => new Date(Date.UTC(2026, 0, 1, 0, minutes)).toISOString()
+const waitEvents = [{ type: 'user', timestamp: timed(0) }, { type: 'assistant', timestamp: timed(1), message: { id: 'm1', content: [{ type: 'text', text: 'private words' }] } },
+  { type: 'user', timestamp: timed(6) }, { type: 'assistant', timestamp: timed(7), message: { id: 'm2' } }]
+const answerEvent = (answer = unitAnswer) => ({ type: 'result', is_error: false, structured_output: answer })
+// A stand-in Claude in a Git checkout, what unit-waits.jsonl holds after its session and the cache
+// lifetime each launch received. seed: the long waits of the units recorded before; during: code of a launch.
+async function waitRun(t, { events = [...waitEvents, answerEvent()], exit = 0, role = 'unit', provider = 'claude', env = {}, before, assignment = {}, seed = null, during = '', repository = true } = {}) {
+  const fixture = await stub(t, provider, `require('node:fs').appendFileSync('lifetimes',(process.env.CLAUDE_CODE_PROMPT_CACHE_TTL??'none')+'\\n');${during}
+process.stdin.resume();process.stdin.on('end',()=>{process.stdout.write(${JSON.stringify(events.map((event) => JSON.stringify(event)).join('\n'))},()=>process.exit(${exit}))});`)
+  if (repository) execFileSync('git', ['init', '-q', fixture.root])
+  if (seed) {
+    await mkdir(path.join(fixture.root, '.git', 'gusta', 'v1'), { recursive: true })
+    await writeFile(path.join(fixture.root, '.git', 'gusta', 'v1', 'unit-waits.jsonl'), seed.map((longWaits) => `${JSON.stringify({ kind: 'waits', longWaits })}\n`).join(''))
+  }
+  await before?.(fixture.root)
+  let log = ''
+  const outcome = await executeAgentAdapter({ provider, job: { ...job(fixture.root, role), ...assignment }, env: { ...fixture.env, PATH: `${fixture.root}${path.delimiter}${process.env.PATH}`, ...env }, log: (text) => { log += text } })
+    .then((result) => ({ result }), (error) => ({ error }))
+  const text = await readFile(path.join(fixture.root, '.git', 'gusta', 'v1', 'unit-waits.jsonl'), 'utf8').catch(() => '')
+  const lifetimes = (await readFile(path.join(fixture.root, 'lifetimes'), 'utf8').catch(() => '')).split('\n').filter(Boolean)
+  return { ...outcome, log, text, lifetimes, root: fixture.root, records: text.split('\n').filter(Boolean).map((line) => JSON.parse(line)) }
+}
+
+test('a Claude unit records its request waits without observe or usage measurement, and nothing it said', async (t) => {
+  const { result, records, text, root } = await waitRun(t)
+  assert.equal(result.id, 'T001')
+  assert.equal(records.length, 1)
+  const { at, ...record } = records[0]
+  assert.ok(Number.isFinite(Date.parse(at)))
+  assert.deepEqual(record, { kind: 'waits', task: 'T001', requests: 2, longWaits: 1, longestWaitMs: 360_000, ttl: null })
+  assert.ok(!text.includes('private words') && !text.includes(root))
+  // The loop names the task of a unit in its brief.
+  const briefed = await waitRun(t, { assignment: { taskId: undefined, brief: { taskId: 'T002' } } })
+  assert.equal(briefed.records[0].task, 'T002')
+})
+
+test('request waits are recorded for a failed session and beside a lifetime the owner set', async (t) => {
+  const failed = await waitRun(t, { events: waitEvents, exit: 1, env: { CLAUDE_CODE_PROMPT_CACHE_TTL: '1h' } })
+  assert.match(failed.error.message, /claude 실행 실패/)
+  assert.deepEqual(failed.records.map(({ requests, ttl }) => [requests, ttl]), [[2, '1h']])
+})
+
+test('a repaired unit is one record over both of its launches', async (t) => {
+  const events = [...waitEvents, answerEvent({ ...unitAnswer, agentChecks: [{ ...unitCheck(), candidate: 'not-a-sha' }] })]
+  const { log, records } = await waitRun(t, { events })
+  assert.match(log, /asking the same session once/)
+  assert.deepEqual(records.map(({ requests }) => requests), [2])
+})
+
+test('workers, reviewers, other tools, wrapped units and units of one request record no waits', async (t) => {
+  assert.deepEqual((await waitRun(t, { role: 'worker', events: [...waitEvents, answerEvent({ outcome: 'completed', summary: 'done' })] })).records, [])
+  assert.deepEqual((await waitRun(t, { role: 'reviewer', events: [...waitEvents, answerEvent({ verdict: 'approved', summary: 'ok', findings: [] })] })).records, [])
+  assert.deepEqual((await waitRun(t, { events: [...waitEvents.slice(0, 2), answerEvent()] })).records, [])
+  for (const provider of ['codex', 'agy']) {
+    const fixture = await stub(t, provider, `process.stdin.resume();process.stdin.on('end',()=>{console.log(${JSON.stringify(waitEvents.map((event) => JSON.stringify(event)).join('\n'))})});`)
+    execFileSync('git', ['init', '-q', fixture.root])
+    await executeAgentAdapter({ provider, job: job(fixture.root, 'unit'), env: { ...fixture.env, PATH: `${fixture.root}${path.delimiter}${process.env.PATH}` }, log: () => {} }).catch(() => {})
+    await assert.rejects(readFile(path.join(fixture.root, '.git', 'gusta', 'v1', 'unit-waits.jsonl')), { code: 'ENOENT' }, provider)
+  }
+  // The built-in adapter refuses a job a command adapter handed it, before any session.
+  const { root } = await waitRun(t, { events: [answerEvent()] })
+  assert.throws(() => execFileSync(process.execPath, [new URL('../bin/gusta-agent-adapter.mjs', import.meta.url).pathname, '--provider', 'claude'],
+    { input: JSON.stringify(job(root, 'unit')), env: { ...process.env, PATH: root, GUSTA_COMMAND_ADAPTER: path.join(root, 'wrapped') }, stdio: 'pipe' }))
+  await assert.rejects(readFile(path.join(root, '.git', 'gusta', 'v1', 'unit-waits.jsonl')), { code: 'ENOENT' })
+})
+
+test('a wait record that cannot be written leaves the result of the unit unchanged', async (t) => {
+  const { result, log, records } = await waitRun(t, { before: (root) => mkdir(path.join(root, '.git', 'gusta', 'v1', 'unit-waits.jsonl'), { recursive: true }) })
+  assert.equal(result?.outcome, 'completed', log); assert.deepEqual(records, [])
+  assert.match(log, /request waits unavailable/)
+})
+
+test('a Claude unit opens at the 5-minute cache lifetime after three quiet units, and at the tool\'s own otherwise', async (t) => {
+  const quiet = await waitRun(t, { seed: [1, 0, 0, 0] })
+  assert.deepEqual([quiet.lifetimes, quiet.records.at(-1).ttl], [['5m'], '5m'])
+  for (const seed of [null, [0, 0], [1, 0, 0], [0, 0, 1]]) assert.deepEqual((await waitRun(t, { seed })).lifetimes, ['none'], JSON.stringify(seed))
+  assert.deepEqual((await waitRun(t, { repository: false })).lifetimes, ['none'])
+  const unreadable = await waitRun(t, { before: (root) => mkdir(path.join(root, '.git', 'gusta', 'v1', 'unit-waits.jsonl'), { recursive: true }) })
+  assert.equal(unreadable.result?.outcome, 'completed'); assert.deepEqual(unreadable.lifetimes, ['none'])
+})
+
+test('three quiet units change no lifetime the owner set and no other session', async (t) => {
+  const seed = [0, 0, 0]
+  // The unit-shaped answer makes other roles launch once more: every launch counts.
+  const received = async (options) => [...new Set((await waitRun(t, options)).lifetimes)]
+  assert.deepEqual(await received({ seed, env: { CLAUDE_CODE_PROMPT_CACHE_TTL: '1h' } }), ['1h'])
+  assert.deepEqual(await received({ role: 'reviewer' }), ['5m'])
+  for (const role of ['worker', 'scout']) assert.deepEqual(await received({ seed, role, assignment: { prompt: 'look' } }), ['none'], role)
+  for (const provider of ['codex', 'agy']) assert.deepEqual(await received({ seed, provider }), ['none'], provider)
+})
+
+test('a repair launch keeps the lifetime its session opened with, whatever was recorded since', async (t) => {
+  const events = [...waitEvents, answerEvent({ ...unitAnswer, agentChecks: [{ ...unitCheck(), candidate: 'not-a-sha' }] })]
+  const during = `require('node:fs').appendFileSync('.git/gusta/v1/unit-waits.jsonl',JSON.stringify({kind:'waits',longWaits:1})+'\\n');`
+  assert.deepEqual((await waitRun(t, { seed: [0, 0, 0], events, during })).lifetimes, ['5m', '5m'])
 })

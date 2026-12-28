@@ -28,14 +28,14 @@ const loopback = new BlockList()
 loopback.addSubnet('127.0.0.0', 8)
 loopback.addAddress('::1', 'ipv6')
 
-const publicBase = settings => settings['hyper-preview-base'] === '-' ? null : settings['hyper-preview-base'].toLowerCase()
+const publicBase = settings => settings['publish-preview-base'] === '-' ? null : settings['publish-preview-base'].toLowerCase()
 
 // The hosts a preview label is served under. New addresses use the first. Empty = no host name is set.
 export function previewHosts(settings) {
   const base = publicBase(settings)
   if (base) return [base]
-  const bind = settings['hyper-bind']
-  const extra = settings['hyper-hosts'] === '-' ? [] : settings['hyper-hosts'].split(',')
+  const bind = settings['web-bind']
+  const extra = settings['web-hostnames'] === '-' ? [] : settings['web-hostnames'].split(',')
   const names = [...extra, bind].map(host => host.trim().toLowerCase()).filter(host => !isIP(host))
   // Browsers resolve every name under localhost to this machine.
   return isIn(loopback, bind) ? [...names, 'localhost'] : names
@@ -142,7 +142,7 @@ function refuseSocket(socket, status, text) {
 
 /**
  * @param {object} options
- * @param {object} options.settings its `hyper-preview-base` may be a getter; `rebind` follows a change
+ * @param {object} options.settings its `publish-preview-base` may be a getter; `rebind` follows a change
  * @param {{route: (label: string) => {id: string, port: number} | undefined, touch: (id: string) => void}} options.previews
  * @param {(asked: {label: string} | {host: string}) => Promise<{project: string, port?: number, stopped?: boolean, holds?: (from: number) => Promise<boolean>} | undefined>} [options.product]
  *   the product with that label under the public base, or with that host name of the owner's. Without a port nothing
@@ -271,8 +271,8 @@ export function createPreviewServer({ previews, product, settings, deps = {} }) 
 
   // With a public base the owner's channel forwards to loopback.
   async function bindHost() {
-    const host = publicBase(settings) ? LOOPBACK : (await (deps.lookup ?? lookup)(settings['hyper-bind'])).address
-    if (isIn(allInterfaces, host)) throw new SkillPackageError(`hyper-bind resolves to ${host}, which is every interface. Set one address: gusta config --global`)
+    const host = publicBase(settings) ? LOOPBACK : (await (deps.lookup ?? lookup)(settings['web-bind'])).address
+    if (isIn(allInterfaces, host)) throw new SkillPackageError(`web-bind resolves to ${host}, which is every interface. Set one address: gusta config --global`)
     return host
   }
 
@@ -306,7 +306,7 @@ export function createPreviewServer({ previews, product, settings, deps = {} }) 
     drop,
     // Resolves to the port.
     async listen() {
-      current = await start(await bindHost(), Number(settings['hyper-preview-port']))
+      current = await start(await bindHost(), Number(settings['publish-preview-port']))
       return current.server.address().port
     },
     // After the public base changed: ends what visitors have open and moves to the address the base needs,

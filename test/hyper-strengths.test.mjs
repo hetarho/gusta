@@ -263,7 +263,7 @@ test('a server starts its part only where its caller asks, does not wait for it 
   const warnings = warningsOf(t), world = await machine(t), logs = [], calls = []
   const serve = async more => {
     const server = await createHyperServer({ env: { XDG_STATE_HOME: path.join(world.root, 'state') }, root: world.root,
-      settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601' },
+      settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' },
       deps: serverDeps(calls, { clientDist: world.root, log: text => logs.push(text), ...more }) })
     t.after(() => server.close())
     return server

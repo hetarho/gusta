@@ -18,7 +18,7 @@ import { SkillPackageError } from './errors.mjs'
 // catalog (agentCatalog) or null when it did not read one (then the pin, the choice or the task's run: is taken as written).
 // A preference never stops a run: what cannot run now is passed over with its reason. A pinned effort passes over what does
 // not take it, while something in scope does.
-export const ROUTE_ROLES = ['worker', 'reviewer', 'probe', 'variant', 'scout', 'coordinator']
+export const ROUTE_ROLES = ['worker', 'reviewer', 'probe', 'variant', 'scout', 'gaps', 'coordinator']
 export const runLabel = (route) => route?.tool ? `${route.tool}${route.account ? `[${route.account}]` : ''}${route.model ? `/${route.model}` : ''}${route.effort ? `@${route.effort}` : ''}` : '-'
 // What a report shows: the combination that ran, after the recommendation when they differ.
 export const routeLabel = (route) => route?.recommended && route.recommended !== runLabel({ ...route, account: undefined }) ? `${route.recommended} → ${runLabel(route)}` : runLabel(route)
@@ -26,7 +26,7 @@ export const routeLabel = (route) => route?.recommended && route.recommended !==
 // or by the difficulty its coordinator names (normal = the role's own start). leastReviewTier: the least tier of a
 // reviewer that takes the tier of what it reviews.
 const STARTS = Object.freeze({
-  role: Object.freeze({ scout: { tier: 2, effort: 'medium' }, variant: { tier: 2, effort: 'high' }, worker: { tier: 3, effort: 'high' }, reviewer: { tier: 3, effort: 'high' } }),
+  role: Object.freeze({ scout: { tier: 2, effort: 'medium' }, gaps: { tier: 1, effort: 'high' }, variant: { tier: 2, effort: 'high' }, worker: { tier: 3, effort: 'high' }, reviewer: { tier: 3, effort: 'high' } }),
   difficulty: Object.freeze({ simple: { tier: 1, effort: 'high' }, normal: null, hard: { tier: 3, effort: 'high' } }),
   leastReviewTier: 2,
 })
@@ -87,7 +87,7 @@ const mayTake = (entry, model) => !entry?.models?.length || takes(entry, model)
 const atOwnSetting = (models, tool) => Boolean(models[OWN_SETTING]) && !Object.hasOwn(models, tool)
 const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'model', 'effort'].filter((key) => pattern[key]).map((key) => [key, pattern[key]]))
 
-// role: worker (a loop unit or a work-group worker), reviewer, probe, variant, scout, coordinator (a Chat
+// role: worker (a loop unit or a work-group worker), reviewer, probe, variant, scout, gaps (a gap reading), coordinator (a Chat
 // conversation or the lobby: never a model or an effort by difficulty).
 // difficulty: simple, normal or hard, in place of the role's start when there is no run:.
 // recommended: the task's run: (string or parsed), recovery: a unit recovering that task (blocked,
@@ -122,7 +122,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const pin = { tool: explicit.tool ?? null, model: explicit.model ?? null, effort: explicit.effort ?? null }
   const pinned = Boolean(pin.tool || pin.model || pin.effort)
   const parsed = typeof recommended === 'string' ? parseRun(recommended) : recommended ?? null
-  // A probe, a variant and a scout have no task: one default, so A/B variants stay comparable.
+  // A probe, a variant, a scout and a gap reading take no run:: one default, so A/B variants stay comparable.
   const rec = ['worker', 'reviewer'].includes(role) ? parsed : null
   const label = rec ? runLabel(rec) : null
   const reviewed = !reviewing ? null : worker?.tool && worker.model ? worker : rec

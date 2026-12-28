@@ -500,3 +500,29 @@ test('an unknown cfg brief scope falls back to domain and makes the brief incomp
   assert.ok(result.issues.some((entry) => entry.code === 'bad-scope'))
   assert.ok((await lintSpec({ targetRoot: root })).errors.some((error) => error.includes('cfg brief')))
 })
+
+test('a renamed domain: chg lines, finished tasks and inbox lines under its old ID lead to its decisions', async (t) => {
+  // STORE up to r2. The r3 line is newer than the rename, so the old ID in it marks nothing.
+  const shop = `# SHOP shop
+> r3 | what the shop sells | was:STORE@2
+
+## decisions
+- SHOP-1 [o] one cart per visitor
+- SHOP-2 [o] prices include tax
+- SHOP-3 [o] a cart is kept for 7 d
+
+## chg
+- r3 261010 SHOP-1✎ two carts→one cart (STORE-3)
+- r2 261005 STORE-2✎ tax excluded→tax included
+- r1 261001 initial
+`
+  const parked = '- 261006 parked STORE-2: needs the owner'
+  const root = await project(t, { files: { 'spec/ssot/SHOP.md': shop, 'spec/STATE.md': STATE().replace('## inbox\n', `## inbox\n${parked}\n`),
+    'spec/tasks/done/T009.example.md': task('T009', 'STORE-1', 'STORE@1').replace('st:todo', 'st:done@261006') } })
+  const since = await brief(root, ['SHOP@1'])
+  assert.deepEqual([ids(since), via(since, 'SHOP-2'), since.inbox], [['SHOP-1', 'SHOP-2'], ['changed:SHOP@1'], [parked]])
+  // The brief carries the old ID its history and inbox lines use.
+  assert.match(renderBrief(since), /\n## SHOP r3 · spec\/ssot\/SHOP\.md · was:STORE@2 · sha256:/)
+  const finished = await brief(root, ['T009'])
+  assert.deepEqual([finished.complete, via(finished, 'SHOP-1'), finished.refs.changed], [true, ['cited:T009'], [{ id: 'SHOP-2', from: ['SHOP@1'] }]])
+})

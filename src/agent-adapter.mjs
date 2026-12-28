@@ -13,7 +13,8 @@ import { runProbe } from './probe-run.mjs'
 import { agyArguments, agyEnvironment, agyInput, agyEvent, agyConversation, agyUsage, cleanAgyConversation, readOnlyNote } from './agy.mjs'
 import { AGENT_CONFIG } from './constants.mjs'
 import { usageCollector, persistUsage } from './usage-measurement.mjs'
-import { OBSERVE_HINT, recordObservation } from './observe.mjs'
+import { OBSERVE_HINT, readObservations, recordObservation } from './observe.mjs'
+import { quietUnits, readWaits, requestWaits, waitsFile } from './request-waits.mjs'
 import { secretHint } from './secret-guard.mjs'
 import { classifyFailure, reportedUsage, recordUsage, limitsRuntime } from './provider-limits.mjs'
 import { AGENT_CHECK_SCHEMA, validateAgentAcceptance, expandCandidates, salvageAgentChecks } from './agent-acceptance.mjs'
@@ -40,6 +41,9 @@ export const RESULT_SCHEMAS = {
   // A scout reads and proposes; its whole return is what reaches the orchestrator's context.
   scout: object({ summary: string, proposals: { type: 'array', items: object({ title: string, where: string, problem: string, evidence: string,
     change: string, touches: { type: 'array', items: string }, preserves: string, checks: string, cost: string, risk: string }) } }),
+  // A gap reading (ARCH-46): what one task leaves to its implementer, and where it differs from a decision it cites.
+  gaps: object({ open: { type: 'array', items: object({ what: string, options: { type: 'array', items: string }, pick: string, observer: string }) },
+    conflicts: { type: 'array', items: object({ what: string, task: string, decision: string }) } }),
   // One A/B variant: what was built and where a person should look at it. path is the URL path the
   // host opens and probes (empty = root); view stays free text. Strict output needs path present.
   variant: object({ outcome: { type: 'string', enum: ['completed', 'blocked'] }, summary: string, view: string, path: string }),
@@ -52,6 +56,10 @@ RESULT_SCHEMAS.bench = object({ outcome: { type: 'string', enum: ['completed', '
 const STRENGTH = { family: string, version: { type: ['string', 'null'] }, good: string, weak: string, fits: string, figures: { type: 'array', items: string } }
 RESULT_SCHEMAS.strengths = object({ entries: { type: 'array', items: object(STRENGTH) } })
 const WRITES = ['worker', 'unit', 'variant', 'scaffold', 'bench']
+// Sessions that only read: their prompt carries the learned defaults and nothing else of the owner's taste.
+const READERS = ['reviewer', 'scout', 'gaps']
+// Their result carries the usage of the run.
+const REPORTS_USAGE = ['unit', 'scout', 'gaps', 'variant', 'scaffold', 'bench']
 const PROPOSAL = ['title', 'where', 'problem', 'evidence', 'change', 'preserves', 'checks', 'cost', 'risk']
 
 export function validateAgentResult(role, result) {
@@ -69,6 +77,21 @@ export function validateAgentResult(role, result) {
       (entry.version === null || typeof entry.version === 'string') && Array.isArray(entry.figures) && entry.figures.every((id) => typeof id === 'string')
     if (!Array.isArray(result?.entries) || !result.entries.length || Object.keys(result).length !== 1 || !result.entries.every(valid)) fail('The answer does not have the form of the strengths table.')
     return { entries: result.entries }
+  }
+  if (role === 'gaps') {
+    if (!Array.isArray(result?.open) || !Array.isArray(result.conflicts)) fail('빈틈 읽기 결과에 open/conflicts가 없습니다.')
+    const texts = (entry, keys) => {
+      if (!entry || keys.some((key) => typeof entry[key] !== 'string') || !entry.what.trim()) fail('빈틈 읽기 항목 형식이 올바르지 않습니다.')
+      return Object.fromEntries(keys.map((key) => [key, entry[key]]))
+    }
+    return {
+      open: result.open.map((entry) => {
+        const { what, pick, observer } = texts(entry, ['what', 'pick', 'observer'])
+        if (!Array.isArray(entry.options) || entry.options.some((value) => typeof value !== 'string')) fail('빈틈 읽기 항목의 options가 올바르지 않습니다.')
+        return { what, options: entry.options, pick, observer }
+      }),
+      conflicts: result.conflicts.map((entry) => texts(entry, ['what', 'task', 'decision'])),
+    }
   }
   if (!result || typeof result !== 'object' || Array.isArray(result) || typeof result.summary !== 'string' || !result.summary.trim()) fail('에이전트 결과에 summary가 없습니다.')
   if (role === 'scout') {
@@ -282,7 +305,7 @@ async function promptSkillRoot(workspace, provider) {
 // The full prompt a session gets; A/B runs save it next to their log for debugging.
 export async function agentPrompt(job, provider = 'claude') {
   const prompt = await rolePrompt(job, provider)
-  const reader = ['reviewer', 'scout'].includes(job.role)
+  const reader = READERS.includes(job.role)
   if (!reader && !['unit', 'worker', 'variant', 'scaffold'].includes(job.role) || job.resume) return prompt
   const { preferencePrompt } = await import('./taste.mjs')
   // ARCH-39: every session carries the learned defaults. One that reads and judges gets nothing else of the owner's taste.
@@ -317,6 +340,16 @@ async function rolePrompt(job, provider) {
   if (job.role === 'strengths') {
     if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('The strengths session needs a workspace, a prompt and a new session.')
     return `Everything you need is in this message. Use no tool, run no command and read or write no file. Return only the final JSON matching the output schema.\n\n${job.prompt}`
+  }
+  if (job.role === 'gaps') {
+    if (!job.workspace || typeof job.task !== 'string' || !job.task.trim() || job.resume) fail('빈틈 읽기는 workspace·태스크 경로와 새 세션이 필요합니다.')
+    return `You are about to implement the task in ${job.task} in this repository. Do not write or change anything.${provider === 'agy' ? ` ${readOnlyNote}` : ''}${provider === 'codex' ? ` ${codexReadNote}` : ''}
+
+Read the task document, the decisions it cites under spec/ssot/, and the code it will touch. Then list every decision that the task leaves to its implementer and that would change what something outside the task observes: another module or a later task that reads its data or calls it, data that is stored, or what a user sees. For each one give: what is undecided, the options, the option you would take, and who would notice a different choice. Leave out names of private helpers, code style and the layout of tests.
+
+Also list every place where the task document and a decision it cites say different things.
+
+Return only the final JSON matching the output schema: the decisions in open (what, options, pick, observer) and the differences in conflicts (what, what the task says, what the decision says). An empty list is a valid answer.`
   }
   if (job.role === 'variant') {
     if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('변형은 workspace·prompt와 새 세션이 필요합니다.')
@@ -377,13 +410,14 @@ const SHORT_CACHE = new Set(['reviewer'])
 // The environment one provider session starts with. CLAUDE_CODE_EFFORT_LEVEL outranks --effort, so a
 // routed Claude session sets it too: a value the user exported cannot change what the CLI chose.
 // A cache lifetime the user exported is kept: it follows their billing, which the CLI cannot see.
-export function providerEnvironment(provider, env, effort = null, role = null, account) {
+// shortCache: a Claude session opens at the 5-minute lifetime (a loop unit's caller asks openShort).
+export function providerEnvironment(provider, env, effort = null, role = null, account, shortCache = SHORT_CACHE.has(role)) {
   const selected = accountEnvironment(provider, account, env)
   const childEnv = provider === 'agy' ? agyEnvironment(selected) : selected
   // The provider is an independent foreground run, not a nested interactive session.
   delete childEnv.CLAUDECODE
   if (provider === 'claude' && effort) childEnv.CLAUDE_CODE_EFFORT_LEVEL = claudeEffort(effort)
-  if (provider === 'claude' && SHORT_CACHE.has(role)) childEnv.CLAUDE_CODE_PROMPT_CACHE_TTL ??= '5m'
+  if (provider === 'claude' && shortCache) childEnv.CLAUDE_CODE_PROMPT_CACHE_TTL ??= '5m'
   return childEnv
 }
 
@@ -445,11 +479,14 @@ export function providerArguments(provider, role, files, model, { allowTools = [
     if (bare) args[args.indexOf('--settings') + 1] = JSON.stringify({ permissions: { allow: [] } })
     return args
   }
+  // In plan mode Claude answers a request for its smallest class with the balanced one, so a gap reading
+  // runs outside it, with file tools and no shell.
+  const gaps = role === 'gaps'
   // stream-json (which print mode allows only with --verbose) lets the log follow the session live.
   if (provider === 'claude') return ['--print', '--output-format', 'stream-json', '--verbose', '--json-schema', JSON.stringify(RESULT_SCHEMAS[role]),
-    '--permission-mode', writes ? permissionMode === 'bypass' ? 'bypassPermissions' : 'acceptEdits' : 'plan', '--permission-prompts', 'none',
-    ...(bare ? ['--tools', ''] : ['--tools', writes ? 'Bash,Read,Edit,Write,Glob,Grep' : 'Bash,Read,Glob,Grep',
-      '--allowedTools', writes ? [...WORKER_TOOLS, ...allowTools].join(',') : 'Read,Glob,Grep,Bash(git diff *),Bash(git show *),Bash(git log *),Bash(git status *),Bash(git ls-files *)']),
+    '--permission-mode', writes ? permissionMode === 'bypass' ? 'bypassPermissions' : 'acceptEdits' : gaps ? 'default' : 'plan', '--permission-prompts', 'none',
+    ...(bare ? ['--tools', ''] : ['--tools', writes ? 'Bash,Read,Edit,Write,Glob,Grep' : gaps ? 'Read,Glob,Grep' : 'Bash,Read,Glob,Grep',
+      '--allowedTools', writes ? [...WORKER_TOOLS, ...allowTools].join(',') : gaps ? 'Read,Glob,Grep' : 'Read,Glob,Grep,Bash(git diff *),Bash(git show *),Bash(git log *),Bash(git status *),Bash(git ls-files *)']),
     ...(resume ? ['--resume', resume] : session ? ['--session-id', session] : []), ...(model ? ['--model', model] : []), ...(effort ? ['--effort', claudeEffort(effort)] : []),
     ...(bare ? [STRICT_MCP] : claudeOptionalFlags(flags, { headlessMcp }))]
   fail(`지원하지 않는 실행기: ${provider}`)
@@ -479,14 +516,26 @@ function checked(role, value, salvage = false) {
   }
 }
 
+// A loop unit's cache lifetime follows the waits of the units before it in the clone. Without a readable
+// record the tool's own lifetime applies.
+async function openShort(workspace, log) {
+  try {
+    const runtime = await limitsRuntime(workspace)
+    return runtime ? quietUnits(await readWaits(runtime, readObservations)) : false
+  } catch (error) { log(`earlier request waits unavailable: ${error.message}\n`); return false }
+}
+
 // flags: the caller's providerFlags answer; none by default (this never probes the CLI).
 // model·effort: the route the host chose (null: the CLI's own setting).
 export async function executeAgentAdapter({ provider, model, effort = null, job, account = job.route?.account ?? job.account, env = process.env, log = (text) => process.stderr.write(text), flags = [], measurementDeps = {}, signal }) {
-  const childEnv = providerEnvironment(provider, env, effort, job.role, account)
+  const claudeUnit = provider === 'claude' && job.role === 'unit'
+  // Decided once: a repair launch continues the session with the same environment.
+  const childEnv = providerEnvironment(provider, env, effort, job.role, account, claudeUnit ? await openShort(job.workspace, log) : undefined)
   const { usageMeasurement, ...promptJob } = job
   const agy = provider === 'agy'
   const prompt = await agentPrompt(promptJob, provider), started = Date.now()
   const collector = usageMeasurement || job.observe ? usageCollector(provider, model) : null
+  const waits = claudeUnit ? requestWaits() : null
   let sessionId = job.resume ?? null, returned, succeeded = false, failure, observed = null
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-agent-'))
   const files = { schema: path.join(temporary, 'schema.json'), result: path.join(temporary, 'result.json') }
@@ -523,7 +572,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
           if (failing.length > 8) failing.shift()
         } catch {}
       }
-      const keep = (line) => { if (!line.trim()) return; last = line; if (resultEvent(line)) answer = line; else watch(line) }
+      const keep = (line) => { if (!line.trim()) return; waits?.push(line); last = line; if (resultEvent(line)) answer = line; else watch(line) }
       // agy: the first event names the conversation; the result event holds the answer or the error.
       const take = (line) => {
         const event = agyEvent(line)
@@ -609,7 +658,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
       if (agy) {
         const result = run.result, denied = Boolean(result.denied_actions?.length)
         if (!result.structured_output) throw Object.assign(new SkillPackageError(denied ? 'agy가 허용되지 않은 명령에서 실행을 멈췄습니다.' : 'agy 응답에 structured_output이 없습니다.'), { format: true, denied })
-        return { ...checked(job.role, await expand(result.structured_output), salvage), session: sessionId, ...(['unit', 'scout', 'variant', 'scaffold', 'bench'].includes(job.role) ? { usage: agyUsage(result.usage) } : {}) }
+        return { ...checked(job.role, await expand(result.structured_output), salvage), session: sessionId, ...(REPORTS_USAGE.includes(job.role) ? { usage: agyUsage(result.usage) } : {}) }
       }
       if (provider === 'codex') {
         let value
@@ -618,13 +667,13 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
       }
       const envelope = claudeEnvelope(run.output)
       if (!envelope.structured_output) fail('Claude 응답에 structured_output이 없습니다. JSON schema를 지원하는 CLI인지 확인하세요.')
-      return { ...checked(job.role, await expand(envelope.structured_output), salvage), session, ...(['unit', 'scout', 'variant', 'scaffold', 'bench'].includes(job.role) ? { usage: run.envelope?.usage ?? null } : {}) }
+      return { ...checked(job.role, await expand(envelope.structured_output), salvage), session, ...(REPORTS_USAGE.includes(job.role) ? { usage: run.envelope?.usage ?? null } : {}) }
     }
     const run = await launch(prompt, job.resume ?? null, job.timeoutMs)
     try { returned = await read(run) } catch (error) {
       const resume = provider === 'claude' ? session : sessionId
-      // The strengths session has one try.
-      if (!error.format || !resume || job.role === 'strengths') throw error
+      // The strengths session has one try. A gap reading is never repeated (ARCH-46): its first answer counts.
+      if (!error.format || !resume || ['strengths', 'gaps'].includes(job.role)) throw error
       const goOn = error.work || error.denied
       log(`\n[gusta] result rejected: ${error.message} — ${goOn ? 'sending the same session back to the task once' : 'asking the same session once for corrected JSON'}\n`)
       returned = await read(await launch(error.denied ? deniedPrompt(job.role) : error.work ? resumePrompt() : repairPrompt(error), resume, goOn ? job.timeoutMs : Math.min(job.timeoutMs ?? REPAIR_MS, REPAIR_MS)), true)
@@ -634,6 +683,14 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
     return returned
   } catch (error) { failure = error; throw error }
   finally {
+    // First: a unit the host cuts is killed two seconds after the signal.
+    const waited = waits?.finish()
+    if (waited?.requests >= 2) {
+      try {
+        const runtime = await limitsRuntime(job.workspace)
+        if (runtime) await recordObservation(waitsFile(runtime), { kind: 'waits', task: job.taskId ?? job.brief?.taskId ?? null, ...waited, ttl: childEnv.CLAUDE_CODE_PROMPT_CACHE_TTL ?? null })
+      } catch (error) { log(`request waits unavailable: ${error.message}\n`) }
+    }
     const finished = collector?.finish({ ok: succeeded, resumed: Boolean(job.resume) })
     if (observed) {
       try {

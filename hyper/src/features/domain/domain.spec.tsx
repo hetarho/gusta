@@ -6,6 +6,7 @@ import { App } from '../../App';
 import { applyDomainEvent } from '../../api/domain';
 import { HttpError, type Connection, type HyperEvent, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
+import { openSettings } from '../../test/harness';
 
 let server: { base: string | null; state: string };
 let app: Awaited<ReturnType<typeof open>>;
@@ -33,7 +34,7 @@ async function open() {
   document.body.append(host);
   const root = createRoot(host);
   await act(async () => root.render(<App store={store} />));
-  await act(async () => store.navigate({ stream: 'settings', screen: 'settings' }));
+  await openSettings({ host, store }, 'Connection');
   const section = () => host.querySelector('[aria-label="Preview domain"]')!;
   const dialog = () => host.querySelector<HTMLElement>('[role="dialog"]');
   const button = (name: string) => [...(dialog() ?? section()).querySelectorAll('button')]
