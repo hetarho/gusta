@@ -1673,13 +1673,13 @@
       "branch": "gusta-session-start-brandweb-8fe4f1ff",
       "head": "158d119d330e1d844234e95c7f9144188990f308",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T16:38:50.300Z",
+      "status": "paused",
+      "at": "2026-12-28T16:38:52.081Z",
       "agentChecks": [],
       "verificationCommands": [
         "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
       ],
-      "reason": "merged",
+      "reason": "session-closed",
       "landed": "f7043b883b41ec442fe9d01357f752f0e4767407"
     },
     "6cafe50e891b34021bd6968b": {
