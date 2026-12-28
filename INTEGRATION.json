@@ -1828,13 +1828,50 @@
       "branch": "gusta-session-start-brandc-bed26a9a",
       "head": "40241b63fccb8e07508c9857bbac0bfbbd0237d5",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T16:58:52.822Z",
+      "status": "paused",
+      "at": "2026-12-28T16:58:54.594Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "20c75634-78d1-4e3d-9bbf-e2afc28d7a7a",
+    "owner": "brandc",
+    "ownerId": "79c3cf1e3615489dbe6fd869",
+    "via": "merge",
+    "land": "develop",
+    "base": "f7043b883b41ec442fe9d01357f752f0e4767407",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "40241b63fccb8e07508c9857bbac0bfbbd0237d5"
+    },
+    "at": "2026-12-28T16:58:54.594Z",
+    "deadline": "2026-12-29T00:39:00.070Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 2304661
+    },
+    "phase": "preparing",
+    "signal": "2026-12-28T16:58:54.594Z",
+    "cohort": [
+      {
+        "id": "79c3cf1e3615489dbe6fd869",
+        "tag": "brandc",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-brandc-bed26a9a",
+        "head": "40241b63fccb8e07508c9857bbac0bfbbd0237d5",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "eb1cb284-7118-416c-9c41-3e46884f57d2",
