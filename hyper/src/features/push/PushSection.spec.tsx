@@ -6,6 +6,7 @@ import { App } from '../../App';
 import { conversationId, conversationServer } from '../../api/conversations.fake';
 import { HttpError, lobbyStream, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
+import { pressTab } from '../../test/harness';
 import { browserPush, type PushPermission, type PushPort, type PushScope } from './push';
 
 const rooms = [
@@ -227,6 +228,11 @@ it('opens Settings, where the external access section is, for the place of the a
   expect(window.location.search).toBe('');
   expect(first.store.getState().view?.screen).toBe('settings');
   expect(first.host.querySelector('section[aria-label="External access"]')).not.toBeNull();
+  // Opened by hand afterwards, Settings starts at its first tab again.
+  await act(async () => first.store.navigate(null));
+  await vi.waitFor(() => expect(first.host.querySelector('[role="tablist"]')).toBeNull());
+  await first.open();
+  expect(first.host.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('Screen');
 
   window.history.replaceState(null, '', '/?open=accounts');
   const unknown = await mount();
@@ -272,6 +278,12 @@ it('shows the external access section at every press and keeps it in view while 
   await act(async () => state.place!('external'));
   expect(scroll.scrollTop).toBe(420);
   expect(observed.size).toBe(1);
+
+  // Also from another tab.
+  await pressTab(app.host, 'Screen');
+  expect(app.host.querySelector('section[aria-label="External access"]')).toBeNull();
+  await act(async () => state.place!('external'));
+  expect(app.host.querySelector('section[aria-label="External access"]')).not.toBeNull();
 });
 
 it('opens home when the room of the address is no longer there', async () => {

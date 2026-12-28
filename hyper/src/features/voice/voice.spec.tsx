@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { mount } from '../../test/harness';
+import { mount, openSettings } from '../../test/harness';
 import { browserSpeech, isInterruption, type RecognizerEvents, type Speech, type SpeechScope } from './speech';
 import { VOICE } from './useVoice';
 
@@ -386,7 +386,7 @@ it('cuts the line between the tools instead of wrapping it', () => {
 
 it('says in the settings that the speech service may process audio off the device', async () => {
   app = await mount();
-  await app.click('Settings');
+  await openSettings(app, 'Screen');
   expect(app.host.querySelector('[aria-label="Voice mode"] p')!.textContent).toContain('process audio off this device');
 });
 

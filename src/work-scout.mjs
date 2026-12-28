@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { executeAgentAdapter, compactUsage } from './agent-adapter.mjs'
@@ -12,6 +12,7 @@ import { workingTree } from './check-cache.mjs'
 import { yammyDeadline } from './yammy-policy.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { recordLimit, BLOCKING } from './provider-limits.mjs'
+import { preferencesOf } from './agent-policy.mjs'
 import { above, runLabel } from './agent-route.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
@@ -33,10 +34,23 @@ export async function runningScouts(runtime, { now = Date.now, alive = processAl
   return scouts.filter(scout => scout?.host === os.hostname() && alive(scout.pid) && Date.parse(scout.until) > now())
 }
 
+// The CLI prints the same object in the terminal and with --json. Keep the readable line
+// beside the router's reasons, separate from the scout's own summary.
+function shownRoute(route) {
+  const { tool, model, account, effort, preference } = route
+  const shown = { provider: tool, model: model ?? null, ...(account ? { account } : {}), ...(effort ? { effort } : {}) }
+  if (!preference) return shown
+  const reasons = preference.passed.map(({ option, reason }) => `${runLabel(option)} (${reason})`)
+  const assigned = model ? runLabel(route) : `${runLabel(route)} (도구 자체 설정)`
+  const preferenceText = `선호 ${preference.asked.map(runLabel).join(',')} → 배정 ${assigned}${reasons.length ? ` — ${reasons.join(', ')}` : ''}`
+  return { ...shown, preference, preferenceText }
+}
+
 // Resolve every slot before starting any billable work. Keep a single scout's
 // public contract, and collect independent successes when a sibling fails.
 export async function workScout(options = {}, injected = {}) {
   const deps = { inspect: inspectProviders, execute: executeAgentAdapter, flags: providerFlags, now: Date.now, ...injected }
+  preferencesOf(options)
   if (options.prompt === undefined && !options.promptFile) throw new SkillPackageError('--prompt-file이 필요합니다(채운 탐색 프롬프트).')
   const prompt = options.prompt ?? await readFile(path.resolve(options.promptFile), 'utf8')
   const timeoutMs = Number(options.timeoutMs ?? 900000)
@@ -60,14 +74,12 @@ export async function workScout(options = {}, injected = {}) {
   let inspection
   const runtime = inspected.git ? runtimeRoot(inspected) : null
   const routing = { root: workspace, runtime, inspect: () => inspection ??= deps.inspect(options), catalog: deps.catalog, now: deps.now }
-  // What a route runs as, as a slot shows it.
-  const shownRoute = ({ tool, model, account, effort }) => ({ provider: tool, model: model ?? null, ...(account ? { account } : {}), ...(effort ? { effort } : {}) })
   const flagsOf = provider => deps.flags(provider, { cwd: workspace, env: options.env ?? process.env })
   const plans = []
   for (const name of providers) {
     const model = options.models?.[plans.length] ?? options.model
-    const route = shownRoute(await sessionRoute({ ...options, provider: name, model }, 'scout', routing))
-    plans.push({ slot: plans.length + 1, ...route, pinned: name !== 'auto' || Boolean(model || options.effort), flags: await flagsOf(route.provider) })
+    const route = await sessionRoute({ ...options, provider: name, model }, 'scout', routing)
+    plans.push({ slot: plans.length + 1, route, pinned: name !== 'auto' || Boolean(model), flags: await flagsOf(route.tool) })
   }
   const timeLeft = () => {
     if (options.signal?.aborted) throw new SkillPackageError('탐색이 중단됐습니다.')
@@ -75,68 +87,87 @@ export async function workScout(options = {}, injected = {}) {
     if (left <= 0) throw new SkillPackageError('Yammy 탐색 시간이 끝났습니다.')
     return left
   }
-  const slots = plans.map(({ flags, pinned, ...slot }) => slot)
+  const slots = plans.map(({ slot, route }) => ({ slot, ...shownRoute(route) }))
   const group = { schemaVersion: 1, parallel: Math.min(parallel, plans.length), slots }
   if (options.dryRun) return { ...group, dryRun: true, timeoutMs: timeLeft(), modelRequests: 0 }
   // Parallel scouts write one limits file, so their records go one after another.
   let noted = Promise.resolve()
   // True when a limit was recorded, so routing keeps off what it covers.
   const note = (failure, account) => noted = noted.then(async () => {
-    if (!runtime || !BLOCKING.includes(failure?.kind)) return false
-    await recordLimit(runtime, { ...failure, account: failure.account ?? account }, { now: deps.now() })
+    if (!BLOCKING.includes(failure?.kind)) return false
+    // Outside Git there is no shared record. Keep the limits of a preference list just for this scout.
+    if (!routing.runtime && options.prefer) routing.runtime = await mkdtemp(path.join(os.tmpdir(), 'gusta-scout-'))
+    if (!routing.runtime) return false
+    await recordLimit(routing.runtime, { ...failure, account: failure.account ?? account }, { now: deps.now() })
     return true
   }).catch(error => { process.stderr.write(`Usage limit not recorded: ${error.message}\n`); return false })
-  // A scout that ends with nothing to show runs once more on another route, in what is left of its time.
-  // Without a route above the failed one it ends with the reason. A pinned route is not left.
-  // shown: the slot, which takes the route of the repeat.
-  async function run({ slot, pinned, flags, ...route }, shown = {}) {
+  // A scout with nothing to show gets one repeat. Recorded limits let a preference list
+  // continue through the remaining accounts and tools, within the original time budget.
+  async function run({ slot, pinned, flags, route }) {
     const began = deps.now()
-    const once = ({ provider, model, effort, account }, flags, budget) => runScout({ provider, model, effort, account, flags, workspace, prompt: options.prompts?.[slot - 1] ?? prompt, settings, inspected, env: options.env, signal: options.signal, budget, deps })
-    const budget = timeLeft()
-    let first
-    try { return await once(route, flags, budget) } catch (error) { first = error }
-    // A recorded limit needs no avoid: the tool's next account may take the same model.
-    const limited = await note(first.failure, route.account)
     const left = () => Math.min(timeoutMs - (deps.now() - began), deadline === null ? Infinity : deadline - deps.now())
-    if (pinned || options.signal?.aborted || left() <= 0) throw first
-    let other, otherFlags
-    try {
-      const avoid = limited ? [] : [{ tool: route.provider, model: route.model, effort: route.effort ?? null }]
-      const next = await sessionRoute({ ...options, provider: 'auto' }, 'scout', { ...routing, avoid })
-      // A tool at its own setting has no level to raise: with no other tool it runs once more as it was.
-      if (avoid.length && next.source !== 'own' && !above(avoid)(next)) throw new SkillPackageError(`${runLabel(avoid[0])}보다 높은 수준이나 같은 수준 이상의 다른 도구가 없습니다.`)
-      other = shownRoute(next)
-      otherFlags = await flagsOf(other.provider)
-    } catch (error) {
-      first.details.push(`다시 돌릴 조합이 없습니다: ${error.message}`)
-      throw first
+    const failures = [], avoid = [], question = options.prompts?.[slot - 1] ?? prompt
+    let budget = timeLeft(), earlier
+    for (;;) {
+      const { tool: provider, model, effort, account } = route
+      let error
+      try {
+        return await runScout({ provider, model, effort, account, flags, workspace, prompt: question, settings, inspected, env: options.env, signal: options.signal, budget, deps })
+      } catch (caught) { error = caught }
+      failures.push({ label: runLabel(route), error })
+      const limited = await note(error.failure, account)
+      // An explicit effort still holds on every preferred route. It rules out an ordinary repeat.
+      const retry = (limited && route.preference) || (!options.effort && failures.length === 1)
+      if (pinned || !retry || options.signal?.aborted || left() <= 0) break
+      // A recorded limit needs no avoid: the tool's next account may take the same model.
+      if (!limited) avoid.push(route)
+      try {
+        const next = await sessionRoute({ ...options, provider: 'auto' }, 'scout', { ...routing, avoid })
+        if (limited && failures.some(({ label }) => label === runLabel(next))) break
+        // A tool at its own setting has no level to raise: with no other tool it runs once more as it was.
+        if (avoid.length && next.source !== 'own' && !above(avoid)(next)) throw new SkillPackageError(`${runLabel(avoid[0])}보다 높은 수준이나 같은 수준 이상의 다른 도구가 없습니다.`)
+        flags = await flagsOf(next.tool)
+        budget = left()
+        if (options.signal?.aborted || budget <= 0) break
+        earlier = { provider, model, effort: effort ?? null, ...(account ? { account } : {}), error: error.message, ...(earlier ? { earlier } : {}) }
+        route = next
+        slots[slot - 1] = { slot, ...shownRoute(route), earlier }
+      } catch (unavailable) {
+        error.details.push(`다시 돌릴 조합이 없습니다: ${unavailable.message}`)
+        break
+      }
     }
-    const budgetLeft = left()
-    if (options.signal?.aborted || budgetLeft <= 0) throw first
-    const earlier = { provider: route.provider, model: route.model, effort: route.effort ?? null, error: first.message }
-    delete shown.account
-    delete shown.effort
-    Object.assign(shown, other, { earlier })
-    try { return { ...await once(other, otherFlags, budgetLeft), earlier } } catch (error) {
-      await note(error.failure, other.account)
-      const label = ({ provider, model, effort }) => runLabel({ tool: provider, model, effort })
-      throw new SkillPackageError(`탐색이 두 번 실패했습니다 — ${label(route)}: ${first.message} / ${label(other)}: ${error.message}`, [...first.details, ...error.details])
-    }
+    if (failures.length === 1) throw failures[0].error
+    const reasons = failures.map(({ label, error }) => `${label}: ${error.message}`)
+    const count = failures.length === 2 ? '두 번' : `${failures.length}번`
+    throw new SkillPackageError(`탐색이 ${count} 실패했습니다 — ${reasons.join(' / ')}`, failures.flatMap(({ error }) => error.details))
   }
   // Scouts and the owner share this checkout: a change is reported, never attributed or reverted.
-  async function watched(plan, shown) {
+  async function watched(plan) {
     const before = inspected.git ? await checkoutState(workspace) : null
     let answer, failure
-    try { answer = await run(plan, shown) } catch (error) { failure = error }
+    try { answer = await run(plan) } catch (error) { failure = error }
     const changed = before ? await checkoutChange(workspace, before) : null
     if (!failure) return changed ? { ...answer, checkoutChanged: changed } : answer
+    const { preferenceText } = slots[plan.slot - 1]
+    if (preferenceText) failure.details?.push(preferenceText)
     if (changed) {
       failure.checkoutChanged = changed
       failure.details?.push(`${changed.note} HEAD ${changed.head.before} → ${changed.head.after}; ${changed.paths.join(', ')}`)
     }
     throw failure
   }
-  if (!multi) return watched(plans[0])
+  if (!multi) {
+    try {
+      const answer = await watched(plans[0])
+      const { slot, ...route } = slots[0]
+      return { schemaVersion: 1, ...route, ...answer }
+    } finally {
+      if (!runtime && routing.runtime) await rm(routing.runtime, { recursive: true, force: true }).catch(error => {
+        process.stderr.write(`Temporary scout limits not removed: ${error.message}\n`)
+      })
+    }
+  }
   let next = 0
   async function take() {
     while (next < plans.length) {
@@ -146,7 +177,7 @@ export async function workScout(options = {}, injected = {}) {
         continue
       }
       try {
-        const { schemaVersion, ...answer } = await watched(plans[index], slots[index])
+        const answer = await watched(plans[index])
         Object.assign(slots[index], answer)
       } catch (error) {
         Object.assign(slots[index], { ok: false, error: error.message, details: error.details ?? [], ...(error.checkoutChanged ? { checkoutChanged: error.checkoutChanged } : {}) })
@@ -158,8 +189,8 @@ export async function workScout(options = {}, injected = {}) {
 }
 
 // HEAD, the branch, what git status lists and the contents behind it. Writes nothing to the checkout
-// (workingTree stages into a copy of the index). null when Git cannot answer: the scout still counts.
-async function checkoutState(root) {
+// (workingTree stages into a copy of the index). null when Git cannot answer: the reading still counts.
+export async function checkoutState(root) {
   try {
     const [head, branch, status, tree] = await Promise.all([
       git(root, ['rev-parse', '--verify', '--quiet', 'HEAD'], [1]),
@@ -175,7 +206,7 @@ async function checkoutState(root) {
   }
 }
 
-async function checkoutChange(root, before) {
+export async function checkoutChange(root, before) {
   const after = await checkoutState(root)
   if (!after) return null
   const paths = new Set([...before.listed.keys(), ...after.listed.keys()].filter(file => before.listed.get(file) !== after.listed.get(file)))
@@ -225,5 +256,5 @@ async function runScout({ provider, model, effort, account, flags, workspace, pr
     if (measurement) { failure.measurement = measurement; failure.details.push(measurement.chatSummary) }
     throw failure
   }
-  return { schemaVersion: 1, ok: true, provider, model, ...(effort ? { effort } : {}), ms: deps.now() - started, summary: result.summary, proposals: result.proposals, usage: compactUsage(result.usage), ...(result.reportedUsd != null ? { reportedUsd: result.reportedUsd } : {}), ...(measurement ? { measurement } : {}) }
+  return { ok: true, ms: deps.now() - started, summary: result.summary, proposals: result.proposals, usage: compactUsage(result.usage), ...(result.reportedUsd != null ? { reportedUsd: result.reportedUsd } : {}), ...(measurement ? { measurement } : {}) }
 }

@@ -6,10 +6,12 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { fixture, git, execute, configure, archiveTask } from './helpers/vibe-fixture.mjs'
 import { executeVibeUnit } from '../src/vibe-loop.mjs'
+import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { limitStore } from '../src/provider-limits.mjs'
+import { runLabel } from '../src/agent-route.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const passed = async () => ({ ok: true, checks: [] })
@@ -44,12 +46,12 @@ test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 
     const dry = await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)
     assert.deepEqual([dry.reason, dry.agents], [undefined, ['claude', 'codex', 'agy']])
     assert.deepEqual(dry.routing.map(({ task, run, source, policy, warning }) => [task, run, source, policy, warning]), [
-      ['T001', 'claude', 'own', 'default', undefined], ['T002', 'codex', 'own', 'default', undefined], ['T003', 'claude', 'own', 'default', undefined],
+      ['T001', 'claude/sonnet@high', 'task', 'default', undefined], ['T002', 'codex/sol@high', 'task', 'default', undefined], ['T003', 'claude', 'own', 'default', undefined],
     ])
-    // A named tool runs at its own setting too, with no catalog read.
+    // A named tool runs at its own setting too, with no catalog read: only a run: on that tool gives it a model.
     const pinned = async (options, injected) => (await vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', dryRun: true, ...options }, { ...deps, ...injected })).routing.map(({ task, run, source }) => [task, run, source])
     const unread = { catalog: () => assert.fail('no catalog') }
-    assert.deepEqual(await pinned({}, unread), ['T001', 'T002', 'T003'].map((task) => [task, 'claude', 'explicit']))
+    assert.deepEqual(await pinned({}, unread), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude', 'explicit']])
     assert.deepEqual(await pinned({ tasks: 'T003', model: 'haiku', effort: 'low' }, unread), [['T003', 'claude/haiku@low', 'explicit']])
     // The named tool runs even when the catalog says it cannot.
     assert.deepEqual(await pinned({ tasks: 'T003' }, { catalog: () => buildCatalog({ claude: { ...CLAUDE, loggedIn: false }, codex: CODEX }, ['claude', 'codex']) }), [['T003', 'claude', 'explicit']])
@@ -87,19 +89,27 @@ test('loop의 --effort는 단위와 리뷰어에, --reviewer-effort는 리뷰어
   assert.equal(started.length, 0)
 })
 
-test('--provider만 준 loop는 run: 없는 태스크의 단위와 그 리뷰어에 모델과 에포트를 넘긴다', async (t) => {
-  const { root } = await fixture(t, 1)
-  await plan(root, {}, 'claude,codex')
-  const seen = [], unit = complete(root, [])
-  const execute = async (options, job) => {
-    seen.push([job.role, job.route])
-    return job.role === 'reviewer' ? { exitCode: 0, result: { verdict: 'approved', summary: 'fine', findings: [] } } : unit(options, job)
+test('--provider만 준 loop는 run: 없는 태스크의 단위와 그 리뷰어에 모델과 에포트를 넘기고, 리뷰어는 run:이 있어도 그 에포트를 따르지 않는다', async (t) => {
+  const ran = async (agents, runs) => {
+    const { root } = await fixture(t, 1)
+    await plan(root, runs, agents)
+    const seen = [], unit = complete(root, [])
+    const execute = async (options, job) => {
+      seen.push([job.role, job.route])
+      return job.role === 'reviewer' ? { exitCode: 0, result: { verdict: 'approved', summary: 'fine', findings: [] } } : unit(options, job)
+    }
+    const result = await vibeLoop({ targetRoot: root, tag: 'route8', maxUnits: 1, provider: 'claude', review: 'all', reviewerProvider: 'codex' }, { catalog: catalog(['claude', 'codex']), preflight: passed, execute })
+    assert.equal(result.ok, true, result.error)
+    return seen
   }
-  const result = await vibeLoop({ targetRoot: root, tag: 'route8', maxUnits: 1, provider: 'claude', review: 'all', reviewerProvider: 'codex' }, { catalog: catalog(['claude', 'codex']), preflight: passed, execute })
-  assert.equal(result.ok, true, result.error)
-  assert.deepEqual(seen, [
+  const [open, planned] = await Promise.all([ran('claude,codex', {}), ran('?', { T001: 'claude/sonnet@low' })])
+  assert.deepEqual(open, [
     ['unit', { tool: 'claude', model: 'opus', effort: 'high', source: 'explicit', recommended: null }],
     ['reviewer', { tool: 'codex', model: 'sol', effort: 'high', source: 'explicit', recommended: null }],
+  ])
+  assert.deepEqual(planned, [
+    ['unit', { tool: 'claude', model: 'sonnet', effort: 'low', source: 'explicit', recommended: 'claude/sonnet@low' }],
+    ['reviewer', { tool: 'codex', model: 'terra', effort: 'high', source: 'explicit', recommended: 'claude/sonnet@low' }],
   ])
 })
 
@@ -242,4 +252,268 @@ test('each unit takes the account with the highest pace of the limits it reads n
   assert.equal(result.ok, true, result.error)
   assert.equal(catalogs, 1, 'the catalog is read once')
   assert.deepEqual(seen.map(({ route }) => route.account), ['first', 'second'])
+})
+
+// --prefer: what the coordinator would like the units to run on, for the whole run.
+const reviewed = (root, seen) => {
+  const unit = complete(root, seen)
+  return async (options, job) => {
+    if (job.role !== 'reviewer') return unit(options, job)
+    seen.push({ task: 'review', route: job.route })
+    return { exitCode: 0, result: { verdict: 'approved', summary: 'fine', findings: [] } }
+  }
+}
+const shown = ({ route }) => `${route.tool}/${route.model}@${route.effort} ${route.source}`
+const both = catalog(['claude', 'codex'])
+const HOUR = 3600000
+const atLimit = (tools, now = Date.now()) => async () => limitStore(JSON.stringify({ schemaVersion: 1, usage: {},
+  entries: tools.map((tool) => ({ tool, reason: 'usage-limit', since: new Date(now).toISOString(), resetAt: new Date(now + HOUR).toISOString(), source: 'reported' })) }))
+
+test('--prefer routes every unit before its run:, never its reviewer, and dry-run, launch line, receipt and report name it', async (t) => {
+  const { root } = await fixture(t, 2)
+  await plan(root, { T001: 'claude/opus@low' }, 'claude,codex')
+  const seen = [], options = { targetRoot: root, tag: 'pref1', prefer: 'codex/retired@high, codex/terra@low', review: 'all' }
+  const deps = { catalog: both, preflight: passed, execute: reviewed(root, seen) }
+  const asked = [{ tool: 'codex', model: 'retired', effort: 'high' }, { tool: 'codex', model: 'terra', effort: 'low' }]
+  const preference = { asked, passed: [{ option: asked[0], reason: 'model-unavailable' }] }
+  const dry = await vibeLoop({ ...options, dryRun: true }, { ...deps, execute: () => assert.fail('no unit') })
+  assert.equal(dry.prefer, options.prefer)
+  assert.deepEqual(dry.routing.map(({ task, recommended, run, source, preference: named }) => [task, recommended, run, source, named]), [
+    ['T001', 'claude/opus@low', 'codex/terra@low', 'preference', preference], ['T002', null, 'codex/terra@low', 'preference', preference]])
+  assert.ok(dry.launch.command.endsWith(" --prefer 'codex/retired@high,codex/terra@low'"), dry.launch.command)
+  const result = await vibeLoop({ ...options, maxUnits: 2 }, deps)
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual(seen.filter(({ task }) => task !== 'review').map((entry) => [entry.task, shown(entry)]), [['T001', 'codex/terra@low preference'], ['T002', 'codex/terra@low preference']])
+  // A reviewer: the class of its worker at its own effort, on the other tool.
+  const reviews = seen.filter(({ task }) => task === 'review').map(({ route }) => [route.tool, route.model, route.effort, route.preference])
+  assert.deepEqual(reviews, [['claude', 'sonnet', 'high', undefined], ['claude', 'sonnet', 'high', undefined]])
+  const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
+  assert.deepEqual([manifest.prefer, ...manifest.dispatches.map(({ route }) => route.preference)], [options.prefer, preference, preference])
+  assert.match(await readFile(path.join(root, result.report), 'utf8'), /- task T001: completed · claude\/opus@low → codex\/terra@low \(preferred codex\/retired@high: model-unavailable\) \(/)
+})
+
+test('--prefer: at the limit of the preferred tool a unit starts on the next one at once, and with every tool at its limit the run waits as without it', async (t) => {
+  const { root } = await fixture(t, 1)
+  await plan(root, {}, 'claude,codex')
+  let now = Date.now()
+  const started = now, slept = [], seen = []
+  const base = { catalog: both, preflight: passed, checkpoint: async () => ({}), now: () => now }
+  const dry = await vibeLoop({ targetRoot: root, tag: 'pref2', prefer: 'codex/sol@high', dryRun: true }, { ...base, readLimits: atLimit(['codex'], started) })
+  assert.deepEqual([dry.routing[0].run, dry.routing[0].preference.passed.map(({ reason }) => reason)], ['claude/opus@high', ['usage-limit']])
+  const next = await fixture(t, 1)
+  await plan(next.root, {}, 'claude,codex')
+  const moved = await vibeLoop({ targetRoot: next.root, tag: 'pref3', prefer: 'codex/sol@high', maxUnits: 1 }, { ...base, readLimits: atLimit(['codex'], started), sleep: () => assert.fail('no wait'), execute: complete(next.root, seen) })
+  assert.equal(moved.ok, true, moved.error)
+  assert.deepEqual([shown(seen[0]), seen[0].route.preference.passed[0].reason], ['claude/opus@high default', 'usage-limit'])
+  // Both tools at a limit: no unit before the reset, then the preferred one.
+  const waited = await vibeLoop({ targetRoot: root, tag: 'pref2', prefer: 'codex/sol@high', maxUnits: 1 }, { ...base, readLimits: atLimit(['claude', 'codex'], started), execute: complete(root, seen),
+    sleep: async (ms) => { assert.equal(seen.length, 1); slept.push(ms); now += ms } })
+  assert.equal(waited.ok, true, waited.error)
+  assert.ok(slept.length && now >= started + HOUR)
+  assert.equal(shown(seen[1]), 'codex/sol@high preference')
+})
+
+test('--prefer: the preview of a request that is not planned yet shows the planning unit, as the run then starts it', async (t) => {
+  const { root, temporary } = await fixture(t, 1)
+  await plan(root, {}, 'claude,codex')
+  const requestFile = path.join(temporary, 'request.md'), now = Date.now(), seen = []
+  await writeFile(requestFile, 'Plan a greeting.\n')
+  const options = { targetRoot: root, tag: 'pref7', requestFile, prefer: 'codex/terra@low' }
+  const base = { catalog: both, preflight: passed }
+  const rows = async (deps) => (await vibeLoop({ ...options, dryRun: true }, { ...base, ...deps })).routing.map(({ task, run, source, preference }) => [task, run, source, preference.passed.map(({ reason }) => reason)])
+  // The task that waits in STATE is outside the request.
+  assert.deepEqual(await rows({}), [['request', 'codex/terra@low', 'preference', []]])
+  const limited = { readLimits: atLimit(['codex'], now) }
+  assert.deepEqual(await rows(limited), [['request', 'claude/opus@high', 'default', ['usage-limit']]])
+  await vibeLoop({ ...options, maxUnits: 1 }, { ...base, ...limited, execute: async (given, job) => {
+    seen.push([job.recovery.reason, shown(job), job.route.preference.passed[0].reason])
+    return { exitCode: 0, result: { kind: 'planning', id: '-', outcome: 'parked', pushed: false, next: '' } }
+  } })
+  assert.deepEqual(seen, [['request', 'claude/opus@high default', 'usage-limit']])
+})
+
+test('--prefer: the preview routes the next unit of a blocked task, and of one a run left unfinished, as the recovery that then starts', async (t) => {
+  const { root } = await fixture(t, 2)
+  await plan(root, { T001: 'claude/fable@max', T002: 'claude/fable@max' }, '?')
+  // Past the switch of the default policy the preferred tool yields to another one, unless that one is below what a recovery may run on.
+  const at = new Date().toISOString(), usage = { claude: { percent: 95, at }, codex: { percent: 20, at } }
+  const options = { targetRoot: root, tag: 'pref8', prefer: 'claude/fable@max' }, seen = []
+  const deps = { catalog: both, preflight: passed, readLimits: async () => limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage })) }
+  const rows = async () => (await vibeLoop({ ...options, dryRun: true }, deps)).routing.map(({ task, run }) => [task, run])
+  const execute = async (given, job) => {
+    seen.push([job.recovery?.reason, job.brief.taskId, runLabel(job.route)])
+    await writeFile(path.join(root, `part-${seen.length}.js`), '// a part\n')
+    await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', `a part of ${job.brief.taskId}`)
+    return { exitCode: 0, result: { kind: 'task', id: job.brief.taskId, outcome: 'continue', pushed: false, next: 'the rest' } }
+  }
+  const over = 'codex/astra@xhigh', kept = 'claude/fable@max'
+  assert.deepEqual(await rows(), [['T001', over], ['T002', over]])
+  await vibeLoop({ ...options, maxUnits: 1 }, { ...deps, execute })
+  assert.deepEqual(await rows(), [['T001', kept], ['T002', over]])
+  await vibeLoop({ ...options, maxUnits: 1 }, { ...deps, execute })
+  assert.deepEqual(seen, [[undefined, 'T001', over], ['interrupted', 'T001', kept]])
+  const state = path.join(root, 'spec/STATE.md'), task = path.join(root, 'spec/tasks/T002.example.md')
+  await writeFile(state, (await readFile(state, 'utf8')).replace(/^(\| T002 .*\| )todo( \|)/m, '$1blocked@261020$2'))
+  await writeFile(task, (await readFile(task, 'utf8')).replace('st:todo', 'st:blocked@261020'))
+  assert.deepEqual((await rows())[1], ['T002', kept])
+})
+
+test('--prefer: a stalled task goes to the next preference, recorded as decided', async (t) => {
+  const { root } = await fixture(t, 1)
+  await plan(root, {}, 'claude,codex')
+  const seen = [], unit = complete(root, seen)
+  const result = await vibeLoop({ targetRoot: root, tag: 'pref4', prefer: 'codex/terra@high,claude/opus@high', maxUnits: 2 }, { catalog: both, preflight: passed, execute: async (options, job) => {
+    if (seen.length) return unit(options, job)
+    seen.push({ route: job.route })
+    return { exitCode: 0, result: { kind: 'task', id: 'T001', outcome: 'blocked', pushed: false, next: 'wait', blocker: { dependency: 'a reviewer', resume: 'a review exists' } } }
+  } })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual(seen.map(shown), ['codex/terra@high preference', 'claude/opus@high preference'])
+  assert.match(await readFile(path.join(root, result.report), 'utf8'), /decided T001: T001 runs on claude\/opus@high instead of codex\/terra@high/)
+})
+
+test('--prefer with --provider or --model is refused before a unit, and a command adapter gets the preferred route', async (t) => {
+  const { root } = await fixture(t, 1)
+  const closed = { catalog: () => assert.fail('no catalog'), preflight: () => assert.fail('no preflight'), execute: () => assert.fail('no unit') }
+  for (const pin of [{ provider: 'claude' }, { model: 'opus' }, { provider: 'claude', model: 'opus' }]) await assert.rejects(vibeLoop({ targetRoot: root, tag: 'pref5', prefer: 'codex', ...pin }, closed), /--prefer는 --(provider|model)/)
+  await assert.rejects(vibeLoop({ targetRoot: root, tag: 'pref5', prefer: 'opus' }, closed), /읽을 수 없습니다/)
+  // Under the default policy an adapter reads no catalog. A preference needs it.
+  const adapted = async (options) => (await vibeLoop({ targetRoot: root, tag: 'pref5', adapter: 'adapter.json', dryRun: true, ...options }, { ...closed, ...(options.prefer ? { catalog: both } : {}) })).routing[0].run
+  assert.deepEqual([await adapted({}), await adapted({ prefer: 'codex/terra@low' })], ['claude', 'codex/terra@low'])
+})
+
+test('--prefer stays with a detached run and with the line that starts a stopped run again', async (t) => {
+  const { root, temporary } = await fixture(t, 1)
+  await plan(root, {}, 'claude,codex')
+  // Stands in for the detached host: it keeps the config it was handed and ends.
+  const kept = path.join(temporary, 'config.json'), capture = path.join(temporary, 'capture.cjs')
+  await writeFile(capture, `require('node:fs').copyFileSync(process.argv[2], ${JSON.stringify(kept)}); process.exit(0)\n`)
+  const deps = { catalog: both, preflight: passed }, prefer = 'codex/terra@low'
+  await assert.rejects(vibeLoop({ targetRoot: root, tag: 'pref6', prefer, maxUnits: 4, detach: true, env: { ...process.env, NODE_OPTIONS: `--require ${capture}` } }, deps), /before ownership acknowledgement/)
+  const { env, ...handed } = JSON.parse(await readFile(kept, 'utf8')), seen = []
+  // CI fails at the close: the run ends on a queued repair, and its receipt names the line that takes it.
+  const result = await vibeLoop(handed, { ...deps, execute: complete(root, seen), ci: async () => ({ ok: false, outcome: 'failure', jobs: [] }),
+    integration: async () => { const head = await git(root, 'rev-parse', 'HEAD'); return { ok: true, verified: true, landed: head, pushed: head, target: 'main', gate: { candidate: head, base: head } } } })
+  assert.deepEqual(seen.map(shown), ['codex/terra@low preference'])
+  assert.equal(JSON.parse(await readFile(result.manifest, 'utf8')).prefer, prefer)
+  assert.equal(result.continuation.kind, 'run', JSON.stringify(result.continuation))
+  assert.ok(result.continuation.command.endsWith(" --prefer 'codex/terra@low'"), result.continuation.command)
+  // The queued repair is left of that run: a line without the preference keeps it too.
+  const dry = await vibeLoop({ targetRoot: root, tag: 'pref6', dryRun: true }, deps)
+  assert.deepEqual([dry.prefer, dry.routing.map(({ run }) => run)], [prefer, [prefer]])
+})
+
+// Another task beside T001, planned like it.
+async function addTask(root, id, run) {
+  const state = path.join(root, 'spec/STATE.md'), text = await readFile(path.join(root, 'spec/STATE.md'), 'utf8')
+  await writeFile(path.join(root, `spec/tasks/${id}.example.md`), `# ${id} Example\n> st:todo | ssot:ARCH-1 | base:ARCH@1 | dep:- | touches:src/ | run:${run}\n\n## goal\nFix example.\n\n## acceptance\n- [ ] Works.\n\n## impl notes\n- -\n\n## result\n`)
+  await writeFile(state, text.replace('\n\n## next', `\n| ${id} | example | ARCH | - | todo |\n\n## next`))
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', `plan ${id}`)
+}
+// A unit that leaves its task unfinished, with a commit.
+const unfinished = async ({ targetRoot }, job) => {
+  await writeFile(path.join(targetRoot, 'part.js'), '// a part\n')
+  await git(targetRoot, 'add', '-A'); await git(targetRoot, 'commit', '-q', '-m', `a part of ${job.brief.taskId}`)
+  return { exitCode: 0, result: { kind: 'task', id: job.brief.taskId, outcome: 'continue', pushed: false, next: 'the rest' } }
+}
+
+test('--prefer stays with a run of the same tag that goes on with the tasks left open, and not with new work or beside a choice of its own', async (t) => {
+  const { root, temporary } = await fixture(t, 2)
+  await plan(root, { T001: 'claude/sonnet@high', T002: 'claude/sonnet@high' }, 'claude,codex')
+  const deps = { catalog: both, preflight: passed }, prefer = 'codex/terra@low', own = 'claude/sonnet@high', seen = []
+  const request = path.join(temporary, 'request.md')
+  await writeFile(request, 'Plan a greeting.\n')
+  const preview = async (options = {}) => { const dry = await vibeLoop({ targetRoot: root, tag: 'pref9', dryRun: true, ...options }, deps); return [dry.prefer, dry.routing.map(({ task, run }) => `${task} ${run}`)] }
+  await vibeLoop({ targetRoot: root, tag: 'pref9', prefer, maxUnits: 1 }, { ...deps, execute: unfinished })
+  assert.deepEqual(await preview(), [prefer, [`T001 ${prefer}`, `T002 ${prefer}`]])
+  assert.deepEqual(await preview({ tasks: 'T002' }), [prefer, [`T002 ${prefer}`]])
+  assert.deepEqual(await preview({ prefer: 'claude/opus@high' }), ['claude/opus@high', ['T001 claude/opus@high', 'T002 claude/opus@high']])
+  assert.deepEqual(await preview({ provider: 'claude' }), [undefined, [`T001 ${own}`, `T002 ${own}`]])
+  assert.deepEqual(await preview({ requestFile: request }), [undefined, []])
+  assert.deepEqual(await preview({ tag: 'pref10' }), [undefined, [`T001 ${own}`, `T002 ${own}`]])
+  const result = await vibeLoop({ targetRoot: root, tag: 'pref9', maxUnits: 2 }, { ...deps, execute: complete(root, seen) })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual([result.prefer, seen.map((entry) => [entry.task, shown(entry)])], [prefer, [['T001', `${prefer} preference`], ['T002', `${prefer} preference`]]])
+  // Nothing of it is open any more: a task planned later is new work.
+  await addTask(root, 'T003', own)
+  assert.deepEqual(await preview(), [undefined, [`T003 ${own}`]])
+})
+
+test('--prefer stays with a planned request: the run that ends on its planning unit leaves the tasks of it to the next one', async (t) => {
+  const { root, temporary } = await fixture(t, 1)
+  await plan(root, { T001: 'claude/sonnet@high' }, 'claude,codex')
+  const deps = { catalog: both, preflight: passed }, prefer = 'codex/terra@low', seen = [], requestFile = path.join(temporary, 'request.md')
+  await writeFile(requestFile, 'Plan a greeting.\n')
+  const options = { targetRoot: root, tag: 'pref12', requestFile, maxUnits: 1 }
+  const planned = await vibeLoop({ ...options, prefer }, { ...deps, execute: async (given, job) => {
+    seen.push({ task: job.recovery.reason, route: job.route })
+    await addTask(root, 'T002', 'claude/sonnet@high')
+    return { exitCode: 0, result: { kind: 'planning', id: 'T002', outcome: 'completed', pushed: false, next: 'implementation' } }
+  } })
+  assert.equal(planned.ok, true, planned.error)
+  assert.deepEqual(JSON.parse(await readFile(planned.manifest, 'utf8')).openTasks, ['T002'])
+  // By its tasks, as the line of the receipt names them, and by the same request.
+  assert.equal((await vibeLoop({ targetRoot: root, tag: 'pref12', tasks: 'T002', dryRun: true }, deps)).prefer, prefer)
+  const result = await vibeLoop(options, { ...deps, execute: complete(root, seen) })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual(seen.map((entry) => [entry.task, shown(entry)]), [['request', `${prefer} preference`], ['T002', `${prefer} preference`]])
+})
+
+test('--prefer stays with a task that waited on outside work or for the owner, once the next run can come to it', async (t) => {
+  const { root, temporary } = await fixture(t, 1)
+  await plan(root, { T001: 'claude/sonnet@high' }, 'claude,codex')
+  const deps = { catalog: both, preflight: passed }, prefer = 'codex/terra@low', seen = [], artifact = path.join(temporary, 'job.done')
+  const options = { targetRoot: root, tag: 'pref13', externalWait: false, maxUnits: 1 }, kept = async () => (await vibeLoop({ ...options, dryRun: true }, deps)).prefer
+  const inbox = (step, own) => vibeInbox({ targetRoot: root, tag: 'pref13', step, ...own })
+  const waits = await vibeLoop({ ...options, prefer, maxUnits: 2 }, { ...deps, execute: async () =>
+    ({ exitCode: 0, result: { kind: 'task', id: 'T001', outcome: 'blocked', pushed: false, next: '', blocker: { dependency: 'a long job', resume: 'take its output', until: `test -f ${artifact}` } } }) })
+  assert.equal(waits.reason, 'external-wait', waits.error)
+  // A line that only the owner frees holds the task: what is planned beside it is new work.
+  await inbox('add', { kind: 'parked', ref: ['T001'], text: 'which output counts' })
+  await addTask(root, 'T002', 'claude/sonnet@high')
+  assert.equal(await kept(), undefined)
+  const parked = (await inbox('list')).inbox.find(({ kind }) => kind === 'parked')
+  await inbox('resolve', { id: [parked.id], log: 'the first one' })
+  assert.equal(await kept(), prefer)
+  await writeFile(artifact, 'done\n')
+  const result = await vibeLoop(options, { ...deps, execute: async (given, job) => { assert.equal(job.recovery?.reason, 'interrupted'); return complete(root, seen)(given, job) } })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual(seen.map((entry) => [entry.task, shown(entry)]), [['T001', `${prefer} preference`]])
+})
+
+test('--prefer: a command adapter still runs and ends its units when every tool is at its limit and no route is left', async (t) => {
+  const { root } = await fixture(t, 1)
+  await plan(root, {}, '?')
+  const seen = [], unit = complete(root, seen)
+  const result = await vibeLoop({ targetRoot: root, tag: 'pref14', adapter: 'adapter.json', prefer: 'codex/terra@low', maxUnits: 2 }, { catalog: both, preflight: passed, readLimits: atLimit(['claude', 'codex']), sleep: () => assert.fail('no wait'),
+    execute: async (options, job) => {
+      if (seen.length) return unit(options, job)
+      seen.push({ task: job.brief.taskId, route: job.route })
+      return { exitCode: 0, result: { kind: 'task', id: 'T001', outcome: 'blocked', pushed: false, next: 'wait', blocker: { dependency: 'a reviewer', resume: 'a review exists' } } }
+    } })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual(seen, [{ task: 'T001', route: null }, { task: 'T001', route: null }])
+  assert.deepEqual(JSON.parse(await readFile(result.manifest, 'utf8')).stalled, {})
+})
+
+test('--prefer goes with a session to another device: the run that goes on there keeps it, unless it names a tool of its own', async (t) => {
+  const { root, temporary } = await fixture(t, 1)
+  await plan(root, {}, 'claude,codex')
+  const prefer = 'codex/terra@low', records = [], devices = ['b', 'c'].map((name) => path.join(temporary, name))
+  for (const device of devices) { await execute('git', ['clone', '-q', root, device]); await configure(device, temporary) }
+  // The task the session leaves open was planned after the other devices last saw the project.
+  await addTask(root, 'T002', 'claude/sonnet@high')
+  const deps = { catalog: both, preflight: passed, integration: async () => ({ ok: false, reason: 'remote-unreachable' }), publishSession: async () => ({ pushed: true, branch: 'main' }) }
+  await vibeLoop({ targetRoot: root, tag: 'pref11', prefer, tasks: 'T002', maxUnits: 1 }, { ...deps, execute: unfinished, publishCopy: async (context, { record }) => { records.push(JSON.parse(JSON.stringify(record))); return { pushed: true, refs: {} } } })
+  const record = records.at(-1), tip = await git(root, 'rev-parse', 'HEAD')
+  assert.deepEqual([record.recovery.taskId, record.prefer], ['T002', prefer])
+  const goOn = async (device, options) => {
+    const seen = []
+    await git(device, 'fetch', '-q', 'origin'); await git(device, 'remote', 'remove', 'origin')
+    const result = await vibeLoop({ targetRoot: device, tag: 'pref11', maxUnits: 1, ...options }, { ...deps, publishCopy: async () => ({ pushed: true, refs: {} }),
+      fetchCopy: async () => ({ remote: 'origin', state: tip, record, tip, snapshots: 0 }), execute: complete(device, seen) })
+    return [seen.map((entry) => [entry.task, shown(entry)]), result.prefer, JSON.parse(await readFile(result.manifest, 'utf8')).prefer]
+  }
+  assert.deepEqual(await goOn(devices[0], {}), [[['T002', `${prefer} preference`]], prefer, prefer])
+  assert.deepEqual(await goOn(devices[1], { provider: 'claude' }), [[['T002', 'claude/sonnet@high explicit']], undefined, undefined])
 })

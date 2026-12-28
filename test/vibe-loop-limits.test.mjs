@@ -8,7 +8,7 @@ import { executeVibeUnit } from '../src/vibe-loop.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot } from '../src/work-runtime.mjs'
-import { readLimits, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, LIMIT_EXIT } from '../src/provider-limits.mjs'
+import { readLimits, recordUsage, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, LIMIT_EXIT } from '../src/provider-limits.mjs'
 
 // A usage limit ends an attempt, not a unit: the loop moves the same task to the next combination SETTINGS
 // agents allows, waits for a reset without a model call when nothing is left, or stops on usage-limit.
@@ -127,6 +127,41 @@ test('리셋이 작업 시간 밖이면 usage-limit으로 멈추고(마감 관�
   assert.equal(next.ok, true, next.error)
   assert.deepEqual(second.calls.map(({ task, route }) => [task, route]), [['T002', 'codex/sol']])
   assert.equal((await readLimits(runtime)).entries.length, 1)
+})
+
+// The real preflight, with a claude on the path that answers its probe. Every window of the account is full at the start.
+async function fullAtStart(t, hours) {
+  const { root, runtime, temporary } = await setup(t, 'claude')
+  const { state, deps } = clock()
+  const bin = path.join(temporary, 'bin'), probes = path.join(temporary, 'probes')
+  await mkdir(bin)
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}\nif(process.argv.includes('--help'))console.log('--print');else{require('fs').appendFileSync(${JSON.stringify(probes)},'probe\\n');console.log(JSON.stringify({structured_output:{ran:true,exitCode:0,denied:false,note:'ok'}}))}`, { mode: 0o755 })
+  const resetAt = new Date(state.now + hours * 3600000).toISOString()
+  await recordUsage(runtime, { tool: 'claude', percent: 100, resetAt })
+  const unit = units(root, async () => 'complete')
+  return { root, resetAt, state, calls: unit.calls, probed: async () => (await readFile(probes, 'utf8').catch(() => '')).split('\n').length - 1,
+    run: (options) => vibeLoop({ targetRoot: root, maxUnits: 1, env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` }, ...options },
+      { ...deps, catalog: () => buildCatalog({ claude: CLAUDE }, ['claude']), execute: unit.execute }) }
+}
+
+test('시작할 때 모든 계정의 창이 가득 차 있으면 preflight 실패가 아니라 리셋까지 기다리고, probe를 통과한 뒤 단위를 띄운다', async (t) => {
+  for (const provider of [undefined, 'claude']) {
+    const { run, state, calls, resetAt, probed } = await fullAtStart(t, 1)
+    const result = await run({ tag: 'full1', provider })
+    assert.deepEqual([result.ok, result.reason, result.units], [true, 'max-units', 1], result.error)
+    assert.deepEqual([calls.map(({ task }) => task), await probed()], [['T001'], 1])
+    assert.ok(state.now >= Date.parse(resetAt))
+    const wait = (await events(result)).find((event) => event.type === 'limit-wait')
+    assert.deepEqual([wait.until, wait.limits.map(({ tool, reason }) => [tool, reason])], [resetAt, [['claude', 'usage-limit']]])
+  }
+})
+
+test('시작할 때 가득 찬 창의 리셋이 작업 시간 밖이면 리셋 시각을 알리고 usage-limit으로 멈춘다', async (t) => {
+  const { root, run, state, calls, probed } = await fullAtStart(t, 3)
+  const result = await run({ tag: 'full2', maxHours: 1 })
+  assert.deepEqual([result.ok, result.reason, result.units, calls.length, await probed(), state.sleeps.length], [true, 'usage-limit', 0, 0, 0, 0], result.error)
+  assert.match(result.hint, /^claude (\d{2}-\d{2} )?\d{2}:\d{2}까지 사용량 한도 — 그 뒤 다시 실행하세요$/)
+  assert.match(await readFile(path.join(root, result.report), 'utf8'), /- loop stopped: usage-limit — claude .*까지 사용량 한도/)
 })
 
 test('과부하는 차단하지 않고 같은 후보로 한 번 짧게 다시 띄운 뒤 다음 후보로 간다', async (t) => {

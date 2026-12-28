@@ -22,6 +22,8 @@ import { processAlive } from './loop-control.mjs'
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const STATE = 'spec/STATE.md'
 const NEXT_LIMIT = 3
+// Options of `vibe task gaps` alone.
+const GAPS_OPTIONS = ['provider', 'model', 'effort', 'parallel', 'timeoutMs', 'dryRun']
 // result lines still holding the template text (`at` is fine when --at replaces it).
 const UNFILLED = /^- (outcome|at|verified|limits): <[^>]*>$/
 
@@ -29,8 +31,12 @@ const UNFILLED = /^- (outcome|at|verified|limits): <[^>]*>$/
 const checkoutWork = async (options) => (await import('./work-groups.mjs')).inspectWork(options)
 
 export async function vibeTask(options = {}, { now = () => new Date(), coord, assertImplementationWorkspace = assertTaskWorkspace, env = process.env, inspectWork = checkoutWork } = {}) {
+  if (options.step === 'gaps') return (await import('./task-gaps.mjs')).taskGaps(options)
+  // Never ignored: `done --dry-run` would close the task.
+  const misplaced = GAPS_OPTIONS.filter((name) => options[name] !== undefined)
+  if (misplaced.length) fail(`${misplaced.map((name) => `--${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`).join(', ')}는 vibe task gaps에서만 씁니다.`)
   if (options.step === 'reserve') return reserveTaskIds(options)
-  if (!['start', 'done'].includes(options.step) || !TASK_ID.test(options.task ?? '')) fail('vibe task start T### --tag <tag> | vibe task done T### --tag <tag> [--at <sha>] [--force-other] | vibe task reserve --tag <tag> [--count n]')
+  if (!['start', 'done'].includes(options.step) || !TASK_ID.test(options.task ?? '')) fail('vibe task start T### --tag <tag> | vibe task done T### --tag <tag> [--at <sha>] [--force-other] | vibe task reserve --tag <tag> [--count n] | vibe task gaps <T###> ...')
   const inspection = await inspectWorkspace({ targetRoot: options.targetRoot })
   if (options.step === 'start') await assertImplementationWorkspace({ ...options, workspace: inspection })
   const board = await readTaskBoard({ targetRoot: options.targetRoot, inspection })

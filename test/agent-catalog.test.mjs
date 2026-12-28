@@ -7,7 +7,7 @@ import { accountIdentity, accountLines, accountUsageReport, asksUsage, agentCata
 import { formatRoute } from '../src/agent-policy.mjs'
 import { routeAgent } from '../src/agent-route.mjs'
 import { translator } from '../src/ui-language.mjs'
-import { resetLabel, USAGE_TTL_MS } from '../src/provider-limits.mjs'
+import { limitStore, resetLabel, USAGE_TTL_MS } from '../src/provider-limits.mjs'
 
 const CLAUDE_HELP = `Usage: claude [options] [command] [prompt]
 
@@ -203,12 +203,25 @@ test('the usage command runs under the account\'s profile, and an answer without
   for (const answer of [lines(result), ok('not json'), { ...lines(report), code: 1 }]) assert.equal(await read(answer), null)
 })
 
-test('Antigravity is not asked for usage: its usage command reports the windows of model groups only', async () => {
-  const calls = []
-  assert.equal(asksUsage('agy'), false)
-  assert.equal(await accountUsageReport('agy', 'team', { env: {}, place: null, entries: [{ tool: 'agy', label: 'team', dir: '/profile/team' }],
-    call: async (command, args) => { calls.push([command, ...args]); return ok('{}') } }), null)
-  assert.deepEqual(calls, [])
+test('Antigravity usage is read by its usage command under each profile, and `gusta agents` shows the percent and the reset', async () => {
+  const calls = [], now = Date.now(), reset_time = new Date(now + 86400000).toISOString()
+  const answer = JSON.stringify({ status: 'SUCCESS', command: { name: 'usage', data: { groups: [{ buckets: [{ id: 'gemini-weekly', window: 'weekly', remaining_fraction: 0.36, reset_time }] }] } } })
+  const entries = [{ tool: 'agy', label: 'team', dir: '/profile/team' }]
+  const read = (label, result) => accountUsageReport('agy', label, { env: {}, place: null, entries,
+    call: async (command, args, { timeout }) => { calls.push([command, args, timeout]); return result } })
+  assert.equal(asksUsage('agy'), true)
+  const seen = { percent: 64, resetAt: reset_time, windows: [{ spanMs: 7 * 86400000, percent: 64, resetAt: reset_time }] }
+  for (const label of ['team', 'default']) assert.deepEqual(await read(label, ok(answer)), seen)
+  // The profile argument stands before the subcommand.
+  const usage = ['usage', '--output-format', 'json']
+  assert.deepEqual(calls, [['agy', ['--gemini_dir=/profile/team', ...usage], 5000], ['agy', usage, 5000]])
+  for (const result of [{ code: 1, stdout: '', stderr: 'Error: Please sign in to view account usage.' }, { ...ok(answer), code: 1 }, ok('not json'), ok(''), ok('{}'), ok('null'),
+    { missing: true, code: null, stdout: '', stderr: '' }]) assert.equal(await read('team', result), null)
+
+  const { tools } = await agentCatalog({}, { call: fakeCall({ agy: { '--version': ok('1.6.4\n'), 'login --status': ok('Signed in.\n') } }), agents: '?', now: () => now, place: null, accounts: () => [],
+    limits: async () => limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage: { 'agy/default': { ...seen, at: new Date(now).toISOString() } } })) })
+  const [line] = accountLines(tools.find(({ tool }) => tool === 'agy'), now)
+  assert.ok(line.endsWith(`\t사용량 64%\t리셋 ${resetLabel(reset_time, now)}`), line)
 })
 
 test('Codex usage is read through its app-server under each label\'s profile, and anything but a reply is no figure', async () => {

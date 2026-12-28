@@ -25,12 +25,13 @@ const namesFailure = (text, { command, test }) => [...text.matchAll(/^- failing:
 
 // Writes task `id` and its STATE row in the checkout `root` and commits those two files.
 // first: it is the next task to run, else an open task behind the ones that wait.
-export async function writeRepairTask(root, id, { slug, title, goal, notes, acceptance, first = false }) {
+// run: the planned `run:` it carries (the one of the task it fixes), null for none.
+export async function writeRepairTask(root, id, { slug, title, goal, notes, acceptance, first = false, run = null }) {
   const file = path.join(root, 'spec/STATE.md')
   let text = await readFile(file, 'utf8')
   const rev = tableRows(sections(text).get('ssot')).find(([domain]) => domain === 'ARCH')?.[1] ?? '1'
   const taskPath = `spec/tasks/${id}.${slug}.md`
-  await writeFile(path.join(root, taskPath), `---\ngusta-kind: task\n---\n# ${id} ${title}\n> st:todo | ssot:- | base:ARCH@${rev} | dep:- | run:-\n\n## goal\n${goal}\n\n## acceptance\n- [ ] ${acceptance}\n\n## impl notes\n${notes.map((note) => `- ${note}`).join('\n')}\n\n## result\n`)
+  await writeFile(path.join(root, taskPath), `---\ngusta-kind: task\n---\n# ${id} ${title}\n> st:todo | ssot:- | base:ARCH@${rev} | dep:- | run:${run ?? '-'}\n\n## goal\n${goal}\n\n## acceptance\n- [ ] ${acceptance}\n\n## impl notes\n${notes.map((note) => `- ${note}`).join('\n')}\n\n## result\n`)
   // The first line of next runs first, so there it would pass the tasks already waiting.
   const listed = first || !tableRows(sections(text).get('tasks') ?? []).some((row) => row.at(-1) === 'todo')
   text = text.replace(/(## tasks\n[\s\S]*?)(?=\n## |$)/, (section) => `${section.trimEnd()}\n| ${id} | ${title} | ARCH | - | todo |\n`)

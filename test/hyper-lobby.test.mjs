@@ -9,7 +9,7 @@ import { accounts, addAccount } from '../src/accounts.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { openConversation } from '../src/conversations.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
-import { CONTRACT, hyperStateDir } from '../src/hyper-contract.mjs'
+import { CONTRACT, hyperStateDir, serverFile } from '../src/hyper-contract.mjs'
 import { limitsFile, limitsRuntime, readLimits, recordLimit, recordUsage, routingPace } from '../src/provider-limits.mjs'
 import { readSetup } from '../src/chat-setup.mjs'
 import { globalSettingsFile, readSettings } from '../src/settings.mjs'
@@ -33,10 +33,12 @@ const toolStates = (usable, reasons = {}) => ['claude', 'codex', 'agy'].map(tool
   ? { tool, available: true, reason: null } : { tool, available: false, reason: reasons[tool] ?? 'not-installed' })
 const modelState = (tool, model, models, usable = tool ? [tool] : [], reasons) => ({ ...runningState(tool, model, models), tools: toolStates(usable, reasons) })
 
+// No test starts a tool of the machine to read its own setting: the answer would differ by machine.
+const ownModel = async () => null
+
 // The lobby with the conversations service of the same server.
 function create({ services, ...rest }) {
-  // No test starts a real tool to read its own setting.
-  const context = { env: process.env, clock: Date.now, ...rest, deps: { ownModel: async () => null, ...rest.deps }, journal: { subscribe: () => () => {}, ...rest.journal } }
+  const context = { env: process.env, clock: Date.now, ...rest, deps: { ownModel, ...rest.deps }, journal: { subscribe: () => () => {}, ...rest.journal } }
   const conversations = conversationsModule.create({ ...context, services: {} })
   const service = createLobby({ ...context, services: { conversations, ...services } })
   return { ...service, dispose: () => stop(service, conversations) }
@@ -54,8 +56,14 @@ setInterval(() => { try { process.kill(startedBy, 0) } catch { process.exit() } 
 
 async function lobby(t, deps = {}) {
   const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-lobby-')))
-  const saved = ['XDG_CONFIG_HOME', 'XDG_STATE_HOME'].map(key => [key, process.env[key]])
-  for (const [key] of saved) process.env[key] = path.join(temporary, key)
+  const saved = ['XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'PATH'].map(key => [key, process.env[key]])
+  for (const key of ['XDG_CONFIG_HOME', 'XDG_STATE_HOME']) process.env[key] = path.join(temporary, key)
+  // A process that the code under test starts takes no injected answer: it finds these before a tool of the machine.
+  // A tool that a test brings goes before them on PATH.
+  const noTools = path.join(temporary, 'no-tools')
+  await mkdir(noTools)
+  for (const tool of ['claude', 'codex', 'agy']) await writeFile(path.join(noTools, tool), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  process.env.PATH = noTools + path.delimiter + process.env.PATH
   const root = path.join(temporary, 'projects')
   await mkdir(root)
   const frames = [], records = []
@@ -67,7 +75,7 @@ async function lobby(t, deps = {}) {
     const { installed, loggedIn } = (await deps.agentCatalog()).tools.find(entry => entry.tool === tool)
     return installed ? loggedIn : null
   }
-  const context = { root, env: process.env, journal, clock: Date.now, deps: { readSetup: async () => setup, accountSignIn, ...deps } }
+  const context = { root, env: process.env, journal, clock: Date.now, deps: { readSetup: async () => setup, accountSignIn, ownModel, ...deps } }
   // Hooks run in the order they were added. A service still writes until it is disposed, so the folder goes last.
   const stops = []
   t.after(async () => {
@@ -961,6 +969,39 @@ else {
   await assert.rejects(turn(), /No account is available/)
 })
 
+test('a fixed chat is refused with the reset when the group of its selected model is full, and goes on with the other group', async t => {
+  const { root } = await lobby(t)
+  await addAccount('agy', 'backup')
+  const directory = path.join(root, 'limits'), { env, calls } = await fakeCoordinator(root, 'agy')
+  const resetAt = new Date(Date.now() + 3600000).toISOString()
+  for (const account of ['default', 'backup']) await recordUsage(directory, { tool: 'agy', account, percent: 0, resetAt, groups: [{ id: '3p', percent: 100, resetAt }] })
+  const turn = model => embeddedChat({ root, env, orchestrator: 'agy', limitsDirectory: directory, model }).turn('Go', new AbortController().signal)
+  await assert.rejects(turn('claude-opus-5-5'), /No account is available for agy.*\d\d:\d\d/)
+  await turn('gemini-neon')
+  assert.deepEqual((await calls()).map(({ args }) => args[args.indexOf('--model') + 1]), ['gemini-neon'])
+})
+
+test('a fixed chat with one sign-in is refused at a full window of its selected model, and leaves a guessed reset to the tool', async t => {
+  const { root } = await lobby(t)
+  const directory = path.join(root, 'limits'), { env, calls } = await fakeCoordinator(root, 'agy')
+  const resetAt = new Date(Date.now() + 3600000).toISOString()
+  const full = (own, group) => recordUsage(directory, { tool: 'agy', percent: own, resetAt, groups: [{ id: '3p', percent: group, resetAt }] })
+  const turn = model => embeddedChat({ root, env, orchestrator: 'agy', limitsDirectory: directory, model }).turn('Go', new AbortController().signal)
+  const refused = /No account is available for agy.*\d\d:\d\d/
+  await full(0, 100)
+  await assert.rejects(turn('claude-opus-5-5'), refused)
+  await turn('gemini-neon')
+  await turn()
+  await full(100, 0)
+  await assert.rejects(turn('gemini-neon'), refused)
+  await assert.rejects(turn(), refused)
+  await turn('claude-opus-5-5')
+  await full(0, 0)
+  await recordLimit(directory, { kind: 'rate-limit', tool: 'agy' })
+  await turn()
+  assert.deepEqual((await calls()).map(({ args }) => args.includes('--model') ? args[args.indexOf('--model') + 1] : null), ['gemini-neon', null, 'claude-opus-5-5', null])
+})
+
 test('a changed model alone goes on in the same coordinator, a changed tool or account opens a new one', async t => {
   const { root } = await lobby(t)
   await addAccount('claude', 'backup')
@@ -1374,6 +1415,56 @@ test('with every tool limited the lobby shows the one that a limit holds for one
   assert.deepEqual([tool, args[args.indexOf('--model') + 1]], ['claude', 'sonnet'])
 })
 
+test('the lobby counts agy by the group of the model it would run, with the whole catalog at hand', async t => {
+  const { root, frames, start } = await lobby(t, { agentCatalog: async () => buildCatalog({
+    agy: { installed: true, loggedIn: true, models: ['gemini-neon', 'claude-opus-5-5'].map(model => ({ model, efforts: ['high'], context: null })) },
+    claude: { installed: true, loggedIn: true, models: [{ model: 'sonnet', efforts: ['high'], context: null }] },
+  }) })
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'agy')
+  await mkdir(path.dirname(globalSettingsFile()), { recursive: true })
+  await writeFile(globalSettingsFile(), '# SETTINGS\n\n- agents: agy,claude\n')
+  const { service, post } = start(env)
+  const at = hours => new Date(Date.now() + hours * 3600000).toISOString()
+  const full = (own, group) => recordUsage(path.join(hyperStateDir(process.env), 'lobby'), { tool: 'agy', percent: own, resetAt: at(2), groups: [{ id: '3p', percent: group, resetAt: at(1) }] })
+  const turn = async () => {
+    await ask(frames, post, 'Go')
+    const { tool, args } = (await calls()).at(-1)
+    return [tool, args.includes('--model') ? args[args.indexOf('--model') + 1] : null]
+  }
+  // Automatic: the own setting of agy is full, whatever room its other group has.
+  await full(100, 0)
+  assert.deepEqual(await turn(), ['claude', null])
+  // Chosen: refused until its own group resets, also when the other one resets earlier. Another model goes on.
+  await service.chooseModel({ choice: { tool: 'agy' } })
+  await full(100, 100)
+  await assert.rejects(turn(), error => /agy.*(usage limit|사용량 한도)/.test(error.message) && !error.message.includes('opus'))
+  await full(100, 0)
+  await service.chooseModel({ tool: 'agy', model: 'claude-opus-5-5' })
+  assert.deepEqual(await turn(), ['agy', 'claude-opus-5-5'])
+  await full(0, 100)
+  await assert.rejects(turn(), /agy\/[a-z+]*opus/)
+  assert.deepEqual((await calls()).map(({ tool }) => tool).filter((tool, index, all) => tool !== all[index - 1]), ['claude', 'agy'])
+})
+
+test('with one sign-in for each tool the automatic lobby reads the switch rule by the group of the model it would run', async t => {
+  const engine = fakeEngine()
+  const agy = ['gemini-neon', 'claude-opus-5-5']
+  const { start } = await lobby(t, { editorChat: engine.editorChat, readSetup: async () => ({ ...setup, policy: { ...setup.policy, tools: ['agy', 'claude'], switchAt: 90 }, tools: ready('agy', 'claude') }),
+    agentCatalog: async () => buildCatalog({ agy: { installed: true, loggedIn: true, models: agy.map(model => ({ model, efforts: ['high'], context: null })) } }) })
+  const { service, post } = start()
+  await post({ type: 'send', text: 'hi' })
+  const resetAt = new Date(Date.now() + 3600000).toISOString()
+  const route = async (own, group, model) => {
+    await recordUsage(path.join(hyperStateDir(process.env), 'lobby'), { tool: 'agy', percent: own, resetAt, groups: [{ id: '3p', percent: group, resetAt }] })
+    return (await engine.opened[0].selectRoute(undefined, model ? { agy: model } : {})).tool
+  }
+  const [mine, other] = agy
+  assert.deepEqual([await route(10, 95, other), await route(10, 95, mine), await route(10, 95)], ['claude', 'agy', 'agy'])
+  assert.deepEqual([await route(95, 10, other), await route(95, 10, mine), await route(95, 10)], ['agy', 'claude', 'claude'])
+  await service.dispose()
+})
+
 // Claude, Codex and their accounts as a catalog, both with fake programs that note their calls.
 async function twoTools(t, { agents = 'claude,codex', orchestrator, backup = false } = {}) {
   const models = { claude: ['opus', 'sonnet'], codex: ['terra'] }
@@ -1642,9 +1733,14 @@ test('an answer to an open proposal that waits for the agent tools holds a move 
 })
 
 test('the real engine starts an approved proposal that waited for the agent tools once and a move waits for that, and the command sent after it runs by itself', { skip: process.platform === 'win32' }, async t => {
-  const { root, frames, journal, start } = await lobby(t)
+  const { root, frames, journal, start, stops } = await lobby(t)
   const { env: found } = await fakeCoordinator(root, 'claude')
-  const { env, running } = await runningPlan(t, root, path.dirname(root))
+  // The server of the lobby reads the usage of the accounts each day. Without its record the run of the plan starts that read,
+  // a process that outlives the test and asks the tools of the machine.
+  await mkdir(path.dirname(serverFile(process.env)), { recursive: true })
+  await writeFile(serverFile(process.env), '{}')
+  const { env, running, ended } = await runningPlan(t, root, path.dirname(root))
+  stops.push(ended)
   const owner = { on: false, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
   const { post, service, conversations } = start({ ...env, PATH: found.PATH }, { owner })
   const of = type => frames.filter(({ data }) => data.type === type).map(({ data }) => data)

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { AGENT_TOOLS } from './providers.mjs'
 import { EFFORTS, parseRun } from './spec-format.mjs'
+import { SkillPackageError } from './errors.mjs'
 
 // SETTINGS `agents` is the owner's policy text. `agents-route` is the interpretation the session
 // that saved the text wrote, so routing never needs a model call. Pure: callers pass the values in.
@@ -97,6 +98,28 @@ export function parseEfforts(value) {
 }
 // Read by every caller that starts a session of one of the roles. A value that is not valid sets no role.
 export const effortsFromSettings = (entries) => ({ ...parseEfforts(entries.find((entry) => entry.key === 'agents-efforts')?.value) })
+
+// A coordinator's preference (`--prefer`): `<tool>[/<model>][@<effort>]`, several in order with commas between them, as
+// [{ tool, model?, effort? }]. Another form is a typing mistake, refused before a session starts.
+export function parsePreferences(value) {
+  return String(value).split(',').map((part) => {
+    const item = part.trim(), [name, effort, more] = item.split('@'), at = name.indexOf('/')
+    const tool = at < 0 ? name : name.slice(0, at), model = at < 0 ? null : name.slice(at + 1)
+    // The tools, the characters of a model and the efforts are those of a task's run:.
+    if (more !== undefined || !parseRun(`${tool}/${model ?? 'any'}@${effort ?? 'low'}`)) {
+      throw new SkillPackageError(`--prefer의 "${item}"을(를) 읽을 수 없습니다. <도구>[/<모델>][@<에포트>]를 쉼표로 이어 적으세요. 예: codex,claude/opus@high (도구 ${AGENT_TOOLS.join('|')}, 에포트 ${EFFORTS.join('|')})`)
+    }
+    return { tool, ...(model ? { model } : {}), ...(effort ? { effort } : {}) }
+  })
+}
+// The preferences in a command's options, [] without one. The one check of --prefer beside the options that pin the tool or
+// the model of the same sessions. An effort, a difficulty and the pins of a reviewer go with it.
+export function preferencesOf(options) {
+  if (options.prefer === undefined) return []
+  const pins = [options.provider && options.provider !== 'auto' && '--provider', options.providers && '--providers', options.model && '--model'].filter(Boolean)
+  if (pins.length) throw new SkillPackageError(`--prefer는 ${pins.join('·')}과 함께 쓸 수 없습니다. --prefer는 조정자의 선택이라 지금 못 쓰면 다음 조합으로 넘어가고, ${pins.join('·')}은 사용자가 고정한 값입니다. 사용자가 지정한 도구·모델이면 --prefer를 빼세요.`)
+  return parsePreferences(options.prefer)
+}
 
 // entries: readSettings().settings. A route saved in another place interprets another text.
 export function policyFromSettings(entries) {

@@ -11,11 +11,13 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 - UI 비교에 백엔드·인증·시드 데이터가 필요하면 있는 샌드박스(Storybook, ARCH의 mock 스위치)를 $PORT로 띄우고, 없으면 [scaffold](scaffold.md)를 읽고 쓴다.
 
 ## 2. 준비
+- 이 대화의 첫 맡김 전과 맡긴 세션이 한도에 걸린 뒤에 `gusta agents brief`를 읽는다. 고른 조합은 start에 `--prefer <tool>[/<model>][@<effort>][,…]`로 넘기고, 다른 조합이 돌았으면 이유와 함께 보고한다.
+- `--provider`·`--model`·`--effort`는 사용자가 말한 것에만 쓴다.
 - `vibe status --section summary`의 settings.ab-mode를 따른다. 이번만 우선순위를 말했으면 start에 `--mode speed|balanced|tokens`를 준다. 이어갈 때는 `vibe ab status`의 mode를 따른다.
 - 속도 우선(speed)은 각 안을 바로 병렬로 만든다. 균형(balanced, 기본)·토큰 우선(tokens)은 이미 찾은 공통 타입·호출 계약만 start에 `--context <경로>:<시작줄>-<끝줄>`로 필요한 만큼 붙인다. 발췌는 합계 8 KiB 이내로 하고 이를 위한 탐색 세션은 열지 않는다.
 - 추천 방식과 비교할 차이는 개별 접근에만 쓴다. 비밀값은 발췌와 공통 글에 넣지 않는다.
 
-`vibe ab start <slug> --variants <n> --shared-file <공통> [--scaffold-prompt <file> | --scaffold <ref>] [--setup '<의존성 설치>'] [--reuse <의존성 폴더> ...] [--copy <미추적 파일> ...] --json`
+`vibe ab start <slug> --variants <n> --shared-file <공통> [--scaffold-prompt <file> | --scaffold <ref>] [--setup '<의존성 설치>'] [--reuse <의존성 폴더> ...] [--copy <미추적 파일> ...] [--prefer <조합>] --json`
 - 미커밋 변경으로 거절되면 사용자 변경을 임의로 커밋하지 않고 묻는다.
 - shared: 변형 공통 글 — 목표·제약·지킬 결정(`vibe brief` 블록)·볼 화면·완료 기준.
 - start·run·exec·bench 결과의 `published.pushed:false`는 이유와 함께 보고한다 — 그 상태로는 다른 기기에서 이어 갈 수 없다.
@@ -25,7 +27,7 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 변형마다 그 변형의 접근을 `<dir>/<v>.md`에 쓴다.
 - tokens에서 두 안 이상이 같은 독립 모듈을 새로 만들 때만 첫 run에 `--share a:c:src/util.ts`처럼 작성 안·받을 안·경로를 지정한다(여럿이면 반복). 실익이 작은 중복, 비교 축, mock은 제외한다.
 - 두 안에 같은 파일 경로와 인터페이스를 적고, 받을 안도 복사 없이 구현할 수 있게 요구사항을 남긴다. 결과의 transfers에 skipped가 있으면 그 안의 동작을 확인한다.
-- 기본: `vibe ab run <slug> --all --prompt-dir <dir> [--allow-tool '<태스크 검사 명령 규칙>'] --json`을 백그라운드로 한 번(`--provider`·`--effort`는 사용자가 고를 때만). 한 변형만은 `--variant <v> --prompt-file <file>`.
+- 기본: `vibe ab run <slug> --all --prompt-dir <dir> [--allow-tool '<태스크 검사 명령 규칙>'] --json`을 백그라운드로 한 번. 한 변형만은 `--variant <v> --prompt-file <file>`.
 - 결과에 scaffoldTouched·scaffoldResidue가 있으면 [scaffold](scaffold.md)대로 처리한다.
 - 발췌·파일 전달이 없을 때만 네이티브 하위 세션 도구도 된다(worktree 경로·shared+접근을 주고 커밋·서버·scaffold 수정은 금지). 같은 대화에서 역할만 바꿔 변형을 직접 만들지 않는다.
 - 네이티브 하위 세션이 끝나면 `vibe ab publish <slug> --json`으로 변형을 커밋해 원격에 올린다.

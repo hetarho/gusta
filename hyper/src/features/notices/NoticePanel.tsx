@@ -6,6 +6,7 @@ import type { Notice } from '../../api/transport';
 import { prefersReducedMotion, REDUCED_FADE, SURFACE_EASE, SURFACE_ENTER, SURFACE_LEAVE } from '../../app/motion';
 import type { View } from '../../app/store';
 import { t, type Language } from '../../i18n/strings';
+import { TabRow } from '../../ui/TabRow';
 import { noticeKey, type FollowLink } from './NoticeBody';
 import type { Way } from './NoticeCard';
 import { NoticeList } from './NoticeList';
@@ -31,7 +32,6 @@ type PanelProps = {
 function Surface({ notices, unread, lang, read, readAll, open, close, opener, now = () => new Date() }: PanelProps) {
   const present = useIsPresent();
   const dialog = useRef<HTMLDivElement>(null);
-  const tabRow = useRef<HTMLDivElement>(null);
   const grip = useDragControls();
   const id = useId();
   const [tab, setTab] = useState<Tab>(unread.length ? 'unread' : 'all');
@@ -68,15 +68,6 @@ function Surface({ notices, unread, lang, read, readAll, open, close, opener, no
     // One that was read in the list has left the stack.
     if (top && !unread.includes(top)) setHeld(null);
     setTab(next);
-  };
-  const onTabKey = (event: KeyboardEvent) => {
-    const at = tabs.indexOf(tab);
-    const next = { ArrowRight: (at + 1) % tabs.length, ArrowLeft: (at + tabs.length - 1) % tabs.length,
-      Home: 0, End: tabs.length - 1 }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    choose(tabs[next]);
-    tabRow.current!.querySelectorAll<HTMLElement>('[role="tab"]')[next].focus();
   };
 
   // What lies behind the panel is covered, and Escape would not reach the panel from there.
@@ -156,15 +147,9 @@ function Surface({ notices, unread, lang, read, readAll, open, close, opener, no
             <button type="button" onClick={moveAll}>{t(lang, 'noticesReadAll')}</button>
           </div>
         )}
-        <div ref={tabRow} className="notice-tabs" role="tablist" aria-label={t(lang, 'notices')} onKeyDown={onTabKey}>
-          {tabs.map((name) => (
-            <button key={name} type="button" role="tab" id={`${id}-${name}`} aria-selected={tab === name}
-              aria-controls={tab === name ? `${id}-view` : undefined} tabIndex={tab === name ? 0 : -1}
-              onClick={() => choose(name)}>
-              {name === 'all' ? t(lang, 'noticesAll') : `${t(lang, 'noticesUnread')}${unread.length ? ` ${unread.length}` : ''}`}
-            </button>
-          ))}
-        </div>
+        <TabRow id={id} label={t(lang, 'notices')} chosen={tab} choose={choose}
+          tabs={tabs.map((name) => ({ name, text: name === 'all' ? t(lang, 'noticesAll')
+            : `${t(lang, 'noticesUnread')}${unread.length ? ` ${unread.length}` : ''}` }))} />
         <div className="notice-view" role="tabpanel" id={`${id}-view`} aria-labelledby={`${id}-${tab}`}>
           {tab === 'unread'
             ? <UnreadNotices notices={top ? [top, ...following] : []} lang={lang} now={now}

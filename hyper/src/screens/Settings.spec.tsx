@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { HttpError } from '../api/transport';
 import { mountAccounts } from '../features/accounts/fixture';
-import { mount } from '../test/harness';
+import { mount, pressTab } from '../test/harness';
 
 let app: { unmount: () => Promise<void> };
 afterEach(async () => {
@@ -21,12 +21,54 @@ it.each([
   expect(view.host.querySelector('[aria-label="Add to home screen"] p')!.textContent).toBe(text);
 });
 
+const parts = (host: Element) => [...host.querySelectorAll('.conversation [role="tabpanel"] > section')].map((part) => part.getAttribute('aria-label'));
+const tabs = (host: Element) => [...host.querySelectorAll<HTMLElement>('.conversation [role="tab"]')];
+const chosenTab = (host: Element) => tabs(host).filter((tab) => tab.getAttribute('aria-selected') === 'true').map((tab) => tab.textContent);
+
+it('opens on Screen and shows on each tab its own parts only, in their order', async () => {
+  const view = await mount({ answers: {
+    '/api/settings': { settings: [], errors: [] },
+    '/api/tools': { setting: 'on', running: false, waiting: false, checkedAt: null, tools: [] },
+  } });
+  app = view;
+  await view.click('Settings');
+  expect(tabs(view.host).map((tab) => tab.textContent)).toEqual(['Screen', 'GUSTA', 'Connection']);
+  expect(chosenTab(view.host)).toEqual(['Screen']);
+  expect(parts(view.host)).toEqual(['Language', 'Theme', 'Notifications', 'Add to home screen', 'Voice mode']);
+  await pressTab(view.host, 'GUSTA');
+  expect(parts(view.host)).toEqual(['GUSTA settings · every project', 'Agent tools']);
+  await pressTab(view.host, 'Connection');
+  expect(chosenTab(view.host)).toEqual(['Connection']);
+  expect(parts(view.host)).toEqual(['Pair another device', 'Preview domain', 'External access']);
+});
+
+it('moves the tabs with the arrow keys and keeps their line outside of what scrolls', async () => {
+  const view = await mount();
+  app = view;
+  await view.click('Settings');
+  const key = (name: string) => act(async () => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+  });
+  tabs(view.host)[0].focus();
+  for (const [name, tab] of [['ArrowRight', 'GUSTA'], ['ArrowRight', 'Connection'], ['ArrowRight', 'Screen'], ['ArrowLeft', 'Connection']]) {
+    await key(name);
+    expect(chosenTab(view.host)).toEqual([tab]);
+    expect(document.activeElement!.textContent).toBe(tab);
+  }
+  const line = view.host.querySelector('.conversation [role="tablist"]')!;
+  expect(line.closest('.chat-scroll')).toBeNull();
+  const panel = view.host.querySelector('.conversation [role="tabpanel"]')!;
+  expect(panel.classList.contains('chat-scroll')).toBe(true);
+  expect(document.activeElement!.getAttribute('aria-controls')).toBe(panel.id);
+});
+
 it('shows a requested pairing code with its remaining minutes until the time is up or the view closes', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   const view = await mountAccounts();
   app = view;
   await view.home();
   await view.click('Settings');
+  await pressTab(view.host, 'Connection');
   const section = () => view.host.querySelector('[aria-label="Pair another device"]')!;
   const shown = () => section().querySelector('[role="status"]')?.textContent ?? null;
   const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
@@ -61,6 +103,7 @@ it('shows a requested pairing code with its remaining minutes until the time is 
   await view.home();
   await vi.waitFor(() => expect(view.host.querySelector('[aria-label="Pair another device"]')).toBeNull());
   await view.click('Settings');
+  await pressTab(view.host, 'Connection');
   expect(shown()).toBeNull();
 });
 

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { HttpError, type HyperEvent, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
+import { openSettings } from '../../test/harness';
 
 const TOKEN = 'fixture-dns-token';
 const none = { host: '-', state: 'none', steps: [] as object[] };
@@ -39,7 +40,7 @@ async function open() {
   document.body.append(host);
   const root = createRoot(host);
   await act(async () => root.render(<App store={store} />));
-  await act(async () => store.navigate({ stream: 'settings', screen: 'settings' }));
+  await openSettings({ host, store }, 'Connection');
   const section = () => host.querySelector('[aria-label="External access"]')!;
   const dialog = () => host.querySelector<HTMLElement>('[role="dialog"]');
   const button = (name: string) => [...(dialog() ?? section()).querySelectorAll('button')]

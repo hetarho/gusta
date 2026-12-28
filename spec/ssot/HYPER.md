@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r79 | One always-on server commands every project and administers itself from the owner's phone.
+> r80 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -862,6 +862,18 @@ gusta-first: [1, 2, 5]
     - A name that two versions must both recognise, the DNS mark and a settings key in the file, is written under its new name only by a release after one that reads both names and is kept. ← a return must find nothing it calls foreign or unknown
     - A person observes one move and one return on a host before another host gets it.
 - HYPER-60 [o] The web client's visible product name is GUSTA: in its title, in its texts and as the name a device installs it under. No tab, view or text of the client names Hyper →=ARCH-42.
+- HYPER-61 [o] The lobby's Settings is divided into three tabs, and each part is on one tab only. ← a part at the end of one long page was reached by scrolling past every other part
+  - The tabs and their parts, in this order:
+
+    | tab | parts |
+    |---|---|
+    | Screen | language, theme, device notifications, add to home screen, voice mode |
+    | GUSTA | GUSTA settings →=HYPER-44, agent tools |
+    | Connection | pair another device, preview domain, external access |
+  - Settings opens on Screen. A link that leads to one part opens Settings on the tab of that part.
+  - Only the place of a part changes. What a part shows and does stays its own decision's.
+  - The tab line stays in place while the parts under it scroll.
+  - A tab none of whose parts is shown to this session is not drawn.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta vps`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -898,7 +910,7 @@ gusta-first: [1, 2, 5]
 - exhibit: request that changes a screen → wireframes(Sketch) → owner(swipes | chooses ⇒ message prepared in its conversation | says what to change) → working variants on the go-ahead(Showcase) → owner(chooses) → spec and tasks
 - record: owner(room → Live) → proposal ⇒ new conversation with the request prepared | session at work | report ⇒ whole report
 - room menu: owner(menu button) → sheet(new conversation | project settings | inbox | Yammy | past conversations) → its sheet or action
-- settings: owner(room menu → project settings | lobby Settings → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
+- settings: owner(room menu → project settings | lobby Settings → GUSTA tab → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
 - inbox: owner(room menu → inbox) → kind → row(confirm ⇒ out of the inbox, one log line | answer or change ⇒ text into the input box)
 - kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → local land branch moves on to the remote one → success ⇒ commit on the folder's branch and the land branch(already the same there ⇒ no commit), input box | failure ⇒ reason, card stays
 - tool kit: owner chooses a tool → sends a message → no GUSTA for it in the folder and on the land branch ⇒ card above the input box → owner presses Install for the tool(work going ⇒ dimmed) → run without a model → commit reaches the land branch → workspace takes the files → the message is sent(fails ⇒ reason on the card, message stays)
@@ -924,6 +936,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r80 261228 HYPER-61+ The lobby's Settings is divided into three tabs (Screen, GUSTA, Connection), and each part is on one tab only.
 - r79 261228 HYPER-59✎ The alias spelled by the hand-over and the unit arguments → also by the check command that the first run's installing step gives its agent.
 - r78 261228 HYPER-57✎ HYPER-59✎ A declared development run a host for the whole table → for every subcommand, and `gusta web` alone answers there as on a machine with no host. One limit of a return → three: also a lobby outside bypass mode, and a hand-written settings line under a new name.
 - r77 261228 HYPER-57✎ HYPER-58✎ HYPER-59✎ `gusta web` alone named `gusta vps` everywhere and printed the service's status → names `gusta web serve` on macOS and Windows and prints a server of the caller's own without systemd. Answers to a session → also what the server tells one, with one clause that sends a session to the alias when `web` is unknown. The fourth unit description and the DNS mark → in the table, unchanged in Release 1. A settings key under both names → the file holds the old key alone. `gusta web` lost for sessions started after a return → for a conversation that goes on after it.

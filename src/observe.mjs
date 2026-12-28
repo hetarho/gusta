@@ -5,6 +5,7 @@ import { inspectWorkspace } from './workspace.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { readSettings } from './settings.mjs'
 import { readTimings, taskTimingRows, taskCheckSummary } from './check-cache.mjs'
+import { readWaits, waitsSummary } from './request-waits.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // SETTINGS observe: sessions note what looks off while they work, and the CLI adds one line per headless
@@ -89,5 +90,6 @@ export async function vibeObserve(options = {}, injected = {}) {
     await recordObservation(file, { kind: 'note', text, ...(options.ref ? { ref: oneLine(options.ref, REF) } : {}), ...(options.tag ? { tag: oneLine(options.tag, 40) } : {}) }, injected)
     return { schemaVersion: 1, ok: true, recorded: true }
   }
-  return { schemaVersion: 1, ok: true, observe: context.on, ...observeSummary(await readObservations(file), await readTimings(context.runtime)) }
+  return { schemaVersion: 1, ok: true, observe: context.on, ...observeSummary(await readObservations(file), await readTimings(context.runtime)),
+    unitWaits: waitsSummary(await readWaits(context.runtime, readObservations)) }
 }
