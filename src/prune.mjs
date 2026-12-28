@@ -672,6 +672,15 @@ function refusal(error) {
   return (refused.join(', ') || text).slice(-400)
 }
 
+// What the line of a comparisons removal says about the ones still open (ARCH-33), '' for none. It comes after the
+// removal, so a failure to read them is said in the line and fails nothing.
+async function openClause(root) {
+  const open = await import('./choices.mjs').then(({ openComparisons }) => openComparisons(root)).catch(() => null)
+  if (!open) return ' · 열린 비교를 읽지 못했습니다'
+  if (!open.length) return ''
+  return ` · 열린 비교 ${open.map(({ slug }) => slug).join(', ')} — 골랐으면 vibe ab keep <slug> --variant <v>, 고르지 않고 끝냈으면 vibe ab stop <slug> --remove, 나중에 볼 것이면 그대로 두세요`
+}
+
 // vibe prune --comparisons, for the end of a planning conversation (ARCH-33): what the removal does to comparisons, and
 // nothing to any other kind. Other sessions may work beside it that this clone has not heard of, so it reads no more
 // than the comparisons, their choices and what uses their paths. It takes a comparison whole or not at all: one that is
@@ -682,7 +691,7 @@ function refusal(error) {
 // reported, and is what the next end finds.
 async function sweepComparisons(context, { now = Date.now, measure = folderBytes }) {
   const skipped = 'prune-branches: false'
-  if (!(await readSetting({ root: context.root }, 'prune-branches'))) return { schemaVersion: 1, ok: true, skipped, summary: `정리: 비교를 그대로 두었습니다 · SETTINGS ${skipped}` }
+  if (!(await readSetting({ root: context.root }, 'prune-branches'))) return { schemaVersion: 1, ok: true, skipped, summary: `정리: 비교를 그대로 두었습니다 · SETTINGS ${skipped}${await openClause(context.root)}` }
   const [{ settleByRecord }, { made, abHold, abRelease, abForget }] = await Promise.all([import('./choices.mjs'), import('./vibe-ab.mjs')])
   const targetRoot = context.root
   const files = await readdir(path.join(context.runtime, 'ab')).catch((error) => { if (error.code === 'ENOENT') return []; throw error })
@@ -751,7 +760,7 @@ async function sweepComparisons(context, { now = Date.now, measure = folderBytes
     if (reason) kept.push({ comparison, reason, unlanded: true })
   }
   const counts = { removed: result.removed, freedBytes: result.freedBytes, keptUnlanded: kept.length }
-  return { schemaVersion: 1, ok: true, summary: pruneSummary(counts), ...counts, pruned: result.pruned, kept: kept.slice(0, 20), keptCount: kept.length }
+  return { schemaVersion: 1, ok: true, summary: pruneSummary(counts) + await openClause(context.root), ...counts, pruned: result.pruned, kept: kept.slice(0, 20), keptCount: kept.length }
 }
 
 // What only the clone knows about a run record (prune-records.mjs). A session branch is read here and as the

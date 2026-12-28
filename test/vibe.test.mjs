@@ -20,6 +20,10 @@ import { openClosing } from '../src/integration-closing.mjs'
 import { openIntegrationBranch } from '../src/integration-branch.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
 import { archiveTask, machines, MACHINES_STATE as STATE } from './helpers/vibe-fixture.mjs'
+import { abStart, abStop } from '../src/vibe-ab.mjs'
+import { choices } from '../src/choices.mjs'
+import { inspectWorkspace } from '../src/workspace.mjs'
+import { runtimeRoot } from '../src/work-runtime.mjs'
 
 const execute = promisify(execFile)
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -401,6 +405,34 @@ test('status: every open plan carries the stage its document has reached, in the
   assert.deepEqual({ route, design, counts, ideation }, { route: 'implementation', design: null, counts: { inbox: 0, remaining: 2, issues: 0 }, ideation: open })
   const { inbox, ...rest } = await vibeStatus({ targetRoot: root, section: 'inbox' })
   assert.deepEqual([inbox, rest], [[], shared])
+})
+
+test('status: the summary and the full output name the open comparisons of this machine from the last synced copy, and leave out what cannot be read', async (t) => {
+  const { a: root, b: other } = await machines(t)
+  const statuses = async () => Promise.all([vibeStatus({ targetRoot: root, section: 'summary', fetch: false }), vibeStatus({ targetRoot: root, fetch: false })])
+  assert.deepEqual((await statuses()).map((status) => 'comparisons' in status), [false, false])
+  // Older first, then by name. One ended without a choice still waits for it.
+  await abStart({ targetRoot: root, slug: 'zeta', basePort: 5301 })
+  await abStart({ targetRoot: root, slug: 'alpha', basePort: 5311 })
+  await abStart({ targetRoot: root, slug: 'picked', basePort: 5321 })
+  await abStop({ targetRoot: root, slug: 'alpha' })
+  const day = new Date().toISOString().slice(0, 10)
+  const open = ['zeta', 'alpha'].map((slug) => ({ slug, started: day }))
+  const choose = async (targetRoot, slug) => {
+    const group = (await choices({ targetRoot, archived: true })).groups.find((entry) => entry.id === `showcase:${slug}`)
+    await choices({ targetRoot, action: 'select', id: group.id, revision: group.revision, selected: ['b'] })
+  }
+  await choose(root, 'picked')
+  assert.deepEqual((await statuses()).map((status) => status.comparisons), [open, open])
+  // A choice made on another device counts once this clone synced it: status does not ask the remote.
+  await git(other, 'fetch', '-q', 'origin')
+  await choose(other, 'zeta')
+  assert.deepEqual((await statuses())[0].comparisons, open)
+  await choices({ targetRoot: root })
+  assert.deepEqual((await statuses())[0].comparisons, open.slice(1))
+  // A list that cannot be read leaves the field out and never fails the status.
+  await mkdir(path.join(runtimeRoot(await inspectWorkspace({ targetRoot: root })), 'ab/odd.json'))
+  assert.deepEqual((await statuses()).map((status) => 'comparisons' in status), [false, false])
 })
 
 test('explore timeboxes: one listing, row order, a row matches only its own `<id>.` file', async (t) => {

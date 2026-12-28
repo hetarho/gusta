@@ -5,6 +5,7 @@
 SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../../gusta-start/references/usage.md)로 이 단계 전 기준선을 시작하고 마감 응답(실패·주차 포함)에 summary·로컬 artifact를 붙인다.
 
 ## 1. 변형 설계
+- `vibe ab`는 고를 대안용이다. 한 브랜치의 동작 화면을 보여 주려면 `gusta web preview start --branch`(늘 켜진 서버가 없는 기기는 `vibe showcase serve --branch`)를 쓴다.
 - 고른 개수(2~6)와 비교 축을 따른다. 남긴 와이어프레임(`spec/ideation/<slug>/<name>.html`)을 프로젝트 코드로 옮긴다. 한 장이면 같은 화면의 서로 다른 동작을 비교하고, 7개 이상이면 먼저 추린다.
 - 변형마다 접근 하나: 목표·제약은 같고 방식은 확실히 다르게(사소한 차이 여럿보다 의미 있는 차이 하나). 사용자가 말한 안은 그대로 쓴다.
 - 변형은 spec/을 고치지 않고 기존 SSOT 결정·계약을 지킨다. 결정을 바꿔야 성립하는 안이면 변형 설명에 그 결정 ID를 적는다(4단계 gusta-update-ssot 재료).

@@ -71,6 +71,5 @@ user-invocable: false
 
 ## 8. 마감
 - 띄운 시안은 `vibe sketch stop <slug>`로 멈춘다.
-- 고르지 않고 끝낸 프로토타입이 아직 열려 있고 선택도 없으면 `vibe ab stop <slug> --remove`를 한 번 실행한다. 선택이 있거나 이미 닫혔으면 실행하지 않는다.
-- 대화를 마칠 때마다 이어서 `vibe prune --comparisons`를 실행하고 그 한 줄을 요약에 싣는다.
+- 대화를 마칠 때마다 이어서 `vibe prune --comparisons`를 실행하고 그 한 줄을 요약에 싣는다. 그 줄이 이름을 댄 비교는 같은 턴에 처리한다: 이 대화가 끝낸 것은 마무리하고, 이 대화가 만들지 않은 것은 사용자에게 묻는다.
 - `vibe log` 1줄. cfg.lang 요약: 진행 줄 / 요구사항 → 결정(ID@rev) → 태스크(T###, ref 브랜치) / 미룬 것 / 버린 것(이유) / plan-push 결과(브랜치, 실패 이유) / 다음 — 멈췄으면 "/gusta <slug> 기획 이어가기로 N단계부터", 끝났으면 "/gusta로 남은 작업 실행".
