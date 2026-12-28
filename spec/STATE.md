@@ -27,6 +27,7 @@ gusta-registered: true
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
 | project-kit-auto-update | open@261228 |
+| task-check-gate | open@261228 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
