@@ -19,6 +19,8 @@ import { archiveTask, execute, git, machines, signedIn } from './helpers/vibe-fi
 const MINUTE = 60 * 1000
 const past = { now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS + MINUTE }
 const line = (variants, space, kept) => `정리: 세션 0 · 통합 후보 0 · Yammy 후보 0 · 비교 변형 ${variants} · ${space} 확보 · 반영 전이라 보존 ${kept}`
+// What follows the counts while comparisons are still open.
+const still = (...slugs) => ` · 열린 비교 ${slugs.join(', ')} — 골랐으면 vibe ab keep <slug> --variant <v>, 고르지 않고 끝냈으면 vibe ab stop <slug> --remove, 나중에 볼 것이면 그대로 두세요`
 const reasons = (result) => result.kept.map(({ comparison, reason }) => [comparison, reason])
 const refs = async (root, ...under) => Object.fromEntries((await git(root, 'for-each-ref', '--format=%(refname) %(objectname)', ...under)).split('\n').filter(Boolean).map((entry) => entry.split(' ')))
 const names = async (root) => Object.keys(await refs(root, 'refs/heads/ab/')).map((name) => name.slice('refs/heads/ab/'.length))
@@ -100,7 +102,7 @@ test('--comparisons stores what the planning record settled, closes the variants
   const screen = await setup.serve('open', 'a'), open = await standing(setup, 'open')
 
   const first = await setup.sweep()
-  assert.equal(first.summary, line(4, '16 KB', 1), JSON.stringify(first))
+  assert.equal(first.summary, line(4, '16 KB', 1) + still('open'), JSON.stringify(first))
   assert.deepEqual(reasons(first), [['open', '소유자가 아직 고르지 않은 비교입니다.']])
   for (const [slug, selected, by] of [['kept', ['b'], 'record'], ['dropped', [], 'record'], ['picked', ['b'], undefined]]) {
     const stored = await selection(remote, slug)
@@ -118,7 +120,7 @@ test('--comparisons stores what the planning record settled, closes the variants
   // Within the time nothing more goes, and the stored choices are the same commits.
   const stored = await refs(remote, 'refs/gusta/choices/')
   const soon = await setup.sweep({ now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS - MINUTE })
-  assert.equal(soon.summary, line(0, '0 KB', 1))
+  assert.equal(soon.summary, line(0, '0 KB', 1) + still('open'))
   assert.deepEqual([await names(root), await names(remote), soon.pruned, await refs(remote, 'refs/gusta/choices/')], [branches, published(all), [], stored])
   assert.deepEqual(all.map((slug) => existsSync(file(slug))), [true, true, true, true, true])
 
@@ -301,7 +303,7 @@ test('a comparison another device started apart under the same name decides noth
   const state = async () => [await standing(setup, 'chosen'), await standing(setup, 'planned')], before = await state()
   assert.deepEqual(before.map(({ here, trees }) => [Object.keys(here).length, trees.length]), [[2, 2], [2, 2]])
   const result = await setup.sweep({ now: () => Date.now() + CLOSED_COMPARISON_KEEP_MS + MINUTE })
-  assert.deepEqual([result.summary, result.kept.map((entry) => entry.comparison)], [line(0, '0 KB', 2), slugs], JSON.stringify(result))
+  assert.deepEqual([result.summary, result.kept.map((entry) => entry.comparison)], [line(0, '0 KB', 2) + still('chosen', 'planned'), slugs], JSON.stringify(result))
   for (const { reason } of result.kept) assert.match(reason, /따로 시작한 다른 비교/)
   assert.deepEqual([await state(), screen.alive(), before[1].remote[choiceRef('planned')]], [before, true, undefined])
   // Once the other device ended and removed its own, the plan decides over the one here.
@@ -570,7 +572,7 @@ test('a comparison whose variants all landed loses its worktrees at once and its
   const branches = await names(root)
 
   const first = await setup.sweep(), asks = ['asked', '소유자가 변형 b를 고른 뒤 비교가 바뀌었고, 모든 변형이 반영되었습니다. 소유자에게 다시 물어 선택을 고치세요.']
-  assert.deepEqual([first.summary, reasons(first)], [line(7, '28 KB', 2), [asks, ['late', waits]]], JSON.stringify(first))
+  assert.deepEqual([first.summary, reasons(first)], [line(7, '28 KB', 2) + still('asked', 'late'), [asks, ['late', waits]]], JSON.stringify(first))
   assert.deepEqual([await names(root), await trees('gone'), await trees('marked'), await trees('asked')], [branches, [false, false], [false, true], [true, true]])
   const kept = await selection(remote, 'marked')
   assert.deepEqual([kept.selected, kept.by, (await selection(remote, 'gone')).discarded], [['b'], 'landed', true])
@@ -726,7 +728,7 @@ test('what somebody pushed to a variant that this device closed stays with the r
   assert.deepEqual(before.map(({ here, remote }, turn) => [Object.keys(here), remote[`refs/heads/ab/${slugs[turn]}/a`]]), slugs.map((slug) => [[], pushed[slug]]))
   for (const options of [{}, past, past]) {
     const result = await setup.sweep(options)
-    assert.deepEqual([result.summary, reasons(result)], [line(0, '0 KB', 2), [['asked', '소유자가 아직 고르지 않은 비교입니다.'], ['planned', '원격의 변형 a 브랜치에 이 기기에서 닫은 뒤의 커밋이 있습니다. vibe ab resume planned로 받으세요.']]], JSON.stringify(result))
+    assert.deepEqual([result.summary, reasons(result)], [line(0, '0 KB', 2) + still('asked'), [['asked', '소유자가 아직 고르지 않은 비교입니다.'], ['planned', '원격의 변형 a 브랜치에 이 기기에서 닫은 뒤의 커밋이 있습니다. vibe ab resume planned로 받으세요.']]], JSON.stringify(result))
     assert.deepEqual(await state(), before)
   }
   // Taken over, the commit is here as well, and the owner decides over it.
@@ -764,7 +766,7 @@ test('the remote takes a removal or another choice, never both, and a list from 
   const list = async (targetRoot, slug) => ({ targetRoot, group: (await choices({ targetRoot, archived: true })).groups.find(({ id }) => id === `showcase:${slug}`) })
   await setup.act('alone', 'select', ['a'])
   const lists = [await list(other, 'cart'), await list(root, 'alone')], own = await made(root, 'alone')
-  assert.deepEqual([(await setup.sweep()).summary, await names(root)], [line(2, '8 KB', 1), ['alone/a', 'cart/a', 'held/a', 'held/b']])
+  assert.deepEqual([(await setup.sweep()).summary, await names(root)], [line(2, '8 KB', 1) + still('held'), ['alone/a', 'cart/a', 'held/a', 'held/b']])
   assert.deepEqual([await made(remote, 'cart'), await made(root, 'alone')], [await made(remote, 'cart', first), own])
   for (const { targetRoot, group: { id, revision, selected } } of lists) {
     assert.deepEqual(selected, ['a'])
@@ -827,7 +829,7 @@ test('a comparison goes by its choice where another device took the record off t
   await setup.act('kept', 'select', ['b'])
   // The whole removal closed one here: its record does not name the choice (closed.source).
   assert.deepEqual(await abClose({ targetRoot: root, slug: 'swept' }), ['a', 'b'])
-  assert.equal((await setup.sweep()).summary, line(7, '28 KB', 2))
+  assert.equal((await setup.sweep()).summary, line(7, '28 KB', 2) + still('ahead', 'open'))
   // Of two more the owner drops one that stands here as it was published, and one with a commit of this device alone.
   for (const slug of ['ahead', 'open']) await setup.act(slug, 'discard', undefined, other)
   await edit((await setup.record('ahead')).variants.a.path)
@@ -841,9 +843,9 @@ test('a comparison goes by its choice where another device took the record off t
     ['kept', '이 비교의 기록이 원격에 없습니다. 다른 기기에서 끝났을 수 있습니다. 남길 것이 없으면 vibe ab stop kept --remove로 정리하세요.'],
     ['lost', '이 비교의 기록이 원격에서 지워졌고, 이 기기에서 닫을 때의 선택을 확인하지 못했습니다. 남길 것이 없으면 vibe ab stop lost --remove로 정리하세요.']]
   const early = await setup.sweep(), times = await made(remote, 'closed')
-  assert.deepEqual([early.summary, reasons(early), await names(root)], [line(2, '8 KB', 3), doubts, ['ahead/a', 'ahead/b', 'kept/b', 'planned/a', 'planned/b']], JSON.stringify(early))
+  assert.deepEqual([early.summary, reasons(early), await names(root)], [line(2, '8 KB', 3) + still('lost'), doubts, ['ahead/a', 'ahead/b', 'kept/b', 'planned/a', 'planned/b']], JSON.stringify(early))
   const late = await setup.sweep(past)
-  assert.deepEqual([late.summary, reasons(late), late.pruned, slugs.filter((slug) => existsSync(file(slug)))], [line(0, '0 KB', 3), doubts,
+  assert.deepEqual([late.summary, reasons(late), late.pruned, slugs.filter((slug) => existsSync(file(slug)))], [line(0, '0 KB', 3) + still('lost'), doubts,
     ['ab/closed/record', 'ab/open/record', 'ab/planned/a', 'ab/planned/b', 'ab/planned/record', 'ab/swept/record'], ['ahead', 'kept', 'lost']], JSON.stringify(late))
   assert.deepEqual([await made(remote, 'closed'), await names(root), await names(remote)], [times, ['ahead/a', 'ahead/b', 'kept/b'], []])
   // A name that went is free again, and so is one ended by what its reason names.
@@ -943,7 +945,7 @@ test('a list of choices that cannot be read leaves every comparison whole', asyn
   const before = await standing(setup, 'cart')
   await mkdir(setup.file('odd'))
   const result = await setup.sweep()
-  assert.deepEqual([result.summary, result.kept.map((entry) => entry.comparison)], [line(0, '0 KB', 2), ['cart', 'odd']], JSON.stringify(result))
+  assert.deepEqual([result.summary, result.kept.map((entry) => entry.comparison)], [line(0, '0 KB', 2) + ' · 열린 비교를 읽지 못했습니다', ['cart', 'odd']], JSON.stringify(result))
   assert.match(result.kept[0].reason, /선택을 읽지 못했습니다: EISDIR/)
   assert.deepEqual(await standing(setup, 'cart'), before)
 })
@@ -971,6 +973,27 @@ test('prune-branches: false stores no choice and removes nothing, whatever the t
   assert.deepEqual([await standing(setup, 'cart'), await standing(setup, 'ended')], before)
 })
 
+test('the line names every comparison still open, oldest first: also one an open plan waits on, one whose choice was cleared and one archived without a pick, and with prune-branches: false too', async (t) => {
+  const setup = await project(t, '- land: main\n- prune-branches: false\n')
+  await setup.start('waits', 'cleared', 'archived', 'picked', 'ended', 'planned')
+  await setup.plan({ planned: '- [o] b: the second one' })
+  await writeFile(path.join(setup.root, 'spec/ideation/waits.md'), `# IDEATION waits\n> st:open@${yymmdd()} | stage:3 | waits\n## prototype\n-\n`)
+  await setup.act('cleared', 'select', ['b'])
+  await setup.act('cleared', 'clear')
+  await setup.act('archived', 'dismiss')
+  await setup.act('picked', 'select', ['b'])
+  await abStop({ targetRoot: setup.root, slug: 'ended', remove: true })
+  // They are named in the order they were made, whatever their names.
+  const skipped = '정리: 비교를 그대로 두었습니다 · SETTINGS prune-branches: false'
+  const named = await setup.sweep()
+  assert.equal(named.summary, skipped + still('waits', 'cleared', 'archived'), JSON.stringify(named))
+  assert.deepEqual(Object.keys(named).sort(), ['ok', 'schemaVersion', 'skipped', 'summary'])
+  // An archived one is opened again before it can be chosen from.
+  await setup.act('archived', 'clear')
+  for (const slug of ['waits', 'cleared', 'archived']) await setup.act(slug, 'select', ['a'])
+  assert.equal((await setup.sweep()).summary, skipped)
+})
+
 test('the command prints the one line of the removal, and refuses the flag beside --tag, --work or --remote', async (t) => {
   const setup = await project(t), { root } = setup
   await setup.start('cart')
@@ -990,12 +1013,16 @@ test('the command prints the one line of the removal, and refuses the flag besid
   assert.deepEqual(await names(root), ['cart/b'])
 })
 
-test('a planning conversation runs the command at every end, after its stops, and drops an open prototype without a choice once', async () => {
+test('a planning conversation runs the command at every end, after its stops, and deals with the comparisons its line names', async () => {
   const skill = await readFile(new URL('../skills/gusta-sketch/SKILL.md', import.meta.url), 'utf8')
   const end = skill.slice(skill.indexOf('## 8. 마감'))
-  const order = ['vibe sketch stop <slug>', 'vibe ab stop <slug> --remove', 'vibe prune --comparisons'].map((command) => end.indexOf(command))
-  assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], String(order))
-  assert.match(end, /아직 열려 있고 선택도 없으면 `vibe ab stop <slug> --remove`를 한 번 실행한다\. 선택이 있거나 이미 닫혔으면 실행하지 않는다\./)
+  const order = ['vibe sketch stop <slug>', 'vibe prune --comparisons'].map((command) => end.indexOf(command))
+  assert.ok(order[0] > 0 && order[0] < order[1], String(order))
   assert.match(end, /대화를 마칠 때마다 이어서 `vibe prune --comparisons`를 실행하고 그 한 줄을 요약에 싣는다/)
-  assert.equal(end.split('vibe ab stop').length, 2)
+  assert.match(end, /이름을 댄 비교는 같은 턴에 처리한다: 이 대화가 끝낸 것은 마무리하고, 이 대화가 만들지 않은 것은 사용자에게 묻는다/)
+  // The line gives the commands that end one, so the skill does not repeat them.
+  assert.equal(end.includes('vibe ab '), false)
+  const prototype = await readFile(new URL('../skills/gusta-sketch/references/prototype.md', import.meta.url), 'utf8')
+  assert.match(prototype, /`gusta web preview start --branch`/)
+  assert.match(prototype, /`vibe showcase serve --branch`/)
 })

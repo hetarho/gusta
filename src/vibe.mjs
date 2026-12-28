@@ -615,6 +615,14 @@ function summarize(text) {
   return { tasks, pending, reviews, ideation, inbox }
 }
 
+// The comparisons this machine holds that are still open (ARCH-33), as a `comparisons` field that is left out when
+// there is none. A reading that fails leaves it out too: status never fails on a comparison.
+async function comparisonsField(workspace) {
+  if (!workspace.git) return {}
+  const open = await import('./choices.mjs').then(({ openComparisons }) => openComparisons(workspace.git.root)).catch(() => [])
+  return open.length ? { comparisons: open } : {}
+}
+
 // Read active task quote fields once. Archived history stays filename-only; an active file without
 // a STATE row remains visible as a repair issue instead of silently becoming settled work.
 async function taskFields(root) {
@@ -732,7 +740,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     if (options.section === 'inbox') return { ...result, inbox }
     if (options.section === 'summary') {
       const { route, design, issues, local } = await routing()
-      return { ...result, route, design, counts: { inbox: inbox.length, remaining: local.tasks.length, issues: issues.length }, ideation: await openPlans(root, local.ideation),
+      return { ...result, route, design, counts: { inbox: inbox.length, remaining: local.tasks.length, issues: issues.length }, ideation: await openPlans(root, local.ideation), ...await comparisonsField(workspace),
         ...(coordination?.error ? { coordination: { error: coordination.error } } : {}) }
     }
     // Only what picking a skill needs: no code fetch, no other sessions, no task list.
@@ -832,7 +840,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     // settled: nothing to execute and nothing to repair (untasked sketch input may remain).
     // parkedOnly: nothing runnable, nothing to sketch, only parked or blocked work left.
     issues, settled: !executable && !issues.length, parkedOnly: !runnable.length && !untasked && (parked.size > 0 || implementation.blocked.length > 0),
-    implementation, sketch, inbox: inbox.slice(0, 3).map(({ id, date, kind, refs, text }) => ({ id, date, kind, refs, text: text.slice(0, 220) })), inboxMore: inbox.length > 3, openReports,
+    ...await comparisonsField(workspace), implementation, sketch, inbox: inbox.slice(0, 3).map(({ id, date, kind, refs, text }) => ({ id, date, kind, refs, text: text.slice(0, 220) })), inboxMore: inbox.length > 3, openReports,
     design, route }
 }
 

@@ -11,6 +11,7 @@ import { translator } from './ui-language.mjs'
 import { allLanded, choiceSources, decisionRef, digest, liveHubs, refreshSources } from './choice-catalog.mjs'
 import { portable } from './vibe-ab-remote.mjs'
 import { readFeedback } from './vibe-ab-hub.mjs'
+import { runtimeRoot } from './work-runtime.mjs'
 
 const fail = text => { throw new SkillPackageError(text) }
 const CACHES = 'refs/gusta/choice-cache/'
@@ -159,6 +160,41 @@ async function unlisted(ctx, entries) {
   }
   return Promise.all(groups.map(group => decorate(ctx, group)))
 }
+// The comparisons this machine holds that nothing has ended (ARCH-33): a readable record here, no choice that decides
+// (a selection or a drop) and no planning record or landing that settles it. One whose record or choice cannot be read
+// is left out. It reads the last synced copy and stores nothing. A list of choices that cannot be read throws.
+// → [{ slug, started }] oldest first, then by slug. `started` is the day of the record, null where it says none.
+export async function openComparisons(targetRoot) {
+  const inspection = await inspectWorkspace({ targetRoot })
+  if (!inspection.git?.head) return []
+  const dir = path.join(runtimeRoot(inspection), 'ab')
+  const files = await readdir(dir).catch(error => { if (absent(error)) return []; throw error })
+  const here = new Map()
+  for (const file of files.filter(name => name.endsWith('.json'))) {
+    const slug = file.slice(0, -5), record = await readJSON(path.join(dir, file)).catch(() => null)
+    if (record?.slug === slug && record.variants) here.set(slug, record)
+  }
+  if (!here.size) return []
+  const ctx = await context(targetRoot)
+  const entries = []
+  for (const source of await choiceSources(ctx, ['showcase'])) entries.push({ ...await decorate(ctx, source), apart: source.apart })
+  const listed = new Map([...entries, ...await unlisted(ctx, entries)].map(entry => [entry.data.id.slice('showcase:'.length), entry]))
+  const open = []
+  for (const [slug, record] of here) {
+    const entry = listed.get(slug)
+    if (!entry) continue
+    const { unreadable, published } = await doubts(ctx, entry)
+    if (unreadable.length || (published?.state && !published.variants)) continue
+    // Apart: what is listed under the name is a comparison another device started, so it decides nothing here.
+    const { selected, discarded, settledBy } = entry.data
+    if (!entry.apart && (settledBy || (entry.decided && (discarded || selected.length)))) continue
+    const time = Date.parse(record.createdAt)
+    open.push({ slug, started: Number.isFinite(time) ? new Date(time).toISOString().slice(0, 10) : null })
+  }
+  const order = slug => Date.parse(here.get(slug).createdAt) || 0
+  return open.sort((a, b) => order(a.slug) - order(b.slug) || (a.slug < b.slug ? -1 : 1))
+}
+
 // The source a choice names (showcases of choice-catalog.mjs), from this machine's own record: as the step that closed it
 // wrote it down, or as the record went up before that.
 async function sourceOf(record, feedbackFile) {
