@@ -64,6 +64,7 @@ gusta-registered: true
 | T739 | A core command makes and names the work folder of a named piece of work | WEB ARCH | - | todo |
 | T741 | A session worktree whose branch differs from land in reports and STATE alone is removed | ARCH | - | todo |
 | T740 | Repair a check that failed before T734 | ARCH | - | todo |
+| T742 | Repair a check that failed before T739 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
