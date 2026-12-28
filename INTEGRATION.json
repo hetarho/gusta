@@ -1600,11 +1600,11 @@
       "branch": "gusta-session-start-lrndef1-2090dc68",
       "head": "a683f6684cc9c2a4f37cdb10255221337b47edfb",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T00:37:47.503Z",
+      "status": "paused",
+      "at": "2026-12-28T00:37:49.337Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "6df5c46466bff276c65f349d9421fcdfa7108110"
     },
     "e6a52522271f44e0a8e7ea2e": {
