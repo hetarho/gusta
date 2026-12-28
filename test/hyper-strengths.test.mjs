@@ -1,22 +1,25 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { agentBriefing } from '../src/agent-briefing.mjs'
+import { buildCatalog } from '../src/agent-catalog.mjs'
 import { resolvePolicy } from '../src/agent-policy.mjs'
 import { strengthsCLI } from '../src/agent-strengths-cli.mjs'
 import { SHIPPED_STRENGTHS as shipped } from '../src/agent-strengths-table.mjs'
 import { readStrengths, strengthsFile } from '../src/agent-strengths.mjs'
 import * as accountsView from '../src/hyper-accounts-view.mjs'
 import { SERVICES } from '../src/hyper-contract.mjs'
-import { createHyperServer } from '../src/hyper-server.mjs'
+import { createHyperServer, serveCLI } from '../src/hyper-server.mjs'
 import { run } from '../src/hyper-users.mjs'
 import { machineFile, savePrivate } from '../src/project-registry.mjs'
-import { applySettings } from '../src/settings.mjs'
-import { readRenewal, RENEW_EVERY_MS, restoreStrengths, RETRY_AFTER_MS, startRenewal } from '../src/strengths-renew.mjs'
+import { applySettings, GLOBAL_SETTINGS, handOverSettings } from '../src/settings.mjs'
+import { readRenewal, RENEW_EVERY_MS, renewStrengths, restoreStrengths, RETRY_AFTER_MS } from '../src/strengths-renew.mjs'
 
 const PACKAGE = fileURLToPath(new URL('../', import.meta.url))
 const DUE = Date.parse(shipped.date) + RENEW_EVERY_MS, HOUR = 3_600_000, DAY = 24 * HOUR
@@ -46,10 +49,10 @@ async function machine(t, { settings = {}, deps = {}, spawner, strengths = {} } 
   await mkdir(path.join(root, 'service/gusta'), { recursive: true })
   await writeFile(machineFile('SETTINGS.md'), applySettings(null, settings))
   const world = { root, now: DUE, spawned: [], ticks: [], cleared: 0 }
-  const spawn = spawner ?? ((command, args, options) => { world.spawned.push({ args: args.slice(1), options }); return { on() {}, unref() {} } })
+  const starts = (command, args, options) => { world.spawned.push({ args: args.slice(1), options }); return { on() {}, unref() {} } }
   const context = { env: { XDG_STATE_HOME: path.join(root, 'state') }, root, clock: () => world.now, services: {}, deps: { projectAccess: async () => null, ...deps, strengths: {
     watchMs: 20, timers: { set: tick => { world.ticks.push(tick); return {} }, clear: () => { world.cleared++ } },
-    startRenewal: (options, given) => startRenewal(options, { ...given, spawner: spawn }), ...strengths } } }
+    spawner: spawner ?? starts, ...strengths } } }
   world.context = context
   world.service = accountsView.create(context)
   world.save = values => writeFile(machineFile('SETTINGS.md'), applySettings(null, values))
@@ -62,14 +65,18 @@ async function machine(t, { settings = {}, deps = {}, spawner, strengths = {} } 
   return world
 }
 
-// The second user as a configuration folder of its own. `as` runs the real CLI there in place of the copy's.
+// The second user as a home folder of its own. `as` runs the real CLI there in place of the copy's, and `room` as a
+// session that the server started for a project.
 function secondUser(root) {
-  const user = { file: path.join(root, 'project/gusta/strengths.json'), handed: [] }
+  const home = path.join(root, 'project'), env = { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config') }
+  const cli = (args, options) => run(process.execPath, [path.join(PACKAGE, 'bin/gusta.mjs'), ...args], options)
+  const user = { file: path.join(home, '.config/gusta/strengths.json'), handed: [] }
   user.access = async () => ({ copy: '/opt/copy', as: async (argv, { input }) => {
-    const result = await run(process.execPath, [path.join(PACKAGE, 'bin/gusta.mjs'), ...argv.slice(2)], { env: { PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'project') }, input })
+    const result = await cli(argv.slice(2), { env, input })
     user.handed.push({ argv, input: JSON.parse(input), code: result.code })
     return result
   } })
+  user.room = async (...args) => cli(args, { env: { ...env, GUSTA_HYPER: '1', ...await handOverSettings(home) } })
   return user
 }
 
@@ -120,37 +127,62 @@ test('the project user gets the table at the start, after a renewal and after a 
   const models = ['opus', 'sonnet'].map(model => ({ model }))
   const catalog = async () => ({ policy: resolvePolicy({ agents: 'claude' }), tools: [{ tool: 'claude', installed: true, status: 'ok', accounts: [{ label: 'default', loggedIn: true }], models }] })
   const brief = async file => {
-    const { models, strengths } = await agentBriefing({ cwd: world.root, env: {} }, { now: () => world.now, catalog, usage: async () => [], limits: async () => null, table: () => readStrengths({ file }) })
+    const { models, strengths } = await agentBriefing({ cwd: world.root, env: {} },
+      { now: () => world.now, catalog, usage: async () => [], limits: async () => null, table: () => readStrengths({ file }), served: async () => true })
     return { models, strengths }
   }
-  const same = async () => {
-    const lobby = await brief(strengthsFile())
-    assert.deepEqual(await brief(user.file), lobby)
-    return lobby.models.find(({ model }) => model === 'opus').strength
-  }
-  // A table that a room had renewed for itself does not stay.
-  await savePrivate(user.file, { ...renewed, entries: [{ ...opus, good: 'of the room alone' }] })
+  const textOf = async file => (await brief(file)).models.find(({ model }) => model === 'opus').strength.good
+  const same = async () => assert.deepEqual(await brief(user.file), await brief(strengthsFile()))
+  const first = await textOf(strengthsFile())
+  // Whatever the project user had before does not stay.
+  await savePrivate(user.file, { ...renewed, entries: [{ ...opus, good: 'of the rooms alone' }] })
   assert.deepEqual(await world.service.keepStrengths(), [false, true])
-  assert.deepEqual(await same(), shipped.entries.find(({ family }) => family === 'opus'))
+  assert.equal(await textOf(user.file), first)
+  await same()
 
-  await savePrivate(strengthsFile(), renewed)
-  await until(() => user.handed.length === 2)
-  assert.equal((await same()).good, opus.good)
+  // A renewal by hand in the lobby, with figures and an answer of this test.
+  const figure = { id: 'one', source: 'arena', board: 'agent', family: opus.family, version: opus.version, effort: 'high', rank: 1, date: shipped.date }
+  const { good, weak, fits, family, version } = opus
+  const byHand = await renewStrengths({ cwd: world.root, env: {} }, { now: () => world.now, limitsDirectory: async () => null,
+    catalog: async () => buildCatalog({ claude: { installed: true, loggedIn: true, models: [{ model: 'opus', efforts: ['high'] }] } }), collect: async () => ({ rows: [figure], digest: 'figures' }),
+    inspect: async () => ({ providers: [{ provider: 'claude', compatible: true }] }), isolate: async () => [], execute: async () => ({ entries: [{ family, version, good, weak, fits, figures: ['one'] }] }) })
+  assert.equal(byHand.status, 'renewed')
+  await until(async () => await textOf(user.file) === good)
+  await same()
+
+  // A room cannot make a table of its own, neither by hand nor by taking the renewal back.
+  const refused = await user.room('agents', 'strengths', 'restore')
+  assert.equal(refused.code, 1)
+  assert.match(refused.stderr, /one table .* Ask in the lobby for: gusta agents strengths restore/)
+  assert.match((await user.room('agents', 'strengths')).stdout, /^Handed over by the server/m)
+  await same()
 
   assert.equal((await restoreStrengths()).status, 'restored')
-  await until(() => user.handed.length === 3)
-  assert.notEqual((await same()).good, opus.good)
+  await until(async () => await textOf(user.file) === first)
+  await same()
 
   // Once for the user, whatever the number of projects, and nothing but the table.
   for (const { argv, input, code } of user.handed) {
     assert.deepEqual([argv, code], [['/opt/copy/bin/node', '/opt/copy/gusta/bin/gusta.mjs', 'agents', 'strengths', 'take'], 0])
     assert.deepEqual(Object.keys(input), ['schemaVersion', 'date', 'entries'])
   }
-  // The same day hands it over once, and the next day again.
-  await world.ticks[0]()
-  assert.equal(user.handed.length, 3)
+  // A check on the same day hands nothing over, and the first one of the next day does.
+  assert.equal((await world.ticks[0]())[1], false)
   world.now += DAY
   assert.equal((await world.ticks[0]())[1], true)
+})
+
+test('a session of the project user is sent to the lobby for a renewal, and the owner of the table is not', async t => {
+  await machine(t)
+  const asked = [], kept = process.env[GLOBAL_SETTINGS]
+  t.after(() => { if (kept === undefined) delete process.env[GLOBAL_SETTINGS]; else process.env[GLOBAL_SETTINGS] = kept })
+  const deps = { renew: async () => { asked.push('renew'); return { status: 'same-figures' } }, restore: async () => { asked.push('restore'); return { status: 'nothing' } }, output: { write() {} } }
+  process.env[GLOBAL_SETTINGS] = JSON.stringify({ file: machineFile('SETTINGS.md'), text: null })
+  for (const action of ['renew', 'restore']) await assert.rejects(strengthsCLI([action], deps), new RegExp(`Ask in the lobby for: gusta agents strengths ${action}$`))
+  assert.deepEqual(asked, [])
+  delete process.env[GLOBAL_SETTINGS]
+  for (const action of ['renew', 'restore']) await strengthsCLI([action], deps)
+  assert.deepEqual(asked, ['renew', 'restore'])
 })
 
 test('the side that takes the table checks it, and a faulty one changes nothing', async t => {
@@ -200,6 +232,17 @@ test('a failure is one line and stops nothing', async t => {
   }
 })
 
+test('a process that turns out not to start is one line too', async t => {
+  const warnings = warningsOf(t)
+  const world = await machine(t, { spawner: (command, args, options) => spawn(path.join(os.tmpdir(), 'gusta-no-such-folder/node'), args, options) })
+  // The start itself does not tell.
+  assert.deepEqual(await world.service.keepStrengths(), [true, false])
+  await until(() => warnings.length)
+  await delay(50)
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /^The renewal of the model strengths did not start: spawn .*ENOENT$/)
+})
+
 test('the server says how a renewal failed', async t => {
   const warnings = warningsOf(t), world = await machine(t)
   await world.service.keepStrengths()
@@ -211,26 +254,45 @@ test('the server says how a renewal failed', async t => {
   assert.deepEqual(warnings, ['The renewal of the model strengths failed: No ranking names a model'])
 })
 
+// What a server gets here: the accounts alone, a renewal that never ends and a second user that cannot be asked.
+const serverDeps = (calls, more) => ({ clock: () => DUE, loadModule: async specifier => specifier === SERVICES.accounts ? accountsView : null,
+  projectAccess: async () => { calls.push('hands over'); throw new Error('no such user') },
+  strengths: { spawner: () => { calls.push('renews'); return { on() {}, unref() {} } } }, ...more })
+
 test('a server starts its part only where its caller asks, does not wait for it and starts with a failure in it', async t => {
   const warnings = warningsOf(t), world = await machine(t), logs = [], calls = []
-  const serve = async (name, deps) => {
-    const dir = path.join(world.root, name)
-    const server = await createHyperServer({ env: { XDG_STATE_HOME: dir }, root: world.root,
+  const serve = async more => {
+    const server = await createHyperServer({ env: { XDG_STATE_HOME: path.join(world.root, 'state') }, root: world.root,
       settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601' },
-      deps: { clientDist: dir, log: text => logs.push(text), projectAccess: async () => { calls.push(`${name} hands over`); throw new Error('no such user') },
-        usageRead: { mark: async () => false }, readLimits: async () => ({}),
-        strengths: { startRenewal: () => { calls.push(`${name} renews`); return new Promise(() => {}) } }, ...deps,
-        loadModule: async specifier => specifier === SERVICES.accounts ? accountsView : null } })
+      deps: serverDeps(calls, { clientDist: world.root, log: text => logs.push(text), ...more }) })
     t.after(() => server.close())
     return server
   }
-  await serve('silent', { clock: () => DUE })
+  const silent = await serve()
   await delay(50)
   assert.deepEqual([calls, logs, warnings], [[], [], []])
-  // The renewal never ends, and the server runs.
-  const server = await serve('asked', { clock: () => DUE, dailyUsageRead: true })
+  await silent.close()
+  const server = await serve({ keepStrengths: true })
   assert.ok(server.control.port)
   await until(() => calls.length === 2 && warnings.length)
-  assert.deepEqual(calls.sort(), ['asked hands over', 'asked renews'])
+  assert.deepEqual(calls.sort(), ['hands over', 'renews'])
   assert.deepEqual([logs, warnings], [[], ['The table of model strengths did not reach the project sessions: no such user']])
+})
+
+test('gusta hyper serve keeps the table, but not as the development run that a test starts', async t => {
+  warningsOf(t)
+  const world = await machine(t), calls = []
+  // The port of the setting may be in use here.
+  const createServer = handler => {
+    const server = http.createServer(handler), listen = server.listen.bind(server)
+    server.listen = (options, done) => listen({ ...options, port: 0 }, done)
+    return server
+  }
+  const serve = (env, waitForStop) => serveCLI('serve', [], serverDeps(calls, { env: { XDG_STATE_HOME: path.join(world.root, 'state'), ...env }, createServer, waitForStop,
+    clientDist: world.root, readGlobalSettings: async () => null, dailyUsageRead: false, renewRuntime: async () => {}, write() {}, exit() {} }))
+  await serve({ GUSTA_HYPER_DEV: '1' }, () => delay(100))
+  // A renewal is due, and nothing marked a start.
+  assert.deepEqual([calls, await readRenewal()], [[], null])
+  await serve({}, () => until(() => calls.length === 2))
+  assert.deepEqual(calls.sort(), ['hands over', 'renews'])
 })

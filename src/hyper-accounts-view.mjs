@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { unwatchFile, watchFile } from 'node:fs'
 import { startSignIn } from './account-sign-in.mjs'
 import { addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount, signInPlace, signInSide } from './accounts.mjs'
@@ -275,27 +276,34 @@ export function create(context) {
     },
     // The server's part in the table of model strengths (ARCH-45). A due renewal starts in a process of its own, at the
     // start and with every later check. The project user gets the table at the start, after each change of its file,
-    // whichever process made it, and on each new day, so that a table a room renewed for itself does not stay.
+    // whichever process made it, and on each new day, which repeats a hand-over that failed.
     // Nothing here throws: a failure is one warning, and the next start of a renewal is tried a day later.
     // Returns what the start did, for a caller that waits for it: [a renewal started, the table was handed over].
     keepStrengths() {
-      if (strengths) return strengths.started
-      const { timers: given, watchMs = TABLE_WATCH_MS, startRenewal: start = startRenewal } = deps.strengths ?? {}
+      if (strengths) return strengths.first
+      const { timers: given, watchMs = TABLE_WATCH_MS, spawner = spawn } = deps.strengths ?? {}
       const timers = { set: setInterval, clear: clearInterval, ...given }, file = strengthsFile()
       let day = null, notBefore = 0, told = null, handing = Promise.resolve()
       // One at a time, so that the last one hands over the newest table.
       const hand = () => handing = handing.then(() => shareStrengths(context))
+      const notStarted = ({ message }) => process.emitWarning(`The renewal of the model strengths did not start: ${message}`)
+      // That a process did not start can also show after the call, as an event of its own.
+      const start = (...command) => {
+        const child = spawner(...command)
+        child.on('error', notStarted)
+        return child
+      }
       const renew = async () => {
         const now = clock()
         if (now < notBefore) return false
         try {
           if (!renewalDue(await readRenewal(), now) || !await renewsItself()) return false
           notBefore = now + RETRY_AFTER_MS
-          if (!await start({ env }, { now: clock })) throw new Error('no process')
+          if (!await startRenewal({ env }, { now: clock, spawner: start })) throw new Error('no process')
           return true
         } catch (error) {
           notBefore = now + RETRY_AFTER_MS
-          process.emitWarning(`The renewal of the model strengths did not start: ${error.message}`)
+          notStarted(error)
           return false
         }
       }
@@ -314,10 +322,10 @@ export function create(context) {
         process.emitWarning(`The renewal of the model strengths failed: ${failure.reason}`)
       }
       watchFile(file, { interval: watchMs, persistent: false }, changed)
-      const started = check(), timer = timers.set(check, DAY_CHECK_MS)
+      const first = check(), timer = timers.set(check, DAY_CHECK_MS)
       timer?.unref?.()
-      strengths = { started, stop: () => { timers.clear(timer); unwatchFile(file, changed) } }
-      return started
+      strengths = { first, stop: () => { timers.clear(timer); unwatchFile(file, changed) } }
+      return first
     },
   }
 }

@@ -5,6 +5,7 @@ import { SHIPPED_STRENGTHS } from './agent-strengths-table.mjs'
 import { printJSON } from './cli-json.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { savePrivate } from './project-registry.mjs'
+import { globalsHandedOver } from './settings.mjs'
 import { renewalState, renewStrengths, restoreStrengths } from './strengths-renew.mjs'
 
 const help = `gusta agents strengths [--json]
@@ -122,6 +123,8 @@ export async function strengthsCLI(args, { read = readTable, renew = renewStreng
     return values.json ? printJSON(table, undefined, output) : output.write(strengthsText(table) + '\n')
   }
   if (action === TAKE) return printJSON(await takeTable(input), undefined, output)
+  // A session of the hyper server's second user: a change there would give the rooms a table of their own.
+  if (globalsHandedOver()) throw new SkillPackageError(`This machine has one table of model strengths, kept by its server for the lobby and every room. Ask in the lobby for: gusta agents strengths ${action}`)
   const result = await { renew, restore }[action]()
   if (values.json) printJSON(result, undefined, output)
   if (result.status === 'failed') throw new SkillPackageError(`The table was not renewed and stays as it was: ${result.reason}`, [`The next try by itself: ${time(result.retryAt)}`])
