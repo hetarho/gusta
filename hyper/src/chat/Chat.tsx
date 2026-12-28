@@ -5,6 +5,7 @@ import { isSendBlocked, isWorking, shownConversation, type createStore, type Sta
 import { roomStream, type Room } from '../api/transport';
 import { heldKit, kitOf } from '../api/kit';
 import { KitCard } from '../features/kit/KitCard';
+import { ConversationDefault } from '../features/defaults/DefaultCard';
 import { SettingCard } from '../features/setup/SettingCard';
 import { SettingSheet } from '../features/setup/SettingSheet';
 import { AlwaysAllowed } from '../features/rights/AlwaysAllowed';
@@ -298,6 +299,10 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
             <PublishCard {...publishCard} request={request} className="mx-0 mt-0" /> }} />
         {suggestion && <SettingCard lang={lang} suggestion={suggestion}
           keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
+        {/* It waits whatever the conversation does: a working turn or a sent message leaves it pressable (HYPER-56). */}
+        {project && !external && <ConversationDefault key={view.stream} lang={lang} project={project} conversation={splitKey(view.stream).id}
+          asked={conversation.learned} messages={conversation.messages} online={!offline} actions={store.defaultActions}
+          known={state.learned[project]} />}
         {!locked && !conversation.active && conversation.showRunSummary && conversation.report && (
           <section className="chat-card run-summary" aria-label={t(lang, 'runEnded')}>
             <strong>{t(lang, 'runEnded')}</strong>

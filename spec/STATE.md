@@ -48,11 +48,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T632 | Candidates and learned defaults are kept on the machine and written through `gusta taste` | ARCH | - | todo |
-| T633 | Sessions carry the learned defaults, and a conversation with the owner records standing instructions | ARCH | T632 | todo |
-| T634 | The server attaches the card of an asked candidate to the answer and serves the learned defaults of a room | ARCH HYPER | T632 | todo |
-| T635 | A room's conversation shows the card that asks whether a candidate becomes a default | ARCH HYPER | T634 | todo |
-| T636 | The room menu opens a sheet that lists the learned defaults and the candidates | ARCH HYPER | T635 | todo |
 | T638 | A turn that a stop or a restart of the server ended goes on once by itself after the next start | HYPER ARCH | - | todo |
 | T643 | The commits of a GUSTA install or update are pushed whenever the project has a remote | HYPER ARCH | - | todo |
 | T644 | The card of a GUSTA install or update says for each commit whether it was published | HYPER | T643 | todo |
@@ -72,7 +67,6 @@ gusta-registered: true
 - gusta-implement-task T643 (the commits of a GUSTA update always reach the remote: T643 first, then T644)
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T638 (a turn cut by a restart of the server goes on by itself)
-- gusta-implement-task T632 (learned defaults: T632 first, then T633 and T634, then T635, T636 last)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
 - gusta-implement-task T609 (the server's usage figures in a project's routing: T609 first, then T610)
@@ -96,4 +90,3 @@ gusta-registered: true
 - gusta-implement-task T592 (answer buttons that take several options: T592 first, then T593 and T594)
 - gusta-implement-task T603 (previews of a session's own project only: T603 first, then T604)
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
-- gusta-implement-task T632

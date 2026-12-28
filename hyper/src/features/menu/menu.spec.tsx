@@ -5,7 +5,7 @@ import { conversationServer } from '../../api/conversations.fake';
 import { lobbyStream } from '../../api/transport';
 import { mount, project, roomView } from '../../test/harness';
 
-const ALL = ['New conversation', 'Project settings', 'Inbox', 'Start Yammy', 'Past conversations'];
+const ALL = ['New conversation', 'Project settings', 'Learned defaults', 'Inbox', 'Start Yammy', 'Past conversations'];
 const BUSY = 'The room is working. Start Yammy when it is done.';
 const EXTERNAL = { answers: { '/api/session':
   { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, language: 'en' } } };
@@ -265,7 +265,7 @@ it('speaks Korean', async () => {
   await open({ language: 'ko' });
   await press(header().querySelector<HTMLButtonElement>('[aria-label="작업방 메뉴"]')!);
   expect(title()).toBe('작업방 메뉴');
-  expect(rows()).toEqual(['새 대화', '프로젝트 설정', 'Inbox', 'Yammy 맡기기', '지난 대화']);
+  expect(rows()).toEqual(['새 대화', '프로젝트 설정', '학습된 기본값', 'Inbox', 'Yammy 맡기기', '지난 대화']);
   await press(row('Inbox'));
   expect(title()).toBe('Inbox');
   expect([...dialog()!.querySelectorAll('[aria-pressed]')].map((button) => button.textContent))

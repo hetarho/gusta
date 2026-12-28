@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -42,6 +42,8 @@ test('a session starts as the project user, and its environment travels in a pri
   const { base, folder, prepare } = machine(t), before = process.env.XDG_CONFIG_HOME
   t.after(() => { if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before })
   process.env.XDG_CONFIG_HOME = path.join(base, 'config')
+  mkdirSync(path.join(base, 'config/gusta'), { recursive: true })
+  writeFileSync(path.join(base, 'config/gusta/LEARNED.json'), JSON.stringify({ schemaVersion: 1, defaults: [{ id: 'g1', line: 'Every project line', at: '2026-01-01T00:00:00.000Z', conversations: 3 }], candidates: [] }))
   const args = ['--print', '$HOME ${PATH} $$ %n']
   const launched = await prepare({ args, account: 'team', values: { GUSTA_CHAT_PROGRESS: '/tmp/gusta-turn-x', GUSTA_YAMMY_AGENTS: 'say "a\\b"' } })
   const [name] = readdirSync(folder), file = path.join(folder, name)
@@ -55,6 +57,8 @@ test('a session starts as the project user, and its environment travels in a pri
     'CLAUDE_CONFIG_DIR="/home/gusta-work/.config/gusta/account-profiles/claude-team"',
     `CLAUDE_SECURESTORAGE_CONFIG_DIR="${base}/shared/work/claude-team"`,
     'GUSTA_CHAT_PROGRESS="/tmp/gusta-turn-x"',
+    // ARCH-39: the server's defaults for every project, which the project user cannot read.
+    'GUSTA_GLOBAL_DEFAULTS="[\\"Every project line\\"]"',
     // The settings for every project, which the project user cannot read (HYPER-44).
     'GUSTA_GLOBAL_SETTINGS="{\\"file\\":\\"/home/gusta-work/.config/gusta/SETTINGS.md\\",\\"text\\":null}"',
     'GUSTA_HYPER="1"',
