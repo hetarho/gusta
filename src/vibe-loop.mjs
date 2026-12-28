@@ -677,11 +677,12 @@ export async function vibeLoop(options = {}, injected = {}) {
   const specRejected = new Map(Object.entries(previous?.specRejected ?? {}).filter(([id, violations]) => TASK_ID.test(id) && Array.isArray(violations) && violations.every((value) => typeof value === 'string')))
   // checkGates: per task this session works on, { base, code, runs, repairs, broken }: the commit before its
   // first unit, whether a unit changed a file outside spec/, the last run of each task check, the repair turns
-  // spent on a failure it added, and that failure with the commit that holds it ({ commit, failures }) or null.
+  // spent on a failure it added, and what holds its merge ({ commit, failures, unknown }) or null: the commit that
+  // carries the failure, the failures the task added and the failed checks nobody could compare ('' for none).
   // It survives a restart and goes with the session to another device.
   const checkGates = new Map(Object.entries(previous?.checkGates ?? {}).filter(([id, entry]) => TASK_ID.test(id) && typeof entry?.base === 'string')
     .map(([id, entry]) => [id, { base: entry.base, code: Boolean(entry.code), runs: Array.isArray(entry.runs) ? entry.runs : [], repairs: Number.isSafeInteger(entry.repairs) ? entry.repairs : 0,
-      broken: typeof entry.broken?.commit === 'string' && typeof entry.broken.failures === 'string' ? entry.broken : null }]))
+      broken: typeof entry.broken?.commit === 'string' && typeof entry.broken.failures === 'string' ? { ...entry.broken, unknown: typeof entry.broken.unknown === 'string' ? entry.broken.unknown : '' } : null }]))
   let lintBlocked = null
   let recovery = ['blocked-task', 'interrupted', 'split', 'spec-gate'].includes(previous?.recovery?.reason) && /^T\d+$/.test(previous.recovery.taskId ?? '') && inScope(previous.recovery.taskId) ? previous.recovery : null
   // ladder: per task, units that ended before finishing it since its last split, and whether it was
@@ -1216,13 +1217,18 @@ export async function vibeLoop(options = {}, injected = {}) {
     await event('leftover-adopted', { task: last.task, ref: leftover.ref, files: leftover.fileCount, from: previous.runId ?? null })
     return leftover
   }
-  // What the inbox line of a task that stops with a failure it added says, or null. Its claim no longer
-  // holds the merge then, whichever way it stopped: unfinishedWork reads this line instead.
+  // What the inbox line of a task that stops with a failure it added, or one nobody compared, says, or null.
+  // Its claim no longer holds the merge then, whichever way it stopped: unfinishedWork reads this line instead.
   const brokenCheck = (id) => {
     const { base: from, broken } = checkGates.get(id) ?? {}
-    return broken ? `${checkRemains(broken.commit)}: ${broken.failures}. These failures are absent on ${from.slice(0, 12)}, the commit before the task. Nothing of session ${options.tag} merges until this line is resolved: repair the failure on its branch first, or resolve it to accept the failure.` : null
+    if (!broken) return null
+    const { commit, failures, unknown } = broken
+    // unfinishedWork finds the commit by checkRemains, so a line without an added failure carries those words too.
+    const cause = [...(failures ? [`${checkRemains(commit)}: ${failures}. These failures are absent on ${from.slice(0, 12)}, the commit before the task.`] : []),
+      ...(unknown ? [`failed check not compared with the commit before the task: ${unknown}. The task may have added that failure${failures ? '' : `, so it is held as if ${checkRemains(commit)}`}.`] : [])].join(' ')
+    return `${cause} Nothing of session ${options.tag} merges until this line is resolved: repair the failure on its branch first, or resolve it to accept the failure.`
   }
-  // The open lines that hold the merge of this session for a failure the task added.
+  // The open lines that hold the merge of this session for a failed check of the task.
   const brokenLines = async (id) => (await inboxNow()).filter((entry) => entry.refs.includes(id) && entry.text.includes(checkRemains('')) && entry.text.includes(`Nothing of session ${options.tag} merges`))
   const settleBroken = async (lines, log) => {
     if (lines.length) await deps.inbox({ targetRoot: root, step: 'resolve', tag: options.tag, id: lines.map((entry) => entry.id), log })
@@ -1470,7 +1476,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   }
   // The checks of a task whose close passed, before its work may merge (ARCH-41). Every last run passed:
   // nothing runs. Else the failed commands are compared with the commit before the task. A failure it
-  // added reopens the task for one repair unit, then parks it. Returns { held, recovery, notes }.
+  // added reopens the task for one repair unit, then parks it. One that could not be compared parks it at
+  // once: a unit cannot repair the host's workspace. Returns { held, recovery, notes }.
   const checkGate = async (id, before) => {
     const { base: from, code, runs, repairs } = checkGates.get(id), failed = runs.filter((run) => !run.ok), notes = []
     const declared = verify.task.map(oneSpaced)
@@ -1481,19 +1488,21 @@ export async function vibeLoop(options = {}, injected = {}) {
       .catch((caught) => ({ added: [], older: [], notCompared: failed.map(({ command }) => ({ command, reason: caught.message })) }))
     const { added, older, notCompared } = compared
     if (older.length) notes.push(`failed before the task too, at ${from.slice(0, 12)}: ${failureText(older)}; ${await repairOlder({ root, id, older, commit: from, create: createOlder })}`)
-    for (const { command, reason: why } of notCompared) notes.push(`failed check not compared with the commit before the task: \`${command}\` (${why.replace(/\s+/g, ' ').slice(0, 200)})`)
-    await event('task-check', { task: id, before: from, added, older, notCompared, next: !added.length ? 'merge' : repairs ? 'parked' : 'repair' })
-    if (!added.length) return { held: false, notes }
-    const failures = failureText(added)
-    notes.push(`failure added by the task: ${failures}`)
+    const unknowns = notCompared.map(({ command, reason: why }) => `\`${command}\` (${why.replace(/\s+/g, ' ').slice(0, 200)})`)
+    for (const each of unknowns) notes.push(`failed check not compared with the commit before the task: ${each}`)
+    const held = added.length > 0 || unknowns.length > 0, repair = added.length > 0 && !repairs
+    await event('task-check', { task: id, before: from, added, older, notCompared, next: !held ? 'merge' : repair ? 'repair' : 'parked' })
+    if (!held) return { held: false, notes }
+    const failures = added.length ? failureText(added) : ''
+    if (failures) notes.push(`failure added by the task: ${failures}`)
     // The commit that holds the failure: while the integration branch lacks it, a parked task holds the merge.
     const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
-    checkGates.get(id).broken = { commit: head, failures }
+    checkGates.get(id).broken = { commit: head, failures, unknown: unknowns.join(', ') }
     const files = await reopenTaskFiles(root, id, options.tag, before, yymmdd(new Date(deps.now())))
     await git(root, ['add', '-A', '--', ...files])
-    await git(root, ['commit', '--quiet', '--only', '-m', `vibe ${options.tag}: reopen ${id} (a task check it broke)`, '--', ...files])
-    if (repairs) {
-      await parkTask(id, null, 'closed again after a repair unit, but not repaired:')
+    await git(root, ['commit', '--quiet', '--only', '-m', `vibe ${options.tag}: reopen ${id} (${failures ? 'a task check it broke' : 'a failed task check not compared'})`, '--', ...files])
+    if (!repair) {
+      await parkTask(id, null, failures ? 'closed again after a repair unit, but not repaired:' : 'closed, but not merged:')
       if (priorityTask === id) priorityTask = null
       return { held: true, parked: true, recovery: null, notes }
     }

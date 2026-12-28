@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { COMMAND, project, run } from './helpers/task-check-loop.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
+import { recoveryText } from '../src/agent-adapter.mjs'
 
 test('a repair unit that parks its task leaves the failure on record, and nothing of the session merges', async (t) => {
   const { jobs, loop, shows } = await project(t, 2, { T001: [{ last: [run(false)] }, { outcome: 'parked' }, { last: [run(true)] }], T002: [{ last: [run(true)] }] })
@@ -42,4 +43,17 @@ test('a repair unit that waits on outside work holds the merge until the wait is
   const second = await loop()
   assert.deepEqual([second.error, jobs.length, jobs[3]?.id], [null, 4, 'T001'])
   assert.deepEqual([await shows('delivery-next', 'T001.txt'), await shows('delivery-next', 'T002.txt')], ['T001 3', 'T002 1'])
+})
+
+test('an added failure gets its repair unit beside a check that was not compared, which still holds the task afterwards', async (t) => {
+  const OTHER = 'node --test other.test.mjs'
+  const compare = ({ runs }) => ({ added: runs.filter(({ command }) => command === COMMAND).map(({ command }) => ({ command, test: 'adds two numbers' })), older: [],
+    notCompared: runs.filter(({ command }) => command === OTHER).map(({ command }) => ({ command, reason: 'no workspace' })) })
+  const { jobs, loop, shows } = await project(t, 1, { T001: [{ last: [run(false), run(false, OTHER)] }, { last: [run(true)] }] }, compare)
+  const result = await loop()
+  assert.deepEqual([result.error, jobs.length], [null, 2])
+  assert.ok(recoveryText(jobs[1].job.recovery, 'gate0001').includes(COMMAND))
+  const parked = (await vibeInbox({ targetRoot: result.cwd, step: 'list' })).inbox.filter(({ refs }) => refs.includes('T001'))
+  assert.deepEqual([parked.length, parked[0]?.text.includes(OTHER), parked[0]?.text.includes(COMMAND)], [1, true, false], parked[0]?.text)
+  assert.deepEqual([result.integration.held, await shows('delivery-next', 'T001.txt')], [{ reason: 'task-check', task: 'T001' }, null])
 })
