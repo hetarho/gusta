@@ -29,6 +29,7 @@ gusta-registered: true
 | project-kit-auto-update | open@261228 |
 | installed-host-names-move | open@261228 |
 | local-browser-mode | open@261228 |
+| agent-strengths | open@261228 |
 | chat-surfaces-freeze | open@261228 |
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
