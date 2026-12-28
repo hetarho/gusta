@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| brandweb | srv2304254 | autopilot | 2026-12-28T05:08Z | 2026-12-28T05:08Z | - | gusta-session-start-brandweb-8fe4f1ff | 693f6869fbfc | ac55cb7c221b2cc542ea6f05 |
+| brandweb | srv2304254 | autopilot | 2026-12-28T05:08Z | 2026-12-28T05:28Z | - | gusta-session-start-brandweb-8fe4f1ff | 76e010617a22 | ac55cb7c221b2cc542ea6f05 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -740,11 +740,17 @@ gusta-kind: sessions
 - 261228 parked ARCH-18: 호스트 미리보기 gusta web preview list·stop에 serve와 같은 계정 검사를 주는 부분은 주차했다. 확인: 관리되는 서비스 계정이 없으면 previewRoute가 모든 호출자를 통과시키고(src/hyper-cli.mjs:82의 !service) 이어서 프로젝트 폴더에서 Git이 돈다(src/hyper-preview-cli.mjs:184). root, 그리고 계정이 하나만 있거나 남의 계정·손상된 기록인 반쯤 만든 호스트도 통과한다. 같은 검사를 주면 오늘 허용되는 이 호출자들이 거절되어 허용 범위가 좁아진다(보안 정책). T676·T687은 부모 커밋의 답을 그대로 두고 테스트로 고정한다. 정할 것: list·stop을 호스트 없음 조건(root 아님, 두 계정 없음, 문제 없음)으로 좁힐지. 같은 이유로 developmentRun·serveRefusal·첫 실행이 조회 실패 세 경우(getent 실패, 기준 경로 stat 실패, 계정 없는 기록 폴더)에 거절할지도 열려 있다.
 - 261228 decided T696: CI에서 실패한 테스트를 어디서 고칠까: 테스트의 대역이 프로젝트 사용자의 HOME을 직접 정하게 한다(T696, 제품 코드 변경 없음). 대안: src/의 invoke가 HOME을 넘기게 바꾸기. 이유: 원인은 세션의 전달 변수가 아니라 테스트를 돌리는 계정의 홈 폴더였고, 실제 서버는 sudo -H가 홈을 정하므로 제품은 맞게 동작한다.
 - 261228 decided T696: 반영 커밋의 CI 통과 기준을 이 단위에서 어떻게 닫을까 → 호스트의 반영 뒤 확인(post-land, not-run)으로 넘긴다고 고쳐 쓰고 태스크를 닫는다 (alt: CI가 돌 때까지 열어 둔다). 이유: CI는 반영 뒤에만 돌아 이 세션에서 관찰할 수 없다. 통과로 적지 않았다
-
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T696 | cifix | gusta-session-start-cifix-d5838f65 | 83d96da3330d | 2026-12-28T05:13Z |
+- 261228 decided T665 T670: 조정 기록·원격을 못 읽었다고 볼 조건 → `vibe status --json --tag <세션 태그>`의 `coordination.error`, `coordination.sync.reason`이 `error` 또는 `backoff`, `git.fetchError` 중 하나면 blocked. `disabled`·`no-remote`·`remote-branch-missing`은 이 clone의 기록이 전부라 막지 않음 (alt: `error`만 막기 | 동기화하지 못한 모든 이유에서 막기)
+- 261228 decided T674: 읽지 못하는 선택이 앞선 `vibe ab stop <slug> --remove`를 멈추는 자리 → CLI가 거절(`abStop`이 화면을 멈추기 전에 거절하고 선택을 지목). 그래서 touches에 `src/choices.mjs`와 함께 `src/vibe-ab.mjs`와 두 테스트 추가. 플래그의 저장 단계는 공유 선택을 못 읽으면 이 기기 목록으로 대체하지 않고 그 비교를 통째로 남김 (alt: 스킬 8절이 `gusta choices`를 읽어 판단 | `settleChoice`만 거절하고 `abStop`은 그대로)
+- 261228 decided T674: 브랜치의 보존 기간이 적용되는 비교 → 기획 기록이 버린 showcase의 브랜치 전부와 고른 변형의 브랜치만 남고, 고르지 않은 변형의 브랜치는 기간과 무관하게 변형과 함께 지움(`src/prune.mjs:395`의 `keepBranches`와 같음) (alt: 닫힌 비교의 모든 브랜치를 기간 동안 보존)
+- 261228 decided T655 T676 T687: `previewRoute`가 공용 함수의 답을 쓰는 범위 → 서버 계정 둘이 모두 관리될 때만 쓰고, 그 밖은 부모 커밋의 조건(`src/hyper-cli.mjs:82-84`)을 그대로 둠. 순서는 T655의 라우팅 먼저, 계정 검사 다음. 호출자×기기 표 하나로 세 단계의 답이 부모 커밋과 같음을 테스트로 고정. `list`·`stop`은 core를 부르지 않으므로 T687 제목도 그에 맞게 고침 (alt: 함수에 `preview start`용 규칙을 따로 둠 | `previewRoute`가 함수를 쓰지 않음)
+- 261228 decided T687: route의 답을 미리보기 명령에 넘기는 일의 소유 → T687(touches에 `src/hyper-cli.mjs`·`test/hyper-cli.test.mjs` 추가). 명령이 core를 부르기 전에는 그 답을 읽는 코드가 없어 T676에서는 테스트로 고정할 수 없음 (alt: T676이 넘기고 T687이 받음)
+- 261228 decided ARCH-44 T669 T670: 옛 ID를 인용한 `spec/review/` 문서 → ARCH-44에 역사로 명시(r70): st converted 리뷰는 옛 ID 유지, open·ready 리뷰는 살아 있는 문서로 고쳐 씀. FORMAT에 리뷰 보관 폴더가 없고 converted 리뷰는 `at:` 커밋에 고정된 기록이라서. 해당은 `spec/review/token-cost-261224.md` 세 줄뿐 (alt: T670의 수정 범위에 넣어 WEB ID로 고침)
+- 261228 decided T666 T667 T668 T685: 옛 이름 예외의 범위 → 클라이언트 fixture의 옛 설정 키·변수·쿠키 허용은 삭제(실측: T662 뒤 옛 키 0, 변수 0, 쿠키 0). 테스트 파일 통째 허용 대신 자기 검색식·목록 줄만 허용. `/opt/gusta-hyper-running`과 경로 표기 `gusta/hyper`·`gusta/hyper/owner`는 예외에 추가. 리뷰가 든 메모리 fixture는 남길 옛 이름을 확인하지 못해 추가하지 않음(`test/hyper-memory.test.mjs:26`, `:31`은 T662·T663이 새 이름으로 바꿈). spec 제목의 결정 ID는 7개 (alt: 파일 통째 허용 유지 | 메모리 테스트를 예외에 추가)
+- 261228 decided T657 T662: 소문자 메시지와 준비 프롬프트의 명령 → `hyper`가 독립 단어인 메시지는 대소문자 모두 검사하고 `the built web client`·`Unknown server instance`로 바꿈. `${HYPER_RUNTIME.gusta} hyper doctor --json`(`src/hyper-prepare.mjs:43`)은 옛 버전일 수 있는 첫 복사본을 부르므로 예외로 유지. doctor의 명령은 첫 복사본 형태만 옛 키, 서비스 계정이 없을 때의 `gusta config set --global` 형태는 `web-hostnames` (alt: 준비 명령도 `gusta web`으로 | doctor 두 형태 모두 옛 키)
+- 261228 decided T662: 값이 바뀌지 않으면 전역 파일을 쓰지 않는다는 문장 → 유지. 부모 커밋의 동작(`src/settings.mjs:515`, `:523`)이고, 이 문장이 없으면 모든 쓰기가 새 이름 줄을 옮긴다는 규칙이 모든 명령이 파일을 다시 쓴다는 뜻으로 읽힘. 값 보존은 쓰기가 지목하지 않은 설정에만 적용 (alt: 문장 삭제)
+- 261228 decided T655 T661 T664: 같은 파일을 고치는 세 쌍의 순서 → dep 추가: T655와 T661은 T662 뒤, T664는 T663 뒤(순환 없음). 이 방향이면 세 태스크 말고는 지금보다 더 기다리는 태스크가 없음. 뒤 태스크에 앞 태스크가 먼저 바꿨다는 한 줄 (alt: dep 없이 메모만 | 반대 방향으로 T662가 T655·T661 뒤)
+- 261228 decided T676: `prune-branches: false`에서 남긴 worktree → 규칙 유지(ARCH-33, `src/hyper-previews.mjs:91`과 같음). 같은 브랜치의 다음 `serve`는 표식 있고 변경 없는 worktree를 브랜치 끝으로 다시 쓰고 기록을 새 실행 것으로 바꿈. 변경 파일이 있으면 그대로 두고 옆의 다음 이름에서 자기 기록으로 실행. `list`는 프로세스가 살아 있는 실행만 (alt: 항상 새 worktree | 기록이 지목한 worktree에 강제 checkout)
 
 ## log
 - 261228 gusta-update-ssot ARCH start
