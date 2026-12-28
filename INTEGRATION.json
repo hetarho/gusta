@@ -1826,10 +1826,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-brandc-bed26a9a",
-      "head": "2fb1d1e51b11b6f60f341bb98eb2f862e10709b3",
+      "head": "6c8007248c2a895d8e044c0ccf5bd9db95a9ef0e",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-28T17:17:33.600Z",
+      "at": "2026-12-28T17:28:35.930Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
