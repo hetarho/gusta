@@ -9,7 +9,12 @@ GUSTA is a **kit for product engineers**, the people who build products. AI make
 
 ## Get started
 
-Use GUSTA in any of these places: [**Skills in other CLIs**](docs/cli.md#직접-설치하기) · [**VS Code extension**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) · [**Terminal UI**](#coordinate-multiple-tools-from-the-terminal) · [**Hyper**](#command-every-project-from-your-phone)
+Use GUSTA in any of these places:
+
+- [**GUSTA in your agent**](docs/cli.md#직접-설치하기): the skills in Claude Code, Codex and the other supported tools.
+- [**GUSTA on your VPS**](docs/vps-setup.md): always on, used from your phone. It needs a Linux machine with systemd, a home machine included.
+
+In your editor, use [**GUSTA for VS Code**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta). The steps below are for VS Code.
 
 Install Git and Node.js 20+ on the project machine. In a trusted VS Code window, run **GUSTA: Install or Update Global CLI** and follow the setup questions. Choose **Actions → New Project** to fill in VISION before selecting a technology stack. GUSTA initializes Git and makes the first commit in the new folder.
 
@@ -105,15 +110,15 @@ Press **Ctrl+O** to open a project and choose a tool you’re signed in to. Use 
 
 ## Command every project from your phone
 
-`gusta hyper` is one always-on server on your own machine. It holds your project clones and signed-in AI tools. On your phone, a lobby hands each request to the right project, and every project has a room where you answer questions, approve and stop. It assigns work and never edits a project itself.
+`gusta vps` is one always-on server on your own machine. It holds your project clones and signed-in AI tools. On your phone, a lobby hands each request to the right project, and every project has a room where you answer questions, approve and stop. It assigns work and never edits a project itself.
 
 - **Three planes.** The control plane (web client, rooms, reports) accepts only paired devices and listens on loopback by default; your private network carries it to the phone. The preview plane is a separate listener that serves previews only. The external plane stays off until you connect a host name of your own, then gives a temporary, limited session from outside that network.
 - **Room controls.** Choose a theme in lobby Settings; each room menu holds project settings, the inbox and conversation actions. A room asks you to install or update its GUSTA when needed.
-- **Pairing.** `gusta hyper pair` prints a one-time code, valid for 10 minutes, for a new device. `gusta hyper devices` lists and revokes devices.
+- **Pairing.** `gusta vps pair` prints a one-time code, valid for 10 minutes, for a new device. `gusta vps devices` lists and revokes devices.
 - **Previews.** Ask in a room to open a branch on its own address. With a public preview base, **anyone who has the address can open it**.
 - **Accounts.** `gusta agents accounts add claude work` adds a second Claude Code or Codex sign-in. Work moves to the next account or tool when one reaches its limit.
 
-On a Linux server with systemd, install Node.js 20+ and GUSTA, run `gusta hyper`, do the steps it shows as yours and pair your phone. You approve a project's rights requests in its room. From the lobby you change the screens (checked on dev before prod), upgrade, and see what it remembers. Automatic setup uses Tailscale and Cloudflare. An older server under your own account is set up again. [Set up a hyper server](docs/hyper-setup.md)
+On a Linux server with systemd, install Node.js 20+ and GUSTA, run `gusta vps`, do the steps it shows as yours and pair your phone. You approve a project's rights requests in its room. From the lobby you change the screens (checked on dev before prod), upgrade, and see what it remembers. Automatic setup uses Tailscale and Cloudflare. An older server under your own account is set up again. [Set up the always-on server](docs/vps-setup.md)
 
 ## The name
 

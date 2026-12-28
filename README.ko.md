@@ -9,7 +9,12 @@ GUSTA는 **제품을 만드는 프로덕트 엔지니어를 위한 kit**입니�
 
 ## 시작하기
 
-GUSTA를 사용하는 곳: [**다른 CLI에 스킬로 추가**](docs/cli.md#직접-설치하기) · [**VS Code 확장**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) · [**터미널 UI**](#터미널에서-여러-도구에-맡기기) · [**하이퍼**](#모든-프로젝트를-휴대폰에서-맡기기)
+GUSTA를 사용하는 곳:
+
+- [**에이전트에서 쓰는 GUSTA**](docs/cli.md#직접-설치하기) · Claude Code, Codex와 그 밖의 지원 도구에서 스킬로 씁니다.
+- [**VPS에서 쓰는 GUSTA**](docs/vps-setup.md#한국어) · 늘 켜 두고 휴대폰으로 씁니다. systemd가 있는 Linux 컴퓨터가 필요합니다. 집에 있는 컴퓨터도 됩니다.
+
+편집기에서는 [**VS Code용 GUSTA**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta)를 씁니다. 아래는 VS Code에서 시작하는 방법입니다.
 
 프로젝트를 작업할 장비에 Git과 Node.js 20 이상을 준비하세요. 신뢰하는 VS Code 창에서 **GUSTA: Install or Update Global CLI**를 실행하고 설정 질문에 답하세요. **Actions → 새 프로젝트**에서 폴더 이름과 VISION을 먼저 입력한 뒤 기술 스택을 선택하세요. GUSTA가 새 폴더에 Git 저장소와 첫 커밋을 만듭니다.
 
@@ -105,14 +110,14 @@ gusta
 
 ## 모든 프로젝트를 휴대폰에서 맡기기
 
-`gusta hyper`는 내 기기에 늘 켜 두는 서버입니다. 프로젝트 클론과 로그인한 AI 도구를 여기에 둡니다. 휴대폰의 로비가 요청을 알맞은 프로젝트에 넘기고, 프로젝트마다 있는 방에서 질문에 답하고, 승인하고, 멈춥니다. 일을 나눠 줄 뿐 프로젝트를 직접 고치지는 않습니다.
+`gusta vps`는 내 기기에 늘 켜 두는 서버입니다. 프로젝트 클론과 로그인한 AI 도구를 여기에 둡니다. 휴대폰의 로비가 요청을 알맞은 프로젝트에 넘기고, 프로젝트마다 있는 방에서 질문에 답하고, 승인하고, 멈춥니다. 일을 나눠 줄 뿐 프로젝트를 직접 고치지는 않습니다.
 
 - **두 평면** · 제어 평면(웹 클라이언트·방·보고서)은 연결한 기기만 받고 기본으로 루프백에서 듣습니다. 휴대폰에는 내 사설 네트워크를 거쳐 닿습니다. 미리보기 평면은 따로 있고 미리보기만 보여 줍니다.
-- **기기 연결** · `gusta hyper pair`가 새 기기에 쓸 10분짜리 일회용 코드를 출력합니다. `gusta hyper devices`로 연결된 기기를 보고 해제합니다.
+- **기기 연결** · `gusta vps pair`가 새 기기에 쓸 10분짜리 일회용 코드를 출력합니다. `gusta vps devices`로 연결된 기기를 보고 해제합니다.
 - **미리보기** · 방에서 요청해 브랜치를 별도 주소로 엽니다. 공개 미리보기 주소를 설정하면 **주소를 아는 누구나 열 수 있습니다**.
 - **계정** · `gusta agents accounts add claude work`로 Claude Code나 Codex 계정을 하나 더 로그인합니다. 한 계정이 한도에 닿으면 다음 계정이나 도구로 이어 갑니다.
 
-systemd가 있는 Linux 서버에 Node.js 20 이상과 GUSTA를 설치하고 `gusta hyper`를 실행한 뒤, 내 차례로 나오는 일을 하고 휴대폰을 연결하세요. 프로젝트의 권한 요청은 그 프로젝트의 방에서 승인합니다. 로비에서는 화면을 바꾸고(prod 전에 dev에서 확인), 업그레이드하고, 무엇을 기억하는지 확인합니다. 자동 설정은 Tailscale과 Cloudflare를 씁니다. 내 계정으로 실행하던 이전 서버는 다시 설정합니다. [hyper 서버 준비 안내](docs/hyper-setup.md#한국어)
+systemd가 있는 Linux 서버에 Node.js 20 이상과 GUSTA를 설치하고 `gusta vps`를 실행한 뒤, 내 차례로 나오는 일을 하고 휴대폰을 연결하세요. 프로젝트의 권한 요청은 그 프로젝트의 방에서 승인합니다. 로비에서는 화면을 바꾸고(prod 전에 dev에서 확인), 업그레이드하고, 무엇을 기억하는지 확인합니다. 자동 설정은 Tailscale과 Cloudflare를 씁니다. 내 계정으로 실행하던 이전 서버는 다시 설정합니다. [상시 서버 준비 안내](docs/vps-setup.md#한국어)
 
 ## 이름
 
