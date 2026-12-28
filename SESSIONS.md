@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| tcgate | srv2304254 | autopilot | 2026-12-28T01:04Z | 2026-12-28T01:32Z | T683 | gusta-session-start-tcgate-1363fea2 | 1a9a9700f6f7 | 4ba002a6cd58f94ef017db1f |
+| tcgate | srv2304254 | autopilot | 2026-12-28T01:04Z | 2026-12-28T01:37Z | - | gusta-session-start-tcgate-1363fea2 | 7b65571ff1d2 | 4ba002a6cd58f94ef017db1f |
 | brandweb | srv2304254 | autopilot | 2026-12-28T01:06Z | 2026-12-28T01:36Z | - | gusta-session-start-brandweb-8fe4f1ff | ee544761d442 | ac55cb7c221b2cc542ea6f05 |
 
 ## inbox
@@ -698,8 +698,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T651 | tcgate | gusta-session-start-tcgate-1363fea2 | 06e1835da056 | 2026-12-28T01:24Z |
 | T682 | tcgate | gusta-session-start-tcgate-1363fea2 | f0a778fd6cbb | 2026-12-28T01:32Z |
+| T683 | tcgate | gusta-session-start-tcgate-1363fea2 | 7b65571ff1d2 | 2026-12-28T01:37Z |
 
 ## log
+- 261228 T683 done
 - 261228 gusta-update-ssot HYPER r75: HYPER-59 keeps only the two files an older version looks for; tasks T665 T666 T675 follow
 - 261228 warning: ARCH r63 and HYPER r74 moved past the base of T651 T652 T653 (ARCH@62): check freshness before implementing
 - 261228 gusta-update-ssot SITE r6 ARCH r63 HYPER r74 + gusta-create-task T655-T680 (request: one brand, hyper renamed to web, host and publish)
@@ -719,4 +721,3 @@ gusta-kind: sessions
 - 261228 ideation sketch-preview-unsaved converted
 - 261228 gusta-create-task HYPER ARCH start
 - 261228 gusta-update-ssot HYPER ARCH start
-- 261228 sketch sketch-preview-unsaved start
