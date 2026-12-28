@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T13:39:10.145Z",
-  "sourceCommit": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
+  "snapshotAt": "2026-12-28T13:40:49.200Z",
+  "sourceCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,12 +113,12 @@
   },
   "summary": {
     "total": 19,
-    "completed": 8,
-    "remaining": 11,
-    "running": 1,
+    "completed": 9,
+    "remaining": 10,
+    "running": 2,
     "review": 0,
     "blocked": 0,
-    "unassigned": 10
+    "unassigned": 8
   },
   "tasks": [
     {
@@ -132,7 +132,7 @@
         "T663",
         "T664"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T659",
@@ -140,7 +140,7 @@
       "dep": [
         "T658"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T660",
@@ -179,15 +179,6 @@
         "T665"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T673",
-      "title": "The entry skill called with no request names the open plans when no task remains",
-      "dep": [
-        "T672",
-        "T675"
-      ],
-      "status": "doing"
     },
     {
       "id": "T676",
@@ -1030,6 +1021,8 @@
       "submittedBase": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
       "submissionId": "3e35a602-4996-4c4c-a31c-80bc07b77321",
       "submittedAt": "2026-12-28T13:38:23.319Z",
+      "integratedCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
+      "integratedAt": "2026-12-28T13:39:11.073Z",
       "risk": null,
       "dispatch": {
         "id": "49eb1cd9-0546-4367-8b99-3c1572576782",
@@ -1077,6 +1070,13 @@
           "startedAt": "2026-12-28T13:38:22.926Z",
           "finishedAt": "2026-12-28T13:38:23.152Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:39:10.505Z",
+          "finishedAt": "2026-12-28T13:39:10.752Z"
+        }
       ]
     },
     {
@@ -1091,18 +1091,124 @@
       "contributors": [
         "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
       ],
-      "status": "doing",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-28T13:32:29.912Z",
       "startCommit": "a4c42a15445a4850d0f2bccd602bb95db8d0c28c",
+      "verifiedCommit": "80c65ba9d4fd3e554f2d835d860b13c77ff57a45",
+      "submittedBase": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
+      "submissionId": "a7f1372f-2a38-40e1-ac98-e9804029f7dc",
+      "submittedAt": "2026-12-28T13:40:03.471Z",
+      "risk": null,
       "dispatch": {
-        "id": "2671cf8e-0963-4c41-89d6-01406b0098d2",
+        "id": "902e869d-cf72-4368-8cdf-0858e8fdc238",
         "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 1,
         "provider": "claude",
         "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-28T13:40:04.223Z",
+        "finishedAt": "2026-12-28T13:40:48.417Z",
+        "error": null,
+        "summary": "T673 (80c65ba9) 승인. 네 acceptance를 모두 충족하고 P1/P2는 없다. 인자 없는 `/gusta`는 `vibe status --section summary`를 먼저 읽는다. 열린 기획이 있고 `counts.remaining`이 0이면 기획마다 이름·다음 단계·이어 가는 명령을 알리고 멈춘다. 그 밖의 경우와 \"남은 작업 해줘\"는 그대로 gusta-start로 간다. ARCH-43의 진입 스킬 문장과 일치한다. `stage`+1은 `sketchStage`의 뜻(마지막으로 마친 단계, 0~3)과 gusta-sketch의 단계 이름에 맞는다. 줄인 `.codex/skills` 줄도 윗줄의 규칙과 경로를 보존한다. 직접 확인한 것: summary 출력의 필드, `gusta check` 동기화 24개, lint 오류 없음(경고 1건), context-budget·skill-rules 29개 통과, 파일 4,288/4,300바이트. 확인하지 않은 것: 모델이 새 문장을 실제로 따르는지(worker도 미관찰로 보고), 전체 검사(`npm run check`, 최종 관문 몫). P3 두 건은 선택 사항이다."
+      },
+      "review": {
+        "id": "68254d74-9372-4f07-a693-f7eaf3a4c8d1",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T673 (80c65ba9) 승인. 네 acceptance를 모두 충족하고 P1/P2는 없다. 인자 없는 `/gusta`는 `vibe status --section summary`를 먼저 읽는다. 열린 기획이 있고 `counts.remaining`이 0이면 기획마다 이름·다음 단계·이어 가는 명령을 알리고 멈춘다. 그 밖의 경우와 \"남은 작업 해줘\"는 그대로 gusta-start로 간다. ARCH-43의 진입 스킬 문장과 일치한다. `stage`+1은 `sketchStage`의 뜻(마지막으로 마친 단계, 0~3)과 gusta-sketch의 단계 이름에 맞는다. 줄인 `.codex/skills` 줄도 윗줄의 규칙과 경로를 보존한다. 직접 확인한 것: summary 출력의 필드, `gusta check` 동기화 24개, lint 오류 없음(경고 1건), context-budget·skill-rules 29개 통과, 파일 4,288/4,300바이트. 확인하지 않은 것: 모델이 새 문장을 실제로 따르는지(worker도 미관찰로 보고), 전체 검사(`npm run check`, 최종 관문 몫). P3 두 건은 선택 사항이다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T673 · skills/gusta/SKILL.md:20",
+            "message": "`counts.remaining`은 이 checkout의 STATE 행만 센다. 재현 조건: 로컬 태스크 0개, 열린 기획 1개 이상이고, 다른 기기가 올린 태스크를 아직 받지 않았거나(`planAhead`) 미반영 작업·`attention`이 있거나 디자인이 열려 있을 때(route `design`). 전에는 gusta-start가 이를 동기화하거나 알렸지만, 이제 인자 없는 `/gusta`는 기획만 알리고 멈춘다. acceptance와 ARCH-43의 문구대로이고 worker도 디자인 경우를 빼고 limits에 적었으므로 이 제출의 결함은 아니다. 다만 goal의 'nothing is left to execute'보다 조건이 넓다. 기획 판단이 필요하므로 gusta-sketch/gusta-update-ssot에 넘긴다: summary에 `planAhead`를 싣고 예외 조건에 더할지, 또는 알림에 '남은 작업 해줘' 안내를 붙일지."
+          },
+          {
+            "priority": "P3",
+            "where": "T673 · skills/gusta/SKILL.md:21",
+            "message": "STATE에 행이 있지만 `spec/ideation/<slug>.md`를 읽을 수 없으면 `openPlans`가 `stage: null`을 준다(src/vibe.mjs의 openPlans). 이때 '`stage`+1'이 정의되지 않아 모델이 1단계로 잘못 알릴 수 있다. lint가 오류로 잡는 드문 상태라 필수는 아니다. 파일이 상한까지 12바이트 남았으므로, 다음에 이 줄을 고칠 때 null이면 단계를 '확인 불가'로 알리도록 함께 정리하면 된다."
+          }
+        ],
+        "commit": "80c65ba9d4fd3e554f2d835d860b13c77ff57a45",
+        "baseCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
+        "submissionId": "a7f1372f-2a38-40e1-ac98-e9804029f7dc",
+        "createdAt": "2026-12-28T13:40:03.682Z",
+        "finishedAt": "2026-12-28T13:40:48.408Z"
+      },
+      "steps": [
+        {
+          "taskId": "T673",
+          "commit": "80c65ba9d4fd3e554f2d835d860b13c77ff57a45",
+          "at": "2026-12-28T13:40:03.461Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T13:40:03.066Z",
+              "finishedAt": "2026-12-28T13:40:03.309Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:40:03.066Z",
+          "finishedAt": "2026-12-28T13:40:03.309Z"
+        }
+      ]
+    },
+    {
+      "id": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "group": "onebrand",
+      "taskId": "T657",
+      "tasks": [
+        "T657"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T13:39:13.027Z",
+      "startCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
+      "dispatch": {
+        "id": "1d1db4ee-9503-4ba1-8cb3-de3c2c3577d1",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": "opus",
         "status": "running",
-        "startedAt": "2026-12-28T13:32:30.753Z"
+        "startedAt": "2026-12-28T13:39:13.932Z"
+      }
+    },
+    {
+      "id": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "group": "onebrand",
+      "taskId": "T659",
+      "tasks": [
+        "T659"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-3",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-3"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T13:39:14.026Z",
+      "startCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
+      "dispatch": {
+        "id": "c5f86a71-dabb-4b16-a688-ce1d53bfbfda",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "worker",
+        "slot": 3,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-28T13:39:14.941Z"
       }
     }
   ],
@@ -7466,6 +7572,451 @@
       "group": "onebrand",
       "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
       "taskId": "T658",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 252,
+      "at": "2026-12-28T13:39:10.894Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:39:10.505Z",
+            "finishedAt": "2026-12-28T13:39:10.752Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 253,
+      "at": "2026-12-28T13:39:11.073Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
+        "integratedAt": "2026-12-28T13:39:11.073Z"
+      }
+    },
+    {
+      "sequence": 254,
+      "at": "2026-12-28T13:39:13.027Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+        "group": "onebrand",
+        "taskId": "T657",
+        "tasks": [
+          "T657"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T13:39:13.027Z",
+        "startCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481"
+      }
+    },
+    {
+      "sequence": 255,
+      "at": "2026-12-28T13:39:13.661Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 256,
+      "at": "2026-12-28T13:39:13.932Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1d1db4ee-9503-4ba1-8cb3-de3c2c3577d1",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:39:13.932Z"
+        }
+      }
+    },
+    {
+      "sequence": 257,
+      "at": "2026-12-28T13:39:13.957Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "bf16895b-2e7d-479a-8f17-d0f241e6ab18",
+      "taskId": "T657",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1d1db4ee-9503-4ba1-8cb3-de3c2c3577d1",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:39:13.932Z"
+        }
+      }
+    },
+    {
+      "sequence": 258,
+      "at": "2026-12-28T13:39:14.026Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+        "group": "onebrand",
+        "taskId": "T659",
+        "tasks": [
+          "T659"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-3",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-3"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T13:39:14.026Z",
+        "startCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481"
+      }
+    },
+    {
+      "sequence": 259,
+      "at": "2026-12-28T13:39:14.660Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 260,
+      "at": "2026-12-28T13:39:14.941Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c5f86a71-dabb-4b16-a688-ce1d53bfbfda",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:39:14.941Z"
+        }
+      }
+    },
+    {
+      "sequence": 261,
+      "at": "2026-12-28T13:39:14.961Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "b44b4fad-96a6-4c29-a78a-fb9e0accaea0",
+      "taskId": "T659",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c5f86a71-dabb-4b16-a688-ce1d53bfbfda",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:39:14.941Z"
+        }
+      }
+    },
+    {
+      "sequence": 262,
+      "at": "2026-12-28T13:40:02.695Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 263,
+      "at": "2026-12-28T13:40:02.896Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 264,
+      "at": "2026-12-28T13:40:02.929Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 265,
+      "at": "2026-12-28T13:40:03.471Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "80c65ba9d4fd3e554f2d835d860b13c77ff57a45",
+        "submittedBase": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
+        "submissionId": "a7f1372f-2a38-40e1-ac98-e9804029f7dc",
+        "submittedAt": "2026-12-28T13:40:03.471Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T673",
+            "commit": "80c65ba9d4fd3e554f2d835d860b13c77ff57a45",
+            "at": "2026-12-28T13:40:03.461Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T13:40:03.066Z",
+                "finishedAt": "2026-12-28T13:40:03.309Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:40:03.066Z",
+            "finishedAt": "2026-12-28T13:40:03.309Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 266,
+      "at": "2026-12-28T13:40:03.482Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "2671cf8e-0963-4c41-89d6-01406b0098d2",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:32:30.753Z",
+          "finishedAt": "2026-12-28T13:40:03.482Z",
+          "error": null,
+          "summary": "T673: `/gusta`를 요청 없이 부르면 진입 스킬이 먼저 `gusta vibe status --section summary`를 보도록 `skills/gusta/SKILL.md` 1절에 예외 두 줄을 넣었습니다.\n\n- 열린 기획이 있고 `counts.remaining`이 0이면 gusta-start로 넘기지 않습니다. 기획마다 이름, 다음 단계, `/gusta <slug> 기획 이어가기`를 cfg.lang으로 알리고 멈춥니다.\n- 그 밖의 경우와 \"남은 작업 해줘\"는 전처럼 gusta-start로 갑니다. 범위·기한도 그대로 보존합니다.\n- 진입 스킬 상한이 4,300B라서, 윗줄과 내용이 겹치던 `.codex/skills` 줄을 다른 경로만 남기고 줄였습니다. 지금 4,288B입니다.\n\n검증:\n- `vibe check --tier task`로 `context-budget`·`skill-rules`·`installer`·`orchestrator` 테스트 51개가 통과했고 lint 오류는 없습니다. 경고 1건(T693 base)은 시작 커밋에도 있던 것입니다.\n- `install`로 설치 사본 2개와 `.gusta-lock.json`을 갱신했고, `check`에서 스킬 24개가 일치합니다.\n- 임시 프로젝트 5개로 `ideation`과 `counts.remaining`이 예외인 경우만 가려내는지 확인했습니다.\n\n남은 한계(태스크 result에 적음):\n- 전체 검사 `npm run check`는 돌리지 않았고 최종 관문에 남깁니다.\n- 모델이 새 문장을 실제로 따르는지는 관찰하지 않았고, 이 예외를 고정하는 테스트도 없습니다(테스트 파일이 touches 밖).\n- 다른 checkout이 올렸지만 여기 아직 받지 않은 태스크는 summary의 개수에 들어가지 않습니다.\n- 예외에 해당하면 gusta-start가 알리던 미반영 작업과 `attention`은 그 호출에서 보이지 않습니다.\n- 문서를 읽을 수 없는 기획은 `stage: null`인데, 이때 어떻게 말할지는 스킬에 적지 않았습니다.\n- `docs/workflow.md`와 `docs/design-notes.md`는 touches 밖이라 이 예외를 아직 설명하지 않습니다."
+        }
+      }
+    },
+    {
+      "sequence": 267,
+      "at": "2026-12-28T13:40:03.682Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "68254d74-9372-4f07-a693-f7eaf3a4c8d1",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "80c65ba9d4fd3e554f2d835d860b13c77ff57a45",
+          "baseCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
+          "submissionId": "a7f1372f-2a38-40e1-ac98-e9804029f7dc",
+          "createdAt": "2026-12-28T13:40:03.682Z"
+        }
+      }
+    },
+    {
+      "sequence": 268,
+      "at": "2026-12-28T13:40:04.223Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "902e869d-cf72-4368-8cdf-0858e8fdc238",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:40:04.223Z"
+        }
+      }
+    },
+    {
+      "sequence": 269,
+      "at": "2026-12-28T13:40:04.237Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "902e869d-cf72-4368-8cdf-0858e8fdc238",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:40:04.223Z"
+        }
+      }
+    },
+    {
+      "sequence": 270,
+      "at": "2026-12-28T13:40:48.408Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "68254d74-9372-4f07-a693-f7eaf3a4c8d1",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T673 (80c65ba9) 승인. 네 acceptance를 모두 충족하고 P1/P2는 없다. 인자 없는 `/gusta`는 `vibe status --section summary`를 먼저 읽는다. 열린 기획이 있고 `counts.remaining`이 0이면 기획마다 이름·다음 단계·이어 가는 명령을 알리고 멈춘다. 그 밖의 경우와 \"남은 작업 해줘\"는 그대로 gusta-start로 간다. ARCH-43의 진입 스킬 문장과 일치한다. `stage`+1은 `sketchStage`의 뜻(마지막으로 마친 단계, 0~3)과 gusta-sketch의 단계 이름에 맞는다. 줄인 `.codex/skills` 줄도 윗줄의 규칙과 경로를 보존한다. 직접 확인한 것: summary 출력의 필드, `gusta check` 동기화 24개, lint 오류 없음(경고 1건), context-budget·skill-rules 29개 통과, 파일 4,288/4,300바이트. 확인하지 않은 것: 모델이 새 문장을 실제로 따르는지(worker도 미관찰로 보고), 전체 검사(`npm run check`, 최종 관문 몫). P3 두 건은 선택 사항이다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T673 · skills/gusta/SKILL.md:20",
+              "message": "`counts.remaining`은 이 checkout의 STATE 행만 센다. 재현 조건: 로컬 태스크 0개, 열린 기획 1개 이상이고, 다른 기기가 올린 태스크를 아직 받지 않았거나(`planAhead`) 미반영 작업·`attention`이 있거나 디자인이 열려 있을 때(route `design`). 전에는 gusta-start가 이를 동기화하거나 알렸지만, 이제 인자 없는 `/gusta`는 기획만 알리고 멈춘다. acceptance와 ARCH-43의 문구대로이고 worker도 디자인 경우를 빼고 limits에 적었으므로 이 제출의 결함은 아니다. 다만 goal의 'nothing is left to execute'보다 조건이 넓다. 기획 판단이 필요하므로 gusta-sketch/gusta-update-ssot에 넘긴다: summary에 `planAhead`를 싣고 예외 조건에 더할지, 또는 알림에 '남은 작업 해줘' 안내를 붙일지."
+            },
+            {
+              "priority": "P3",
+              "where": "T673 · skills/gusta/SKILL.md:21",
+              "message": "STATE에 행이 있지만 `spec/ideation/<slug>.md`를 읽을 수 없으면 `openPlans`가 `stage: null`을 준다(src/vibe.mjs의 openPlans). 이때 '`stage`+1'이 정의되지 않아 모델이 1단계로 잘못 알릴 수 있다. lint가 오류로 잡는 드문 상태라 필수는 아니다. 파일이 상한까지 12바이트 남았으므로, 다음에 이 줄을 고칠 때 null이면 단계를 '확인 불가'로 알리도록 함께 정리하면 된다."
+            }
+          ],
+          "commit": "80c65ba9d4fd3e554f2d835d860b13c77ff57a45",
+          "baseCommit": "2abb6c3ebf3e5806ffc2a3addc7c1e7502a4b481",
+          "submissionId": "a7f1372f-2a38-40e1-ac98-e9804029f7dc",
+          "createdAt": "2026-12-28T13:40:03.682Z",
+          "finishedAt": "2026-12-28T13:40:48.408Z"
+        }
+      }
+    },
+    {
+      "sequence": 271,
+      "at": "2026-12-28T13:40:48.417Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "902e869d-cf72-4368-8cdf-0858e8fdc238",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:40:04.223Z",
+          "finishedAt": "2026-12-28T13:40:48.417Z",
+          "error": null,
+          "summary": "T673 (80c65ba9) 승인. 네 acceptance를 모두 충족하고 P1/P2는 없다. 인자 없는 `/gusta`는 `vibe status --section summary`를 먼저 읽는다. 열린 기획이 있고 `counts.remaining`이 0이면 기획마다 이름·다음 단계·이어 가는 명령을 알리고 멈춘다. 그 밖의 경우와 \"남은 작업 해줘\"는 그대로 gusta-start로 간다. ARCH-43의 진입 스킬 문장과 일치한다. `stage`+1은 `sketchStage`의 뜻(마지막으로 마친 단계, 0~3)과 gusta-sketch의 단계 이름에 맞는다. 줄인 `.codex/skills` 줄도 윗줄의 규칙과 경로를 보존한다. 직접 확인한 것: summary 출력의 필드, `gusta check` 동기화 24개, lint 오류 없음(경고 1건), context-budget·skill-rules 29개 통과, 파일 4,288/4,300바이트. 확인하지 않은 것: 모델이 새 문장을 실제로 따르는지(worker도 미관찰로 보고), 전체 검사(`npm run check`, 최종 관문 몫). P3 두 건은 선택 사항이다."
+        }
+      }
+    },
+    {
+      "sequence": 272,
+      "at": "2026-12-28T13:40:48.510Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "6f8d7b59-f9ad-47da-bbf7-08b5d081b519",
+      "taskId": "T673",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

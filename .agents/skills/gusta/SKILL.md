@@ -16,6 +16,8 @@ description: >-
 - Yammy 후보 조회·선택은 gusta-yammy로 넘긴다.
 - 첫 단어가 스킬 이름(`gusta-` 생략 가능)이고 나머지가 그 스킬의 인자로 읽히면 묻지 않고 나머지 인자를 넘긴다.
 - 인자가 없으면 바로 gusta-start로 넘긴다. "남은 작업 해줘"도 같다. 범위·기한은 보존한다.
+  - 예외: 인자가 없을 때만 먼저 `gusta vibe status --section summary`를 본다. `ideation`에 열린 기획이 있고 `counts.remaining`이 0이면 넘기지 않는다.
+  - 대신 기획마다 이름, 다음 단계(`stage`+1), `/gusta <slug> 기획 이어가기`를 cfg.lang으로 알리고 멈춘다. 단계는 1 아이디어·2 시각화·3 프로토타입·4 문서화다.
 - 표에서 요청의 목적을 고른다. "알아서"가 붙어도 대상이 있으면 그 대상이 우선이다.
 
 | 요청 | 스킬 |
@@ -42,6 +44,6 @@ description: >-
 ## 2. 넘기기
 - Git 초기화 후 새 작업은 `gusta taste show --defaults`의 VISION과 확정 취향(프로젝트 → 전역)을 함께 넘긴다. 명시한 요청과 SSOT가 우선이다. 사용자가 방향을 고르면 [이유 확인과 취향 승격](references/taste.md)을 따른다.
 - 이 파일이 `.agents/skills`에 있으면 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 프로젝트의 `.agents/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 다른 세션에도 같은 경로를 넘긴다.
-- `.codex/skills`에서 열었다면 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 프로젝트의 `.codex/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 다른 세션에 맡길 때도 해당 경로를 넘긴다.
+- `.codex/skills`에 있어도 같다. 내부 스킬의 경로만 `.codex/gusta/gusta-<name>/SKILL.md`다.
 - 그 밖에는 Skill 도구로 `gusta-<name>`에 요청을 넘긴다. 없으면 이 파일 기준 `../gusta-<name>/SKILL.md`를 읽고 따른다.
 - 이 스킬을 부른 대화가 조정자다. 별도 조정자를 띄우지 않는다. gusta-start로 넘겼으면 이 대화가 시작 대화다.
