@@ -4,7 +4,7 @@ import { EFFORTS } from './spec-format.mjs'
 
 export const strengthsFile = () => machineFile('strengths.json')
 
-const TEXT_LIMIT = 160
+export const TEXT_LIMIT = 160
 const advice = ['good', 'weak', 'fits']
 const link = /\/\/|\bwww\.|\bmailto:|\b[\w-]+\.[a-z]{2,}\b|\]\s*[(\[]|<a\s/i
 const validText = text => typeof text === 'string' && text.trim() !== '' && [...text].length <= TEXT_LIMIT &&
@@ -34,6 +34,8 @@ export function strengthErrors(entry) {
   return errors
 }
 
+export const modelKey = ({ family, version }) => `${family}@${version}`
+
 export async function readStrengths({ file = strengthsFile(), read = optional } = {}) {
   const table = structuredClone(SHIPPED_STRENGTHS)
   let local
@@ -44,14 +46,20 @@ export async function readStrengths({ file = strengthsFile(), read = optional } 
 
   // A renewal can leave some models unchanged. Compare the entry dates even when the file is newer.
   const entries = new Map()
+  // A renewal starts from the shipped table, so on the same day its entry is the later one.
+  const later = (a, b) => a.date > b.date || (Boolean(local.checkedAt) && a.date === b.date)
   for (const entry of [...table.entries, ...local.entries]) {
-    const key = `${entry.family}@${entry.version}`
+    const key = modelKey(entry)
     const previous = entries.get(key)
-    if (!previous || entry.date > previous.date) entries.set(key, entry)
+    if (!previous || later(entry, previous)) entries.set(key, entry)
     if (entry.date > table.date) table.date = entry.date
   }
   table.entries = [...entries.values()]
   if (local.date > table.date) table.date = local.date
+  for (const source of table.sources) {
+    source.date = table.entries.flatMap(entry => entry.figures).filter(figure => figure.source === source.id)
+      .reduce((latest, { date }) => date > latest ? date : latest, source.date)
+  }
   return table
 }
 
