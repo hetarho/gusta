@@ -2,6 +2,7 @@ import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { accountSignIn, agentCatalog, chatAccountCache } from './agent-catalog.mjs'
 import { routeAgent } from './agent-route.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
+import { readStrengths } from './agent-strengths.mjs'
 // The lobby: the owner's conversations with the hyper orchestrator (HYPER-2, HYPER-3), each with an engine of its own
 // (HYPER-39).
 import { execFile } from 'node:child_process'
@@ -129,6 +130,27 @@ export async function shareAccountUsage({ env = process.env, services, deps = {}
     }
   } catch (error) { process.emitWarning(`The usage figures were not written into the projects' limits records: ${error?.name ?? 'Error'} ${error?.code ?? ''}`) }
   return written
+}
+
+// Hands the table of model strengths to the project user of a server with the two users, whose sessions read a file of
+// that user (ARCH-45). It goes alone and once, not per project, to `gusta agents strengths take` of the copy the rooms
+// run, which checks it again. Without the two users every session reads the server's own file.
+// It never throws: a failure is one warning, and the project user keeps the table it has.
+// Answers whether the table was handed over. deps: projectAccess and shareMs replace the defaults.
+export async function shareStrengths({ env = process.env, deps = {} }) {
+  const { projectAccess: access = projectAccess, shareMs = SHARE_MS } = deps
+  try {
+    const users = await access({ env })
+    if (!users) return false
+    const { schemaVersion, date, entries } = await readStrengths()
+    const { code } = await within(users.as([path.join(users.copy, 'bin/node'), path.join(users.copy, 'gusta/bin/gusta.mjs'), 'agents', 'strengths', 'take'],
+      { input: JSON.stringify({ schemaVersion, date, entries }), timeout: shareMs }), shareMs)
+    if (code !== 0) throw new Error(`exit code ${code}`)
+    return true
+  } catch (error) {
+    process.emitWarning(`The table of model strengths did not reach the project sessions: ${String(error?.message ?? error).split('\n')[0]}`)
+    return false
+  }
 }
 
 export function create({ env, root, journal, services, clock = Date.now, deps = {} }) {
