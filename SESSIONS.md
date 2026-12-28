@@ -778,29 +778,6 @@ gusta-kind: sessions
 - 261228 decided T701 ARCH-15: `--prefer`는 끊긴 실행이 남긴 단위·태스크를 이어받을 때만 유지된다. `--max-dispatches`로 끊긴 묶음에 열린 단위가 없으면 다음 실행은 새 실행으로 보고 태스크 `run:`대로 배정한다. 리뷰는 이것도 유지하라고 했으나 정상 배정이고 아무것도 멈추지 않아 T701에 경계로 적고 넘어갔다. `vibe session publish`로 다시 올린 기록에도 선호가 빠진다. 대안: 태그·묶음마다 선호를 저장해 바꿀 때까지 유지한다.
 - 261228 suggest T714 T718: 작업 묶음이 이전부터 있던 실패의 수리 태스크를 잘못 만든다. 이번 실행에서 둘은 거뒀다: T721은 T714와 T718이 이미 고친 실패를 다시 적었고(두 태스크가 닫힌 뒤라 못 찾음), T722는 따옴표로 묶인 명령 셋을 한 명령으로 돌려 난 실패였다. 닫힌 수리 태스크도 대조하고, 실행되지 않는 명령은 실패로 적지 않기를 권한다.
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T661 | work | gusta-session-start-brandweb-8fe4f1ff | 4ebbfb31b105 | 2026-12-28T08:20Z |
-| T655 | work | gusta-session-start-brandweb-8fe4f1ff | 06188b99c3ec | 2026-12-28T08:33Z |
-| T674 | work | gusta-session-start-brandweb-8fe4f1ff | d89d782ae279 | 2026-12-28T13:12Z |
-| T663 | work | gusta-session-start-brandweb-8fe4f1ff | 6a24fcdae434 | 2026-12-28T13:17Z |
-| T664 | work | gusta-session-start-brandweb-8fe4f1ff | e5e88025b373 | 2026-12-28T13:26Z |
-| T656 | work | gusta-session-start-brandweb-8fe4f1ff | 35ae9ef4990a | 2026-12-28T13:29Z |
-| T675 | work | gusta-session-start-brandweb-8fe4f1ff | a4c42a15445a | 2026-12-28T13:32Z |
-| T658 | work | gusta-session-start-brandweb-8fe4f1ff | 2abb6c3ebf3e | 2026-12-28T13:39Z |
-| T673 | work | gusta-session-start-brandweb-8fe4f1ff | 133901f17c8d | 2026-12-28T13:40Z |
-| T659 | work | gusta-session-start-brandweb-8fe4f1ff | 1504ef92ed45 | 2026-12-28T13:44Z |
-| T657 | work | gusta-session-start-brandweb-8fe4f1ff | 445231166f4a | 2026-12-28T13:56Z |
-| T660 | work | gusta-session-start-brandweb-8fe4f1ff | dafc83b04434 | 2026-12-28T14:09Z |
-| T676 | work | gusta-session-start-brandweb-8fe4f1ff | c9b3a58fb6a7 | 2026-12-28T14:36Z |
-| T695 | work | gusta-session-start-brandweb-8fe4f1ff | 7ddef33ad4ec | 2026-12-28T15:03Z |
-| T687 | work | gusta-session-start-brandweb-8fe4f1ff | 34556ab044ab | 2026-12-28T15:28Z |
-| T665 | work | gusta-session-start-brandweb-8fe4f1ff | 4f1d1591cf8a | 2026-12-28T15:52Z |
-| T685 | work | gusta-session-start-brandweb-8fe4f1ff | 5dd4ef70fb73 | 2026-12-28T16:01Z |
-| T666 | work | gusta-session-start-brandweb-8fe4f1ff | 5c2c45c3edb9 | 2026-12-28T16:17Z |
-| T686 | work | gusta-session-start-brandweb-8fe4f1ff | c30fdfd1e6e9 | 2026-12-28T16:28Z |
-
 ## log
 - 261228 T686 integrated
 - 261228 T666 integrated
