@@ -49,7 +49,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T645 | A room keeps the status of its working run when a turn starts in it | HYPER ARCH | - | doing@261228.lrndef1 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -63,7 +62,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T645 (a room keeps the status of its working run when a turn starts in it)
 - gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
