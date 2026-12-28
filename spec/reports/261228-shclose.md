@@ -9,6 +9,7 @@ gusta-kind: report
 - task T728: completed · claude[claude2]/sonnet@high (799838aaa7e3)
 - task T729: completed · claude[claude2]/sonnet@high (997031e7f83b)
 - task T733: completed · claude[claude2]/sonnet@high (42e5af14fcec)
+- task T730: completed · claude[claude2]/opus@high (013f0f3894ec)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -575,6 +576,7 @@ gusta-kind: report
 - 261228 decided T732 WEB-40: 지난 대화를 눌러 연 탭의 자리와 보관: 탭 줄 맨 끝에 서고, 다른 탭처럼 서버가 보관해 모든 기기에 보이며 재시작 뒤에도 남는다. 메시지 없이 닫으면 다시 지난 대화가 된다. 대안: 원래 있던 자리에 넣기, 누른 기기에만 보이는 임시 탭. 이유: 메시지로 이어 간 대화의 탭과 같은 규칙이라 새로 배울 것이 없다.
 - 261228 decided T732 WEB-40: 지난 대화의 탭을 열 수 없을 때(연결 끊김, 서버의 거절, 외부 세션): 탭 없이 읽기만 보여 주고, 거절이면 이유를 알린다. 연결이 돌아와도 저절로 탭이 되지는 않고 다시 누르거나 메시지를 보내면 열린다. 대안: 연결이 돌아오면 자동으로 열기, 외부 세션에도 탭 열기 허용. 이유: 가장 작은 변경이고 외부 세션의 권한을 넓히지 않는다.
 - 261228 decided T732 WEB-40 WEB-33: 외부 세션이 쓴 지난 대화를 믿는 기기에서 누르면 탭이 열리므로 그 방에 외부 표시가 다시 붙는다(WEB-33의 기존 규칙). 전에는 읽기만 하면 붙지 않았다. 대안: 메시지를 보낼 때만 표시하기. 이유: 보안 규칙을 느슨하게 바꾸지 않는다. 탭을 닫고 새 대화를 시작하면 표시가 끝난다.
+- 261228 decided T730: 반영으로 끝난 비교를 다시 여는 기준 → 기록할 때의 변형 커밋을 선택 기록에 함께 저장하고, 그 뒤에 생긴 커밋이 반영되지 않았을 때만 다시 연다 (대안: 볼 때마다 land와 새로 비교). 이유: squash로 반영한 뒤 land에서 같은 줄을 고치면 반영 전으로 잘못 읽힌다. 파일을 바꾸지 않은 커밋은 시작한 일로 세지 않는다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -631,6 +633,7 @@ gusta-kind: report
 - review T728 (unit 2): approved by codex
 - review T729 (unit 3): changes_requested by codex, 2 findings → T733
 - review T733 (unit 4): approved by codex
+- review T730 (unit 5): changes_requested by codex, 3 findings → T734
 
 ## next
 - continue remaining work
