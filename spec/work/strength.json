@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T06:05:03.108Z",
-  "sourceCommit": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+  "snapshotAt": "2026-12-28T06:08:10.671Z",
+  "sourceCommit": "f96db48d89c1c3374c7a26cf1f9ff46f4d82a222",
   "group": {
     "id": "strength",
     "branch": "gusta-session-start-strength-07913df8",
@@ -61,12 +61,12 @@
   },
   "summary": {
     "total": 17,
-    "completed": 2,
-    "remaining": 15,
-    "running": 2,
+    "completed": 3,
+    "remaining": 14,
+    "running": 3,
     "review": 1,
     "blocked": 0,
-    "unassigned": 12
+    "unassigned": 10
   },
   "tasks": [
     {
@@ -79,7 +79,7 @@
       "id": "T697",
       "title": "Antigravity's usage is read by group of models, and its own group is the account's figure",
       "dep": [],
-      "status": "doing"
+      "status": "ready"
     },
     {
       "id": "T698",
@@ -146,7 +146,7 @@
         "T703"
       ],
       "lane": "renewal",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T708",
@@ -155,7 +155,7 @@
         "T707"
       ],
       "lane": "renewal",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T709",
@@ -175,12 +175,6 @@
         "T711"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T711",
-      "title": "A machine-wide setting turns the weekly renewal of the strengths off",
-      "dep": [],
-      "status": "reviewing"
     },
     {
       "id": "T712",
@@ -209,9 +203,15 @@
       "contributors": [
         "27735033-fbe2-443b-a781-1c658936f88f/worker-1"
       ],
-      "status": "doing",
+      "status": "ready",
+      "reason": null,
       "createdAt": "2026-12-28T05:58:14.468Z",
       "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
+      "verifiedCommit": "1e1d163e381e34767d89383e7fba874fac2e738a",
+      "submittedBase": "ede1ddf18c6a95078d601772db4cec65c0d9b02c",
+      "submissionId": "a850d5eb-c8e2-4af5-a2ad-32c4b4af0ad8",
+      "submittedAt": "2026-12-28T06:08:03.802Z",
+      "risk": null,
       "dispatch": {
         "id": "bb28831e-ee37-4bb8-a7a2-1ab03fc068e7",
         "runner": "27735033-fbe2-443b-a781-1c658936f88f",
@@ -219,9 +219,33 @@
         "slot": 1,
         "provider": "claude",
         "model": null,
-        "status": "running",
-        "startedAt": "2026-12-28T05:58:21.790Z"
-      }
+        "status": "finished",
+        "startedAt": "2026-12-28T05:58:21.790Z",
+        "finishedAt": "2026-12-28T06:08:07.859Z",
+        "error": null,
+        "summary": "T697을 구현했고 완료기준 다섯 개를 모두 충족했습니다. `ref:` 브랜치의 변경을 완료기준마다 검토한 뒤 고치지 않고 그대로 가져왔습니다. 커밋은 하지 않았습니다.\n\n**바뀐 동작**\n- agy 계정마다 자기 프로필로 `agy usage --output-format json`을 모델 호출 없이 읽습니다.\n- 도구 자체 모델(`gemini-`)의 창이 계정의 사용률, 리셋 시각, pace가 됩니다.\n- 다른 회사 모델(`3p-`)의 창은 `groups`로 따로 저장되고, 계정 수치와 pace를 바꾸지 않습니다.\n- 모르는 그룹, 비율 없는 버킷, 종료 코드 1, JSON이 아닌 답은 오류 없이 수치 없음으로 처리합니다.\n- 계정 식별자와 요금제는 저장하지 않습니다.\n- 아직 읽지 않은 agy 계정은 Codex처럼 `tool-reports-none`으로 보입니다.\n\n**검사 (`vibe check --tier task`)**\n- 완료기준이 지정한 테스트 파일 4개: 71개 모두 통과.\n- 사용량 수치를 쓰는 코드의 테스트 파일 11개: 287개 통과, 6개 실패. 실패는 모두 `test/hyper-lobby.test.mjs`에 있습니다.\n- 이 6개는 변경 전 커밋의 사본에서도 똑같이 실패합니다. 테스트가 이 기기에 설치된 `claude`에 모델 설정을 물어 `opus` 대신 `opus 5.6`을 받기 때문입니다. 설치된 도구를 `PATH`에서 빼고 이 변경 위에서 다시 돌리면 6개 모두 통과합니다.\n- spec lint: 오류 없음. T697에 대한 경고도 없습니다.\n\n**한계**\n- 실제 agy는 실행하지 않았습니다.\n- `test/hyper-lobby.test.mjs`가 설치된 도구에 의존하는 문제는 touches 밖이라 고치지 않았습니다. 이 기기에서 최종 관문을 돌리면 같은 6개가 실패할 수 있습니다.\n- `src/hyper-lobby.mjs`와 `src/accounts-cli.mjs`의 주석은 수치 필드를 나열하면서 `groups`를 빠뜨리고 있습니다. 역시 touches 밖이며, 값은 그대로 전달됩니다.\n- 그룹 창을 배정에 반영하는 일은 T698입니다.\n- 전체 테스트, `npm run check`, 통합 검사는 돌리지 않았고 최종 관문에 남깁니다."
+      },
+      "steps": [
+        {
+          "taskId": "T697",
+          "commit": "1e1d163e381e34767d89383e7fba874fac2e738a",
+          "at": "2026-12-28T06:08:03.682Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T06:08:02.650Z",
+              "finishedAt": "2026-12-28T06:08:03.365Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T06:08:02.650Z",
+          "finishedAt": "2026-12-28T06:08:03.365Z"
+        }
+      ]
     },
     {
       "id": "8a123506-bef8-4f06-804c-84018ac2d7ec",
@@ -269,6 +293,8 @@
       "submittedBase": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
       "submissionId": "bf91a003-2c57-4905-8e7d-cc1f67aec126",
       "submittedAt": "2026-12-28T06:03:18.984Z",
+      "integratedCommit": "ede1ddf18c6a95078d601772db4cec65c0d9b02c",
+      "integratedAt": "2026-12-28T06:05:06.162Z",
       "risk": null,
       "dispatch": {
         "id": "9a0316ea-bd20-4acd-9feb-cf380baafd85",
@@ -322,6 +348,13 @@
           "startedAt": "2026-12-28T06:03:18.087Z",
           "finishedAt": "2026-12-28T06:03:18.629Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+          "startedAt": "2026-12-28T06:05:04.157Z",
+          "finishedAt": "2026-12-28T06:05:05.445Z"
+        }
       ]
     },
     {
@@ -336,7 +369,7 @@
       "contributors": [
         "27735033-fbe2-443b-a781-1c658936f88f/worker-4"
       ],
-      "status": "reviewing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-28T05:58:28.339Z",
       "startCommit": "90791a843e03af008e39a59e60b2597139da2fd0",
@@ -352,17 +385,35 @@
         "slot": 1,
         "provider": "claude",
         "model": null,
-        "status": "running",
-        "startedAt": "2026-12-28T06:03:14.445Z"
+        "status": "finished",
+        "startedAt": "2026-12-28T06:03:14.445Z",
+        "finishedAt": "2026-12-28T06:08:08.654Z",
+        "error": null,
+        "summary": "T711 at afae2ed8 meets all three acceptance points, with no P1 or P2 finding.\n- Key: `strengths-renew` takes true or false, defaults to true, and is saved and read only from the machine-wide file. In a scratch project, a global `false` was read back with source `global`.\n- Project values: `config set`, `config unset` and a hand-written line in the project's SETTINGS.md are all refused with a message that names `--global`.\n- FORMAT: the line is there, and `gusta check` reports all 24 installed skills in sync.\n- Screens: the terminal, editor and web settings screens keep their existing keys, as the task asks.\n- ARCH-45: the setting matches \"a machine-wide setting turns the renewal off, on by default\". The value is also handed over to the project user's sessions on a two-user server.\n- Evidence: the worker's one recorded task check passed (lint, check, settings and hyper-settings tests). I also ran 12 affected or neighbouring test files (197 tests), and all passed.\n- Not run: the web client's own tests, the full suite and E2E. The full suite is left to the final gate."
       },
       "review": {
         "id": "be3089c5-92f9-43cc-920c-f192cc5d8d27",
         "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
-        "status": "reviewing",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T711 at afae2ed8 meets all three acceptance points, with no P1 or P2 finding.\n- Key: `strengths-renew` takes true or false, defaults to true, and is saved and read only from the machine-wide file. In a scratch project, a global `false` was read back with source `global`.\n- Project values: `config set`, `config unset` and a hand-written line in the project's SETTINGS.md are all refused with a message that names `--global`.\n- FORMAT: the line is there, and `gusta check` reports all 24 installed skills in sync.\n- Screens: the terminal, editor and web settings screens keep their existing keys, as the task asks.\n- ARCH-45: the setting matches \"a machine-wide setting turns the renewal off, on by default\". The value is also handed over to the project user's sessions on a two-user server.\n- Evidence: the worker's one recorded task check passed (lint, check, settings and hyper-settings tests). I also ran 12 affected or neighbouring test files (197 tests), and all passed.\n- Not run: the web client's own tests, the full suite and E2E. The full suite is left to the final gate.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "src/settings.mjs:117 (T711)",
+            "message": "Optional. If `- strengths-renew: true` is written by hand into a project's spec/SETTINGS.md, every settings read in that project fails, and the CLI cannot remove the line: `gusta config unset strengths-renew` is refused with the same text. That text only says to change the value with `gusta config --global`, which leaves the project line in place. Reproduced in a scratch project. The input is unlikely and the refusal itself is what the acceptance asks for, so it does not hold integration. A later change could add 'delete this line from spec/SETTINGS.md' to the message, or let a project `unset` remove the line."
+          },
+          {
+            "priority": "P3",
+            "where": "src/settings.mjs:112-116 (T711)",
+            "message": "Optional. The key is hidden from the settings screens by making it non-enumerable on the exported SETTINGS object. Any later `Object.keys` or `Object.entries(SETTINGS)` will silently skip it, including the existing checks in test/settings.test.mjs:626-627 that every key has a group. The comment explains the intent and current callers behave correctly. An exported list of screen keys, filtered on `globalOnly`, would be easier to notice than a hidden property."
+          }
+        ],
         "commit": "afae2ed829d6534d60db7873bede6cc66da127ba",
         "baseCommit": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
         "submissionId": "06df6f10-703b-49e1-b16a-044706b11378",
-        "createdAt": "2026-12-28T06:03:13.172Z"
+        "createdAt": "2026-12-28T06:03:13.172Z",
+        "finishedAt": "2026-12-28T06:08:08.504Z"
       },
       "steps": [
         {
@@ -463,6 +514,33 @@
           "finishedAt": "2026-12-28T06:02:15.439Z"
         }
       ]
+    },
+    {
+      "id": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "group": "strength",
+      "taskId": "T707",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "lane": "renewal",
+      "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-3",
+      "contributors": [
+        "27735033-fbe2-443b-a781-1c658936f88f/worker-3"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T06:05:09.167Z",
+      "startCommit": "ede1ddf18c6a95078d601772db4cec65c0d9b02c",
+      "dispatch": {
+        "id": "afea01ba-1180-4eb0-ad18-c85d71b140c1",
+        "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+        "role": "worker",
+        "slot": 3,
+        "provider": "codex",
+        "model": null,
+        "status": "running",
+        "startedAt": "2026-12-28T06:05:11.163Z"
+      }
     }
   ],
   "history": [
@@ -1639,6 +1717,319 @@
       "group": "strength",
       "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
       "taskId": "T703",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1401,
+      "at": "2026-12-28T06:05:05.778Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "set -e; node ./bin/gusta.mjs lint; node ./bin/gusta.mjs check; mkdir -p \"$PWD/node_modules/.gusta-check/config\" \"$PWD/node_modules/.gusta-check/state\"; f=$(git diff --name-only --diff-filter=d \"$GUSTA_DIFF_BASE\" HEAD -- test | grep -E \"\\.test\\.mjs$\" || true); if [ -n \"$f\" ]; then XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" node --test --import ./test/helpers/hermetic-env.mjs $f; fi",
+            "startedAt": "2026-12-28T06:05:04.157Z",
+            "finishedAt": "2026-12-28T06:05:05.445Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1402,
+      "at": "2026-12-28T06:05:06.162Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "ed3115d7-0c18-411e-8005-c90d6a3d574d",
+      "taskId": "T703",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "ede1ddf18c6a95078d601772db4cec65c0d9b02c",
+        "integratedAt": "2026-12-28T06:05:06.162Z"
+      }
+    },
+    {
+      "sequence": 1403,
+      "at": "2026-12-28T06:05:09.167Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T707",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+        "group": "strength",
+        "taskId": "T707",
+        "tasks": [
+          "T707",
+          "T708"
+        ],
+        "lane": "renewal",
+        "owner": "27735033-fbe2-443b-a781-1c658936f88f/worker-3",
+        "contributors": [
+          "27735033-fbe2-443b-a781-1c658936f88f/worker-3"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T06:05:09.167Z",
+        "startCommit": "ede1ddf18c6a95078d601772db4cec65c0d9b02c"
+      }
+    },
+    {
+      "sequence": 1404,
+      "at": "2026-12-28T06:05:10.434Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T707",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1405,
+      "at": "2026-12-28T06:05:11.163Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T707",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "afea01ba-1180-4eb0-ad18-c85d71b140c1",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "starting",
+          "startedAt": "2026-12-28T06:05:11.163Z"
+        }
+      }
+    },
+    {
+      "sequence": 1406,
+      "at": "2026-12-28T06:05:11.314Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "4d2d62f8-c4dc-4fda-b9d3-c165208807e6",
+      "taskId": "T707",
+      "tasks": [
+        "T707",
+        "T708"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "afea01ba-1180-4eb0-ad18-c85d71b140c1",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 3,
+          "provider": "codex",
+          "model": null,
+          "status": "running",
+          "startedAt": "2026-12-28T06:05:11.163Z"
+        }
+      }
+    },
+    {
+      "sequence": 1407,
+      "at": "2026-12-28T06:05:28.781Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1408,
+      "at": "2026-12-28T06:05:29.294Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1409,
+      "at": "2026-12-28T06:05:29.497Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1410,
+      "at": "2026-12-28T06:08:03.802Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "1e1d163e381e34767d89383e7fba874fac2e738a",
+        "submittedBase": "ede1ddf18c6a95078d601772db4cec65c0d9b02c",
+        "submissionId": "a850d5eb-c8e2-4af5-a2ad-32c4b4af0ad8",
+        "submittedAt": "2026-12-28T06:08:03.802Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T697",
+            "commit": "1e1d163e381e34767d89383e7fba874fac2e738a",
+            "at": "2026-12-28T06:08:03.682Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T06:08:02.650Z",
+                "finishedAt": "2026-12-28T06:08:03.365Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T06:08:02.650Z",
+            "finishedAt": "2026-12-28T06:08:03.365Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1411,
+      "at": "2026-12-28T06:08:07.859Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "412e715a-bd7f-4258-994f-d19191e31844",
+      "taskId": "T697",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "bb28831e-ee37-4bb8-a7a2-1ab03fc068e7",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T05:58:21.790Z",
+          "finishedAt": "2026-12-28T06:08:07.859Z",
+          "error": null,
+          "summary": "T697을 구현했고 완료기준 다섯 개를 모두 충족했습니다. `ref:` 브랜치의 변경을 완료기준마다 검토한 뒤 고치지 않고 그대로 가져왔습니다. 커밋은 하지 않았습니다.\n\n**바뀐 동작**\n- agy 계정마다 자기 프로필로 `agy usage --output-format json`을 모델 호출 없이 읽습니다.\n- 도구 자체 모델(`gemini-`)의 창이 계정의 사용률, 리셋 시각, pace가 됩니다.\n- 다른 회사 모델(`3p-`)의 창은 `groups`로 따로 저장되고, 계정 수치와 pace를 바꾸지 않습니다.\n- 모르는 그룹, 비율 없는 버킷, 종료 코드 1, JSON이 아닌 답은 오류 없이 수치 없음으로 처리합니다.\n- 계정 식별자와 요금제는 저장하지 않습니다.\n- 아직 읽지 않은 agy 계정은 Codex처럼 `tool-reports-none`으로 보입니다.\n\n**검사 (`vibe check --tier task`)**\n- 완료기준이 지정한 테스트 파일 4개: 71개 모두 통과.\n- 사용량 수치를 쓰는 코드의 테스트 파일 11개: 287개 통과, 6개 실패. 실패는 모두 `test/hyper-lobby.test.mjs`에 있습니다.\n- 이 6개는 변경 전 커밋의 사본에서도 똑같이 실패합니다. 테스트가 이 기기에 설치된 `claude`에 모델 설정을 물어 `opus` 대신 `opus 5.6`을 받기 때문입니다. 설치된 도구를 `PATH`에서 빼고 이 변경 위에서 다시 돌리면 6개 모두 통과합니다.\n- spec lint: 오류 없음. T697에 대한 경고도 없습니다.\n\n**한계**\n- 실제 agy는 실행하지 않았습니다.\n- `test/hyper-lobby.test.mjs`가 설치된 도구에 의존하는 문제는 touches 밖이라 고치지 않았습니다. 이 기기에서 최종 관문을 돌리면 같은 6개가 실패할 수 있습니다.\n- `src/hyper-lobby.mjs`와 `src/accounts-cli.mjs`의 주석은 수치 필드를 나열하면서 `groups`를 빠뜨리고 있습니다. 역시 touches 밖이며, 값은 그대로 전달됩니다.\n- 그룹 창을 배정에 반영하는 일은 T698입니다.\n- 전체 테스트, `npm run check`, 통합 검사는 돌리지 않았고 최종 관문에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1412,
+      "at": "2026-12-28T06:08:08.504Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "be3089c5-92f9-43cc-920c-f192cc5d8d27",
+          "owner": "27735033-fbe2-443b-a781-1c658936f88f/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T711 at afae2ed8 meets all three acceptance points, with no P1 or P2 finding.\n- Key: `strengths-renew` takes true or false, defaults to true, and is saved and read only from the machine-wide file. In a scratch project, a global `false` was read back with source `global`.\n- Project values: `config set`, `config unset` and a hand-written line in the project's SETTINGS.md are all refused with a message that names `--global`.\n- FORMAT: the line is there, and `gusta check` reports all 24 installed skills in sync.\n- Screens: the terminal, editor and web settings screens keep their existing keys, as the task asks.\n- ARCH-45: the setting matches \"a machine-wide setting turns the renewal off, on by default\". The value is also handed over to the project user's sessions on a two-user server.\n- Evidence: the worker's one recorded task check passed (lint, check, settings and hyper-settings tests). I also ran 12 affected or neighbouring test files (197 tests), and all passed.\n- Not run: the web client's own tests, the full suite and E2E. The full suite is left to the final gate.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/settings.mjs:117 (T711)",
+              "message": "Optional. If `- strengths-renew: true` is written by hand into a project's spec/SETTINGS.md, every settings read in that project fails, and the CLI cannot remove the line: `gusta config unset strengths-renew` is refused with the same text. That text only says to change the value with `gusta config --global`, which leaves the project line in place. Reproduced in a scratch project. The input is unlikely and the refusal itself is what the acceptance asks for, so it does not hold integration. A later change could add 'delete this line from spec/SETTINGS.md' to the message, or let a project `unset` remove the line."
+            },
+            {
+              "priority": "P3",
+              "where": "src/settings.mjs:112-116 (T711)",
+              "message": "Optional. The key is hidden from the settings screens by making it non-enumerable on the exported SETTINGS object. Any later `Object.keys` or `Object.entries(SETTINGS)` will silently skip it, including the existing checks in test/settings.test.mjs:626-627 that every key has a group. The comment explains the intent and current callers behave correctly. An exported list of screen keys, filtered on `globalOnly`, would be easier to notice than a hidden property."
+            }
+          ],
+          "commit": "afae2ed829d6534d60db7873bede6cc66da127ba",
+          "baseCommit": "c6ab004084bce219b9cf7412b7fbae8f61bf252a",
+          "submissionId": "06df6f10-703b-49e1-b16a-044706b11378",
+          "createdAt": "2026-12-28T06:03:13.172Z",
+          "finishedAt": "2026-12-28T06:08:08.504Z"
+        }
+      }
+    },
+    {
+      "sequence": 1413,
+      "at": "2026-12-28T06:08:08.654Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "bbf6628e-d933-422d-b77c-3f32cc82bfa9",
+          "runner": "27735033-fbe2-443b-a781-1c658936f88f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": null,
+          "status": "finished",
+          "startedAt": "2026-12-28T06:03:14.445Z",
+          "finishedAt": "2026-12-28T06:08:08.654Z",
+          "error": null,
+          "summary": "T711 at afae2ed8 meets all three acceptance points, with no P1 or P2 finding.\n- Key: `strengths-renew` takes true or false, defaults to true, and is saved and read only from the machine-wide file. In a scratch project, a global `false` was read back with source `global`.\n- Project values: `config set`, `config unset` and a hand-written line in the project's SETTINGS.md are all refused with a message that names `--global`.\n- FORMAT: the line is there, and `gusta check` reports all 24 installed skills in sync.\n- Screens: the terminal, editor and web settings screens keep their existing keys, as the task asks.\n- ARCH-45: the setting matches \"a machine-wide setting turns the renewal off, on by default\". The value is also handed over to the project user's sessions on a two-user server.\n- Evidence: the worker's one recorded task check passed (lint, check, settings and hyper-settings tests). I also ran 12 affected or neighbouring test files (197 tests), and all passed.\n- Not run: the web client's own tests, the full suite and E2E. The full suite is left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 1414,
+      "at": "2026-12-28T06:08:09.060Z",
+      "type": "attempt",
+      "group": "strength",
+      "attemptId": "e1c3896f-a315-49ad-b593-7bdc4f07e9ed",
+      "taskId": "T711",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
