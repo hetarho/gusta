@@ -36,6 +36,39 @@ export function failureEvidence(text, evidence = { timeouts: 0, others: 0 }) {
   }
   return evidence
 }
+// A line that names a failed test, in the words of the common runners (✖: the spec reporter of node --test).
+const FAILED_LINE = /^\s*(?:FAIL\b|FAILED\b|✕|×|✖|not ok\b|\d+\)\s*\[)/
+const DURATION = String.raw`\d+(?:\.\d+)?\s*(?:ms|s|m|min)`
+const BRACKETED_DURATION = new RegExp(String.raw`\s*\(${DURATION}\)$`), BARE_DURATION = new RegExp(String.raw`\s+${DURATION}$`)
+// The name two runs of the same failing test share: no marker, TAP number or duration. null: the
+// line names no failed test (the "failing tests:" heading, a todo test, a linter's or runner's count).
+export function failedTestName(line) {
+  const [, marker, rest] = /^\s*(FAILED\b|FAIL\b|✕|×|✖|not ok\b(?:\s+\d+\b)?|\d+\)(?=\s*\[))(.*)$/s.exec(line.trim()) ?? []
+  if (!marker) return null
+  let name = rest.replace(/^\s*[:-]\s+/, '').trim()
+  if (/(?:^|\s)# (?:TODO|SKIP)\b/i.test(name)) return null
+  if (marker === '✖' && /^(?:failing tests:$|\d+ problems? \()/.test(name)) return null
+  if (marker === 'FAILED' && /^\(.*\)$/.test(name)) return null
+  if (marker.startsWith('not ok')) name = name.replace(/\s+# time=\S+$/, '').replace(/\\([#\\])/g, '$1')
+  // pytest repeats the message, whose values change, after the test id.
+  if (marker === 'FAILED' && name.includes('::')) name = name.replace(/ - .*$/, '')
+  // Only these runners print a duration without brackets; elsewhere it is part of the title.
+  const bare = ['✕', '×'].includes(marker) || (marker === 'FAIL' && rest.includes('\t'))
+  name = name.replace(BRACKETED_DURATION, '')
+  if (bare) name = name.replace(BARE_DURATION, '')
+  return name.trim().slice(0, 250) || null
+}
+
+// The last task-tier run of each command, from the lines of GUSTA_CHECK_LOG in file order. A cached
+// run is the pass it stands for; a line written before the evidence fields has no failed tests. Pure.
+export function lastTaskRuns(lines) {
+  const by = new Map()
+  for (const line of lines) {
+    if (line?.tier !== 'task' || typeof line.command !== 'string') continue
+    by.set(normalized(line.command), { ok: line.ok === true, exitCode: line.exitCode ?? null, commit: line.commit ?? null, failedNames: line.failedNames ?? [] })
+  }
+  return [...by].map(([command, last]) => ({ command, ...last }))
+}
 const OUTSIDE = 'A problem found outside this failure is not fixed now: put it in the report limits and vibe inbox add --kind suggest.'
 
 // What a failed full gate leaves the coordinator: the failed command as run (its inner steps are
@@ -90,8 +123,9 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
   const refused = verdicts.find((verdict) => verdict?.action === 'refuse')
   if (refused) throw new E2ePolicyError(refused)
   const nothingRuns = checks.every((_, index) => unrun(index))
-  // Keep the transient turn directory out of check scripts and their cache keys.
-  const { GUSTA_CHAT_PROGRESS, ...env } = { ...process.env, ...options.env, ...Object.fromEntries(Object.entries(scope).map(([key, value]) => [`GUSTA_${key}`, value])) }
+  // Keep the transient turn directory out of check scripts and their cache keys. The check log too:
+  // a vibe check inside the command is part of this run, not a check of the unit.
+  const { GUSTA_CHAT_PROGRESS, GUSTA_CHECK_LOG, ...env } = { ...process.env, ...options.env, ...Object.fromEntries(Object.entries(scope).map(([key, value]) => [`GUSTA_${key}`, value])) }
   const final = ['batch', 'group'].includes(scope.TIER)
   const tag = final ? sessionTag(options) : undefined
   if (final && !options.allowFinal) {
@@ -107,6 +141,7 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
   await git(root, ['rev-parse', '--verify', `${scope.DIFF_BASE}^{commit}`])
   const timeout = Number(options.timeoutMs ?? 3600000)
   if (!Number.isFinite(timeout) || timeout <= 0) throw new SkillPackageError('--timeout-ms는 양수입니다.')
+  let failedNames = []
   const now = injected.now ?? Date.now, deadline = now() + timeout
   const perform = async () => {
     const commit = (await git(root, ['rev-parse', 'HEAD'])).trim()
@@ -189,6 +224,7 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
         run.ms += first.ms
       }
       const { ran, ms, log, stepCancelled, sameTree, sameInputs, stale, ok } = run
+      if (!ok) failedNames = [...new Set([...failedNames, ...ran.failedNames])]
       if (plan && ok) observed.set(check.id, identity.key)
       if (ok && sameInputs && (!final || sameTree)) await recordPass(runtime, identity.key, { command: check.command, ...(plan ? { id: check.id, inputs: identity.inputs, inputFingerprint: identity.inputFingerprint, executionFingerprint: identity.executionFingerprint } : {}), tree, scope, log, ms })
       const slow = scope.TIER === 'task' && !e2e && ms > TASK_SLOW_MS
@@ -246,7 +282,9 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
   const result = (final || options.heavy) && !nothingRuns ? await (injected.withHeavyLock ?? withHeavyLock)(runtime, label, perform, { timeoutMs: timeout, signal: options.signal }) : await perform()
   // Inside a loop unit the host hands each session its own ledger, so the unit's time
   // breakdown separates check time from model time. A run in which nothing ran is no check.
-  if (process.env.GUSTA_CHECK_LOG && result.status !== 'skipped') await appendFile(process.env.GUSTA_CHECK_LOG, `${JSON.stringify({ tier: scope.TIER, command: label, ms: result.ms ?? 0, cached: result.cached, ok: result.ok })}\n`).catch(() => {})
+  // The commit and the names of the failed tests are what a later comparison of two runs reads.
+  if (process.env.GUSTA_CHECK_LOG && result.status !== 'skipped') await appendFile(process.env.GUSTA_CHECK_LOG, `${JSON.stringify({ tier: scope.TIER, command: label, ms: result.ms ?? 0, cached: result.cached, ok: result.ok, exitCode: result.exitCode, commit: result.commit,
+    ...(result.ok ? {} : { ...(result.failure ? { failure: result.failure } : {}), failedTests: result.failedTests, failedNames }) })}\n`).catch(() => {})
   return result
 }
 
@@ -254,7 +292,8 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
 // does not prove its background children exited; clean the group on success and failure too.
 async function executeCheck({ command, root, env, timeout, signal, log, progress }) {
   const file = await open(log, 'w', 0o600)
-  let tail = '', partial = '', failedTests = new Set()
+  let tail = '', partial = ''
+  const failedTests = new Set(), failedNames = new Set()
   const evidence = { timeouts: 0, others: 0 }
   const collect = (chunk) => {
     progress?.output(chunk.length)
@@ -263,7 +302,12 @@ async function executeCheck({ command, root, env, timeout, signal, log, progress
     tail = (tail + text).slice(-4000)
     const lines = (partial + text).split('\n'); partial = lines.pop().slice(-1000)
     for (const line of lines) {
-      if (/^\s*(?:FAIL\b|FAILED\b|✕|×|not ok\b|\d+\)\s*\[)/.test(line) && failedTests.size < 20) failedTests.add(line.trim().slice(0, 250))
+      if (FAILED_LINE.test(line)) {
+        // A path below this checkout reads the same in another workspace.
+        const name = failedTestName(line.replaceAll(`${root}${path.sep}`, ''))
+        if (name) failedNames.add(name)
+        if (failedTests.size < 20 && (name || !line.trimStart().startsWith('✖'))) failedTests.add(line.trim().slice(0, 250))
+      }
       failureEvidence(line, evidence)
     }
   }
@@ -293,7 +337,7 @@ async function executeCheck({ command, root, env, timeout, signal, log, progress
         clearTimeout(timer); clearTimeout(forced)
         process.off('SIGINT', stop); process.off('SIGTERM', stop); signal?.removeEventListener('abort', stop)
         failureEvidence(partial, evidence)
-        resolve({ code: cancelled || timedOut ? code || 1 : code, timedOut, cancelled, cleanup, failedTests: [...failedTests], evidence, tail: tail.trimEnd().split('\n').slice(-8) })
+        resolve({ code: cancelled || timedOut ? code || 1 : code, timedOut, cancelled, cleanup, failedTests: [...failedTests], failedNames: [...failedNames], evidence, tail: tail.trimEnd().split('\n').slice(-8) })
       }
       child.on('error', () => finish(127))
       child.on('close', (code) => finish(code ?? 1))

@@ -12,7 +12,7 @@ import { inboxEntries, ClaimError, REFRESH_MINUTES, STALE_MINUTES, isStale } fro
 import { vibePrune } from './prune.mjs'
 import { readVerification, vibeBrief } from './vibe-brief.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
-import { runVibeCheck } from './vibe-check.mjs'
+import { runVibeCheck, lastTaskRuns } from './vibe-check.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { vibeCIWait, interruptibleSleep } from './vibe-ci.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
@@ -300,7 +300,9 @@ export async function executeVibeUnit(options, job, directory, limits = {}) {
         const ran = (await readFile(checkLog, 'utf8').catch(() => '')).split('\n').flatMap((line) => { try { return line ? [JSON.parse(line)] : [] } catch { return [] } })
         // task: the unit's task-tier runs per command (cache hits ran nothing), for the slow-check line.
         const task = taskCheckRows(ran.filter((entry) => entry.tier === 'task' && !entry.cached && typeof entry.command === 'string').map((entry) => ({ command: entry.command, ms: Number(entry.ms) || 0 })))
-        const checks = { runs: ran.length, cached: ran.filter((entry) => entry.cached).length, ms: ran.reduce((total, entry) => total + (Number(entry.ms) || 0), 0), ...(task.length ? { task } : {}) }
+        // last: how the last of those runs ended per command, a cache hit included.
+        const last = lastTaskRuns(ran)
+        const checks = { runs: ran.length, cached: ran.filter((entry) => entry.cached).length, ms: ran.reduce((total, entry) => total + (Number(entry.ms) || 0), 0), ...(task.length ? { task } : {}), ...(last.length ? { last } : {}) }
         // A usage or rate limit, an overload or a sign-in failure the adapter classified (its last stdout line).
         const failure = code !== 0 && !stopped ? parseFailure(output) : null
         // The command adapter only handed the job to the built-in one, which refused before any model ran.
