@@ -730,6 +730,9 @@ export async function vibeLoop(options = {}, injected = {}) {
     .map(([id, entry]) => [id, { base: entry.base, code: Boolean(entry.code), runs: Array.isArray(entry.runs) ? entry.runs : [], repairs: Number.isSafeInteger(entry.repairs) ? entry.repairs : 0,
       broken: typeof entry.broken?.commit === 'string' && typeof entry.broken.failures === 'string' ? { ...entry.broken, unknown: typeof entry.broken.unknown === 'string' ? entry.broken.unknown : '' } : null }]))
   let lintBlocked = null
+  // landedCommit: the commit this run's finished work landed in. reportLines: what a report commit
+  // would still have told the owner, kept in the run record when none is made (ARCH-33).
+  let landedCommit = null, reportLines = []
   let recovery = leftRecovery(previous)
   if (recovery && !inScope(recovery.taskId)) recovery = null
   // ladder: per task, units that ended before finishing it since its last split, and whether it was
@@ -837,7 +840,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const snapshot = () => ({ ...plan, verify, batchVerify, requiredVerificationTiers, limits: { ...plan.limits, maxHours: hours }, runId, host: os.hostname(), pid: process.pid, startedAt: new Date(start).toISOString(), deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), reserve, heartbeatAt,
     status: closing ? error || operationalErrors.length || reason === 'session-failures' ? 'failed' : controller.signal.aborted ? 'cancelled' : 'stopped' : phase,
     ...(closing ? { endedAt: new Date(closedAt).toISOString() } : {}),
-    ...(prefer ? { openTasks } : {}), report, pruned, publication, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), ...(continued ? { continued } : {}), sessionWorkspace, units: count, dispatches, batches, time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), checkGates: Object.fromEntries(checkGates), refused: [...refused].map(([task, held]) => ({ task, ...held })), gate: gateState(), ...receipt(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), ...(externalWait ? { externalWait } : {}), ...(secretLeak ? { secretLeak } : {}), ...(secretLeaks.length ? { secretLeaks } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
+    ...(prefer ? { openTasks } : {}), report, pruned, publication, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), ...(continued ? { continued } : {}), sessionWorkspace, units: count, dispatches, batches, time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), checkGates: Object.fromEntries(checkGates), refused: [...refused].map(([task, held]) => ({ task, ...held })), gate: gateState(), ...receipt(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), ...(externalWait ? { externalWait } : {}), ...(secretLeak ? { secretLeak } : {}), ...(secretLeaks.length ? { secretLeaks } : {}), ...(reportLines.length ? { reportLines } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
   let saving = Promise.resolve()
   const save = () => {
     saving = saving.catch(() => {}).then(async () => {
@@ -880,6 +883,15 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
     } catch (caught) { await event('suggest-error', { error: caught.message }) }
   }
+  // What the owner still looks at after a landing: CI the run could not read, which waits for the owner
+  // and not for the run, and post-land checks, which wait for the landed commit's CI.
+  const afterLandingLines = () => {
+    const ciLater = batches.filter((entry) => entry.ci?.outcome === 'unchecked').map((entry) => `${`- check CI later: ${entry.ci.commit ?? '-'} ${entry.ci.checkUrl ?? ''}`.trimEnd()}${entry.ci.hint ? ` — ${entry.ci.hint}` : ''}`)
+    // The CI result of the landed commit, or that it has not run yet.
+    const ci = batches.filter((entry) => entry.ci).at(-1)?.ci
+    return ciLater.concat(unitChecks(dispatches).filter((entry) => entry.stage === 'post-land' && entry.status !== 'pass')
+      .map((entry) => `- post-land check ${entry.id}: ${entry.scenario} — ${ci ? `CI ${ci.commit ?? '-'} ${ci.outcome} ${ci.runUrl ?? ci.checkUrl ?? ''}`.trimEnd() : 'after the next land push'}`))
+  }
   const updateReport = async (closing = false) => {
     let text = await readFile(reportPath, 'utf8')
     if (closing) text = text.replace(/\bto:-/, `to:${new Date(deps.now()).toISOString()}`)
@@ -919,12 +931,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (tasks?.runs) text = text.replace(/^- task checks: .*\n/m, '').replace('\n## next', `${taskCheckLine(tasks)}\n\n## next`)
     if (closing && measurement?.summary) text = text.replace(/^- usage: .*\n/m, '').replace('\n## next', `- usage: ${measurement.summary} ${measurement.reportLink ?? 'Human-readable usage report unavailable.'}\n\n## next`)
     const kept = snapshots.filter((snapshot) => !snapshot.dropped && snapshot.cause !== 'secret-leak').map((snapshot) => `- uncommitted work kept: ${snapshot.ref} (${snapshot.task ?? '-'}, ${snapshot.fileCount} files)\n`).join('')
-    // CI the run could not read waits for the owner, not for the run.
-    const ciLater = batches.filter((entry) => entry.ci?.outcome === 'unchecked').map((entry) => `${`- check CI later: ${entry.ci.commit ?? '-'} ${entry.ci.checkUrl ?? ''}`.trimEnd()}${entry.ci.hint ? ` — ${entry.ci.hint}` : ''}\n`).join('')
-    // Post-land checks wait for the landed commit's CI: its result, or that it has not run yet.
-    const ci = batches.filter((entry) => entry.ci).at(-1)?.ci
-    const afterLand = agentChecks.filter((entry) => entry.stage === 'post-land' && entry.status !== 'pass')
-      .map((entry) => `- post-land check ${entry.id}: ${entry.scenario} — ${ci ? `CI ${ci.commit ?? '-'} ${ci.outcome} ${ci.runUrl ?? ci.checkUrl ?? ''}`.trimEnd() : 'after the next land push'}\n`).join('')
+    const afterLanding = afterLandingLines().map((line) => `${line}\n`).join('')
     // Tasks another session holds are not this run's to finish: the owner sees who has them.
     const held = [...refused].map(([task, { owner, reason: why }]) => `- held by another session: ${task} (${owner ?? '-'}, ${why})\n`).join('')
     // A gate that did not land says why and what the owner pastes; the work itself is named with where it is.
@@ -935,7 +942,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     const failedChecks = waitingGate ? (integrationState.gate?.checks ?? []).filter((entry) => !entry.ok).flatMap((entry) => entry.checks?.filter((check) => !check.ok) ?? [entry]).slice(0, 10).map((entry) => `  - failed: ${entry.command ?? entry.id ?? 'check'} (log ${entry.log ?? '-'}${entry.error ? `; ${String(entry.error).replace(/\s+/g, ' ').slice(0, 200)}` : ''})\n`).join('') : ''
     const landing = waitingGate ? `- landing waits: ${integrationState.reason}${integrationState.gate?.token ? ` (gate ${integrationState.gate.token})` : ''}${integrationState.nextAction ? ` — ${String(integrationState.nextAction).replace(/\s+/g, ' ').slice(0, 500)}` : ''}\n${(integrationState.attention ?? []).flatMap((item) => item.commands ?? []).slice(0, 5).map((command) => `  - ${command}\n`).join('')}${failedChecks}` : ''
     const remoteCopy = sessionBranch?.pushed ? `- session branch on ${context.remote}: ${sessionBranch.branch} at ${sessionBranch.head}\n` : sessionBranch?.reason ? `- session branch not published: ${sessionBranch.reason}\n` : ''
-    if (closing) text = text.replace(/## next[\s\S]*$/, `## next\n- loop stopped: ${reason}${hintFor(reason) ? ` — ${hintFor(reason)}` : ''}\n- verification: ${gateAttempts} rounds, ${gateFailures} failed; pending repair: ${repairTask ?? '-'}; code pushed: ${codePushed}\n${priorityTask ? `- priority task: ${priorityTask}\n` : ''}${leak}${landing}${remoteCopy}${outside}${held}${ciLater}${afterLand}${kept}`)
+    if (closing) text = text.replace(/## next[\s\S]*$/, `## next\n- loop stopped: ${reason}${hintFor(reason) ? ` — ${hintFor(reason)}` : ''}\n- verification: ${gateAttempts} rounds, ${gateFailures} failed; pending repair: ${repairTask ?? '-'}; code pushed: ${codePushed}\n${priorityTask ? `- priority task: ${priorityTask}\n` : ''}${leak}${landing}${remoteCopy}${outside}${held}${afterLanding}${kept}`)
     await metadata.writeReport(secretGuard ? secretGuard.redact(text) : text)
   }
   const recordReport = (closing) => metadataStep('report-write', () => updateReport(closing))
@@ -1671,6 +1678,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       if (integrationState.earlierLandings?.some(({ pushed }) => pushed)) codePushed = true
       if (integrationState.ok && integrationState.landed) gateRepair = null
+      // Taken here: a CI wait that is cancelled or fails turns ok off, and the work has landed all the same.
+      if (integrationState.ok && integrationState.landed && !integrationState.unfinished) landedCommit = integrationState.landed
       if (!integrationState.ok && !integrationState.waiting && !integrationState.pending) throw new SkillPackageError('공유 통합 검증에 실패했습니다.', [integrationState.reason ?? 'unknown'])
       // A run stopped by failing units says so; a waiting gate is reported beside it, not instead.
       // Nor does work that is not finished wait for a landing: the run ends for its own reason.
@@ -2381,8 +2390,11 @@ export async function vibeLoop(options = {}, injected = {}) {
     }
     if (initialized) {
       await suggestSlowChecks()
-      // Always persist the final reason and commit the owned report, including failures.
-      try { await recordReport(true); await metadataCommit(`vibe ${options.tag}: stopped (${reason})`) }
+      // Persist the final reason, including failures. Once the work has landed, a report commit would
+      // only keep the branch ahead of land (ARCH-33): the run record holds the reason, and the report
+      // stays as it landed. A commit made since, such as a queued repair, is new work and takes it along.
+      if (landedCommit && await git(root, ['merge-base', '--is-ancestor', 'HEAD', landedCommit], [1]).catch(() => null) !== null) reportLines = afterLandingLines()
+      else try { await recordReport(true); await metadataCommit(`vibe ${options.tag}: stopped (${reason})`) }
       catch { /* metadataStep recorded a separate operational error and durable journal */ }
       // Ready covers the submitted commit. The report, a repair or a local landing can advance
       // HEAD afterwards. Only the last receipt describes this session's remote copy.

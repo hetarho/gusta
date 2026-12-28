@@ -226,6 +226,69 @@ test('default remote copy includes the closing report without pushing land or ch
   assert.deepEqual((await events(result)).filter((entry) => entry.type === 'session-branch-pushed').map((entry) => entry.at), ['unit', 'close'])
 })
 
+// What a finished run leaves: its session branch, what the land branch holds and the record under the Git directory.
+const left = async (root, result) => {
+  const session = result.sessionWorkspace.root
+  return { head: await git(session, 'rev-parse', 'HEAD'), dirty: await git(session, 'status', '--porcelain'),
+    ahead: await git(session, 'log', '--format=%s', `${result.integration.landed}..HEAD`),
+    record: JSON.parse(await readFile(result.manifest, 'utf8')), report: await git(root, 'show', `${result.integration.landed}:${result.report}`) }
+}
+
+for (const push of [true, false]) test(`after a ${push ? 'pushed' : 'local'} landing the loop commits nothing more: the run record holds the reason and the landed report names it`, async (t) => {
+  const { root } = await project(t)
+  if (!push) {
+    await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- coord: session-ledger\n')
+    await git(root, 'commit', '-qam', 'default publication settings')
+  }
+  const result = await vibeLoop({ targetRoot: root, tag: 'done0001', provider: 'codex', maxUnits: 3 }, { ...base, execute: complete })
+  const { head, dirty, ahead, record, report } = await left(root, result)
+  assert.deepEqual([head, dirty, ahead], [result.integration.landed, '', ''], JSON.stringify([result.error, result.reason]))
+  assert.equal(await git(root, 'rev-list', '--count', `${push ? await remoteHead(root, 'delivery') : 'delivery'}..${head}`), '0')
+  // Nothing new goes out after a pushed landing; a local one is still copied at its landed head.
+  const copied = await remoteHead(root, result.sessionWorkspace.branch)
+  if (push) assert.equal(await git(result.sessionWorkspace.root, 'rev-list', '--count', `${head}..${copied}`), '0')
+  else assert.equal(copied, head)
+  assert.equal(result.objectiveComplete, true, JSON.stringify(result.continuation))
+  assert.deepEqual([result.reason, record.reason, (await events(result)).find((entry) => entry.type === 'stopped').reason], ['no-work', 'no-work', 'no-work'])
+  assert.match(report, /^- loop stopped: no-work/m)
+  assert.doesNotMatch(report, /\bto:-/)
+  assert.equal(record.reportLines, undefined)
+})
+
+test('what is known only after the landing goes to the run record, not to a commit', async (t) => {
+  const { root } = await project(t)
+  const look = { id: 'T001-live', scenario: 'Open the released view', steps: ['Open it'], expected: 'It renders', status: 'not-run', reason: 'Needs the landed build', stage: 'post-land', required: true, owner: 'human' }
+  const result = await vibeLoop({ targetRoot: root, tag: 'post0001', provider: 'codex', maxUnits: 1 }, { ...base,
+    execute: async (options, job) => { const done = await complete(options, job); return { ...done, result: { ...done.result, agentChecks: [look] } } },
+    ci: async ({ commit }) => ({ ok: true, outcome: 'unchecked', reason: 'no-auth', hint: 'No authenticated transport.', commit, runUrl: null, checkUrl: 'https://example.test/commit' }) })
+  const { head, ahead, record, report } = await left(root, result)
+  assert.deepEqual([head, ahead], [result.integration.landed, ''], JSON.stringify([result.error, result.reason]))
+  assert.deepEqual(record.reportLines, [`- check CI later: ${head} https://example.test/commit — No authenticated transport.`,
+    `- post-land check T001-live: Open the released view — CI ${head} unchecked https://example.test/commit`])
+  assert.match(report, /^- post-land check T001-live: Open the released view — after the next land push$/m)
+  assert.doesNotMatch(report, /check CI later|unchecked/)
+})
+
+test('a CI wait cancelled after the landing leaves the branch as landed: the run record holds the final reason', async (t) => {
+  const { root } = await project(t)
+  const result = await vibeLoop({ targetRoot: root, tag: 'cut00001', provider: 'codex', maxUnits: 1 }, { ...base, execute: complete, ci: async () => ({ ok: false, outcome: 'cancelled' }) })
+  const { head, ahead, record, report } = await left(root, result)
+  assert.deepEqual([head, ahead, result.reason, record.reason], [await remoteHead(root, 'delivery'), '', 'failed', 'failed'], JSON.stringify(result.error))
+  assert.match(report, /^- loop stopped: max-units/m)
+})
+
+test('a repair queued after a failed CI run is new work: its commit and the report commit stay and are copied', async (t) => {
+  const { root } = await project(t)
+  const result = await vibeLoop({ targetRoot: root, tag: 'red00001', provider: 'codex', maxUnits: 1 }, { ...base, execute: complete, ci: async () => ({ ok: false, outcome: 'failure', jobs: [] }) })
+  const { head, record } = await left(root, result)
+  const ahead = (await git(result.sessionWorkspace.root, 'log', '--reverse', '--format=%s', `${result.integration.landed}..HEAD`)).split('\n')
+  assert.match(ahead[0], /^gusta-create-task T002: Fix CI failure/, JSON.stringify([result.error, ahead]))
+  assert.deepEqual(ahead.slice(1), ['vibe red00001: stopped (failed)'])
+  assert.equal(await remoteHead(root, result.sessionWorkspace.branch), head)
+  assert.match(await git(root, 'show', `${head}:${result.report}`), /^- loop stopped: failed/m)
+  assert.equal(record.reportLines, undefined)
+})
+
 test('a cancelled loop still leaves its committed work on the remote work branch', async (t) => {
   const { root } = await project(t, 2)
   await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- coord: session-ledger\n')
@@ -244,6 +307,8 @@ test('a cancelled loop still leaves its committed work on the remote work branch
 
 test('a failed closing copy cannot reuse a successful ready receipt as proof of publication', async (t) => {
   const { root } = await project(t)
+  // Another session works, so this one merges without a landing and still has a closing commit to copy.
+  await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'peer0004' })
   const result = await vibeLoop({ targetRoot: root, tag: 'save02', provider: 'codex', maxUnits: 1 }, {
     ...base, execute: complete, publishSession: async (context) => ({ pushed: false, remote: context.remote, branch: context.branch, head: await git(context.root, 'rev-parse', 'HEAD'), reason: 'push-failed', error: 'remote unavailable' }),
   })

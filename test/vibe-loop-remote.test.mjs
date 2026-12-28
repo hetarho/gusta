@@ -49,6 +49,12 @@ const cut = async (options) => {
 const base = { preflight: async () => ({ ok: true, checks: [] }), catalog: async () => null, ci: async (options) => ({ ok: true, outcome: 'success', commit: options.commit, ms: 1 }) }
 const events = async (result) => (await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+// A pushed landing sends nothing more: the work copy is the submitted branch, and the landed commit holds it.
+const assertCopiedAsLanded = async (remote, result) => {
+  const { landed } = result.integration, copied = await remoteHead(remote, result.sessionWorkspace.branch)
+  assert.equal(await git(result.sessionWorkspace.root, 'rev-parse', 'HEAD'), landed)
+  assert.equal(await git(result.sessionWorkspace.root, 'rev-list', '--count', `${landed}..${copied}`), '0')
+}
 
 test('the work branch reaches the remote after every unit by default, with no extra gate and no land push before the close', async (t) => {
   const { root, remote } = await project(t)
@@ -82,7 +88,7 @@ test('--no-push-each-unit leaves the copy to the moment the run stops; with sess
   } })
   assert.deepEqual(seen, [null, null])
   assert.equal((await events(result)).filter((entry) => entry.type === 'session-branch-pushed' && entry.at === 'unit').length, 0)
-  assert.equal(await remoteHead(remote, result.sessionWorkspace.branch), await git(result.sessionWorkspace.root, 'rev-parse', 'HEAD'))
+  await assertCopiedAsLanded(remote, result)
   assert.equal(result.appliedConfig.pushEachUnit, false)
 
   // A run stopped by its owner with work copies off: nothing leaves, and that is no failure of the run.
@@ -111,7 +117,7 @@ test('a session cut on one device goes on from that point on another: branch, ke
   assert.deepEqual([state.recovery.reason, state.recovery.taskId, snapshot.files], ['interrupted', 'T001', ['half.txt']])
   // The remote holds the branch, the snapshot under its own name and the ladder; the -leak ref stays on the device.
   assert.deepEqual([first.sessionBranch.pushed, first.sessionBranch.record.pushed, first.sessionBranch.record.snapshots], [true, true, 1])
-  assert.equal(await remoteHead(remote, first.sessionWorkspace.branch), await git(first.sessionWorkspace.root, 'rev-parse', 'HEAD'))
+  await assertCopiedAsLanded(remote, first)
   assert.deepEqual(await remoteRefs(remote, 'refs/gusta/units/'), { [snapshot.ref]: snapshot.commit })
   const sent = await record(remote, tag)
   assert.deepEqual([sent.branch, sent.priorityTask, sent.recovery.taskId, sent.recovery.snapshot.ref, sent.recovery.cuts], [first.sessionWorkspace.branch, state.priorityTask, 'T001', snapshot.ref, 1])
