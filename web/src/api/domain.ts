@@ -1,4 +1,4 @@
-// The domain previews open under (HYPER-6, ARCH-21). No answer and no event carries the token.
+// The domain previews open under (WEB-6, ARCH-21). No answer and no event carries the token.
 import type { Answer } from './accounts';
 
 const states = ['none', 'manual', 'connecting', 'connected', 'failed'] as const;

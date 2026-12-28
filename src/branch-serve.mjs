@@ -287,7 +287,7 @@ export async function pruneServed({ workspace, root, prunes, uid, measure, now =
 
 // ---- The steps ----
 
-// What serves a branch, for a command that has a record and ends of its own: a host's preview (HYPER-6). No time limit and no
+// What serves a branch, for a command that has a record and ends of its own: a host's preview (WEB-6). No time limit and no
 // watcher come with it.
 export function serveSteps(check) {
   permitted(check)

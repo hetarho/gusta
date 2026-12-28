@@ -1,4 +1,4 @@
-// `gusta web live`: a project session reads what its project hosts (HYPER-48) over the project's channel and asks the
+// `gusta web live`: a project session reads what its project hosts (WEB-48) over the project's channel and asks the
 // owner to publish, and names the environment values the product needs. No step here publishes or takes a value of an
 // environment value, and the server's answers hold no saved value.
 import { setTimeout as delay } from 'node:timers/promises'

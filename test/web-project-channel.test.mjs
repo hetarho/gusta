@@ -79,7 +79,7 @@ test('a session announces its previews and account changes with its project toke
   const { previews } = server.context.services
   // The session holds no path to the server's state, so the local token is out of its reach.
   const whole = { env: { ...session, XDG_STATE_HOME: path.join(app.root, 'none') } }
-  // The session itself sends nothing from a folder of another project (HYPER-6).
+  // The session itself sends nothing from a folder of another project (WEB-6).
   assert.equal(await announce({ root: other.root, kind: 'variant', name: 'cart-a', port }, whole), null)
   assert.deepEqual(await previews.list(), [])
   // The server trusts no such check: whatever a request names, the token alone names the project.

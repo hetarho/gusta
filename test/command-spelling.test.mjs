@@ -9,12 +9,12 @@ const read = file => readFileSync(path.join(ROOT, file), 'utf8')
 
 // The product's former name (ARCH-42) as a word of its own, and in Korean. In a longer name it is no such word: in that of a
 // file, a path, a key, a script or a variable. So KEPT has no entry for the unit, folder and file names of an installed host,
-// which are true until a later release (HYPER-58), nor for the former settings keys, variables and cookie names, which an
-// older version reads (HYPER-59).
+// which are true until a later release (WEB-58), nor for the former settings keys, variables and cookie names, which an
+// older version reads (WEB-59).
 const WORD = 'hyper', KOREAN = '하이퍼'
 const FORMER = new RegExp(String.raw`(?<![\w:-]|\w/|path\.join\(.*'(?=${WORD}'))${WORD}(?![\w/-])|${KOREAN}`, 'i')
 
-// HYPER-57: who reads a command decides its word: an agent session reads `gusta web`, the owner `gusta vps`. `files` hold
+// WEB-57: who reads a command decides its word: an agent session reads `gusta web`, the owner `gusta vps`. `files` hold
 // what that reader reads, and no line there matches `never`. A source file is the owner's unless it is on the session's list.
 const SESSION = [
   'src/tui-coordinator.mjs',

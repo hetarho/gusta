@@ -1,5 +1,5 @@
 // The environment variables of the always-on host and its screen, by what each holds: [its name, its former name].
-// A version before the rename sets and reads the former name alone. While a return to one is supported (HYPER-59), each
+// A version before the rename sets and reads the former name alone. While a return to one is supported (WEB-59), each
 // is set, stripped and looked for under both names (ARCH-42), through the three functions below.
 const PAIRS = {
   mark: ['GUSTA_WEB', 'GUSTA_HYPER'], // The server started this session.

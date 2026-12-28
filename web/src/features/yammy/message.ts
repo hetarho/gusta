@@ -1,4 +1,4 @@
-// The Yammy button's choices and the message it sends (HYPER-28). No I/O here.
+// The Yammy button's choices and the message it sends (WEB-28). No I/O here.
 import { MESSAGE_LENGTH } from '../setup/sheet';
 
 export const YAMMY_HOURS = [1, 2, 4, 8];

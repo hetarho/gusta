@@ -1,4 +1,4 @@
-// Every conversation of the lobby or of a room: its sheet and the button at the end of the tab line (HYPER-40).
+// Every conversation of the lobby or of a room: its sheet and the button at the end of the tab line (WEB-40).
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -19,7 +19,7 @@ type Past = {
   load: (more: boolean) => void;
   /** Shows a conversation. It opens no session and no tab. */
   show: (id: string) => void;
-  /** In a room: reads and removes its workspaces that hold work not landed (HYPER-41). */
+  /** In a room: reads and removes its workspaces that hold work not landed (WEB-41). */
   workspaces?: WorkspaceActions;
 };
 

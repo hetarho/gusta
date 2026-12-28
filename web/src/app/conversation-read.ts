@@ -1,4 +1,4 @@
-// Which results of conversations were read on this device (HYPER-39). Results are named by their event ids.
+// Which results of conversations were read on this device (WEB-39). Results are named by their event ids.
 import type { ConversationRecord } from '../api/conversations';
 
 /** Every result up to `before` is read, and of one conversation those up to `seen`. */

@@ -1,4 +1,4 @@
-// Every GUSTA setting of one project or of every project, as the server lists and saves it (HYPER-44).
+// Every GUSTA setting of one project or of every project, as the server lists and saves it (WEB-44).
 import contract from '@contract';
 import type { Answer } from './accounts';
 

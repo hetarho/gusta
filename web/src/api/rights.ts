@@ -1,11 +1,11 @@
-// A project's requests for administrator rights, as the server keeps them (HYPER-18).
+// A project's requests for administrator rights, as the server keeps them (WEB-18).
 const states = ['waiting', 'allowed', 'refused', 'done', 'failed', 'interrupted'] as const;
 export type RightsState = typeof states[number];
 export type RightsAnswer = 'once' | 'always' | 'refuse';
 export type RightsRequest = {
   id: string;
   project: string;
-  /** Where its card stands (HYPER-18). null of a server that names none. */
+  /** Where its card stands (WEB-18). null of a server that names none. */
   conversation: string | null;
   kind: string;
   /** Written by the project: shown as text and never read as anything else. */
@@ -19,7 +19,7 @@ export type RightsRequest = {
   /** What the administrator reported, or what the server knows of an interrupted request. */
   result: string;
 };
-/** `external`: an external session commanded the room, so nothing is always allowed there (HYPER-33). */
+/** `external`: an external session commanded the room, so nothing is always allowed there (WEB-33). */
 export type RoomRights = { requests: RightsRequest[]; always: string[]; external: boolean };
 
 /** The longest refusal message the server keeps. */
@@ -62,7 +62,7 @@ export function applyRightsChange(requests: RightsRequest[], change: RightsReque
   return oldestFirst([...requests.filter(({ id }) => id !== change.id), change]);
 }
 
-/** A request the server allowed by itself, which gets no card (HYPER-18): it never had an answer of the owner. */
+/** A request the server allowed by itself, which gets no card (WEB-18): it never had an answer of the owner. */
 export const automatic = ({ state, answer }: RightsRequest) => state !== 'waiting' && answer === null;
 
 export const rightsPath = (template: string, values: Record<string, string>) =>

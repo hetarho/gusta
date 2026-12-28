@@ -1,4 +1,4 @@
-// The GUSTA settings by purpose, of one project (its room's sheet) or of every project (the lobby's Settings, HYPER-44).
+// The GUSTA settings by purpose, of one project (its room's sheet) or of every project (the lobby's Settings, WEB-44).
 import { useEffect, useRef, useState } from 'react';
 import { SETTING_GROUPS, type SettingActions, type SettingList, type SettingValue } from '../../api/settings';
 import { groupName, t, type Language } from '../../i18n/strings';

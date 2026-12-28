@@ -12,7 +12,7 @@ import { getPackageInfo } from './package-info.mjs'
 
 const execute = promisify(execFile)
 
-// The name of the hold that is set while the server replaces an agent tool (HYPER-51).
+// The name of the hold that is set while the server replaces an agent tool (WEB-51).
 export const TOOLS_HOLD = 'tools'
 
 // What the owner reads of one entry of working(), in the language of `t` (English without one).
@@ -67,7 +67,7 @@ export async function create(context) {
     return next
   }
 
-  // The move that asks now (HYPER-20): a MoveState.
+  // The move that asks now (WEB-20): a MoveState.
   let move = { state: 'idle' }, named = { ids: '', conversations: [] }
   // Set while no turn may start, because a restart would cut it: from the go for a move on (`restarts`), and on the next
   // server until the start check is over. The lobby and the rooms ask `paused`, and what is sent meanwhile waits.
@@ -77,7 +77,7 @@ export async function create(context) {
   const listen = () => { begins = new Promise(resolve => { begin = resolve }) }
   listen()
   if (hold) begin()
-  // The other sources of the same wait, by name: `tools` while the server replaces an agent tool (HYPER-51). Each holds
+  // The other sources of the same wait, by name: `tools` while the server replaces an agent tool (WEB-51). Each holds
   // what the move holds and is released apart from it.
   const holds = new Map()
   const paused = () => Boolean(hold) || holds.size > 0
@@ -153,7 +153,7 @@ export async function create(context) {
   }
 
   return {
-    // All that works on the server now (HYPER-51): [{ kind: 'turn' | 'run' | 'sign-in', name, project: { id, name } | null,
+    // All that works on the server now (WEB-51): [{ kind: 'turn' | 'run' | 'sign-in', name, project: { id, name } | null,
     // conversation: id | null }], for a turn or a run the `title` of its conversation ('' when it has none), and for a
     // sign-in its `tool`, `account` and `side`. `name` is what is read of it in English: workName gives it in the
     // owner's language. A message on its way to start a turn counts as that turn. Empty when nothing works.

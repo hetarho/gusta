@@ -18,12 +18,12 @@ const web = (...names) => names.map(name => `web/${name}`)
 
 // The renamed settings, without the start that their former keys share.
 const KEYS = 'bind|port|hosts|dev-port|tools-update|preview-port|preview-base|external-host|external-port'
-const RELEASE = 'the later release of HYPER-59'
+const RELEASE = 'the later release of WEB-59'
 
 // Each expression that may hold the name, in its files and with its reason. The rest of its line counts. An entry without
 // `files` allows its expression in every file. `until` says what removes the entry.
 const ALLOWED = [
-  // Names on an installed host and in its browsers (HYPER-58).
+  // Names on an installed host and in its browsers (WEB-58).
   { until: RELEASE, why: 'the user units',
     allows: /gusta-hyper(?:-dev|-promote)?\\?\.service/,
     files: [...src('host-dev', 'host-first-run', 'host-promote', 'host-service', 'host-upgrade'),
@@ -50,7 +50,7 @@ const ALLOWED = [
     files: [...src('publish-sites'), ...tests('publish-domain', 'publish-proxy')] },
   { until: RELEASE, why: "the mark of the server's DNS records", allows: /MARK = 'gusta hyper preview'/, files: [...src('publish-dns'), ...tests('publish-dns')] },
   { until: RELEASE, why: 'the device cookie', allows: /gusta-hyper-device/, files: [...src('web-pairing'), ...tests('web-pairing')] },
-  { until: RELEASE, why: 'what the web client keeps in a browser: its keys and the field of a history entry (HYPER-59)',
+  { until: RELEASE, why: 'what the web client keeps in a browser: its keys and the field of a history entry (WEB-59)',
     allows: /hyper:(?:theme|language|conversations-read|notices-read|upgrade-closed|reloaded-for|handover)(?![\w:-])|hyper:(?:shown|seen):|\bhyperView\b/,
     files: web('public/theme.js', 'src/App.tsx', 'src/api/theme.ts', 'src/app/browser-keys.spec.ts', 'src/app/client-build.ts', 'src/app/conversation-read.ts',
       'src/app/notice-read.ts', 'src/app/store.spec.ts', 'src/app/store.ts', 'src/chat/Chat.spec.tsx', 'src/features/upgrade/upgrade.spec.tsx',
@@ -68,7 +68,7 @@ const ALLOWED = [
     allows: /GUSTA_HYPER(?:_(?:CONVERSATION|PROJECT|PROJECT_TOKEN|CONTROL|DEV|INSTANCE))?(?!\w)|GUSTA_\(HYPER\|WEB\|HOST\)/,
     files: [...src('env-names'), ...tests('agent-briefing', 'env-names', 'host-bridges', 'host-launch', 'tui-coordinator', 'web-lobby', 'web-strengths')] },
 
-  // The alias of the two command words (HYPER-57).
+  // The alias of the two command words (WEB-57).
   { until: RELEASE, why: 'the alias among the words of the table', allows: /\['web', 'vps', 'hyper'\]/, files: ['bin/gusta.mjs'] },
   { until: RELEASE, why: 'the alias in the command of a unit', allows: /' hyper (?:serve|serve --instance dev|owner _watch)'/, files: src('host-service') },
   { until: RELEASE, why: "the alias in the hand-over to the server's first copy", allows: /'hyper', \.\.\.handed/, files: src('host-users') },
@@ -76,7 +76,7 @@ const ALLOWED = [
   { until: RELEASE, why: 'the alias in the clause for an older CLI and in what the lobby may run',
     allows: /under `gusta hyper`\.|Bash\((?:gusta|\$\{node\}) hyper:\*\)/,
     files: src('tui-coordinator') },
-  { until: RELEASE, why: 'the alias in the same clause of the lobby skill (HYPER-57)',
+  { until: RELEASE, why: 'the alias in the same clause of the lobby skill (WEB-57)',
     allows: /같은 인자로 `gusta hyper`를 한 번 실행한다\./,
     files: ['skills/gusta-lobby/SKILL.md'] },
   { until: RELEASE, why: 'a test that calls or pins the alias in a command',
@@ -85,16 +85,13 @@ const ALLOWED = [
   { until: RELEASE, why: 'a test that calls or pins it as an argument', allows: /'hyper'/, files: tests('host-service', 'tui-coordinator', 'web-cli', 'web-e2e') },
   { until: RELEASE, why: 'the same in the tests of the copy and of the hand-over', allows: /\['hyper', 'a b'\]|'hyper', 'handover'/, files: tests('host-users') },
 
-  // The five module files that stay for an older version (HYPER-59).
+  // The five module files that stay for an older version (WEB-59).
   { until: RELEASE, why: 'the names of the five files', allows: /["'`/]hyper-(?:cli|contract|project-channel|upgrade|waiting)(?:\.mjs|["'`])/ },
   { until: RELEASE, why: 'how a test finds the five files among the modules',
     allows: /\(\?:hyper\|web\|host\|publish\)-|startsWith\('hyper-'\)/,
     files: tests('branch-serve', 'exhibits', 'host-bridges') },
   { until: RELEASE, why: 'the former export names, as aliases', allows: / as (?:hyperCLI|HYPER_COMMANDS|hyperStateDir)\b/, files: src('hyper-cli', 'hyper-contract') },
   { until: RELEASE, why: 'the test of those export names', allows: /\b(?:hyperCLI|HYPER_COMMANDS|hyperStateDir)\b/, files: tests('host-bridges') },
-
-  // What a later task renames.
-  { until: 'T670', why: 'the ids of decisions', allows: /\bHYPER-\d+/ },
 
   // The tests that keep the name out hold it as what they look for.
   { until: 'always', why: 'the search of a printed text', allows: /\/[Hh]yper-?\/i?[.)]/, files: tests('config-cli', 'settings', 'web-cli', 'web-settings') },

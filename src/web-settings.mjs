@@ -1,4 +1,4 @@
-// Every GUSTA setting for the web client, of one project or of every project (HYPER-44). No model and no session: a saved
+// Every GUSTA setting for the web client, of one project or of every project (WEB-44). No model and no session: a saved
 // value holds from the next session on.
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'

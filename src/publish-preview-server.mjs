@@ -48,7 +48,7 @@ export function previewAddress(settings, label, port) {
   return publicBase(settings) ? `https://${label}.${host}` : `http://${label}.${host}:${port}`
 }
 
-// null without a public base: a product has no address then (HYPER-48).
+// null without a public base: a product has no address then (WEB-48).
 export const productAddress = (settings, label) => publicBase(settings) ? previewAddress(settings, label) : null
 
 const hostOf = req => (req.headers.host ?? '').toLowerCase().replace(/:\d*$/, '').replace(/\.$/, '')

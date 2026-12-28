@@ -24,7 +24,7 @@ export function Lobby({ upgrade, ...line }: NoticeProps & {
   );
 }
 
-// The lobby of an external session: no input, no button and no setting card (HYPER-32).
+// The lobby of an external session: no input, no button and no setting card (WEB-32).
 export function LobbyRecord({ lang, readable, conversation = emptyConversation }: {
   lang: Language; readable: boolean; conversation?: Conversation;
 }) {
@@ -47,7 +47,7 @@ export function LobbyRecord({ lang, readable, conversation = emptyConversation }
   );
 }
 
-// One line in the lobby. Only a press on it opens the panel (HYPER-29).
+// One line in the lobby. Only a press on it opens the panel (WEB-29).
 function NoticeLine({ notices, unread, read, readAll, lang, open }: NoticeProps) {
   const [shown, setShown] = useState(false);
   const line = useRef<HTMLButtonElement>(null);

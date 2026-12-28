@@ -210,7 +210,7 @@
       --color-positive: #aac79e;
     --color-scrim: rgb(0 0 0 / 0.6);
   }
-  /* The photographs of each theme (HYPER-15), and its wall under the lamp: the same wall with the light that falls on it, for a phone's height.
+  /* The photographs of each theme (WEB-15), and its wall under the lamp: the same wall with the light that falls on it, for a phone's height.
      No text needs a shade on it: its brightest spot carries the muted tone. A name in walls/ carries a hash of its content, so the server lets it be cached for good.
      An unknown theme draws walnut's, as its colours do. */
   :root {
@@ -317,7 +317,7 @@
   .room-text strong { @apply block truncate font-semibold; }
   .room-text small { @apply block truncate type-secondary text-muted; }
   .unread-dot { @apply size-2 shrink-0 rounded-full bg-accent; }
-  /* A held room on home (HYPER-46): the word says what to do, so colour is not the only difference. */
+  /* A held room on home (WEB-46): the word says what to do, so colour is not the only difference. */
   .kit-mark { @apply shrink-0 type-caption font-semibold text-warning; }
   .chevron { @apply text-muted; font-size: var(--size-icon); line-height: 1; }
   .pair-panel { @apply m-auto min-h-0 w-full max-w-sm space-y-3 overflow-y-auto px-6 py-8; }
@@ -498,7 +498,7 @@
   .switch[aria-checked="true"] .switch-track::after { @apply bg-canvas; transform: translateX(calc(var(--spacing) * 4)); }
   .chat-actions .setting-back { @apply px-2 text-accent underline; }
   .setting-confirm { @apply space-y-2 border border-edge p-3; border-radius: var(--radius-well); background-color: var(--fill-well); }
-  /* The environment values of a product (HYPER-48): one line per value, and the pressed one alone in a raised box above the rest. */
+  /* The environment values of a product (WEB-48): one line per value, and the pressed one alone in a raised box above the rest. */
   .value-list { @apply space-y-1; }
   .value-list h3 { @apply pt-2 type-secondary font-semibold text-muted; }
   .value-list ul { @apply list-none pl-0; }
@@ -523,7 +523,7 @@
   .menu-text > span { @apply block; }
   .menu-reason { @apply type-secondary text-muted; }
   .menu-badge { @apply shrink-0 type-caption font-semibold text-warning; }
-  /* The inbox is a tall sheet: its filter stays in place and its entries scroll (HYPER-45). */
+  /* The inbox is a tall sheet: its filter stays in place and its entries scroll (WEB-45). */
   .sheet:has(> .inbox) { @apply flex h-[90dvh] flex-col; }
   .inbox { @apply flex min-h-0 flex-1 flex-col gap-2 outline-none; }
   .inbox-list { @apply min-h-0 flex-1 overflow-y-auto; overflow-anchor: none; }
@@ -714,7 +714,7 @@
   .tab-error button { @apply shrink-0 rounded-lg px-2 font-medium text-accent; }
 }
 
-/* The wallpaper photographs (HYPER-15). Each hangs in a box of its own: only the edge of its frame lies on it and no text does, so no scrim
+/* The wallpaper photographs (WEB-15). Each hangs in a box of its own: only the edge of its frame lies on it and no text does, so no scrim
    is needed. As a background, one that does not load leaves the surface colour and no broken image. */
 @layer components {
   .photo { @apply shrink-0 rounded-xl border border-edge bg-panel bg-cover bg-center bg-no-repeat; }
@@ -729,7 +729,7 @@
   @media (height < 32rem) { .photo-entry { display: none; } }
 }
 
-/* The gallery at night (HYPER-15). The wall lies on the boxes that do not scroll, so what scrolls passes over a wall that stands still.
+/* The gallery at night (WEB-15). The wall lies on the boxes that do not scroll, so what scrolls passes over a wall that stands still.
    Under the photograph lies the dim tile, which one that has not loaded or a taller screen leaves. */
 @layer components {
   .shell, .conversation {
@@ -772,7 +772,7 @@
   }
 }
 
-/* Cards, buttons and fields are plain rounded rectangles and pills (HYPER-15). */
+/* Cards, buttons and fields are plain rounded rectangles and pills (WEB-15). */
 @layer components {
   .lobby-row, .screen-card, .notice-card, .theme-sample, .photo { box-shadow: var(--shadow-frame); }
   /* A photograph is the one work of its page and has the light. */
@@ -868,7 +868,7 @@
     --radius-console: 1.125rem;
     --space-answer-y: 0.625rem;
     --space-answer-x: 0.75rem;
-    /* A chat's two sides (HYPER-50): the room an answer and a card that asks leave at the right, and the most of the column that the owner's
+    /* A chat's two sides (WEB-50): the room an answer and a card that asks leave at the right, and the most of the column that the owner's
        message takes. */
     --space-aside: 1.5rem;
     --owner-most: 82%;
@@ -876,7 +876,7 @@
     --size-touch: max(2.75rem, var(--size-target));
     --size-control: 2.25rem;
     --size-small: 1.875rem;
-    /* What the name of a room keeps in the header (HYPER-10). */
+    /* What the name of a room keeps in the header (WEB-10). */
     --name-least: 4.5rem;
   }
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
@@ -936,7 +936,7 @@
   .message .ended-mark { @apply text-left font-medium; color: var(--tone-caution); }
   /* A card asks the owner for something: a denser pane than an answer's. */
   .chat-card { border-color: var(--edge-mid); border-radius: var(--radius-glass); padding: var(--space-answer-y) var(--space-answer-x); background-color: var(--glass-mid); box-shadow: var(--depth-thin); }
-  /* What the agent wrote stands at the left (HYPER-50): its answers, and the cards in and after the list, leave room free at the right. A cap and
+  /* What the agent wrote stands at the left (WEB-50): its answers, and the cards in and after the list, leave room free at the right. A cap and
      no margin, since a card in the list is placed by its utilities. A card after the list has a margin of its own at both sides to take off. */
   .message-list > :is(.message:not(.owner-message), .chat-card) { max-width: min(var(--measure), 100% - var(--space-aside)); }
   .message-list ~ .chat-card { max-width: min(var(--measure), 100% - var(--spacing) * 4 - var(--space-aside)); }
@@ -1118,7 +1118,7 @@
   .conversation-heading .room-tabs button[aria-pressed="true"] { @apply font-semibold text-accent; }
   .room-tabs button[aria-pressed="true"]::before { content: ""; @apply absolute inset-x-0 -z-1 rounded-full border; inset-block: calc((100% - var(--size-small)) / 2 + 2px); border-color: var(--edge-gold); background-color: var(--glass-gold); }
   /* A line of its own for the switch and the button after it, or for the lobby's update button, where larger text leaves less beside the name
-     than the word of one view (HYPER-10). The name then takes what the buttons of the first line leave, so that no third line is needed. */
+     than the word of one view (WEB-10). The name then takes what the buttons of the first line leave, so that no third line is needed. */
   @container shell (width < 20rem) {
     .conversation:has(.room-tabs, .heading-update) { --size-header: calc(var(--size-target) * 2); }
     .conversation-heading { flex-wrap: wrap; }
@@ -1144,7 +1144,7 @@
   /* What names a group is quieter than the names in it. */
   .view-group > h3, .group-name { @apply type-secondary font-semibold text-muted; }
   .view-group + .view-group { @apply mt-4; }
-  /* Sketch and Showcase exhibit one option (HYPER-53): the frame takes the room that is left and has the light, and what stands around it is
+  /* Sketch and Showcase exhibit one option (WEB-53): the frame takes the room that is left and has the light, and what stands around it is
      quieter. The band around the frame is where a finger swipes, as the frame is a page of its own. */
   .chat-scroll.exhibit { @apply flex flex-col gap-2 px-3 pt-2; }
   .exhibit-topic { @apply flex min-h-0 flex-1 flex-col gap-2; }

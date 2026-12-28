@@ -1289,7 +1289,7 @@ it('ticks the options of a question that takes several and sends them with one S
     expect(sendTicked(app.host)!.disabled).toBe(false);
     await act(async () => sendTicked(app.host)!.click());
     expect(app.frames()).toEqual([{ type: 'send', text: 'Tea\nSugar' }]);
-    // Shown at once, before the server tells the turn (HYPER-35): the answer stands, the options are marked and Send is gone.
+    // Shown at once, before the server tells the turn (WEB-35): the answer stands, the options are marked and Send is gone.
     expect(app.host.querySelector('.owner-message')!.textContent).toMatch(/^Tea\s*Sugar$/);
     expect(sendTicked(app.host)).toBeNull();
     expect(shownOptions(app.host)).toEqual([['off', 'Tea(chosen)'], ['off', 'Milk'], ['off', 'Sugar(chosen)']]);
@@ -1664,7 +1664,7 @@ it('says on the way to the end that a publish card waits there', async () => {
   }
 });
 
-it('keeps the header and the tab line in place while the owner reads either way and types (HYPER-50)', async () => {
+it('keeps the header and the tab line in place while the owner reads either way and types (WEB-50)', async () => {
   const id = '00000000-0000-4000-8000-000000000001';
   const record = { id, title: 'Q1', state: 'idle', status: '', open: true, at: '2026-12-22T14:00:00Z', result: null };
   const app = await mount({ answers: {

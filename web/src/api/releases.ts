@@ -1,4 +1,4 @@
-// The release line and record of a room (HYPER-55): `GET /api/rooms/:id/releases` answers the newest release, the one that
+// The release line and record of a room (WEB-55): `GET /api/rooms/:id/releases` answers the newest release, the one that
 // is published when it is another, what waits and one page of the releases. A field that is missing or of another type is
 // never trusted. It only reads.
 import { HttpError, routes, type Transport } from './transport';

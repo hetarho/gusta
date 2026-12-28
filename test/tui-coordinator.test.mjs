@@ -49,12 +49,12 @@ test('a coordinator under the always-on server learns the preview command once, 
   const [plain] = await conversation(t)
   const rights = /^This server gives the project no administrator rights\..*`gusta web request --kind <containers\|system-package\|network-port\|other> --reason "<why>"`.*exit 75 end the turn\.\n/m
   assert.match(first.prompt, rights)
-  // HYPER-48: one line reads the hosted product, one asks for a publishing and says who publishes.
+  // WEB-48: one line reads the hosted product, one asks for a publishing and says who publishes.
   const status = /^`gusta web live status` prints .*\n/m
   const publish = /^To ask for a publishing .*`gusta web live publish`.* it publishes nothing, the owner's press on the card in the room publishes\. On exit 75 end the turn\.\n/m
   // One line names the values: the command, the fields, that the list replaces, and that only the owner enters a value.
   const values = /^Name the environment values the product needs with `gusta web live values --set '<JSON list>'`, or with `--values '<JSON list>'` on `publish`: each entry has `name`, `needed` \(default true\), `about`, `form` and `without`, and the list replaces the earlier one\. The owner enters every value in Live: never ask the owner for a value in the conversation, and never enter, suggest or read one\.\n/m
-  // HYPER-57: an older CLI does not know `web`, and says so of the word after it. That answer alone sends the session to
+  // WEB-57: an older CLI does not know `web`, and says so of the word after it. That answer alone sends the session to
   // the alias, once.
   const clause = /^When the CLI answers that the command `web` itself is unknown \(an older one calls the word after `web` an unknown option\), run the same arguments once under `gusta hyper`\.\n/m
   for (const told of [status, publish, values, clause]) assert.match(first.prompt, told)
@@ -110,7 +110,7 @@ test('a coordinator that can change files sketches a screen change first, and a 
   assert.doesNotMatch((await conversation(t, { access: 'plan' }))[0].prompt, rule)
 })
 
-// HYPER-41
+// WEB-41
 test('a coordinator in a workspace of its own is told so with its first message, and one in the project folder is not', async t => {
   const project = await mkdtemp(path.join(os.tmpdir(), 'gusta-project-'))
   t.after(() => rm(project, { recursive: true, force: true }))
@@ -305,7 +305,7 @@ test('a message passed into a working Claude turn is read there and answered by 
   assert.equal(chat.history.request, 'two')
 })
 
-test('a turn that goes on resumes the native session an earlier engine named, without the rules and the saved history (HYPER-9)', async t => {
+test('a turn that goes on resumes the native session an earlier engine named, without the rules and the saved history (WEB-9)', async t => {
   const named = []
   const { chat, store, start } = await played(t, { onSession: id => named.push(id) })
   Object.assign(store, { history: [{ request: 'before', answer: 'done' }], last: 'saved' })
@@ -370,7 +370,7 @@ test('a tool that refuses the session starts a new one with the owner\'s message
   await third.answer
 })
 
-test('a resumed session that worked before it failed is not asked again in a new one (HYPER-9)', async t => {
+test('a resumed session that worked before it failed is not asked again in a new one (WEB-9)', async t => {
   const { chat, turns, start } = await played(t)
   chat.resume({ tool: 'claude', id: 'earlier', plain: 'one' })
   const { turn, answer } = await start('Go on with "one".')
@@ -686,7 +686,7 @@ test('a stopped or failed turn takes no more messages and reports no reading', a
 const writes = text => ({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } })
 const opens = type => ({ type: 'stream_event', event: { type: 'content_block_start', content_block: { type } } })
 
-test('a stopped turn keeps the answers it finished and the text it was writing (HYPER-25)', async t => {
+test('a stopped turn keeps the answers it finished and the text it was writing (WEB-25)', async t => {
   const { chat, start } = await played(t)
   const controller = new AbortController()
   const { turn, answer } = await start('one', controller.signal)
@@ -903,7 +903,7 @@ async function watched(t, options) {
   return { chat, start, frames }
 }
 
-test('a secret that a read splits is sent and kept nowhere, however it is written (ARCH-13, HYPER-25)', async t => {
+test('a secret that a read splits is sent and kept nowhere, however it is written (ARCH-13, WEB-25)', async t => {
   const secret = 'gemini-test-secret-0123456789abcdef', lead = 'The key is '
   const { chat, start, frames } = await watched(t, { env: { GEMINI_API_KEY: secret } })
   const plain = text => [...text], coloured = text => [...text].map(letter => `\x1b[1m${letter}\x1b[0m`)

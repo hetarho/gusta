@@ -17,7 +17,7 @@ const named = (body, project) => Object.fromEntries(Object.entries(body).map(([s
 const FOREIGN = 'PUBLISH_FOREIGN_FOLDER'
 
 // A project session uses its project channel only (ARCH-18). Any other caller uses the local route.
-// The session opens previews of its own project only (HYPER-6): a folder of another project sends nothing.
+// The session opens previews of its own project only (WEB-6): a folder of another project sends nothing.
 async function send(root, body, { env = process.env, request } = {}) {
   const options = { env, request, signal: AbortSignal.timeout(TIMEOUT_MS) }
   const project = projectId(root)
@@ -42,7 +42,7 @@ const unlessForeign = (answer, instead) => answer.catch(error => {
 export const previewsOf = (root, options) => unlessForeign(send(root, undefined, options), [])
 
 // Registers a served screen and returns it with its `url`, or null when no server runs.
-// The request names the conversation of the session's environment: the closing is told there (HYPER-6).
+// The request names the conversation of the session's environment: the closing is told there (WEB-6).
 export async function announce({ root, kind, name, port, stop }, options) {
   try { return await send(root, { open: { kind, name, port, stop, conversation: conversationOfEnv(options?.env ?? process.env) } }, options) }
   catch (error) {

@@ -58,7 +58,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   model?: ReactNode;
 }) {
   const { lang } = state;
-  // An external session changes no setting and answers no rights request (HYPER-32).
+  // An external session changes no setting and answers no rights request (WEB-32).
   const external = Boolean(state.external);
   const conversation = shownConversation(state, view.stream) ?? emptyConversation;
   const transcript = useRef<HTMLDivElement>(null);
@@ -176,7 +176,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const outbox = state.outbox[view.stream];
   const sendError = state.messageErrors[view.stream] || state.sendError;
   const locked = room?.state === 'locked' || Boolean(run);
-  // A held room starts nothing new (HYPER-46): the card takes the input box's place.
+  // A held room starts nothing new (WEB-46): the card takes the input box's place.
   const project = view.id;
   const kit = kitOf(room);
   const kitHeld = Boolean(heldKit(room));
@@ -299,7 +299,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
             <PublishCard {...publishCard} request={request} className="mx-0 mt-0" /> }} />
         {suggestion && <SettingCard lang={lang} suggestion={suggestion}
           keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
-        {/* It waits whatever the conversation does: a working turn or a sent message leaves it pressable (HYPER-56). */}
+        {/* It waits whatever the conversation does: a working turn or a sent message leaves it pressable (WEB-56). */}
         {project && !external && <ConversationDefault key={view.stream} lang={lang} project={project} conversation={splitKey(view.stream).id}
           asked={conversation.learned} messages={conversation.messages} online={!offline} actions={store.defaultActions}
           known={state.learned[project]} />}

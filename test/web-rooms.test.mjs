@@ -1264,7 +1264,7 @@ test('a notice, an account and a waiting card belong to the conversation they na
   assert.deepEqual(await state(), ['working', 'question'])
   await rooms.flag(id, 'rights', false)
   assert.deepEqual([rooms.state(id), await state()], ['working', ['working', 'working']])
-  // A publish request marks its conversation beside the rights requests (HYPER-48).
+  // A publish request marks its conversation beside the rights requests (WEB-48).
   await rooms.flag(id, 'live', true, a)
   await rooms.flag(id, 'rights', true, a)
   await rooms.flag(id, 'rights', false, a)
@@ -1486,7 +1486,7 @@ test('after a restart a new conversation starts beside a stored run that still w
 })
 
 const CUT = { type: 'answer', error: true, cut: true, text: 'This turn was cut because the server restarted. Send a message to go on.' }
-// A turn that goes on by itself (HYPER-9).
+// A turn that goes on by itself (WEB-9).
 const GOES = { ...CUT, text: 'This turn was cut because the server restarted. It goes on by itself.' }
 
 test('every room turn a stop cut ends once at the next start in its own conversation, and the next message is a new turn', async t => {
@@ -1511,7 +1511,7 @@ test('every room turn a stop cut ends once at the next start in its own conversa
   assert.equal(engines.length, 2, 'no engine opens for it')
   assert.deepEqual(await again.receive(id, { type: 'send', text: 'three', conversation: a }), { state: 'working', status: '' })
   assert.equal(frames(a).at(-1).text, 'three')
-  // Each is saved with how it ended, once (HYPER-25).
+  // Each is saved with how it ended, once (WEB-25).
   for (const [conversation, request] of [[a, 'one'], [b, 'two']]) {
     const { turns } = await context.services.conversations.read(`room:${id}`, conversation)
     assert.deepEqual(turns.map(({ request, ended }) => [request, ended]), [[request, 'cut']])
@@ -1706,7 +1706,7 @@ test('what waits when the server stops is the next turn of its conversation afte
   assert.deepEqual(again.answering().map(({ conversation }) => conversation).sort(), [a, b].sort(), 'on their way')
   const wait = async count => { for (let n = 0; turns.length < count; n++) { assert.ok(n < 100); await settled() } }
   await wait(4)
-  // The turns that were cut go on first, each alone (HYPER-9).
+  // The turns that were cut go on first, each alone (WEB-9).
   assert.deepEqual(turns.slice(2).map(({ conversation, texts }) => [conversation, texts]).sort(), [[a, ['one']], [b, ['two']]].sort())
   for (const conversation of [a, b]) await again.receive(id, { type: 'interrupt', conversation })
   await wait(6)
@@ -2645,7 +2645,7 @@ test('the real engine starts an approved proposal that waited for the agent tool
   assert.equal(of('start').length, 3)
 })
 
-test('a room turn that a restart cut goes on once by itself after the move, before what waited, and stays cut the second time (HYPER-9)', async t => {
+test('a room turn that a restart cut goes on once by itself after the move, before what waited, and stays cut the second time (WEB-9)', async t => {
   const { turns, engine } = keepingEngine()
   const { id, context, rooms, restart, last, frames } = setup(t, { engine })
   for (const text of ['one', 'later']) await rooms.receive(id, { type: 'send', text })
@@ -2688,7 +2688,7 @@ test('a room turn that a restart cut goes on once by itself after the move, befo
   assert.equal(existsSync(waitingFile(context.env, 'rooms')), false)
 })
 
-test('a cut room turn with a session is told of the restart, the message it answered and its interrupted rights request (HYPER-9, HYPER-18)', async t => {
+test('a cut room turn with a session is told of the restart, the message it answered and its interrupted rights request (WEB-9, WEB-18)', async t => {
   const { turns, engine } = keepingEngine()
   const { id, context, rooms, restart, last } = setup(t, { engine })
   await rooms.receive(id, { type: 'send', text: 'build "it"' })

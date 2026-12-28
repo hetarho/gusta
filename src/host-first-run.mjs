@@ -1,5 +1,5 @@
 // `gusta vps` with no command: leads the owner from a bare machine to a started server and a pairing code,
-// and shows the status on a server that already runs (HYPER-8). `gusta web` on a host shows that status alone (HYPER-57).
+// and shows the status on a server that already runs (WEB-8). `gusta web` on a host shows that status alone (WEB-57).
 import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -434,7 +434,7 @@ async function showStatus({ deps, serviceDeps, output, inspect: check }) {
 }
 
 // The status whatever the server's state: no step runs, so none starts a server. The server's own copy can be of an older
-// version (HYPER-59), so another account asks it with the two commands every version has.
+// version (WEB-59), so another account asks it with the two commands every version has.
 async function showHost(context) {
   if (context.isService) return showStatus(context)
   await context.handOver('status')

@@ -1,4 +1,4 @@
-// The server's agent tools and its updates of them (HYPER-51): `GET /api/tools` and the `tools` events.
+// The server's agent tools and its updates of them (WEB-51): `GET /api/tools` and the `tools` events.
 import type { Answer } from './accounts';
 
 const results = ['updated', 'current', 'failed', 'not-working'] as const;

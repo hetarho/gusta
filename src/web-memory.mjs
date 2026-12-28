@@ -68,7 +68,7 @@ export async function create(context) {
   }
 
   async function add({ kind, title, text, conversation }) {
-    // Saved in a turn the owner started, and nowhere else (HYPER-22). The session names its conversation. That gives
+    // Saved in a turn the owner started, and nowhere else (WEB-22). The session names its conversation. That gives
     // no right: the turn of that conversation decides.
     const turn = context.services.lobby?.turn?.(conversation)
     if (!turn) refuse(409, 'Nothing is saved outside a turn the owner started.')

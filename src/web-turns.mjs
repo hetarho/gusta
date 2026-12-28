@@ -1,4 +1,4 @@
-// The turns a stop or a restart of the server cuts (HYPER-9): their agents end with the server, and the next
+// The turns a stop or a restart of the server cuts (WEB-9): their agents end with the server, and the next
 // start shows them as cut. Each then goes on once by itself.
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -69,7 +69,7 @@ export function openTurns(journal, belongs) {
 // `foldersOf(turn)`: what `saveCutTurn` takes, or null when the project is gone. The turn is then only ended.
 // `streams`: those that had a cut turn. `shown`: every cut turn has its end. No stream may be served before, and no
 // service that hears the journal may start. `saved`: they are in the history too. Neither promise rejects.
-// `goesOn`: the cut turns that go on by themselves (HYPER-9), each with its conversation named: the caller begins one
+// `goesOn`: the cut turns that go on by themselves (WEB-9), each with its conversation named: the caller begins one
 // with `goingOn`. A local command does not go on, nor a turn that went on before.
 /** @returns {{streams: Set<string>, goesOn: object[], shown: Promise<void>, saved: Promise<void>}} */
 export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }) {
@@ -109,7 +109,7 @@ export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }
 
 // What the agent of a cut turn is told. `resumes`: its tool goes on in the session the cut turn used. Without one the
 // owner's message starts the turn as it was sent. `interrupted`: the kinds of the rights requests of the turn that the
-// restart ended as interrupted (HYPER-18).
+// restart ended as interrupted (WEB-18).
 export function goOnText(request, { resumes = false, interrupted = [] } = {}) {
   if (!resumes && !interrupted.length) return request
   return [
@@ -121,7 +121,7 @@ export function goOnText(request, { resumes = false, interrupted = [] } = {}) {
 }
 
 /**
- * One cut turn that goes on (HYPER-9), for the service of its conversation. The engine gets `entry` with `carry`, before
+ * One cut turn that goes on (WEB-9), for the service of its conversation. The engine gets `entry` with `carry`, before
  * what waited in the conversation, and starts an ordinary turn with it alone (`again`, src/editor-chat.mjs).
  * `shown(frame)`: the frames the conversation gets for one of the engine's. The entry never shows as waiting. Its turn
  * starts under a line that the answer goes on, with the owner's message and the mark `again`, by which the journal
@@ -161,7 +161,7 @@ async function checkedTurn(folders, env, { conversation, at, request, messages =
   return { conversation, at, request, ...keptTurn(messages, parts, guard, times) }
 }
 
-// The engine leaves a turn that ended with its server to the next one (HYPER-25).
+// The engine leaves a turn that ended with its server to the next one (WEB-25).
 async function store(root, { conversation, at, request, [WRITTEN]: written, parts, starts }) {
   if (!conversation) return
   const chat = await openConversation(root, conversation, { keepId: true })

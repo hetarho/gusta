@@ -140,7 +140,7 @@ export function projectLauncher({ users, env, shared, command = asProjectUser })
       return {
         command: 'sudo',
         args: ['-n', 'systemd-run', `--unit=${unit}`, `--uid=${project}`,
-          // Only the tool ends with its turn. What it started detached goes on (HYPER-9).
+          // Only the tool ends with its turn. What it started detached goes on (WEB-9).
           '--property=KillMode=process', '--property=UMask=0027', `--property=EnvironmentFile=${file}`,
           `--working-directory=${cwd}`, '--expand-environment=no', '--pipe', '--wait', '--collect', '--quiet',
           // systemd-run would look the tool up in root's PATH. env uses the session's.

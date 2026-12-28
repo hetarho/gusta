@@ -1,4 +1,4 @@
-// A room's Sketch and Showcase views (HYPER-53): one component with two kinds. It exhibits the one comparison that waits
+// A room's Sketch and Showcase views (WEB-53): one component with two kinds. It exhibits the one comparison that waits
 // for a choice, one option at a time. Its picks lead to a conversation: the view chooses, starts and changes nothing.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
@@ -74,7 +74,7 @@ function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind
   const option = options[index];
   if (!option) return <p className="chat-card" role="status">{t(lang, 'exhibitNoOptions')}</p>;
   const href = safeLink(option.address);
-  // An address the room may not frame offers Open alone (HYPER-53).
+  // An address the room may not frame offers Open alone (WEB-53).
   const openOnly = Boolean(href) && !option.framed;
   const named = { kind: t(lang, words[kind].kind), title: topic.title, slug: topic.slug, option: optionLabel(option) };
   const move = (way: -1 | 1) => setAt(Math.max(0, Math.min(options.length - 1, index + way)));
@@ -84,7 +84,7 @@ function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind
         <h3>{topic.title}</h3>
         {!single && <span className="type-secondary text-muted">{index + 1} / {options.length}</span>}
       </div>
-      {/* The frame is a page of its own, so the gesture is taken on the band around it (HYPER-37). An address the room
+      {/* The frame is a page of its own, so the gesture is taken on the band around it (WEB-37). An address the room
           may not frame has no band: its words and Open stand alone. */}
       {!openOnly && <motion.div className="exhibit-band" data-option={option.name} onPanEnd={(event, { offset, velocity }) => {
         const to = offset.x < 0 ? -1 : 1;
@@ -190,7 +190,7 @@ function Unsaved({ lang, sketch, picks: { say, start } }: { lang: Language; sket
           <a className="open-link" href={href} target="_blank" rel="noopener noreferrer"
             aria-label={`${t(lang, 'exhibitOpen')}: ${slug}`}>{t(lang, 'exhibitOpen')}<OpenIcon /></a>
         )}
-        {/* Saving is work: where none may start, the notice offers Open alone (HYPER-46). */}
+        {/* Saving is work: where none may start, the notice offers Open alone (WEB-46). */}
         {start && (
           <button type="button" onClick={() => (conversation ? say(request, conversation) : start(request))}>
             {t(lang, 'exhibitToConversation')}

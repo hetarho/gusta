@@ -136,7 +136,7 @@ chmod 0644 "$unit"; systemctl daemon-reload; systemctl enable "$(basename "$unit
 made=; mounted=
 as $service sh -c "$for_service" sh "$profiles" "$@"
 as $project sh -c "$for_project" sh set "$work" "$@"`
-// A minimal server may lack sudo, and the first run needs nothing but Node.js and GUSTA (HYPER-8).
+// A minimal server may lack sudo, and the first run needs nothing but Node.js and GUSTA (WEB-8).
 const INSTALL_SUDO = `if command -v apt-get; then apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y sudo
 elif command -v dnf; then dnf install -y sudo
 elif command -v zypper; then zypper --non-interactive install sudo
@@ -389,7 +389,7 @@ async function takeFile(args, option) {
 }
 
 // Runs the command again as the service user, whose server it is, and takes over its exit code. The word is the alias, the
-// one that a server copy of an older version knows (HYPER-59).
+// one that a server copy of an older version knows (WEB-59).
 // Returns false when the caller has to run it: the service user itself, a server without that user, another platform,
 // or with `withoutCopy` a server whose own copy of GUSTA is missing.
 // `fileOption` names an option whose file belongs to the caller.

@@ -98,7 +98,7 @@ async function prodRuns({ env, files, alive = processAlive }) {
   } catch (error) { return error.code !== 'ENOENT' && !(error instanceof SyntaxError) }
 }
 
-// Waits without a limit: only the owner's word in prod ends it before the answers do (HYPER-20). A prod that runs and
+// Waits without a limit: only the owner's word in prod ends it before the answers do (WEB-20). A prod that runs and
 // does not say is asked again: it can have open answers. True when the watcher has ended prod for the move.
 async function waitForAnswers({ sleep, waits, earlier, ...ask }) {
   for (;;) {
@@ -181,7 +181,7 @@ export async function deliversWaiting(executable, files, firstCopy = path.join(p
   const root = executable ? path.dirname(path.dirname(executable)) : firstCopy
   const has = file => files.access(path.join(root, file)).then(() => true, () => false)
   const read = file => files.readFile(path.join(root, file), 'utf8').catch(() => null)
-  // After a return the version it starts can be an older one, which has the former name alone (HYPER-59).
+  // After a return the version it starts can be an older one, which has the former name alone (WEB-59).
   const source = await read('src/web-waiting.mjs') ?? await read('src/hyper-waiting.mjs')
   if (source === null) return !await has('package.json')
   return /^export function heldFrames\b/m.test(source) || 'messages'

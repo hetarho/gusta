@@ -40,7 +40,7 @@ export function approvedMessage({ id, kind, reason }, name) {
  * @typedef {object} RightsRequest
  * @property {string} id
  * @property {string} project the project id
- * @property {string | null} conversation where its card stands and its end is told. It gives no right (HYPER-18).
+ * @property {string | null} conversation where its card stands and its end is told. It gives no right (WEB-18).
  * @property {string} kind one of CONTRACT.rightsKinds
  * @property {string} reason exactly as the project wrote it
  * @property {string} at ISO time of the request
@@ -62,7 +62,7 @@ export async function create(context) {
   // `given`: id of the request that the administrator's turn works on now.
   // `givenVersion`: the GUSTA version that ran when `given` was given. An earlier version stored none.
   // `folders`: project id → the folder its requests and grants are for.
-  // `external`: ids of projects whose room is marked now. No always-allowed entry counts there (HYPER-33).
+  // `external`: ids of projects whose room is marked now. No always-allowed entry counts there (WEB-33).
   // `commanded`: project id → the conversations an external session commanded. They keep that for good, and any of
   // them that is opened or works again marks the room again.
   let { always, folders, requests, untold, queue, given, givenVersion, external, commanded, earlier } = load()
@@ -178,7 +178,7 @@ export async function create(context) {
   const flag = ({ project, conversation }) => services.rooms?.flag(project, 'rights',
     requests.some(entry => entry.project === project && entry.conversation === conversation && entry.state === 'waiting'), conversation)
 
-  // A command that still waits reads the end within two polls. Otherwise its conversation is told (HYPER-18).
+  // A command that still waits reads the end within two polls. Otherwise its conversation is told (WEB-18).
   function expect(id) {
     const timer = setTimeout(() => {
       timers.delete(id)
@@ -325,11 +325,11 @@ export async function create(context) {
     for (const conversation of new Set(gone.map(entry => entry.conversation))) await flag({ project, conversation })
   }
 
-  // Gives the administrator the oldest allowed request (HYPER-18). The lobby takes one message at a time,
+  // Gives the administrator the oldest allowed request (WEB-18). The lobby takes one message at a time,
   // so the next one goes when its turn has ended.
   async function hand() {
     if (!queue.length || given || handing || disposed || !services.lobby) return
-    // The lobby takes nothing before a restart that comes (HYPER-20), and no end of a turn asks again.
+    // The lobby takes nothing before a restart that comes (WEB-20), and no end of a turn asks again.
     if (services.owner?.paused?.()) return handOnceStarted()
     handing = true
     try {
@@ -366,7 +366,7 @@ export async function create(context) {
   }
 
   // The turn that had the request is over. One that went through can leave it open: the administrator may
-  // wait for the owner's yes (HYPER-17). A failed or lost one can have done half the work, so its request
+  // wait for the owner's yes (WEB-17). A failed or lost one can have done half the work, so its request
   // is closed for the project and the owner to decide again.
   async function turnEnded(id, ok) {
     if (disposed) return
@@ -435,7 +435,7 @@ export async function create(context) {
   return {
     list,
     forget: project => forget(project),
-    // An external session commands this conversation of the room, or the room before it has the conversation (HYPER-33).
+    // An external session commands this conversation of the room, or the room before it has the conversation (WEB-33).
     markExternal,
     // A message goes into the conversation. The text typed outside is still in one that was commanded.
     remark,
@@ -525,7 +525,7 @@ export function routes(context, service) {
   // Only the server's own user can read the local token, so no project ends a request itself (ARCH-18).
   const local = { path: CONTRACT.localRoutes.rights, local: true }
   return [
-    // Every client asks for it whenever it opens a room, an external one too. So the project's GUSTA is read again (HYPER-46).
+    // Every client asks for it whenever it opens a room, an external one too. So the project's GUSTA is read again (WEB-46).
     // That state comes as an event.
     { ...rights, handler: ({ params }) => {
       context.services.rooms?.kit?.(params.id).catch(() => { /* There is no such room. */ })

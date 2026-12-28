@@ -1,5 +1,5 @@
 // The first start on the files that GUSTA 0.25.7 left, written here by hand in the shape of that version
-// (HYPER-9, HYPER-25, HYPER-39, HYPER-41). The server and the Chat engine are real, the coordinator is a fake CLI.
+// (WEB-9, WEB-25, WEB-39, WEB-41). The server and the Chat engine are real, the coordinator is a fake CLI.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
@@ -184,7 +184,7 @@ async function wholeOf(get, place, id) {
   } while (before)
   return turns
 }
-// The turn of the app room that the earlier server left open goes on by itself after the start (HYPER-9).
+// The turn of the app room that the earlier server left open goes on by itself after the start (WEB-9).
 const wentOn = (until, old) => until(event => event.stream === `room:${old.app}` && event.id > old.last && event.data?.type === 'answer' && !event.data.cut)
 const said = turns => turns.map(({ request, answer, ended }) => ended ? { request, ended } : { request, answer })
 const written = ({ turns }) => turns.map(({ request, answer }) => ({ request, answer }))
@@ -199,7 +199,7 @@ test('the first start on the files of 0.25.7 shows the conversations, and the fi
   const went = await wentOn(until, old)
   assert.deepEqual([went.conversation, went.data.error], [old.places.app.current.id, false])
   assert.deepEqual(opened.toSorted(), [old.places.web.current.id, old.places.app.current.id].toSorted())
-  // The last chat of a room has the time of its newest past conversation (HYPER-10).
+  // The last chat of a room has the time of its newest past conversation (WEB-10).
   const newest = async id => {
     const { at: lastChat, result } = (await get(`/api/rooms/${id}/conversations`)).conversations[0]
     return { lastChat, result }

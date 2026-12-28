@@ -1,4 +1,4 @@
-// The external host name on a trusted device: connect it, watch the steps, disconnect it (HYPER-30, ARCH-22).
+// The external host name on a trusted device: connect it, watch the steps, disconnect it (WEB-30, ARCH-22).
 import { useState } from 'react';
 import type { ExternalActions, ExternalHost, HostStep } from '../../api/external';
 import { fill, t, type Key, type Language } from '../../i18n/strings';

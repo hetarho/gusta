@@ -1,4 +1,4 @@
-// A project's inbox (HYPER-45): it is read in pages, and one entry at a time is taken out of it.
+// A project's inbox (WEB-45): it is read in pages, and one entry at a time is taken out of it.
 import contract from '@contract';
 import type { Answer } from './accounts';
 

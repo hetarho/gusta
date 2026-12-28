@@ -5,7 +5,7 @@ import { fill, lengthLabel, t, type Language } from '../i18n/strings';
 
 const CODE_LENGTH: number = contract.externalCodeLength;
 
-/** The external page before a session: the code, or Reconnect for a device that may (HYPER-52), then the wait for a trusted device. It shows nothing else of the server. */
+/** The external page before a session: the code, or Reconnect for a device that may (WEB-52), then the wait for a trusted device. It shows nothing else of the server. */
 export function ExternalEnter({ lang, mode, onEnter }: {
   lang: Language; mode: ExternalMode; onEnter: (code?: string) => void;
 }) {
@@ -67,7 +67,7 @@ function Waiting({ lang, mode: { confirm, device, projects, lobby, minutes } }: 
       <h1>{t(lang, 'externalWaiting')}</h1>
       <p>{t(lang, 'externalConfirmNumber')}</p>
       <p className="type-number" data-confirm>{confirm}</p>
-      {/* The trusted devices show the same label beside the number (HYPER-31). */}
+      {/* The trusted devices show the same label beside the number (WEB-31). */}
       {device && <p data-device>{device}</p>}
       <p role="status">{t(lang, 'externalApproveSame')}</p>
       {/* The session answer tells the scope and the length together. */}

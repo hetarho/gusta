@@ -1,4 +1,4 @@
-// The server's agent tools (HYPER-51): which version each user's copy has, the newest one its vendor publishes,
+// The server's agent tools (WEB-51): which version each user's copy has, the newest one its vendor publishes,
 // whether the tool stayed behind, and its update the vendor's own way. No model is called, and nothing here knows
 // when it is asked: the caller sets the hour and holds an update back while work goes on.
 import fs from 'node:fs/promises'

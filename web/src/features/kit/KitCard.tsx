@@ -1,4 +1,4 @@
-// What a room says about its project's GUSTA (HYPER-46): in the place of the input box the card of a held room with its
+// What a room says about its project's GUSTA (WEB-46): in the place of the input box the card of a held room with its
 // one button or what an install or update changed, above the input box the card of a conversation whose tool the project
 // has no GUSTA for, and as a resting warning that the server is behind.
 import { useId, type ReactNode } from 'react';
@@ -71,7 +71,7 @@ export function KitCard({ lang, kit, change, result, lacks, starting, refusal, w
   /** A turn or a run works in the room. */
   working: boolean;
   online: boolean;
-  /** An external session installs nothing (HYPER-32). */
+  /** An external session installs nothing (WEB-32). */
   external: boolean;
   press: () => void; dismiss: () => void;
 }) {
@@ -92,7 +92,7 @@ export function KitCard({ lang, kit, change, result, lacks, starting, refusal, w
       </section>
     );
   }
-  // An external session installs nothing and is not told what the project lacks (HYPER-32).
+  // An external session installs nothing and is not told what the project lacks (WEB-32).
   if (lacks && !external) {
     return (
       <section className={`${CARD} caution-card`} aria-label="GUSTA">

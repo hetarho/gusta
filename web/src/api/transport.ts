@@ -88,7 +88,7 @@ export function createTransport({
     const response = await request(path, { ...init, credentials: 'same-origin', cache: 'no-store' });
     const data = await response.json().catch(() => undefined);
     if (!response.ok) {
-      // An external session that was refused has ended: nothing reconnects its stream (HYPER-31).
+      // An external session that was refused has ended: nothing reconnects its stream (WEB-31).
       if (external && response.status === 401) sending.forEach((end) => end());
       throw new HttpError(response.status, data);
     }

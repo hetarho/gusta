@@ -139,7 +139,7 @@ export async function runModule(label, { module, run }, args, load = loadModule)
   process.exitCode = 1
 }
 
-// The server's users of this machine, which are its host (HYPER-57). Only Linux has them.
+// The server's users of this machine, which are its host (WEB-57). Only Linux has them.
 const usersHere = ({ call, platform = process.platform } = {}) => platform === 'linux' ? inspectUsers({ call }) : { service: null, problems: [], absent: true }
 
 // The record of a server of the caller's own that runs, or null. A process recorded before the last boot is gone, even
@@ -157,7 +157,7 @@ async function hasServer({ env, dev, uid = process.getuid?.(), ...machine }) {
 }
 
 // `gusta web` with no command: until the screen on this computer exists it shows the server there is and starts none
-// (HYPER-57). Only a host is asked through systemd, which knows nothing of a server that `serve` started.
+// (WEB-57). Only a host is asked through systemd, which knows nothing of a server that `serve` started.
 async function showServer({ t, deps }) {
   const { env = process.env, stdout = process.stdout, serviceUser: { platform = process.platform } = {} } = deps
   if ((await usersHere(deps.serviceUser)).service) return runModule('gusta web', WEB_COMMANDS.setup, ['web', [], deps], deps.load)
@@ -178,7 +178,7 @@ const serverMissing = (command, { t, platform = process.platform }) => new Skill
   ? t(`${command} needs a server, and this machine has none. Set one up with gusta vps.`, `${command} 명령에는 서버가 필요한데 이 기기에는 없습니다. gusta vps로 서버를 만드세요.`)
   : t(`${command} needs a server, and none runs here. Start one with gusta web serve, then run this in another terminal.`, `${command} 명령에는 서버가 필요한데 여기서 실행 중인 서버가 없습니다. gusta web serve로 시작한 뒤 다른 터미널에서 다시 실행하세요.`))
 
-// `word` is the command word that was typed: `gusta web`, `gusta vps` or the alias, which means `gusta vps` (HYPER-57).
+// `word` is the command word that was typed: `gusta web`, `gusta vps` or the alias, which means `gusta vps` (WEB-57).
 export async function webCLI(args, { word = 'vps', ...deps } = {}) {
   const [command = 'setup', ...rest] = args
   const t = translator(await readUiLanguage())

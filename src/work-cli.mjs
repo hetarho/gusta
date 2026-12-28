@@ -189,7 +189,7 @@ async function dispatch(args) {
     const { keepRunSettings, readSettings } = await import('./settings.mjs')
     const { policyFromSettings, policyStamp } = await import('./agent-policy.mjs')
     const { values, settings } = await readSettings(options)
-    // The run keeps the agents settings it started with; a change holds from the next one (HYPER-44).
+    // The run keeps the agents settings it started with; a change holds from the next one (WEB-44).
     const kept = JSON.parse(process.env.GUSTA_YAMMY_SETTINGS || 'null')
     if (kept) keepRunSettings(kept)
     if (policyStamp(policyFromSettings(kept ?? settings)) !== process.env.GUSTA_YAMMY_AGENTS) {

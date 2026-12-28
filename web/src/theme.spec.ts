@@ -83,7 +83,7 @@ it.each(names.flatMap((name) => drawnOn.map(([text, surface]) => [name, text, su
     expect(contrast(ofTheme(name), text, surface)).toBeGreaterThanOrEqual(4.5);
   });
 
-// The staging (HYPER-15). The spots are read from the decoded images: of the tile its lightest and darkest, and of the cornice, for each
+// The staging (WEB-15). The spots are read from the decoded images: of the tile its lightest and darkest, and of the cornice, for each
 // stretch of it, the one that is lightest over the shaded wall, with its alpha. The lit wall has one brightest and one darkest spot, for any
 // text at any height. `LIT_FROM` is where the stretches begin, in CSS px from
 // the top. A changed image has a new name and needs new values.
@@ -409,7 +409,7 @@ it('tells a filter from what cannot be pressed: it keeps the gold edge, and only
   expect(bodies('.chat-actions.setting-choices')).toContain('row-gap: calc(var(--size-touch) - var(--size-small));');
 });
 
-it('keeps the first letters of a room\'s name in the header, and its views scroll in what is left (HYPER-10)', () => {
+it('keeps the first letters of a room\'s name in the header, and its views scroll in what is left (WEB-10)', () => {
   expect(shared('name-least')).toBe('4.5rem');
   // The name grows from there and does not go below.
   expect(bodies('.heading-name')).toContain('flex: 1 0 var(--name-least);');
@@ -423,7 +423,7 @@ it('keeps the first letters of a room\'s name in the header, and its views scrol
   expect(rule('.conversation-heading .room-tabs button')).toMatch(/ min-w-\(--size-target\) .*whitespace-nowrap/);
 });
 
-it('gives the switch a second header line where larger text leaves no room for one view beside the name (HYPER-10)', () => {
+it('gives the switch a second header line where larger text leaves no room for one view beside the name (WEB-10)', () => {
   expect(rules).toContain('container: shell / inline-size;');
   const [, limit, second] = /@container shell \(width < (\d+)rem\) \{\n([^]*?)\n {2}\}/.exec(rules)!;
   const wraps = second.split('\n').map((line) => line.trim());
@@ -451,14 +451,14 @@ it('gives the switch a second header line where larger text leaves no room for o
   }
 });
 
-it('keeps the header and the tab line in their places (HYPER-50)', () => {
+it('keeps the header and the tab line in their places (WEB-50)', () => {
   expect(rules).not.toMatch(/--step\b|data-reading|data-tabbed|--list-head|--heading-(shown|press)/);
   for (const selector of ['.conversation-heading', '.tab-strip', '.tab-strip ~ * .chat-stage']) {
     expect(bodies(selector), selector).not.toMatch(/transform|transition|opacity|margin-top/);
   }
 });
 
-it('blurs only behind what the conversation passes under, and nothing that scrolls (HYPER-15)', () => {
+it('blurs only behind what the conversation passes under, and nothing that scrolls (WEB-15)', () => {
   const surfaces = users('glass-filter');
   expect(surfaces).toEqual(['.chat-input, .status-dock .status-pill, .toast, .sheet']);
 });
@@ -549,7 +549,7 @@ it('draws progress as a groove that the accent fills smoothly', () => {
   expect(rules).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.progress-bar > span \{ transition: width 0\.2s ease-out; \}/);
 });
 
-// Theme samples and the two pages outside a conversation (HYPER-15).
+// Theme samples and the two pages outside a conversation (WEB-15).
 const PAGE_LAMP = '.shell:has(> .pair-panel)::after';
 function settings(current: string) {
   const none = () => {};
@@ -717,7 +717,7 @@ it('caps message text by the line length and the shell by its width', () => {
 });
 
 // The surfaces are drawn by the components themselves, so that a class or a place that changes is noticed.
-it('leaves the room of one token at the right of what the agent wrote, and keeps the owner at the right (HYPER-50)', () => {
+it('leaves the room of one token at the right of what the agent wrote, and keeps the owner at the right (WEB-50)', () => {
   expect(shared('space-aside')).toBe('1.5rem'); // 24 CSS px
   expect(shared('owner-most')).toBe('82%');
   const capped = users('space-aside');
@@ -776,7 +776,7 @@ it('keeps the empty input box within 6rem and its tools at the token sizes', () 
   expect(box).toMatch(/ border border-edge .*border-radius: calc\(var\(--size-target\) \/ 2\);/);
   expect(rule('.tool')).toContain(' size-(--size-target) ');
   expect(rule('.tool-row')).toContain('"photo field model voice send"');
-  // The model's word takes at most a third of the box, and a text of several lines leaves it with the tools (HYPER-38).
+  // The model's word takes at most a third of the box, and a text of several lines leaves it with the tools (WEB-38).
   expect(rule('.tool-row')).toContain('fit-content(33.333%)');
   expect(rule('.composer[data-tall] .tool-row')).toContain('"photo . model voice send"');
   expect(rule('.model-control > span')).toContain('truncate');

@@ -1,4 +1,4 @@
-// Kept for a loop or a work run of an older version that outlived the restart and imports this file late (HYPER-59).
+// Kept for a loop or a work run of an older version that outlived the restart and imports this file late (WEB-59).
 // It reads its environment by the names it finds here, and that environment has the former names alone.
 import { ENV, envNames } from './env-names.mjs'
 

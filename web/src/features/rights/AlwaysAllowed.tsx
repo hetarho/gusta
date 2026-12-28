@@ -7,7 +7,7 @@ import { PendingButton } from '../../ui/PendingButton';
 
 export type WithdrawRights = (project: string, kind: string) => Promise<Answer>;
 
-/** The resting warning of a room marked external (HYPER-33), and the list as one collapsed line while it has an entry. */
+/** The resting warning of a room marked external (WEB-33), and the list as one collapsed line while it has an entry. */
 export function AlwaysAllowed({ lang, project, kinds, marked, online, withdraw }: {
   lang: Language; project: string; kinds: string[]; marked: boolean; online: boolean; withdraw: WithdrawRights;
 }) {

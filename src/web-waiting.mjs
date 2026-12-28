@@ -1,6 +1,6 @@
 // What waited in the conversations when the server stopped, with its photos, until the next server has delivered it
-// (HYPER-20, ARCH-13). Outside an engine this file is the only copy, and no saved conversation holds the photos
-// (HYPER-25). A message leaves it as soon as it is delivered or withdrawn, and the file goes with the last one.
+// (WEB-20, ARCH-13). Outside an engine this file is the only copy, and no saved conversation holds the photos
+// (WEB-25). A message leaves it as soon as it is delivered or withdrawn, and the file goes with the last one.
 import { randomUUID } from 'node:crypto'
 import nodeFs from 'node:fs'
 import path from 'node:path'
@@ -124,7 +124,7 @@ export function keptMessages({ env, name, fs = nodeFs }) {
 export const heldFile = (env, name) => path.join(webStateDir(env), `held-${name}.json`)
 
 /**
- * The commands and approvals that wait outside every engine for the end of an update of the agent tools (HYPER-51), in
+ * The commands and approvals that wait outside every engine for the end of an update of the agent tools (WEB-51), in
  * the order sent. In a file, so that a restart of the server during the update loses none. `name`: the service that
  * holds them. An entry is what that service needs to take the frame again, under the `key` of its conversation.
  */
@@ -159,8 +159,8 @@ export function heldFrames({ env, name, fs = nodeFs }) {
 }
 
 // For a version from before these files, while no server runs. It delivers nothing of them, but it shows and saves every
-// turn that a stop cut (HYPER-9). So it gets what waits as that: in the turn that was cut, or as one of its own. A photo
-// is then its label, as in every saved conversation (HYPER-25). The messages stay in their files with the photos, and the
+// turn that a stop cut (WEB-9). So it gets what waits as that: in the turn that was cut, or as one of its own. A photo
+// is then its label, as in every saved conversation (WEB-25). The messages stay in their files with the photos, and the
 // next version that knows the files gives them back to the owner.
 // `messages`: false for a version that delivers the waiting messages itself and knows no held frames.
 export function leaveAsCut({ env, fs = nodeFs, messages = true }) {

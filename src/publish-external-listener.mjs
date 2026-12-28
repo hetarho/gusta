@@ -13,7 +13,7 @@ const OWN_BODY_BYTES = 4096 // the listener's own routes take a code at most, an
 const PORT_KEY = 'publish-external-port'
 const LOBBY = 'lobby'
 const ROOM = 'room:'
-// The owner's look and the home-screen install are not offered outside (HYPER-31, HYPER-32).
+// The owner's look and the home-screen install are not offered outside (WEB-31, WEB-32).
 const HIDDEN = new Set(['/manifest.webmanifest', ...Object.values(CONTRACT.assets)])
 
 const noRoute = () => refuse(404, 'There is no such route.')
@@ -28,7 +28,7 @@ function fileOf(pathname) {
  * @param {object} options
  * @param {any} options.external the service of publish-external.mjs
  * @param {{method: string, pattern: string, handler: Function}[]} options.routes the control server's route table
- * @param {() => string[]} [options.frames] the sources a page of this plane may frame (HYPER-53), asked for each response
+ * @param {() => string[]} [options.frames] the sources a page of this plane may frame (WEB-53), asked for each response
  */
 export function createExternalListener(context, { external, routes, clientDist, createServer, fs, log, t, frames = () => [] }) {
   const { settings, services, journal, instance } = context
@@ -103,7 +103,7 @@ export function createExternalListener(context, { external, routes, clientDist, 
     if (conversation) body = { ...body, conversation }
     if (action) external.touch(grant.id)
     const value = await runHandler(async () => {
-      // The room knows the conversation a command goes into, so it sets the marks (HYPER-33).
+      // The room knows the conversation a command goes into, so it sets the marks (WEB-33).
       if (name === 'newRoomConversation') return services.rooms.newConversation(params.id, { external: true })
       if (marks) return services.rooms.receive(params.id, body, { external: true })
       return route.handler({ params, query: name === 'lobbyConversations' ? new URLSearchParams({ open: '1' }) : query, body })

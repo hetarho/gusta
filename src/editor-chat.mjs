@@ -70,21 +70,21 @@ export async function checkChatFolder(requested, cwd) {
 // `accepts`: what the client can show beyond text. `choices`: buttons for the options of a question (ARCH-23).
 // `several`: ticking and one Send for a question that takes several options. It counts only beside `choices`.
 // `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
-// `model`: the model a turn ran, in its `answer` frame when it is known (HYPER-38).
-// `runs`: the client places the questions of work runs itself (HYPER-39): the `questions` frame has `runs`.
+// `model`: the model a turn ran, in its `answer` frame when it is known (WEB-38).
+// `runs`: the client places the questions of work runs itself (WEB-39): the `questions` frame has `runs`.
 // `modelChoice()`: see src/embedded-chat.mjs.
 // `mayDeliver()`: asked before a turn starts with the messages that waited. Unless it resolves to true, none starts.
 // The caller then withdraws them, or leaves them waiting: the next message or the end of the next turn asks again.
-// `paused()`: whether no turn may start now, because the server is about to stop (HYPER-20). What is sent then waits, also
+// `paused()`: whether no turn may start now, because the server is about to stop (WEB-20). What is sent then waits, also
 // for a turn that works. The caller asks for it with `carry()` when that is over.
 // `project`: the folder the conversation belongs to, when its coordinator runs in another one, `targetRoot`: its
-// history, stored run and settings are used (HYPER-41).
+// history, stored run and settings are used (WEB-41).
 // `keepId`: see openConversation in src/conversations.mjs.
 // `onSession({ tool, id })`: see src/embedded-chat.mjs. A `whole` Chat alone tells it, and it alone gives the `resume` of a carried
-// entry that goes on after a restart to its tool (HYPER-9, `goingOn` in src/web-turns.mjs).
+// entry that goes on after a restart to its tool (WEB-9, `goingOn` in src/web-turns.mjs).
 // `learned()`: the candidate that waits for the owner's answer in this conversation, { id, line, days, at }, if any
-// (HYPER-56). The `answer` frame of the turn that counted it has it as `learned`, without `at`.
-// `whole`: nothing is cut (HYPER-25). The `answer` frame has the whole text. The `history` frame has the newest turns
+// (WEB-56). The `answer` frame of the turn that counted it has it as `learned`, without `at`.
+// `whole`: nothing is cut (WEB-25). The `answer` frame has the whole text. The `history` frame has the newest turns
 // whole, and with earlier ones `more: true` and `before`, the cursor for `read()` of the store. A turn that failed or
 // was stopped is saved too: its message has `ended`. That message and the `answer` frame of such a turn have
 // `written`, the answer text written until then, if there is any. A turn that `dispose()` ends is left to the caller: it was cut.
@@ -132,7 +132,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   const toldMessages = (told = []) => told.map(text => ({ who: 'assistant', text }))
   // A saved turn as messages. An ended one has its mark, and the text it was still writing, on the owner's last message.
   // The lines the server told before it come first, and those told while it worked below the messages of their part, as its
-  // notices did (HYPER-48).
+  // notices did (WEB-48).
   function turnMessages({ request, provider = 'assistant', answer, ended, told, [WRITTEN]: written, parts = [{ messages: [request], text: ended ? written : answer }] }) {
     const last = parts.findLastIndex(({ text }) => text)
     return [...toldMessages(told), ...parts.flatMap(({ messages, text, at, told }, index) => {
@@ -469,7 +469,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     send({ type: 'waiting', id: entry.id, withdrawn: true })
   }
   // Called whenever the session may take what waits: once it is ready, and when a message in front was withdrawn.
-  // A cut turn that goes on takes none of it: what waited then starts the next turn, in the order sent (HYPER-9).
+  // A cut turn that goes on takes none of it: what waited then starts the next turn, in the order sent (WEB-9).
   function passWaiting() {
     if (goingOn) return
     for (const entry of passable()) if (!pass(entry, () => leave(entry))) return
@@ -530,7 +530,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       try { if (!await mayDeliver()) return } finally { asking = false }
       if (!ready()) return
     }
-    // A cut turn that goes on after a restart of the server is a turn of its own, before what waited (HYPER-9).
+    // A cut turn that goes on after a restart of the server is a turn of its own, before what waited (WEB-9).
     const delivered = waiting[0].again ? [waiting[0]] : waiting, images = []
     waiting = waiting.slice(delivered.length)
     // The labels count through the whole turn.
@@ -598,7 +598,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     sent = [{ text: line, read: true }]
     goingOn = delivered[0]?.again === true
     const { signal } = active, at = new Date().toISOString()
-    // The turn keeps the choices it starts with, whatever it waits for before its tool runs (HYPER-38).
+    // The turn keeps the choices it starts with, whatever it waits for before its tool runs (WEB-38).
     turnModels = fromCoordinator ? modelChoice?.() : undefined
     turnModels?.catch(() => {}) // A failure is reported when the turn takes them.
     for (const { id } of delivered) send({ type: 'waiting', id, delivered: true })

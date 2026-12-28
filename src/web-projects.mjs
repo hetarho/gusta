@@ -62,7 +62,7 @@ export function create(context) {
     return provider
   }
   // Installs GUSTA for the coordinator's tool where it is missing, in a commit of its own as the Install button makes it
-  // (HYPER-7). It answers why nothing was installed, with the folder as before, and never throws: the project stays added.
+  // (WEB-7). It answers why nothing was installed, with the folder as before, and never throws: the project stays added.
   async function install(users, target, provider) {
     try {
       if ((await coordinatorSkill(target, provider)).skill) return
@@ -153,7 +153,7 @@ export function create(context) {
     if (!project) throw refuse('Project not found', 404)
     await context.services.rooms?.close(project.id)
     for (const preview of await context.services.previews?.list(project.id) ?? []) await context.services.previews.close(preview.id)
-    // While the project is still listed (HYPER-48). What cannot be removed does not keep it.
+    // While the project is still listed (WEB-48). What cannot be removed does not keep it.
     const cleaned = await context.services.live?.remove(project.id).catch(error => ({ ok: false, reason: error.message }))
     await removeProject(project.root)
     context.journal.append('lobby', 'rooms')

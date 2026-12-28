@@ -1,4 +1,4 @@
-// A server that keeps several conversations per place, for specs: its lists, pages, tabs and journal (HYPER-39).
+// A server that keeps several conversations per place, for specs: its lists, pages, tabs and journal (WEB-39).
 import type { ConversationRecord, FrameEvent, Turn } from './conversations';
 import { HttpError, type Connection, type ServerEvent } from './transport';
 import type { ChatFrame } from '../chat/reduce';

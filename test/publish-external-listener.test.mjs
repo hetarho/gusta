@@ -240,7 +240,7 @@ test('a right code waits with the confirmation number and becomes active on appr
   assert.deepEqual([early.status, early.headers['set-cookie']], [401, undefined])
   await approve()
   const active = await call('GET', '/api/session', { headers })
-  // The served client build is told with the session, and not before it (HYPER-47).
+  // The served client build is told with the session, and not before it (WEB-47).
   assert.deepEqual(active.json(), { ...shown, state: 'active', build: BUILD })
   assert.equal(active.headers['set-cookie'], undefined)
 

@@ -75,9 +75,9 @@ const learnedAccess = cli => `${cli ? `Run gusta as node ${JSON.stringify(cli)}.
 const webPreview = "This conversation runs under the always-on server. A preview's serve command runs in a new worktree with tracked files only, so it supplies the environment values and API the screen needs. The address is public HTTPS: the screen calls an API on its own origin or over HTTPS, never localhost. `/api/` and `/local/` paths are not answered. The serve command binds to 127.0.0.1 on `$PORT` only. To show a branch's working screen as a showcase, run `gusta web preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
 // The project's sessions hold no administrator rights there (ARCH-18).
 const webRights = 'This server gives the project no administrator rights. When a step needs them, run `gusta web request --kind <containers|system-package|network-port|other> --reason "<why>"` and follow its output. On exit 75 end the turn.'
-// What the project hosts there (HYPER-48). A session asks, and only the owner publishes.
+// What the project hosts there (WEB-48). A session asks, and only the owner publishes.
 const webLive = "`gusta web live status` prints the state of the product this server hosts for the project and the last publish request.\nTo ask for a publishing of the release branch run `gusta web live publish`, with `--build '<command>' --serve '<command that binds to 127.0.0.1 on $PORT>'` the first time or to change them, and follow its output: it publishes nothing, the owner's press on the card in the room publishes. On exit 75 end the turn.\nName the environment values the product needs with `gusta web live values --set '<JSON list>'`, or with `--values '<JSON list>'` on `publish`: each entry has `name`, `needed` (default true), `about`, `form` and `without`, and the list replaces the earlier one. The owner enters every value in Live: never ask the owner for a value in the conversation, and never enter, suggest or read one."
-// The conversation can go on under an older version (HYPER-57, HYPER-59). Its CLI knows the alias word alone, and takes the
+// The conversation can go on under an older version (WEB-57, WEB-59). Its CLI knows the alias word alone, and takes the
 // word after one it does not know for an option.
 const olderCli = 'When the CLI answers that the command `web` itself is unknown (an older one calls the word after `web` an unknown option), run the same arguments once under `gusta hyper`.'
 // A coordinator with its own role text hands work over with the server's commands and runs nothing else.
@@ -179,11 +179,11 @@ function claudeTurn(signal) {
 }
 
 // The text of the running turn. A finished answer replaces what was streamed in its part, as on the screen. A turn that
-// ends without an answer keeps what it wrote (HYPER-25), and the text of an earlier part as it was told with the read.
+// ends without an answer keeps what it wrote (WEB-25), and the text of an earlier part as it was told with the read.
 // The text is held in parts (ARCH-13): a message that is read after some text begins the next one, and so does a result that
 // leaves the turn open for background work: what follows is another answer. Messages without text between their reads share a part.
 // `now()`: the time, as it is saved.
-// What an answer replaced is held too, for the check for secrets alone (HYPER-25): a secret can begin in it.
+// What an answer replaced is held too, for the check for secrets alone (WEB-25): a secret can begin in it.
 function writtenText(now = () => new Date().toISOString()) {
   const begin = (messages, start) => ({ messages, start, finished: [], blocks: [] })
   const parts = [begin(1)]
@@ -277,14 +277,14 @@ export function cliCoordinator({ root, project = root, provider, model, account,
   const cli = launcher?.cli ?? ownCli
   // The CLI reads and saves these keys there by itself (src/settings.mjs).
   const settingsPlace = project === root ? '' : `\nThe settings of agents and Yammy are read and saved in the project folder ${project}, not in this worktree. Leave that file uncommitted and change nothing else there.`
-  // HYPER-41
+  // WEB-41
   const ownPlace = project === root ? '' : `\nYou work in a workspace of your own: the Git worktree ${root}, on a branch of its own. Other conversations of this project work at the same time in other folders. Change files in no folder but this one. Finished work reaches the project through its land branch, as from any GUSTA session.`
   const claude = provider === 'claude'
   const agy = provider === 'agy'
   const writes = access === 'bypass' || access === 'acceptEdits'
   const bypass = access === 'bypass'
   const tools = writes ? 'Bash,Read,Edit,Write,Glob,Grep' : 'Read,Glob,Grep'
-  // All three words reach the server's one command table (HYPER-57), and nothing else is allowed.
+  // All three words reach the server's one command table (WEB-57), and nothing else is allowed.
   const node = `node ${JSON.stringify(cli)}`
   const serverCommands = `,Bash(gusta web:*),Bash(gusta vps:*),Bash(gusta hyper:*),Bash(${node} web:*),Bash(${node} vps:*),Bash(${node} hyper:*)`
   const allowed = bypass ? tools : 'Read,Glob,Grep' + (instructions && writes ? serverCommands : '')
@@ -307,7 +307,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
   const kept = CONVERSATION_ID.test(saved?.id ?? '') ? saved.id : undefined
   const served = readEnv(env, PROJECT_ENV.conversation)
   let conversation = served ? undefined : kept ?? randomUUID()
-  // The model of the next turns, undefined for the tool's own setting (HYPER-38).
+  // The model of the next turns, undefined for the tool's own setting (WEB-38).
   let chosen = model
   // The model this native session was last given, and whether the owner had chosen it. Claude and Codex stay on it when
   // they resume without one.
@@ -509,7 +509,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
           }
         } else if (claude) {
           // A choice keeps the name the owner picked. The ID still tells which version that name stands for.
-          // Claude names its session before it works: a server that is killed in this turn leaves the ID (HYPER-9).
+          // Claude names its session before it works: a server that is killed in this turn leaves the ID (WEB-9).
           if (event.type === 'system' && event.subtype === 'init') tell(session ?? event.session_id)
           if (event.type === 'system' && event.subtype === 'init' && typeof event.model === 'string') {
             reportedModels.add(event.model)
@@ -575,7 +575,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
       }
       if (code !== 0 || !complete || typeof answer !== 'string' || !answer.trim()) {
         // The tool did nothing in a session it was given: it does not go on there. `refused` lets the caller ask in a new one.
-        // A turn that began there may have worked with its tools, so it is never asked again (HYPER-9).
+        // A turn that began there may have worked with its tools, so it is never asked again (WEB-9).
         const refused = unproven && !began && !partial
         if (refused) clear()
         const until = observed?.resetAt && limitTimes([observed])
@@ -605,7 +605,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
       onRead?.(before)
     }) ?? false,
     // All text of the turn in the order written, unchecked and with what an answer replaced: src/chat.mjs looks
-    // for secrets in it as one text (HYPER-25).
+    // for secrets in it as one text (WEB-25).
     get parts() { return written.parts },
     // The same parts with the finished answers alone, once the turn has its answer.
     get answers() { return written.answers },
@@ -616,7 +616,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     },
     // The effort of the next turns, already fitted to the tool and its model, or nothing for the tool's own setting.
     useEffort(value) { effort = value ?? null },
-    // Goes on in a native session an earlier engine of this conversation used (HYPER-9). That session has the rules
+    // Goes on in a native session an earlier engine of this conversation used (WEB-9). That session has the rules
     // and the conversation, so its first turn here gets neither.
     resume(id) {
       if (typeof id !== 'string' || !SESSION_ID.test(id)) return false

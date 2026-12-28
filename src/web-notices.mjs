@@ -36,7 +36,7 @@ const notWorkingText = ({ name, newest, notWorking }) => `${name} does not work 
 const label = value => typeof value === 'string' ? value : value?.label ?? ''
 const roomLink = id => id ? `/rooms/${encodeURIComponent(id)}` : null
 // An earlier version posted a notice for an ordinary answer too. A run's end has a report link or an alert.
-// Neither the list nor an event stream shows such a one (HYPER-4).
+// Neither the list nor an event stream shows such a one (WEB-4).
 export const isHiddenNotice = ({ stream, kind, data }) => stream === 'lobby' && kind === 'notice' && data?.kind === 'done' && !data.alert && !data.links?.report
 
 // The newest report in the folder's own `spec/reports/`. Exported for the call as the project user.
@@ -72,7 +72,7 @@ export function create(context) {
     } else if (signedIn && signedIn.after === undefined) rejected.delete(accountOf(signedIn))
   }
   const newState = () => ({ run: null, turnNotice: false, active: false, questionCount: 0, questionWork: null, ended: new Set() })
-  // Each conversation of a room has its own (HYPER-39). An earlier version named none in its events: it had the one in
+  // Each conversation of a room has its own (WEB-39). An earlier version named none in its events: it had the one in
   // the project folder.
   function stateOf({ stream, conversation }) {
     const key = `${stream}/${conversation ?? services.conversations?.folder(stream) ?? ''}`
@@ -130,11 +130,11 @@ export function create(context) {
   for (const [key, { told }] of rejected) if (!told) rejected.delete(key)
   let queue = Promise.resolve()
   let disposed = false
-  // The version each tool was told at, by notice kind. The tools' record keeps it over a restart (HYPER-51).
+  // The version each tool was told at, by notice kind. The tools' record keeps it over a restart (WEB-51).
   const toolsRecord = context.deps?.toolsRecord ?? fileRecord(context.env)
   const toldTools = new Map()
 
-  // In the workspace of the conversation first, where its run wrote (HYPER-41), then in the project folder.
+  // In the workspace of the conversation first, where its run wrote (WEB-41), then in the project folder.
   async function report(project, conversation) {
     if (!project?.root) return undefined
     if (conversation) {
@@ -158,7 +158,7 @@ export function create(context) {
     return { conversation: { id, title: listed?.conversations.find(entry => entry.id === id)?.title ?? '' } }
   }
 
-  // `alert` marks what a device is notified of (HYPER-34). A notice without it stays in the lobby only.
+  // `alert` marks what a device is notified of (WEB-34). A notice without it stays in the lobby only.
   async function post(project, kind, text, at, { conversation, alert, ended = false, failed = false, accounts = false } = {}) {
     const id = project?.id
     const links = { room: roomLink(id), ...(accounts && { accounts }) }
@@ -180,7 +180,7 @@ export function create(context) {
     if (project) journal.append('lobby', 'notice', { project: { id: project.id, name: project.name }, ...await about(project, conversation), kind, summary: text, links: { room: roomLink(id) }, at, ...(alert && { alert }) })
   }
 
-  // A tool that stayed behind or stopped working after an update (HYPER-51): once for each version, and none with
+  // A tool that stayed behind or stopped working after an update (WEB-51): once for each version, and none with
   // the setting off. It belongs to no project and links to the lobby's Settings. No device is notified of it.
   async function tellTools(event) {
     const { setting, tools } = event.data ?? {}
@@ -264,7 +264,7 @@ export function create(context) {
       await postRoom(id, 'rights', rightsText(event.data), event.at, { conversation: event.conversation, alert: 'rights' })
       return
     }
-    // The publish notices carry no alert: HYPER-34 names what a device is notified of.
+    // The publish notices carry no alert: WEB-34 names what a device is notified of.
     if (event.kind === 'publish') {
       if (follow(event)) await postRoom(id, 'publish-request', publishText(event.data), event.at, { conversation: event.conversation })
       return
@@ -288,7 +288,7 @@ export function create(context) {
       state.active = false
       if (state.turnNotice) return
       state.turnNotice = true
-      // The owner has nothing to act on: the answer stays an unread result of its room (HYPER-4).
+      // The owner has nothing to act on: the answer stays an unread result of its room (WEB-4).
       if (!alert) return
       text = frame.text
     } else if (frame.type === 'questions') {

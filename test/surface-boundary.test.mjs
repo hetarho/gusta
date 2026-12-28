@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 const SRC = fileURLToPath(new URL('../src', import.meta.url))
 
 // A prefix marks the modules of the screen, the host and the publishing (ARCH-42). Five more of them keep a former name for an
-// older version (HYPER-59). Every other file of `src` is the core here. `bin/gusta.mjs` is the entry of both sides and is not
+// older version (WEB-59). Every other file of `src` is the core here. `bin/gusta.mjs` is the entry of both sides and is not
 // searched.
 const KEPT = ['hyper-cli', 'hyper-contract', 'hyper-project-channel', 'hyper-upgrade', 'hyper-waiting']
 const ofSurface = file => /^(?:web|host|publish)-/.test(file) || KEPT.includes(path.parse(file).name)

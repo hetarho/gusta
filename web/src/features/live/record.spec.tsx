@@ -30,7 +30,7 @@ const PROPOSAL = { id: 'yammy:night', title: 'Night candidate' };
 const empty = () => ({ at: new Date().toISOString(), previews: [], proposals: [], running: { count: 0, sessions: [] } });
 const full = () => ({
   ...empty(),
-  // What an older server still answers: a branch's working screen stands in Showcase (HYPER-53), never here.
+  // What an older server still answers: a branch's working screen stands in Showcase (WEB-53), never here.
   previews: [{ id: 'p1', branch: 'feature-list', url: 'https://feature.example.test/', openedAt: ago(1000) }],
   proposals: [{ kind: 'yammy', ...PROPOSAL }],
   running: { count: 1, sessions: [{ kind: 'worker', tag: 'group-a', task: 'T002', question: null, tool: 'claude',

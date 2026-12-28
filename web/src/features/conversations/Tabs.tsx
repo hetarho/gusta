@@ -1,4 +1,4 @@
-// The open conversations of the lobby or of a room as the tabs of a browser, and the panel of the shown one (HYPER-39).
+// The open conversations of the lobby or of a room as the tabs of a browser, and the panel of the shown one (WEB-39).
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type UIEvent } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { conversationKey, isTemporary, type ConversationRecord } from '../../api/conversations';

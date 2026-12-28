@@ -1,4 +1,4 @@
-// The candidate an answer asks about (HYPER-56). This module imports nothing, so the reducer of a conversation that reads
+// The candidate an answer asks about (WEB-56). This module imports nothing, so the reducer of a conversation that reads
 // it stays loadable without the bundler.
 
 /** `days` are those of the counted conversations, YYYY-MM-DD. */

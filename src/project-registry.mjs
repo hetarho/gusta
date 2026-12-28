@@ -47,7 +47,7 @@ export async function projectPaths(targetRoot, exact = false) {
   return { checkout, root: linked ? await realpath(git.worktrees[0].path) : checkout }
 }
 
-// `kitless`: a folder without GUSTA is registered too. The always-on server adds a project before it installs (HYPER-7).
+// `kitless`: a folder without GUSTA is registered too. The always-on server adds a project before it installs (WEB-7).
 export async function registerProject({ targetRoot, optional: skip = false, mark = true, exact = false, kitless = false } = {}) {
   const { root, checkout } = await projectPaths(targetRoot, exact)
   const state = await regular(checkout, 'spec/STATE.md')

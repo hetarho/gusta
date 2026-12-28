@@ -44,7 +44,7 @@ const liveState = (product: MockProduct) => {
   };
 };
 
-/** The answer of a Live route (HYPER-48). `name` and `rest` are the parts of the path after `live`. */
+/** The answer of a Live route (WEB-48). `name` and `rest` are the parts of the path after `live`. */
 function liveRoute(engine: MockEngine, method: 'GET' | 'POST' | 'DELETE', project: string, parts: string[], body: unknown) {
   if (method !== 'GET' && !engine.isOnline()) throw new HttpError(503, null);
   if (!engine.getState().rooms[project]) throw new HttpError(404, null);

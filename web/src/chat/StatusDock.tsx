@@ -21,7 +21,7 @@ export function StatusDock({ lang, turn, plan, stopping, stop, stopDisabled }: {
   const now = useNow();
   const since = (at: number) => durationLabel(lang, now - at);
   const label = turn ? t(lang, stopping ? 'stopping' : activityLabel(turn.activity)) : t(lang, plan ? 'plan' : 'working');
-  // While the session waits for its background work, the second time is the time waited (HYPER-36).
+  // While the session waits for its background work, the second time is the time waited (WEB-36).
   const second = turn && (turn.waited === undefined
     ? { name: t(lang, 'lastOutput'), time: since(turn.updated) } : { name: t(lang, 'waited'), time: since(turn.waited) });
   const counts = plan && planCounts(plan);

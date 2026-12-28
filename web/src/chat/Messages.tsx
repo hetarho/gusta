@@ -9,7 +9,7 @@ import { answerLines, firstUnread, questionOpen, type Conversation, type Message
 import type { Attachment } from '../features/attach/image';
 import { t, type Language } from '../i18n/strings';
 
-// How a turn without an answer ended (HYPER-25).
+// How a turn without an answer ended (WEB-25).
 const endedTexts = { failed: 'turnFailed', stopped: 'turnStopped', cut: 'turnCut' } as const;
 
 export function Messages({ conversation, actions, lang, online, withdraw, withdrawError, choose, held, outgoing = [], rights, publishes }: {

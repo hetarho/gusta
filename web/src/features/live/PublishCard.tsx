@@ -1,4 +1,4 @@
-// The card of a request to publish (HYPER-48). It names what would go public, and only a press on it publishes that.
+// The card of a request to publish (WEB-48). It names what would go public, and only a press on it publishes that.
 import { stepNames, type LiveState } from '../../api/live';
 import type { PublishAnswer, PublishPress, PublishPresses, PublishRequest, PublishState } from '../../api/publish';
 import type { Message } from '../../chat/reduce';

@@ -1,4 +1,4 @@
-// The room's menu button and the sheet that lists the room's actions (HYPER-43).
+// The room's menu button and the sheet that lists the room's actions (WEB-43).
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -51,15 +51,15 @@ function Row({ icon, name, reason, mark, press }: {
 
 export function RoomMenu({ lang, external, newReason, startNew, settings, learned, inbox, yammyReason, openYammy, past }: {
   lang: Language;
-  /** An external session changes no setting and reads no inbox (HYPER-32). */
+  /** An external session changes no setting and reads no inbox (WEB-32). */
   external: boolean;
   /** As the plus after the tabs, in reach from the room's other views too. */
   newReason?: string; startNew: () => void;
   /** The room's project settings. An external session never opens them. */
   settings: { project: string; online: boolean; actions: SettingActions; openSetting: (key: string) => void };
-  /** The learned defaults and the candidates of the room's project (HYPER-56). An external session never lists them. */
+  /** The learned defaults and the candidates of the room's project (WEB-56). An external session never lists them. */
   learned: { list?: LearnedList; actions: DefaultActions };
-  /** The inbox of the room's project (HYPER-45). An external session never reads it. */
+  /** The inbox of the room's project (WEB-45). An external session never reads it. */
   inbox: {
     project: string; connection: Connection; actions: InboxActions; roomState?: string;
     waiting?: number; unsaved?: UnsavedEntries;

@@ -44,7 +44,7 @@ test('the route answers the Yammy candidates and the sessions, and nothing of br
   const { get, route } = setup({ readSessions: () => sessions, proposals,
     previews: [preview('branch', 'feature'), preview('sketch', 'idea'), preview('variant', 'b'), preview('branch', 'other', 'b')] })
   assert.deepEqual([route.method, route.path], [CONTRACT.routes.roomProgress.method, CONTRACT.routes.roomProgress.path])
-  // A sketch or a comparison without a choice and a branch's working screen are in the exhibits read (HYPER-53).
+  // A sketch or a comparison without a choice and a branch's working screen are in the exhibits read (WEB-53).
   assert.deepEqual(await get('a'), {
     at: AT,
     proposals: [{ kind: 'yammy', id: 'yammy:a', title: 'title yammy' }],

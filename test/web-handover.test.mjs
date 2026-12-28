@@ -75,7 +75,7 @@ for (const state of ['working', 'locked', 'question']) {
     assert.deepEqual(await handler({ body: { project: 'blog', text: 'first' } }), { id: 'b2', name: 'blog', conversation: 'c2', opened: true, first: false })
     assert.deepEqual(sent, [['b2', 'first', 'c2']])
     assert.equal(talks.get('b2')[0].state, state)
-    // The lobby opened it, not a trusted device: it must not end the external mark of the room (HYPER-33).
+    // The lobby opened it, not a trusted device: it must not end the external mark of the room (WEB-33).
     assert.deepEqual(created, [['b2', { handover: true }]])
     // The new one is the one used last now, and it is idle.
     assert.equal(await run('handover', '--project', 'blog', '--request-file', file), 'Handed over to blog: conversation c2, the one used last, took it. opened: false\n')
@@ -114,7 +114,7 @@ test('a conversation that began to work on the way gets nothing more, and a new 
 test('a refused hand-over is one complete line with the reason and what to do', async t => {
   const { file, list, sent, services, run } = await setup(t)
   const handover = project => run('handover', '--project', project, '--request-file', file)
-  // A project without a commit cannot have a further conversation (HYPER-41).
+  // A project without a commit cannot have a further conversation (WEB-41).
   list[1].noCommit = true
   await assert.rejects(handover('blog'), { name: 'SkillPackageError', message: /^This project has no commit yet, so a further conversation cannot have a workspace/ })
   delete list[1].noCommit

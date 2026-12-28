@@ -1,6 +1,6 @@
 import { PendingButton } from '../../ui/PendingButton';
 // External access on a trusted device: connect the host name, issue a code, answer the request it or a reconnection
-// opens, end sessions, remove the devices that may reconnect (HYPER-30, HYPER-31, HYPER-52).
+// opens, end sessions, remove the devices that may reconnect (WEB-30, WEB-31, WEB-52).
 import { useEffect, useRef, useState } from 'react';
 import type { Answer } from '../../api/accounts';
 import {
@@ -101,7 +101,7 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
     if ((await run('cancel', actions.cancel)).ok) setMade(null);
   }
 
-  // A reconnection asks for the approval a code does, under its own name (HYPER-52).
+  // A reconnection asks for the approval a code does, under its own name (WEB-52).
   const requests = external ? [
     ...(external.request ? [{ request: external.request, name: t(lang, 'externalRequest') }] : []),
     ...external.reconnects.map((request) => ({ request, name: t(lang, 'externalReconnectRequest') })),

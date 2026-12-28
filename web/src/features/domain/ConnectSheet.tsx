@@ -4,7 +4,7 @@ import type { Answer } from '../../api/accounts';
 import { t, type Language } from '../../i18n/strings';
 import { Sheet } from '../accounts/Sheet';
 
-/** A host name and a DNS API token for it: the preview domain's and the external host name's (HYPER-6, HYPER-30). */
+/** A host name and a DNS API token for it: the preview domain's and the external host name's (WEB-6, WEB-30). */
 export function ConnectSheet({ lang, title, field, label, hint, online, connect, close }: {
   lang: Language; title: string; field: string; label: string; hint: string; online: boolean;
   connect: (name: string, token: string) => Promise<Answer>; close: () => void;

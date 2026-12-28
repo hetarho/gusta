@@ -1,4 +1,4 @@
-// The sketches and showcases of a room's project as its views show them (HYPER-53): what the project has
+// The sketches and showcases of a room's project as its views show them (WEB-53): what the project has
 // (src/exhibits.mjs) with the room's open previews. It only reads: no model, no session and no write.
 import { dayOf, readExhibits } from './exhibits.mjs'
 import { CONTRACT } from './web-contract.mjs'
@@ -15,11 +15,11 @@ const refuse = (statusCode, message, data) => Object.assign(new Error(message), 
 // Newest first. One without a day stands last, and the same day is told apart by name.
 const newestFirst = (a, b) => (b.day ?? '').localeCompare(a.day ?? '') || a.slug.localeCompare(b.slug)
 
-// A branch's working screen is a showcase of one option (HYPER-6): it waits while its preview is open and is never past.
+// A branch's working screen is a showcase of one option (WEB-6): it waits while its preview is open and is never past.
 const branchTopic = ({ name, url, openedAt, conversation }) =>
   ({ slug: name, title: name, day: dayOf(openedAt), options: [{ name, address: url }], single: true, ...(conversation && { conversation }) })
 
-// The open sketch previews whose sketch is no topic, waiting or past: nothing of them is saved yet (HYPER-53).
+// The open sketch previews whose sketch is no topic, waiting or past: nothing of them is saved yet (WEB-53).
 const unsavedSketches = (previews, saved) => previews.filter(({ kind, name }) => kind === 'sketch' && !saved.has(name))
   .map(({ name, url, openedAt, conversation }) => ({ slug: name, address: url, day: dayOf(openedAt), ...(conversation && { conversation }) }))
 

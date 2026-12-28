@@ -1,5 +1,5 @@
-// External access: a one-time code, a trusted device's approval and the temporary session it starts (HYPER-31), and the
-// right of a device whose session ended by its idle time to ask for a new one without a code (HYPER-52).
+// External access: a one-time code, a trusted device's approval and the temporary session it starts (WEB-31), and the
+// right of a device whose session ended by its idle time to ask for a new one without a code (WEB-52).
 // All of it lives in this process's memory. Nothing here writes a file, and the journal learns only that something changed.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { CONTRACT } from './web-contract.mjs'
@@ -114,7 +114,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
     return [...rights.values()].find(right => timingSafeEqual(right.markDigest, hash))
   }
 
-  // Code entries and reconnect requests share one limit (HYPER-52).
+  // Code entries and reconnect requests share one limit (WEB-52).
   function countEntry() {
     const now = clock()
     entries = entries.filter(at => now - at < 60_000)
@@ -208,7 +208,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
       right.markDigest = digest(next)
       if (fresh) {
         changed()
-        // The owner sits at this device, away from the trusted ones (HYPER-52). The request waits all the same.
+        // The owner sits at this device, away from the trusted ones (WEB-52). The request waits all the same.
         try { services.push?.reconnectAsked() }
         catch (error) { process.emitWarning(`The server cannot send the reconnect notification: ${error?.code}`) }
       }
@@ -227,7 +227,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
       const { asked, right } = waiting()
       if (approve) {
         const registered = asked.projects === 'all' || right ? (await services.projects.list()).map(project => project.id) : null
-        // A reconnection keeps the projects of the ended session that are still registered (HYPER-52).
+        // A reconnection keeps the projects of the ended session that are still registered (WEB-52).
         const allowed = right ? right.projects.filter(project => registered.includes(project)) : registered ?? asked.projects
         // The request can end, or be answered on another device, while the projects are read.
         if (waiting().asked !== asked) throw refuse(404, 'The request is no longer waiting.')
@@ -344,7 +344,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
 
     dispose() {
       clearTimeout(timer)
-      // A stop ends every session and leaves no right behind (HYPER-52).
+      // A stop ends every session and leaves no right behind (WEB-52).
       sessions.clear()
       rights.clear()
     },
@@ -405,7 +405,7 @@ export function externalRoutes({ services, protocol, clientBuild }, service) {
       const cleared = [...(token !== undefined && found.state === 'none' ? [CLEARED] : []), ...(deadMark(headers) ? [MARK_CLEARED] : [])]
       if (cleared.length) setHeader('set-cookie', cleared)
       return { plane: 'external', ...found, ...(scope && { projects: await named(scope) }), language: await readUiLanguage(), protocol,
-        // Before a session the page is told nothing else of the server (HYPER-31).
+        // Before a session the page is told nothing else of the server (WEB-31).
         ...(found.state === 'active' && await clientBuild()) }
     } },
     { ...enter, handler: ({ body }, { headers, setHeader }) => {

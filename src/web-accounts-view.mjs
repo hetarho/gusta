@@ -161,7 +161,7 @@ export function create(context) {
     },
     async startSignIn({ tool, label, side = 'lobby' }) {
       if (!SIGN_IN_SIDES.includes(side)) throw refusal(400, 'Choose the sign-in of the lobby or of the rooms.')
-      // The tool is not replaced under a sign-in (HYPER-51): one asked for during the update starts after it, and one
+      // The tool is not replaced under a sign-in (WEB-51): one asked for during the update starts after it, and one
       // that starts counts as work from here on.
       const owner = context.services?.owner, mine = { tool, label, side }
       while (owner?.holding?.(TOOLS_HOLD)) await owner.released(TOOLS_HOLD)

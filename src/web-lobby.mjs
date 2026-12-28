@@ -3,8 +3,8 @@ import { accountSignIn, agentCatalog, chatAccountCache } from './agent-catalog.m
 import { routeAgent } from './agent-route.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { readStrengths } from './agent-strengths.mjs'
-// The lobby: the owner's conversations with the administrator (HYPER-2, HYPER-3), each with an engine of its own
-// (HYPER-39).
+// The lobby: the owner's conversations with the administrator (WEB-2, WEB-3), each with an engine of its own
+// (WEB-39).
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -163,7 +163,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   // session is the context of the conversation.
   const talks = new Map()
   let disposed = false
-  // Whether a restart is about to cut what starts now (HYPER-20).
+  // Whether a restart is about to cut what starts now (WEB-20).
   const paused = () => Boolean(services.owner?.paused?.())
   // Messages that wait for their conversation or its engine, as { id } of the conversation, null while it is not known.
   const arriving = new Set()
@@ -175,7 +175,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   const frames = openFrames()
   // An earlier version named no conversation in its events. It had the one in the project folder.
   const cut = endCutTurns(journal, stream => stream === STREAM, { env: cleaned, conversationOf: conversations.folder, foldersOf: async () => [root] })
-  // Conversation id → its cut turn that goes on, until an engine has it (HYPER-9).
+  // Conversation id → its cut turn that goes on, until an engine has it (WEB-9).
   const goesOn = new Map(cut.goesOn.map(turn => [turn.conversation, turn]))
 
   function talkOf(id) {
@@ -245,7 +245,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     const id = journal.append(STREAM, 'frame', frame, talk.id)
     // A `ready` empties the client's waiting list, and what waits outside the engine stays in it.
     if (frame.type === 'ready') showKept(talk.id)
-    // A turn the server starts for itself is not the owner's, whatever their message is doing (HYPER-22).
+    // A turn the server starts for itself is not the owner's, whatever their message is doing (WEB-22).
     if (frame.type === 'start') {
       talk.turn = talk.owned && !talk.began ? { id } : null
       talk.owned = false
@@ -342,7 +342,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     }
     return talk.routing.route
   }
-  // A usage limit leaves the tool in place: it can hold for one model only, and the owner then chooses another (HYPER-38).
+  // A usage limit leaves the tool in place: it can hold for one model only, and the owner then chooses another (WEB-38).
   const usableRoute = (talk, chosen) => nextRoute(talk, chosen).then(({ route, unready }) => unready ? null : route, error => {
     if (error.statusCode) return error.route ?? null
     throw error
@@ -375,10 +375,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     const [{ route }, skill, language] = await Promise.all([nextRoute(talk),
       readFile(new URL('../skills/gusta-lobby/SKILL.md', import.meta.url), 'utf8'), readUiLanguage(), cut.saved])
     const opened = await openChat({ targetRoot: root, env: { ...cleaned, ...underBothNames({ [CONVERSATION_ENV]: talk.id }) }, emit: frame => emit(talk, frame), language, instructions: skillBody(skill),
-      // The journal keeps the native session for the server after this one (HYPER-9). A stop of this server clears none.
+      // The journal keeps the native session for the server after this one (WEB-9). A stop of this server clears none.
       onSession: named => { if (!disposed) journal.append(STREAM, 'session', named, talk.id) },
       provider: route.tool, account: route.account,
-      // Called as a turn starts, before its route: a later choice is for the next turn (HYPER-38).
+      // Called as a turn starts, before its route: a later choice is for the next turn (WEB-38).
       modelChoice() {
         talk.picked = ownerModels.chosen(talk.key)
         return ownerModels.turn(talk.key)
@@ -392,12 +392,12 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         runsOn(talk, unready ? null : route)
         return route
       },
-      // The administrator works with commands, and nobody can answer a permission prompt from the phone (HYPER-17).
-      // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
+      // The administrator works with commands, and nobody can answer a permission prompt from the phone (WEB-17).
+      // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (WEB-38).
       conversation: talk.id, keepId: true, whole: true, lobby: true, paused, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'several', 'passed', 'model'] })
     if (disposed) opened.dispose()
     talk.engine = opened
-    // A cut turn that goes on stands before what waited: the engine makes it a turn of its own (HYPER-9).
+    // A cut turn that goes on stands before what waited: the engine makes it a turn of its own (WEB-9).
     const turn = goesOn.get(talk.id)
     goesOn.delete(talk.id)
     if (turn) talk.going = goingOn(turn, { resumes: turn.session?.tool === route.tool })
@@ -513,7 +513,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       const talk = await target(conversation), entry = kept.find(talk.id, id)
       return talk.engine?.waits(id) ?? (entry ? asSent(entry) : refuse(404, 'This message does not wait any more.'))
     },
-    // The tool and the model the owner chose for the administrator in a conversation (HYPER-38): a ModelState.
+    // The tool and the model the owner chose for the administrator in a conversation (WEB-38): a ModelState.
     async model(conversation) {
       const talk = await target(conversation)
       await checkSignedIn(talk)
@@ -529,7 +529,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     // {id} while a turn the owner started is open in this conversation, else null.
     turn: conversation => talks.get(conversation)?.turn ?? null,
     // The conversations where a turn runs or a message for one is on its way: a move that restarts the server waits for
-    // them (HYPER-20).
+    // them (WEB-20).
     // `decided`: with those where an answer to an open proposal waits for the agent tools. The proposal would end with the server.
     answering: (decided = true) => [...new Set([...[...arriving, ...[...talks.values()].filter(({ working, owned, began }) => working || owned || began)].map(({ id }) => id),
       ...decided ? held.keys(heldDecision).filter(id => talks.get(id)?.approval) : []])],
@@ -561,7 +561,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         })
       } finally { talk.began = null }
     },
-    // A new, empty conversation beside the others, or the open empty one (HYPER-24). Its first message opens an engine.
+    // A new, empty conversation beside the others, or the open empty one (WEB-24). Its first message opens an engine.
     async newConversation() {
       if (disposed) refuse(409, 'The server is stopping.')
       const record = await conversations.create(STREAM)

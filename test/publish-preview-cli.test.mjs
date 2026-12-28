@@ -372,7 +372,7 @@ test('a project session announces, lists and withdraws over its project route an
     ['POST', '/project/preview', 'token', { close: { kind: 'sketch', name: 'one' } }],
     ['POST', '/project/preview', 'token', { failed: { name: 'one', reason: 'why' } }],
   ])
-  // The open request of a session names the conversation of its environment, whatever kind it serves (HYPER-6).
+  // The open request of a session names the conversation of its environment, whatever kind it serves (WEB-6).
   const conversation = '0f0e0d0c-0b0a-4990-8807-060504030201'
   const inConversation = { ...options, env: { ...options.env, [PROJECT_ENV.conversation]: conversation } }
   sent.length = 0

@@ -61,7 +61,7 @@ import { conversationRoom, emptyRecord, placeTabs, recordOf, shownKey, tabToShow
 import { UNNAMED_BUILD, type ClientBuild, type Handover } from './client-build';
 import { NOTICE_READ_KEY, markAllNoticesRead, markNoticeRead, noticeIsRead, parseNoticeMarks, type NoticeMarks } from './notice-read';
 
-/** The tabs of the lobby's Settings (HYPER-61). */
+/** The tabs of the lobby's Settings (WEB-61). */
 export type SettingsTab = 'screen' | 'gusta' | 'connection';
 export type View = {
   stream: string; id?: string; title?: string; report?: string;
@@ -100,7 +100,7 @@ export const ownerView = ({ id }: OwnerScreen): View => ({ stream: `screen:${id}
 export type State = {
   /** 'external': the code and waiting screens of the external page. */
   phase: 'loading' | 'unavailable' | 'pair' | 'external' | 'home';
-  /** The page is under the external host name (HYPER-31). null on a trusted device. */
+  /** The page is under the external host name (WEB-31). null on a trusted device. */
   external: ExternalMode | null;
   lang: Language;
   /** The theme that is shown: the server's, or the one just pressed. */
@@ -130,7 +130,7 @@ export type State = {
   sendError: boolean | string;
   messageErrors: Record<string, boolean | string>;
   outbox: Record<string, Outgoing[]>;
-  /** By key, the presses that wait for their frame. They show their effect at once (HYPER-35). */
+  /** By key, the presses that wait for their frame. They show their effect at once (WEB-35). */
   pressed: Record<string, PressKey[]>;
   /** By key, why a press was taken back. `true` when the server gave no reason. */
   pressErrors: Record<string, Record<PressKey, true | string>>;
@@ -148,7 +148,7 @@ export type State = {
   yammy: Record<string, YammySheet>;
   /** The orchestrator's model by key, of the conversations this page showed. */
   modelChoices: Record<string, ModelChoice>;
-  /** By project id, the install or update of its GUSTA as last read (HYPER-46). */
+  /** By project id, the install or update of its GUSTA as last read (WEB-46). */
   kits: Record<string, KitChange>;
   /** By project id, one that this page saw end well: the room says what changed until the owner closes it. */
   kitResults: Record<string, KitChange>;
@@ -168,7 +168,7 @@ export type State = {
   publishes: Record<string, RoomPublishes>;
   /** By project id, how many inbox entries wait for an answer, as last read. */
   inboxWaiting: Record<string, number>;
-  /** By project, the learned defaults and the candidates as the server last answered (HYPER-56). */
+  /** By project, the learned defaults and the candidates as the server last answered (WEB-56). */
   learned: Record<string, LearnedList>;
   /** By project id, the confirmations that were not saved and that the owner did not put away. */
   inboxUnsaved: Record<string, UnsavedEntries>;
@@ -214,7 +214,7 @@ export type ExternalMode = {
   state: 'none' | 'waiting' | 'active';
   /** While waiting, the number a trusted device shows for the same request. */
   confirm: string;
-  /** The label a trusted device shows for this device, to compare beside the number (HYPER-31). '' when the answer has none. */
+  /** The label a trusted device shows for this device, to compare beside the number (WEB-31). '' when the answer has none. */
   device: string;
   projects: NonNullable<Session['projects']>;
   lobby: boolean;
@@ -225,7 +225,7 @@ export type ExternalMode = {
   /** Why the last code was not taken. `status` is 0 when the server did not answer. */
   error: { status: number; refusal: string; triesLeft?: number; reconnect?: boolean } | null;
   entering: boolean;
-  /** Whether the session answer offers Reconnect to this device (HYPER-52). It never says why not. */
+  /** Whether the session answer offers Reconnect to this device (WEB-52). It never says why not. */
   reconnect: boolean;
   /** Reconnect was pressed and the server has not answered yet. */
   reconnecting: boolean;
@@ -275,7 +275,7 @@ export function readUpgrade(data: unknown): UpgradeState | undefined {
 export const upgrading = (upgrade: UpgradeState | null) => upgrade?.state === 'running' || upgrade?.state === 'moving';
 
 const moveStates = ['idle', 'waiting', 'starting'] as const;
-/** A move that restarts prod (HYPER-20). `project` is null for the lobby, an empty `title` is not known yet. */
+/** A move that restarts prod (WEB-20). `project` is null for the lobby, an empty `title` is not known yet. */
 export type MoveState = {
   state: typeof moveStates[number]; to: string;
   conversations: { project: string | null; title: string }[];
@@ -540,7 +540,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     unpair: () => unpair(),
   });
 
-  // An external session has no model control and asks for none of its routes (HYPER-32).
+  // An external session has no model control and asks for none of its routes (WEB-32).
   function loadModel(key: string) {
     if (state.phase === 'home' && !state.external) void models.load(key);
   }
@@ -552,7 +552,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     void models.choose(key, tool, model);
   }
 
-  // An external session writes nothing on the device (HYPER-31). Before the session answer nothing writes.
+  // An external session writes nothing on the device (WEB-31). Before the session answer nothing writes.
   function keep(key: string, value: string) {
     if (state.external) return;
     try { storage?.setItem(key, value); } catch { /* Keep it for this page only. */ }
@@ -659,7 +659,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     updateUnread();
   }
 
-  // An ordinary answer has no notice (HYPER-4): the list tells the room's last result.
+  // An ordinary answer has no notice (WEB-4): the list tells the room's last result.
   function takeRoomResults() {
     for (const { id, result } of state.rooms) raiseResult(roomStream(id), result);
     showResults();
@@ -720,10 +720,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function leave(notice: ExternalMode['notice']) {
-    // Without a session the external page shows nothing of the server, the chosen theme included (HYPER-15).
+    // Without a session the external page shows nothing of the server, the chosen theme included (WEB-15).
     serverTheme = THEMES.default;
     clear({ phase: 'external', external: externalMode({ notice }) });
-    // A session that ended by its idle time may be reconnected: the session answer says so (HYPER-52).
+    // A session that ended by its idle time may be reconnected: the session answer says so (WEB-52).
     if (notice === 'ended') void readOffer(generation);
   }
 
@@ -1085,7 +1085,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const found = await findStart(current, lobby);
       if (current !== generation) return;
       if (found === 'failed') {
-        // From the first event on it would be sent the whole journal (HYPER-47).
+        // From the first event on it would be sent the whole journal (WEB-47).
         set({ phase: 'unavailable' });
         later(() => { if (current === generation) void loadHome(current); });
         return;
@@ -1124,14 +1124,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
-  // Another build than the server's shows the other version's screens (HYPER-47). True when the page leaves now.
+  // Another build than the server's shows the other version's screens (WEB-47). True when the page leaves now.
   function meetBuild(session: Session) {
     if (leaving) return false;
     const isExternal = session.plane === 'external';
     // Only a paired device and an open session are told the build. For them a missing one is an earlier server's.
     const isTold = isExternal ? session.state === 'active' : session.paired;
     awaitedBuild = client?.meet(isTold ? session.build ?? UNNAMED_BUILD : undefined, !isExternal);
-    // An external session leaves nothing typed on the device (HYPER-31).
+    // An external session leaves nothing typed on the device (WEB-31).
     handsOver = !isExternal && awaitedBuild !== UNNAMED_BUILD;
     tooLarge = undefined;
     return renew();
@@ -1368,7 +1368,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   const canPost = () => state.phase === 'home' && !state.dev && !leaving && state.connection === 'online';
 
-  // The conversations of the lobby and of each room (HYPER-39).
+  // The conversations of the lobby and of each room (WEB-39).
 
   const isRead = (key: string) => single || Boolean(pages.get(key)?.ready);
   const isViewed = (key: string) => {
@@ -1486,10 +1486,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     void loadClosed(stream);
   }
 
-  // The button of the past conversations tells of a closed one that needs the owner (HYPER-40), before their list is
+  // The button of the past conversations tells of a closed one that needs the owner (WEB-40), before their list is
   // opened and wherever it stands in that list. What an event told meanwhile is newer.
   async function loadClosed(stream: string) {
-    // An external session is shown no closed conversation of the lobby (HYPER-32).
+    // An external session is shown no closed conversation of the lobby (WEB-32).
     if (state.external && stream === lobbyStream) return;
     const current = generation;
     const before = state.places[stream]?.records ?? {};
@@ -1813,7 +1813,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     void loadTabs(stream);
   }
 
-  // A message into a past conversation makes it a tab (HYPER-40).
+  // A message into a past conversation makes it a tab (WEB-40).
   function openByMessage(key: string) {
     const { stream, id } = splitKey(key);
     const place = state.places[stream];
@@ -1872,7 +1872,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     // The id can come from the address of the page.
     if (single || isTemporary(id) || splitKey(conversationKey(stream, id)).id !== id) return;
     enter(stream);
-    // An external session opens no tab (HYPER-32): it is shown only what it knows already, or what the past list names.
+    // An external session opens no tab (WEB-32): it is shown only what it knows already, or what the past list names.
     if (state.external && !state.places[stream]?.records[id]) {
       await loadPast(stream);
       if (linked !== link) return;
@@ -1907,7 +1907,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return !title && work === 'idle' && result === null && !state.outbox[key]?.length && !state.conversations[key]?.messages.length;
   }
 
-  /** Takes a tab out of the line. It stops nothing (HYPER-39). */
+  /** Takes a tab out of the line. It stops nothing (WEB-39). */
   async function closeConversation(stream: string, id: string) {
     const place = state.places[stream];
     const tabs = placeTabs(place);
@@ -2258,7 +2258,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return Boolean(message?.images && !message.photos && splitKey(key).id);
   }
 
-  // Taken back here, its photos would be lost. An external session may not read them and gets no count of them (HYPER-32):
+  // Taken back here, its photos would be lost. An external session may not read them and gets no count of them (WEB-32):
   // there only the labels behind the text tell.
   function photosOutOfReach(key: string, id: string) {
     const message = waitingMessage(key, id);
@@ -2291,7 +2291,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (message?.photos) takenBackHere.set(id, { stream, text: message.text, photos: message.photos });
   }
 
-  // A message with photos that was taken back returns to the input box, ahead of what was typed since (HYPER-35).
+  // A message with photos that was taken back returns to the input box, ahead of what was typed since (WEB-35).
   function returnTakenBack(id: string) {
     const message = takenBackHere.get(id);
     if (!message) return;
@@ -2716,7 +2716,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   // The owner's message like a typed one, beside the draft: the input box keeps what it holds.
-  // The sheet closes at once and opens again when the run is refused (HYPER-35).
+  // The sheet closes at once and opens again when the run is refused (WEB-35).
   async function startYammy({ stream, id }: View, choices: YammyChoices) {
     const info = state.yammy[stream]?.info;
     const room = roomOf(stream);
@@ -2748,7 +2748,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     });
   }
 
-  // An external session has no route for it (HYPER-32). Changes told during a read share one more read.
+  // An external session has no route for it (WEB-32). Changes told during a read share one more read.
   async function loadKit(project: string) {
     if (state.phase !== 'home' || state.external) return;
     const running = kitLoads.get(project);
@@ -2845,7 +2845,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const failed = (value: boolean) => set({ rightsErrors: { ...state.rightsErrors, [project]: value } });
     try {
       const data = await transport.get<object>(rightsPath(routes.rights.path, { id: project }));
-      // An external session's answer has no always-allowed list (HYPER-32).
+      // An external session's answer has no always-allowed list (WEB-32).
       const rights = readRights(state.external ? { ...data, always: [] } : data);
       if (!latest()) return;
       if (rights) set({ rights: { ...state.rights, [project]: rights } });
@@ -3485,7 +3485,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     openSetting: (view: View, key: string) => openSetting(inConversation(view), key),
     settingActions,
     inboxActions,
-    /** The learned defaults of a room (HYPER-56). */
+    /** The learned defaults of a room (WEB-56). */
     defaultActions,
     /** Words put into a conversation's input box, after what is typed there. Nothing is sent. */
     quoteInDraft: (stream: string, text: string) => restoreDraft(keyOf(stream), text),

@@ -1,4 +1,4 @@
-// What a version from before the rename of the module files and this one read of each other by file name (HYPER-59).
+// What a version from before the rename of the module files and this one read of each other by file name (WEB-59).
 // Upgrade: an older process reads this version's files, and five stay under their former names for it.
 // Return: a process of this version reads an older version's files, and three reads try the former name second.
 import assert from 'node:assert/strict'

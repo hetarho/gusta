@@ -1,4 +1,4 @@
-// The sheet of a room's menu that lists the learned defaults and the candidates (HYPER-56). A press is applied by the
+// The sheet of a room's menu that lists the learned defaults and the candidates (WEB-56). A press is applied by the
 // server at once: the list changes before the answer and returns to what the server holds when it refuses.
 import { useEffect, useState } from 'react';
 import type { DefaultActions, LearnedDefault, LearnedList } from '../../api/defaults';

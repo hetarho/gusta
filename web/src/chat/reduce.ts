@@ -10,7 +10,7 @@ export type Message = {
   passed?: { id: string; read?: boolean };
   /** Written before the working turn read the message below it. The end of the turn tells what stays of it. */
   interim?: true;
-  /** How a turn without a whole answer ended (HYPER-25): on its kept text, or else on the owner's message. */
+  /** How a turn without a whole answer ended (WEB-25): on its kept text, or else on the owner's message. */
   ended?: 'failed' | 'stopped' | 'cut';
   /** A line the server itself wrote, marked by this client: it is no answer of the coordinator (ARCH-23). */
   server?: true;
@@ -79,7 +79,7 @@ export type Conversation = {
   speaker?: string;
   ran?: { model: string; tool?: string };
   suggestion?: SettingSuggestion;
-  /** The candidate an answer asked about (HYPER-56). It waits for a press, whatever is sent meanwhile. */
+  /** The candidate an answer asked about (WEB-56). It waits for a press, whatever is sent meanwhile. */
   learned?: AskedDefault;
   setup?: SetupReply;
   /** Turns that ended while this page was open, and the latest answer that had something to show. */

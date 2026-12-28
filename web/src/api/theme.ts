@@ -1,4 +1,4 @@
-// The owner's theme (HYPER-15): one choice on the server. theme.css keeps the colours of each name.
+// The owner's theme (WEB-15): one choice on the server. theme.css keeps the colours of each name.
 import contract from '@contract';
 
 export type Theme = string;

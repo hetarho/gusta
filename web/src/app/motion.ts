@@ -1,4 +1,4 @@
-// How the surfaces that lie over the client come and go (HYPER-37). Durations are seconds and the easing is a cubic
+// How the surfaces that lie over the client come and go (WEB-37). Durations are seconds and the easing is a cubic
 // bezier, as Motion takes them.
 
 export const SURFACE_ENTER = 0.3;

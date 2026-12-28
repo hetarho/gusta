@@ -606,7 +606,7 @@ export async function startWork(options, injected = {}) {
   const { baseCommit, integrationBranch } = adopted || ownerSession || options.base || yammyBranch(context.workspace.git.branch) ? { baseCommit: from } : await groupStart(context, from)
   if (baseCommit !== from && await blob(context.cwd, baseCommit, `spec/work/${options.name}.json`) !== null) fail(savedBefore)
   await e2eGate(context.cwd, { task: verify.task, unit: verify.unit }, injected, { readSource: commitSource(context.cwd, baseCommit).read })
-  // Under the always-on server the questions of this run stand in the conversation that started it (HYPER-39).
+  // Under the always-on server the questions of this run stand in the conversation that started it (WEB-39).
   const conversation = conversationOfEnv(options.env ?? process.env)
   const group = { id: options.name, ...(conversation && { conversation }), branch, baseRef, baseCommit, ...(integrationBranch ? { integrationBranch } : {}), path: target, managed: !adopted, status: 'preparing', creator: creator(), createdAt: now(), limits: workLimits(options), verify,
     review: 'risky', ownerSession, integrationTag: digest(`${options.name}\n${branch}`).slice(0, 8), ...storedPolicy(options) }

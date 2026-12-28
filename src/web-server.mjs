@@ -37,7 +37,7 @@ export const securityHeaders = (frames = []) => ({
 })
 
 /**
- * The sources the control plane's pages may frame (HYPER-53): every label of the preview channel and nothing else.
+ * The sources the control plane's pages may frame (WEB-53): every label of the preview channel and nothing else.
  * `base` is the connected preview base, `-` for none: then the preview listener's hosts on the private network.
  */
 export function frameSources(settings, base = settings['publish-preview-base'] ?? '-') {
@@ -161,7 +161,7 @@ export async function sendStatic(res, pathname, dist, fs) {
   if (!bytes) return send(res, 503, NOT_BUILT, { 'content-type': 'text/plain; charset=utf-8' })
   // The names under assets/ (put by the build) and walls/ (the client's own) carry a hash of the content.
   const hashed = ['assets', 'walls'].some(folder => file.startsWith(path.join(dist, folder) + path.sep))
-  // The first page names those files: a stored one would open an earlier client (HYPER-47).
+  // The first page names those files: a stored one would open an earlier client (WEB-47).
   const cache = hashed ? 'public, max-age=31536000, immutable' : file === index ? 'no-store' : 'no-cache'
   send(res, 200, bytes, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': cache })
 }
@@ -482,7 +482,7 @@ export async function createWebServer({ env = process.env, root, settings, insta
     if (deps.dailyUsageRead) Promise.resolve().then(() => accounts?.shareHeld?.()).catch(told('The usage figures did not reach the projects'))
     // The table of model strengths (ARCH-45): a due renewal starts and the project user gets the table.
     if (deps.keepStrengths) Promise.resolve().then(() => accounts?.keepStrengths?.()).catch(told('The model strengths are not kept up to date'))
-    // They start turns, which a move that still can go back would cut (HYPER-20).
+    // They start turns, which a move that still can go back would cut (WEB-20).
     Promise.resolve(owner?.moveOver?.()).then(() => closing || Promise.all([rooms?.deliverKept?.(), lobby?.deliverKept?.()]))
       .catch(told('What waited over the restart is not delivered yet'))
     return { context, control, close }

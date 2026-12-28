@@ -102,7 +102,7 @@ export function embeddedChat({ root, project = root, whole, orchestrator: provid
   let native = AGENT_TOOLS.includes(provider) ? open(current) : undefined
   let started = false
   async function coordinatorForTurn() {
-    // Before the route, which takes time and settles the tool: a later change is for the next turn (HYPER-38).
+    // Before the route, which takes time and settles the tool: a later change is for the next turn (WEB-38).
     const models = await modelChoice?.()
     const wanted = await Promise.resolve().then(effortChoice).catch(() => null)
     if (pick) await followRoute(models)

@@ -1,5 +1,5 @@
-// A room's Live view (HYPER-48): the project's product, alone at the top, the press that publishes under it and the rows
-// that open its sheets. Under them stands the record of the room (HYPER-54), and above them the release line (HYPER-55).
+// A room's Live view (WEB-48): the project's product, alone at the top, the press that publishes under it and the rows
+// that open its sheets. Under them stands the record of the room (WEB-54), and above them the release line (WEB-55).
 import { useCallback, useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { LIVE_VIEW, stepNames, type LiveChange, type LiveRoom, type LiveSource, type LiveState } from '../../api/live';

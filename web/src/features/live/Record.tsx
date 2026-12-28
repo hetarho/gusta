@@ -1,4 +1,4 @@
-// What Live lists under the hosted product (HYPER-54): proposals without a choice, the sessions at work
+// What Live lists under the hosted product (WEB-54): proposals without a choice, the sessions at work
 // and the reports, each one folded line with its count. It only reads. A pick opens an address, a report or a new
 // conversation with a request in its input box, and answers, starts, stops and changes nothing.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';

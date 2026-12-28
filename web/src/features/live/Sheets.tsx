@@ -1,4 +1,4 @@
-// The sheets of the Live view (HYPER-48): host names, environment values, earlier versions and build records.
+// The sheets of the Live view (WEB-48): host names, environment values, earlier versions and build records.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Answer } from '../../api/accounts';
 import type { LiveBuild, LiveChange, LiveHosts, LiveRoom, LiveSource, LiveState, LiveValue } from '../../api/live';

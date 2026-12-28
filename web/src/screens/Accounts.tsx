@@ -90,7 +90,7 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
       <div className="chat-scroll">
         <div className="chat-actions items-center justify-end">
           {refreshError && <p className="error mr-auto" role="alert">{refreshError}</p>}
-          {/* A button of `.chat-actions` is pressed over at least 44 CSS px each way: the theme reaches past its edge (HYPER-10). */}
+          {/* A button of `.chat-actions` is pressed over at least 44 CSS px each way: the theme reaches past its edge (WEB-10). */}
           <PendingButton lang={lang} pending={refreshing} type="button"
             disabled={!online || refreshing} onClick={() => void refresh()}>{t(lang, 'refreshUsage')}</PendingButton>
         </div>

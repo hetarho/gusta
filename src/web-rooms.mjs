@@ -1,4 +1,4 @@
-// One room per project: its conversations, each with a Chat engine of its own (HYPER-39), their frames in the journal and
+// One room per project: its conversations, each with a Chat engine of its own (WEB-39), their frames in the journal and
 // the state they imply.
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import nodeFs from 'node:fs'
@@ -31,14 +31,14 @@ import { readSettings, vibeSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'dismissRun', 'withdraw', 'language', 'setup', 'saveSetup', 'models'])
-// The parts of a message. Its conversation needs its own place to work before the engine takes one (HYPER-41).
+// The parts of a message. Its conversation needs its own place to work before the engine takes one (WEB-41).
 const MESSAGE_FRAMES = ['attach', 'send']
 // What puts something into the conversation.
 const COMMAND_FRAMES = [...MESSAGE_FRAMES, 'decision']
 // What a held room without an open engine still does: it opens one for a run that works, and answers no setting sheet.
 const RUN_FRAMES = ['runStatus', 'stopRun', 'dismissRun']
 const SHEET_FRAMES = ['setup', 'saveSetup', 'models']
-// The most urgent first (HYPER-10). `locked`: a run works.
+// The most urgent first (WEB-10). `locked`: a run works.
 // A room's messages start a sweep of its workspaces at most this often: each one asks Git about every workspace.
 const SWEEP_EVERY_MS = 10 * 60 * 1000
 const URGENCY = ['question', 'stopped', 'locked', 'working', 'idle']
@@ -118,7 +118,7 @@ export function create(context) {
   // Project id → the conversations with something waiting outside their engine. It outlasts the engines and the room.
   // The key is the conversation the caller named, or null. The value is the one it stands in, null while the room has none.
   const flags = { rights: new Map(), live: new Map() }
-  // Project id → the state of its GUSTA as read last (HYPER-46), null while it is not known. It outlasts the room too.
+  // Project id → the state of its GUSTA as read last (WEB-46), null while it is not known. It outlasts the room too.
   const kits = new Map()
   // The version whose code runs. The file on disk can be another one after an update that waits for a restart.
   const serverVersion = Promise.resolve().then(deps.getPackageInfo ?? getPackageInfo).then(({ version }) => version)
@@ -131,7 +131,7 @@ export function create(context) {
   // The projects whose GUSTA is being installed or updated. Until that has ended their state stays as it was.
   const kitChanging = new Set()
   let disposed = false
-  // Whether a restart is about to cut what starts now (HYPER-20).
+  // Whether a restart is about to cut what starts now (WEB-20).
   const paused = () => Boolean(context.services.owner?.paused?.())
   // What waited when the server stopped, by the `key` of a conversation, until an engine has delivered it.
   const kept = keptMessages({ env, name: 'rooms', fs })
@@ -150,12 +150,12 @@ export function create(context) {
       return project ? foldersOf(project, conversation) : null
     } })
   const swept = closeCut()
-  // `key` of a conversation → its cut turn that goes on, until an engine has it (HYPER-9).
+  // `key` of a conversation → its cut turn that goes on, until an engine has it (WEB-9).
   const goesOn = new Map(cut.goesOn.map(turn => [`${turn.stream.slice(5)}/${turn.conversation}`, turn]))
   // The clients dropped them with the earlier server.
   for (const key of kept.keys()) showKept(key)
   // Project id → digests of its tokens. Only the session holds a token, so a restarted server mints another,
-  // and a run that outlived an earlier one keeps its own (HYPER-9). All stay until the project is removed:
+  // and a run that outlived an earlier one keeps its own (WEB-9). All stay until the project is removed:
   // the server cannot tell which session still holds one.
   const tokenFile = path.join(webStateDir(env), 'project-tokens.json')
   let digests = new Map(Object.entries(loadTokens()))
@@ -216,7 +216,7 @@ export function create(context) {
     for (const frame of kept.frames(key)) journal.append(placeOf(id), 'frame', frame, conversation)
   }
 
-  // The folders of a conversation whose kits can hold a secret: its project and its workspace, if it has one (HYPER-41).
+  // The folders of a conversation whose kits can hold a secret: its project and its workspace, if it has one (WEB-41).
   async function foldersOf({ root }, conversation) {
     const found = conversation && await workspaces.findWorkspace(root, conversation)
     return found?.folder ? [root, found.folder] : [root]
@@ -322,7 +322,7 @@ export function create(context) {
   const flagged = id => Object.values(flags).some(waiting => waiting.has(id))
 
   function stateOf(room, talk) {
-    // The owner's answer is needed even while a turn or a run works: its session waits for it (HYPER-18).
+    // The owner's answer is needed even while a turn or a run works: its session waits for it (WEB-18).
     for (const waiting of Object.values(flags)) {
       if ([...waiting.get(room.project.id)?.values() ?? []].some(id => (id ?? conversations.last(room.place)) === talk.id)) return 'question'
     }
@@ -334,7 +334,7 @@ export function create(context) {
 
   const view = (room, talk) => ({ state: stateOf(room, talk), status: talk.status })
 
-  // The most urgent state of all conversations, closed ones included, with the status of one that has it (HYPER-10).
+  // The most urgent state of all conversations, closed ones included, with the status of one that has it (WEB-10).
   // Among equals the one used last speaks for the room. A room that is not open has only what waits outside its engines.
   function roomView(id) {
     const room = rooms.get(id), last = conversations.last(placeOf(id))
@@ -386,7 +386,7 @@ export function create(context) {
 
   const refuseHeld = async (room, talk, kit) => { throw refuse(409, heldReason(translator(await readUiLanguage()), kit), view(room, talk)) }
 
-  // A held room takes no message, from whoever it comes (HYPER-46). A turn can have changed the project's folder, so each
+  // A held room takes no message, from whoever it comes (WEB-46). A turn can have changed the project's folder, so each
   // new one needs another read. `goes`: the message goes on with what an open engine began.
   // Returns what `stands` asks for: the turn count the check was made at, or null when it was not made for a new turn.
   async function checkKit(room, talk, goes = false) {
@@ -400,7 +400,7 @@ export function create(context) {
   }
 
   // Whether the checks of a message count for what it does now: a turn that works takes it, or it starts one and no other
-  // turn began since. Ask right before the engine gets it: an `await` in between can end the turn (HYPER-46).
+  // turn began since. Ask right before the engine gets it: an `await` in between can end the turn (WEB-46).
   const stands = (talk, checked) => talk.turn || checked === talk.began
 
   // For a message whose check no longer stands. In order, so that the removal of the project waits for it as for the first.
@@ -410,7 +410,7 @@ export function create(context) {
   }
 
   // For an error of opening. When the folder does not fit and the check of the message no longer stands, there is no session
-  // yet: the project is checked again first, because its state is the reason that counts and the room shows it (HYPER-46).
+  // yet: the project is checked again first, because its state is the reason that counts and the room shows it (WEB-46).
   function unlessStale(error, stale) {
     if (error.outside && stale) return null
     throw error
@@ -433,7 +433,7 @@ export function create(context) {
   }
 
   // Every engine reports the questions of all work runs of the project. Each stands once, in the conversation that
-  // started its run (HYPER-39). One of an unknown conversation stays where it was first put.
+  // started its run (WEB-39). One of an unknown conversation stays where it was first put.
   // `asked`: what the conversation was told last, undefined before the first report of its engine.
   async function placeQuestions(room, reporter, runs) {
     const last = conversations.last(room.place), unknown = new Map(), asked = new Map()
@@ -619,7 +619,7 @@ export function create(context) {
     return !inUse(talk)
   }
 
-  // The owner's tool is never left for another one, so a message for it is refused with the reason (HYPER-38).
+  // The owner's tool is never left for another one, so a message for it is refused with the reason (WEB-38).
   // `leaving`: what waits is about to go to that tool.
   async function checkChosen(room, talk, leaving = false) {
     const chosen = ownerModels.chosen(talk.key), { root } = room.project
@@ -742,7 +742,7 @@ export function create(context) {
     })).catch(error => process.emitWarning(`What waited over the restart is not delivered yet: ${error.code ?? error.name}`))
   }
   // Called for an engine that may work. One that already has them is given none.
-  // A cut turn that goes on stands before them: the engine makes it a turn of its own (HYPER-9).
+  // A cut turn that goes on stands before them: the engine makes it a turn of its own (WEB-9).
   function giveKept(room, talk, session) {
     const turn = goesOn.get(talk.key), first = []
     if (turn) {
@@ -776,7 +776,7 @@ export function create(context) {
   const giving = new Set()
   // Gives a conversation what waited for the tools, each as it arrived and only while it takes a command: a turn that
   // works would refuse one. The rest stays for the end of that turn, the end of a hold or the next server. One that is
-  // refused says so in its conversation, and only the trusted devices read why (HYPER-46).
+  // refused says so in its conversation, and only the trusted devices read why (WEB-46).
   async function giveHeld(key) {
     if (giving.has(key)) return
     giving.add(key)
@@ -816,7 +816,7 @@ export function create(context) {
       .catch(error => process.emitWarning(`A waiting message could not be saved: ${error.code ?? error.name}`))
   }
 
-  // The engine asks before it starts a turn with what waited. Such a turn is checked like one of a new message (HYPER-46).
+  // The engine asks before it starts a turn with what waited. Such a turn is checked like one of a new message (WEB-46).
   async function mayDeliver(room, talk, session) {
     try {
       await checkKit(room, talk)
@@ -844,7 +844,7 @@ export function create(context) {
     return open(room, talk, true, true)
   }
 
-  // Whether the conversation may work in the project folder: the one that was first there (HYPER-41).
+  // Whether the conversation may work in the project folder: the one that was first there (WEB-41).
   const first = (room, talk) => conversations.folder(room.place) === talk.id
 
   // Sets `session.folder`, where the engine opens. `works`: a message is there, so a further conversation gets its
@@ -865,7 +865,7 @@ export function create(context) {
         `이 대화의 작업 공간은 만들었지만 준비 명령이 끝나지 않았습니다. ${problem}`) }, talk.id)
     } catch (error) {
       if (error.code !== 'NO_COMMIT') throw error
-      // The conversation stays as it was: the message returns to its writer with the reason (HYPER-35).
+      // The conversation stays as it was: the message returns to its writer with the reason (WEB-35).
       session.refused = true
       throw new Error(t('This project has no commit yet, so a further conversation cannot have a workspace of its own. Make the first commit in the first conversation, then send the message again.',
         '이 프로젝트에는 아직 커밋이 없어 새 대화에 따로 쓸 작업 공간을 만들 수 없습니다. 첫 대화에서 첫 커밋을 만든 뒤 다시 보내세요.'))
@@ -895,7 +895,7 @@ export function create(context) {
   }
 
   // Throws unless the folder of the conversation has GUSTA for its tool, and one that is not older than the server's
-  // (HYPER-46). The project's folder can be current while a workspace holds the files of an earlier commit. The server
+  // (WEB-46). The project's folder can be current while a workspace holds the files of an earlier commit. The server
   // installs nothing: a workspace gets them from the land branch, or the message returns to its writer.
   // `outside` of the error is what an external session reads: it names no tool and no command.
   async function fit(room, talk, session, users) {
@@ -959,12 +959,12 @@ export function create(context) {
     const saveSettings = options => options.global ? vibeSettings(options) : users.invoke('./settings.mjs', 'vibeSettings', options)
     session.engine = await openChat({
       targetRoot: session.folder, project: root, env: roomEnv, provider, access: values['permission-mode'],
-      // The web client shows option buttons and ticks several of them (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
-      // The room places the questions of work runs (HYPER-39).
+      // The web client shows option buttons and ticks several of them (ARCH-23), passed messages (ARCH-13) and the model of a turn (WEB-38).
+      // The room places the questions of work runs (WEB-39).
       language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'several', 'passed', 'model', 'runs'],
       learned: () => askedCard({ root, conversation: talk.id, users }),
       modelChoice: () => ownerModels.turn(talk.key), mayDeliver: () => mayDeliver(room, talk, session), paused, emit: frame => onFrame(room, talk, session, frame),
-      // The journal keeps the native session for the server after this one (HYPER-9). A stop of this server clears none.
+      // The journal keeps the native session for the server after this one (WEB-9). A stop of this server clears none.
       onSession: named => { if (!disposed) journal.append(room.place, 'session', named, talk.id) },
       ...(users && {
         launcher,
@@ -1050,11 +1050,11 @@ export function create(context) {
   // Whether a hand-over reaches the conversation: nothing works in it and it waits for no answer.
   const admits = (room, talk) => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
 
-  // Whether the conversation answers a message or is about to. The server's restart would cut it, and no run (HYPER-9).
+  // Whether the conversation answers a message or is about to. The server's restart would cut it, and no run (WEB-9).
   // `turns` also holds the pause between a turn and the next one, of what waited for its end.
   const answers = talk => talk.turn || Boolean(talk.session?.taken || talk.session?.turns.size)
 
-  // Removes the workspaces of the room whose work has landed (HYPER-41) and answers as `sweepWorkspaces` does, one sweep
+  // Removes the workspaces of the room whose work has landed (WEB-41) and answers as `sweepWorkspaces` does, one sweep
   // of a room at a time. `sender`: a conversation whose message is on its way. A message into a conversation the sweep
   // found at rest waits in `open` until it has ended: its folder may be going.
   function sweep(room, { sender = null, remove = true, sizes = true } = {}) {
@@ -1098,7 +1098,7 @@ export function create(context) {
     try { return await done } finally { room.sweeping = null }
   }
 
-  // The workspaces of the room that hold work not landed (HYPER-41): [{ conversation, bytes, age, commits, dirty }].
+  // The workspaces of the room that hold work not landed (WEB-41): [{ conversation, bytes, age, commits, dirty }].
   // `dirty` is null when Git could not count the changed files. One whose conversation is not known is left out, and
   // one the owner switched to another branch: what is there is not the conversation's, and is never removed here.
   async function unlanded(room) {
@@ -1107,7 +1107,7 @@ export function create(context) {
       .map(({ conversation, bytes, age, commits, dirty }) => ({ conversation, bytes, age, commits, dirty }))
   }
 
-  // Removes the workspace of the conversation with the work it holds: the owner said yes (HYPER-41).
+  // Removes the workspace of the conversation with the work it holds: the owner said yes (WEB-41).
   function removeUnlanded(room, conversation) {
     return inTurn(room, async () => {
       const t = translator(await readUiLanguage())
@@ -1154,7 +1154,7 @@ export function create(context) {
   }
 
   // Something goes into the conversation. From an external session it marks the conversation and its room, and into a
-  // marked conversation it marks the room again, whoever sends it (HYPER-33). A mark that is not stored stops it.
+  // marked conversation it marks the room again, whoever sends it (WEB-33). A mark that is not stored stops it.
   function markFor(room, talk, external = false) {
     const { rights } = context.services
     if (external) rights?.markExternal(room.project.id, talk.id)
@@ -1196,7 +1196,7 @@ export function create(context) {
     const room = way.room = await roomOf(id), works = MESSAGE_FRAMES.includes(frame.type)
     const mark = talk => { if (external || COMMAND_FRAMES.includes(frame.type)) markFor(room, talk, external) }
     // Images stay in the engine that got the first of them, and so does their message, which was checked with it. When
-    // a turn that worked then has ended, that check does not count for the turn the message starts now (HYPER-46).
+    // a turn that worked then has ended, that check does not count for the turn the message starts now (WEB-46).
     const begins = talk => frame.type === 'send' ? !(frame.images > 0) || !stands(talk, talk.session?.photosAt)
       : frame.type === 'attach' && frame.index === 0
     let begun = false, checked
@@ -1295,7 +1295,7 @@ export function create(context) {
       }
     },
     state: id => roomView(id).state,
-    // For a move that restarts the server (HYPER-20).
+    // For a move that restarts the server (WEB-20).
     // `decided`: with those where an answer to an open proposal waits for the agent tools. The proposal would end with the server.
     answering(decided = true) {
       const waits = new Set(decided ? held.keys(heldDecision) : [])
@@ -1303,7 +1303,7 @@ export function create(context) {
       const found = new Map([...open, ...[...onWay].filter(({ talk }) => talk)].map(({ room, talk }) => [talk.key, { room, talk }]))
       return [...found.values()].map(({ room, talk }) => ({ project: { id: room.project.id, name: room.project.name }, conversation: talk.id }))
     },
-    // The turns and the stored runs of all projects (HYPER-51): [{ kind: 'turn' | 'run', project: { id, name }, conversation }].
+    // The turns and the stored runs of all projects (WEB-51): [{ kind: 'turn' | 'run', project: { id, name }, conversation }].
     async working() {
       const turns = this.answering(false).map(turn => ({ kind: 'turn', ...turn }))
       const runs = await Promise.all((await projects()).map(async project => {
@@ -1312,7 +1312,7 @@ export function create(context) {
       }))
       return [...turns, ...runs.flat()]
     },
-    // What a hand-over asks first (HYPER-2): the conversation used last, and whether it would take a request now.
+    // What a hand-over asks first (WEB-2): the conversation used last, and whether it would take a request now.
     // `opened`: the room had none, so this one was made for the hand-over.
     async admission(id) {
       const room = await roomOf(id)
@@ -1320,7 +1320,7 @@ export function create(context) {
       const talk = await target(room, undefined, (_, made) => { opened = made })
       return { conversation: talk.id, opened, admitted: admits(room, talk), ...view(room, talk) }
     },
-    // A hand-over (HYPER-2). Only its own conversation holds it back. One that stopped opens again.
+    // A hand-over (WEB-2). Only its own conversation holds it back. One that stopped opens again.
     send: (id, text, conversation) => underway({ talk: null }, async way => {
       const room = way.room = await roomOf(id), isFree = talk => admits(room, talk)
       let admitted = false, checked
@@ -1351,8 +1351,8 @@ export function create(context) {
       if (!message) throw refuse(404, 'This message does not wait any more.')
       return message
     },
-    // A new, empty conversation beside the others, or the open empty one (HYPER-27). Its first message opens an engine.
-    // One from an external session is marked, and one from a trusted device can end the mark of the room (HYPER-33).
+    // A new, empty conversation beside the others, or the open empty one (WEB-27). Its first message opens an engine.
+    // One from an external session is marked, and one from a trusted device can end the mark of the room (WEB-33).
     // `handover`: the lobby opened it for a hand-over, not a trusted device, so the mark of the room stays.
     async newConversation(id, { external = false, handover = false } = {}) {
       const room = await roomOf(id)
@@ -1371,7 +1371,7 @@ export function create(context) {
       if (!external && !handover) await endMark(room).catch(error => process.emitWarning(`The external mark of a room stays: ${error.code ?? error.message}`))
       return record
     },
-    // The tool and the model the owner chose for the coordinator of a conversation (HYPER-38): a ModelState.
+    // The tool and the model the owner chose for the coordinator of a conversation (WEB-38): a ModelState.
     async model(id, conversation) {
       const room = await roomOf(id), talk = await target(room, conversation)
       return ownerModels.state(talk.key, toolNow(room, talk))
@@ -1406,7 +1406,7 @@ export function create(context) {
       }
     },
     // A line in a conversation from the server itself. It opens no engine. The history keeps it for the pages read later
-    // and for the next turn (HYPER-48).
+    // and for the next turn (WEB-48).
     async tell(id, text, conversation) {
       const to = conversation ?? conversations.last(placeOf(id)) ?? undefined, at = new Date().toISOString()
       journal.append(placeOf(id), 'frame', { type: 'notice', text }, to)
@@ -1419,8 +1419,8 @@ export function create(context) {
         if (error.statusCode !== 404) process.emitWarning(`A line of the server is not in the history: ${error.code ?? error.message}`)
       }
     },
-    // Looked up in the workspace of the named conversation first (HYPER-41), or without a name in every workspace of the
-    // room as its list of reports does (HYPER-42). The project's folder comes last.
+    // Looked up in the workspace of the named conversation first (WEB-41), or without a name in every workspace of the
+    // room as its list of reports does (WEB-42). The project's folder comes last.
     async report(id, name, conversation) {
       if (!/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) throw refuse(400, 'The report name is not valid.')
       const { root } = await projectOf(id)

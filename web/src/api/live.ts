@@ -1,4 +1,4 @@
-// What a project hosts (HYPER-48), as `GET /api/rooms/:id/live` answers it. A `live` event only says that there is
+// What a project hosts (WEB-48), as `GET /api/rooms/:id/live` answers it. A `live` event only says that there is
 // something to read again.
 import type { Key } from '../i18n/strings';
 import type { Answer } from './accounts';
@@ -78,7 +78,7 @@ export type LiveRoom = {
 /** The Live part of the store, for the view. */
 export type LiveSource = {
   subscribe(listener: () => void): () => void;
-  /** false in an external session, which reads nothing of the hosted product (HYPER-32). */
+  /** false in an external session, which reads nothing of the hosted product (WEB-32). */
   offered(): boolean;
   room(id: string): LiveRoom | undefined;
   load(id: string): void;

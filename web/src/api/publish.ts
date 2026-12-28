@@ -1,4 +1,4 @@
-// What a project session asked to publish (HYPER-48), as `GET /api/rooms/:id/live/requests` answers it. A `publish` event
+// What a project session asked to publish (WEB-48), as `GET /api/rooms/:id/live/requests` answers it. A `publish` event
 // only says that there is something to read again.
 import { count } from './live';
 import { routes } from './transport';

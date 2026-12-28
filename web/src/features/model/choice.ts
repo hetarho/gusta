@@ -1,4 +1,4 @@
-// The orchestrator's tool and model of each conversation of the lobby and of a room (HYPER-38): the requests and what
+// The orchestrator's tool and model of each conversation of the lobby and of a room (WEB-38): the requests and what
 // the page knows of them. A key names one conversation, or the stream alone with a server that has one per place.
 import { isTemporary, splitKey } from '../../api/conversations';
 import { HttpError, lobbyStream, roomStream, routes, type Transport } from '../../api/transport';
@@ -8,7 +8,7 @@ export type ToolState = {
   available: boolean;
   /** Why it cannot run here, one of the contract's toolReasons. */
   reason: string | null;
-  /** In a room: whether the project has GUSTA for the tool (HYPER-46). Missing with a server that does not say. */
+  /** In a room: whether the project has GUSTA for the tool (WEB-46). Missing with a server that does not say. */
   kit?: boolean;
 };
 export type SavedModel = {
@@ -29,7 +29,7 @@ export type SavedModel = {
 export type ModelChoice = {
   /** The server's last word. Missing until it was read. */
   saved?: SavedModel;
-  /** The choice on its way to the server, already shown (HYPER-35). Without a model it is one of the tool. */
+  /** The choice on its way to the server, already shown (WEB-35). Without a model it is one of the tool. */
   pending?: { tool: string | null; model?: string | null };
   /** Why the last choice was taken back. '' when the server gave no reason. */
   error?: string;

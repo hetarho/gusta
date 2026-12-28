@@ -1,4 +1,4 @@
-// The owner's theme (HYPER-15): one choice on the server, shown by every client. The names are THEMES of the contract.
+// The owner's theme (WEB-15): one choice on the server, shown by every client. The names are THEMES of the contract.
 import nodeFs from 'node:fs'
 import path from 'node:path'
 import { CONTRACT, THEMES, webStateDir } from './web-contract.mjs'

@@ -88,7 +88,7 @@ export function localDay(now = Date.now()) {
 // starts the daily read there.
 export async function webServes({ env }) {
   if (readEnv(env, ENV.mark)) return true
-  // The former name: this copy can have been replaced by an older version's under a run (HYPER-59).
+  // The former name: this copy can have been replaced by an older version's under a run (WEB-59).
   const { serverFile } = await import('./web-contract.mjs').catch(() => import('./hyper-contract.mjs'))
   return access(serverFile(env)).then(() => true, () => false)
 }

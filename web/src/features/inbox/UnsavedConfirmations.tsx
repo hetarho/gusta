@@ -1,4 +1,4 @@
-// Tells a confirmation that was not saved on the screen that is shown: its sheet is closed by then (HYPER-45).
+// Tells a confirmation that was not saved on the screen that is shown: its sheet is closed by then (WEB-45).
 import type { UnsavedEntries } from '../../api/inbox';
 import { t, type Language } from '../../i18n/strings';
 

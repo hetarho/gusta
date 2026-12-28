@@ -1,4 +1,4 @@
-// The owner's tool and model choices of the lobby or of the rooms (HYPER-38): one file, and the models each tool lists.
+// The owner's tool and model choices of the lobby or of the rooms (WEB-38): one file, and the models each tool lists.
 import nodeFs from 'node:fs'
 import path from 'node:path'
 import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
@@ -53,7 +53,7 @@ export function toolCatalog({ read, signIn, clock = Date.now }) {
     list,
     // The next look reads the tools again.
     outdate() { kept = null },
-    // Every tool and whether it can run under this policy, a ToolState of the contract each (HYPER-38).
+    // Every tool and whether it can run under this policy, a ToolState of the contract each (WEB-38).
     // `closed(tool, labels)`: for a tool with a sign-in of its own in the place, the reason why none of the accounts is
     // signed in there, or null when one is. undefined: the sign-in the server itself has counts.
     async states(policy, closed = () => undefined) {

@@ -11,7 +11,7 @@ import { ENV, readEnv } from './env-names.mjs'
  *   `at` is an ISO time. A `frame` event carries a Chat engine frame unchanged. `conversation` is the id of the
  *   conversation the event belongs to. Without it the event is about the whole stream or comes from an earlier version.
  *   A `conversations` event on the stream of a place carries one ConversationRecord that changed.
- *   The `start` frame of a turn that goes on by itself after a restart cut it has `again: true` (HYPER-9): such a turn
+ *   The `start` frame of a turn that goes on by itself after a restart cut it has `again: true` (WEB-9): such a turn
  *   stays cut when a restart ends it once more. Its `text` is the owner's message of the cut turn.
  *   A `session` event names the native session of a conversation's tool as { tool, id }, or ends it without an `id`.
  *   Only the start of the server reads it, for a cut turn that goes on (src/web-turns.mjs).
@@ -26,15 +26,15 @@ import { ENV, readEnv } from './env-names.mjs'
  * @property {() => Promise<Project[]>} list
  * @property {(idOrName: string) => Promise<Project | undefined>} find
  * @property {(source: {url: string} | {name: string}) => Promise<Project & {notInstalled?: string}>} add `notInstalled`: why the
- *   project was added without GUSTA, as one line for the owner (HYPER-7). Its room is then held and offers Install.
+ *   project was added without GUSTA, as one line for the owner (WEB-7). Its room is then held and offers Install.
  * @property {(id: string) => Promise<void>} remove
  *
  * @typedef {'idle' | 'working' | 'question' | 'locked' | 'stopped'} RoomState
- * @typedef {object} KitState the project's GUSTA beside the server's (HYPER-46). `missing` and `older` hold the room: it
+ * @typedef {object} KitState the project's GUSTA beside the server's (WEB-46). `missing` and `older` hold the room: it
  *   starts nothing new, and a message is refused with 409 and the reason.
  *   In a room that is not held, a message for a tool that the project has no GUSTA for is refused with 409 and, beside the
  *   state of the conversation, `reason` (one of CONTRACT.messageRefusals: `tool-kit`) and `tool`. `POST …/kit` with that
- *   tool installs it. An external session reads neither field (HYPER-32).
+ *   tool installs it. An external session reads neither field (WEB-32).
  * @property {string} state one of CONTRACT.kitStates
  * @property {string | null} installed the project's version, null when it is missing
  * @property {string} server the version the server runs
@@ -42,7 +42,7 @@ import { ENV, readEnv } from './env-names.mjs'
  *   each change. It is read at the server's start, when a client opens a room (it asks for `rights` then) and before a
  *   message that opens an engine or comes into a held room.
  *
- * @typedef {object} KitChange the install or update of a project's GUSTA (HYPER-46): `GET /api/rooms/:id/kit`, and a `kit`
+ * @typedef {object} KitChange the install or update of a project's GUSTA (WEB-46): `GET /api/rooms/:id/kit`, and a `kit`
  *   event with the project's `id` beside it on the `system` stream when it starts and ends. The server forgets it when it stops.
  * @property {string} state one of CONTRACT.kitChanges. `idle`, without another field: none ran since the server's start
  * @property {'install' | 'update'} action
@@ -74,7 +74,7 @@ import { ENV, readEnv } from './env-names.mjs'
  * nothing: `newer`. A project that has it already answers `done` without `commit` and `publish`. A held room ignores `tool`, and
  * without it a room that is not held is refused `not-held`.
  *
- * @typedef {object} ToolsState the server's agent tools (HYPER-51): `GET /api/tools`, and with `event` a `tools` event on the
+ * @typedef {object} ToolsState the server's agent tools (WEB-51): `GET /api/tools`, and with `event` a `tools` event on the
  *   `system` stream at the end of each check and each update
  * @property {'on' | 'off'} setting `host-tools-update` as saved now
  * @property {boolean} running an update runs
@@ -89,7 +89,7 @@ import { ENV, readEnv } from './env-names.mjs'
  * `POST /api/tools` takes no body, starts the update by hand and answers the ToolsState once it runs. While work goes on
  * or an update runs it is refused with 409, with `working`, the names of what works.
  *
- * @typedef {object} MoveState a move that restarts prod, an upgrade as well as a move back (HYPER-20): `GET /api/move`, and
+ * @typedef {object} MoveState a move that restarts prod, an upgrade as well as a move back (WEB-20): `GET /api/move`, and
  *   a `move` event on the `system` stream when it changes
  * @property {string} state one of CONTRACT.moveStates. `idle`, without another field: none. `waiting`: it starts when
  *   `conversations` have answered. `starting`: nothing holds it any more, and the server restarts within seconds. No turn
@@ -102,12 +102,12 @@ import { ENV, readEnv } from './env-names.mjs'
  *   the ones that answer a message now. `project` is null for the lobby. An empty `title` is not known yet.
  *
  * `POST /api/move` takes no body: a waiting move starts now and cuts the answers of `conversations`. It answers the MoveState,
- * or 409 with it when none waits. An external session reaches neither route and gets no event (HYPER-32).
+ * or 409 with it when none waits. An external session reaches neither route and gets no event (WEB-32).
  *
  * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the
  *   one used last without it. An id of no conversation of the room is refused with 404 where a client sends it.
  * @property {() => Promise<{id: string, name: string, state: RoomState, status: string, kit: KitState | null, lastChat: string | null, result: number | null}[]>} list
- *   `lastChat`: ISO time of the newest message of the room (HYPER-10), null without one or when its conversations cannot be
+ *   `lastChat`: ISO time of the newest message of the room (WEB-10), null without one or when its conversations cannot be
  *   read. `result`: event id of the newest ended turn or run of the room's conversations, null without one. The `rooms`
  *   event carries neither: a client reads the list again after one.
  * @property {(id: string) => RoomState} state the most urgent one of its conversations, as in `list`
@@ -119,7 +119,7 @@ import { ENV, readEnv } from './env-names.mjs'
  *   a hand-over. Refuses while that conversation works or needs an answer, and answers its state. A held room throws.
  * @property {(id: string, frame: object, options?: {external?: boolean}) => Promise<{state: RoomState, status: string}>} receive
  *   takes a client frame with its `conversation` and answers the state of that conversation. `external`: a command of an
- *   external session, which marks the conversation and the room (HYPER-33)
+ *   external session, which marks the conversation and the room (WEB-33)
  * @property {(id: string, conversation: string, waiting: string) => Promise<WaitingMessage>} waiting opens no engine
  * @property {(id: string, options?: {external?: boolean}) => Promise<ConversationRecord>} newConversation
  * @property {(id: string, name: string, on: boolean, conversation?: string) => Promise<void>} flag something waits for the
@@ -130,12 +130,12 @@ import { ENV, readEnv } from './env-names.mjs'
  * @property {(id: string, name: string, conversation?: string) => Promise<{name: string, text: string}>} report one `spec/reports/*.md`
  *   of the workspace of `conversation`, without it of the first workspace that has it as in `roomReports`, else of the project
  * @property {(id: string) => Promise<{conversation: string, bytes: number | null, age: number | null, commits: number, dirty: number | null}[]>} workspaces
- *   `GET /api/rooms/:id/workspaces`: the workspaces that hold work not landed (HYPER-41). `bytes` on disk, `age` in
+ *   `GET /api/rooms/:id/workspaces`: the workspaces that hold work not landed (WEB-41). `bytes` on disk, `age` in
  *   milliseconds, `commits` not landed, `dirty` changed and untracked files; null: not known. It measures at each call.
  * @property {(id: string, conversation: string) => Promise<{removed: true}>} removeWorkspace
  *   `DELETE /api/rooms/:id/workspaces/:conversation`: removes that workspace with the work it holds and its branch here and
  *   on the remote, after the owner's yes in the client. 409 while the conversation works or waits for an answer, 404
- *   without a workspace, 424 when Git refused; the `error` is for the owner. An external session reaches neither (HYPER-32).
+ *   without a workspace, 424 when Git refused; the `error` is for the owner. An external session reaches neither (WEB-32).
  * @property {Promise<void>} cutShown the turns the last stop cut have their ends. The lobby has it too. The server waits for
  *   it before it creates the next service.
  * @property {() => {project: {id: string, name: string}, conversation: string}[]} answering the conversations that answer a
@@ -173,14 +173,14 @@ import { ENV, readEnv } from './env-names.mjs'
  *   the one it was still writing. `request`, `answer` and `written` stay joined. The `answer` frame of the turn has `parts` too. While the
  *   turn works, the `passed` frame with `read` has as `written` what was written since the read before it, and later
  *   `progress` frames have only the text after it. A saved turn of one message has them too when the server told a line while it
- *   worked: `told` has the lines told after the messages of the part, shown between them and `text` (HYPER-48).
- * @property {string[]} [told] the lines the server told between the turn before and this one, shown before it (HYPER-48)
+ *   worked: `told` has the lines told after the messages of the part, shown between them and `text` (WEB-48).
+ * @property {string[]} [told] the lines the server told between the turn before and this one, shown before it (WEB-48)
  *
  * @typedef {{conversations: ConversationRecord[], next: string | null, last: string | null, at: number}} ConversationList
  *   `GET …/conversations?limit=&before=` newest first, `next` is the `before` of the following page. With `open=1`
  *   the tabs in their order. With `closed=1` every closed conversation that is not idle or has a result, on one page:
- *   the ones that can need the owner (HYPER-40). `last` is the conversation used last. `at` is the journal id of this answer: a client that
- *   enters reads the tabs before all it keeps and follows the events from there, so it is sent no older one (HYPER-47).
+ *   the ones that can need the owner (WEB-40). `last` is the conversation used last. `at` is the journal id of this answer: a client that
+ *   enters reads the tabs before all it keeps and follows the events from there, so it is sent no older one (WEB-47).
  *
  * @typedef {object} ConversationPage `GET …/conversations/:conversation?before=`
  * @property {ConversationRecord} conversation
@@ -204,7 +204,7 @@ import { ENV, readEnv } from './env-names.mjs'
  *
  * @typedef {{tool: string, available: boolean, reason: string | null, kit?: boolean}} ToolState whether a tool can run in a place.
  *   `reason` is one of CONTRACT.toolReasons when it cannot, else null. `kit`, in a room: whether the project has GUSTA
- *   for the tool (HYPER-46). A tool without it can be chosen, and its message is refused with `tool-kit`.
+ *   for the tool (WEB-46). A tool without it can be chosen, and its message is refused with `tool-kit`.
  *
  * @typedef {object} ModelState the answer of the model routes
  * @property {{tool: string | null}} choice the tool the owner chose, null for automatic
@@ -217,7 +217,7 @@ import { ENV, readEnv } from './env-names.mjs'
  * @property {{model: string, name: string}} [ran] the model of the last turn of `tool` since the server started, as its
  *   `answer` frame named it, and what a screen shows for it
  *
- * @typedef {object} Account one row of `GET /api/accounts` and of `POST /api/accounts/refresh` (HYPER-10). The first
+ * @typedef {object} Account one row of `GET /api/accounts` and of `POST /api/accounts/refresh` (WEB-10). The first
  *   asks each account by its tool's command that calls no model. The second reads every account once (ARCH-16), and a
  *   request while that read runs gets the same answer.
  * @property {string} tool
@@ -256,10 +256,10 @@ import { ENV, readEnv } from './env-names.mjs'
  * A refused choice answers 409 with the present ModelState, and with `reason` for a tool that cannot run.
  * A `model` event carries `choice`, `tool` and `model` of the ModelState.
  *
- * `GET /api/theme` answers {theme}, one of `THEMES.names` (HYPER-15). `POST /api/theme` takes {theme}, answers the
+ * `GET /api/theme` answers {theme}, one of `THEMES.names` (WEB-15). `POST /api/theme` takes {theme}, answers the
  * same and refuses another name with 400. A change is a `theme` event with {theme} on the `system` stream.
  * `GET /api/session` carries `theme` as well for a device that is not paired. The external listener's never does.
- * The external listener's carries `reconnect` instead: whether the device may ask for a new session without a code (HYPER-52).
+ * The external listener's carries `reconnect` instead: whether the device may ask for a new session without a code (WEB-52).
  * `GET /api/external` gives a waiting request its `kind`, `code` in `request` and `reconnect` in the `reconnects` list, and
  * lists the devices that may reconnect as `rights`: {id, device, projects, lobby, minutes, until}.
  *
@@ -281,7 +281,7 @@ import { ENV, readEnv } from './env-names.mjs'
  * @property {(place: string) => void} forget the project is removed: its tabs end and its history stays
  * @property {() => Promise<void>} dispose
  *
- * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress`: what Live lists besides the reports (HYPER-54).
+ * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress`: what Live lists besides the reports (WEB-54).
  *   A time is an ISO time or null. It carries no task, no landing state and no inbox entry.
  * @property {string} at when it was read
  * @property {{kind: 'yammy', id: string, title: string}[]} proposals the Yammy candidates without a choice. A sketch, a
@@ -305,9 +305,9 @@ import { ENV, readEnv } from './env-names.mjs'
  *
  * A refused read answers 424 with `reason`, one of CONTRACT.progressRefusals.
  *
- * @typedef {{sketch: ExhibitView & {unsaved: UnsavedSketch[]}, showcase: ExhibitView}} RoomExhibits the answer of `GET /api/rooms/:id/exhibits` (HYPER-53).
+ * @typedef {{sketch: ExhibitView & {unsaved: UnsavedSketch[]}, showcase: ExhibitView}} RoomExhibits the answer of `GET /api/rooms/:id/exhibits` (WEB-53).
  *   A refused read answers 424 with `reason`, one of CONTRACT.progressRefusals, and no list. An external session reads it
- *   for a room in its scope (HYPER-32).
+ *   for a room in its scope (WEB-32).
  * @typedef {{waiting: ExhibitTopic[], past: PastExhibit[]}} ExhibitView both newest first. `waiting`: those without a choice.
  * @typedef {object} ExhibitTopic
  * @property {string} slug
@@ -315,7 +315,7 @@ import { ENV, readEnv } from './env-names.mjs'
  * @property {string | null} day YYYY-MM-DD: when it was made, or else when its preview opened
  * @property {string} [conversation] the conversation that made it. Absent where none is recorded.
  * @property {ExhibitOption[]} options
- * @property {true} [single] a showcase of one option, a branch's working screen (HYPER-53): `title` is the branch, and it
+ * @property {true} [single] a showcase of one option, a branch's working screen (WEB-53): `title` is the branch, and it
  *   leaves `waiting` when its preview closes without standing in `past`
  * @typedef {object} UnsavedSketch an open sketch preview without a saved record. It is no topic and is not counted. Newest first.
  * @property {string} slug
@@ -339,9 +339,9 @@ import { ENV, readEnv } from './env-names.mjs'
  * @property {boolean} dropped
  * @property {boolean} [showcase] of a sketch with a chosen wireframe: whether a showcase of that slug exists
  *
- * @typedef {object} RoomReleases the answer of `GET /api/rooms/:id/releases` (HYPER-55): the release line and one page of
+ * @typedef {object} RoomReleases the answer of `GET /api/rooms/:id/releases` (WEB-55): the release line and one page of
  *   the record. It names no branch and no commit. A refused read answers 424 with `reason`, one of
- *   CONTRACT.progressRefusals. An external session reads it for a room in its scope (HYPER-32).
+ *   CONTRACT.progressRefusals. An external session reads it for a room in its scope (WEB-32).
  * @property {boolean} record false: the project has no release record, and every other field is empty
  * @property {ReleaseName | null} newest the newest release of the release branch. null before the first release.
  * @property {ReleaseName | null} published the release the hosted product is at, when that is not the newest. null when
@@ -353,7 +353,7 @@ import { ENV, readEnv } from './env-names.mjs'
  * @typedef {{name: string, date: string}} ReleaseName `date`: YYMMDD
  * @typedef {{task: string | null, text: string}} ReleaseEntry `task`: T###, or null for code that landed without a task
  *
- * @typedef {object} SettingList the answer of `GET` and `POST` on `/api/rooms/:id/settings` and `/api/settings` (HYPER-44)
+ * @typedef {object} SettingList the answer of `GET` and `POST` on `/api/rooms/:id/settings` and `/api/settings` (WEB-44)
  * @property {SettingRow[]} settings every key of the registry
  * @property {string[]} errors what is wrong in the files. Such a key shows the value it falls back to.
  * @typedef {object} SettingRow
@@ -371,7 +371,7 @@ import { ENV, readEnv } from './env-names.mjs'
  * The `POST` takes `{key, value, confirmed?: true}`; `value` null removes the own value. A refusal carries `reason`, one of
  * CONTRACT.settingRefusals: `value` (400), `confirm`, `sheet` (it changes in a place of its own) and `lobby-only` (409), `failed` (424). Its `error` is for the owner.
  *
- * @typedef {object} LearnedList the answer of `GET` and `POST` on `/api/rooms/:id/defaults` (HYPER-56). No lobby route.
+ * @typedef {object} LearnedList the answer of `GET` and `POST` on `/api/rooms/:id/defaults` (WEB-56). No lobby route.
  * @property {{id: string, line: string, scope: string, at: string}[]} defaults the project's first, then those of every
  *   project. `scope` is one of CONTRACT.learnedScopes and `at` the day of the confirmation, YYYY-MM-DD.
  * @property {{id: string, line: string, counted: number, days: string[], asked: string | null}[]} candidates without the
@@ -384,7 +384,7 @@ import { ENV, readEnv } from './env-names.mjs'
  * `gone` (404), `full` (409, with `scope`, nothing written) and `failed` (424). Its `error` is for the owner.
  * The `answer` frame of a room's turn that counted a candidate's third conversation carries `learned` {id, line, days}.
  *
- * @typedef {object} InboxPage the answer of `GET /api/rooms/:id/inbox?kind=&before=` (HYPER-45)
+ * @typedef {object} InboxPage the answer of `GET /api/rooms/:id/inbox?kind=&before=` (WEB-45)
  * @property {{waiting: number, parked: number, decided: number, suggest: number}} counts of the whole inbox, whatever `kind` asks
  * @property {{id: string, kind: string, refs: string[], date: string, text: string}[]} entries newest first, at most
  *   INBOX_VIEW.pageSize. `kind` is one of CONTRACT.inboxKinds and `date` is YYMMDD.
@@ -394,7 +394,7 @@ import { ENV, readEnv } from './env-names.mjs'
  * `POST /api/rooms/:id/inbox/:entry` takes no body, takes the entry out and answers `{already}`: true when it was settled before.
  * A refusal carries `reason`, one of CONTRACT.inboxRefusals: `failed` (424) and `waiting` (409, it needs an answer).
  *
- * @typedef {object} LiveState what a project hosts (HYPER-48): `GET /api/rooms/:id/live`. It holds no saved value: each `subject` and `reason` is masked.
+ * @typedef {object} LiveState what a project hosts (WEB-48): `GET /api/rooms/:id/live`. It holds no saved value: each `subject` and `reason` is masked.
  * @property {boolean} hosting false on a server without the project user and on dev, with `reason`
  * @property {string} [reason]
  * @property {string} state one of CONTRACT.liveStates. `failed`: the last publishing failed, or the published version is not up.
@@ -456,7 +456,7 @@ import { ENV, readEnv } from './env-names.mjs'
  * @typedef {object} Previews
  * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number, conversation?: string}) => Promise<{id: string, url: string}>} open
  *   `conversation`: the one whose session opens it. Its closing is told there, and in none when it is not the project's
- *   (HYPER-6). The registry keeps it with the entry. No view carries it.
+ *   (WEB-6). The registry keeps it with the entry. No view carries it.
  * @property {(id: string) => Promise<void>} close
  * @property {(project?: string) => Promise<object[]>} list
  *
@@ -511,7 +511,7 @@ export const THEMES = CONTRACT.themes
 export const SIGN_IN_SIDES = Object.freeze(['lobby', 'rooms'])
 // {pageSize}: how many entries of the inbox one read answers.
 export const INBOX_VIEW = CONTRACT.inboxView
-// The states a rights request ends in. `interrupted`: a server restart cut the administrator's turn (HYPER-18).
+// The states a rights request ends in. `interrupted`: a server restart cut the administrator's turn (WEB-18).
 export const RIGHTS_FINISHED = new Set(['refused', 'done', 'failed', 'interrupted'])
 // The LiveState of a server that hosts nothing.
 export const notHosting = reason => ({
@@ -519,7 +519,7 @@ export const notHosting = reason => ({
   versions: [], lastBuild: null, valuesNewer: false, neededEmpty: 0, keepsEnding: false, publishing: null, changing: null,
 })
 export const CLIENT_DIST = path.join(packageRoot, 'web', 'dist')
-// The name of the client build in `dist`, which that client also holds (HYPER-47). Undefined when it was built without one.
+// The name of the client build in `dist`, which that client also holds (WEB-47). Undefined when it was built without one.
 export async function clientBuild(dist, fs) {
   try {
     const { build } = JSON.parse(await fs.promises.readFile(path.join(dist, 'build.json'), 'utf8'))
@@ -570,7 +570,7 @@ export const SERVICES = {
 }
 
 // `gusta web <command>` and `gusta vps <command>` call the named export as run(command, args, deps). The groups and their
-// order are those of `--help` (HYPER-57). `anywhere`: the command also answers on a machine with neither a host nor a
+// order are those of `--help` (WEB-57). `anywhere`: the command also answers on a machine with neither a host nor a
 // server of the caller's own. Every other one refuses there.
 export const COMMAND_GROUPS = {
   screen: {

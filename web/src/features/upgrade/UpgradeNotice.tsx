@@ -1,5 +1,5 @@
-// A newer GUSTA version, the button that starts the upgrade, and its progress and result (HYPER-21). A move that waits
-// for open answers is told here too, also a move back (HYPER-20).
+// A newer GUSTA version, the button that starts the upgrade, and its progress and result (WEB-21). A move that waits
+// for open answers is told here too, also a move back (WEB-20).
 import { useState } from 'react';
 import { PendingButton } from '../../ui/PendingButton';
 import { ProgressBar } from '../../app/ProgressBar';
@@ -107,7 +107,7 @@ export function UpgradeNotice({ lang, upgrade, version, dev, online, starting, c
   );
 }
 
-// Only this button cuts the open turns, so it asks once more (HYPER-20).
+// Only this button cuts the open turns, so it asks once more (WEB-20).
 function MoveNow({ lang, names, online, pending, refusal, send }: {
   lang: Language; names: string; online: boolean; pending: boolean; refusal: string | null; send(): void;
 }) {

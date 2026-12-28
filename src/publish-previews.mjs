@@ -1,7 +1,7 @@
 // The registry of open previews and the listener in front of them.
 // Local route: GET /local/preview?project=<id> lists. POST takes one of
 //   {open: {project, kind, name, port, stop?, conversation?}}  stop = {pid} (a process group leader) or {command}
-//     conversation = the one whose session opens it: the line of its closing stands there (HYPER-6)
+//     conversation = the one whose session opens it: the line of its closing stands there (WEB-6)
 //   {close: {id} | {project, kind?, name?}}
 //   {failed: {project, name, reason, kind?}}
 // Project route: GET /project/preview and POST with the same bodies. The project is the token's and stop takes a pid only.
@@ -35,7 +35,7 @@ const WHY = { branchGone: 'its branch is gone', landed: 'its branch landed', ser
 // Why the room reads that a preview closed when it was asked to: by the owner, or by the session that served it.
 const ASKED = 'closed on request'
 const ROOM = 'room:'
-// What the owner reads of a preview: a sketch, or a showcase for a variant and for a branch's working screen (HYPER-6).
+// What the owner reads of a preview: a sketch, or a showcase for a variant and for a branch's working screen (WEB-6).
 const shownWord = kind => kind === 'sketch' ? 'sketch' : 'showcase'
 // 'sketch home, showcases cart-a, cart-b': the names of the closed entries under what each is to the owner.
 const shownAs = entries => [...new Set(entries.map(({ kind }) => shownWord(kind)))].map(word => {
@@ -397,7 +397,7 @@ export async function create({ env, root, settings: initial, journal, services, 
   }
 
   // Tells each conversation that opened some of them once, in one line, which of its sketches and showcases closed and why, when
-  // all of that is done. A preview that names no conversation is told in none (HYPER-6): `rooms.tell` without one
+  // all of that is done. A preview that names no conversation is told in none (WEB-6): `rooms.tell` without one
   // would use the conversation used last. `closed`: project → [{ entries, why, done }].
   function tellClosed(closed) {
     for (const [project, parts] of closed) {
@@ -483,7 +483,7 @@ export async function create({ env, root, settings: initial, journal, services, 
     },
 
     // The registry as it is, for a reader that must change nothing: no check, so nothing closes and no room is told.
-    // With the conversation that opened each, which `open` resolved: the exhibits name it for a change request (HYPER-53).
+    // With the conversation that opened each, which `open` resolved: the exhibits name it for a change request (WEB-53).
     standing(project) {
       return [...entries.values()].filter(entry => !project || entry.project === project)
         .map(entry => ({ ...view(entry), ...(entry.conversation && { conversation: entry.conversation }) }))

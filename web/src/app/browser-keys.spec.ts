@@ -1,5 +1,5 @@
 // @vitest-environment node
-// What a browser already holds keeps its name. HYPER-59 lists every key, and a new one starts there. The build before
+// What a browser already holds keeps its name. WEB-59 lists every key, and a new one starts there. The build before
 // this one and the build after it read the same browser in turn, and the text being typed goes from one to the other
 // over a reload. A second name would go stale while the other build writes.
 import { readdirSync, readFileSync } from 'node:fs';

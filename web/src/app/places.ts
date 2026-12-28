@@ -1,4 +1,4 @@
-// The open conversations of the lobby or of one room (HYPER-39): what the server said last, and over it what this device
+// The open conversations of the lobby or of one room (WEB-39): what the server said last, and over it what this device
 // changed and the server has not answered yet.
 import { conversationKey, splitKey, type ConversationList, type ConversationRecord } from '../api/conversations';
 import type { Room } from '../api/transport';

@@ -1,4 +1,4 @@
-// The inbox of a room's project: it is read in pages, and an entry is taken out of it (HYPER-45). No model and no session.
+// The inbox of a room's project: it is read in pages, and an entry is taken out of it (WEB-45). No model and no session.
 import { CONTRACT, INBOX_VIEW } from './web-contract.mjs'
 import { projectAccess } from './host-users.mjs'
 

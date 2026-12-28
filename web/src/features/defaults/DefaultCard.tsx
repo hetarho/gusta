@@ -1,4 +1,4 @@
-// The card that asks in a room's conversation whether a candidate becomes a learned default (HYPER-56). A press goes to
+// The card that asks in a room's conversation whether a candidate becomes a learned default (WEB-56). A press goes to
 // the server's route and sends no message: it is not the option buttons of a question (ARCH-23).
 import { useEffect, useRef, useState } from 'react';
 import type { AskedDefault, Candidate, DefaultActions, LearnedList, LearnedScope } from '../../api/defaults';

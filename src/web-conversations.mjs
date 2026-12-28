@@ -1,4 +1,4 @@
-// The conversations of the lobby and of each room (HYPER-39, HYPER-40): which are tabs, what the lists and pages
+// The conversations of the lobby and of each room (WEB-39, WEB-40): which are tabs, what the lists and pages
 // show, and which conversation an event belongs to. It opens no engine. A place is named by its journal stream:
 // `lobby` or `room:<projectId>`.
 import { randomUUID } from 'node:crypto'
@@ -280,7 +280,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       return { conversations: page, next: rest.length > page.length ? cursor(page.at(-1)) : null, last, at: head }
     },
 
-    // The newest message of the place (HYPER-10): of its saved conversations, and of the events of one with a saved turn
+    // The newest message of the place (WEB-10): of its saved conversations, and of the events of one with a saved turn
     // or a first message. The `at` of a record is not it: an empty conversation has the time of its opening there.
     async lastChat(place) {
       const saved = await storeOf(place)

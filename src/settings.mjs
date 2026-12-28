@@ -24,7 +24,7 @@ const integer = (min, max) => ({ values: `integer ${min}-${max}`, accepts: value
 
 // `group` is the purpose a settings screen lists a key under, one of CONTRACT.settingGroups. `server` keys hold for the whole
 // machine, never for one project. `confirm`, in English and Korean, says what a change allows or publishes: a screen saves
-// such a key only after the owner's yes (HYPER-44).
+// such a key only after the owner's yes (WEB-44).
 // `stored` is the former key of a renamed setting and the one key a settings file holds for it: a version before the
 // rename reads, removes and keeps from a project session no other (ARCH-42).
 export const SETTINGS = {
@@ -318,7 +318,7 @@ export async function readGlobalSettings() {
   return handed ? handed.text : readOptional(globalSettingsFile())
 }
 
-// Set in the turns of a conversation that works in a worktree of its project (HYPER-41): the project's folder.
+// Set in the turns of a conversation that works in a worktree of its project (WEB-41): the project's folder.
 export const SETTINGS_PROJECT = 'GUSTA_SETTINGS_PROJECT'
 // How agents run is the project's choice of now. A worktree has it as old as its branch, so in every worktree of the
 // repository these keys are read and saved in the project's folder. The other keys stay with the branch.
@@ -469,7 +469,7 @@ export function configEntries(result, global, t = english => english) {
   })).sort((a, b) => Number(b.key === 'orchestrator') - Number(a.key === 'orchestrator'))
 }
 
-// The entries a run started with. Set by a command of that run, they count in place of the current ones (HYPER-44).
+// The entries a run started with. Set by a command of that run, they count in place of the current ones (WEB-44).
 export const RUN_KEYS = ['agents', 'agents-route', 'agents-models', 'agents-efforts']
 let runEntries = null
 export const runSettings = () => runEntries && [...runEntries.values()]

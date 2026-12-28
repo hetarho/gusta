@@ -9,7 +9,7 @@ import { create, PAIRING, pairingCLI } from '../src/web-pairing.mjs'
 import { createWebServer } from '../src/web-server.mjs'
 
 const PHONE = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36'
-// The device cookie's name, and its former one, which an older version alone sets and reads (HYPER-59).
+// The device cookie's name, and its former one, which an older version alone sets and reads (WEB-59).
 const NAME = 'gusta-web-device', FORMER = 'gusta-hyper-device'
 // What a device gets with a token. The names alone differ from what an older version wrote.
 const setCookies = (token, secure = '') => [NAME, FORMER].map(name => `${name}=${token}; Path=/; Max-Age=34560000; HttpOnly; SameSite=Strict${secure}`)

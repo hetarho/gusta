@@ -1,4 +1,4 @@
-// A project's GUSTA beside the server's, and its install or update (HYPER-46). A field that is missing or of another type
+// A project's GUSTA beside the server's, and its install or update (WEB-46). A field that is missing or of another type
 // is never trusted.
 import { routes, type Room } from './transport';
 

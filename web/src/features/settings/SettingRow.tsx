@@ -1,4 +1,4 @@
-// One setting: its name, what it does, its key and the control that changes it (HYPER-44).
+// One setting: its name, what it does, its key and the control that changes it (WEB-44).
 import { useEffect, useId, useRef, useState } from 'react';
 import type { SettingRow as Row, SettingValue } from '../../api/settings';
 import { fill, settingText, t, type Key, type Language } from '../../i18n/strings';

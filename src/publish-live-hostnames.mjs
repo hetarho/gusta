@@ -1,4 +1,4 @@
-// The owner's host names of the hosted products (HYPER-48, ARCH-32): each has a DNS record, a certificate and a site of the
+// The owner's host names of the hosted products (WEB-48, ARCH-32): each has a DNS record, a certificate and a site of the
 // proxy, all through the token of the connected preview domain. The names are in the products' records, `hosts`.
 // `hostStates` there holds {connected: true} or {reason} for a name. One without an entry was not connected yet.
 // A name with a reason is no site of the proxy and the preview listener refuses it (`openHosts` in src/publish-sites.mjs).

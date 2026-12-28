@@ -1,8 +1,8 @@
-// This device's notifications (HYPER-34): the browser behind one port, and the server's three requests.
+// This device's notifications (WEB-34): the browser behind one port, and the server's three requests.
 import type { Answer } from '../../api/accounts';
 import type { Language } from '../../i18n/strings';
 
-/** A place of the client that a notification without a room opens: the external access section (HYPER-52). */
+/** A place of the client that a notification without a room opens: the external access section (WEB-52). */
 export type PushPlace = 'external';
 export const isPushPlace = (value: unknown): value is PushPlace => value === 'external';
 

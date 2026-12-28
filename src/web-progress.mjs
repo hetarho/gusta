@@ -1,4 +1,4 @@
-// What Live lists of a room's project (HYPER-54): its Yammy candidates without a choice, the sessions
+// What Live lists of a room's project (WEB-54): its Yammy candidates without a choice, the sessions
 // at work and its reports. It only reads: no model, no session, no remote and no write. It reads no task and no inbox entry.
 import { createHash } from 'node:crypto'
 import { readdir, realpath, stat } from 'node:fs/promises'
@@ -129,7 +129,7 @@ async function readWorkers(runtime) {
 }
 
 // The sessions the coordination record holds, with their last sign of life. Nothing is fetched.
-// Only the session rows are read: no inbox entry, no unlanded task and no history of the record (HYPER-54).
+// Only the session rows are read: no inbox entry, no unlanded task and no history of the record (WEB-54).
 export async function readRegistered(inspection, injected) {
   const [{ vibeSession }, { coordActive, sessionActivity }] = await Promise.all([import('./vibe-session.mjs'), import('./vibe-coord.mjs')])
   const context = await vibeSession({ targetRoot: inspection.targetRoot, inspection }, { unborn: true })
@@ -188,7 +188,7 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
   async function read({ id, root }) {
     const at = new Date(clock()).toISOString()
     const [sessions, proposals] = await project(root)
-    // A sketch, a comparison and a branch's working screen stand in the exhibits read (HYPER-53).
+    // A sketch, a comparison and a branch's working screen stand in the exhibits read (WEB-53).
     return { at, proposals: proposals.filter(({ kind }) => kind === 'yammy'), running: { count: sessions.length, sessions } }
   }
 

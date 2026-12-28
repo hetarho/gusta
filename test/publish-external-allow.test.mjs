@@ -133,10 +133,10 @@ const NOTICE_HIDDEN = ['account-switch', 'sign-in', 'screen-skipped', 'owner-ret
 test('each allowed answer is reduced to the scope', () => {
   const room = id => ({ id, name: id, state: 'idle', status: '' })
   assert.deepEqual(filterAnswer('rooms', [{ ...room('a'), root: '/secret' }, room('b')], GRANT), [room('a')])
-  // The state of the project's GUSTA and nothing else of it (HYPER-46).
+  // The state of the project's GUSTA and nothing else of it (WEB-46).
   const kit = { state: 'older', installed: '1.0.0', server: '1.1.0' }
   assert.deepEqual(filterAnswer('rooms', [{ ...room('a'), kit: { ...kit, root: '/secret' } }, { ...room('a'), kit: null }], GRANT), [{ ...room('a'), kit }, { ...room('a'), kit: null }])
-  // The time of the last chat (HYPER-10, HYPER-32), in the scope alone and beside no other new field.
+  // The time of the last chat (WEB-10, WEB-32), in the scope alone and beside no other new field.
   assert.deepEqual(filterAnswer('rooms', [{ ...room('a'), lastChat: 'T', lastAnswer: 'secret' }, { ...room('a'), lastChat: null }, { ...room('b'), lastChat: 'T' }], GRANT), [{ ...room('a'), lastChat: 'T' }, { ...room('a'), lastChat: null }])
   assert.deepEqual(filterAnswer('rooms', [{ ...room('a'), result: 7, results: [7] }, { ...room('a'), result: null }, { ...room('b'), result: 8 }], GRANT), [{ ...room('a'), result: 7 }, { ...room('a'), result: null }])
   const preview = project => ({ id: 'p', project, kind: 'branch', name: 'n', url: 'u', openedAt: 'T', lastSeenAt: 'T' })

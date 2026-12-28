@@ -1,4 +1,4 @@
-// The workspaces of the conversations of a room (HYPER-41), with a small real repository and a played engine.
+// The workspaces of the conversations of a room (WEB-41), with a small real repository and a played engine.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'

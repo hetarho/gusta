@@ -1,4 +1,4 @@
-// What an external session may call and receive (HYPER-32, ARCH-22). Pure: the external listener applies it.
+// What an external session may call and receive (WEB-32, ARCH-22). Pure: the external listener applies it.
 // Everything is an allow-list. A route, frame, field, command, stream or kind that is not named here is refused,
 // so one that is added elsewhere stays closed until this module names it.
 import { WRITTEN } from './conversations.mjs'
@@ -9,7 +9,7 @@ import { CONTRACT } from './web-contract.mjs'
  * @typedef {object} Entry
  * @property {string} name the key in CONTRACT.routes, or the type of a frame
  * @property {boolean} action the owner acted, so the session's idle time starts again
- * @property {boolean} marks the room is marked external (HYPER-33)
+ * @property {boolean} marks the room is marked external (WEB-33)
  * @property {{[name: string]: string}} [params] of a route: its URL-decoded `:name` segments. `id` is a room in scope.
  * @property {boolean} [frame] of a route: its body is a frame, and `allowFrame` decides it, its `action` and its `marks`
  */
@@ -40,7 +40,7 @@ const ROUTES = {
   rights: { ...quiet, answer: ({ requests }, grant) => ({
     requests: requests.filter(({ project, state }) => state === 'waiting' && inScope(grant, project)).map(rightsRequest),
   }) },
-  // The publish cards, ended ones too (HYPER-48). Their answer route is not named.
+  // The publish cards, ended ones too (WEB-48). Their answer route is not named.
   liveRequests: { ...quiet, answer: ({ requests }, grant) => ({ requests: requests.filter(({ project }) => inScope(grant, project)).map(liveRequest) }) },
 }
 
@@ -73,7 +73,7 @@ const COMMANDS = new Set(['/gusta-yammy', '/reply', '/stop', '/cancel', '/choice
 const PROPOSALS = new Set(['reply', 'stop'])
 
 // Engine frame → the fields shown. Accounts, tools, models, access modes, settings and the card of a learned default
-// (`learned`, HYPER-56) are left out: its routes `roomDefaults` and `changeRoomDefault` are not named above either.
+// (`learned`, WEB-56) are left out: its routes `roomDefaults` and `changeRoomDefault` are not named above either.
 const SHOWN = {
   ready: ['images', 'waiting'],
   history: ['messages', 'updated'],
@@ -119,7 +119,7 @@ function roomExhibits(value) {
   return { sketch: { ...view(value.sketch), ...(unsaved && { unsaved }) }, showcase: view(value.showcase) }
 }
 
-// Only the named fields of the line, of a release and of an entry (HYPER-55).
+// Only the named fields of the line, of a release and of an entry (WEB-55).
 function roomReleases(value) {
   const name = release => release ? pick(release, ['name', 'date']) : null
   const entries = list => list.map(entry => pick(entry, ['task', 'text']))

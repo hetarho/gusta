@@ -1,4 +1,4 @@
-// The sketches and showcases of a room as the control plane reads them: `GET /api/rooms/:id/exhibits` (HYPER-53).
+// The sketches and showcases of a room as the control plane reads them: `GET /api/rooms/:id/exhibits` (WEB-53).
 // The read changes nothing.
 import { HttpError, routes, type Transport } from './transport';
 

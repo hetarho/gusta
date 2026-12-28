@@ -82,7 +82,7 @@ function fakeEngine() {
         send({ type: 'start', text })
         if (text === 'wait') return
         send({ type: 'progress', text: 'reading' })
-        // Option buttons: an ordinary answer posts no notice (HYPER-4).
+        // Option buttons: an ordinary answer posts no notice (WEB-4).
         send({ type: 'answer', text: `Finished: ${text}`, choices: ['Go on', 'Enough'], error: false, approval: null })
         if (text === 'run') { world.working = true; await chat.runs(chat.id, { tag: 'run01', works: [] }); send({ type: 'run', state: 'working', status: { step: '#1' } }) }
       },
@@ -180,7 +180,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   await until(notice('done', 'Finished: run'))
   await until(frame(stream, 'run'))
   // The run holds that conversation, so the hand-over goes to a new one, which this project without a commit cannot
-  // give a workspace (HYPER-41). The working conversation gets nothing.
+  // give a workspace (WEB-41). The working conversation gets nothing.
   await assert.rejects(handover('more'), /This project has no commit yet, so a further conversation cannot have a workspace of its own\./)
   assert.deepEqual([engine.received, engine.opened.length], [['hello', 'run'], 1])
 
@@ -237,7 +237,7 @@ setInterval(() => {}, 1000)
   const second = await serve(t, { root, env, deps, cookie })
   const resumed = await second.follow(last)
   await resumed.until(frame(stream, 'run'))
-  // The last chat has the time of the newest past conversation (HYPER-10).
+  // The last chat has the time of the newest past conversation (WEB-10).
   const { at: lastChat, result } = (await second.call('GET', `/api/rooms/${id}/conversations`)).body.conversations[0]
   assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', lastChat, result }])
   working = false

@@ -2391,7 +2391,7 @@ test('a message waits for the end of the turn when the tool takes no input', asy
   assert.deepEqual(saved(setup.events), ['one', 'two'])
 })
 
-test('a line the server told reaches the coordinator once with the next message and stays in the history (HYPER-48)', async t => {
+test('a line the server told reaches the coordinator once with the next message and stays in the history (WEB-48)', async t => {
   const setup = await project(t)
   const { targetRoot: root, events } = setup
   const { env, calls } = await fakeCoordinator(root, 'claude')
@@ -2414,7 +2414,7 @@ test('a line the server told reaches the coordinator once with the next message 
   assert.deepEqual(messages.filter(({ who, text }) => who === 'user' || text === line).map(({ text }) => text), ['publish it', line, 'and now?', 'thanks'])
 })
 
-test('a new session gets the lines the server told earlier with the saved history: another tool, or this one after a restart (HYPER-48)', async t => {
+test('a new session gets the lines the server told earlier with the saved history: another tool, or this one after a restart (WEB-48)', async t => {
   const setup = await project(t), { targetRoot: root } = setup
   const { env, calls } = await fakeCoordinator(root, 'claude')
   await fakeCoordinator(root, 'codex')
@@ -2441,7 +2441,7 @@ test('a new session gets the lines the server told earlier with the saved histor
   }
 })
 
-test('a line told while the coordinator answers stands in that turn when the conversation is opened again (HYPER-48)', async t => {
+test('a line told while the coordinator answers stands in that turn when the conversation is opened again (WEB-48)', async t => {
   const { root, events, open, until } = await reportingChat(t)
   const env = await answeringBin(root), session = await open('new', { ...PASSING, whole: true, env })
   const { conversation } = events.find(event => event.type === 'ready')
@@ -2473,7 +2473,7 @@ test('a line told while the coordinator answers stands in that turn when the con
     ['one', undefined], ['told after one, stopped', undefined], ['About one.', 'stopped']])
 })
 
-test('a cut turn that goes on after a restart is a turn of its own before what waited (HYPER-9)', async t => {
+test('a cut turn that goes on after a restart is a turn of its own before what waited (WEB-9)', async t => {
   const { events, open } = await reportingChat(t)
   const session = await open('new')
   await session.carry({ entries: [{ id: 'g', text: 'go on', images: [], again: true }, { id: 'w', text: 'later', images: [] }] })

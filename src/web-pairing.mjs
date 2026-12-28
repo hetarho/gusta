@@ -17,7 +17,7 @@ export const PAIRING = {
 }
 export const DEVICE_COOKIE = 'gusta-web-device'
 // With its former name, the only one that an older version sets and reads. While a return to such a version is supported
-// (HYPER-59), a token is set under both names and accepted under either. Of two that are paired the present name's counts.
+// (WEB-59), a token is set under both names and accepted under either. Of two that are paired the present name's counts.
 const DEVICE_COOKIES = [DEVICE_COOKIE, 'gusta-hyper-device']
 
 const digest = value => createHash('sha256').update(value).digest()
@@ -166,7 +166,7 @@ export function routes(context, pairing) {
       }
       const cookies = pairing.renew(headers)
       if (cookies) setHeader('set-cookie', cookies)
-      // The pairing page shows the chosen theme too (HYPER-15). A paired device reads it from the theme route.
+      // The pairing page shows the chosen theme too (WEB-15). A paired device reads it from the theme route.
       return { plane: 'control', paired: Boolean(cookies), language: await readUiLanguage(), instance: 'prod', protocol: context.protocol, ...(cookies ? await context.clientBuild() : context.services.theme?.read()) }
     } },
     { ...pair, handler: ({ body }, { headers, setHeader }) => {

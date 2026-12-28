@@ -325,7 +325,7 @@ export function createEngine(mode: MockMode) {
     );
   }
 
-  // --- hosting (HYPER-48). A refusal is the reason, and undefined means done.
+  // --- hosting (WEB-48). A refusal is the reason, and undefined means done.
 
   const product = (id: string): MockProduct => state.live[id] ?? notSetUp;
   const isOnline = () => state.connection.state === 'online';

@@ -34,13 +34,13 @@ function readHandover(text: string | null): Handover | null {
 }
 
 /**
- * The build of this client against the server's (HYPER-47). `build` is null where the client was not built: nothing is
+ * The build of this client against the server's (WEB-47). `build` is null where the client was not built: nothing is
  * compared then. `storage` lives as long as the tab does. `reloaded` says that this page came by a reload.
  */
 export function createClientBuild({ build, storage, reload, reloaded }: {
   build: string | null; storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined; reload: () => void; reloaded: boolean;
 }) {
-  // An external session's device keeps no note of a reload (HYPER-31). A page that came by one just had its client from
+  // An external session's device keeps no note of a reload (WEB-31). A page that came by one just had its client from
   // the server, so the build it is told first is the one the reload was made for.
   let writes = true;
   let isFirst = true;

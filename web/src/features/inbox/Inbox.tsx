@@ -1,4 +1,4 @@
-// A project's inbox in its room (HYPER-45): read by kind, and settled one entry at a time. A confirmation is held while
+// A project's inbox in its room (WEB-45): read by kind, and settled one entry at a time. A confirmation is held while
 // the sheet is open, so that it can be taken back without a request, and is sent when the sheet leaves.
 import { useEffect, useRef, useState } from 'react';
 import { INBOX_KINDS, type InboxActions, type InboxCounts, type InboxEntry, type InboxKind, type UnsavedEntries } from '../../api/inbox';

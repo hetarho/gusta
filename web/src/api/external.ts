@@ -1,4 +1,4 @@
-// External access as a trusted device sees it (HYPER-30, HYPER-31, HYPER-52). No answer but the issue's carries the code's digits,
+// External access as a trusted device sees it (WEB-30, WEB-31, WEB-52). No answer but the issue's carries the code's digits,
 // and no answer or event carries the DNS token.
 import contract from '@contract';
 import type { Answer } from './accounts';
@@ -14,7 +14,7 @@ export type ExternalRequest = ExternalGrant & { id: string; confirm: string; dev
 export type ExternalSession = {
   id: string; device: string; projects: ExternalScope; lobby: boolean; startedAt: string; minutes: number;
 };
-/** A device that may reconnect without a code, until `until` (HYPER-52). */
+/** A device that may reconnect without a code, until `until` (WEB-52). */
 export type ExternalRight = { id: string; device: string; projects: ExternalScope; lobby: boolean; until: string };
 export type External = {
   /** The connected external host name. External access is off without one. */

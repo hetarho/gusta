@@ -81,7 +81,7 @@ test('a session starts as the project user, and its environment travels in a pri
     'GUSTA_CHAT_PROGRESS="/tmp/gusta-turn-x"',
     // ARCH-39: the server's defaults for every project, which the project user cannot read.
     'GUSTA_GLOBAL_DEFAULTS="[\\"Every project line\\"]"',
-    // The settings for every project, which the project user cannot read (HYPER-44).
+    // The settings for every project, which the project user cannot read (WEB-44).
     'GUSTA_GLOBAL_SETTINGS="{\\"file\\":\\"/home/gusta-work/.config/gusta/SETTINGS.md\\",\\"text\\":null}"',
     ...OWN_LINES,
     'GUSTA_YAMMY_AGENTS="say \\"a\\\\b\\""',

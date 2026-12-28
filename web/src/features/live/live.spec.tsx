@@ -630,7 +630,7 @@ it('has no English left in Korean', async () => {
   }
 });
 
-// A publish card in the conversation (HYPER-48).
+// A publish card in the conversation (WEB-48).
 const REQUESTS = `${LIVE}/requests`;
 const asked = {
   id: 'p1', project: project.id, conversation: null, commit: '8b10c2e4d5f6a7', subject: 'Add a search', ahead: 3,
@@ -860,7 +860,7 @@ it('has a card without English in Korean', async () => {
   expect(cards()[0]!.textContent).not.toMatch(/[A-Za-z]{2,}/);
 });
 
-// The count of needed values that are empty (HYPER-48). It holds back no press.
+// The count of needed values that are empty (WEB-48). It holds back no press.
 const emptyBadge = () => view().querySelector('.menu-badge');
 const emptyNote = () => view().querySelector('[role="note"]')?.textContent;
 

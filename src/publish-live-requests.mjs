@@ -1,4 +1,4 @@
-// A project session's requests to publish what its project hosts (HYPER-48): what it asked, what the owner pressed and
+// A project session's requests to publish what its project hosts (WEB-48): what it asked, what the owner pressed and
 // how it ended. A request publishes nothing. Only `answer`, which a trusted device reaches, hands its commit to the engine
 // of src/publish-live.mjs. The commands are the session's text: they are stored and shown here and never run.
 import { randomBytes } from 'node:crypto'
@@ -35,7 +35,7 @@ export function liveRequestMessage({ id, commit, state, reason }) {
  *   value: each is masked.
  * @property {string} id
  * @property {string} project the project id
- * @property {string | null} conversation where its card stands and its end is told. It gives no right (HYPER-18).
+ * @property {string | null} conversation where its card stands and its end is told. It gives no right (WEB-18).
  * @property {string} commit the tip of the release branch when it was asked, and what a press publishes
  * @property {string} subject
  * @property {number | null} ahead commits that the published one lacks, null when nothing was published or Git could not tell
@@ -101,7 +101,7 @@ export function createLiveRequests({ store, services, journal, clock, unavailabl
     return request
   }
 
-  // The conversation needs an answer while a request waits in it (HYPER-18, HYPER-10).
+  // The conversation needs an answer while a request waits in it (WEB-18, WEB-10).
   async function flag(project, conversation) {
     try {
       await services.rooms?.flag(project, 'live', read(project).some(entry => entry.state === 'waiting' && entry.conversation === conversation), conversation)

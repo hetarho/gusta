@@ -148,7 +148,7 @@ it('keeps a room in scope with its commands and no setting', async () => {
   await app.frame({ type: 'answer', text: 'It can be changed.', approval: { id: 'a', action: 'reply' },
     setting: { key: 'yammy-level', value: 'ux', current: 'performance', why: 'Wider.' } });
   await app.frame({ type: 'questions', questions: [{ text: 'Which one?', options: [{ label: 'The first' }] }] });
-  // The line under the title is plain text without a model (HYPER-38, HYPER-32).
+  // The line under the title is plain text without a model (WEB-38, WEB-32).
   const line = app.host.querySelector('.conversation-heading p')!;
   expect(line.textContent).toBe('Idle');
   expect(line.querySelector('button')).toBeNull();
@@ -175,7 +175,7 @@ it('keeps a room in scope with its commands and no setting', async () => {
   await press(viewTab('Sketch'));
   expect(app.host.querySelector<HTMLAnchorElement>('.exhibit a')!.href).toBe('https://topic.example.test/a.html');
   expect(app.host.querySelector<HTMLIFrameElement>('.exhibit iframe')!.src).toBe('https://topic.example.test/a.html');
-  // Live has the record alone: nothing of the hosted product is shown or asked for (HYPER-32).
+  // Live has the record alone: nothing of the hosted product is shown or asked for (WEB-32).
   await app.click('Live');
   expect(app.host.querySelector('.chat-scroll section')).toBeNull();
   expect(app.get.mock.calls.filter(([path]) => path === `/api/rooms/${project.id}/live`)).toEqual([]);
@@ -203,7 +203,7 @@ it('shows the record of a room in scope, and a proposal leads to a new conversat
   await app.click('Live');
   const lines = () => [...app.host.querySelectorAll<HTMLButtonElement>('.record-line')];
   expect(lines().map((line) => line.textContent)).toEqual(['Proposals to choose1›', 'Reports1›']);
-  // No pick opens the inbox (HYPER-32), and nothing says where it is.
+  // No pick opens the inbox (WEB-32), and nothing says where it is.
   expect(text()).not.toContain('inbox');
   await press(lines()[1]);
   await press(app.host.querySelector('.record button.view-row'));
@@ -311,7 +311,7 @@ it('requests nothing outside the external routes and writes nothing on the devic
     await app.emit({ stream: 'system', kind: kind as 'rooms', data: {} });
   }
   await app.emit({ stream: 'system', kind: 'upgrade' as never, data: { state: 'running' } });
-  // Neither the devices that may reconnect nor a waiting reconnect request is shown or asked for (HYPER-32).
+  // Neither the devices that may reconnect nor a waiting reconnect request is shown or asked for (WEB-32).
   for (const name of ['Devices that may reconnect', 'asks to reconnect', 'External access']) expect(text()).not.toContain(name);
   await app.connect('lost');
   await app.connect('online');

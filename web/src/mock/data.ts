@@ -499,7 +499,7 @@ export function runReport(id: string, at: number, room: Room, steps: string[], c
 }
 
 const releaseNames = ['0.4.0', '0.3.1', '0.3.0', '0.2.0', '0.1.0'];
-/** The answer of the release read (HYPER-55), two releases a page. A project without a product has no record. */
+/** The answer of the release read (WEB-55), two releases a page. A project without a product has no record. */
 export function releaseRecord(hosted: boolean, before?: string) {
   if (!hosted) return { record: false, newest: null, published: null, waiting: [], releases: [], next: null };
   const all = releaseNames.map((name, index) => ({

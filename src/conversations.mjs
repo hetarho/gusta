@@ -152,7 +152,7 @@ async function readPrivate(file) {
   return readJSON(file)
 }
 
-// The lines the server told in a conversation (HYPER-48), oldest first: `after` is the turn saved last by then, `at` the time,
+// The lines the server told in a conversation (WEB-48), oldest first: `after` is the turn saved last by then, `at` the time,
 // absent in a line of an earlier version, and `heard` is set once a session got the line. They have their own file, so an
 // earlier version still reads the turns.
 const validTold = line => line && typeof line.id === 'string' && uuid.test(line.id) && validText(line.text) &&

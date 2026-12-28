@@ -1,4 +1,4 @@
-// The devices whose owner turned notifications on, and what is sent to them (HYPER-34, ARCH-24).
+// The devices whose owner turned notifications on, and what is sent to them (WEB-34, ARCH-24).
 // The signing key, the endpoints and the device keys stay in one file: no event, log line or error carries one.
 import { createECDH } from 'node:crypto'
 import nodeFs from 'node:fs'
@@ -119,7 +119,7 @@ export function create({ env, journal, pairedDevices, deps = {} }) {
     unsubscribe(device) {
       if (state.subscriptions.some(entry => entry.device === device)) save({ ...state, subscriptions: state.subscriptions.filter(entry => entry.device !== device) })
     },
-    // An external device asks to reconnect (HYPER-52). The message names no project, device, scope or confirmation
+    // An external device asks to reconnect (WEB-52). The message names no project, device, scope or confirmation
     // number: the owner reads them on the approval. `open` is the place of the client the worker opens at a press.
     reconnectAsked() {
       send(language => [EXTERNAL_TOPIC, { title: TEXTS[language].external, body: TEXTS[language].reconnect, open: EXTERNAL_TOPIC }])

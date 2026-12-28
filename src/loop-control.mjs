@@ -15,7 +15,7 @@ import { sections, tableRows, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 async function announceAccounts(body, { root, env = process.env, lobby = false, call } = {}) {
   if (!lobby && !readEnv(env, ENV.mark)) return
   try {
-    // A return to an older version can replace this copy under a run (HYPER-9). Its files have the former names alone (HYPER-59).
+    // A return to an older version can replace this copy under a run (WEB-9). Its files have the former names alone (WEB-59).
     const { CONTRACT, conversationOfEnv, projectId } = await import('./web-contract.mjs').catch(() => import('./hyper-contract.mjs'))
     const channel = !lobby && Boolean(readEnv(env, ENV.token))
     const send = call ?? (channel

@@ -1,4 +1,4 @@
-// The release line and record of a room's project (HYPER-55): its newest release, what waits, the release that is
+// The release line and record of a room's project (WEB-55): its newest release, what waits, the release that is
 // published when the room hosts the product, and every release in pages. It only reads Git: no model, no session, no
 // fetch and no write. The answer names no branch and no commit.
 import { CONTRACT } from './web-contract.mjs'

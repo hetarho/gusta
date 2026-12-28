@@ -1,4 +1,4 @@
-// The agent tools' part of the lobby's Settings (HYPER-51): each tool's versions, whether it is behind, the server's
+// The agent tools' part of the lobby's Settings (WEB-51): each tool's versions, whether it is behind, the server's
 // last update of it, and the button that updates now.
 import { useEffect, useState } from 'react';
 import type { Tool, ToolsActions, ToolsState } from '../../api/tools';
@@ -7,7 +7,7 @@ import { ageLabel, fill, t, type Language } from '../../i18n/strings';
 
 export type ToolsProps = { tools: ToolsState | null; actions: ToolsActions; now?: () => number };
 
-// The command line tools by their own names (HYPER-51). An account elsewhere is named by its vendor.
+// The command line tools by their own names (WEB-51). An account elsewhere is named by its vendor.
 const names: Record<string, string> = { claude: 'Claude Code', codex: 'Codex', agy: 'agy' };
 const nameOf = (tool: string) => names[tool] ?? tool;
 const lastWords = { updated: 'toolsLastUpdated', current: 'toolsLastCurrent', failed: 'toolsLastFailed', 'not-working': 'toolsLastNotWorking' } as const;

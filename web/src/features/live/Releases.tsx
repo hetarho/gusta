@@ -1,4 +1,4 @@
-// The release line at the top of Live and the record it opens (HYPER-55): the newest release with its date, the published
+// The release line at the top of Live and the record it opens (WEB-55): the newest release with its date, the published
 // one when it is another, and `waiting <n>` while entries wait. Opened, the waiting entries come first and then every
 // release, newest first. It only reads: nothing here starts a release or publishes.
 import { useCallback, useEffect, useId, useRef, useState } from 'react';

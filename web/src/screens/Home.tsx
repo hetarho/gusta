@@ -75,7 +75,7 @@ export function Home({ lang, rooms, screens, unread, latestNotice, navigate, ext
                 <span className="room-mark" aria-hidden="true">{Array.from(room.name)[0]?.toUpperCase()}</span>
                 <span className="room-text">
                   <strong>{room.name}</strong>
-                  {/* The status gives way first: the time is shown whole (HYPER-10). */}
+                  {/* The status gives way first: the time is shown whole (WEB-10). */}
                   <span className="flex gap-2">
                     <small className="min-w-0">{roomStatusLabel(lang, room)}</small>
                     {chat && <span className="room-time ml-auto shrink-0 whitespace-nowrap type-secondary text-muted">{chat}</span>}

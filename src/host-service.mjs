@@ -24,7 +24,7 @@ export async function selectedVersion(env, read = readlink) {
 
 // prod alone runs turns. `mixed` signals the server first, which ends them itself, and then kills what is left of the
 // lobby's, also after a server that was killed. Project sessions and the work they start are in units of their own
-// (src/host-launch.mjs) and go on (HYPER-9). The limit bounds a stop that a process of another user holds up.
+// (src/host-launch.mjs) and go on (WEB-9). The limit bounds a stop that a process of another user holds up.
 const STOPPING = { prod: 'KillMode=mixed\nTimeoutStopSec=30\n' }
 // Both instances use the same unit format. Only prod is enabled across reboots.
 export async function writeHostUnit({ name, root, home, env, PATH, executable, instance = 'prod', fs = { mkdir, writeFile } }) {

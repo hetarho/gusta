@@ -209,7 +209,7 @@ export async function startDev(deps = {}) {
   return { address: devAddress(settings) }
 }
 
-// The private HTTPS mapping outlives its server, and would then open whatever takes the port next (HYPER-5).
+// The private HTTPS mapping outlives its server, and would then open whatever takes the port next (WEB-5).
 async function unserveDev(deps, call) {
   try {
     const settings = await settingsFor(deps)

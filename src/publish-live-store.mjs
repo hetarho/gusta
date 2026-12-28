@@ -9,7 +9,7 @@ import { webStateDir } from './web-contract.mjs'
 // `keep`: versions kept per project. `answerMs`: how long a publishing waits for a version's first answer.
 // `restartLimit` within `restartWindowMs`: starts after which a unit that keeps ending is left stopped.
 // `recordBytes`: cap of one build record. `outputBytes`: cap of one version's output file.
-// `namedValues`: values a project names at most. `namedTextChars`: cap of each text about one (HYPER-48).
+// `namedValues`: values a project names at most. `namedTextChars`: cap of each text about one (WEB-48).
 export const LIVE = {
   keep: 5, answerMs: 60_000, restartLimit: 5, restartWindowMs: 600_000, recordBytes: 262_144, outputBytes: 1_048_576,
   namedValues: 50, namedTextChars: 200,

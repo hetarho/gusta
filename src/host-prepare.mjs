@@ -1,4 +1,4 @@
-// The signed-in agent installs what the check still reports missing (HYPER-8). It works as the lobby does: as the
+// The signed-in agent installs what the check still reports missing (WEB-8). It works as the lobby does: as the
 // service user, in the root folder and in the lobby's own conversation, so the administrator knows later what it installed.
 import { ACTIVITIES, activityLabel } from './chat-activity.mjs'
 import { editorChat } from './editor-chat.mjs'
@@ -16,7 +16,7 @@ export const INSTALL = {
   agy: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
 }
 
-// How the server updates a tool it installed as above (HYPER-51), and where its newest version is read
+// How the server updates a tool it installed as above (WEB-51), and where its newest version is read
 // (docs/design-notes.md "Agent tool updates"). An npm install is updated through npm, to the version that was read:
 // the same command as the first install with that version, so neither can drift and none installs an earlier one.
 // agy has no package: its own command takes the newest version, and its manifest is asked for the server's platform.

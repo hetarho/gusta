@@ -1,4 +1,4 @@
-// The learned defaults of a room for the web client (HYPER-56, ARCH-39): the card of an asked candidate and the routes
+// The learned defaults of a room for the web client (WEB-56, ARCH-39): the card of an asked candidate and the routes
 // of the menu's sheet. No model and no session: a press is written at once through src/learned-defaults.mjs.
 import { CONTRACT, webStateDir } from './web-contract.mjs'
 import { projectAccess } from './host-users.mjs'
@@ -75,7 +75,7 @@ export function create({ env, services, deps = {} }) {
     conversations: LEARNED_LIMITS.conversations,
   })
 
-  // The closed line of an answered card (HYPER-56). It is kept with the conversation that asked, so reopening it and a
+  // The closed line of an answered card (WEB-56). It is kept with the conversation that asked, so reopening it and a
   // restart show the same line, and the next session of the conversation reads the owner's answer.
   async function close(id, candidate, result) {
     if (!candidate.asked) return

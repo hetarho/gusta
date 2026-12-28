@@ -1,4 +1,4 @@
-// Whether a project's GUSTA fits the server's, and its install or update (HYPER-46). A project whose GUSTA is missing or
+// Whether a project's GUSTA fits the server's, and its install or update (WEB-46). A project whose GUSTA is missing or
 // older is held: its room starts nothing new. The version comes from the project's lock, and no model is called.
 import { chmod, lstat, mkdir, mkdtemp, readFile, rm, rmdir, unlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -69,7 +69,7 @@ export function unfitReason(t, facts) {
 }
 
 // Whether the project has no GUSTA for the tool: none in the folder and none that came from the land branch. The
-// refusal then carries the reason `tool-kit`, and the install for that tool helps (HYPER-46).
+// refusal then carries the reason `tool-kit`, and the install for that tool helps (WEB-46).
 export const lacksTool = ({ shared, bare, busy, files, detail }) => Boolean(shared || bare && !busy && !files?.length && !detail)
 
 // Tool → whether the project has GUSTA for it: the entry skill in one of the tool's layouts, in the commit of the land
@@ -97,7 +97,7 @@ function unfitStep(t, { busy, files, detail }) {
     '이 작업 공간이 land 브랜치에서 가져올 것이 없습니다. 필요한 GUSTA 파일을 land 브랜치에 커밋한 뒤 다시 보내세요.')
 }
 
-// The same for an external session, which learns nothing of the tools and the setup (HYPER-32).
+// The same for an external session, which learns nothing of the tools and the setup (WEB-32).
 export const unfitOutside = t => t('GUSTA is not ready in the folder of this conversation. Prepare it from a trusted device, then send the message again.',
   '이 대화의 폴더에 GUSTA가 준비되어 있지 않습니다. 신뢰 기기에서 준비한 뒤 다시 보내세요.')
 
@@ -140,7 +140,7 @@ async function keepFiles(root, names) {
 
 const remoteTip = async (session, ref) => (await runRemote(session, ['ls-remote', session.remote, ref])).split('\t')[0] || null
 
-// Publishes `commit` on the branch `ref`, whatever the project's push setting says (HYPER-46), when the remote branch stands
+// Publishes `commit` on the branch `ref`, whatever the project's push setting says (WEB-46), when the remote branch stands
 // at `before`, the commit under it. It never forces, creates no branch there and never throws. It answers {publish, detail?}:
 // one of CONTRACT.kitPublishing, with a line of Git for `failed`. Without a new commit `before` is `commit` itself.
 async function publishCommit(session, ref, commit, before) {
@@ -169,7 +169,7 @@ async function entriesOf(git, commit) {
   }))
 }
 
-// Before a commit is written on the local land branch, the branch takes what the remote one already carries (HYPER-46).
+// Before a commit is written on the local land branch, the branch takes what the remote one already carries (WEB-46).
 // It moves only forward and never by a merge, and the folder that has it checked out follows. A remote that cannot be
 // read or has no such branch and a local branch with commits of its own leave the branch and that folder as they were:
 // the update then commits as without a remote, and the answer is null. So do changes in that folder in the way of the
@@ -204,7 +204,7 @@ async function followRemote(root, session) {
 }
 
 // Gives the land branch GUSTA's files as the folder's commit has them, in a commit of their own and without a checkout
-// (HYPER-46). `names`: the files of the folder's commit. It answers
+// (WEB-46). `names`: the files of the folder's commit. It answers
 // {land: 'committed', landPublish, landPublishDetail?} as publishCommit says, {land: 'same'} or
 // {land: 'refused', landReason?, landFiles?, landDetail?} with `landDetail` a line of Git, and never throws.
 async function reachLand(root, { session, commit, names, message, version }) {
@@ -316,7 +316,7 @@ async function takenSince(git, base, land) {
 }
 
 // Commits GUSTA's own files as the commit `land` has them on the branch a workspace is on, and nothing else of it
-// (HYPER-46). It answers {commit}, {refused: 'changed', files} for files the workspace changed itself,
+// (WEB-46). It answers {commit}, {refused: 'changed', files} for files the workspace changed itself,
 // {refused: 'failed', detail} with the folder as before, or false when there is nothing to take. It never throws.
 export async function takeFiles(folder, land) {
   const git = gitAt(folder), tops = ['--', ...OWN_TOPS]
@@ -365,7 +365,7 @@ export async function takeFiles(folder, land) {
 // Installs GUSTA in a project's folder and commits the files of the installer alone, on the branch the folder is on. From
 // another branch than the land branch, the land branch gets the same files too. Runs as the project user when there is
 // one. `layout` is for a project without GUSTA. A project that has it keeps the agents its lock names, and gets `layout`
-// beside them with `addLayout` alone (adding a project, HYPER-7). It answers
+// beside them with `addLayout` alone (adding a project, WEB-7). It answers
 // {commit, publish, publishDetail?, land, ...} with `publish` as publishCommit says and `land` null or as reachLand says,
 // or {refused, files?, detail?}. On the land branch
 // the folder first moves on to what the remote one carries: when that has the same lock and files, nothing is committed
@@ -387,7 +387,7 @@ export async function changeKit(root, { version, layout, addLayout = false }) {
     return { publish, ...detail && { publishDetail: detail } }
   }
   const { files, packageVersion } = await readLock(root), first = !Object.keys(files).length
-  // The server's version would take the project back (HYPER-46: a newer one is not held).
+  // The server's version would take the project back (WEB-46: a newer one is not held).
   if (!first && SEMVER.test(packageVersion ?? '') && compareVersions(packageVersion, version) > 0) {
     return { commit: head, ...await published(head), land: null, installed: packageVersion }
   }
@@ -485,7 +485,7 @@ function refusalText(t, { refused, files = [], detail, tool, installed, server }
   }[refused]()
 }
 
-// Why adding a project left it without GUSTA (HYPER-7), as one line in the owner's UI language.
+// Why adding a project left it without GUSTA (WEB-7), as one line in the owner's UI language.
 export async function installRefusal(result) {
   const t = translator(await readUiLanguage())
   return `${t('GUSTA was not installed in this project.', '이 프로젝트에 GUSTA를 설치하지 못했습니다.')} ${refusalText(t, result)}`

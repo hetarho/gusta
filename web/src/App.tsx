@@ -100,7 +100,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     else store.navigate(null);
   }
 
-  // The external access section is on the Connection tab of Settings (HYPER-52). An external session has no such notification.
+  // The external access section is on the Connection tab of Settings (WEB-52). An external session has no such notification.
   function openAskedPlace() {
     if (store.getState().phase !== 'home' || askedPlace.current === null) return;
     askedPlace.current = null;
@@ -128,7 +128,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     openAsked();
   }), [store]);
 
-  // The model control is of the shown conversation: its choice is read when that one comes to the screen (HYPER-38).
+  // The model control is of the shown conversation: its choice is read when that one comes to the screen (WEB-38).
   const modelKey = chatView?.stream;
   useEffect(() => { if (modelKey) store.loadModel(modelKey); }, [modelKey]);
 
@@ -178,14 +178,14 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     }
   }
 
-  // An external session reads only the open tabs of the lobby (HYPER-32): one that was closed gives way to another.
+  // An external session reads only the open tabs of the lobby (WEB-32): one that was closed gives way to another.
   const lobbyTabs = external ? openTabs(state, lobbyStream) : [];
   const lobbyClosed = lobbyTabs.length > 0 && !lobbyTabs.some(({ id }) => id === state.places[lobbyStream]?.shown);
   useEffect(() => { if (lobbyClosed) store.showConversation(lobbyStream, lobbyTabs.at(-1)!.id); }, [lobbyClosed]);
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
-  // The external page asks for no install (HYPER-31). Its origin never becomes a trusted device's.
+  // The external page asks for no install (WEB-31). Its origin never becomes a trusted device's.
   const isExternal = Boolean(external);
   useEffect(() => {
     if (isExternal) document.querySelector('link[rel="manifest"]')?.remove();
@@ -199,7 +199,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   // The room's status or the lobby's version.
   const statusLine = room ? roomStatusLabel(lang, room)
     : version ? fill(t(lang, 'versionRunning'), { version: version.running }) : '';
-  // The control in the input box for the orchestrator's tool and model (HYPER-38). An external session has none (HYPER-32).
+  // The control in the input box for the orchestrator's tool and model (WEB-38). An external session has none (WEB-32).
   function modelControl(stream: string) {
     if (external) return null;
     const key = shownKey(state, stream);
@@ -216,7 +216,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
 
   const reasonNotToStart = state.dev ? t(lang, 'devBanner')
     : state.connection === 'online' ? undefined : t(lang, state.connection);
-  // A held room starts nothing new, and what would start says why (HYPER-46).
+  // A held room starts nothing new, and what would start says why (WEB-46).
   const kit = heldKit(room);
   const heldReason = kit && kitReason(lang, kit);
   const newReason = state.dev ? reasonNotToStart : heldReason ?? reasonNotToStart;
@@ -237,12 +237,12 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     showChat(view);
     void store.openSetting(chat, key);
   }
-  // What the inbox puts into the input box of the room's open conversation (HYPER-45). The owner sends it.
+  // What the inbox puts into the input box of the room's open conversation (WEB-45). The owner sends it.
   function quoteInRoom(view: View, chat: View, text: string) {
     showChat(view);
     store.quoteInDraft(chat.stream, text);
   }
-  // What the rows of the record in a room's Live lead to (HYPER-54). None sends or starts anything.
+  // What the rows of the record in a room's Live lead to (WEB-54). None sends or starts anything.
   function recordPicks(view: View, id: string): RecordPicks {
     // As the new-conversation button: not in a held room and not without a connection.
     return heldReason || reasonNotToStart ? {} : {
@@ -275,7 +275,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       },
     };
   }
-  // What the picks of a room's Sketch and Showcase lead to (HYPER-53). None sends or starts anything.
+  // What the picks of a room's Sketch and Showcase lead to (WEB-53). None sends or starts anything.
   function exhibitPicks(view: View, chat: View, id: string): ExhibitPicks {
     return {
       say: (text, conversation) => {
@@ -297,12 +297,12 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     if (view.stream === lobbyStream) {
       return !external && <NewConversation lang={lang} reason={reasonNotToStart} start={() => void store.newLobbyConversation()} />;
     }
-    // An external session starts one too: its allow-list names it for every room it sees (HYPER-32).
+    // An external session starts one too: its allow-list names it for every room it sees (WEB-32).
     return room && <NewConversation lang={lang} reason={newReason} start={() => startInRoom(view, room.id)} />;
   }
   function tabLine(view: View) {
     const { stream } = view;
-    // An external session closes no tab, and of the lobby it only reads the open ones (HYPER-32).
+    // An external session closes no tab, and of the lobby it only reads the open ones (WEB-32).
     const readOnly = Boolean(external) && stream === lobbyStream;
     return (
       <Tabs state={state} stream={stream} show={(id) => store.showConversation(stream, id)} readOnly={readOnly}

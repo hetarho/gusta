@@ -1,4 +1,4 @@
-// When the server looks at its agent tools and when it updates them (HYPER-51): every TOOLS_UPDATE.checkMinutes by
+// When the server looks at its agent tools and when it updates them (WEB-51): every TOOLS_UPDATE.checkMinutes by
 // itself, and on the owner's command from a terminal or a trusted device. What a version is and how a tool is updated
 // is src/host-tools.mjs. No model is called.
 import { parseArgs } from 'node:util'
@@ -69,7 +69,7 @@ export async function create(context) {
   async function run(mode, begun) {
     if (running) throw new ToolsRefusal('An update of the agent tools is already running.')
     const { owner } = services
-    // A move to another version restarts the server (HYPER-20).
+    // A move to another version restarts the server (WEB-20).
     if (owner?.paused?.()) return { working: [{ kind: 'move', name: 'A move of the server to another version' }] }
     running = mode
     const release = owner?.hold?.(TOOLS_HOLD)
@@ -117,7 +117,7 @@ export async function create(context) {
     if (running || waiting) throw new ToolsRefusal('An update of the agent tools is already running.')
   }
 
-  // The update by hand: every tool that is behind, also with the setting off (HYPER-51). Refused, with what works,
+  // The update by hand: every tool that is behind, also with the setting off (WEB-51). Refused, with what works,
   // while work goes on. Resolves to { state, done } when the update has started: `done` ends with it and never rejects, and
   // resolves to the error of an update that threw.
   async function start() {

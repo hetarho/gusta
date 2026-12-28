@@ -1105,7 +1105,7 @@ export async function detachWork(options, deps = {}) {
 // graceful stop; later ones are absorbed while it stops children and records state.
 export async function workRunHost(file, deps = {}) {
   const { options, result: resultFile, kept } = JSON.parse(await readFile(file, 'utf8'))
-  // The host is another process: the settings the run started with come along in its file (HYPER-44).
+  // The host is another process: the settings the run started with come along in its file (WEB-44).
   if (kept) keepRunSettings(kept)
   await rm(file, { force: true })
   const stopping = new AbortController()

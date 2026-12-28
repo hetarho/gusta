@@ -146,7 +146,7 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
 ## 상시 서버 (`gusta vps`)
 - 서비스 표(`src/web-contract.mjs`의 `SERVICES`·`WEB_COMMANDS`): 서버와 CLI는 모듈을 정적으로 import하지 않고 표를 따라 싣는다. 생성·종료 순서가 한 곳에 있고, 빌드에 없는 모듈은 건너뛰므로 모듈을 따로 만들어 더할 수 있다. 있는 모듈의 로드 실패는 그대로 던진다. 미리보기 리스너는 제어 서버를 import하지 않는다(두 평면 분리).
 - 저널(`src/web-journal.mjs`): 모든 스트림이 append-only JSONL 위의 id 하나를 쓴다. 다시 연결한 휴대폰은 마지막 id부터 이어 받고, 재시작한 서버는 같은 파일에서 방과 알림을 되살린다. 줄바꿈이 사건의 확정이라 중간에 죽어 찢긴 꼬리는 잘라 내고, 파일을 돌려 크기를 제한한다. DB 없이 런타임 의존성 0을 지킨다.
-- prod unit의 `KillMode=mixed`(`src/host-service.mjs`): 서버가 멈추거나 죽으면 로비 턴의 에이전트 프로세스도 끝난다(HYPER-9). `process`였을 때는 끊긴 턴의 도구가 서버 밖에 남았다. 방의 턴과 거기서 시작한 실행은 `src/host-launch.mjs`가 만든 별도 시스템 unit에 있어 이 설정에 닿지 않는다. 로비 턴이 서비스로 만들지 않고 뒤에 띄운 프로세스는 서버와 함께 끝난다. dev와 watcher는 턴을 돌리지 않으므로 `process`를 유지한다.
+- prod unit의 `KillMode=mixed`(`src/host-service.mjs`): 서버가 멈추거나 죽으면 로비 턴의 에이전트 프로세스도 끝난다(WEB-9). `process`였을 때는 끊긴 턴의 도구가 서버 밖에 남았다. 방의 턴과 거기서 시작한 실행은 `src/host-launch.mjs`가 만든 별도 시스템 unit에 있어 이 설정에 닿지 않는다. 로비 턴이 서비스로 만들지 않고 뒤에 띄운 프로세스는 서버와 함께 끝난다. dev와 watcher는 턴을 돌리지 않으므로 `process`를 유지한다.
 - 끊긴 턴(`src/web-turns.mjs`): 죽은 서버는 아무것도 쓰지 못하므로 정지할 때가 아니라 다음 시작에서 저널의 열린 턴을 닫는다. 방에 끊긴 턴이 있었으면 남은 `gusta-room-*` unit도 멈춘다 — 그 unit의 `KillMode=process`라 도구만 끝나고 따로 띄운 실행은 남는다.
 - 재시작을 넘는 대기 메시지(`src/web-waiting.mjs`): 사진이 디스크에 남는 시간을 줄이려고 늘 저장하지 않고 정지할 때만 쓴다. 그래서 강제 종료된 서버의 대기 메시지는 남지 않는다. 다음 서버는 버전 이동의 시작 검사가 끝난 뒤에 전달한다 — 검사에 실패해 되돌아가면 재시작이 한 번 더 있어 방금 시작한 턴이 끊긴다. 이동 상태(`move`)는 업그레이드 상태와 따로 둔다: 되돌리기에는 업그레이드 기록이 없다.
 - 버전 이동 중에는 턴이 시작되지 않는다(`paused()`, `src/web-owner-view.mjs`): 서버가 마지막 응답 확인과 같은 단계에서 켜고, 다음 서버는 시작 검사가 끝날 때까지 켠 채 시작한다. 막는 곳은 대화 엔진 하나다 — 어느 경로로 엔진이 열려도 같은 조건을 받는다. 엔진이 없는 대화의 메시지와 사진은 엔진을 열지 않고 대기 파일에 바로 넣는다: 여는 시간이 서버의 남은 시간보다 길 수 있다. 여는 도중에 이동이 시작되면(`pausing()`) 기다리던 요청도 그렇게 끝낸다. 재시작이 오지 않으면 시작 검사 시간의 두 배 뒤에 풀고 전달한다.
@@ -160,12 +160,12 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
   - 두 사용자가 있는 서버에서 로그인을 프로필과 따로 둘 수 없는 도구(agy)는 계정 하나에 로그인이 둘이다(ARCH-16·ARCH-18): 서비스 사용자의 것은 로비가, 프로젝트 사용자의 것은 프로젝트 세션이 쓴다. 둘 사이에 공유하는 것은 없고 라벨은 하나다. 프로젝트 사용자의 프로필은 그 사용자의 홈에 있고(`ownPlace`), 서버는 라벨만 넘긴다(`handOverAccounts`). `signInPlace()`의 role과 `ownSignIn(tool)`이 이 경우를 가린다.
   - 프로젝트 세션의 카탈로그는 그런 도구가 없거나 로그인이 안 됐으면 `status: signed-out-for-projects`를 낸다(`installed`는 그대로). 서버가 방용 로그인 때 도구를 설치하므로 그 전에 바이너리가 없는 것은 정상이다. `gusta agents`는 그 도구에 계정 화면에서 방용 로그인을 하라는 한 줄을 내고, 배정은 그 도구를 고르지 않는다. 서비스 사용자의 `gusta accounts`(`gusta agents accounts list`와 같다)는 그 계정을 로비 줄과 프로젝트 세션 줄로 보인다.
 - 외부 접속을 제어 리스너가 아닌 세 번째 리스너로 두고 허용 목록으로 연다(`src/publish-external-listener.mjs`·`src/publish-external-allow.mjs`, ARCH-22): 제어 리스너에 세션 종류만 더하면 새 route·frame·event가 기본으로 열린다. 따로 둔 리스너는 목록이 이름 붙인 것만 싣고, 재생·실시간 event가 같은 필터를 지난다. 목록에 있는 frame이라도 문장에 도구·모델 같은 설정 값이 들어가면 엔진이 `private: true`를 붙이고 필터가 통째로 버린다: 필터는 문장 속의 값을 알아볼 수 없다. 페어링·`/local/`·`/project/` route는 아예 올리지 않고 두 리스너는 서로의 cookie를 받지 않는다. 프록시 뒤 loopback이라 접속 주소는 아무것도 증명하지 않으므로 코드 입력 제한도 서버 전체로 센다.
-- 외부 표시는 메시지가 아니라 방에 붙는다(HYPER-33): 프로젝트 세션은 모두 한 사용자·한 채널로 권한을 요청해 서버가 어느 입력의 작업인지 가릴 수 없고, 외부 입력은 대화 맥락에 남는다. 명령받은 대화는 새 대화가 시작돼도 계속되므로 `rights.json`이 방의 표시와 함께 그 대화들(`commanded`)을 적는다. 신뢰 기기의 새 대화는 그 대화가 모두 닫히고 조용할 때만 방의 표시를 끝내며, 세션 종료와 재시작은 끝내지 않는다. 방이 열리는 동안 상태가 바뀔 수 있어 리스너는 frame을 넘기기 전과 뒤에 두 번 표시한다.
-- 대화 저장소(`src/conversations.mjs`): 폴더마다 `<key>/`에 대화당 이어 쓰는 JSONL 하나와 목록(`index.json`)을 둔다. 목록은 파일 크기·시각이 다르면 다시 만든다. 대화 수나 길이 때문에 지우지 않으며, `snapshot()`·`context()`만 조정자에게 보일 만큼 자른다. 이전 버전의 `<key>.json`은 읽어 들이기만 한다 — 이전 버전으로 돌아간 서버가 이력을 찾아야 한다(HYPER-25). 거기서 가져온 대화를 `/clear`하면 `<id>.cleared.json`이 되살아나지 않게 막는다.
+- 외부 표시는 메시지가 아니라 방에 붙는다(WEB-33): 프로젝트 세션은 모두 한 사용자·한 채널로 권한을 요청해 서버가 어느 입력의 작업인지 가릴 수 없고, 외부 입력은 대화 맥락에 남는다. 명령받은 대화는 새 대화가 시작돼도 계속되므로 `rights.json`이 방의 표시와 함께 그 대화들(`commanded`)을 적는다. 신뢰 기기의 새 대화는 그 대화가 모두 닫히고 조용할 때만 방의 표시를 끝내며, 세션 종료와 재시작은 끝내지 않는다. 방이 열리는 동안 상태가 바뀔 수 있어 리스너는 frame을 넘기기 전과 뒤에 두 번 표시한다.
+- 대화 저장소(`src/conversations.mjs`): 폴더마다 `<key>/`에 대화당 이어 쓰는 JSONL 하나와 목록(`index.json`)을 둔다. 목록은 파일 크기·시각이 다르면 다시 만든다. 대화 수나 길이 때문에 지우지 않으며, `snapshot()`·`context()`만 조정자에게 보일 만큼 자른다. 이전 버전의 `<key>.json`은 읽어 들이기만 한다 — 이전 버전으로 돌아간 서버가 이력을 찾아야 한다(WEB-25). 거기서 가져온 대화를 `/clear`하면 `<id>.cleared.json`이 되살아나지 않게 막는다.
 - 서버가 대화에 남긴 줄(공개 요청의 끝 등)은 턴이 아니라 대화 옆의 `<id>.told.json`에 둔다. JSONL에 새 모양의 줄을 넣으면 이전 버전이 그 대화 전체를 읽지 못한다. 각 줄은 그때 마지막으로 저장된 턴과 시각을 적는다. 턴은 자기와 뒤 묶음이 시작된 시각(`starts`)을 저장하므로, 턴이 진행되는 동안 남긴 줄은 다시 열어도 그 턴의 메시지와 답 사이에 보인다. 줄은 다음 메시지와 함께 조정자에게 한 번 전해지고, 그 뒤에는 새 세션이 받는 저장 이력(`context()`)에 들어간다. 모델을 따로 부르지 않는다.
 - 서버의 탭(`src/web-conversations.mjs`, `conversations.json`): 장소(로비·방)마다 탭 순서, 마지막에 쓴 대화, 프로젝트 폴더를 쓰는 대화를 둔다. 이전 버전의 `rooms.json`·`lobby/conversation.json`은 읽기만 하고, 바뀌지 않은 장소는 저장하지 않아 그 파일이 계속 근거다.
 - 저널의 스트림 이름은 `lobby`·`room:<id>` 그대로이고 대화는 사건의 `conversation` 필드다: 외부 접속의 범위와 이전 버전이 스트림 이름을 읽고, 스트림 하나로 재접속과 옛 페이지가 그대로 이어진다. `conversation`이 없는 옛 사건은 그 앞의 `ready` frame과 이전 파일이 말하는 대화에 센다.
-- 작업 공간은 대화마다 하나다(`src/web-workspaces.mjs`, HYPER-41): 조정자는 자기 작업 폴더에서 직접 고치고 브랜치를 바꾸므로 두 대화가 한 폴더를 쓰면 서로 덮어쓴다. 첫 대화는 프로젝트 폴더에 남아 대화 하나만 쓰는 방은 전과 같다. 작업 공간은 Git의 worktree 기록으로 다시 찾고, 반영하지 않은 작업이 있을 수 있어 지우지 않는다.
+- 작업 공간은 대화마다 하나다(`src/web-workspaces.mjs`, WEB-41): 조정자는 자기 작업 폴더에서 직접 고치고 브랜치를 바꾸므로 두 대화가 한 폴더를 쓰면 서로 덮어쓴다. 첫 대화는 프로젝트 폴더에 남아 대화 하나만 쓰는 방은 전과 같다. 작업 공간은 Git의 worktree 기록으로 다시 찾고, 반영하지 않은 작업이 있을 수 있어 지우지 않는다.
 
 ### 테마 (`src/web-theme.mjs`)
 서버가 테마 선택을 저장하고 저널로 알린다. 기기마다 다른 선택을 두지 않아 모든 화면이 같은 모습을 즉시 보인다.
@@ -314,7 +314,7 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
   - 돌아온 메시지는 이미 기다리던 메시지보다 앞에 전달한다. 이미 기다리는 메시지가 있으면 새 메시지는 넘기지 않고 그 뒤에 둔다 — 보낸 순서를 지킨다.
   - 한 턴의 메시지 합이 24,000자를 넘게 되는 메시지는 넘기지 않고 대기시킨다. 비밀 값이 든 메시지는 알림으로 거절한다.
   - 기록에는 턴의 메시지와 읽힌 메시지를 합친 `chat.history.request` 하나를 답변과 함께 남긴다.
-- 조정자의 모델(HYPER-38)은 턴이 시작할 때 `modelChoice()`로 도구별 선택(`{ [tool]: model }`)을 한 번 받고 같은 네이티브 세션에 `--model`로 넘긴다. 도구는 라우팅 뒤에 정해지므로 도구 하나의 모델이 아니라 선택 전체를 받는다 — 라우팅이나 Yammy 상태를 기다리는 사이에 바뀐 선택은 다음 턴의 것이다. 모델만 바뀌면 조정자를 새로 열지 않는다. `modelChoice`가 없는 VS Code와 터미널은 대화 내내 `model` 하나를 쓴다.
+- 조정자의 모델(WEB-38)은 턴이 시작할 때 `modelChoice()`로 도구별 선택(`{ [tool]: model }`)을 한 번 받고 같은 네이티브 세션에 `--model`로 넘긴다. 도구는 라우팅 뒤에 정해지므로 도구 하나의 모델이 아니라 선택 전체를 받는다 — 라우팅이나 Yammy 상태를 기다리는 사이에 바뀐 선택은 다음 턴의 것이다. 모델만 바뀌면 조정자를 새로 열지 않는다. `modelChoice`가 없는 VS Code와 터미널은 대화 내내 `model` 하나를 쓴다.
   - 실측(261224, Claude Code 2.1.357·codex-cli 0.179.0·agy 1.6.4, 짧은 턴 세 번씩): `claude --resume <id> --model <m>`, `codex exec resume <id> --model <m>`, `agy --conversation <id> --model <m>`은 세션 ID와 기록을 그대로 두고 새 모델로 돈다.
   - 모델 없이 이어 가면 Claude와 Codex는 마지막 턴의 모델에 머물고 agy는 자기 설정의 모델을 쓴다. 그래서 자동으로 되돌린 첫 턴에만 `src/own-model.mjs`가 도구 설정의 모델을 읽어 넘긴다. `claude --model default`는 설정이 아니라 계정의 기본 모델로 돌아 쓰지 않는다.
   - 설정 모델 읽기는 모델을 부르지 않는다. Claude는 `-p /usage`의 `init` 이벤트(비용 0, 이 기기에서 5.2초), Codex는 `app-server`의 `config/read`(0.6초)이고 값이 없으면 `model/list`의 `isDefault`다. `USAGE_COMMANDS`와 달리 설정 출처를 끊지 않는다 — 그 설정을 묻는 것이다.
@@ -741,7 +741,7 @@ Measured on 2026-12-27 (T567) with agy 1.6.4 as the project user of the always-o
 
 ## Agent tool updates (2026-12-26)
 
-Measured for T526 as the project user on the server (Linux x86-64): Claude Code 2.1.358, Codex 0.180.0, agy 1.6.4. Only versions, help texts, public pages and public version sources were read. **No update command was run**: a tool may not be replaced under a working session (HYPER-51), so whether each command succeeds in the server's install form is still to be seen at the server's first real update. `src/host-tools.mjs` reads and updates; the commands are `UPDATE` beside `INSTALL` in `src/host-prepare.mjs`.
+Measured for T526 as the project user on the server (Linux x86-64): Claude Code 2.1.358, Codex 0.180.0, agy 1.6.4. Only versions, help texts, public pages and public version sources were read. **No update command was run**: a tool may not be replaced under a working session (WEB-51), so whether each command succeeds in the server's install form is still to be seen at the server's first real update. `src/host-tools.mjs` reads and updates; the commands are `UPDATE` beside `INSTALL` in `src/host-prepare.mjs`.
 
 | Tool | Server's install form | Its own update in that form | Command the server uses | Newest version read from |
 | --- | --- | --- | --- | --- |

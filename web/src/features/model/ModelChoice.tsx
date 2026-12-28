@@ -1,4 +1,4 @@
-// The control in the input box of the lobby or a room, and its sheet for the orchestrator's tool and model (HYPER-38).
+// The control in the input box of the lobby or a room, and its sheet for the orchestrator's tool and model (WEB-38).
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Connection } from '../../api/transport';

@@ -1,4 +1,4 @@
-// `gusta web rooms` and `gusta web handover`: how the lobby sees the rooms and gives one a request (HYPER-2).
+// `gusta web rooms` and `gusta web handover`: how the lobby sees the rooms and gives one a request (WEB-2).
 import { readFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { MESSAGE_LIMIT } from './editor-chat.mjs'
@@ -31,7 +31,7 @@ export function routes({ services }) {
       let { conversation } = last, opened = Boolean(last.opened)
       let taken = last.admitted ? await rooms.send(project.id, text, conversation) : last
       if (!taken.ok) {
-        // No trusted device started it, so it ends no external mark of the room (HYPER-33).
+        // No trusted device started it, so it ends no external mark of the room (WEB-33).
         conversation = (await rooms.newConversation(project.id, { handover: true })).id
         opened = true
         taken = await rooms.send(project.id, text, conversation)
@@ -62,7 +62,7 @@ export async function handoverCLI(command, args, { call = callLocal, output = pr
   try { text = await readFile(file, 'utf8') }
   catch (error) { throw new SkillPackageError(`Cannot read the request file: ${error.message}`) }
   const { name, conversation, opened, first } = await call(CONTRACT.localRoutes.handover, { project, text })
-  // The lobby tells the owner which conversation took it (HYPER-2).
+  // The lobby tells the owner which conversation took it (WEB-2).
   const how = first ? `the room had no conversation, so its first conversation ${conversation} was opened for it`
     : opened ? `its last conversation works or waits for an answer, so new conversation ${conversation} was opened for it`
     : `conversation ${conversation}, the one used last, took it`

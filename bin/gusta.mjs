@@ -258,7 +258,7 @@ async function main(check) {
   const command = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs.shift() : undefined
   if (!check?.refused) await applyIdentity(command, rawArgs)
   if (['new', 'setup', 'projects', 'outline'].includes(command)) return (await import('../src/project-cli.mjs')).projectCLI(command, rawArgs)
-  // The last word is an alias: the units and sessions of an installed host call it (HYPER-57, HYPER-59).
+  // The last word is an alias: the units and sessions of an installed host call it (WEB-57, WEB-59).
   if (['web', 'vps', 'hyper'].includes(command)) return (await import('../src/web-cli.mjs')).webCLI(rawArgs, { word: command })
   if (command === 'language') return (await import('../src/choice-cli.mjs')).languageCLI(rawArgs)
   if (command === 'taste') return (await import('../src/taste-cli.mjs')).tasteCLI(rawArgs)

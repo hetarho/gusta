@@ -1,4 +1,4 @@
-// The hosted product of each project (ARCH-32, HYPER-48): publishing a commit of the release branch, returning to a
+// The hosted product of each project (ARCH-32, WEB-48): publishing a commit of the release branch, returning to a
 // kept version, stopping and starting the product, and bringing it back when the server starts.
 // The changes of a product take a project id and answer `{ ok: true, … }` or `{ ok: false, reason }` without throwing.
 // `refused: true` marks a request that changed nothing, such as one made during a publishing.

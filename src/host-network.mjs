@@ -21,7 +21,7 @@ export const NETWORKS = {
     serveSeconds: 20,
     served: /Available within your tailnet/,
     httpsOff: /not enabled on your tailnet|to enable, visit|\/f\/serve|HTTPS[^\n]*(not enabled|disabled|must be enabled)/i,
-    // HYPER-5: the sub-command that opens a port to the public internet.
+    // WEB-5: the sub-command that opens a port to the public internet.
     publicExposure: 'funnel',
   },
 }

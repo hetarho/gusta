@@ -16,17 +16,17 @@ export function Room({ switchPlace, newConversation, tabbed, lang, chat, roomId,
   online, progress, picks, exhibitPicks }: {
   /** Where in the header the switch between the views stands. */
   switchPlace: HTMLElement | null;
-  /** The button for a new conversation. It stands after the switch in each view that has no tab line (HYPER-27). */
+  /** The button for a new conversation. It stands after the switch in each view that has no tab line (WEB-27). */
   newConversation: ReactNode;
   /** The chat has a tab line, with a button of its own. An older server has none. */
   tabbed: boolean;
   lang: Language; chat: ReactNode; roomId: string; roomState?: string;
-  /** A link led to this report: Live opens with it (HYPER-54). */
+  /** A link led to this report: Live opens with it (WEB-54). */
   requestedReport?: string; loadReport: ReportLoader;
   progress: RecordReads & ExhibitReads & ReleaseReads & { live: LiveSource };
-  /** What the picks of the record in Live lead to (HYPER-54). */
+  /** What the picks of the record in Live lead to (WEB-54). */
   picks: RecordPicks;
-  /** What the picks of Sketch and Showcase lead to (HYPER-53). */
+  /** What the picks of Sketch and Showcase lead to (WEB-53). */
   exhibitPicks: ExhibitPicks; online: boolean;
 }) {
   const [selected, select] = useState<(typeof views)[number]>(requestedReport ? 'live' : 'chat');
@@ -36,7 +36,7 @@ export function Room({ switchPlace, newConversation, tabbed, lang, chat, roomId,
   // Read with the room and not only in its views: the words of the switch carry the counts.
   const { exhibits, failure: exhibitFailure } = useExhibits(progress, roomId, roomState, online, exhibited);
   const waiting = (view: (typeof views)[number]) => (view === 'sketch' || view === 'showcase' ? waitingCount(exhibits?.[view]) : 0);
-  // An external session reads the record of Live and nothing of the hosted product (HYPER-32).
+  // An external session reads the record of Live and nothing of the hosted product (WEB-32).
   const product = useSyncExternalStore(live.subscribe, live.offered);
   const line = useRef<HTMLDivElement>(null);
   // Only the switch scrolls: `scrollIntoView` would also move the view that slides in around it.

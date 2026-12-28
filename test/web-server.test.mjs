@@ -422,7 +422,7 @@ test('client files are served without pairing, with the security headers and not
   assert.deepEqual([photo.text, photo.headers['content-type'], photo.headers['cache-control']],
     ['photo', 'image/webp', script.headers['cache-control']])
   assert.match(photo.headers['cache-control'], /immutable/)
-  // One that is not there answers with the page. The browser never stores that one, whatever path it answers (HYPER-47).
+  // One that is not there answers with the page. The browser never stores that one, whatever path it answers (WEB-47).
   for (const target of ['/', '/index.html', '/rooms/x', '/walls/gone.webp', '/assets/gone.js']) {
     const page = await call('GET', target)
     assert.deepEqual([page.text, page.headers['cache-control']], ['index', 'no-store'], target)

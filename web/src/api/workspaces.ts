@@ -1,4 +1,4 @@
-// The workspaces of a room that hold work not landed (HYPER-41): read when the list of conversations opens, and one is
+// The workspaces of a room that hold work not landed (WEB-41): read when the list of conversations opens, and one is
 // removed at the owner's yes.
 import contract from '@contract';
 import type { Answer } from './accounts';

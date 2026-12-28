@@ -67,7 +67,7 @@ export const yammyReason = (lang: Language, dev: boolean, working: boolean, held
 
 export function YammyStart({ lang, sheet, working, held, online, dev, sending, open, start, close }: {
   lang: Language; sheet: YammySheet | null; working: boolean;
-  /** Why the room is held (HYPER-46). */
+  /** Why the room is held (WEB-46). */
   held?: string; online: boolean; dev: boolean; sending: boolean;
   open: () => void; start: (choices: YammyChoices) => void; close: () => void;
 }) {

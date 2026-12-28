@@ -72,7 +72,7 @@ const ACCOUNTS_UNIT = [
   '',
 ].join('\n')
 
-// The text of each unit as versions before the rename of the variables wrote it (HYPER-59). Nothing the caller has enters it.
+// The text of each unit as versions before the rename of the variables wrote it (WEB-59). Nothing the caller has enters it.
 test('the text of every unit file is unchanged, and no variable of the caller gets into one', { skip: process.platform === 'win32' }, async () => {
   const variables = underBothNames(Object.fromEntries(Object.values(ENV).map(name => [name, 'dev'])))
   const env = { XDG_CONFIG_HOME: '/config%path', XDG_STATE_HOME: '/state path', XDG_DATA_HOME: '/data path', ...variables }

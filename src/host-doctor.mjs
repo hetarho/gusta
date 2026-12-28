@@ -117,11 +117,11 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   try { containers = await (deps.containerStatus ?? containerStatus)({ call, users, uid }) }
   catch (error) { containers = { ready: false, missing: [error.message] } }
   const detail = containers.missing.join(', ')
-  // Preparing containers is due only after an approved container request (HYPER-18).
+  // Preparing containers is due only after an approved container request (WEB-18).
   row('containers', containers.ready ? 'ready' : 'owner-only', containers.ready ? 'Rootless containers are ready.' : `After an approved container request, run gusta vps containers prepare. Missing: ${detail}`, containers.ready ? 'rootless 컨테이너가 준비되었습니다.' : `컨테이너 요청을 허용한 뒤 gusta vps containers prepare를 실행하세요. 필요: ${detail}`, containers.ready ? {} : { later: true })
   await gitRows({ call, platform, users, uid, row })
   row('web-hostnames', hosts ? 'ready' : 'owner-only', hosts ? 'web-hostnames is configured.' : `Owner: join the private network and run ${setHosts} with its HTTPS host name.`, hosts ? 'web-hostnames 설정됨.' : `소유자: 사설 네트워크에 연결하고 ${setHosts} 명령으로 HTTPS 호스트 이름을 설정하세요.`)
-  // Off is as good as on, so this row is always ready (HYPER-30).
+  // Off is as good as on, so this row is always ready (WEB-30).
   const outside = settings['publish-external-hostname'] ?? '-'
   const connected = outside !== '-' && (await (deps.connectedSites ?? connectedSites)({ env, settings })).external
   row('external-access', 'ready', ...(outside === '-' ? ['External access is off.', '외부 접속이 꺼져 있습니다.']

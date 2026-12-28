@@ -24,7 +24,7 @@ async function folder(t) {
   return dir
 }
 
-// The table of HYPER-57: the groups of the help, and the commands that answer on a machine with neither a host nor a
+// The table of WEB-57: the groups of the help, and the commands that answer on a machine with neither a host nor a
 // server of the caller's own.
 const GROUPS = {
   Screen: ['serve', 'rooms', 'handover', 'memory', 'screens'],

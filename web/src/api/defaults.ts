@@ -1,4 +1,4 @@
-// A room's learned defaults and candidates (HYPER-56, ARCH-39): the card of a conversation and the menu's sheet read and
+// A room's learned defaults and candidates (WEB-56, ARCH-39): the card of a conversation and the menu's sheet read and
 // change them through `/api/rooms/:id/defaults`. A press is applied by the server at once, without a message.
 import contract from '@contract';
 import type { Answer } from './accounts';

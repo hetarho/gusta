@@ -197,7 +197,7 @@ test('one question names every turn, stored run and sign-in that works on the se
     { kind: 'sign-in', project: null, conversation: null, tool: 'claude', account: 'default', side: 'lobby', name: 'Sign-in to claude, account default' },
     { kind: 'sign-in', project: null, conversation: null, tool: 'codex', account: 'work', side: 'rooms', name: 'Sign-in to codex, account work, for the rooms' },
   ])
-  // The refusal of an update of the agent tools names that work in the owner's language (HYPER-51).
+  // The refusal of an update of the agent tools names that work in the owner's language (WEB-51).
   const korean = ['로비: Server의 턴', 'Shop: Plan의 턴', 'Shop: 대화 실행', 'claude 로그인, 계정 default', 'codex 로그인, 계정 work, 방용']
   const tools = await createTools({ env: made.env, services: { owner: service }, deps: { tools: {
     timers: { set: () => null, clear() {} }, setting: async () => 'on', words: async () => (_english, ko) => ko,

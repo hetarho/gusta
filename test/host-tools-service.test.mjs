@@ -1,4 +1,4 @@
-// When the server checks and updates its agent tools (HYPER-51): the hour, the hold, the start by hand and its routes,
+// When the server checks and updates its agent tools (WEB-51): the hour, the hold, the start by hand and its routes,
 // with the clock, the timer, the setting and the tools injected. No tool, no network and no model.
 import assert from 'node:assert/strict'
 import test from 'node:test'

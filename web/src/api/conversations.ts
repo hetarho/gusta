@@ -1,4 +1,4 @@
-// The conversations of the lobby and of each room (HYPER-39, HYPER-40): the server's records and pages, checked, and
+// The conversations of the lobby and of each room (WEB-39, WEB-40): the server's records and pages, checked, and
 // the names this page keeps them under. A place is named by its stream.
 import {
   answerMessage, emptyConversation, reduceConversation, serverLine, withKeptText,

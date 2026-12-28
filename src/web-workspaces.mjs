@@ -1,4 +1,4 @@
-// The workspace of a further conversation of a room (HYPER-41): a worktree beside the project's folder, on a branch of
+// The workspace of a further conversation of a room (WEB-41): a worktree beside the project's folder, on a branch of
 // its own. Git keeps the record: whoever knows the conversation finds its branch and folder again. `sweepWorkspaces`
 // removes the ones whose work has landed (ARCH-33). `removeWorkspace` removes the one the owner named. Nothing else deletes one.
 import { execFile } from 'node:child_process'
@@ -15,7 +15,7 @@ import { prepareWorkspace } from './workspace-prepare.mjs'
 // Below the limit of a call as the project user (`invoke` in src/host-users.mjs), so that a slow command is reported.
 const PREPARE_MS = 8 * 60 * 1000
 
-// A conversation without a message for this long between two turns gives up a workspace whose work has landed (HYPER-41).
+// A conversation without a message for this long between two turns gives up a workspace whose work has landed (WEB-41).
 export const WORKSPACE_QUIET_MS = 60 * 60 * 1000
 
 const commitOf = async (root, ref) => (await git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], [1, 128]))?.trim() || null
@@ -70,7 +70,7 @@ const run = promisify(execFile)
 const folderBytes = async folder => Number((await run('du', ['-sk', folder])).stdout.split(/\s/)[0]) * 1024
 
 // Removes the workspaces of a room whose work has landed, each with its branch here and, when the remote's copy is at
-// the same commit, there (HYPER-41, ARCH-33). The server calls it as the project user when there is one.
+// the same commit, there (WEB-41, ARCH-33). The server calls it as the project user when there is one.
 // `conversations`: [{ id, busy, at }] of the room. `busy`: a turn or a run works in it, or it waits for an answer.
 // `at`: the time of its last message. `remove: false` only lists. `sizes: false` leaves `bytes` null: measuring is slow.
 // Answers { removed, freed, kept: [{ conversation, path, bytes, age, commits, dirty, own, why }] }. `freed`: the bytes of
@@ -157,7 +157,7 @@ export async function recordPush({ root, remote, branch, commit, report }, deps 
 }
 
 // Removes the workspace of the conversation with whatever it holds, and its branch here and on the remotes
-// (HYPER-41): the owner said yes to the loss of what the room listed. Answers { removed }: false when it has none.
+// (WEB-41): the owner said yes to the loss of what the room listed. Answers { removed }: false when it has none.
 // It throws NOT_OWN and removes nothing when the folder is not on the branch `openWorkspace` made: what is there was
 // not listed. It throws when Git refuses to remove the folder, and REMOTE_KEPT with `remote` set when the folder and
 // the branch went but that remote kept its copy. A remote's copy goes only while it is at the commit GUSTA itself
@@ -206,7 +206,7 @@ export async function openWorkspace(root, conversation) {
   const place = await canonicalDestination(found.place)
   // Git still lists a folder that is gone. Only then is it forced to take the place again.
   await git(root, ['worktree', 'add', '--quiet', ...(found.registered ? ['--force'] : []), ...(found.tip ? [place, found.branch] : ['-b', found.branch, place, start])])
-  // The settings belong to the project (HYPER-41): what is saved in its folder may not be committed.
+  // The settings belong to the project (WEB-41): what is saved in its folder may not be committed.
   await carrySettings(place, root)
   // Only the command and its exit are told: the output can hold a secret.
   const prepared = await prepareWorkspace(place, undefined, { timeoutMs: PREPARE_MS })
@@ -228,7 +228,7 @@ export async function followLand(root, conversation) {
   return await git(found.folder, ['merge', '--quiet', '--ff-only', commit], [1, 128]) !== null
 }
 
-// For a workspace that did not move: GUSTA's own files of the land branch, in a commit on its branch (HYPER-46). It
+// For a workspace that did not move: GUSTA's own files of the land branch, in a commit on its branch (WEB-46). It
 // answers as `takeFiles` in src/web-kit.mjs says.
 export async function takeKit(root, conversation) {
   const found = await look(root, conversation)

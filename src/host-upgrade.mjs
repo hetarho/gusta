@@ -50,8 +50,8 @@ const STATES = ['idle', 'running', 'waiting', 'moving', 'done', 'failed']
 function publicState(record) {
   if (!STATES.includes(record?.state)) return { state: 'idle', from: null, to: null, step: null }
   const { state, from = null, to = null, step = null } = record
-  // `waits: 'answer'`: the move starts when the open answers end (HYPER-20). It means nothing in another state.
-  // `unremoved`: the older version folders that could not be removed after the move (HYPER-21).
+  // `waits: 'answer'`: the move starts when the open answers end (WEB-20). It means nothing in another state.
+  // `unremoved`: the older version folders that could not be removed after the move (WEB-21).
   const extra = ['reason', 'report', 'address', ...(state === 'moving' ? ['waits'] : []), ...(state === 'done' ? ['unremoved'] : [])].filter(key => record[key] !== undefined).map(key => [key, record[key]])
   return { state, from, to, step, ...Object.fromEntries(extra) }
 }
@@ -184,7 +184,7 @@ async function devRunning(env, files, alive = processAlive) {
   return alive(record?.pid) && !(Date.parse(record.startedAt) < Date.now() - uptime() * 1000)
 }
 
-// Once prod runs a version, its folder and the one a return goes to stay, and every older one goes (HYPER-21).
+// Once prod runs a version, its folder and the one a return goes to stay, and every older one goes (WEB-21).
 // The caller knows that the move was kept. Returns the names of the folders that could not be removed.
 export async function removeOlderVersions({ env, files = fs, home = homedir(), alive }) {
   const root = versionRoot(env)
