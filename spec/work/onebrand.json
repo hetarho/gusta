@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T13:29:31.222Z",
-  "sourceCommit": "e5e88025b3730bf11289c6c6c24a832ec51dcb1f",
+  "snapshotAt": "2026-12-28T13:32:27.217Z",
+  "sourceCommit": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,12 +113,12 @@
   },
   "summary": {
     "total": 19,
-    "completed": 6,
-    "remaining": 13,
+    "completed": 7,
+    "remaining": 12,
     "running": 1,
     "review": 0,
     "blocked": 0,
-    "unassigned": 12
+    "unassigned": 11
   },
   "tasks": [
     {
@@ -142,7 +142,7 @@
         "T656",
         "T662"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T659",
@@ -198,14 +198,6 @@
         "T675"
       ],
       "status": "todo"
-    },
-    {
-      "id": "T675",
-      "title": "The reading of waiting comparisons moves to a core module that `gusta choices` and the web backend share",
-      "dep": [
-        "T674"
-      ],
-      "status": "doing"
     },
     {
       "id": "T676",
@@ -783,19 +775,73 @@
       "contributors": [
         "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-1"
       ],
-      "status": "doing",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-28T13:12:33.769Z",
       "startCommit": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
+      "verifiedCommit": "2c5e23b26e4d45d333cba20b5bb40330b041be5b",
+      "submittedBase": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
+      "submissionId": "d4b5e05c-da28-4f53-941f-1587d7b95e4e",
+      "submittedAt": "2026-12-28T13:30:59.023Z",
+      "risk": null,
       "dispatch": {
-        "id": "bbb7f452-e494-4c6f-8be6-3fb252976e01",
+        "id": "ac4a2930-7f22-4b19-ba88-56eda89d3548",
         "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 1,
         "provider": "claude",
         "model": "opus",
-        "status": "running",
-        "startedAt": "2026-12-28T13:12:34.510Z"
-      }
+        "status": "finished",
+        "startedAt": "2026-12-28T13:30:59.818Z",
+        "finishedAt": "2026-12-28T13:32:26.498Z",
+        "error": null,
+        "summary": "T675 meets its five acceptance criteria at 2c5e23b2. `src/exhibits.mjs` holds the reading and names no screen, host or publishing module. The web service invokes it as the project user through `./exhibits.mjs`, and `openProposals` is one function. `gusta choices list` only adds lines, plus `day` and `description` in JSON, and keeps every group and field. The day of a waiting showcase now comes straight from the local record. The old route through `abStatus` gave no day either for a missing or non-JSON record, so the answer is unchanged and the remote lookup is gone. I ran the affected tests: 69 pass (exhibits, hyper-exhibits, hyper-progress, choices, context-budget, skill-rules), as do 9 (progress-reports, runtime-rights) and 74 (workspaces, server). `gusta check` is in sync and lint has no errors. The old and new readings give identical JSON on this repository, but it has no waiting topic, so the waiting case rests on the fixture tests. Not run: the real switch to the project user, a browser, and the full `npm run check`, which is left to the final gate."
+      },
+      "review": {
+        "id": "04f77d05-af8f-4fd0-afe9-7a4d75cd21f2",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T675 meets its five acceptance criteria at 2c5e23b2. `src/exhibits.mjs` holds the reading and names no screen, host or publishing module. The web service invokes it as the project user through `./exhibits.mjs`, and `openProposals` is one function. `gusta choices list` only adds lines, plus `day` and `description` in JSON, and keeps every group and field. The day of a waiting showcase now comes straight from the local record. The old route through `abStatus` gave no day either for a missing or non-JSON record, so the answer is unchanged and the remote lookup is gone. I ran the affected tests: 69 pass (exhibits, hyper-exhibits, hyper-progress, choices, context-budget, skill-rules), as do 9 (progress-reports, runtime-rights) and 74 (workspaces, server). `gusta check` is in sync and lint has no errors. The old and new readings give identical JSON on this repository, but it has no waiting topic, so the waiting case rests on the fixture tests. Not run: the real switch to the project user, a browser, and the full `npm run check`, which is left to the final gate.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "docs/choices.md:33 (T675)",
+            "message": "The guide's description of `gusta choices list --json` does not mention the new `day` on a waiting sketch or showcase, or `description` on an option. The file is outside T675's touches and the worker reported the gap. Add one sentence in a later documentation task."
+          },
+          {
+            "priority": "P3",
+            "where": "src/choice-cli.mjs:71 (T675)",
+            "message": "One unreadable description (for example, `options.json` is a folder) removes the day and description of every waiting set in the list, not only the affected one, and the warning does not name the set. The base list and its fields stay intact, so acceptance holds. Optional: isolate the failure per set in the CLI while `readExhibits` keeps failing as a whole for the web backend."
+          }
+        ],
+        "commit": "2c5e23b26e4d45d333cba20b5bb40330b041be5b",
+        "baseCommit": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
+        "submissionId": "d4b5e05c-da28-4f53-941f-1587d7b95e4e",
+        "createdAt": "2026-12-28T13:30:59.266Z",
+        "finishedAt": "2026-12-28T13:32:26.486Z"
+      },
+      "steps": [
+        {
+          "taskId": "T675",
+          "commit": "2c5e23b26e4d45d333cba20b5bb40330b041be5b",
+          "at": "2026-12-28T13:30:59.014Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T13:30:58.638Z",
+              "finishedAt": "2026-12-28T13:30:58.867Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:30:58.638Z",
+          "finishedAt": "2026-12-28T13:30:58.867Z"
+        }
+      ]
     },
     {
       "id": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
@@ -817,6 +863,8 @@
       "submittedBase": "e5e88025b3730bf11289c6c6c24a832ec51dcb1f",
       "submissionId": "bb835bf1-b770-480f-8595-2ef8cc752e47",
       "submittedAt": "2026-12-28T13:27:47.548Z",
+      "integratedCommit": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
+      "integratedAt": "2026-12-28T13:29:32.143Z",
       "risk": null,
       "dispatch": {
         "id": "d3e65e3c-0a8d-4fd8-952b-4c6df7262160",
@@ -869,6 +917,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-28T13:27:47.141Z",
           "finishedAt": "2026-12-28T13:27:47.386Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:29:31.598Z",
+          "finishedAt": "2026-12-28T13:29:31.857Z"
         }
       ]
     },
@@ -955,6 +1010,32 @@
           "finishedAt": "2026-12-28T13:26:47.485Z"
         }
       ]
+    },
+    {
+      "id": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "group": "onebrand",
+      "taskId": "T658",
+      "tasks": [
+        "T658"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T13:29:34.190Z",
+      "startCommit": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
+      "dispatch": {
+        "id": "95a94ffd-193f-412b-885a-308b0fc74d5d",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-28T13:29:35.058Z"
+      }
     }
   ],
   "history": [
@@ -6604,6 +6685,368 @@
       "group": "onebrand",
       "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
       "taskId": "T656",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 218,
+      "at": "2026-12-28T13:29:31.983Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:29:31.598Z",
+            "finishedAt": "2026-12-28T13:29:31.857Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 219,
+      "at": "2026-12-28T13:29:32.143Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
+        "integratedAt": "2026-12-28T13:29:32.143Z"
+      }
+    },
+    {
+      "sequence": 220,
+      "at": "2026-12-28T13:29:34.190Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+        "group": "onebrand",
+        "taskId": "T658",
+        "tasks": [
+          "T658"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T13:29:34.190Z",
+        "startCommit": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c"
+      }
+    },
+    {
+      "sequence": 221,
+      "at": "2026-12-28T13:29:34.771Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 222,
+      "at": "2026-12-28T13:29:35.058Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "95a94ffd-193f-412b-885a-308b0fc74d5d",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:29:35.058Z"
+        }
+      }
+    },
+    {
+      "sequence": 223,
+      "at": "2026-12-28T13:29:35.079Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "57c40860-2ef6-4ad4-9fe6-6ca7f4596bfb",
+      "taskId": "T658",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "95a94ffd-193f-412b-885a-308b0fc74d5d",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:29:35.058Z"
+        }
+      }
+    },
+    {
+      "sequence": 224,
+      "at": "2026-12-28T13:30:58.286Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 225,
+      "at": "2026-12-28T13:30:58.490Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 226,
+      "at": "2026-12-28T13:30:58.519Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 227,
+      "at": "2026-12-28T13:30:59.023Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "2c5e23b26e4d45d333cba20b5bb40330b041be5b",
+        "submittedBase": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
+        "submissionId": "d4b5e05c-da28-4f53-941f-1587d7b95e4e",
+        "submittedAt": "2026-12-28T13:30:59.023Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T675",
+            "commit": "2c5e23b26e4d45d333cba20b5bb40330b041be5b",
+            "at": "2026-12-28T13:30:59.014Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T13:30:58.638Z",
+                "finishedAt": "2026-12-28T13:30:58.867Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:30:58.638Z",
+            "finishedAt": "2026-12-28T13:30:58.867Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 228,
+      "at": "2026-12-28T13:30:59.030Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "bbb7f452-e494-4c6f-8be6-3fb252976e01",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:12:34.510Z",
+          "finishedAt": "2026-12-28T13:30:59.030Z",
+          "error": null,
+          "summary": "`gusta choices list`가 선택을 기다리는 스케치와 쇼케이스마다 만든 날과 안별 설명(추천·제목·접근·장단점)을 보여 줍니다. 웹 백엔드와 이 명령은 이제 같은 코어 모듈 `src/exhibits.mjs`로 읽습니다.\n\n- 목록: 전에 나오던 묶음과 줄은 Yammy 후보까지 그대로이고 새 줄만 더해집니다. `--json`에는 `day`와 `description`이 더해졌고 기존 필드는 그대로입니다. 설명을 읽지 못하면 목록은 그대로 나오고 경고 한 줄이 붙습니다.\n- 웹 백엔드: 시험용 프로젝트 2개와 이 저장소에서 읽은 결과가 시작 커밋과 같습니다. 다른 기기에만 있는 쇼케이스의 날짜 때문에 원격에 묻던 호출은 없앴습니다.\n- 기획 스킬: 이 기기의 브라우저로 비교하는 방법으로 `gusta choices serve`를 한 문장으로 안내합니다. 설치 사본과 `.gusta-lock.json`도 갱신했습니다.\n\n검증: `vibe check --tier task`로 테스트 153개가 모두 통과했고, lint 오류가 없으며 스킬 사본도 일치합니다.\n\n한계:\n- 전체 검사 `npm run check`는 돌리지 않고 마지막 관문에 남겼습니다.\n- 서버에서 프로젝트 사용자로 실제 전환하는 과정과 브라우저 화면은 확인하지 않았습니다.\n- 선택 없이 `gusta choices dismiss`로 숨긴 묶음은 전과 같이 웹에는 대기 중으로 보이고, 명령에서는 `--archived`를 붙여야 나옵니다.\n- 게시된 쇼케이스의 피드백 파일이 이 기기에서 손상되면 전에는 읽기 전체가 실패했지만, 이제는 목록에 나옵니다.\n- `docs/choices.md`는 수정 범위 밖이라 새 필드 설명이 아직 없습니다."
+        }
+      }
+    },
+    {
+      "sequence": 229,
+      "at": "2026-12-28T13:30:59.266Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "04f77d05-af8f-4fd0-afe9-7a4d75cd21f2",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "2c5e23b26e4d45d333cba20b5bb40330b041be5b",
+          "baseCommit": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
+          "submissionId": "d4b5e05c-da28-4f53-941f-1587d7b95e4e",
+          "createdAt": "2026-12-28T13:30:59.266Z"
+        }
+      }
+    },
+    {
+      "sequence": 230,
+      "at": "2026-12-28T13:30:59.818Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "ac4a2930-7f22-4b19-ba88-56eda89d3548",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:30:59.818Z"
+        }
+      }
+    },
+    {
+      "sequence": 231,
+      "at": "2026-12-28T13:30:59.830Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "ac4a2930-7f22-4b19-ba88-56eda89d3548",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:30:59.818Z"
+        }
+      }
+    },
+    {
+      "sequence": 232,
+      "at": "2026-12-28T13:32:26.486Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "04f77d05-af8f-4fd0-afe9-7a4d75cd21f2",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T675 meets its five acceptance criteria at 2c5e23b2. `src/exhibits.mjs` holds the reading and names no screen, host or publishing module. The web service invokes it as the project user through `./exhibits.mjs`, and `openProposals` is one function. `gusta choices list` only adds lines, plus `day` and `description` in JSON, and keeps every group and field. The day of a waiting showcase now comes straight from the local record. The old route through `abStatus` gave no day either for a missing or non-JSON record, so the answer is unchanged and the remote lookup is gone. I ran the affected tests: 69 pass (exhibits, hyper-exhibits, hyper-progress, choices, context-budget, skill-rules), as do 9 (progress-reports, runtime-rights) and 74 (workspaces, server). `gusta check` is in sync and lint has no errors. The old and new readings give identical JSON on this repository, but it has no waiting topic, so the waiting case rests on the fixture tests. Not run: the real switch to the project user, a browser, and the full `npm run check`, which is left to the final gate.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "docs/choices.md:33 (T675)",
+              "message": "The guide's description of `gusta choices list --json` does not mention the new `day` on a waiting sketch or showcase, or `description` on an option. The file is outside T675's touches and the worker reported the gap. Add one sentence in a later documentation task."
+            },
+            {
+              "priority": "P3",
+              "where": "src/choice-cli.mjs:71 (T675)",
+              "message": "One unreadable description (for example, `options.json` is a folder) removes the day and description of every waiting set in the list, not only the affected one, and the warning does not name the set. The base list and its fields stay intact, so acceptance holds. Optional: isolate the failure per set in the CLI while `readExhibits` keeps failing as a whole for the web backend."
+            }
+          ],
+          "commit": "2c5e23b26e4d45d333cba20b5bb40330b041be5b",
+          "baseCommit": "35ae9ef4990a1358e049cc3ccafdaaba5329b77c",
+          "submissionId": "d4b5e05c-da28-4f53-941f-1587d7b95e4e",
+          "createdAt": "2026-12-28T13:30:59.266Z",
+          "finishedAt": "2026-12-28T13:32:26.486Z"
+        }
+      }
+    },
+    {
+      "sequence": 233,
+      "at": "2026-12-28T13:32:26.498Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "ac4a2930-7f22-4b19-ba88-56eda89d3548",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:30:59.818Z",
+          "finishedAt": "2026-12-28T13:32:26.498Z",
+          "error": null,
+          "summary": "T675 meets its five acceptance criteria at 2c5e23b2. `src/exhibits.mjs` holds the reading and names no screen, host or publishing module. The web service invokes it as the project user through `./exhibits.mjs`, and `openProposals` is one function. `gusta choices list` only adds lines, plus `day` and `description` in JSON, and keeps every group and field. The day of a waiting showcase now comes straight from the local record. The old route through `abStatus` gave no day either for a missing or non-JSON record, so the answer is unchanged and the remote lookup is gone. I ran the affected tests: 69 pass (exhibits, hyper-exhibits, hyper-progress, choices, context-budget, skill-rules), as do 9 (progress-reports, runtime-rights) and 74 (workspaces, server). `gusta check` is in sync and lint has no errors. The old and new readings give identical JSON on this repository, but it has no waiting topic, so the waiting case rests on the fixture tests. Not run: the real switch to the project user, a browser, and the full `npm run check`, which is left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 234,
+      "at": "2026-12-28T13:32:26.581Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7094aeca-6fe6-4c73-983b-c4fd94a0c18c",
+      "taskId": "T675",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

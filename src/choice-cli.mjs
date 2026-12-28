@@ -9,6 +9,30 @@ export async function languageCLI(args) {
   console.log(args.length ? await setUiLanguage(args[0]) : await readUiLanguage())
 }
 
+// The list with what each waiting sketch and showcase says, beside every field `choices` gives (ARCH-43): `day` on the
+// group, and `description` on an option that its session described: {title, approach, strengths, weaknesses, recommended}.
+async function described(groups, targetRoot) {
+  const { waitingExhibits } = await import('./exhibits.mjs')
+  const topics = await waitingExhibits(targetRoot, groups)
+  return groups.map(group => {
+    const topic = topics.get(group.id)
+    if (!topic) return group
+    const said = new Map(topic.options.map(({ id, name, ...description }) => [id, description]))
+    const options = group.options.map(option => Object.keys(said.get(option.id)).length ? { ...option, description: said.get(option.id) } : option)
+    return { ...group, options, day: topic.day }
+  })
+}
+
+// The lines of a description under its option, without what the option's own lines say.
+function descriptionLines({ title, summary, description }, t) {
+  if (!description) return []
+  const { strengths = [], weaknesses = [], recommended } = description
+  const points = (label, lines) => lines.length ? [label, ...lines.map(line => '- ' + line)] : []
+  return [...(recommended ? [t('Recommended', '추천')] : []),
+    ...[description.title, description.approach].filter(line => line && ![title, summary].includes(line)),
+    ...points(t('Strengths', '장점'), strengths), ...points(t('Weaknesses', '단점'), weaknesses)]
+}
+
 export async function choiceCLI(args) {
   const language = await readUiLanguage(), t = translator(language)
   const help = `gusta choices [list] [--archived] [--json] [--target <path>]
@@ -42,18 +66,27 @@ ${t('Save your choices, then prepare selected Yammy changes for verification. Fi
   try {
     const result = await choices({ action: action === 'serve' ? 'preview' : action, targetRoot: flags.target,
       language, id, revision: flags.revision, selected: flags.option, why: flags.why, archived: flags.archived })
+    if (action === 'list') {
+      // The list stands without the descriptions.
+      try { result.groups = await described(result.groups, flags.target) }
+      catch (error) { result.warnings.push(t('Could not read what the options say. ', '안의 설명을 읽지 못했습니다. ') + error.message) }
+    }
     if (flags.json) return printJSON({ schemaVersion: 1, ok: true, ...result })
     if (result.url) return console.log(result.url)
     if (action === 'stop') return console.log(t('Gallery closed.', '갤러리를 닫았습니다.'))
     for (const message of result.warnings) console.error(message)
     if (result.notice) console.log(result.notice)
     if (!result.groups.length) return console.log(t('No choices pending.', '선택할 후보가 없습니다.'))
+    // A description comes from a file of the project, so it is cleaned for the terminal.
+    const { clean } = await import('./tui-view.mjs')
     for (const group of result.groups) {
       console.log(`\n${group.id}  ·  ${group.title}  ·  ${group.shared ? t('Shared', '공유') : t('Local', '이 기기')}${group.discarded ? t(' · Discarded', ' · 버림') : group.archived ? t(' · Archived', ' · 보관') : ''}`)
       console.log('--revision ' + group.revision)
+      if (group.day) console.log('  ' + t('Made ', '만든 날 ') + group.day)
       for (const item of group.options) {
         console.log(`  [${group.selected.includes(item.id) ? 'x' : ' '}] ${item.title}  ·  ${item.id}`)
         for (const line of [item.summary, item.detail, item.files?.join(' · ')]) if (line) console.log('      ' + line)
+        for (const line of descriptionLines(item, t)) console.log('      ' + clean(line))
       }
       if (group.prepared) console.log('  ' + group.prepared)
       if (group.kind === 'showcase') console.log('  ' + (group.hub ? t('View prototypes', '프로토타입 보기') + '  ' + group.hub

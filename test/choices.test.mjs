@@ -213,6 +213,69 @@ test('CLI selections, local-only sessions and persistent language do not require
   assert.equal(await git(root, 'status', '--porcelain'), '')
 })
 
+test('the list says what each waiting sketch and showcase says, beside every line and field it always gave', async t => {
+  const { root, temporary, run, save } = await setup(t, false)
+  const env = { ...process.env, XDG_CONFIG_HOME: path.join(temporary, 'config') }
+  const command = (...args) => execute(process.execPath, [cli, 'choices', ...args], { cwd: path.join(root, 'spec'), env })
+  const list = async (...args) => JSON.parse((await command('list', '--json', ...args)).stdout)
+  const commit = await save(await run('open'), 'first.txt')
+  await abStart({ targetRoot: root, slug: 'compare', variants: 2 })
+  const file = path.join(root, '.git/gusta/v1/ab/compare.json'), record = JSON.parse(await readFile(file, 'utf8'))
+  record.createdAt = '2026-01-03T00:00:00.000Z'
+  record.variants.a.approach = 'Server rendered'
+  await writeFile(file, JSON.stringify(record))
+  const drafts = path.join(root, '.tmp/sketch/sample'), options = path.join(drafts, 'options.json')
+  await mkdir(drafts, { recursive: true })
+  const grid = { title: 'Card grid', approach: 'One card for each room', strengths: ['Reads at a glance', 'Red \u001b[31mtext'], weaknesses: ['Long lists\nscroll'], recommended: true }
+  await writeFile(options, JSON.stringify([{ name: 'grid', ...grid }]))
+
+  // Without what the list adds, it is what `choices` gives.
+  const today = (await act(root)).groups, listed = await list()
+  const without = ({ day, ...group }) => ({ ...group, options: group.options.map(({ description, ...option }) => option) })
+  assert.deepEqual({ ...listed, groups: listed.groups.map(without) }, { schemaVersion: 1, ok: true, groups: today, warnings: [] })
+  assert.deepEqual(listed.groups.map(({ id, day, options }) => [id, day, options.map(({ description }) => description)]), [
+    ['showcase:compare', '2026-01-03', [{ approach: 'Server rendered' }, undefined]],
+    ['sketch:sample', '2026-01-01', [grid, undefined]],
+    ['yammy:pick1', undefined, [undefined]],
+  ])
+  const [showcase, sketch, yammy] = listed.groups
+  // A line that starts with + is new. Every other one is printed as before, in its place.
+  const lines = [
+    '', 'showcase:compare  ·  compare  ·  Local', '--revision ' + showcase.revision, '+  Made 2026-01-03',
+    '  [ ] Server rendered  ·  a', '      Server rendered', '      ab/compare/a', '  [ ] B  ·  b', '      ab/compare/b',
+    '  Prototypes are not running on this device. Ask your coordinator to start them.',
+    '', 'sketch:sample  ·  Compare layouts  ·  Local', '--revision ' + sketch.revision, '+  Made 2026-01-01',
+    '  [ ] grid  ·  grid.html', '      sample/grid.html', '+      Recommended', '+      Card grid', '+      One card for each room',
+    '+      Strengths', '+      - Reads at a glance', '+      - Red text', '+      Weaknesses', '+      - Long lists scroll',
+    '  [ ] rows  ·  rows.html', '      sample/rows.html',
+    '', 'yammy:pick1  ·  pick1  ·  Local', '--revision ' + yammy.revision,
+    '  [ ] first.txt  ·  ' + commit, '      less waiting', `      verified · performance · two · yammy/pick1/1 · ${commit.slice(0, 10)}`, '      first.txt',
+    '', 'Compare in your browser with  gusta choices serve', '',
+  ]
+  assert.deepEqual((await command('list')).stdout.split('\n'), lines.map(line => line.replace(/^\+/, '')))
+
+  // A description that cannot be read takes no line of the list away.
+  await rm(options); await mkdir(options)
+  const { groups, warnings } = await list()
+  assert.deepEqual([groups, warnings.length], [today, 1])
+  assert.match(warnings[0], /^Could not read what the options say\. EISDIR/)
+  await rm(options, { recursive: true })
+
+  // `select` takes what the list gives and answers as before. A set with a choice waits no more and is listed as before.
+  const receipt = JSON.parse((await command('select', sketch.id, '--revision', sketch.revision, '--option', sketch.options[0].id, '--json')).stdout)
+  assert.deepEqual(receipt.groups, (await act(root)).groups)
+  await command('discard', showcase.id, '--revision', showcase.revision)
+  const settled = await choices({ targetRoot: root, archived: true })
+  assert.deepEqual((await list('--archived')).groups, settled.groups)
+  assert.deepEqual(settled.groups.map(({ selected, discarded }) => [selected, discarded]), [[[], true], [['grid.html'], undefined], [[], undefined]])
+})
+
+test('a project with nothing waiting prints what it always printed', async t => {
+  const { root } = await fixture(t, 0)
+  const command = async (...args) => (await execute(process.execPath, [cli, 'choices', 'list', '--target', root, ...args])).stdout
+  assert.deepEqual([await command(), await command('--json')], ['No choices pending.\n', '{"schemaVersion":1,"ok":true,"groups":[],"warnings":[]}\n'])
+})
+
 test('a reviewed run opens one private gallery, restricts HTTP actions and retires its workspace after verified integration', async t => {
   const { root, run, save } = await setup(t, false)
   const command = async (cwd, ...args) => JSON.parse((await execute(process.execPath, [cli, ...args, '--json'], { cwd })).stdout)
