@@ -680,6 +680,7 @@ gusta-kind: sessions
 - 261228 suggest T682: 검사를 깨뜨린 태스크의 수리 단위가 완료 조건 없이 blocked로 끝나 다른 태스크 뒤로 다시 기획되면 병합을 막는 표시가 남지 않는다. 이 경로도 막는 태스크를 추천한다.
 - 261228 decided ARCH-42 T662: 설정 키 9개의 새 이름과 쓰기 규칙 → `web-bind`·`web-port`·`web-hostnames`, `host-dev-port`·`host-tools-update`, `publish-preview-port`·`publish-preview-base`·`publish-external-hostname`·`publish-external-port`(전체 표는 ARCH-42). 이름 안의 `host`는 늘 켜진 호스트만 뜻하고 호스트 이름은 `hostname`으로 쓴다. 쓰기는 새 키에 하고 이미 있는 옛 줄은 같은 값으로 맞추며 지우지 않는다 (alt: `-hosts`·`-host` 접미어 유지 | 9개 모두 `web-` | 새 키만 쓰기 — 옛 버전으로 돌아가면 옛 줄의 낡은 값을 읽는다)
 - 261228 decided ARCH-42 T663: 환경변수 7개의 새 이름과 호환 방식 → 세션·프로젝트 채널은 `GUSTA_WEB`·`GUSTA_WEB_CONVERSATION`·`GUSTA_WEB_PROJECT`·`GUSTA_WEB_PROJECT_TOKEN`·`GUSTA_WEB_CONTROL`, 호스트는 `GUSTA_HOST_DEV`·`GUSTA_HOST_INSTANCE`. 세션과 unit은 두 이름을 같은 값으로 받고 읽기는 새 이름 먼저. 프로젝트 세션으로 넘기는 이름 목록(`src/hyper-launch.mjs:67`)에는 새 이름만 같은 값으로 더한다 (alt: 전부 `GUSTA_WEB_*` | 읽기만 두 이름 — 옛 버전으로 돌아가면 새 세션이 옛 CLI에 안 읽힌다)
+- 261228 decided HYPER-58 T664: 쿠키 이름과 옛 쿠키 처리 → 기기 쿠키 `gusta-web-device`, 외부 세션 `__Host-gusta-external`, 재연결 표식 `__Host-gusta-reconnect`. 유효한 옛 쿠키에는 같은 토큰의 새 쿠키로 답하고 옛 쿠키는 브라우저에 남긴다(옛 버전으로 돌아가도 페어링 유지). 둘 다 오면 새 쿠키가 결정하고, 해제·세션 종료는 둘 다 지운다. 속성·수명·토큰 저장은 그대로 (alt: `__Host-gusta-web-external` | `__Host-gusta-publish-external` | 옛 쿠키를 바로 지우기)
 
 ## unlanded
 | id | tag | branch | commit | at |
