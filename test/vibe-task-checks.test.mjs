@@ -1,9 +1,11 @@
 import test from 'node:test'
 import { runVibeCheck, vibeLoop } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { failedTestName, lastTaskRuns } from '../src/vibe-check.mjs'
+import { executeVibeUnit } from '../src/vibe-loop.mjs'
 
 import { readTimings, recordTiming, timingKey, taskCheckSummary, SLOW_TASK_CHECK_MS } from '../src/check-cache.mjs'
 import { taskCheckLine } from '../src/loop-time.mjs'
@@ -96,4 +98,61 @@ test('a loop reports its task checks and suggests each slow one for the batch ga
   assert.deepEqual(inbox.filter((line) => line.includes('`pnpm run typecheck`')).map((line) => line.replace(/^- \d{6} /, '')),
     ['suggest ARCH-2: move task check `pnpm run typecheck` to the final gate (ARCH batch): it averaged 80s over 2 runs'])
   assert.ok(!inbox.some((line) => line.includes('test/a.test.mjs')), 'a fast check is never suggested')
+})
+
+test('a failed test has one name whatever its marker, number or duration', () => {
+  for (const [lines, name] of [
+    [['✖ alpha 5s (0.69ms)', '  ✖ alpha 5s (1.2s)', 'not ok 1 - alpha 5s', '    not ok 12 - alpha 5s # time=3ms'], 'alpha 5s'],
+    [['not ok 3 - in \\# ner', '✖ in # ner (1ms)'], 'in # ner'],
+    [['FAIL src/a.test.ts (5.2 s)', 'FAIL  src/a.test.ts'], 'src/a.test.ts'],
+    [['× src/a.test.ts > total 12ms', '✕ src/a.test.ts > total (3 ms)'], 'src/a.test.ts > total'],
+    [['FAIL\tpkg/a\t0.012s', 'FAIL\tpkg/a\t1.5s'], 'pkg/a'],
+    [['FAILED a.py::test_x - assert 1 == 2', 'FAILED a.py::test_x - assert 3 == 2'], 'a.py::test_x'],
+    [['1) [unit] › a.ts › total', '7) [unit] › a.ts › total'], '[unit] › a.ts › total'],
+  ]) for (const line of lines) assert.equal(failedTestName(line), name, line)
+  assert.notEqual(failedTestName('not ok 1 - waits 5s'), failedTestName('not ok 1 - waits 10s'))
+  for (const line of ['✖ failing tests:', '✖ 3 problems (3 errors, 0 warnings)', 'not ok 2 - later # TODO', 'FAILED (failures=1)', 'FAIL', 'ok 1 - fine']) assert.equal(failedTestName(line), null, line)
+  assert.equal(failedTestName('not ok 1 - alpha\r'), 'alpha')
+})
+
+test('the last run of each command is read from the check log, older lines included', () => {
+  const line = (command, ok, extra = {}) => ({ tier: 'task', command, ms: 1, cached: false, ok, ...extra })
+  assert.deepEqual(lastTaskRuns([
+    line('unit', false, { exitCode: 1, commit: 'a', failedNames: ['x'] }), line('old', false), line('lint', true, { exitCode: 0, commit: 'a' }),
+    { ...line('gate', false), tier: 'batch' }, line(' unit ', true, { exitCode: 0, commit: 'b', cached: true }), line('lint', false, { exitCode: 2, commit: 'b', failedNames: ['y'] }),
+  ]), [
+    { command: 'unit', ok: true, exitCode: 0, commit: 'b', failedNames: [] },
+    { command: 'old', ok: false, exitCode: null, commit: null, failedNames: [] },
+    { command: 'lint', ok: false, exitCode: 2, commit: 'b', failedNames: ['y'] },
+  ])
+})
+
+test('a unit receipt holds the last run of each command with its commit and every failed test', async (t) => {
+  const { root, temporary, initial } = await fixture(t, 1)
+  const cli = path.resolve('bin/gusta.mjs'), pass = 'node -e "1"'
+  // More failures than the raw list keeps, then the heading the spec reporter repeats them under.
+  await writeFile(path.join(temporary, 'fail.mjs'), `for (let n = 0; n < 25; n++) console.log('✖ case ' + n + ' (' + Math.random() + 'ms)')
+console.log('✖ failing tests:'); console.log('✖ ' + process.cwd() + '/a.test.mjs (2ms)'); console.log('log:' + process.env.GUSTA_CHECK_LOG); process.exitCode = 3\n`)
+  const fail = `node ${path.join(temporary, 'fail.mjs')}`
+  const provider = path.join(temporary, 'fake-provider.cjs'), adapter = path.join(temporary, 'adapter.json')
+  await writeFile(adapter, JSON.stringify({ command: process.execPath, args: [provider] }))
+  await writeFile(provider, `const fs=require('node:fs'),cp=require('node:child_process');process.stdin.resume();process.stdin.on('end',()=>{
+    fs.appendFileSync(process.env.GUSTA_CHECK_LOG, JSON.stringify({tier:'task',command:'old',ms:1,cached:false,ok:true})+'\\n');
+    for (const command of ${JSON.stringify([fail, pass, pass])}) cp.spawnSync(process.execPath,[${JSON.stringify(cli)},'vibe','check','--tier','task','--',command],{stdio:'ignore'});
+    fs.copyFileSync(process.env.GUSTA_CHECK_LOG, ${JSON.stringify(path.join(temporary, 'copy.jsonl'))});
+    console.log(JSON.stringify({kind:'task',id:'T001',outcome:'completed',pushed:false,next:'implementation'}))});`)
+  const directory = path.join(temporary, 'logs'); await mkdir(directory)
+  const unit = await executeVibeUnit({ adapter, tag: 't060' }, { workspace: root, role: 'unit', diffBase: initial }, directory, { stopFile: path.join(directory, 'STOP'), deadline: Date.now() + 60000, timeoutMs: 60000 })
+  const commit = await git(root, 'rev-parse', 'HEAD'), names = [...Array.from({ length: 25 }, (_, n) => `case ${n}`), 'a.test.mjs']
+  assert.deepEqual(unit.checks.last, [
+    { command: 'old', ok: true, exitCode: null, commit: null, failedNames: [] },
+    { command: fail, ok: false, exitCode: 3, commit, failedNames: names, diffBase: initial },
+    { command: pass, ok: true, exitCode: 0, commit, failedNames: [] },
+  ])
+  assert.deepEqual(unit.checks.task.map(({ command, runs }) => [command, runs]), [['old', 1], [fail, 1], [pass, 1]], 'the timing rows leave the cache hit out')
+  const lines = (await readFile(path.join(temporary, 'copy.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
+  assert.equal(lines.length, 4); assert.equal(lines[3].cached, true)
+  assert.equal(lines[1].failedTests.length, 20); assert.equal('failedNames' in lines[2], false)
+  const failed = await runVibeCheck({ targetRoot: root }, fail)
+  assert.match(await readFile(failed.log, 'utf8'), /^log:undefined$/m, 'a check inside the command does not write in the log of the unit')
 })
