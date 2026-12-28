@@ -1791,7 +1791,10 @@
     "version": {
       "skipped": "on-deploy"
     },
-    "ciCommands": []
+    "ciCommands": [],
+    "landings": [
+      "6df5c46466bff276c65f349d9421fcdfa7108110"
+    ]
   },
   "history": [
     {
