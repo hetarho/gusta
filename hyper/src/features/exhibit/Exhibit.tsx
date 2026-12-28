@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import type {
-  ExhibitFailure, ExhibitKind, ExhibitOption, ExhibitReads, Exhibits, ExhibitTopic, ExhibitView, PastExhibit,
+  ExhibitFailure, ExhibitKind, ExhibitOption, ExhibitReads, Exhibits, ExhibitTopic, ExhibitView, PastExhibit, UnsavedSketch,
 } from '../../api/exhibits';
 import { OpenIcon } from '../../chat/icons';
 import { safeLink } from '../../chat/Report';
@@ -175,11 +175,37 @@ function Past({ lang, kind, rows, start }: { lang: Language; kind: ExhibitKind; 
   );
 }
 
+/** A sketch whose preview is open without a saved record: a notice, neither framed nor counted. */
+function Unsaved({ lang, sketch, picks: { say, start } }: { lang: Language; sketch: UnsavedSketch; picks: ExhibitPicks }) {
+  const { slug, address, conversation } = sketch;
+  const href = safeLink(address);
+  const request = fill(t(lang, 'requestSketchSave'), { slug });
+  return (
+    <section className="chat-card exhibit-unsaved mx-0 shrink-0 border-dashed border-accent" aria-label={slug}>
+      <p><strong>{slug}</strong><span className="exhibit-recommended">{t(lang, 'exhibitPreviewOnly')}</span></p>
+      <p className="type-secondary text-muted">{t(lang, 'exhibitUnsaved')}</p>
+      <p className="font-mono type-code break-all">{address}</p>
+      <div className="chat-actions">
+        {href && (
+          <a className="open-link" href={href} target="_blank" rel="noopener noreferrer"
+            aria-label={`${t(lang, 'exhibitOpen')}: ${slug}`}>{t(lang, 'exhibitOpen')}<OpenIcon /></a>
+        )}
+        {/* Saving is work: where none may start, the notice offers Open alone (HYPER-46). */}
+        {start && (
+          <button type="button" onClick={() => (conversation ? say(request, conversation) : start(request))}>
+            {t(lang, 'exhibitToConversation')}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** How many topics of a view wait for a choice. */
 export const waitingCount = (view?: ExhibitView) => view?.waiting.length ?? 0;
 
 export function Exhibit({ lang, kind, view, failure, picks }: {
-  lang: Language; kind: ExhibitKind; view?: ExhibitView; failure?: ExhibitFailure; picks: ExhibitPicks;
+  lang: Language; kind: ExhibitKind; view?: ExhibitView & { unsaved?: UnsavedSketch[] }; failure?: ExhibitFailure; picks: ExhibitPicks;
 }) {
   const [slug, setSlug] = useState<string>();
   const waiting = view?.waiting ?? [];
@@ -195,6 +221,7 @@ export function Exhibit({ lang, kind, view, failure, picks }: {
         </p>
       )}
       {!view && !failure && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
+      {kind === 'sketch' && view?.unsaved?.map((sketch) => <Unsaved key={sketch.slug} lang={lang} sketch={sketch} picks={picks} />)}
       {waiting.length > 1 && (
         <button type="button" className="exhibit-several" onClick={next}>
           {fill(t(lang, 'exhibitSeveral'), { count: waiting.length })}
