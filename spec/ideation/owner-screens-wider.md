@@ -12,7 +12,7 @@ An owner changes theme values and adds screens in the owner's folder today, and 
 - [?] A fork of the client as the source an upgrade takes
 
 ## shape
-- It was put off by the owner on 261228, when a name that promised "my own GUSTA" was rejected for promising more than the product does
+- A name that promised "my own GUSTA" was rejected for promising more than the product does. Whether an owner gets more to reshape is a question of its own
 
 ## views
 - -

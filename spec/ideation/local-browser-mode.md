@@ -13,7 +13,7 @@ gusta-kind: ideation
 - [?] Pairing on the same machine without a code
 
 ## shape
-- It was put off when the names were decided: the names leave room for it and decide nothing of it
+- The names `gusta web` and `web-` leave room for the mode and decide nothing of it
 
 ## views
 - -
