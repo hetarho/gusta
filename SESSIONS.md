@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | strength | hq-dev1-pve2-vm2 | autopilot | 2026-12-28T05:58Z | 2026-12-28T07:32Z | T699 | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | eaca9eb304bdc799e7a2a321 |
 | brandweb | srv2304254 | autopilot | 2026-12-28T08:15Z | 2026-12-28T08:15Z | - | gusta-session-start-brandweb-8fe4f1ff | b3a8994e80d3 | ac55cb7c221b2cc542ea6f05 |
-| tokcost | srv2304254 | autopilot | 2026-12-28T08:44Z | 2026-12-28T08:44Z | T690 | gusta-session-start-tokcost-71c663e7 | 1a05ebc81398 | 3d06923682e17b8a330a329d |
+| tokcost | srv2304254 | autopilot | 2026-12-28T08:44Z | 2026-12-28T08:52Z | - | gusta-session-start-tokcost-71c663e7 | d7ac40eba841 | 3d06923682e17b8a330a329d |
 | st719 | srv2304254 | autopilot | 2026-12-28T08:48Z | 2026-12-28T08:48Z | T719 | gusta-session-start-st719-7850bd40 | 0b8be984619b | 0800966cc6bca66dd8df8ac0 |
 
 ## inbox
@@ -791,8 +791,10 @@ gusta-kind: sessions
 | T689 | work | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | 2026-12-28T07:01Z |
 | T661 | work | gusta-session-start-brandweb-8fe4f1ff | 4ebbfb31b105 | 2026-12-28T08:20Z |
 | T655 | work | gusta-session-start-brandweb-8fe4f1ff | 06188b99c3ec | 2026-12-28T08:33Z |
+| T690 | tokcost | gusta-session-start-tokcost-71c663e7 | d7ac40eba841 | 2026-12-28T08:52Z |
 
 ## log
+- 261228 T690 done
 - 261228 sketch settings-tabs done: HYPER-61@80, T719
 - 261228 ideation settings-tabs converted
 - 261228 gusta-create-task HYPER r80: T719
@@ -812,4 +814,3 @@ gusta-kind: sessions
 - 261228 T710 integrated
 - 261228 gusta-improve review/token-cost-261224: re-measured on 0.29.0 (27 loops), record and F7 on the plan branch at 958bb7f4, three suggest lines in the inbox
 - 261228 T709 integrated
-- 261228 T707 T708 integrated
