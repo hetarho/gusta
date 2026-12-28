@@ -746,6 +746,7 @@ gusta-kind: sessions
 - 261228 decided T655 T676 T687: `previewRoute`가 공용 함수의 답을 쓰는 범위 → 서버 계정 둘이 모두 관리될 때만 쓰고, 그 밖은 부모 커밋의 조건(`src/hyper-cli.mjs:82-84`)을 그대로 둠. 순서는 T655의 라우팅 먼저, 계정 검사 다음. 호출자×기기 표 하나로 세 단계의 답이 부모 커밋과 같음을 테스트로 고정. `list`·`stop`은 core를 부르지 않으므로 T687 제목도 그에 맞게 고침 (alt: 함수에 `preview start`용 규칙을 따로 둠 | `previewRoute`가 함수를 쓰지 않음)
 - 261228 decided T687: route의 답을 미리보기 명령에 넘기는 일의 소유 → T687(touches에 `src/hyper-cli.mjs`·`test/hyper-cli.test.mjs` 추가). 명령이 core를 부르기 전에는 그 답을 읽는 코드가 없어 T676에서는 테스트로 고정할 수 없음 (alt: T676이 넘기고 T687이 받음)
 - 261228 decided ARCH-44 T669 T670: 옛 ID를 인용한 `spec/review/` 문서 → ARCH-44에 역사로 명시(r70): st converted 리뷰는 옛 ID 유지, open·ready 리뷰는 살아 있는 문서로 고쳐 씀. FORMAT에 리뷰 보관 폴더가 없고 converted 리뷰는 `at:` 커밋에 고정된 기록이라서. 해당은 `spec/review/token-cost-261224.md` 세 줄뿐 (alt: T670의 수정 범위에 넣어 WEB ID로 고침)
+- 261228 decided T666 T667 T668 T685: 옛 이름 예외의 범위 → 클라이언트 fixture의 옛 설정 키·변수·쿠키 허용은 삭제(실측: T662 뒤 옛 키 0, 변수 0, 쿠키 0). 테스트 파일 통째 허용 대신 자기 검색식·목록 줄만 허용. `/opt/gusta-hyper-running`과 경로 표기 `gusta/hyper`·`gusta/hyper/owner`는 예외에 추가. 리뷰가 든 메모리 fixture는 남길 옛 이름을 확인하지 못해 추가하지 않음(`test/hyper-memory.test.mjs:26`, `:31`은 T662·T663이 새 이름으로 바꿈). spec 제목의 결정 ID는 7개 (alt: 파일 통째 허용 유지 | 메모리 테스트를 예외에 추가)
 
 ## log
 - 261228 sketch agent-strengths start
