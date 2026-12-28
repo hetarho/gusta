@@ -10,6 +10,7 @@ gusta-kind: report
 - task T691: completed · claude/sonnet@high → claude[claude2] (c829e5cb5372)
 - task T692: completed · claude/sonnet@high → claude[claude2] (c2f3214edbe5)
 - task T715: completed · claude/sonnet@high → claude[claude2] (bfc6db01dbca)
+- task T716: completed · claude/opus@medium → claude[claude2] (47e8c5d83b74)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -564,6 +565,7 @@ gusta-kind: report
 - 261228 decided T669 ARCH-44: 이름을 바꾼 도메인의 옛 ID를 다른 도메인에 다시 쓸 수 있는가 → 쓰지 않는다. 역사가 옛 ID로 인용하므로 한 ID가 두 문서를 가리키면 안 된다. FORMAT에 적고 lint가 오류로 막는다. 두 번 바꾼 도메인은 was에 옛 ID를 모두 적는다. 살아 있는 문서에 남은 옛 ID는 새 ID와 함께 경고로 알린다 (alt: 다시 쓰기를 허용하고 rev로만 구분 | 남은 옛 ID를 오류로)
 - 261228 decided review/token-cost-261224: F8 채택: 새 태스크를 구현에 넘기기 전에 읽기 전용 세션이 한 번 읽고 태스크가 구현자에게 미룬 결정과 결정 충돌을 적어 낸다(gap reading, ARCH-46 예정, T715–T717). 선택: 최소 등급@high로 시작, 기획자가 쓴 태스크마다, 실패해도 기획을 멈추지 않음, CLI가 쓰는 수리·리뷰 수정 태스크는 제외. 대안: 균형 등급으로 시작(읽기당 $0.39, 사후에 찾은 틈까지 6/6) 또는 요청할 때만. 이유: 최소 등급이 미리 정한 두 틈을 6회 중 5회 짚었고 읽기당 $0.03이다. 바꾸려면 ARCH-15의 시작 줄 하나만 고친다.
 - 261228 decided HYPER-61: T719: 설정에서 다른 탭으로 옮기면 화면에 떠 있던 연결 코드·외부 접속 코드와 저장하지 않은 입력을 어떻게 하나 → 설정을 나갈 때처럼 지운다 (alt: 탭을 옮겨도 유지). 이유: 코드는 그 화면에만 두는 지금 규칙과 같다
+- 261228 decided T716: gaps의 --effort 고정을 어디서 정확히 적용하나? → sessionRoute의 역할 목록에 gaps를 더하고 T716 touches에 src/work-providers.mjs를 넣었다. 그전에는 받지 않는 에포트가 그대로 넘어가거나 더 큰 모델로 바뀌어 work scout와 달랐다 (alt: 새 모듈에서 따로 검사 | 한계로만 남김). 중단된 실행은 ok:false와 종료 코드 1, 실패한 읽기만 있으면 ok:true로 정했다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -620,6 +622,7 @@ gusta-kind: report
 - review T691 (unit 3): approved by codex
 - review T692 (unit 4): approved by codex
 - review T715 (unit 5): approved by codex
+- review T716 (unit 6): changes_requested by codex, 2 findings → T720
 
 ## next
 - continue remaining work
