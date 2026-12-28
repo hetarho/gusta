@@ -584,9 +584,9 @@
   .notice-bar { @apply flex shrink-0 items-center justify-between gap-2; min-height: var(--size-header); }
   .notice-bar h2 { @apply type-heading-2; }
   .notice-bar .tool { margin-right: calc(var(--spacing) * -2); }
-  .notice-tabs { @apply mb-3 flex shrink-0 gap-1 rounded-xl border border-edge bg-canvas p-1; }
-  .notice-tabs button { @apply flex-1 rounded-lg px-2 type-secondary text-muted; }
-  .notice-tabs button[aria-selected="true"] { @apply font-semibold; }
+  .tab-row { @apply mb-3 flex shrink-0 gap-1 rounded-xl border border-edge bg-canvas p-1; }
+  .tab-row button { @apply flex-1 rounded-lg px-2 type-secondary text-muted; overflow-wrap: anywhere; }
+  .tab-row button[aria-selected="true"] { @apply font-semibold; }
   .notice-view { @apply flex min-h-44 flex-col; }
   /* As wide as the panel, where a card that leaves is cut off. The space below shows the edges of the cards behind. */
   .notice-stack { @apply relative isolate -mx-4 flex min-h-0 grow flex-col px-4 pb-4; overflow-x: clip; }
@@ -799,8 +799,8 @@
   /* One that cannot be chosen now is quieter and stays readable. Its words keep their weight, so none wraps anew when work starts or ends. */
   .chat-actions.choices > :not(button:enabled, .chosen) { @apply text-muted opacity-100; border-color: var(--edge-thin); background-color: transparent; }
   .chat-actions.choices > .chosen, .chat-actions button[aria-pressed="true"]:not(.theme-sample) { @apply text-accent; border-color: var(--edge-gold); background-color: var(--glass-gold); }
-  /* The chosen view of the notices has a gold line under it. */
-  .notice-tabs button[aria-selected="true"] {
+  /* The chosen tab of a row has a gold line under it. */
+  .tab-row button[aria-selected="true"] {
     @apply text-accent;
     background: linear-gradient(90deg, transparent, var(--color-accent) 25% 75%, transparent) 0 100% / 100% 2px no-repeat;
   }

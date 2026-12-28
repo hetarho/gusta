@@ -1,3 +1,5 @@
+// A loop unit runs this file with node --test too: its own run scope must not reach the gates under test.
+import './helpers/hermetic-env.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -33,6 +35,9 @@ for (const repaired of [true, 'observation']) test(`a shared gate repair runs in
     { id: 'stable', tier: 'batch', inputs: ['stable.txt'], command: command('A') },
     { id: 'broken', tier: 'batch', inputs: ['value.txt'], command: command('B', "if(require('node:fs').readFileSync('value.txt','utf8')!=='good')process.exit(1)") },
   ]
+  // The task before the gate has a run:, which the repair of the gate does not take.
+  const planned = path.join(root, 'spec/tasks/T001.example.md')
+  await writeFile(planned, (await readFile(planned, 'utf8')).replace('touches:src/', 'touches:src/ | run:codex/sol@high'))
   await writeFile(path.join(root, 'stable.txt'), 'stable')
   await writeFile(path.join(root, 'checks.json'), JSON.stringify({ schemaVersion: 1, checks }))
   await writeFile(path.join(root, 'spec/ssot/ARCH.md'), '# ARCH Architecture\n> r1 | Architecture\n\n## decisions\n- ARCH-1 [o] Verification.\n  - plan: `checks.json`\n\n## chg\n- r1 261101 initial\n')
@@ -55,6 +60,7 @@ for (const repaired of [true, 'observation']) test(`a shared gate repair runs in
   assert.match(first.continuation.command, /--tasks T002/)
   const task = await readFile(path.join(first.cwd, 'spec/tasks/T002.fix-gate.md'), 'utf8')
   assert.ok(task.includes(checks[1].command) && !task.includes(checks[0].command))
+  assert.match(task, /^> st:todo .*run:-$/m)
   assert.equal(await readFile(counter, 'utf8'), 'AB')
   const second = await vibeLoop({ ...options, tasks: ['T002'], maxUnits: 3, deadline: first.deadline }, deps)
   assert.deepEqual(units, ['T001', 'T002'], JSON.stringify([second.error, second.continuation]))

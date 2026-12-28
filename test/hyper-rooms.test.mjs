@@ -26,7 +26,7 @@ import { refusedGit } from './helpers/project-user.mjs'
 import { filterEvent } from '../src/hyper-external-allow.mjs'
 import { renderIntake } from '../src/toolkit-doc.mjs'
 import { writeKitSecrets } from '../src/toolkit-secrets.mjs'
-import { limitsRuntime, recordLimit } from '../src/provider-limits.mjs'
+import { limitsRuntime, recordLimit, recordUsage } from '../src/provider-limits.mjs'
 import { CURRENT_KIT, lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
 import { runningPlan } from './helpers/running-plan.mjs'
@@ -2016,8 +2016,8 @@ test('an account switch of an engine changes the account of its own conversation
 })
 
 // A room whose conversation can move between two tools. `signedIn`: the tools that say so.
-function twoTools(t, options = {}) {
-  const signedIn = new Set(['claude', 'codex']), read = lists({ claude: ['opus'], codex: ['terra'] })
+function twoTools(t, options = {}, models = { claude: ['opus'], codex: ['terra'] }) {
+  const signedIn = new Set(Object.keys(models)), read = lists(models)
   const room = setup(t, { ...options, accountSignIn: async tool => signedIn.has(tool),
     agentCatalog: async () => ({ tools: (await read()).tools.map(entry => ({ ...entry, loggedIn: signedIn.has(entry.tool) })) }) })
   mkdirSync(path.join(room.root, '.agents/skills/gusta'), { recursive: true })
@@ -2257,6 +2257,29 @@ test('a chosen tool at its limit or signed out refuses the message with the reas
   await choose(null)
   await say('again')
   assert.equal(engines.length, 2, 'automatic goes on with the tool of the setting')
+})
+
+test('a full group of models refuses the message of a chosen tool only when the model of the turn is in that group', async t => {
+  const { id, root, rooms, received, emit, say, choose } = twoTools(t, {}, { claude: ['opus'], agy: ['gemini-neon', 'claude-opus-5-5'] })
+  execFileSync('git', ['init', '-q', root])
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude,agy\n')
+  await choose('agy')
+  const runtime = await limitsRuntime(root), resetAt = new Date(Date.now() + 3600000).toISOString()
+  const full = (own, group) => recordUsage(runtime, { tool: 'agy', percent: own, resetAt, groups: [{ id: '3p', percent: group, resetAt }] })
+  const taken = async model => {
+    await rooms.chooseModel(id, { tool: 'agy', model })
+    const before = received.length
+    await say('hi').then(() => emit({ type: 'answer', text: 'done' }), error => {
+      assert.equal(error.statusCode, 409)
+      assert.match(error.message, /agy.*(usage limit|사용량 한도).*\d\d:\d\d/)
+    })
+    return received.length > before
+  }
+  const all = async () => [await taken('claude-opus-5-5'), await taken('gemini-neon'), await taken(null)]
+  await full(100, 0)
+  assert.deepEqual(await all(), [true, false, false])
+  await full(0, 100)
+  assert.deepEqual(await all(), [false, true, true])
 })
 
 test('a room lists the tool that is not signed in for rooms and one the policy drops, and refuses both', { skip: process.platform === 'win32' }, async t => {

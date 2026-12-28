@@ -20,6 +20,7 @@ import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
 import { filterEvent } from '../src/hyper-external-allow.mjs'
 import { conversation as terminalChat } from '../src/tui-chat.mjs'
+import { assignment } from '../src/tui-coordinator.mjs'
 import { CONVERSATION_LIMITS, openConversation } from '../src/conversations.mjs'
 import { chatDecoder, chatFrame, hideChoices, showChoices, splitChoices, withNote } from '../src/chat-frames.mjs'
 
@@ -497,7 +498,9 @@ test('Yammy continues the chat session, carries the policy interpretation and is
       assert.match(prompt, /work scout.*work run/)
       assert.match(prompt, /Change settings only when the user asks/)
       assert.ok(prompt.includes(`Project agents policy: "${tool}". Interpretation: tools ${tool}; no usage switch; source list.`), prompt)
-      assert.doesNotMatch(prompt, /--provider|--reviewer-provider/)
+      // ARCH-45: the shared words name the options. GUSTA itself fills in no tool and no reviewer.
+      assert.equal(prompt.split(assignment).length, 2, prompt)
+      assert.doesNotMatch(prompt, /--provider[\s=`'"]+(?:claude|codex|agy)|--reviewer-provider/)
       assert.ok(prompt.includes(path.join(layout, 'skills/gusta-yammy/SKILL.md')))
       assert.doesNotMatch(prompt, /ordinary chat|GUSTA_ACTION|gusta\/SKILL\.md/)
       assert.equal(args[args.indexOf('--model') + 1], 'example')

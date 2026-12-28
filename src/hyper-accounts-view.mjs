@@ -1,25 +1,38 @@
+import { spawn } from 'node:child_process'
+import { unwatchFile, watchFile } from 'node:fs'
 import { startSignIn } from './account-sign-in.mjs'
 import { addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount, signInPlace, signInSide } from './accounts.mjs'
 import { accountIdentity, accountSignIn, accountUsageReport, agentCatalog } from './agent-catalog.mjs'
+import { strengthsFile } from './agent-strengths.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { CONTRACT, SIGN_IN_SIDES } from './hyper-contract.mjs'
 import { projectLauncher } from './hyper-launch.mjs'
-import { accountUsage, lobbyDirectory, shareAccountUsage } from './hyper-lobby.mjs'
+import { accountUsage, lobbyDirectory, shareAccountUsage, shareStrengths } from './hyper-lobby.mjs'
 import { TOOLS_HOLD } from './hyper-owner-view.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { accountKey, markReadDay, recordUsage, usageStatement } from './provider-limits.mjs'
+import { effectiveSettings, readGlobalSettings } from './settings.mjs'
+import { readRenewal, renewalDue, RETRY_AFTER_MS, startRenewal } from './strengths-renew.mjs'
 import { localDay, readAllUsage } from './usage-read.mjs'
 
 // How often the server looks whether the local day has changed, to start the daily usage read (ARCH-16).
 export const DAY_CHECK_MS = 10 * 60_000
+// How often the server looks whether the file of the strengths table changed. A look is one stat.
+const TABLE_WATCH_MS = 5000
 
 const refusal = (statusCode, message) => Object.assign(new Error(message), { statusCode })
 // The registry and the relay say why they refuse, and the owner reads it.
 function refused(error) {
   if (!(error instanceof SkillPackageError)) throw error
   throw refusal(error.details.some(({ code }) => code === 'sign-in-running') ? 409 : 400, error.message)
+}
+
+// Whether the strengths table renews itself (ARCH-45), as saved now: the server's own settings are a snapshot from its start.
+async function renewsItself() {
+  const { settings } = effectiveSettings(null, null, await readGlobalSettings(), 'global')
+  return settings.find(({ key }) => key === 'strengths-renew').value
 }
 
 // When each account last signed in, and whether a rejection of it still stands, from the journal. A `signedIn` with
@@ -113,7 +126,7 @@ export function create(context) {
   }
   // One read of every account at a time (ARCH-16), recorded for the lobby as the list records. Here alone a tool
   // without a command that calls no model is read by a session.
-  let reading = null, daily = null
+  let reading = null, daily = null, strengths = null
   const readAll = () => reading ??= (async () => {
     const [found, limits] = await Promise.all([catalog({ targetRoot: root, env }), accountUsage(context)])
     const states = signIns(context.journal), fresh = new Map(), options = { env, cwd: root }
@@ -184,7 +197,7 @@ export function create(context) {
     async cancelSignIn(id) {
       await sessionOf(id).relay?.cancel()
     },
-    async dispose() { daily?.stop(); await cancel(running()) },
+    async dispose() { daily?.stop(); strengths?.stop(); await cancel(running()) },
     async switched({ tool, from, to, project, pid, conversation } = {}) {
       const room = await checked('account switch', { tool, project }, [from, to])
       context.journal.append('system', 'accounts', { switch: { tool, from, to, project: room } })
@@ -261,6 +274,59 @@ export function create(context) {
       timer?.unref?.()
       daily = { started, stop: () => timers.clear(timer) }
       return started
+    },
+    // The server's part in the table of model strengths (ARCH-45). A due renewal starts in a process of its own, at the
+    // start and with every later check. The project user gets the table at the start, after each change of its file,
+    // whichever process made it, and on each new day, which repeats a hand-over that failed.
+    // Nothing here throws: a failure is one warning, and the next start of a renewal is tried a day later.
+    // Returns what the start did, for a caller that waits for it: [a renewal started, the table was handed over].
+    keepStrengths() {
+      if (strengths) return strengths.first
+      const { timers: given, watchMs = TABLE_WATCH_MS, spawner = spawn } = deps.strengths ?? {}
+      const timers = { set: setInterval, clear: clearInterval, ...given }, file = strengthsFile()
+      let day = null, notBefore = 0, told = null, handing = Promise.resolve()
+      // One at a time, so that the last one hands over the newest table.
+      const hand = () => handing = handing.then(() => shareStrengths(context))
+      const notStarted = ({ message }) => process.emitWarning(`The renewal of the model strengths did not start: ${message}`)
+      // That a process did not start can also show after the call, as an event of its own.
+      const start = (...command) => {
+        const child = spawner(...command)
+        child.on('error', notStarted)
+        return child
+      }
+      const renew = async () => {
+        const now = clock()
+        if (now < notBefore) return false
+        try {
+          if (!renewalDue(await readRenewal(), now) || !await renewsItself()) return false
+          notBefore = now + RETRY_AFTER_MS
+          if (!await startRenewal({ env }, { now: clock, spawner: start })) throw new Error('no process')
+          return true
+        } catch (error) {
+          notBefore = now + RETRY_AFTER_MS
+          notStarted(error)
+          return false
+        }
+      }
+      const check = () => {
+        const today = localDay(clock()), newDay = today !== day
+        day = today
+        return Promise.all([renew(), newDay && hand()])
+      }
+      const changed = async (now, before) => {
+        if (now.mtimeMs === before.mtimeMs) return
+        hand()
+        // The renewal has no terminal, so the server says how it failed.
+        const { failure } = await readRenewal() ?? {}
+        if (!failure || failure.retryAt === told) return
+        told = failure.retryAt
+        process.emitWarning(`The renewal of the model strengths failed: ${failure.reason}`)
+      }
+      watchFile(file, { interval: watchMs, persistent: false }, changed)
+      const first = check(), timer = timers.set(check, DAY_CHECK_MS)
+      timer?.unref?.()
+      strengths = { first, stop: () => { timers.clear(timer); unwatchFile(file, changed) } }
+      return first
     },
   }
 }

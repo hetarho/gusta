@@ -1,19 +1,19 @@
-import { accounts } from './accounts.mjs'
+import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import os from 'node:os'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, AGENT_TOOLS } from './settings.mjs'
 import { PROVIDERS } from './providers.mjs'
-import { agentCatalog, capability, familyTier, modelFamily } from './agent-catalog.mjs'
+import { agentCatalog, capability, costOrder, familyTier, modelFamily } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
-import { BY_DIFFICULTY, OWN_SETTING, effortsFromSettings, modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { BY_DIFFICULTY, OWN_SETTING, effortsFromSettings, modelsFromSettings, parsePreferences, policyFromSettings } from './agent-policy.mjs'
 import { claudeEffort } from './agent-adapter.mjs'
 import { agyEffort } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { git } from './workspace.mjs'
-import { readLimits, activeLimits, limitBlocks, routingUsage } from './provider-limits.mjs'
+import { readLimits, activeLimits, firstRelease, limitBlocks, limitHolds, limitTimes, modelShare, routingUsage } from './provider-limits.mjs'
 import { runProbe } from './probe-run.mjs'
 
 const PROBE_TIMEOUT_MS = 5000
@@ -105,11 +105,11 @@ async function delegatedChoices(entries, root) {
   return yammyBranch(branch) ? { models: {}, efforts: {} } : { models: modelsFromSettings(entries), efforts: effortsFromSettings(entries) }
 }
 
-// The model a pinned effort (a scout's, a comparison's) is checked against on one tool, and the efforts it takes: the pinned
+// The model a pinned effort (a scout's, a comparison's, a gap reading's) is checked against on one tool, and the efforts it takes: the pinned
 // model (or its family), else the agents-models model the tool still lists, else its own setting (any listed
-// model), else the class of the start. A tool without that class takes the one nearest the start. tier: the
-// class. null: the list cannot tell, so the effort goes as named.
-function scoutModel(tool, catalog, { model, models, start }) {
+// model), else the class of the start. A tool without that class takes the one nearest the start. open: what the tool can
+// run now, in place of all that it lists. tier: the class. null: the list cannot tell, so the effort goes as named.
+function scoutModel(tool, catalog, { model, models, start, open = null }) {
   const all = catalog.tools.find((entry) => entry.tool === tool)?.models ?? []
   const taken = (entries) => EFFORTS.filter((effort) => entries.some((entry) => entry.efforts.includes(effort)))
   if (model) {
@@ -121,9 +121,9 @@ function scoutModel(tool, catalog, { model, models, start }) {
   const chosen = all.find((item) => item.model === models[tool] && !item.superseded)
   if (chosen) return { model: chosen.model, efforts: taken([chosen]) }
   const tierOf = (entry) => familyTier(tool, entry.model).tier
-  const options = models[OWN_SETTING] && !Object.hasOwn(models, tool) ? [] : catalog.options.filter((option) => option.tool === tool)
+  const options = models[OWN_SETTING] && !Object.hasOwn(models, tool) ? [] : open ?? catalog.options.filter((option) => option.tool === tool)
   if (!options.length) return { model: null, efforts: taken(all) }
-  const rank = (option) => [Number(tierOf(option) !== start.tier), Math.abs(option.score - capability(start.tier, start.effort)), option.cost]
+  const rank = (option) => [Number(tierOf(option) !== start.tier), Math.abs(option.score - capability(start.tier, start.effort)), costOrder(tierOf(option), option.effort)]
   const [nearest] = [...options].sort((a, b) => rank(a).map((value, index) => value - rank(b)[index]).find(Boolean) ?? 0)
   const tier = tierOf(nearest)
   return { model: nearest.model, tier, efforts: taken(all.filter((item) => !item.superseded && tierOf(item) === tier)) }
@@ -132,74 +132,110 @@ function scoutModel(tool, catalog, { model, models, start }) {
 // Claude and agy run ultra as max: a route shows what its session was given.
 const RUNS_AS = { claude: claudeEffort, agy: agyEffort }
 
-// The tool·model·effort of a one-off headless session (an A/B variant or scaffold, a scout): a tool the
+// The tool·model·effort of a one-off headless session (an A/B variant or scaffold, a scout, a gap reading): a tool the
 // person names (--provider) within the SETTINGS agents policy, else the first tool in it, past an
 // incompatible CLI, one at a usage limit or over the policy's switch percentage (limits.json under
 // runtime). The model and the effort nobody pinned come from the role or options.difficulty (routeAgent),
 // the effort from SETTINGS agents-efforts first when the role is set there.
 // avoid: routes that ended this work with nothing to show.
-// A scout's or a comparison's options.effort runs exactly, or is refused: a tool that does not take it is
+// options.prefer: a coordinator's preference (parsePreferences). It is passed over where it cannot run, the answer's
+// preference says why, and a tool or a model named beside it wins.
+// A scout's, a comparison's or a gap reading's options.effort runs exactly, or is refused: a tool that does not take it is
 // passed over.
 // A named difficulty (options.difficulty) is refused when the tool runs at its own setting and would drop
-// it: neither a model nor an effort would come from it. A tool whose models cannot be read is left alone.
+// it: neither a model nor an effort would come from it. The model of a preference stands for it. A tool whose models
+// cannot be read is left alone.
 // deps: inspect (inspectProviders), catalog (agentCatalog), now. No model call.
 export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, now = Date.now, avoid = [] } = {}) {
   startOf(role, options.difficulty)
+  const preferred = options.prefer === undefined ? [] : parsePreferences(options.prefer)
   const { settings } = await readSettings({ root })
   const policy = policyFromSettings(settings), { models, efforts } = await delegatedChoices(settings, root)
   const fixed = (options.provider ?? 'auto') !== 'auto' ? options.provider : null
   const inspection = await inspect(options)
-  const effort = ['scout', 'variant'].includes(role) ? options.effort ?? null : null
+  const effort = ['scout', 'variant', 'gaps'].includes(role) ? options.effort ?? null : null
   const given = (route) => effort ? { ...route, effort: RUNS_AS[route.tool]?.(route.effort) ?? route.effort } : route
-  // A named tool runs whatever its limit or sign-in record says: routing only fills in its model and effort.
+  // A named tool runs whatever its limit or sign-in record says: routing only fills in its model and effort. A window that
+  // is full holds it until the reset.
   const asNamed = fixed && !accounts().length && !policy.excludedAccounts?.length && (options.model || !models[fixed] || models[fixed] === BY_DIFFICULTY)
     ? { tool: fixed, model: options.model ?? null, effort: options.effort ?? null, source: 'explicit' } : null
   if (asNamed) {
     const tool = await availableProvider(options, async () => inspection)
     if (!policy.tools.includes(tool)) throw new SkillPackageError(`${tool}: SETTINGS agents 정책에서 제외된 도구입니다 (허용: ${policy.tools.join(',')}).`)
-    if (options.model && options.effort && !effort) return asNamed
   }
-  const incompatible = AGENT_TOOLS.filter((tool) => !inspection.providers.some((entry) => entry.provider === tool && entry.compatible)).map((tool) => ({ tool, reason: 'incompatible' }))
   const limits = runtime ? await readLimits(runtime) : null
-  const held = limits ? activeLimits(limits, now()) : []
-  const usage = routingUsage(limits, policy.tools, now())
+  const active = (part) => limits ? activeLimits({ ...limits, ...part }, now()) : []
+  const held = active(asNamed ? { entries: [] } : {})
+  // The named tool as it is, for what the list says nothing of.
+  const asGiven = (limits) => asNamed && !limits.some((limit) => (limit.account ?? DEFAULT_ACCOUNT) === DEFAULT_ACCOUNT && limitHolds(limit, asNamed)) ? asNamed : null
+  if (options.model && options.effort && !effort && asGiven(held)) return asNamed
+  const incompatible = AGENT_TOOLS.filter((tool) => !inspection.providers.some((entry) => entry.provider === tool && entry.compatible)).map((tool) => ({ tool, reason: 'incompatible' }))
   const read = catalog ?? (() => agentCatalog({ targetRoot: root, env: options.env ?? process.env }))
-  let offered = await read()
-  const unfit = []
-  if (effort) {
-    const start = startOf(role, options.difficulty)
+  const listing = await read()
+  // One route while these limits hold, by the usage at that time.
+  const routeOn = (holding, at, more) => routeAgent({ role, difficulty: options.difficulty, policy, usage: routingUsage(limits, policy.tools, at), catalog: listing, models, ...more,
+    blocked: [...incompatible, ...(more.blocked ?? []), ...limitBlocks(holding)] })
+  // What a tool can run then without the pinned effort: past the switch only when nothing is under it.
+  const openOn = (tool, holding, at) => {
+    const open = routeOn(holding, at, { explicit: { tool } }).candidates.filter(({ model }) => model)
+    const under = open.filter(({ model, account }) => !(modelShare(limits, tool, model, at, account) >= policy.switchAt))
+    return under.length ? under : open
+  }
+  // The options that a pinned effort leaves then, and the tools that do not take it (unfit).
+  const fitted = (holding, at) => {
+    const unfit = [], classes = new Map()
+    if (!effort) return { offered: listing, unfit }
+    const start = startOf(role, options.difficulty), tierOf = ({ tool, model }) => familyTier(tool, model).tier
     // The tools routeAgent will look at: the named one, or those that list a model pinned without its tool.
-    const lists = (tool) => offered.tools.some((entry) => entry.tool === tool && entry.models.some((item) => item.model === options.model && !item.superseded))
+    const lists = (tool) => listing.tools.some((entry) => entry.tool === tool && entry.models.some((item) => item.model === options.model && !item.superseded))
     let scope = fixed ? policy.tools.filter((tool) => tool === fixed) : policy.tools
     if (!fixed && options.model && scope.some(lists)) scope = scope.filter(lists)
-    const classes = new Map()
     for (const tool of scope.filter((name) => !incompatible.some((block) => block.tool === name))) {
-      const taken = scoutModel(tool, offered, { model: options.model, models, start })
-      if (!taken) continue
-      if (!taken.efforts.includes(effort)) unfit.push({ tool, ...taken })
+      const base = scoutModel(tool, listing, { model: options.model, models, start })
+      if (!base) continue
+      // While something can run at this effort, the class is that of what can run without it. A class that only the limits
+      // brought in, or that can run at this effort only after a reset, leaves the choice to the router.
+      const open = base.tier ? openOn(tool, holding, at) : [], exact = open.filter((option) => option.effort === effort)
+      const taken = exact.length ? scoutModel(tool, listing, { models, start, open }) : base, fits = taken.efforts.includes(effort)
+      if (exact.length && (fits ? !exact.some((option) => tierOf(option) === taken.tier) : taken.tier !== base.tier)) continue
+      if (!fits) unfit.push({ tool, ...taken })
       else if (taken.tier && taken.tier !== start.tier) classes.set(tool, taken.tier)
     }
     // Only the pinned effort is offered, so a fallback after a limit never joins it to a model without it.
-    offered = { ...offered, options: offered.options.filter((option) => option.effort === effort &&
-      (!classes.has(option.tool) || familyTier(option.tool, option.model).tier === classes.get(option.tool))) }
+    return { unfit, offered: { ...listing, options: listing.options.filter((option) => option.effort === effort && (!classes.has(option.tool) || tierOf(option) === classes.get(option.tool))) } }
   }
-  const blocked = [...incompatible, ...unfit.map(({ tool }) => ({ tool, reason: 'effort-unsupported' })), ...limitBlocks(held).filter((block) => !asNamed || block.family)]
-  const routed = routeAgent({ role, difficulty: options.difficulty, avoid, policy, usage, catalog: offered, models, efforts, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null }, blocked })
+  // A recorded limit on some models of a tool that runs as named turns it to the others, where one of them could run.
+  const narrow = asNamed ? active({ usage: {} }).filter((limit) => limit.family || limit.families) : []
+  const during = (holding, at = now()) => {
+    const { offered, unfit } = fitted(holding, at)
+    return routeOn(holding, at, { preferred, avoid, catalog: offered, efforts, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null },
+      blocked: unfit.map(({ tool }) => ({ tool, reason: 'effort-unsupported' })) })
+  }
+  const stops = narrow.length && during(narrow).chosen ? active({ entries: narrow }) : held
+  const routed = during(stops), refusals = () => routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`)
+  const unfit = routed.chosen ? [] : [stops, []].map((holding) => fitted(holding, now()).unfit).find((tools) => tools.length) ?? []
+  // A list that has a route once no limit holds it stands: the tool without a model is none in its place.
+  const unlisted = !routed.chosen && !unfit.length && !during([]).chosen
+  const unrouted = (limits) => unlisted ? asGiven(limits) : null
+  // Stopped by limits alone: when the first of them ends. What can run then is read at the last reset that has passed.
+  const releasedAt = (holding) => Math.max(...stops.filter((entry) => !holding.includes(entry)).map((entry) => Date.parse(entry.resetAt)))
+  const release = routed.chosen ?? unrouted(stops) ? [] : firstRelease(stops, (holding) => during(holding, releasedAt(holding)).chosen ?? unrouted(holding))
+  if (release.length) throw new SkillPackageError(`${asNamed ? asNamed.tool : 'SETTINGS agents의 도구'}가 사용량 한도라 지금 실행할 수 없습니다 — ${limitTimes(release, now())}에 한도가 풀리면 실행할 수 있습니다.`, refusals())
   if (!routed.chosen && unfit.length) {
     const takes = unfit.map(({ tool, model, efforts }) => `${runLabel({ tool, model })}의 effort는 ${efforts.join('|') || '없음'}`)
-    throw new SkillPackageError(`--effort ${effort}로 ${role === 'scout' ? '탐색' : '실행'}할 수 없습니다 — ${takes.join(', ')}.`, routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
+    throw new SkillPackageError(`--effort ${effort}로 ${role === 'scout' ? '탐색' : '실행'}할 수 없습니다 — ${takes.join(', ')}.`, refusals())
   }
   // Its own setting applies no difficulty, and with both a model and an effort pinned no setting would.
   const refuseUnapplied = ({ tool }) => {
     if (!options.difficulty || (options.model && options.effort) || !models[OWN_SETTING] || Object.hasOwn(models, tool)) return
-    if (offered.tools.find((entry) => entry.tool === tool)?.status !== 'ok') return
+    if (listing.tools.find((entry) => entry.tool === tool)?.status !== 'ok') return
     throw new SkillPackageError(`${tool}는 도구 자체 설정으로 돌아서 난이도 ${options.difficulty}를 적용할 수 없습니다 — 난이도로 모델을 고르려면 agents-models에 ${tool}:${BY_DIFFICULTY}를 저장하세요.`)
   }
-  if (!routed.chosen && asNamed) { refuseUnapplied(asNamed); return given(asNamed) }
-  if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요(사용량 한도는 리셋 뒤).', routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
+  if (!routed.chosen && unrouted(stops)) { refuseUnapplied(asNamed); return given(asNamed) }
+  if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요.', refusals())
   if (routed.warning) process.stderr.write(`경고: ${routed.warning}\n`)
-  refuseUnapplied(routed.chosen)
-  return { ...given(routed.chosen), source: routed.source, ...(routed.warning ? { warning: routed.warning } : {}) }
+  if (routed.source !== 'preference' || !routed.chosen.model) refuseUnapplied(routed.chosen)
+  return { ...given(routed.chosen), source: routed.source, ...(routed.preference ? { preference: routed.preference } : {}), ...(routed.warning ? { warning: routed.warning } : {}) }
 }
 
 export async function workDoctor(options = {}) {

@@ -4,10 +4,11 @@ import { readFile, writeFile, access, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { recordLimit } from '../src/provider-limits.mjs'
+import { limitTimes, recordLimit } from '../src/provider-limits.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot } from '../src/work-runtime.mjs'
-import { abStart, abRun, abBench, abStop } from '../src/vibe-ab.mjs'
+import { abStart, abRun, abBench, abStop, firstSessionOptions } from '../src/vibe-ab.mjs'
+import { portable } from '../src/vibe-ab-remote.mjs'
 
 // The tool, model, effort and account the sessions of one comparison run on.
 const exists = (file) => access(file).then(() => true, () => false)
@@ -110,16 +111,61 @@ test('another account of the saved tool continues a comparison, and a model left
   assert.deepEqual((await record()).route, { provider: 'codex', model: 'gpt-5.6-terra', effort: 'high', listed: true })
 })
 
-test('--difficulty counts for the first session only, also when start runs none', async (t) => {
+test('a saved combination on a model of a full group stops with the reset of that group, and the full group of the others leaves it alone', async (t) => {
+  const { root, probes, limit, prompt, record, seen, deps } = await compared(t, 'group')
+  probes.agy = { installed: true, loggedIn: true, models: ['gemini-neon', 'claude-opus-5-5'].map((model) => ({ model, efforts: ['high'], context: null })) }
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,agy\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'agy')
+  const inspect = async () => ({ autoProvider: 'claude', providers: ['claude', 'agy'].map((provider) => ({ provider, compatible: true })) })
+  await abStart({ targetRoot: root, slug: 'group', variants: 2, basePort: 5151 })
+  const run = async () => abRun({ targetRoot: root, slug: 'group', variant: 'a', promptFile: await prompt('a') }, { ...deps, inspect })
+  await writeFile(path.join(root, '.git/gusta/v1/ab/group.json'), JSON.stringify({ ...(await record()), route: { provider: 'agy', model: 'claude-opus-5-5', effort: 'high', listed: true } }))
+  const at = (hours) => new Date(Date.now() + hours * 3600000).toISOString()
+  await limit('agy', { families: ['hydrogen', 'helium', 'neon', 'carbon'], own: true, resetAt: at(1) })
+  await run()
+  assert.deepEqual(seen.map((entry) => entry.slice(1, 4)), [['agy', 'claude-opus-5-5', 'high']])
+  const group = await limit('agy', { family: 'haiku+sonnet+opus+fable', families: ['haiku', 'sonnet', 'opus', 'fable'], resetAt: at(2) })
+  await assert.rejects(run(), (error) => error.message.includes(`사용량 한도 — ${limitTimes([group])}까지`))
+  assert.equal(seen.length, 1)
+})
+
+test('--prefer survives a portable record until the first session and cannot change a fixed combination', () => {
+  const record = portable({ slug: 'pending', variants: {}, difficulty: 'hard', prep: { prefer: 'codex,claude' } })
+  assert.deepEqual(firstSessionOptions(record, {}), { difficulty: 'hard', prefer: 'codex,claude' })
+  assert.deepEqual(firstSessionOptions(record, { prefer: 'claude/opus' }), { difficulty: 'hard', prefer: 'claude/opus' })
+  record.route = { provider: 'claude', model: 'opus', effort: 'high' }
+  assert.deepEqual(firstSessionOptions(record, {}), {})
+  assert.throws(() => firstSessionOptions(record, { difficulty: 'simple' }), /claude\/opus@high.*--difficulty를 받지 않습니다/)
+  assert.throws(() => firstSessionOptions(record, { prefer: 'codex' }), /claude\/opus@high.*--prefer를 받지 않습니다/)
+})
+
+test('--prefer on the first run reports the skipped choice and fixes the next one for later variants', async (t) => {
+  const { root, prompt, record, seen, deps } = await compared(t, 'preferred')
+  const options = { targetRoot: root, slug: 'preferred' }
+  await abStart(options, deps)
+  const run = async (variant, prefer) => abRun({ ...options, variant, promptFile: await prompt(variant), prefer }, deps)
+  const first = await run('a', 'claude/retired,codex/gpt-5.6-sol@medium')
+  const missing = { tool: 'claude', model: 'retired' }
+  assert.deepEqual(first.preference, { asked: [missing, { tool: 'codex', model: 'gpt-5.6-sol', effort: 'medium' }], passed: [{ option: missing, reason: 'model-unavailable' }] })
+  assert.deepEqual([first.provider, first.model, first.effort], ['codex', 'gpt-5.6-sol', 'medium'])
+  assert.deepEqual((await record()).route, { provider: 'codex', model: 'gpt-5.6-sol', effort: 'medium', listed: true })
+  await assert.rejects(run('b', 'claude'), /codex\/gpt-5\.6-sol@medium.*--prefer를 받지 않습니다/)
+  assert.equal((await run('b')).preference, undefined)
+  assert.deepEqual(seen.map((entry) => entry.slice(1, 4)), [['codex', 'gpt-5.6-sol', 'medium'], ['codex', 'gpt-5.6-sol', 'medium']])
+})
+
+test('--difficulty and --prefer wait for the first session when start runs none', async (t) => {
   const { root, temporary, prompt, record, seen, deps } = await compared(t, 'hard')
   await assert.rejects(abStart({ targetRoot: root, slug: 'hard', difficulty: 'extreme' }, deps), /알 수 없는 난이도/)
-  await abStart({ targetRoot: root, slug: 'hard', variants: 2, basePort: 5121, difficulty: 'hard' }, deps)
+  await abStart({ targetRoot: root, slug: 'hard', variants: 2, basePort: 5121, difficulty: 'hard', prefer: 'codex' }, deps)
+  assert.equal((await record()).route, undefined)
   const promptDir = path.join(temporary, 'hard'); await mkdir(promptDir)
   for (const name of ['a', 'b']) await writeFile(path.join(promptDir, `${name}.md`), `Make it ${name}.`)
-  await abRun({ targetRoot: root, slug: 'hard', all: true, promptDir }, deps)
-  assert.deepEqual(seen.map((entry) => entry.slice(1, 4)), [['claude', 'opus', 'high'], ['claude', 'opus', 'high']])
+  const all = await abRun({ targetRoot: root, slug: 'hard', all: true, promptDir }, deps)
+  assert.deepEqual(seen.map((entry) => entry.slice(1, 4)), [['codex', 'gpt-5.6-sol', 'high'], ['codex', 'gpt-5.6-sol', 'high']])
+  for (const variant of all.variants) assert.deepEqual(variant.preference, { asked: [{ tool: 'codex' }], passed: [] })
   await assert.rejects(abRun({ targetRoot: root, slug: 'hard', variant: 'a', followUpFile: await prompt('more'), difficulty: 'simple' }, deps), /--difficulty를 받지 않습니다/)
-  assert.equal((await record()).route.model, 'opus')
+  assert.equal((await record()).route.model, 'gpt-5.6-sol')
 })
 
 test('--effort is part of the combination of a first run, and alone on a later run it changes that run only', async (t) => {
@@ -151,13 +197,14 @@ test('--effort is part of the combination of a first run, and alone on a later r
   assert.deepEqual((await record()).route, saved)
 })
 
-test('--effort on start goes to the scaffold session and the variants follow on the saved combination', async (t) => {
+test('--prefer and --effort on start go to the scaffold session and the variants follow on the saved combination', async (t) => {
   const { root, prompt, record, seen, deps } = await compared(t, 'scaffolded')
-  const started = await abStart({ targetRoot: root, slug: 'scaffolded', variants: 2, basePort: 5136, scaffoldPrompt: await prompt('scaffold', 'Make the scaffold.'), effort: 'medium' }, deps)
+  const started = await abStart({ targetRoot: root, slug: 'scaffolded', variants: 2, basePort: 5136, scaffoldPrompt: await prompt('scaffold', 'Make the scaffold.'), prefer: 'claude/opus', effort: 'medium' }, deps)
   await abRun({ targetRoot: root, slug: 'scaffolded', variant: 'a', promptFile: await prompt('a') }, deps)
-  assert.deepEqual(seen.map((entry) => entry.slice(0, 4)), [['scaffold', 'claude', 'sonnet', 'medium'], ['variant', 'claude', 'sonnet', 'medium']])
-  assert.deepEqual((await record()).route, { provider: 'claude', model: 'sonnet', effort: 'medium', listed: true })
-  assert.deepEqual([started.scaffoldRun.provider, started.scaffoldRun.model, started.scaffoldRun.effort], ['claude', 'sonnet', 'medium'])
+  assert.deepEqual(seen.map((entry) => entry.slice(0, 4)), [['scaffold', 'claude', 'opus', 'medium'], ['variant', 'claude', 'opus', 'medium']])
+  assert.deepEqual((await record()).route, { provider: 'claude', model: 'opus', effort: 'medium', listed: true })
+  assert.deepEqual([started.scaffoldRun.provider, started.scaffoldRun.model, started.scaffoldRun.effort], ['claude', 'opus', 'medium'])
+  assert.deepEqual(started.scaffoldRun.preference, { asked: [{ tool: 'claude', model: 'opus' }], passed: [] })
 })
 
 test('at the tools own setting a named difficulty stops the first variant before any session', async (t) => {

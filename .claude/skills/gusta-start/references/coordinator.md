@@ -12,7 +12,10 @@ SKILL.md 2절의 조건일 때만 쓴다. 조정자(시작 대화)는 구현 단
 - preflight에서 `vibe preflight --probe '<태스크 단계 명령>' --allow-tool '<규칙>'`으로 실제 헤드리스 워커가 그 명령을 권한 확인 없이 실행하는지 실측한다. 거부되면 사용자가 떠나기 전 그 규칙을 허용할지 묻는다.
 
 ## 2. 실행
-- `work run --work <slug> --autopilot --json`을 셸 도구의 백그라운드 실행으로 띄운다. 도구는 CLI가 태스크 `run:`대로 배정하니 `--provider`·`--providers`는 사용자가 도구를 고정할 때만 넘긴다. 실행기가 배정·resume·통합·검증을 모델 턴 없이 맡는다 — 실행기가 실패하거나 예상과 다르게 동작할 때만 [runner.md](../../gusta-manage-work/references/runner.md)를 읽는다.
+- 이 대화의 첫 맡김 전과 맡긴 세션이 한도에 걸린 뒤에 `gusta agents brief`를 읽는다. 고른 조합은 `--prefer <tool>[/<model>][@<effort>][,…]`로 넘기고, 다른 조합이 돌았으면 이유와 함께 보고한다.
+- `--prefer`는 실행 전체에서 태스크 `run:`보다 앞선다. `run:`대로 맡길 때는 붙이지 않는다.
+- `--provider`·`--providers`·`--model`·`--effort`는 사용자가 말한 것에만 쓴다.
+- `work run --work <slug> --autopilot --json`을 셸 도구의 백그라운드 실행으로 띄운다. 실행기가 배정·resume·통합·검증을 모델 턴 없이 맡는다 — 실행기가 실패하거나 예상과 다르게 동작할 때만 [runner.md](../../gusta-manage-work/references/runner.md)를 읽는다.
   - 확인은 `work run --work <slug> --status`, 멈춤은 `kill` 대신 `work run --work <slug> --stop`.
   - 결정 요청만 남으면 실행기는 모델 호출 없이 기다린다(`--decision-wait-ms`, 기본 15분). 답은 아래 조정자 루프가 한다.
 

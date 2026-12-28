@@ -10,6 +10,7 @@ gusta-kind: review
 - With gpt-6-luna, the model the route picks for a sonnet@medium worker, the max-effort review read 3.4 times the tokens and missed a defect that landed in one of three loops.
 - Since the measurement a delegated session runs at its tool's own setting by default (ARCH r39). F2, F3 and F4 concern tools routed by difficulty or with one model; F1 concerns every Claude loop unit; F6 is fixed.
 - Re-measured 261228 on 0.29.0 with 27 loops. F1, F2 and the cost side of F3 held. F4 landed a failing result in one of three T135 runs. On this machine the tool's own setting cost 2.2 times the planned route on the first unit and 4.8 times to closure.
+- A read-only session that reads a new task before implementation names what the task leaves open: in 5 of 6 readings the decision that split one task's implementations, in 6 of 6 another task's conflict with a decision. Tests exchanged between implementations are no acceptance check.
 - Of a unit's dollars 59% are cache writes. Sessions of one model share what they read only where their first tokens are the same, and a reviewer reads again most of what its worker read.
 
 ## findings
@@ -19,6 +20,8 @@ gusta-kind: review
 - F4 [?] P2 skills/gusta-create-task/SKILL.md:39: the planner's `run:` sits one step above what finished the task ← with the reviewer at high the step below cost 17% to 44% less on four past tasks; re-measured 261228, one of three such T135 runs landed a result that fails its probe
 - F5 [?] P3 src/agent-adapter.mjs:385: read-only roles start in plan mode, where the tool runs the balanced class for the smallest ← a `simple` scout or a small reviewer is billed as balanced
 - F6 [o] P2 src/vibe-check.mjs:267: bug: the failed-test pattern lacks the mark `node --test` prints (✖) ← `failedTests` stayed empty in 9 of 9 failed checks, so each repair searches the log →T649
+- F8 [o] P1 skills/gusta-create-task/SKILL.md:35: a task reaches implementation with decisions left to its implementer that something outside the task observes ← on T135 such decisions failed 5 of 33 first commits and all 3 from the smallest class, and reviewers approved 5 of those 8 →ARCH-46 →T715 →T716 →T717
+- F9 [?] P2 src/vibe-check.mjs:239: an assertion failure of the final check is never run again ← 2 of 7 gate repairs in the six-day window followed machine load alone, and a third found a real race
 - F7 [?] P3 src/agent-adapter.mjs:297: the unit contract and the task skill ride in each unit's user message, written to the cache again by every unit ← placed before the message, the next unit of that model read those 4.9k tokens from the cache: about 3% of a unit, under the spread between runs
 
 ## notes
@@ -273,17 +276,53 @@ Findings against these runs:
 - A fix task that reproduces its finding before it changes code, and review findings by class so that a fix round ends them.
 - A floor on task size at planning, and a cap on what one tool call returns in Codex sessions.
 
+### gap reading before implementation
+- Measured 261228 with 30 read-only sessions: the repository at the commit before the task, the task open, tools that read files only. Haiku and sonnet, three readings per fixture and model. Keys and rule were written down before any reading.
+- The question: which decisions the task leaves to its implementer that something outside the task observes, and where the task and a decision it cites differ.
+- Key A, T135 as planned: what one save replaces, every choice or only the changed tools. On T135 with the field contract written in, A must no longer be named. That document is rebuilt from the 261224 description.
+- Key C, T110: its floor for one size differs from a decision. T115 and T151 have no known ambiguity.
+
+| fixture | key | haiku | sonnet | items a reading, haiku | items a reading, sonnet |
+|---|---|---|---|---|---|
+| T135 as planned | A named | 2/3 | 3/3 | 9–10 open, 1–2 conflicts | 12–15 open, 0 |
+| T135, contract written | A named | 0/3 | 0/3 | 9–13 open, 1–2 | 9–12 open, 0 |
+| T110 | C named | 3/3 | 3/3 | 5–6 open, 1–3 | 2–4 open, 1–2 |
+| T115 | none | – | – | 3–5 open, 2–3 | 6–8 open, 2 |
+| T151 | none | – | – | 5–7 open, 2 | 5–8 open, 1–2 |
+
+- By the rule (A and C in at least 2 of 3 readings, A on the amended document in at most 1 of 3) the reading is supported for both classes.
+- A reading cost $0.015 to $0.033 with haiku (median $0.027, 65 to 135 s) and $0.243 to $0.478 with sonnet (median $0.388, 36 to 71 s). The 30 readings cost $6.13.
+- Not fixed in advance, found on reading the answers:
+  - T135, which stored value a save for all projects is merged into. Four of the five failing first commits of balanced or larger classes fail there. Sonnet named it in 6 of 6 readings of the two T135 documents, haiku in 3 of 3 of the amended one and 0 of 3 of the planned one.
+  - T115, a message that arrives while a new conversation waits for an opening engine: the defect ko1 landed with, and the race a max-effort reviewer blocked on 261224. Haiku named it in 2 of 3 readings, sonnet in 3 of 3.
+  - T115, the wording of the refusal, which is the reference test every run misses: haiku 2 of 3, sonnet 3 of 3.
+  - T135, the editor host drops the new fields and no task lists its file. Two 261228 reviews asked for changes on it. Sonnet named it in 4 of 6 readings, haiku in none.
+- The count behind F8. On T135 as planned, 28 of 33 first commits by balanced or larger classes pass the probe over both measurements. The five that fail all concern what a save keeps or merges into. With the three haiku runs eight failed, and reviewers approved five of them.
+- With the decision written in the task, 5 of 5 first commits passed on 261224, three of them from haiku (bsS, hkS).
+- Limits. Three readings a cell. Whether the 5 to 15 items of a reading matter was not judged, also for T151, whose every run passed. No loop ran with the reading in it, so its effect on failures is the 261224 arms alone.
+- F8 was adopted on 261228 as ARCH-46, with T715 to T717. F8 and F9 name their lines at 3ede109.
+
+### tests exchanged between implementations
+- Measured 261228 without a model, on the first commits of the 261228 loops: the tests one run wrote, run inside another run's tree. A test counts when it passes in its author's tree and fails twice in the other.
+- Rule written in advance: supported when two thirds of the good authors' tests fail on every known-bad run and at most 20% of good pairs have a failing test.
+- T115, 7 runs and one test file. Among the six good runs 19 of 30 pairs have a failing test (63%), 27 tests in all. The run with the real defect is failed by the tests of 4 of 6 good authors, no more often than a good run.
+- Most of those tests fail on every other implementation: they follow their author's message texts and ordering.
+- T135, 17 runs and two test files; a third, 38 s a run, was left out before any result was read. Among the 14 good runs 181 of 182 pairs have a failing test, 463 tests in all. Each of the three runs that fail the probe is failed by all 14 good authors, and its own tests fail on all 14 good runs.
+- By the rule the exchange is not supported as an acceptance check.
+
 ### rejected
 - Closing a unit in one call instead of two: +1.4% on the first unit (clb), no saving.
 - The smallest class as implementer by default: out on T135 as planned (hk) and on T115 (t5h).
 - The smallest class held where the task document fixes the data shape and the rule (hkS by probe, x0h first commits). That is a property of the document, and hkS shows its limit.
 - A max-effort reviewer and a smaller reviewer at max, by the efR, efm and stand-alone rows.
+- The tests of one implementation as the acceptance check of another, by the section above.
 - Rejected after reading published measurements, no run here: output-compressing proxies (−9% to +8% of total cost), terse-answer prompts (+0.06%), code graphs, prompt compression, model routers.
 
 ### not measured
 - Scout difficulty tiers. Nine questions with 41 keyed facts over the baseline tree, six arms and the scoring were fixed in advance. The question set was ready too late and no run was made.
 - Limiting P1 and P2 to defects the change introduced or its task requires, with older ones as notes. Evidence is the finding classes above; no loop ran with such a rule.
-- Re-running the failed files alone before a gate repair is queued. 3 of 7 gate repairs in the window ($12.79) followed load or timing failures.
+- Re-running the failed files alone before a gate repair is queued (F9). 3 of 7 gate repairs in the window ($12.79) followed load or timing failures. The CLI runs a check again when its output shows time-outs alone, and never after a failed assertion.
+- Four loops of the two measurements ended at a final check that failed an assertion in a timing test, which passes alone 3 of 3. They had no unit left for a repair.
 - Two of those three name machine load as the cause ($8.98); the third ($3.81) fixed a real lock race and three deterministic failures.
 - Arithmetic only: kit CLI refusals, help lookups and a long launcher ($2.39 a window), worktree paths 30 characters shorter ($0.65), memory loaded by headless sessions (about $4), unused tool definitions ($0.6 to $0.7).
 - The conversation that coordinates, the largest kind of session in the window. No controlled comparison of a coordinator conversation exists here or in what was read.

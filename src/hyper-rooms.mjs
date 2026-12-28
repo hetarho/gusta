@@ -25,7 +25,7 @@ import { findWorkspace, followLand, openWorkspace, removeWorkspace, sweepWorkspa
 import { coordinatorSkill } from './orchestrator.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { registeredProjects } from './project-registry.mjs'
-import { activeLimits, limitsRuntime, limitTimes, readLimits } from './provider-limits.mjs'
+import { activeLimits, limitHolds, limitsRuntime, limitTimes, readLimits } from './provider-limits.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { readSettings, vibeSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -631,9 +631,11 @@ export function create(context) {
     if (!policy.tools.includes(chosen) || !labels.length) refuseFor('not-allowed')
     const asks = signInOf(chosen, users)
     const directory = users ? limitsDirectory : await limitsRuntime(root), now = clock()
-    // A limit of one model family leaves the others.
-    const held = (directory ? activeLimits(await readLimits(directory), now) : [])
-      .filter(({ tool, account = DEFAULT_ACCOUNT, family }) => tool === chosen && !family && labels.includes(account))
+    const limits = (directory ? activeLimits(await readLimits(directory), now) : [])
+      .filter(({ tool, account = DEFAULT_ACCOUNT }) => tool === chosen && labels.includes(account))
+    // A limit of one model family is left to the tool. One of a group of models counts when the model of the turn is in it.
+    const model = limits.some(({ families }) => families) ? (await ownerModels.turn(talk.key))?.[chosen] : null
+    const held = limits.filter(limit => limit.families ? limitHolds(limit, { tool: chosen, model }) : !limit.family)
     for (const label of labels) {
       if (held.some(({ account = DEFAULT_ACCOUNT }) => account === label)) continue
       // null: the tool does not say. The turn then shows it.
