@@ -687,6 +687,7 @@ gusta-kind: sessions
 | T642 | t638a | gusta-session-start-t638a-2989a18a | 0ce62231cbf5 | 2026-12-27T23:52Z |
 
 ## log
+- 261228 sketch kit-update-always-published: HYPER r72 HYPER-46, T643 T644; ideation converted, the update without a press deferred to project-kit-auto-update
 - 261228 gusta-create-task HYPER start
 - 261228 gusta-update-ssot HYPER start
 - 261227 sketch kit-update-always-published start
@@ -706,4 +707,3 @@ gusta-kind: sessions
 - 261227 T637 done
 - 261227 gusta-update-ssot HYPER start
 - 261227 sketch resume-after-restart start
-- 261227 sketch learned-defaults: ARCH-39 HYPER-56, T632-T636
