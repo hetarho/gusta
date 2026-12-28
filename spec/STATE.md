@@ -90,7 +90,6 @@ gusta-registered: true
 | T700 | `work scout --prefer` names the tools and models a coordinator would like | ARCH | T699 | todo |
 | T701 | `vibe loop` and `work run` take `--prefer` for their workers | ARCH | T699 | todo |
 | T702 | `vibe ab` takes `--prefer` where its first session fixes the combination | ARCH | T699 | todo |
-| T709 | The first briefing after a week starts the renewal | ARCH | T704 T708 T711 | todo |
 | T710 | The server starts the weekly renewal, and its projects read the same table | ARCH | T708 T711 | todo |
 | T712 | The CLI guide and the design notes describe the preference, the briefing and the strengths table | ARCH | T700 T701 T702 T704 T708 T711 | todo |
 | T713 | Repair a check that failed before T697 | ARCH | - | todo |
@@ -105,7 +104,7 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| strength | 8 | 17 | 8 | 9 | 0 | 1 | 0 | 2026-12-28T06:34:31.801Z | [history](work/strength.json) |
+| strength | 8 | 17 | 9 | 8 | 1 | 0 | 1 | 2026-12-28T06:39:58.635Z | [history](work/strength.json) |
 
 ## next
 - inspect work board for remaining tasks

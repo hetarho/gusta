@@ -10,9 +10,14 @@ import { agentBriefing, BRIEFING_AGE_MS, BRIEFING_LENGTH, briefingCLI, briefingT
 import { accountUsageReport, agentCatalog, SIGNED_OUT_FOR_PROJECTS } from '../src/agent-catalog.mjs'
 import { OWN_SETTING, resolvePolicy } from '../src/agent-policy.mjs'
 import { routeAgent } from '../src/agent-route.mjs'
-import { readStrengths } from '../src/agent-strengths.mjs'
+import { readStrengths, strengthsFile } from '../src/agent-strengths.mjs'
+import { strengthsCLI } from '../src/agent-strengths-cli.mjs'
 import { SHIPPED_STRENGTHS as shipped } from '../src/agent-strengths-table.mjs'
+import { serverFile } from '../src/hyper-contract.mjs'
+import { savePrivate } from '../src/project-registry.mjs'
 import { limitsFile, readLimits, recordLimit, recordUsages, resetLabel } from '../src/provider-limits.mjs'
+import { vibeSettings } from '../src/settings.mjs'
+import { readRenewal, RENEW_EVERY_MS, renewStrengths, RETRY_AFTER_MS, startRenewal } from '../src/strengths-renew.mjs'
 import { refreshUsage, SESSION_READS } from '../src/usage-read.mjs'
 
 // Far ahead: the reader of a tool's answer drops a window whose reset has passed by the real clock.
@@ -28,8 +33,9 @@ const account = (name = 'default', loggedIn = true) => ({ label: name, loggedIn 
 const tool = (name, accounts = [account()], extra = {}) => ({ tool: name, installed: true, status: 'ok', accounts, models: MODELS[name].map((model) => ({ model })), ...extra })
 const missing = (name) => tool(name, [account('default', false)], { installed: false, status: 'not-installed', models: [] })
 const row = (name, account, usage, extra = {}) => ({ tool: name, label: account, state: 'fresh', usage, usageAt: iso(-MINUTE), usageResetAt: RESET, ...extra })
-const brief = ({ agents = 'claude,codex,agy', policy = resolvePolicy({ agents }), tools = [tool('claude'), tool('codex'), tool('agy')], rows = [], entries = [], record = {}, table = shipped } = {}) =>
-  agentBriefing({ cwd: '/project', env: {} }, { now: () => NOW, catalog: async () => ({ policy, tools }), usage: async () => rows, limits: async () => ({ entries, usage: record }), table: async () => table })
+const brief = ({ agents = 'claude,codex,agy', policy = resolvePolicy({ agents }), tools = [tool('claude'), tool('codex'), tool('agy')], rows = [], entries = [], record = {}, table = shipped,
+  cwd = '/project', env = {} } = {}, renewal = { served: () => true }) =>
+  agentBriefing({ cwd, env }, { now: () => NOW, catalog: async () => ({ policy, tools }), usage: async () => rows, limits: async () => ({ entries, usage: record }), table: async () => table, ...renewal })
 const lineOf = (text, start) => text.split('\n').find((line) => line.startsWith(`- ${start}`))
 
 test('the briefing holds the policy, each allowed account with its figure, and each listed model with its dated entry or none', async () => {
@@ -125,7 +131,7 @@ test('older figures are read again without a model call, a failed read keeps the
     return line.startsWith('claude -p /usage ') ? { code: 1, stdout: '', stderr: '', timedOut: true } : answers[line] ?? assert.fail(line)
   }
   const scope = { env: {}, entries: [], place: null, call }
-  const run = (at = NOW) => agentBriefing({ cwd: '/project', env: {} }, { now: () => at, limits: () => readLimits(runtime), table: async () => shipped,
+  const run = (at = NOW) => agentBriefing({ cwd: '/project', env: {} }, { now: () => at, limits: () => readLimits(runtime), table: async () => shipped, served: () => true,
     catalog: (options) => agentCatalog(options, { call, accounts: () => [], place: null, agents: 'claude,codex,agy', now: () => at, limits: () => readLimits(runtime) }),
     usage: (options, given) => refreshUsage(options, { ...given, runtime: async () => runtime, read: { ...given.read, asks: (name) => name !== 'agy', report: (name, account) => accountUsageReport(name, account, scope) } }) })
   await recordUsages(runtime, [{ tool: 'claude', percent: 33, resetAt: LATER, at: old }, { tool: 'codex', percent: 10, resetAt: RESET, at: old }])
@@ -145,6 +151,70 @@ test('older figures are read again without a model call, a failed read keeps the
   assert.deepEqual(next.accounts.map(({ state, blocked }) => [state, blocked?.reason]), [['fresh', undefined], ['fresh', 'usage-limit'], ['none', undefined]])
   assert.ok(!calls.some((line) => /\/usage|app-server/.test(line)))
   assert.equal(await readFile(limitsFile(runtime), 'utf8'), before)
+})
+
+// A machine with a check just over a week ago. Every start is supplied by the test.
+async function renewalFixture(t) {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), 'gusta-briefing-')), before = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = cwd
+  t.after(() => {
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = before
+    return rm(cwd, { recursive: true, force: true })
+  })
+  const env = { XDG_CONFIG_HOME: cwd, XDG_STATE_HOME: cwd }
+  await savePrivate(strengthsFile(), { schemaVersion: shipped.schemaVersion, checkedAt: iso(-RENEW_EVERY_MS - 1), digest: 'same' })
+  return { cwd, env, run: (start, after = 0) => brief({ cwd, env }, { start, now: () => NOW + after }) }
+}
+
+test('only the first briefing after a week starts a renewal and it answers while the child is still running', async t => {
+  const { run, env } = await renewalFixture(t), starts = []
+  const spawner = (_, args, options) => ({ unref: () => starts.push([args.slice(1), options]) })
+  const start = t.mock.fn((options, deps) => startRenewal(options, { ...deps, spawner }))
+  await run(start, -2)
+  assert.equal(start.mock.callCount(), 0)
+  assert.deepEqual(await run(start), await brief())
+  assert.equal((await readRenewal()).triedAt, iso(0))
+  await run(start)
+  assert.equal(start.mock.callCount(), 1)
+  assert.deepEqual(starts, [[['agents', 'strengths', 'renew'], { env, detached: true, stdio: 'ignore' }]])
+})
+
+test('a failed start leaves the answer unchanged and the next try is a day later', async t => {
+  const { run } = await renewalFixture(t), expected = await brief()
+  assert.deepEqual(await run(async () => { throw new Error('cannot start') }), expected)
+  let tries = 0
+  const start = (options, deps) => startRenewal(options, { ...deps, spawner() { tries++; throw new Error('cannot spawn') } })
+  assert.deepEqual(await run(start), expected)
+  await run(start, RETRY_AFTER_MS - 1)
+  assert.equal(tries, 1)
+  await run(start, RETRY_AFTER_MS)
+  assert.equal(tries, 2)
+})
+
+test('turning off automatic renewals leaves the manual renew command available', async t => {
+  const { cwd, env, run } = await renewalFixture(t)
+  await vibeSettings({ global: true, set: ['strengths-renew=false'] })
+  let starts = 0, output = ''
+  await run(() => starts++)
+  assert.equal(starts, 0)
+  const renew = () => renewStrengths({ cwd, env }, { now: () => NOW, limitsDirectory: () => null, catalog: () => ({ tools: [] }),
+    collect: () => ({ rows: [{}], digest: 'same' }), inspect: () => assert.fail('unchanged rankings need no agent') })
+  await strengthsCLI(['renew', '--json'], { renew, output: { write: chunk => { output += chunk } } })
+  assert.equal(JSON.parse(output).status, 'same-figures')
+  assert.equal((await readRenewal()).checkedAt, iso(0))
+})
+
+test('a briefing leaves renewal to hyper both on the server and in a session it started', async t => {
+  const { env, run } = await renewalFixture(t)
+  let starts = 0
+  const start = () => starts++
+  env.GUSTA_HYPER = '1'
+  await run(start)
+  delete env.GUSTA_HYPER
+  await savePrivate(serverFile(env), {})
+  await run(start)
+  assert.equal(starts, 0)
 })
 
 // A renewed table as the machine's file gives it: a valid entry per item, dated after the shipped one.
