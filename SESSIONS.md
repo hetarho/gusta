@@ -8,7 +8,6 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | strength | hq-dev1-pve2-vm2 | autopilot | 2026-12-28T05:58Z | 2026-12-28T05:58Z | - | gusta-session-start-strength-07913df8 | 90791a843e03 | eaca9eb304bdc799e7a2a321 |
-| brandweb | srv2304254 | autopilot | 2026-12-28T06:10Z | 2026-12-28T06:10Z | - | gusta-session-start-brandweb-8fe4f1ff | 1b9f215f042e | ac55cb7c221b2cc542ea6f05 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -777,7 +776,6 @@ gusta-kind: sessions
 
 ## log
 - 261228 T707 T708 integrated
-- 261228 T704 integrated
 - 261228 T697 integrated
 - 261228 T711 integrated
 - 261228 T703 integrated
@@ -796,3 +794,4 @@ gusta-kind: sessions
 - 261228 gusta-update-ssot HYPER r77 ARCH r68 SITE r8; gusta-create-task T655-T676 T685-T687 revised, T695 added (second review round of one brand, hyper renamed)
 - 261228 inbox: lines that named the removed T677-T680 closed or re-entered; Release 2 is ideation/installed-host-names-move, the picture is ideation/vps-place-picture
 - 261228 gusta-sketch review/token-cost-261224: converted, ARCH r67 (ARCH-15 changed, ARCH-29 new), tasks T689 to T693, plan-push develop b1a38b69; reference branches backup/token-cost-261224/*
+- 261228 gusta-update-ssot HYPER r79 HYPER-59✎, gusta-create-task T655-T676 T685-T687 T695 updated (fifth-round corrections; base ARCH@71 HYPER@79); plan commit bf852bcc, plan branch 113e425d
