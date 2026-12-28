@@ -1896,8 +1896,8 @@
       "branch": "gusta-session-start-shswipe-93890ee4",
       "head": "e6093c56b41d09c39a93e18b5876da2bf381ee80",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T22:10:22.828Z",
+      "status": "paused",
+      "at": "2026-12-28T22:10:24.948Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
