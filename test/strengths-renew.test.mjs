@@ -115,6 +115,13 @@ test('the session runs on the orchestrator, else on the first tool of the policy
   const old = async () => ({ providers: [{ provider: 'codex', compatible: false }, { provider: 'claude', compatible: true }] })
   assert.deepEqual(await ranOn({ inspect: old }), ['renewed', ['claude']])
 
+  // Without its model list a tool still runs at its own setting, unless it is signed out or fails the check before a session.
+  const unread = (extra = {}) => async () => buildCatalog({ ...PROBES, codex: { installed: true, loggedIn: true, error: 'no list', ...extra } })
+  assert.deepEqual(await ranOn({ catalog: unread(), execute: look }), ['renewed', ['codex']])
+  assert.deepEqual([sessions.at(-1).model, sessions.at(-1).job.model], [undefined, undefined])
+  assert.deepEqual(await ranOn({ catalog: unread({ loggedIn: false }), execute: look }), ['renewed', ['claude']])
+  assert.deepEqual(await ranOn({ catalog: unread(), execute: look, isolate: async tool => tool === 'codex' ? null : [] }), ['renewed', ['claude']])
+
   // A tool that cannot keep the owner's servers out starts no session. What it needs for that reaches the one that can.
   const isolate = async (tool, { cwd }) => tool === 'codex' ? null : ['kept-out', cwd]
   assert.deepEqual(await ranOn({ isolate }), ['renewed', ['claude']])
@@ -131,6 +138,10 @@ test('the session runs on the orchestrator, else on the first tool of the policy
   assert.deepEqual(await ranOn({ execute: limited }), ['renewed', ['codex', 'claude']])
   assert.deepEqual((await readLimits(root)).entries.map(({ tool, reason }) => [tool, reason]), [['codex', 'usage-limit']])
   assert.deepEqual(await ranOn({}), ['renewed', ['claude']])
+  // The recorded limit holds without a model list too, and the last tool left runs without its own.
+  const both = async (_, { limits }) => buildCatalog({ claude: { installed: true, loggedIn: true, error: 'no list' }, codex: PROBES.codex }, null, { limits: await limits(), now: NOW })
+  assert.deepEqual(await ranOn({ catalog: both, execute: async call => { sessions.push(call); return { entries: [ASTRA] } } }), ['renewed', ['claude']])
+  assert.deepEqual(await ranOn({ catalog: unread(), execute: look }), ['renewed', ['claude']])
   // agy could run and is not allowed.
   assert.deepEqual(await ranOn({ catalog: async () => buildCatalog({ agy: PROBES.agy }) }), ['failed', []])
 })
@@ -144,8 +155,13 @@ test('a folder for temporary files inside a project starts no session', async t 
   await writeFile(path.join(root, 'app', 'AGENTS.md'), 'Rules of a project.')
   const { status, reason } = await renew()
   assert.deepEqual([status, sessions.length, await readdir(process.env.TMPDIR)], ['failed', 0, []])
-  assert.match(reason, /lies in the project .*app\. Set TMPDIR/)
+  assert.match(reason, /lies in a project\. Set TMPDIR/)
   await rm(path.join(root, 'app', 'AGENTS.md'))
+  // No reason names a folder: the file is the machine's.
+  process.env.TMPDIR = path.join(root, 'app', 'gone')
+  assert.equal((await renew()).reason, 'mkdtemp failed with ENOENT')
+  assert.ok(!(await readFile(strengthsFile(), 'utf8')).includes(root))
+  process.env.TMPDIR = path.join(root, 'app', 'tmp')
   assert.equal((await renew()).status, 'renewed')
 })
 

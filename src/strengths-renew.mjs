@@ -111,10 +111,10 @@ async function limitsDirectoryOf(cwd, env) {
 
 // The files by which a folder is a project for GUSTA or for a tool, which also reads those of the folders above.
 const PROJECT_FILES = ['.git', LOCK_FILE, 'CLAUDE.md', 'AGENTS.md']
-async function projectOf(folder) {
+async function inProject(folder) {
   const found = await Promise.all(PROJECT_FILES.map(name => access(path.join(folder, name)).then(() => true, () => false)))
   const above = path.dirname(folder)
-  return found.includes(true) ? folder : above === folder ? null : projectOf(above)
+  return found.includes(true) || (above !== folder && inProject(above))
 }
 
 const BOARDS = 'agent: work as an agent; agent_task_outcome: tasks finished; agent_tool_efficiency: economical use of tools; agent_steerability: following directions; webdev: web screens; text, document, vision, search: answers on these'
@@ -182,10 +182,12 @@ async function ask(prompt, { folder, env, policy, values, catalog, limitsDirecto
   const { now = Date.now, inspect = inspectProviders, isolate = strengthsFlags, execute = executeAgentAdapter } = deps
   const tools = [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
   const { providers } = await inspect({ targetRoot: folder, env })
+  // The session names no model, so a tool whose models could not be read keeps its place.
+  const listed = { ...catalog, tools: catalog.tools.map(entry => entry.status === 'unknown' ? { ...entry, status: 'ok' } : entry) }
   const out = AGENT_TOOLS.filter(tool => !providers.some(entry => entry.provider === tool && entry.compatible)).map(tool => ({ tool, reason: 'incompatible' }))
   for (;;) {
     const { held, usage, pace } = routingLimits(limitsDirectory ? await readLimits(limitsDirectory) : limitStore(''), tools, now())
-    const { candidates, skipped } = routeAgent({ role: 'coordinator', policy: { ...policy, tools }, catalog, usage, pace, blocked: [...out, ...limitBlocks(held)] })
+    const { candidates, skipped } = routeAgent({ role: 'coordinator', policy: { ...policy, tools }, catalog: listed, usage, pace, blocked: [...out, ...limitBlocks(held)] })
     // Without a model: the session runs at the setting of the tool.
     const route = candidates.find(({ model }) => !model)
     if (!route) throw new SkillPackageError('No allowed tool can run the session: ' + skipped.map(({ option, reason }) => `${runLabel(option)} ${reason}`).join(', '))
@@ -216,8 +218,7 @@ async function renew({ cwd, env }, deps) {
   const limitsDirectory = await (deps.limitsDirectory ?? limitsDirectoryOf)(cwd, env)
   const folder = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-strengths-')))
   try {
-    const project = await projectOf(folder)
-    if (project) throw new SkillPackageError(`The folder for temporary files lies in the project ${project}. Set TMPDIR to a folder outside every project`)
+    if (await inProject(folder)) throw new SkillPackageError('The folder for temporary files lies in a project. Set TMPDIR to a folder outside every project')
     const catalog = await listModels({ targetRoot: folder, env }, { agents: policy.text, limits: async () => limitsDirectory ? readLimits(limitsDirectory) : null })
     const { rows, digest } = await collect(catalog)
     if (!rows.length) throw new SkillPackageError('No ranking names a model that the tools list')
@@ -246,7 +247,8 @@ export async function renewStrengths({ cwd = process.cwd(), env = process.env } 
     await update(record => ({ ...EMPTY, ...record, triedAt: iso(started), failure: null }))
     try { return await renew({ cwd, env }, deps) }
     catch (error) {
-      const reason = String(error?.message ?? error).replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim().slice(0, REASON_LIMIT)
+      // The file is the machine's: the message of a system error names a path, which can be one of a project.
+      const reason = String(error?.syscall ? `${error.syscall} failed with ${error.code}` : error?.message ?? error).replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim().slice(0, REASON_LIMIT)
       const failure = { reason, retryAt: iso(started + RETRY_AFTER_MS) }
       await update(record => ({ ...record, failure }))
       return { status: 'failed', ...failure }
