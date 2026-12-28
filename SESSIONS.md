@@ -731,6 +731,7 @@ gusta-kind: sessions
 - 261228 decided T676 ARCH-43: T676 호스트 없음 검사의 fail-closed 위치: getent 조회 실패, / 와 /etc 의 stat 실패, 계정 없이 남은 기록 폴더 세 경우를 새 함수가 직접 구분해 거절하고 inspectUsers의 problems·absent 값은 그대로 둔다 (대안: inspectUsers가 세 경우를 problems로 기록한다). 이유: problems는 serveRefusal·developmentRun·첫 실행·서비스 start·doctor가 읽어서 거기에 더하면 오늘 허용되는 서버 시작·선언된 개발 실행·첫 실행이 거절된다(src/hyper-users.mjs:244, :251-254, src/hyper-first-run.mjs:59, src/hyper-service.mjs:55). 확인: 세 경우 모두 오늘은 absent:true, problems:[]로 나온다(src/hyper-users.mjs:168-179, :192).
 - 261228 decided T695 T676: T695 단계 위치: prune-branches: false 조기 반환(src/prune.mjs:545-550) 앞에 둔다. 한도를 넘긴 실행은 설정과 무관하게 멈추고 작업트리·기록 제거만 설정을 따른다 (대안: 조기 반환 뒤에 두고 false면 멈춤도 건너뛴다). 이유: ARCH-43이 멈춤은 prune-branches와 무관하다고 정한다. T676의 직접 stop과 감시자도 false면 프로세스만 멈추고 작업트리와 기록을 남긴다.
 - 261228 decided T662: T662 마지막 grep: 설정 키를 적은 주석 네 줄(src/hyper-contract.mjs:78, :612, src/hyper-server.mjs:453, src/hyper-preview-server.mjs:145)은 T662가 새 이름으로 고친다 (대안: grep 허용 목록에 네 줄을 넣고 T666에 맡긴다). 이유: 허용 목록이 좁게 남고, 키를 적은 주석은 그 키를 읽는 코드와 함께 바뀐다.
+- 261228 decided T666 HYPER-59: T666 남는 다섯 파일의 옛 export 이름: 이름에 hyper가 든 hyperCLI, HYPER_COMMANDS, hyperStateDir를 새 이름의 별칭으로 계속 내보내고, no-hyper-name 검사는 그 별칭 선언과 test/host-bridges.test.mjs의 해당 줄만 허용한다 (대안: 알려진 옛 호출자가 쓰는 이름 9개만 유지한다). 이유: HYPER-59가 그 이름으로 있던 export 전부를 요구한다. 측정 261228: 다섯 파일의 export 가운데 이름에 hyper가 든 것은 이 셋뿐이고 hyperDir는 export가 아니다.
 
 ## log
 - 261228 gusta-update-ssot HYPER r77 ARCH r68 SITE r8; gusta-create-task T655-T676 T685-T687 revised, T695 added (second review round of one brand, hyper renamed)
