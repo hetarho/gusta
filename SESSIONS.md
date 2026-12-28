@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| shclose | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:40Z | T734 | gusta-session-start-shclose-0b841446 | 3cbd0504e3ba | 7e1bba74403acb01d4089ccb |
+| shclose | srv2304254 | autopilot | 2026-12-28T22:06Z | 2026-12-28T22:49Z | - | gusta-session-start-shclose-0b841446 | 1279bbfb4c24 | 7e1bba74403acb01d4089ccb |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -806,8 +806,10 @@ gusta-kind: sessions
 | T729 | shclose | gusta-session-start-shclose-0b841446 | 06ef1930dad1 | 2026-12-28T22:21Z |
 | T733 | shclose | gusta-session-start-shclose-0b841446 | faf6d9a44450 | 2026-12-28T22:25Z |
 | T730 | shclose | gusta-session-start-shclose-0b841446 | 4d5c222925e6 | 2026-12-28T22:39Z |
+| T734 | shclose | gusta-session-start-shclose-0b841446 | 1279bbfb4c24 | 2026-12-28T22:49Z |
 
 ## log
+- 261228 T734 done
 - 261228 gusta-update-ssot WEB-41 ARCH-33 start
 - 261228 sketch chat-without-workspace start
 - 261228 T730 done
@@ -827,4 +829,3 @@ gusta-kind: sessions
 - 261228 T726 done
 - 261228 gusta-create-task WEB r81: T724 T725
 - 261228 gusta-create-task WEB r80..r81 → T726
-- 261228 gusta-update-ssot WEB start
