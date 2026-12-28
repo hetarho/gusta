@@ -736,6 +736,7 @@ gusta-kind: sessions
 - 261228 decided HYPER-57 T655: HYPER-57 선언된 개발 실행에서 인자 없는 gusta web: 호스트 없는 기기의 두 행으로 답한다. 자기 서버가 돌면 주소와 기기 수, 아니면 준비 안 됨 (대안: a host 행, 곧 준비된 서버의 상태). 이유: 그 상태는 systemd에 묻는데 개발 실행에는 unit이 없다(src/hyper-service.mjs:112-118). 하위 명령은 지금처럼 호스트로 센다.
 - 261228 decided ARCH-42 T662: ARCH-42 새 이름 설정 줄 경고와 위임된 doctor: 경고는 doctor를 실행하는 사본이 낸다고 적었다. 소유자의 doctor는 서버의 첫 사본으로 넘어가므로(src/hyper-cli.mjs:72, src/hyper-users.mjs:360) 그 사본이 이 버전이면 보이고 옛 버전이면 보이지 않는다 (대안: 넘기기 전에 호출한 쪽 CLI가 먼저 경고한다). 이유: 전역 설정 파일은 서비스 사용자의 0600 파일이라(src/settings.mjs:524-528) 호출한 계정이 읽지 못하고, 옛 사본의 코드에는 경고가 없다.
 - 261228 decided T674: T674 vibe prune --comparisons: 확인 결과 손상된 선택이 선택 없음으로 읽힌다. read가 selection.json 파싱 실패를 삼키고(src/choices.mjs:32-36) 기록이 정한 비교로 읽혀(:46-50) settleByRecord가 기록의 선택을 저장한다(:224-225). 플래그 경로는 무엇이든 정하기 전에 비교 전체를 판정하고, 읽지 못한 선택을 없는 선택과 구분해 그 비교를 통째로 남긴다 (대안: 플래그 없는 전체 제거도 함께 고친다). 이유: 이번은 좁은 수정이고 T674는 플래그 없는 동작을 부모 커밋 그대로 둔다. 전체 제거의 같은 읽기는 그대로 남아 있다.
+- 261228 decided T670 T665: T670·T665 선행 조건: 확인 결과 끝난 세션의 미반영 태스크는 살아 있는 세션 목록에 없다(others는 active 행뿐, src/vibe-coord.mjs:359-365). 두 태스크가 vibe status --json의 unlanded 각 행(src/vibe.mjs:751)의 commit을 그 행의 branch에서 가져와 검사하고, 읽지 못하면 blocked로 돌아가게 했다 (대안: 조정 문서 SESSIONS.md를 직접 읽는다). 이유: unlanded는 status가 이미 주는 필드이고 SESSIONS.md는 CLI만 다룬다.
 
 ## log
 - 261228 gusta-update-ssot HYPER r77 ARCH r68 SITE r8; gusta-create-task T655-T676 T685-T687 revised, T695 added (second review round of one brand, hyper renamed)
