@@ -745,6 +745,7 @@ gusta-kind: sessions
 - 261228 decided T674: 브랜치의 보존 기간이 적용되는 비교 → 기획 기록이 버린 showcase의 브랜치 전부와 고른 변형의 브랜치만 남고, 고르지 않은 변형의 브랜치는 기간과 무관하게 변형과 함께 지움(`src/prune.mjs:395`의 `keepBranches`와 같음) (alt: 닫힌 비교의 모든 브랜치를 기간 동안 보존)
 - 261228 decided T655 T676 T687: `previewRoute`가 공용 함수의 답을 쓰는 범위 → 서버 계정 둘이 모두 관리될 때만 쓰고, 그 밖은 부모 커밋의 조건(`src/hyper-cli.mjs:82-84`)을 그대로 둠. 순서는 T655의 라우팅 먼저, 계정 검사 다음. 호출자×기기 표 하나로 세 단계의 답이 부모 커밋과 같음을 테스트로 고정. `list`·`stop`은 core를 부르지 않으므로 T687 제목도 그에 맞게 고침 (alt: 함수에 `preview start`용 규칙을 따로 둠 | `previewRoute`가 함수를 쓰지 않음)
 - 261228 decided T687: route의 답을 미리보기 명령에 넘기는 일의 소유 → T687(touches에 `src/hyper-cli.mjs`·`test/hyper-cli.test.mjs` 추가). 명령이 core를 부르기 전에는 그 답을 읽는 코드가 없어 T676에서는 테스트로 고정할 수 없음 (alt: T676이 넘기고 T687이 받음)
+- 261228 decided ARCH-44 T669 T670: 옛 ID를 인용한 `spec/review/` 문서 → ARCH-44에 역사로 명시(r70): st converted 리뷰는 옛 ID 유지, open·ready 리뷰는 살아 있는 문서로 고쳐 씀. FORMAT에 리뷰 보관 폴더가 없고 converted 리뷰는 `at:` 커밋에 고정된 기록이라서. 해당은 `spec/review/token-cost-261224.md` 세 줄뿐 (alt: T670의 수정 범위에 넣어 WEB ID로 고침)
 
 ## log
 - 261228 sketch agent-strengths start
