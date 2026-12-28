@@ -792,6 +792,7 @@ gusta-kind: sessions
 | T655 | work | gusta-session-start-brandweb-8fe4f1ff | 06188b99c3ec | 2026-12-28T08:33Z |
 
 ## log
+- 261228 gusta-update-ssot HYPER start
 - 261228 fix ideation/settings-tabs: views lines marked [?] replaced by a dash; lint refused every loop start
 - 261228 sketch settings-tabs start
 - 261228 T655 integrated
@@ -811,4 +812,3 @@ gusta-kind: sessions
 - 261228 T703 integrated
 - 261228 T705 integrated
 - 261228 sketch agent-strengths done: ARCH r71, T697-T710
-- 261228 gusta-create-task ARCH r71: T697-T710 (usage, preference, briefing, strengths table, weekly renewal)
