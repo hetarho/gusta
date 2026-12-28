@@ -1694,7 +1694,32 @@
       "status": "working",
       "at": "2026-12-28T05:12:51.077Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "merged": {
+        "head": "039984af5efbbeabba35eeaabc9def3f18d00a6d",
+        "agentChecks": [
+          {
+            "id": "T696-ci-landed",
+            "scenario": "The CI run of the landed commit passes the test of what the project user's function is handed",
+            "steps": [
+              "After the land push, run vibe ci wait --commit <landed>",
+              "Read the result of test/hyper-users.test.mjs in that run"
+            ],
+            "expected": "\"what the project user's function is handed stays out of the argument list\" passes on the CI runner",
+            "observed": "",
+            "evidence": [],
+            "status": "not-run",
+            "reason": "CI runs only after landing, so this unit cannot observe it. Locally, an imitation with the child's home at /home/runner failed as CI did without the fix and passed with it.",
+            "replaces": [],
+            "stage": "post-land",
+            "required": true,
+            "owner": "host",
+            "candidate": null,
+            "duplicationReason": ""
+          }
+        ],
+        "verificationCommands": []
+      }
     }
   },
   "gate": null,
