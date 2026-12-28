@@ -1671,12 +1671,14 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-brandweb-8fe4f1ff",
-      "head": "55ac7a9adb5fba3217c90621c45150c2f5ffd740",
+      "head": "c30fdfd1e6e913c5605f5a9a5d75372fe85ec1bb",
       "land": "develop",
-      "status": "landed",
-      "at": "2026-12-28T08:08:04.769Z",
+      "status": "working",
+      "at": "2026-12-28T16:28:38.111Z",
       "agentChecks": [],
-      "verificationCommands": [],
+      "verificationCommands": [
+        "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check"
+      ],
       "reason": "merged",
       "landed": "b3a8994e80d36d399533e46add2641f0b5658faa"
     },
