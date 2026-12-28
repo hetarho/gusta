@@ -1583,10 +1583,11 @@
       "branch": "gusta-session-start-t638a-2989a18a",
       "head": "f7e28a75197f02261bc2d8225cf30a55d88cd08e",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-28T00:10:16.455Z",
+      "status": "paused",
+      "at": "2026-12-28T00:10:18.248Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     },
     "9186c6c8dcfaae55cbd615dc": {
       "id": "9186c6c8dcfaae55cbd615dc",
