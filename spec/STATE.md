@@ -55,9 +55,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T724 | The server replaces an empty marked conversation when a trusted device starts a new one | WEB ARCH | - | todo |
 | T725 | The new-conversation press asks the server in a marked room also when an empty tab is shown | WEB ARCH | T724 | todo |
-| T726 | A sheet is pushed down from anywhere on it | WEB ARCH | - | todo |
 | T727 | A room's new-conversation button stands in the Chat view only | WEB ARCH | - | todo |
 | T732 | A press on a past conversation opens its tab at once | WEB ARCH | - | todo |
 
@@ -77,7 +75,6 @@ gusta-registered: true
 ## next
 - gusta-implement-task T732
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
-- gusta-implement-task T726
 - gusta-implement-task T727
 - gusta-implement-task T693
 - inspect work board for remaining tasks
@@ -116,3 +113,4 @@ gusta-registered: true
 - gusta-sketch chat-surfaces-freeze (whether the VS Code chat and the terminal chat are frozen: waits for the owner's answer)
 - gusta-sketch owner-screens-wider (a wider way to reshape the owner's screens: waits for the owner's answer)
 - gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)
+- gusta-implement-task T725

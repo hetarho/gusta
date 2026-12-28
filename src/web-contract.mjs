@@ -267,7 +267,8 @@ import { ENV, readEnv } from './env-names.mjs'
  * @property {(place: string, page?: {limit?: number, before?: string, open?: boolean, closed?: boolean}) => Promise<ConversationList>} list
  * @property {(place: string, id: string, page?: {before?: string}) => Promise<ConversationPage>} read
  * @property {(place: string, id: string, open: boolean) => Promise<ConversationRecord>} setOpen
- * @property {(place: string) => Promise<ConversationRecord>} create answers the open empty conversation when there is one
+ * @property {(place: string, options?: {passOver?: (id: string) => boolean}) => Promise<ConversationRecord>} create answers
+ *   the open empty conversation when there is one. An open empty one that `passOver` names is closed instead.
  * @property {(place: string, id?: string) => Promise<string | null>} resolve checks an id from outside. Without one: `last`.
  * @property {(place: string, id: string) => void} used a message goes into it: it becomes a tab and the one used last
  * @property {(place: string, id: string, now: {state: RoomState, status?: string}) => void} setState
