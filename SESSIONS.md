@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| brandc | srv2304254 | autopilot | 2026-12-28T17:07Z | 2026-12-28T17:07Z | T723 | gusta-session-start-brandc-bed26a9a | 6ef183465a76 | 79c3cf1e3615489dbe6fd869 |
+| brandc | srv2304254 | autopilot | 2026-12-28T17:07Z | 2026-12-28T17:16Z | - | gusta-session-start-brandc-bed26a9a | d196c664d53d | 79c3cf1e3615489dbe6fd869 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -789,8 +789,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T667 | brandc | gusta-session-start-brandc-bed26a9a | c3625f781f0b | 2026-12-28T16:47Z |
 | T668 | brandc | gusta-session-start-brandc-bed26a9a | 07895d0199d7 | 2026-12-28T16:57Z |
+| T723 | brandc | gusta-session-start-brandc-bed26a9a | d196c664d53d | 2026-12-28T17:16Z |
 
 ## log
+- 261228 T723 done
 - 261228 T668 done
 - 261228 T667 done
 - 261228 T686 integrated
@@ -810,4 +812,3 @@ gusta-kind: sessions
 - 261228 T664 integrated
 - 261228 T663 integrated
 - 261228 T674 integrated
-- 261228 fix strengths: a renewal over the live Arena rows ends (index_score)
