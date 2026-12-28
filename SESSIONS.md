@@ -7,8 +7,8 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| brandweb | srv2304254 | autopilot | 2026-12-28T07:04Z | 2026-12-28T08:04Z | - | gusta-session-start-brandweb-8fe4f1ff | d1283e2cffd6 | ac55cb7c221b2cc542ea6f05 |
 | strength | hq-dev1-pve2-vm2 | autopilot | 2026-12-28T05:58Z | 2026-12-28T07:32Z | T699 | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | eaca9eb304bdc799e7a2a321 |
+| brandweb | srv2304254 | autopilot | 2026-12-28T08:15Z | 2026-12-28T08:15Z | - | gusta-session-start-brandweb-8fe4f1ff | b3a8994e80d3 | ac55cb7c221b2cc542ea6f05 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -786,10 +786,6 @@ gusta-kind: sessions
 | T709 | work | gusta-session-start-strength-07913df8 | 56356b1ebd32 | 2026-12-28T06:40Z |
 | T710 | work | gusta-session-start-strength-07913df8 | d486471fe50a | 2026-12-28T06:57Z |
 | T689 | work | gusta-session-start-strength-07913df8 | 8c5822ace0f1 | 2026-12-28T07:01Z |
-| T671 | brandb | gusta-session-start-brandb-ba40d7b2 | 3d5f031a0e26 | 2026-12-28T07:10Z |
-| T672 | brandb | gusta-session-start-brandb-ba40d7b2 | c01089b271ed | 2026-12-28T07:17Z |
-| T662 | brandweb | gusta-session-start-brandweb-8fe4f1ff | 602a6b5f6ffb | 2026-12-28T07:32Z |
-| T669 | brandweb | gusta-session-start-brandweb-8fe4f1ff | a35b96a2bdef | 2026-12-28T07:59Z |
 
 ## log
 - 261228 gusta-update-ssot ARCH start (review/token-cost-261224: gap reading before implementation)
