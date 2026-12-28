@@ -6,10 +6,12 @@ import { readStrengths, strengthOf } from './agent-strengths.mjs'
 import { printJSON } from './cli-json.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { accountKey, activeLimits, limitsRuntime, readLimits, resetLabel } from './provider-limits.mjs'
-import { accountStatement, localDay, refreshUsage } from './usage-read.mjs'
+import { readSetting } from './settings.mjs'
+import { readRenewal, renewalDue, startRenewal } from './strengths-renew.mjs'
+import { accountStatement, hyperServes, localDay, refreshUsage } from './usage-read.mjs'
 
 // What every coordinator reads before it assigns work (ARCH-45): the `agents` policy, the usage of each allowed
-// account and the strengths of each listed model. It calls no model and writes only the usage record.
+// account and the strengths of each listed model. The briefing itself calls no model.
 
 // A figure older than this is read again.
 export const BRIEFING_AGE_MS = 10 * 60_000
@@ -50,12 +52,20 @@ function accountOf(tool, { label, loggedIn }, row, limits, switchAt) {
     groups: windows.map((group) => ({ ...group, ...standing([...whole, ...naming.filter(shares(group.families))], group) })) }
 }
 
+// Skip the write lock on ordinary briefings. The starter checks again under lock and returns as soon as it detaches.
+async function startDueRenewal({ cwd, env, now }, { served = hyperServes, start = startRenewal }) {
+  try {
+    if (await served({ env }) || !renewalDue(await readRenewal(), now())) return
+    if (await readSetting({ root: cwd }, 'strengths-renew')) await start({ env }, { now })
+  } catch { /* A failed start leaves the briefing unchanged. */ }
+}
+
 // { at, policy, accounts, models, unread, strengths, notes }. Only what the policy allows is read and listed.
 // accounts: { tool, account, blocked, behind, usage, usageAt, usageResetAt, usageReason, state, groups } in the policy's
 // order; state is that of readAllUsage. blocked: it cannot run now. behind: it can, but it is past the switch.
 // behind.othersFirst: another one that can run is under the switch and goes first.
 // models: { tool, model, strength: the table's entry or null }. unread: the tools whose models could not be read.
-// deps: catalog, usage (refreshUsage), limits(), table (readStrengths) and now().
+// deps: catalog, usage (refreshUsage), limits(), table (readStrengths), now(), served (hyperServes) and start (startRenewal).
 export async function agentBriefing({ cwd = process.cwd(), env = process.env } = {}, deps = {}) {
   const { now = Date.now, catalog: readCatalog = agentCatalog, usage = refreshUsage, table: readTable = readStrengths,
     limits = async () => { const runtime = await limitsRuntime(cwd); return runtime ? readLimits(runtime) : null } } = deps
@@ -65,7 +75,10 @@ export async function agentBriefing({ cwd = process.cwd(), env = process.env } =
     accounts: (tool.accounts ?? [{ label: DEFAULT_ACCOUNT, loggedIn: tool.loggedIn }]).filter(({ label }) => !excludedAccounts.includes(accountKey(tool.tool, label))) }))
   // Without a session read: a tool that has no command for its usage is not asked.
   const [rows, table] = await Promise.all([
-    usage({ cwd, env, maxAgeMs: BRIEFING_AGE_MS }, { catalog: async () => ({ ...catalog, tools }), read: { now, sessions: {} } }), readTable()])
+    usage({ cwd, env, maxAgeMs: BRIEFING_AGE_MS }, { catalog: async () => ({ ...catalog, tools }), read: { now, sessions: {} } }),
+    readTable(),
+    startDueRenewal({ cwd, env, now }, deps),
+  ])
   // Read after the usage, so a limit that a session met meanwhile counts.
   const held = await limits(), at = now(), active = held ? activeLimits(held, at) : []
   // A tool that is not installed here has no row: the record can hold what the server read for it.
