@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { access, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
-import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
@@ -322,14 +321,12 @@ test('a command that leaves its screen to the background is refused, and nothing
 test("the preview command holds no copy of what the core serves with, and the port it finds, for Live too, is none of the server's", async t => {
   const text = await readFile(new URL('../src/publish-preview-cli.mjs', import.meta.url), 'utf8')
   assert.doesNotMatch(text, /node:child_process|node:net|process\.kill|\bgit\(/)
-  const { env } = await fakeWeb(t), file = serverFile(env), offered = [4001, 4002, 4003]
-  await atomicJSON(file, { ...await readJSON(file), control: { host: '127.0.0.1', port: 4001 }, preview: { port: 4002 } })
-  t.mock.method(net, 'createServer', () => Object.assign(new EventEmitter(), {
-    listen(_port, _host, ready) { queueMicrotask(ready); return this },
-    address: () => ({ port: offered.shift() }),
-    close: done => done(),
-  }))
-  assert.deepEqual([await freePort(env), offered], [4003, []])
+  const { env } = await fakeWeb(t), file = serverFile(env)
+  // Every search starts at the same port, and the server holds the two that it would find first.
+  t.mock.method(Math, 'random', () => 0)
+  const port = await freePort(env)
+  await atomicJSON(file, { ...await readJSON(file), control: { host: '127.0.0.1', port }, preview: { port: port + 1 } })
+  assert.ok(![port, port + 1].includes(await freePort(env)))
   assert.equal(LIVE.freePort, freePort)
 })
 

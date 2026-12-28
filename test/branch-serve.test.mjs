@@ -6,7 +6,7 @@ import path from 'node:path'
 import test, { after } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { BRANCH_SERVE, SHOWCASE_STEPS, renderShowcase, watchBranch } from '../src/branch-serve.mjs'
+import { BRANCH_SERVE, SHOWCASE_STEPS, freePort, renderShowcase, watchBranch } from '../src/branch-serve.mjs'
 import { processAlive } from '../src/loop-control.mjs'
 import { registerProject } from '../src/project-registry.mjs'
 import { readInOrder } from '../src/read-in-order.mjs'
@@ -142,12 +142,23 @@ test('one command serves a branch with no server running, and no branch moves', 
     assert.equal(await page((await serve({ ...options, branch: name }, unwatched)).url), text)
     await stop({ ...options, branch: name }, allowed)
   }
-  // The ports of the caller are left alone: the first two on offer are taken.
+  // The ports of the caller are left alone: the first two on offer are taken, and one after them can be another program's.
   const offered = [], { port } = await serve(options, { ...unwatched, takenPorts: { includes: free => offered.push(free) < 3 } })
-  assert.deepEqual([offered.length, port], [3, offered[2]])
+  assert.deepEqual([offered.length > 2, port], [true, offered.at(-1)])
   await stop(options, allowed)
   await assert.rejects(serve({ ...options, branch: 'none' }, unwatched), /There is no branch none\./)
   await assert.rejects(stop(options, allowed), /No showcase of feature\/cart is recorded here\./)
+})
+
+test('a serve command gets a port that no system gives to a program that asks for any', async t => {
+  // It binds the port only once it runs, and another program could have it by then. Linux gives out those from 32768 on,
+  // macOS and Windows those from 49152. Searches start apart, or two starts at once would find the same.
+  const found = []
+  let draw
+  t.mock.method(Math, 'random', () => draw)
+  for (draw of [0, 0.5, 1 - Number.EPSILON]) found.push(await freePort([]))
+  const [low, middle, high] = found
+  assert.ok(low >= 1024 && low < middle && middle < high && high < 32_768, String(found))
 })
 
 test('a caller that may not run project code is refused each step before any Git', LINUX, async t => {

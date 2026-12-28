@@ -4,7 +4,6 @@
 import { execFile, spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { access, lstat, mkdir, open, readFile, readdir, rm, writeFile } from 'node:fs/promises'
-import net from 'node:net'
 import { uptime } from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -19,8 +18,9 @@ import { git, inspectWorkspace } from './workspace.mjs'
 
 // limitMs: the longest a served branch runs (ARCH-34). readyMs: the longest its screen may take to answer. stopMs: how long
 // what was told to end may take before it is killed. watchMs: how often the watcher looks. lockMs: how long a step waits for
-// another one on the same branch, which may be checking out a large tree.
-export const BRANCH_SERVE = { limitMs: 12 * 60 * 60 * 1000, readyMs: 120_000, stopMs: 2000, watchMs: 2000, lockMs: 60_000 }
+// another one on the same branch, which may be checking out a large tree. ports: where a free one is looked for, below those
+// that Linux (from 32768) and macOS and Windows (from 49152) give to a program that asks for any port.
+export const BRANCH_SERVE = { limitMs: 12 * 60 * 60 * 1000, readyMs: 120_000, stopMs: 2000, watchMs: 2000, lockMs: 60_000, ports: [20_000, 30_000] }
 
 const WINDOWS = process.platform === 'win32'
 const fail = (message, details) => { throw new SkillPackageError(message, details) }
@@ -97,17 +97,14 @@ async function running({ pid, born, startedAt }) {
   return [born, null].includes(await bornAt(pid))
 }
 
-// A free port of 127.0.0.1. `taken` names ports that a program holds on another address, which leaves them free here.
+// A free port of 127.0.0.1. The command binds it only once it runs, and one that the system gives out could be another
+// program's by then. The search starts at random, because two starts at once would otherwise find the same. `taken` names
+// ports that a program holds on another address, which leaves them free here.
 export async function freePort(taken) {
-  for (;;) {
-    const port = await new Promise((resolve, reject) => {
-      const probe = net.createServer().once('error', reject).listen(0, '127.0.0.1', () => {
-        const { port } = probe.address()
-        probe.close(() => resolve(port))
-      })
-    })
-    if (!taken.includes(port)) return port
-  }
+  const { portFree } = await import('./vibe-ab.mjs'), [first, end] = BRANCH_SERVE.ports
+  let port = first + Math.floor(Math.random() * (end - first))
+  while (taken.includes(port) || !await portFree(port)) port++
+  return port
 }
 
 // Waits until the screen answers. Returns null then, and otherwise {ended: true} or, when the time is over, the last `status`

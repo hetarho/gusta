@@ -103,7 +103,7 @@ const connects = (port, host) => new Promise((resolve) => {
   socket.setTimeout(1000, () => { socket.destroy(); resolve(false) })
 })
 const listening = async (port) => (await Promise.all(LOOPBACKS.map((host) => connects(port, host)))).some(Boolean)
-async function portFree(port) {
+export async function portFree(port) {
   for (const host of LOOPBACKS) if (!(await bindable(port, host))) return false
   return !(await listening(port))
 }
