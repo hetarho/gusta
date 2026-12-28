@@ -55,7 +55,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T729 | A planning record settles a comparison it names by branch | ARCH | - | todo |
+| T729 | A planning record settles a comparison it names by branch | ARCH | - | doing@261228.shclose |
 | T730 | A comparison whose variants all landed is settled | ARCH WEB | T728 T729 | todo |
 | T731 | The end of a planning conversation and the status summary name the open comparisons | ARCH | T730 | todo |
 
