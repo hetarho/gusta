@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261228-kitpush
-> mode:autopilot | host:srv2304254 | from:2026-12-28T00:09:49.305Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-28T00:09:49.305Z | to:2026-12-28T00:17:17.483Z | push:develop
 
 ## done
 - fix -: completed · claude[claude2] (c2e5bf189c28)
@@ -528,6 +528,10 @@ gusta-kind: report
 ## checks
 - review T643 (unit 2): approved by codex, 1 findings
 - review T644 (unit 3): approved by codex, 1 findings
+- time: 7m — implementation 6m/3 (model 5m, task checks 1m), gate 0m, CI 0m, host 2m; slowest T643 4m; input 1.8M tokens, cache read 89%
+- task checks: 3 runs, 1m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-kitpush-b67cb147 at 53516e256ea16bd0e088140427f0a87a3c45b481
