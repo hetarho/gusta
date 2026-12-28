@@ -741,6 +741,7 @@ gusta-kind: sessions
 - 261228 decided T696: CI에서 실패한 테스트를 어디서 고칠까: 테스트의 대역이 프로젝트 사용자의 HOME을 직접 정하게 한다(T696, 제품 코드 변경 없음). 대안: src/의 invoke가 HOME을 넘기게 바꾸기. 이유: 원인은 세션의 전달 변수가 아니라 테스트를 돌리는 계정의 홈 폴더였고, 실제 서버는 sudo -H가 홈을 정하므로 제품은 맞게 동작한다.
 - 261228 decided T696: 반영 커밋의 CI 통과 기준을 이 단위에서 어떻게 닫을까 → 호스트의 반영 뒤 확인(post-land, not-run)으로 넘긴다고 고쳐 쓰고 태스크를 닫는다 (alt: CI가 돌 때까지 열어 둔다). 이유: CI는 반영 뒤에만 돌아 이 세션에서 관찰할 수 없다. 통과로 적지 않았다
 - 261228 decided T665 T670: 조정 기록·원격을 못 읽었다고 볼 조건 → `vibe status --json --tag <세션 태그>`의 `coordination.error`, `coordination.sync.reason`이 `error` 또는 `backoff`, `git.fetchError` 중 하나면 blocked. `disabled`·`no-remote`·`remote-branch-missing`은 이 clone의 기록이 전부라 막지 않음 (alt: `error`만 막기 | 동기화하지 못한 모든 이유에서 막기)
+- 261228 decided T674: 읽지 못하는 선택이 앞선 `vibe ab stop <slug> --remove`를 멈추는 자리 → CLI가 거절(`abStop`이 화면을 멈추기 전에 거절하고 선택을 지목). 그래서 touches에 `src/choices.mjs`와 함께 `src/vibe-ab.mjs`와 두 테스트 추가. 플래그의 저장 단계는 공유 선택을 못 읽으면 이 기기 목록으로 대체하지 않고 그 비교를 통째로 남김 (alt: 스킬 8절이 `gusta choices`를 읽어 판단 | `settleChoice`만 거절하고 `abStop`은 그대로)
 
 ## log
 - 261228 sketch agent-strengths start
