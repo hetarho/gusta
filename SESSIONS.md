@@ -811,6 +811,7 @@ gusta-kind: sessions
 | T743 | chatws | gusta-session-start-chatws-09b8522f | 9fe4c831bd00 | 2026-12-28T23:36Z |
 
 ## log
+- 261228 sketch plan-amount-steps converted: ARCH r76 WEB r88, T747 T745 T746
 - 261228 gusta-update-ssot ARCH WEB start
 - 261228 sketch plan-amount-steps start
 - 261228 T743 done
@@ -830,4 +831,3 @@ gusta-kind: sessions
 - 261228 T728 done
 - 261228 T732 done
 - 261228 T725 done
-- 261228 gusta-create-task ARCH r73 WEB r83: T728 T729 T730 T731
