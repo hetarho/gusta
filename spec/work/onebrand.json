@@ -1,0 +1,948 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-28T08:20:15.163Z",
+  "sourceCommit": "b3a8994e80d36d399533e46add2641f0b5658faa",
+  "group": {
+    "id": "onebrand",
+    "branch": "gusta-session-start-brandweb-8fe4f1ff",
+    "status": "active",
+    "createdAt": "2026-12-28T08:15:49.716Z",
+    "limits": {
+      "workers": 4,
+      "reviewers": 1,
+      "maxPending": 8
+    },
+    "review": "all",
+    "taskScope": [
+      "T655",
+      "T656",
+      "T657",
+      "T658",
+      "T659",
+      "T660",
+      "T661",
+      "T663",
+      "T664",
+      "T665",
+      "T666",
+      "T673",
+      "T674",
+      "T675",
+      "T676",
+      "T685",
+      "T686",
+      "T687",
+      "T695"
+    ],
+    "runner": {
+      "id": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "claude",
+          "model": "opus",
+          "version": "2.1.358 (Claude Code)"
+        },
+        "reviewer": {
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "version": "codex-cli 0.180.0"
+        }
+      },
+      "workers": [
+        {
+          "provider": "claude",
+          "model": "opus",
+          "version": "2.1.358 (Claude Code)"
+        }
+      ],
+      "startedAt": "2026-12-28T08:16:04.429Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    }
+  },
+  "summary": {
+    "total": 19,
+    "completed": 1,
+    "remaining": 18,
+    "running": 2,
+    "review": 0,
+    "blocked": 0,
+    "unassigned": 16
+  },
+  "tasks": [
+    {
+      "id": "T655",
+      "title": "`gusta web` and `gusta vps` answer one subcommand table, and `gusta hyper` is its alias",
+      "dep": [
+        "T662"
+      ],
+      "status": "doing"
+    },
+    {
+      "id": "T656",
+      "title": "Session instructions and answers to a session spell `gusta web`, and a test pins the word of each reader",
+      "dep": [
+        "T655",
+        "T663"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T657",
+      "title": "The CLI's answers to a person spell `gusta vps`, and no visible string says hyper",
+      "dep": [
+        "T655",
+        "T656",
+        "T658",
+        "T662",
+        "T663",
+        "T664"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T658",
+      "title": "The host guide is `docs/vps-setup.md`, the old path keeps a stub, and the docs spell `gusta vps`",
+      "dep": [
+        "T655",
+        "T656",
+        "T662"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T659",
+      "title": "README and README.ko name the places to use GUSTA, and the host install block ends with `gusta vps`",
+      "dep": [
+        "T658"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T660",
+      "title": "The site's start room shows the places agent and vps as tabs, with VS Code as a secondary line",
+      "dep": [
+        "T658",
+        "T659"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T663",
+      "title": "The seven environment variables take their new names, and each is set, stripped and looked for under both",
+      "dep": [
+        "T655",
+        "T662"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T664",
+      "title": "The device cookie is set under both names and accepted under either, and the two external cookies take their new names",
+      "dep": [
+        "T662",
+        "T663"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T665",
+      "title": "The `src/hyper-*` files and their tests take the prefixes `web-`, `host-` and `publish-`, with the five files and three reads that another version still needs",
+      "dep": [
+        "T653",
+        "T655",
+        "T656",
+        "T657",
+        "T661",
+        "T662",
+        "T663",
+        "T664",
+        "T671",
+        "T673",
+        "T675",
+        "T676",
+        "T687"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T666",
+      "title": "Identifiers and comments in the renamed modules lose the word hyper, and a test keeps it out",
+      "dep": [
+        "T660",
+        "T665"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T673",
+      "title": "The entry skill called with no request names the open plans when no task remains",
+      "dep": [
+        "T672",
+        "T675"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T674",
+      "title": "The end of a planning conversation closes its settled comparisons and removes the closed ones past their keep time",
+      "dep": [
+        "T669",
+        "T672"
+      ],
+      "status": "doing"
+    },
+    {
+      "id": "T675",
+      "title": "The reading of waiting comparisons moves to a core module that `gusta choices` and the web backend share",
+      "dep": [
+        "T674"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T676",
+      "title": "Serving one branch as a showcase is a core command with a user check before any Git and an end of its own",
+      "dep": [
+        "T657",
+        "T674"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T685",
+      "title": "The web client's own identifiers and package name lose the word hyper, and its browser keys stay",
+      "dep": [
+        "T661",
+        "T662",
+        "T665"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T686",
+      "title": "A test lists the core modules that import a module of the screen, the host or the publishing, and none joins",
+      "dep": [
+        "T665",
+        "T666"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T687",
+      "title": "The host's preview command serves a branch through the core module, and `list` and `stop` keep their own path",
+      "dep": [
+        "T656",
+        "T676",
+        "T695"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T695",
+      "title": "The removal stops a served branch past its limit and removes only what its own mark and record name",
+      "dep": [
+        "T658",
+        "T676"
+      ],
+      "status": "todo"
+    }
+  ],
+  "attempts": [
+    {
+      "id": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "group": "onebrand",
+      "taskId": "T655",
+      "tasks": [
+        "T655"
+      ],
+      "lane": null,
+      "owner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-1",
+      "contributors": [
+        "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-1"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T08:16:04.495Z",
+      "startCommit": "b3a8994e80d36d399533e46add2641f0b5658faa",
+      "dispatch": {
+        "id": "41b3ed08-8e95-4748-97df-608a3bf4e3b3",
+        "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-28T08:16:06.753Z"
+      }
+    },
+    {
+      "id": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+      "group": "onebrand",
+      "taskId": "T674",
+      "tasks": [
+        "T674"
+      ],
+      "lane": null,
+      "owner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-2",
+      "contributors": [
+        "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-2"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T08:16:06.810Z",
+      "startCommit": "b3a8994e80d36d399533e46add2641f0b5658faa",
+      "dispatch": {
+        "id": "61fa11ec-ac9c-4e80-9680-abb38b20a137",
+        "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-28T08:16:07.446Z"
+      }
+    },
+    {
+      "id": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "group": "onebrand",
+      "taskId": "T661",
+      "tasks": [
+        "T661"
+      ],
+      "lane": null,
+      "owner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-3",
+      "contributors": [
+        "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-3"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-28T08:16:07.508Z",
+      "startCommit": "b3a8994e80d36d399533e46add2641f0b5658faa",
+      "verifiedCommit": "f4cad9fe0c0f330b58ca0e8e6a67c34b4e7da2c6",
+      "submittedBase": "b3a8994e80d36d399533e46add2641f0b5658faa",
+      "submissionId": "ce587553-488d-4436-a2c8-d05b8ed51954",
+      "submittedAt": "2026-12-28T08:18:56.443Z",
+      "risk": null,
+      "dispatch": {
+        "id": "fd84b95e-ba4f-488f-b114-7e6c082a5f2d",
+        "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6.3-astra",
+        "status": "finished",
+        "startedAt": "2026-12-28T08:18:57.078Z",
+        "finishedAt": "2026-12-28T08:20:14.384Z",
+        "error": null,
+        "summary": "T661(f4cad9fe) 승인. 두 언어의 제품명과 설치 이름이 GUSTA로 통일됐고, 화면 구조와 기존 브라우저 키는 유지됐습니다. 작업자의 타입 검사, 단위 테스트 1,182건, 빌드 및 lint 통과 기록을 확인했습니다. 기존 설치 기기의 이름 변경은 재설치가 필요하며, 최종 검증은 조정자 호스트에 맡깁니다."
+      },
+      "review": {
+        "id": "42561d95-7d66-4cb9-9efd-3e510bc0fe99",
+        "owner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T661(f4cad9fe) 승인. 두 언어의 제품명과 설치 이름이 GUSTA로 통일됐고, 화면 구조와 기존 브라우저 키는 유지됐습니다. 작업자의 타입 검사, 단위 테스트 1,182건, 빌드 및 lint 통과 기록을 확인했습니다. 기존 설치 기기의 이름 변경은 재설치가 필요하며, 최종 검증은 조정자 호스트에 맡깁니다.",
+        "findings": [],
+        "commit": "f4cad9fe0c0f330b58ca0e8e6a67c34b4e7da2c6",
+        "baseCommit": "b3a8994e80d36d399533e46add2641f0b5658faa",
+        "submissionId": "ce587553-488d-4436-a2c8-d05b8ed51954",
+        "createdAt": "2026-12-28T08:18:56.583Z",
+        "finishedAt": "2026-12-28T08:20:14.381Z"
+      },
+      "steps": [
+        {
+          "taskId": "T661",
+          "commit": "f4cad9fe0c0f330b58ca0e8e6a67c34b4e7da2c6",
+          "at": "2026-12-28T08:18:56.438Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T08:18:56.030Z",
+              "finishedAt": "2026-12-28T08:18:56.291Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T08:18:56.030Z",
+          "finishedAt": "2026-12-28T08:18:56.291Z"
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "sequence": 1,
+      "at": "2026-12-28T08:15:49.742Z",
+      "type": "group",
+      "group": "onebrand",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "onebrand",
+        "branch": "gusta-session-start-brandweb-8fe4f1ff",
+        "status": "preparing",
+        "createdAt": "2026-12-28T08:15:49.716Z",
+        "limits": {
+          "workers": 4,
+          "reviewers": 1,
+          "maxPending": 8
+        },
+        "review": "all",
+        "taskScope": [
+          "T655",
+          "T656",
+          "T657",
+          "T658",
+          "T659",
+          "T660",
+          "T661",
+          "T663",
+          "T664",
+          "T665",
+          "T666",
+          "T673",
+          "T674",
+          "T675",
+          "T676",
+          "T685",
+          "T686",
+          "T687",
+          "T695"
+        ]
+      }
+    },
+    {
+      "sequence": 2,
+      "at": "2026-12-28T08:15:49.776Z",
+      "type": "group",
+      "group": "onebrand",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 3,
+      "at": "2026-12-28T08:16:04.431Z",
+      "type": "group",
+      "group": "onebrand",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "claude",
+              "model": "opus",
+              "version": "2.1.358 (Claude Code)"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": "gpt-6.3-astra",
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "claude",
+              "model": "opus",
+              "version": "2.1.358 (Claude Code)"
+            }
+          ],
+          "startedAt": "2026-12-28T08:16:04.429Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 4,
+      "at": "2026-12-28T08:16:04.495Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+        "group": "onebrand",
+        "taskId": "T655",
+        "tasks": [
+          "T655"
+        ],
+        "lane": null,
+        "owner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-1",
+        "contributors": [
+          "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T08:16:04.495Z",
+        "startCommit": "b3a8994e80d36d399533e46add2641f0b5658faa"
+      }
+    },
+    {
+      "sequence": 5,
+      "at": "2026-12-28T08:16:04.961Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 6,
+      "at": "2026-12-28T08:16:06.753Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "41b3ed08-8e95-4748-97df-608a3bf4e3b3",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T08:16:06.753Z"
+        }
+      }
+    },
+    {
+      "sequence": 7,
+      "at": "2026-12-28T08:16:06.765Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "7f190ef7-a33d-4e6f-993e-17aa4de860db",
+      "taskId": "T655",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "41b3ed08-8e95-4748-97df-608a3bf4e3b3",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T08:16:06.753Z"
+        }
+      }
+    },
+    {
+      "sequence": 8,
+      "at": "2026-12-28T08:16:06.810Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+      "taskId": "T674",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+        "group": "onebrand",
+        "taskId": "T674",
+        "tasks": [
+          "T674"
+        ],
+        "lane": null,
+        "owner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-2",
+        "contributors": [
+          "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T08:16:06.810Z",
+        "startCommit": "b3a8994e80d36d399533e46add2641f0b5658faa"
+      }
+    },
+    {
+      "sequence": 9,
+      "at": "2026-12-28T08:16:07.294Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+      "taskId": "T674",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 10,
+      "at": "2026-12-28T08:16:07.446Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+      "taskId": "T674",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "61fa11ec-ac9c-4e80-9680-abb38b20a137",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T08:16:07.446Z"
+        }
+      }
+    },
+    {
+      "sequence": 11,
+      "at": "2026-12-28T08:16:07.455Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "4083b339-534d-4c65-9aa5-73f57e8bcfe2",
+      "taskId": "T674",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "61fa11ec-ac9c-4e80-9680-abb38b20a137",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T08:16:07.446Z"
+        }
+      }
+    },
+    {
+      "sequence": 12,
+      "at": "2026-12-28T08:16:07.508Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+        "group": "onebrand",
+        "taskId": "T661",
+        "tasks": [
+          "T661"
+        ],
+        "lane": null,
+        "owner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-3",
+        "contributors": [
+          "f9318ec4-66b9-411f-9786-2d6d4fe6c729/worker-3"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T08:16:07.508Z",
+        "startCommit": "b3a8994e80d36d399533e46add2641f0b5658faa"
+      }
+    },
+    {
+      "sequence": 13,
+      "at": "2026-12-28T08:16:07.986Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 14,
+      "at": "2026-12-28T08:16:08.226Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "715316cd-6a52-49c9-b574-33903391e28c",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T08:16:08.226Z"
+        }
+      }
+    },
+    {
+      "sequence": 15,
+      "at": "2026-12-28T08:16:08.234Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "715316cd-6a52-49c9-b574-33903391e28c",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T08:16:08.226Z"
+        }
+      }
+    },
+    {
+      "sequence": 16,
+      "at": "2026-12-28T08:18:55.691Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 17,
+      "at": "2026-12-28T08:18:55.880Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 18,
+      "at": "2026-12-28T08:18:55.902Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 19,
+      "at": "2026-12-28T08:18:56.443Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "f4cad9fe0c0f330b58ca0e8e6a67c34b4e7da2c6",
+        "submittedBase": "b3a8994e80d36d399533e46add2641f0b5658faa",
+        "submissionId": "ce587553-488d-4436-a2c8-d05b8ed51954",
+        "submittedAt": "2026-12-28T08:18:56.443Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T661",
+            "commit": "f4cad9fe0c0f330b58ca0e8e6a67c34b4e7da2c6",
+            "at": "2026-12-28T08:18:56.438Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T08:18:56.030Z",
+                "finishedAt": "2026-12-28T08:18:56.291Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T08:18:56.030Z",
+            "finishedAt": "2026-12-28T08:18:56.291Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 20,
+      "at": "2026-12-28T08:18:56.445Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "715316cd-6a52-49c9-b574-33903391e28c",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T08:16:08.226Z",
+          "finishedAt": "2026-12-28T08:18:56.445Z",
+          "error": null,
+          "summary": "T661을 마쳤습니다. 웹 클라이언트에 보이는 제품 이름이 한국어와 영어 모두 GUSTA이고, 기기에 설치되는 이름(manifest의 name)도 GUSTA입니다. 페이지 제목은 이미 GUSTA여서 `hyper/index.html`은 고치지 않았습니다. 화면 요소는 더하거나 빼거나 옮기지 않았습니다.\n\n- 테스트: `strings.spec.tsx`가 두 언어의 이름을, `manifest.spec.ts`가 설치 이름과 빌드된 페이지의 제목을 확인합니다. 한국어 화면에 \"Hyper\"가 남으면 이제 번역되지 않은 영어로 잡힙니다.\n- 검증: `npm --prefix hyper ci` 뒤 `vibe check --tier task`로 `npm --prefix hyper run check`를 돌려 통과했습니다(타입 검사, 58개 파일의 테스트 1182개, 빌드). 완료기준의 검색에는 유지하는 키 `hyper:theme`와 T685가 바꿀 `sw.js` 주석만 나옵니다. `gusta lint`는 오류가 없고, 경고 4건은 모두 T690~T693의 base 경고입니다.\n- 한계: 이미 설치한 기기에는 다시 설치할 때까지 옛 이름이 남습니다. 브라우저나 기기에서 직접 보지는 않았습니다. 서버가 보내는 문구의 \"hyper orchestrator\"는 T657이 바꿉니다. 전체 검사와 패키징은 돌리지 않았고 최종 관문에 남깁니다.\n- 커밋 전이라 태스크 result의 `at`은 `-`로 두었습니다."
+        }
+      }
+    },
+    {
+      "sequence": 21,
+      "at": "2026-12-28T08:18:56.583Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "42561d95-7d66-4cb9-9efd-3e510bc0fe99",
+          "owner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729/reviewer-1",
+          "status": "reviewing",
+          "commit": "f4cad9fe0c0f330b58ca0e8e6a67c34b4e7da2c6",
+          "baseCommit": "b3a8994e80d36d399533e46add2641f0b5658faa",
+          "submissionId": "ce587553-488d-4436-a2c8-d05b8ed51954",
+          "createdAt": "2026-12-28T08:18:56.583Z"
+        }
+      }
+    },
+    {
+      "sequence": 22,
+      "at": "2026-12-28T08:18:57.078Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "fd84b95e-ba4f-488f-b114-7e6c082a5f2d",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-28T08:18:57.078Z"
+        }
+      }
+    },
+    {
+      "sequence": 23,
+      "at": "2026-12-28T08:18:57.083Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "fd84b95e-ba4f-488f-b114-7e6c082a5f2d",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-28T08:18:57.078Z"
+        }
+      }
+    },
+    {
+      "sequence": 24,
+      "at": "2026-12-28T08:20:14.381Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "42561d95-7d66-4cb9-9efd-3e510bc0fe99",
+          "owner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T661(f4cad9fe) 승인. 두 언어의 제품명과 설치 이름이 GUSTA로 통일됐고, 화면 구조와 기존 브라우저 키는 유지됐습니다. 작업자의 타입 검사, 단위 테스트 1,182건, 빌드 및 lint 통과 기록을 확인했습니다. 기존 설치 기기의 이름 변경은 재설치가 필요하며, 최종 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [],
+          "commit": "f4cad9fe0c0f330b58ca0e8e6a67c34b4e7da2c6",
+          "baseCommit": "b3a8994e80d36d399533e46add2641f0b5658faa",
+          "submissionId": "ce587553-488d-4436-a2c8-d05b8ed51954",
+          "createdAt": "2026-12-28T08:18:56.583Z",
+          "finishedAt": "2026-12-28T08:20:14.381Z"
+        }
+      }
+    },
+    {
+      "sequence": 25,
+      "at": "2026-12-28T08:20:14.384Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "fd84b95e-ba4f-488f-b114-7e6c082a5f2d",
+          "runner": "f9318ec4-66b9-411f-9786-2d6d4fe6c729",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-28T08:18:57.078Z",
+          "finishedAt": "2026-12-28T08:20:14.384Z",
+          "error": null,
+          "summary": "T661(f4cad9fe) 승인. 두 언어의 제품명과 설치 이름이 GUSTA로 통일됐고, 화면 구조와 기존 브라우저 키는 유지됐습니다. 작업자의 타입 검사, 단위 테스트 1,182건, 빌드 및 lint 통과 기록을 확인했습니다. 기존 설치 기기의 이름 변경은 재설치가 필요하며, 최종 검증은 조정자 호스트에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 26,
+      "at": "2026-12-28T08:20:14.463Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "04f2a7a5-f59b-43ae-8e08-85892c8aee91",
+      "taskId": "T661",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    }
+  ]
+}
