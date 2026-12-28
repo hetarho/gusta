@@ -797,14 +797,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T726 | shswipe | gusta-session-start-shswipe-93890ee4 | 458b9b909892 | 2026-12-28T22:07Z |
-| T724 | extmark | gusta-session-start-extmark-84fd0eef | eb0dfc03d0b4 | 2026-12-28T22:07Z |
-| T727 | chatplus | gusta-session-start-chatplus-842fb4f8 | 9ce99154ef5c | 2026-12-28T22:10Z |
-| T725 | extmark | gusta-session-start-extmark-84fd0eef | b37a015e77eb | 2026-12-28T22:12Z |
-| T732 | pasttab | gusta-session-start-pasttab-84f8cd9b | 9ea3b21736e7 | 2026-12-28T22:12Z |
-| T728 | shclose | gusta-session-start-shclose-0b841446 | 861943c78226 | 2026-12-28T22:16Z |
-| T729 | shclose | gusta-session-start-shclose-0b841446 | 06ef1930dad1 | 2026-12-28T22:21Z |
-| T733 | shclose | gusta-session-start-shclose-0b841446 | faf6d9a44450 | 2026-12-28T22:25Z |
 | T730 | shclose | gusta-session-start-shclose-0b841446 | 4d5c222925e6 | 2026-12-28T22:39Z |
 | T734 | shclose | gusta-session-start-shclose-0b841446 | 1279bbfb4c24 | 2026-12-28T22:49Z |
 
