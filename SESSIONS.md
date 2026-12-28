@@ -785,6 +785,7 @@ gusta-kind: sessions
 | T672 | brandb | gusta-session-start-brandb-ba40d7b2 | c01089b271ed | 2026-12-28T07:17Z |
 
 ## log
+- 261228 strength in progress: T698+T699 (branch gusta-session-start-strength-07913df8)
 - 261228 T672 done
 - 261228 T671 done
 - 261228 owner: preview list·stop keep today's answers, no account check added
@@ -804,4 +805,3 @@ gusta-kind: sessions
 - 261228 ideation agent-strengths converted
 - 261228 gusta-update-ssot ARCH start
 - 261228 sketch agent-strengths start
-- 261228 T696 done
