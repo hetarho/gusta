@@ -1048,6 +1048,46 @@ test('a named tool whose every listed model is at a limit gets no route without 
   assert.equal(label(await named(figure(10, 100), { ...agy, loggedIn: false })), 'agy')
 })
 
+test('a pinned effort runs only on a model that takes it, while a tool lists one, and waits when a limit holds them all', async () => {
+  const models = (...list) => ({ installed: true, loggedIn: true, models: list.map(([model, ...efforts], priority) => ({ model, efforts, context: null, priority })) })
+  const agy = models(['gemini-4-neon', 'low'], ['claude-opus-5-5', 'high']), listing = catalog(ALL, { agy }), opus = 'agy/claude-opus-5-5@high'
+  for (const role of ['worker', 'reviewer', 'scout', 'variant', 'probe']) for (const recommended of [null, 'agy/gemini-4-neon@low', opus]) {
+    const input = (figures, more) => ({ role, recommended, policy: policy(ALL), models: chosen('agy:difficulty'), explicit: { tool: 'agy', effort: 'high' }, ...dispatch({ 'agy/default': figures }), ...more })
+    const held = routeAgent({ ...input(figure(10, 100)), catalog: listing }), open = routeAgent({ ...input(figure(10, 10)), catalog: listing })
+    assert.deepEqual([held.chosen, held.skipped.some(({ option, reason }) => option.family && reason === 'usage-limit')], [null, true], `${role} ${recommended}`)
+    assert.deepEqual(open.candidates.map(runLabel), [opus], `${role} ${recommended}`)
+    // The other tools that take it stand in when the tool is not named.
+    const free = routeAgent({ ...input(figure(10, 100), { explicit: { effort: 'high' } }), catalog: listing })
+    assert.ok(free.chosen.tool !== 'agy' && !free.candidates.some(({ tool }) => tool === 'agy'), `${role} ${recommended}`)
+    const named = (figures) => routeNamed(input(figures), async () => listing)
+    if (['worker', 'reviewer'].includes(role)) assert.deepEqual([(await named(figure(10, 100))).chosen, label(await named(figure(10, 10)))], [null, opus], `${role} ${recommended}`)
+  }
+  // Codex takes no max: the run: on it yields to the tool that does, unless that one cannot run at all.
+  const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), explicit: { effort: 'max' }, recommended: 'codex/sol@high', ...input })
+  for (const setting of ['claude:difficulty,codex:difficulty', 'claude:difficulty,codex:sol', '-']) {
+    const got = route({ models: chosen(setting) })
+    assert.deepEqual([got.chosen.tool, got.chosen.effort, got.skipped[0]], ['claude', 'max', { option: { tool: 'codex', model: 'sol', effort: 'high' }, reason: 'effort-unsupported' }], setting)
+    assert.equal(route({ models: chosen(setting), blocked: [{ tool: 'claude', reason: 'auth' }] }).chosen.tool, 'codex')
+    assert.equal(route({ models: chosen(setting), blocked: [{ tool: 'claude', reason: 'usage-limit' }] }).chosen, null)
+  }
+  // Another pinned model takes the effort of the run: as far as it goes.
+  const pinned = { policy: policy(ALL), recommended: opus, explicit: { tool: 'agy', model: 'gemini-4-neon' } }
+  assert.deepEqual([routeAgent({ ...pinned, catalog: listing }).candidates.map(runLabel), label(await routeNamed(pinned, async () => listing))], [['agy/gemini-4-neon@low'], 'agy/gemini-4-neon@low'])
+})
+
+test('a preferred tool that does not take the pinned effort is passed over, whichever model it would run', () => {
+  const route = (setting, asked, input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), models: chosen(setting), recommended: 'claude/opus@high', explicit: { effort: 'max' }, preferred: prefer(asked), ...input })
+  for (const setting of ['-', 'claude:difficulty,codex:difficulty', 'claude:difficulty,codex:sol']) {
+    const got = route(setting, 'codex,codex@low,claude/opus')
+    assert.deepEqual([label(got), got.source, passed(got)], ['claude/opus@max', 'preference', [['codex', 'effort-unsupported'], ['codex@low', 'effort-unsupported']]], setting)
+    const none = route(setting, 'codex')
+    assert.deepEqual([label(none), passed(none)], ['claude/opus@max', [['codex', 'effort-unsupported']]], setting)
+  }
+  // Nothing takes it: the pin goes as written, and what runs after all is not named as passed over.
+  const alone = route('codex:difficulty', 'codex', { policy: policy(['codex']), recommended: null })
+  assert.deepEqual([label(alone), passed(alone)], ['codex/sol@max', []])
+})
+
 test('the switch rule compares only what may follow a session with nothing to show', () => {
   // Claude is under the switch, but its run: just ended with nothing to show. agy can run with its other group alone, past the switch.
   const usage = routingUsage({ entries: [], usage: { 'claude/default': figure(10), 'agy/default': figure(100, 95) } }, ALL, NOW)

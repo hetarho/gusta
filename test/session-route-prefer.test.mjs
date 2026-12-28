@@ -126,6 +126,14 @@ test('a named tool routed by difficulty never runs without a model in place of t
   // While another model could run, the recorded limit stands, and the full window of that model names the reset.
   await recordUsage(runtime, { tool: 'agy', percent: 100, resetAt, groups: [{ id: '3p', percent: 10, resetAt }] })
   await assert.rejects(run({}, 'scout', cases[0][1]), /agy가 사용량 한도라/)
+  // The first of the two to reset frees a model: the recorded limit, or the window when that one is earlier.
+  const at = (hours) => new Date(now + hours * 3600000).toISOString()
+  for (const [own, group] of [[4, 1], [1, 4]]) {
+    await recordUsage(runtime, { tool: 'agy', percent: 100, resetAt: at(own), groups: [{ id: '3p', percent: 10, resetAt: at(4) }] })
+    await recordLimit(runtime, { kind: 'usage-limit', tool: 'agy', family, families: family.split('+'), resetAt: at(group) })
+    const first = own < group ? { resetAt: at(own) } : { family, resetAt: at(group) }
+    for (const role of ['scout', 'variant']) await assert.rejects(run({}, role, cases[0][1]), (error) => error.message.includes(`— ${limitTimes([{ tool: 'agy', account: 'default', ...first }], now)}에`), `${role} ${own}`)
+  }
 })
 
 test('a pinned effort and a difficulty go with a preference, and neither is refused because of it', async (t) => {

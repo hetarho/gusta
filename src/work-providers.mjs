@@ -196,13 +196,13 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   const outside = [...incompatible, ...unfit.map(({ tool }) => ({ tool, reason: 'effort-unsupported' }))]
   const during = (limits) => routeAgent({ role, difficulty: options.difficulty, preferred, avoid, policy, usage, catalog: offered, models, efforts, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null },
     blocked: [...outside, ...limitBlocks(limits)] })
-  if (narrow.length && during(narrow).chosen) outside.push(...limitBlocks(narrow))
-  const routed = during(held), refusals = () => routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`)
+  const stops = narrow.length && during(narrow).chosen ? active({ entries: narrow }) : held
+  const routed = during(stops), refusals = () => routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`)
   // A list that has a route once no limit holds it stands: the tool without a model is none in its place.
   const unlisted = !routed.chosen && !unfit.length && !during([]).chosen
   const unrouted = (limits) => unlisted ? asGiven(limits) : null
   // Stopped by limits alone: when the first of them ends.
-  const release = routed.chosen ?? unrouted(held) ? [] : firstRelease(held, (limits) => during(limits).chosen ?? unrouted(limits))
+  const release = routed.chosen ?? unrouted(stops) ? [] : firstRelease(stops, (limits) => during(limits).chosen ?? unrouted(limits))
   if (release.length) throw new SkillPackageError(`${asNamed ? asNamed.tool : 'SETTINGS agents의 도구'}가 사용량 한도라 지금 실행할 수 없습니다 — ${limitTimes(release, now())}에 한도가 풀리면 실행할 수 있습니다.`, refusals())
   if (!routed.chosen && unfit.length) {
     const takes = unfit.map(({ tool, model, efforts }) => `${runLabel({ tool, model })}의 effort는 ${efforts.join('|') || '없음'}`)
@@ -214,7 +214,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
     if (offered.tools.find((entry) => entry.tool === tool)?.status !== 'ok') return
     throw new SkillPackageError(`${tool}는 도구 자체 설정으로 돌아서 난이도 ${options.difficulty}를 적용할 수 없습니다 — 난이도로 모델을 고르려면 agents-models에 ${tool}:${BY_DIFFICULTY}를 저장하세요.`)
   }
-  if (!routed.chosen && unrouted(held)) { refuseUnapplied(asNamed); return given(asNamed) }
+  if (!routed.chosen && unrouted(stops)) { refuseUnapplied(asNamed); return given(asNamed) }
   if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요.', refusals())
   if (routed.warning) process.stderr.write(`경고: ${routed.warning}\n`)
   if (routed.source !== 'preference' || !routed.chosen.model) refuseUnapplied(routed.chosen)
