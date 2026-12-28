@@ -9,6 +9,7 @@ import { quoteFields, quoteLine, sections, yymmdd } from './spec-format.mjs'
 import { atomicJSON, readJSON, processAlive } from './loop-control.mjs'
 import { portable } from './vibe-ab-remote.mjs'
 import { readFeedback, approachLine } from './vibe-ab-hub.mjs'
+import { landedState, worktreeClean } from './landed.mjs'
 
 export const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const plain = (text, limit = 500) => stripVTControlCharacters(String(text ?? ''))
@@ -250,6 +251,45 @@ async function settledByBranch(root, { tip, docs }, slug, record, options) {
   return dropped ? [] : null
 }
 
+// Whether the land branch, here or as the remote last showed it, holds the work of every one of these commits. One copy
+// that holds it is enough. False when Git cannot tell. Nothing is fetched.
+export async function allLanded({ root, remote, branches }, commits) {
+  const land = branches.land ?? branches.landTarget
+  const lands = land ? ['refs/heads/' + land, ...(remote ? ['refs/remotes/' + remote + '/' + land] : [])] : []
+  for (const branch of commits) {
+    let landed = false
+    for (const copy of lands) landed ||= (await landedState({ cwd: root, branch, land: copy, git })).state === 'landed'
+    if (!landed) return false
+  }
+  return true
+}
+
+// The variants of `own`, this machine's record of a comparison, that stand here: option id → the commit of its branch.
+async function standingTips(root, own) {
+  const tips = await Promise.all(Object.keys(own.variants).map(async id => [id, await refTip(root, 'refs/heads/ab/' + own.slug + '/' + id)]))
+  return Object.fromEntries(tips.filter(([, tip]) => tip))
+}
+
+// Nothing is left to choose in a comparison of this machine once one variant got a change after the start (record.base,
+// the scaffold included) and the work of every variant has landed (ARCH-38). It waits while a variant runs or holds a
+// changed or untracked file, while its branch lacks what was `published` of it (the record that went up last, with its tips),
+// and while Git cannot tell.
+async function endedByLanding(ctx, own, tips, published) {
+  const { root } = ctx, names = Object.keys(own.variants)
+  if (!own.base || !published.tips || !names.length || names.some(id => !tips[id])) return false
+  // Commits that change nothing are no work that could be in the product.
+  const [start, ...trees] = await Promise.all([own.base, ...Object.values(tips)].map(commit => refTip(root, commit + '^{tree}')))
+  if (!start || trees.every(tree => tree === start) || !await allLanded(ctx, Object.values(tips))) return false
+  const { atWork, made, publishedAt } = await import('./vibe-ab.mjs')
+  for (const id of names) {
+    const there = publishedAt(published, id, 'ab/' + own.slug + '/' + id)
+    if (there && await git(root, ['merge-base', '--is-ancestor', there, tips[id]], [1, 128]) === null) return false
+  }
+  if (atWork(own)) return false
+  for (const [, { path: cwd }] of made(own)) if (cwd && !await worktreeClean({ cwd, git })) return false
+  return true
+}
+
 // Prototypes run on one device: the hub that shows them side by side and the ports its page frames.
 // They never enter a set's shared revision.
 export async function liveHubs({ runtime }, alive = processAlive) {
@@ -301,13 +341,18 @@ async function showcases(ctx, published) {
   // No folder is no comparison on this machine. Any other failure of reading it fails the list.
   for (const name of await readdir(dir).catch(error => { if (error.code === 'ENOENT') return []; throw error })) {
     const slug = name.slice(0, -5)
-    if (!name.endsWith('.json') || !slugPattern.test(slug) || records.has(slug)) continue
+    if (!name.endsWith('.json') || !slugPattern.test(slug)) continue
+    // The published record stands for the comparison. The one here tells whether it ended by its landing.
+    if (records.has(slug)) {
+      records.get(slug).own = await readJSON(path.join(dir, name)).catch(() => null)
+      continue
+    }
     // Only a record that is not JSON is skipped. One that cannot be read fails the list.
     const local = await readJSON(path.join(dir, name)).catch(error => { if (error instanceof SyntaxError) return null; throw error })
     if (!local || (shared && local.published?.state)) continue
-    records.set(slug, { local, record: portable(local), feedback: await readFeedback(path.join(dir, slug, 'feedback.json')), published: false })
+    records.set(slug, { local, own: local, record: portable(local), feedback: await readFeedback(path.join(dir, slug, 'feedback.json')), published: false })
   }
-  for (const [slug, { record, feedback, published: listed, tip, local }] of records) {
+  for (const [slug, { record, feedback, published: listed, tip, local, own }] of records) {
     if (record?.slug !== slug || !record.variants) continue
     const options = []
     for (const [id, variant] of Object.entries(record.variants)) {
@@ -330,9 +375,16 @@ async function showcases(ctx, published) {
     // chosenAt: when the hub noted that choice, from the same feedback that names it.
     const marked = options.some(o => o.id === chosen)
     const settled = settledShowcase(docs.get(slug), record, options) ?? await settledByBranch(root, planned, slug, record, options)
+    // Another device can have started a comparison of its own under this name: what stands here says nothing of that one.
+    const mine = own?.slug === slug && own.variants && own.base === record.base && own.createdAt === record.createdAt
+    const here = mine ? await standingTips(root, own) : null
+    // What went up last: with the record listed here, or with the one this machine published before the project stopped sharing.
+    const last = tip ?? own?.published?.state
+    const landed = !settled && mine && await endedByLanding(ctx, own, here, { ...record, tips: last ? parse((await batchShow(root, [last + ':tips.json']))[0]) : {} })
     groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published: listed, hub: hubs.get(slug),
       chosen: marked ? [chosen] : [], ...(marked && feedback.chosen.at ? { chosenAt: feedback.chosen.at } : {}), source: named ?? digest([beforeClose(record), feedback?.chosen, tips]),
-      ...(settled ? { settledBy: 'record', selected: settled } : {}) })
+      createdAt: record.createdAt, ...(here ? { tips: here } : {}),
+      ...(settled ? { settledBy: 'record', selected: settled } : landed ? { settledBy: 'landed', selected: marked ? [chosen] : [] } : {}) })
   }
   return groups
 }

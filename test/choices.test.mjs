@@ -10,7 +10,7 @@ import { choices, recordedChoice, settleByRecord, sketchAsset, unreadableChoice 
 import { gitInput } from '../src/workspace.mjs'
 import { taste } from '../src/taste.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
-import { abStart, abStop } from '../src/vibe-ab.mjs'
+import { abPublish, abStart, abStop } from '../src/vibe-ab.mjs'
 import { readProposals } from '../src/web-progress.mjs'
 import { vibeIntegration } from '../src/integration-run.mjs'
 import { finishChoices } from '../src/choice-finish.mjs'
@@ -500,4 +500,88 @@ test('records that keep different variants of one comparison store no choice', a
   const refs = () => git(root, 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/gusta/choices/')
   const before = await refs()
   assert.deepEqual([await settleByRecord({ targetRoot: root }), await refs()], [[], before])
+})
+
+test('a comparison of this machine whose variants all landed is settled by that, and waits in every other case', async t => {
+  const { root, other } = await setup(t)
+  const recordFile = slug => path.join(root, '.git/gusta/v1/ab', slug + '.json')
+  const record = async slug => JSON.parse(await readFile(recordFile(slug), 'utf8'))
+  const change = async (slug, edit) => { const live = await record(slug); edit(live); await writeFile(recordFile(slug), JSON.stringify(live)) }
+  const at = async (slug, id) => (await record(slug)).variants[id].path
+  const commit = async (slug, id, text = id) => {
+    const cwd = await at(slug, id)
+    await writeFile(path.join(cwd, slug + '-' + id + '.txt'), text + '\n')
+    await git(cwd, 'add', '-A'); await git(cwd, 'commit', '-qm', text)
+  }
+  const merge = (slug, id) => git(root, 'merge', '-q', '--no-ff', '-m', 'land', `ab/${slug}/${id}`)
+  const squash = async (slug, id) => { await git(root, 'merge', '-q', '--squash', `ab/${slug}/${id}`); await git(root, 'commit', '-qm', 'land in one') }
+  const publish = async slug => assert.ok((await abPublish({ targetRoot: root, slug })).ok)
+  const both = async slug => { for (const id of ['a', 'b']) { await commit(slug, id); await merge(slug, id) } }
+  const mark = async (slug, variant) => {
+    await mkdir(path.join(root, '.git/gusta/v1/ab', slug), { recursive: true })
+    await writeFile(path.join(root, '.git/gusta/v1/ab', slug, 'feedback.json'), JSON.stringify({ notes: {}, chosen: { variant, at: new Date().toISOString() } }))
+    await publish(slug)
+  }
+  const read = async (slug, targetRoot = root) => (await choices({ targetRoot, archived: true })).groups.find(g => g.id === 'showcase:' + slug)
+  const cases = [
+    ['merged', both, []],
+    ['only-one-began', async slug => { await commit(slug, 'a'); await merge(slug, 'a') }, []],
+    ['squashed', async slug => { await commit(slug, 'a', 'first'); await commit(slug, 'a', 'second'); await squash(slug, 'a') }, []],
+    ['marked', async slug => { await both(slug); await mark(slug, 'b') }, ['b']],
+    ['just-begun', () => {}, null],
+    ['one-ahead', async slug => { await commit(slug, 'a'); await merge(slug, 'a'); await commit(slug, 'b') }, null],
+    ['running', async slug => { await both(slug); await change(slug, live => { live.variants.b.active = process.pid }) }, null],
+    ['changed', async slug => { await both(slug); await writeFile(path.join(await at(slug, 'b'), slug + '-b.txt'), 'more\n') }, null],
+    ['untracked', async slug => { await both(slug); await writeFile(path.join(await at(slug, 'b'), 'new.txt'), 'new\n') }, null],
+    ['no-branch', async slug => { await both(slug); await git(root, 'update-ref', '-d', `refs/heads/ab/${slug}/b`) }, null],
+    ['published-more', async slug => {
+      await both(slug); await commit(slug, 'b', 'later'); await publish(slug)
+      await git(await at(slug, 'b'), 'reset', '-q', '--hard', 'HEAD~1')
+    }, null],
+    ['apart-by-day', async slug => { await both(slug); await change(slug, live => { live.createdAt = '2026-01-01T00:00:00.000Z' }) }, null],
+    ['apart-by-base', async slug => { await both(slug); await change(slug, async live => { live.base = live.base.replace(/^.{4}/, '0000') }) }, null],
+    ['chosen-before', async slug => {
+      await act(root, 'select', await read(slug), ['b'])
+      await both(slug); await publish(slug)
+    }, []],
+  ]
+  for (const [slug, prepare, expected] of cases) {
+    await abStart({ targetRoot: root, slug, variants: 2 })
+    await prepare(slug)
+  }
+  const { groups } = await choices({ targetRoot: root, archived: true })
+  for (const [slug, , expected] of cases) {
+    const group = groups.find(g => g.id === 'showcase:' + slug)
+    assert.deepEqual(group.settledBy ? group.selected : null, expected, slug)
+    if (expected) assert.deepEqual([group.settledBy, group.archived, group.discarded], ['landed', true, expected.length ? undefined : true], slug)
+  }
+  // Another machine has the published record of it and no record of its own.
+  assert.deepEqual([(await read('merged', other)).settledBy, (await read('merged', other)).archived], [undefined, undefined])
+  // Without a land branch that reads, everything waits.
+  const settings = path.join(root, 'spec/SETTINGS.md'), text = await readFile(settings, 'utf8')
+  await writeFile(settings, text.replace('land: main', 'land: nowhere'))
+  assert.equal((await read('merged')).settledBy, undefined)
+  await writeFile(settings, text)
+
+  // The save of a planning record settles by a record alone. The variant the owner chose before is not let go.
+  assert.deepEqual(await settleByRecord({ targetRoot: root, slug: 'merged' }), [])
+  const settled = await settleByRecord({ targetRoot: root })
+  assert.deepEqual(settled.sort((a, b) => a.slug.localeCompare(b.slug)), [
+    { slug: 'marked', selected: ['b'], dropped: false }, { slug: 'merged', selected: [], dropped: true },
+    { slug: 'only-one-began', selected: [], dropped: true }, { slug: 'squashed', selected: [], dropped: true }])
+  const stored = async slug => { const choice = await recordedChoice(root, 'showcase', slug); return choice && [choice.selected, choice.discarded, choice.by] }
+  assert.deepEqual([await stored('marked'), await stored('merged'), await stored('chosen-before'), await stored('one-ahead')], [[['b'], false, 'landed'], [[], true, 'landed'], null, null])
+  assert.deepEqual([(await read('merged')).by, (await read('merged')).settledBy, (await read('merged', other)).by], ['landed', undefined, 'landed'])
+  const { stdout } = await execute(process.execPath, [cli, 'choices', 'list', '--archived', '--target', root])
+  assert.match(stdout, /showcase:merged .* Ended: its variants landed/)
+  assert.match(stdout, /showcase:marked .* Ended: its variants landed[^]*?\[x\] [^\n]*·  b\n/)
+
+  // What the land branch becomes later does not open it again. Work of a variant that has not landed does.
+  await writeFile(path.join(root, 'squashed-a.txt'), 'rewritten\n')
+  await git(root, 'commit', '-qam', 'go on')
+  assert.deepEqual(await stored('squashed'), [[], true, 'landed'])
+  await commit('merged', 'a', 'more')
+  assert.deepEqual([await stored('merged'), (await read('merged')).archived], [null, undefined])
+  await merge('merged', 'a')
+  assert.deepEqual(await stored('merged'), [[], true, 'landed'])
 })

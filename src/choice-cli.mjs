@@ -80,7 +80,8 @@ ${t('Save your choices, then prepare selected Yammy changes for verification. Fi
     // A description comes from a file of the project, so it is cleaned for the terminal.
     const { clean } = await import('./tui-view.mjs')
     for (const group of result.groups) {
-      console.log(`\n${group.id}  ·  ${group.title}  ·  ${group.shared ? t('Shared', '공유') : t('Local', '이 기기')}${group.discarded ? t(' · Discarded', ' · 버림') : group.archived ? t(' · Archived', ' · 보관') : ''}`)
+      const landed = (group.settledBy ?? group.by) === 'landed'
+      console.log(`\n${group.id}  ·  ${group.title}  ·  ${group.shared ? t('Shared', '공유') : t('Local', '이 기기')}${landed ? t(' · Ended: its variants landed', ' · 끝남: 변형이 모두 반영됨') : group.discarded ? t(' · Discarded', ' · 버림') : group.archived ? t(' · Archived', ' · 보관') : ''}`)
       console.log('--revision ' + group.revision)
       if (group.day) console.log('  ' + t('Made ', '만든 날 ') + group.day)
       for (const item of group.options) {

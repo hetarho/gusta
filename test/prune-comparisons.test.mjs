@@ -526,6 +526,71 @@ test('the variant the owner chose stays at every end, also against the planning 
   assert.deepEqual([await names(root), await names(remote)], [['ahead/b', 'alone/b', 'measured/b'], kept.filter((name) => !name.endsWith('/a'))])
 })
 
+test('a comparison whose variants all landed loses its worktrees at once and its branches with the time, and waits again for work that has not landed', async (t) => {
+  const setup = await project(t), { root, remote, home } = setup, waits = '소유자가 아직 고르지 않은 비교입니다.'
+  const land = async (...slugs) => {
+    for (const slug of slugs) { await edit((await setup.record(slug)).variants.a.path, slug); await git(root, 'merge', '-q', '--no-ff', '-m', 'land', `ab/${slug}/a`) }
+    await git(root, 'push', '-q', 'origin', 'main')
+  }
+  const mark = async (slug) => {
+    await mkdir(path.dirname(setup.file(slug)) + `/${slug}`, { recursive: true })
+    await atomicJSON(path.join(path.dirname(setup.file(slug)), slug, 'feedback.json'), { notes: {}, chosen: { variant: 'b', at: new Date().toISOString() } })
+    assert.ok((await abPublish({ targetRoot: root, slug })).ok)
+  }
+  const trees = async (slug) => Object.values((await setup.record(slug)).variants).map((variant) => Boolean(variant.path && existsSync(variant.path)))
+  await setup.start('again', 'asked', 'gone', 'late', 'marked', 'sent')
+  await mark('marked'); await mark('late')
+  await setup.act('asked', 'select', ['b'])
+  await land('again', 'asked', 'gone', 'marked', 'sent')
+  // Published, the commit leaves the choice of the owner behind.
+  for (const slug of ['again', 'asked', 'gone', 'marked', 'sent']) assert.ok((await abPublish({ targetRoot: root, slug })).ok)
+  const branches = await names(root)
+
+  const first = await setup.sweep(), asks = ['asked', '소유자가 변형 b를 고른 뒤 비교가 바뀌었고, 모든 변형이 반영되었습니다. 소유자에게 다시 물어 선택을 고치세요.']
+  assert.deepEqual([first.summary, reasons(first)], [line(7, '28 KB', 2), [asks, ['late', waits]]], JSON.stringify(first))
+  assert.deepEqual([await names(root), await trees('gone'), await trees('marked'), await trees('asked')], [branches, [false, false], [false, true], [true, true]])
+  const kept = await selection(remote, 'marked')
+  assert.deepEqual([kept.selected, kept.by, (await selection(remote, 'gone')).discarded], [['b'], 'landed', true])
+
+  // The plain removal does the same with one that landed since, and stores nothing over the choice of the owner either.
+  await land('late')
+  assert.ok((await abPublish({ targetRoot: root, slug: 'late' })).ok)
+  await vibePrune({ targetRoot: root, measure: async () => 4096 })
+  assert.deepEqual([await names(root), await trees('late'), await trees('asked')], [branches, [false, true], [true, true]])
+
+  // A variant gets a commit after the record: one of them is published, the other stands here alone.
+  for (const slug of ['again', 'sent']) {
+    const where = path.join(home, `more-${slug}`)
+    await git(root, 'worktree', 'add', '-q', where, `ab/${slug}/a`); await edit(where, `more-${slug}`); await git(root, 'worktree', 'remove', where)
+  }
+  assert.ok((await abPublish({ targetRoot: root, slug: 'sent' })).published.pushed)
+  const work = await refs(root, 'refs/heads/ab/again', 'refs/heads/ab/sent')
+  const second = await setup.sweep(past)
+  assert.deepEqual(reasons(second), [['again', waits], asks, ['sent', waits]], JSON.stringify(second))
+  const left = ['again/a', 'again/b', 'asked/a', 'asked/b', 'late/b', 'marked/b', 'sent/a', 'sent/b']
+  assert.deepEqual([await names(root), existsSync(setup.file('gone'))], [left, false])
+  await vibePrune({ targetRoot: root, measure: async () => 4096, ...past })
+  assert.deepEqual([await names(root), await refs(root, 'refs/heads/ab/again', 'refs/heads/ab/sent')], [left, work])
+})
+
+test('the plain removal takes the branches of a landed comparison once their time is over, and never the chosen one', async (t) => {
+  const setup = await project(t), { root, remote } = setup
+  await setup.start('gone', 'marked')
+  await mkdir(path.join(setup.runtime, 'ab/marked'), { recursive: true })
+  await atomicJSON(path.join(setup.runtime, 'ab/marked/feedback.json'), { notes: {}, chosen: { variant: 'b', at: new Date().toISOString() } })
+  for (const slug of ['gone', 'marked']) {
+    await edit((await setup.record(slug)).variants.a.path, slug); await git(root, 'merge', '-q', '--no-ff', '-m', 'land', `ab/${slug}/a`)
+    assert.ok((await abPublish({ targetRoot: root, slug })).ok)
+  }
+  const prune = (options) => vibePrune({ targetRoot: root, measure: async () => 4096, ...options }), all = ['gone/a', 'gone/b', 'marked/a', 'marked/b']
+  await prune()
+  assert.deepEqual(await names(root), all)
+  // The chosen one has no worktree any more. Its branch is still what the tasks build on.
+  await git(root, 'worktree', 'remove', (await setup.record('marked')).variants.b.path)
+  await prune(past)
+  assert.deepEqual([await names(root), await names(remote), existsSync(setup.file('gone')), existsSync(setup.file('marked'))], [['marked/b'], ['marked/b', 'marked/record'], false, true])
+})
+
 test('a choice that fits no variant left, or more than one, removes nothing, and one the owner did not make of it holds nothing', async (t) => {
   const setup = await project(t), { root, remote } = setup
   await setup.start('again', 'gone', 'planned', 'two')

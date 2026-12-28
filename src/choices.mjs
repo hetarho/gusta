@@ -8,7 +8,7 @@ import { vibeYammy } from './vibe-yammy.mjs'
 import { runRemote } from './session-publish.mjs'
 import { readJSON, atomicJSON, controlTransaction } from './loop-control.mjs'
 import { translator } from './ui-language.mjs'
-import { choiceSources, decisionRef, digest, liveHubs, refreshSources } from './choice-catalog.mjs'
+import { allLanded, choiceSources, decisionRef, digest, liveHubs, refreshSources } from './choice-catalog.mjs'
 import { portable } from './vibe-ab-remote.mjs'
 import { readFeedback } from './vibe-ab-hub.mjs'
 
@@ -62,30 +62,41 @@ export async function unreadableChoice({ targetRoot, kind, slug }) {
 // A removal writes the choice it goes by again, on top of itself (writtenAgain): `over` can be an earlier commit of `tip`.
 const writtenOver = async (root, over, tip) => over === tip || Boolean(over && tip && await git(root, ['merge-base', '--is-ancestor', over, tip], [1, 128]) !== null)
 
+// A choice stored as ended by its landing decides until a variant here gets work that has not landed (ARCH-38). `stored.tips`
+// are the variants as they stood then: what they held had landed, whatever the land branch became since.
+async function stillLanded(ctx, stored, tips = {}) {
+  if (stored?.by !== 'landed') return true
+  const moved = []
+  for (const [id, tip] of Object.entries(tips)) if (!await writtenOver(ctx.root, tip, stored.tips?.[id])) moved.push(tip)
+  return allLanded(ctx, moved)
+}
+
 async function decorate(ctx, group) {
   const { shared } = ctx
-  const { source, published, options, chosen, id, kind, title, hub } = group
+  const { source, published, options, chosen, id, kind, title, hub, tips, createdAt } = group
   const ref = decisionRef(id)
   const share = shared && published
   const local = share ? sharedCopy(ctx.cache, ref) : ref
-  const decides = stored => stored?.schemaVersion === 1 && stored.id === id && stored.source === source && valid(options, stored.selected, kind)
+  const decides = async stored => stored?.schemaVersion === 1 && stored.id === id && stored.source === source && valid(options, stored.selected, kind) && await stillLanded(ctx, stored, tips)
   let { at: tip, stored } = await readStored(ctx, local, id)
   // A choice the remote did not take (settleChoice) is held at this machine's own ref: it decides here until a published
   // one does. The published choice it was made over (`over`) is an older one, so the held one stands before it.
   let held = ''
   if (share) {
     const own = await readStored(ctx, ref, id)
-    if (decides(own.stored) && (!decides(stored) || await writtenOver(ctx.root, own.stored.over, tip))) ({ at: held, stored } = own)
+    if (await decides(own.stored) && (!await decides(stored) || await writtenOver(ctx.root, own.stored.over, tip))) ({ at: held, stored } = own)
   }
-  const matches = decides(stored)
+  const matches = await decides(stored)
   // Where no choice is stored the planning record settles it (group.settledBy): what it kept is the choice, and a
-  // record that moved on keeping nothing dropped them all. Such a set is past, so it lists under archived only.
-  const settled = !matches && group.settledBy === 'record'
+  // record that moved on keeping nothing dropped them all. A showcase whose variants all landed is settled too, with the
+  // one marked in its hub or none. Such a set is past, so it lists under archived only.
+  const settled = !matches && Boolean(group.settledBy)
   const selected = matches ? stored.selected : settled ? group.selected : chosen ?? []
   const revision = digest([id, source, tip, share, ...(held ? [held] : [])])
   // chosenAt: when the hub noted the selection, only while that selection is the hub's and not a stored one.
   const data = { id, kind, title, options, selected, revision, shared: share, ...(hub ? { hub } : {}), ...(!matches && chosen?.length && group.chosenAt ? { chosenAt: group.chosenAt } : {}) }
-  if (settled) Object.assign(data, { settledBy: 'record', archived: true }, selected.length ? {} : { discarded: true })
+  if (settled) Object.assign(data, { settledBy: group.settledBy, archived: true }, selected.length ? {} : { discarded: true })
+  if (matches && stored.by) data.by = stored.by
   if (matches && stored.dismissed === true) data.archived = true
   // Discarding rejects every option at this source. A new source asks again.
   if (matches && stored.discarded === true) data.discarded = true
@@ -95,11 +106,12 @@ async function decorate(ctx, group) {
       data.prepared = review.branch
     }
   }
-  return { data, source, ref, local, tip, recorded: held || tip, decided: matches, by: matches ? stored.by : undefined, assets: group.assets }
+  return { data, source, ref, local, tip, recorded: held || tip, decided: matches, by: matches ? stored.by : undefined, assets: group.assets, tips, createdAt }
 }
 
 // The choice stored for a comparison as its gallery reads it now: {selected, discarded, at, by}, `at` being when it was
-// recorded, in ms, and `by` 'record' when the planning record settled it (settleByRecord).
+// recorded, in ms, and `by` what settled it when no step of the coordinator did (settleByRecord): 'record', the planning
+// record, or 'landed', the landing of every variant.
 // null when the catalog has no such comparison or nothing is stored at the ref it uses, and when the
 // record names another source or an option the comparison lacks: such a record decides nothing.
 export async function recordedChoice(targetRoot, kind, slug) {
@@ -151,7 +163,7 @@ async function sourceOf(record, feedbackFile) {
   return digest([open, (await readFeedback(feedbackFile))?.chosen, (closed ?? record.published).state])
 }
 // The owner's choice of a set where no stored choice decides: {selected, at} of the last one stored, null when that one
-// chose nothing or is the planning record's. It was made before the set changed, or on an earlier set of the same name.
+// chose nothing or was settled without the owner (`by`). It was made before the set changed, or on an earlier set of the same name.
 async function formerChoice(ctx, { data: { id, shared } }) {
   const own = decisionRef(id)
   let last = null
@@ -162,6 +174,14 @@ async function formerChoice(ctx, { data: { id, shared } }) {
     if (!last || at > last.at) last = { at, stored }
   }
   return last && !last.stored.by && last.stored.selected.length ? { selected: last.stored.selected, at: last.at } : null
+}
+
+// The variant of the owner's former choice that `selected` leaves out, or undefined. The owner chose it and the comparison
+// changed since, so what settles a comparison by itself does not let it go (ARCH-38). A choice from before this comparison
+// was made (`createdAt`) was of another one.
+function lostChoice(former, selected, createdAt) {
+  const lost = former?.selected.find(name => !selected.includes(name))
+  return lost && !(former.at + 1000 <= Date.parse(createdAt ?? '')) ? lost : undefined
 }
 
 // The remote takes `next` as the choice of an entry only over the one last seen there.
@@ -176,7 +196,8 @@ const stale = ({ t }) => t('Could not save. Refresh to check the remote and the 
 // Each selection replaces one small parentless record, independently of the
 // alternatives it names. Never publish paths, prompts, diffs or server details.
 // `hold`: a record the remote does not take stays on this machine instead of failing. Returns whether it was shared.
-// `by`: what made the choice when no step of the coordinator did ('record': the planning record).
+// `by`: what made the choice when no step of the coordinator did ('record': the planning record, 'landed': the landing of
+// every variant, whose commits it names).
 async function save(ctx, entry, selected, dismissed, discarded, { hold = false, by } = {}) {
   const { data, ref, local, tip } = entry
   const { root } = ctx
@@ -191,8 +212,8 @@ async function save(ctx, entry, selected, dismissed, discarded, { hold = false, 
   await git(root, ['update-ref', local, next, tip]).catch(() => fail(stale(ctx)))
   return data.shared
 }
-const choiceContent = ({ data, source }, selected, dismissed, discarded, by) =>
-  ({ schemaVersion: 1, id: data.id, source, selected, dismissed, ...(discarded ? { discarded } : {}), ...(by ? { by } : {}), change: randomUUID() })
+const choiceContent = ({ data, source, tips }, selected, dismissed, discarded, by) =>
+  ({ schemaVersion: 1, id: data.id, source, selected, dismissed, ...(discarded ? { discarded } : {}), ...(by ? { by } : {}), ...(by === 'landed' ? { tips } : {}), change: randomUUID() })
 async function commitChoice(root, content) {
   const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], JSON.stringify(content))).trim()
   return commitTree(root, String(await gitInput(root, ['mktree'], `100644 blob ${blob}\tselection.json\n`)).trim())
@@ -212,7 +233,7 @@ async function writtenAgain(root, commit) {
 // nothing changed there or here and Git's error is thrown.
 async function take(ctx, entry, due, beside) {
   const { data, local, tip, recorded } = entry
-  const next = due ? await commitChoice(ctx.root, choiceContent(entry, data.selected, true, !data.selected.length, 'record'))
+  const next = due ? await commitChoice(ctx.root, choiceContent(entry, data.selected, true, !data.selected.length, data.settledBy))
     : recorded === tip ? await writtenAgain(ctx.root, tip) : recorded
   if (data.shared) await pushChoice(ctx, entry, next, beside)
   await git(ctx.root, ['update-ref', local, next, tip])
@@ -323,14 +344,15 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why,
   })
 }
 
-// A showcase the catalog reads as settled by its planning record, with no choice stored, gets that choice stored
-// (ARCH-38): the variant the record kept as chosen, none kept as dropped, marked `by: 'record'`. A stored choice is
-// never touched, and neither is a comparison the catalog leaves waiting, or one whose records keep more variants than a
-// choice can hold. `slug` narrows it to one comparison.
+// A showcase the catalog reads as settled, with no choice stored, gets that choice stored (ARCH-38), marked `by` what
+// settled it: 'record', the variant its planning record kept as chosen and none kept as dropped, or 'landed', the variant
+// marked in its hub or none, once all of them landed. A stored choice is never touched, and neither is a comparison the
+// catalog leaves waiting, or one whose records keep more variants than a choice can hold. `slug` narrows it to one
+// comparison, for the save of a planning record: without a judge it then settles by a record alone.
 // → [{ slug, selected, dropped }] of the choices stored now: what the caller removes the rest of.
 // `judge` (vibe prune --comparisons) is asked about each showcase instead, those the catalog lost included (unlisted), and
 // nothing is stored for one it answers with nothing. It hears the `choice` that decides, as recordedChoice answers it, or
-// the one that would be stored (`due`) with the `former` one of the owner that no longer decides, the `source` it names,
+// the one that would be stored (`due`) with the variant it takes from the owner's former choice (`lost`), the `source` it names,
 // whether it is `unsynced` (shared, while the remote did not answer), and the doubts above. Its answer is the removal: a
 // function that runs while no other command of this machine changes a choice, and that is given `take(beside)` to take the
 // choice it goes by (take, above).
@@ -348,17 +370,19 @@ export async function settleByRecord({ targetRoot, slug, judge } = {}) {
     for (const entry of judge ? [...entries, ...await unlisted(ctx, entries)] : entries) {
       const { data } = entry, name = data.id.slice('showcase:'.length)
       if (data.kind !== 'showcase' || (slug && name !== slug)) continue
-      const due = data.settledBy === 'record' && !entry.decided
+      const due = Boolean(data.settledBy) && !entry.decided
+      const lost = due ? lostChoice(await formerChoice(ctx, entry), data.selected, entry.createdAt) : undefined
       if (judge) {
-        const choice = due ? { selected: data.selected, discarded: !data.selected.length, at: Date.now(), by: 'record' } : await choiceOf(ctx, entry)
-        const former = due ? await formerChoice(ctx, entry) : null
-        const remove = await judge(name, { due, choice, former, source: entry.source, unsynced: data.shared && !synced, ...await doubts(ctx, entry) })
+        const choice = due ? { selected: data.selected, discarded: !data.selected.length, at: Date.now(), by: data.settledBy } : await choiceOf(ctx, entry)
+        const remove = await judge(name, { due, choice, lost, source: entry.source, unsynced: data.shared && !synced, ...await doubts(ctx, entry) })
         if (remove) await remove((beside = []) => take(ctx, entry, due, beside))
         continue
       }
       // Records that keep two variants decide nothing a choice can say: stored, it would be refused when read.
       if (!due || !valid(data.options, data.selected, data.kind)) continue
-      await save(ctx, entry, data.selected, true, !data.selected.length, { hold: true, by: 'record' })
+      // A judge leaves such a landing whole too (choiceInDoubt), so the outcome does not depend on which command runs first.
+      if (data.settledBy === 'landed' && (slug || lost)) continue
+      await save(ctx, entry, data.selected, true, !data.selected.length, { hold: true, by: data.settledBy })
       settled.push({ slug: name, selected: data.selected, dropped: !data.selected.length })
     }
     return settled

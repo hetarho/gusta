@@ -855,6 +855,47 @@ test('at its start the server has what a planning record settled stored, and a s
     [{ kind: 'variant', slug: 'cart', chosen: [], keepBranches: true }, { kind: 'variant', slug: 'menu', chosen: ['b'] }])
 })
 
+test('a comparison whose variants all landed closes its previews, keeps its branches and is told as landed', async t => {
+  const { world, start } = comparing(t)
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const { service } = await start()
+  world.pids.add(71).add(72)
+  await service.open(preview('variant', 'cart-a', 5001, 71))
+  await service.open(preview('variant', 'menu-a', 5002, 72))
+  world.choices.set('variant:cart-a', { slug: 'cart', chosen: [], dropped: true, at: 1000, byRecord: true, landed: true })
+  world.choices.set('variant:menu-a', { slug: 'menu', chosen: ['b'], dropped: false, at: 1000, byRecord: true, landed: true })
+  t.mock.timers.tick(PREVIEW.branchCheckMs)
+  await settled(() => world.told.length)
+  assert.deepEqual(closed(world), [['aaa', 'cart-a', 'chosen'], ['aaa', 'menu-a', 'chosen']])
+  assert.deepEqual(world.removals.map(([, asked]) => asked).sort((a, b) => a.slug.localeCompare(b.slug)),
+    [{ kind: 'variant', slug: 'cart', chosen: [], keepBranches: true }, { kind: 'variant', slug: 'menu', chosen: ['b'], keepBranches: true }])
+  assert.deepEqual(world.told, [['aaa', 'Closed: showcase cart-a — the variants of cart landed; showcase menu-a — the variants of menu landed.']])
+})
+
+test('a landing is stored as the choice of a comparison when the previews settle, and read as one', async t => {
+  const { root, git } = await repository(t)
+  const workspace = await inspectWorkspace({ targetRoot: root }), variants = {}, base = git('rev-parse', 'trunk').trim()
+  for (const name of ['a', 'b']) {
+    const tree = path.join(worktreeHome(workspace), 'ab', `cart-${name}`)
+    git('worktree', 'add', '-q', '-b', `ab/cart/${name}`, tree, 'trunk')
+    variants[name] = { branch: `ab/cart/${name}`, path: tree, runs: [] }
+  }
+  mkdirSync(path.join(runtimeRoot(workspace), 'ab'), { recursive: true })
+  writeFileSync(path.join(runtimeRoot(workspace), 'ab', 'cart.json'), JSON.stringify({ slug: 'cart', base, createdAt: new Date().toISOString(), variants }))
+  writeFileSync(path.join(variants.a.path, 'cart.txt'), 'cart\n')
+  for (const args of [['add', '-A'], ['commit', '-q', '-m', 'cart']]) git('-C', variants.a.path, ...args)
+  const asked = [{ kind: 'variant', name: 'cart-a' }]
+  assert.deepEqual(await choiceStates(root, asked, { settle: true }), [null])
+  git('merge', '-q', '--no-ff', '-m', 'land', 'ab/cart/a')
+  // A check while the server runs settles nothing.
+  assert.deepEqual(await choiceStates(root, asked), [null])
+  const [{ at, ...state }] = await choiceStates(root, asked, { settle: true })
+  assert.deepEqual(state, { slug: 'cart', chosen: [], dropped: true, byRecord: true, landed: true })
+  assert.deepEqual(await removeUnchosen(root, { kind: 'variant', slug: 'cart', chosen: [], keepBranches: true }), ['a', 'b'])
+  assert.deepEqual([git('for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads/ab').trim().split('\n'), existsSync(variants.a.path)], [['ab/cart/a', 'ab/cart/b'], false])
+  assert.deepEqual(await choiceStates(root, asked), [{ at, ...state }])
+})
+
 test('a planning record that settled a comparison is stored as its choice once, and a stored choice is left as it is', async t => {
   const { root, git } = await repository(t)
   const workspace = await inspectWorkspace({ targetRoot: root })

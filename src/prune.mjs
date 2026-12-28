@@ -442,7 +442,7 @@ async function pruneCreated(context, held, { activity, gate, now = Date.now }, m
 // them out, and adds what went to `result`. Only those: this checkout and a path the caller did not examine stay.
 // `left` (--comparisons): see abClose.
 async function closeVariants({ root }, slug, { trees, choice, left }, { now, measure }, result) {
-  const keepBranches = droppedByRecord(choice) && now() - choice.at < CLOSED_COMPARISON_KEEP_MS
+  const keepBranches = branchesWait(choice) && now() - choice.at < CLOSED_COMPARISON_KEEP_MS
   const sizes = new Map()
   for (const { tree, name } of trees) if (tree.path) sizes.set(name, await measure(tree.path).catch(() => 0))
   const gone = await (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, only: trees.map(({ name }) => name), keepBranches, left })
@@ -457,9 +457,10 @@ async function closeVariants({ root }, slug, { trees, choice, left }, { now, mea
 // A comparison that ended (keep, stop --remove) leaves its closed record so the choice stays listed as past. The
 // record goes this long after the choice was recorded, here and on the remote. One without a choice never goes.
 // A showcase its planning record dropped (settleByRecord) lost its worktrees at once and keeps its branches as long:
-// the variant the owner chose in words may be among them (ARCH-38). One the coordinator dropped loses them at once.
+// the variant the owner chose in words may be among them (ARCH-38). So does one that ended by the landing of its variants,
+// also for those beside a chosen one. One the coordinator dropped loses them at once.
 export const CLOSED_COMPARISON_KEEP_MS = 14 * 24 * 60 * 60 * 1000
-const droppedByRecord = (choice) => Boolean(choice?.discarded && choice.by === 'record')
+const branchesWait = (choice) => choice?.by === 'landed' || Boolean(choice?.discarded && choice.by === 'record')
 // A cleared selection and an archive without one decide nothing.
 const decided = (choice) => Boolean(choice && (choice.discarded || choice.selected.length))
 async function pruneComparisons(context, now = Date.now) {
@@ -469,13 +470,13 @@ async function pruneComparisons(context, now = Date.now) {
     const slug = file.slice(0, -5)
     const choice = await (await import('./choices.mjs')).recordedChoice(context.root, 'showcase', slug).catch(() => null)
     if (!decided(choice) || now() - choice.at < CLOSED_COMPARISON_KEEP_MS) continue
-    if (droppedByRecord(choice)) {
+    if (branchesWait(choice)) {
       // Only branches go here. A worktree still standing is one the sweep kept (this checkout, a run, a held or
       // changed folder): it stays with its branch, and so does the record that names it.
       const record = JSON.parse(await readFile(path.join(context.runtime, 'ab', file), 'utf8').catch(() => 'null'))
       const standing = []
       for (const [name, variant] of Object.entries(record?.variants ?? {})) if (variant?.path && await exists(variant.path)) standing.push(name)
-      const only = Object.keys(record?.variants ?? {}).filter((name) => !standing.includes(name))
+      const only = Object.keys(record?.variants ?? {}).filter((name) => !standing.includes(name) && !choice.selected.includes(name))
       const gone = only.length ? await (await import('./vibe-ab.mjs')).abClose({ targetRoot: context.root, slug, only }).catch(() => []) : []
       pruned.push(...gone.map((name) => `ab/${slug}/${name}`))
       if (standing.length) continue
@@ -591,7 +592,7 @@ const treeLabel = (name) => name === 'base' ? 'scaffold' : `변형 ${name}`
 // published: the project can stop sharing, and another device can have published one it started apart under the same name,
 // which the catalog then reads. Where the remote has no record of it any more, a variant that was chosen may have been kept
 // elsewhere, so only a drop decides over what still stands here.
-function choiceInDoubt({ unreadable, unsynced, published, due, choice, former }, record, ended) {
+function choiceInDoubt({ unreadable, unsynced, published, due, choice, lost }, record, ended) {
   if (unreadable.length) return `선택이 있지만 읽지 못했습니다: ${unreadable.join(', ')}`
   if (unsynced) return '원격의 선택을 읽지 못했습니다.'
   if (!published && record?.published?.state) return '원격에 게시한 비교인데 지금은 선택을 공유하지 않아 원격의 선택을 확인하지 못했습니다.'
@@ -604,10 +605,10 @@ function choiceInDoubt({ unreadable, unsynced, published, due, choice, former },
   if (!due) return ''
   // No stored choice can say this, so it would decide nothing and be stored again at every end.
   if (choice.selected.length > 1) return `기획 기록이 변형을 여럿 남겼습니다: ${choice.selected.join(', ')}. 하나만 남기세요.`
-  // The owner chose one, and the comparison changed since. The planning record settles only what no choice was recorded
-  // for (ARCH-38), so it does not let that variant go. A choice from before this comparison was made was of another one.
-  const lost = former?.selected.find((name) => !choice.selected.includes(name)), began = Date.parse((record ?? published)?.createdAt ?? '')
-  return lost && !(former.at + 1000 <= began) ? `소유자가 변형 ${lost}를 고른 뒤 비교가 바뀌었고, 기획 기록은 ${lost}를 남기지 않습니다. 소유자에게 다시 물어 기획 기록이나 선택을 고치세요.` : ''
+  // What settles a comparison by itself settles only what the owner recorded no choice for (ARCH-38).
+  if (!lost) return ''
+  return `소유자가 변형 ${lost}를 고른 뒤 비교가 바뀌었고, ` + (choice.by === 'landed' ? '모든 변형이 반영되었습니다. 소유자에게 다시 물어 선택을 고치세요.'
+    : `기획 기록은 ${lost}를 남기지 않습니다. 소유자에게 다시 물어 기획 기록이나 선택을 고치세요.`)
 }
 
 // { <branch>: <commit> } of the comparisons' branches on the remote, null when it does not answer.
@@ -698,8 +699,8 @@ async function sweepComparisons(context, { now = Date.now, measure = folderBytes
     if (doubt) return { why: doubt }
     const choice = heard?.choice
     if (!decided(choice)) return { why: record ? '소유자가 아직 고르지 않은 비교입니다.' : '' }
-    // Until its time a drop of the planning record takes worktrees alone.
-    const past = now() - choice.at >= CLOSED_COMPARISON_KEEP_MS, branchesStay = !past && droppedByRecord(choice)
+    // Until its time a comparison that was settled without a step of the coordinator can lose worktrees alone.
+    const past = now() - choice.at >= CLOSED_COMPARISON_KEEP_MS, branchesStay = !past && branchesWait(choice)
     // The scaffold the comparison made is no option. It stays for `vibe ab keep`, and where every variant was dropped it
     // stays as long as the record does.
     const trees = standing.filter(({ name, tree }) => (name === 'base' ? past && choice.discarded : !choice.selected.includes(name)) && (tree.path || !branchesStay))
@@ -815,7 +816,7 @@ export async function vibePrune(options = {}) {
   // A path this sweep kept (a group's planning checkout) is never also removed as a session worktree.
   const held = await heldByWork(context)
   for (const entry of work.kept) if (entry.path && !held.has(path.resolve(entry.path))) held.set(path.resolve(entry.path), entry.reason)
-  // A comparison its planning record settled gets its choice stored first, so the sweep below removes what was not chosen.
+  // A comparison settled by its planning record or its landing gets its choice stored first, so the sweep below removes what was not chosen.
   await (await import('./choices.mjs')).settleByRecord({ targetRoot: context.root }).catch(() => [])
   const sessions = await pruneCreated(context, held, { activity, gate, now: options.now }, options.measure).catch((error) => ({ pruned: [], kept: [{ path: 'GUSTA worktrees', reason: error.message }], removed: {}, freedBytes: 0 }))
   const copies = await pruneLoopCopies(context, sessions.tags ?? []).catch((error) => ({ pruned: [], kept: [{ ref: 'refs/gusta/units/*', reason: error.message }] }))
