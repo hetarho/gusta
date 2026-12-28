@@ -145,6 +145,11 @@ async function closeAdopted(context, state, group, { activity, participants = []
     const live = await activity?.(group.branch, group.integrationTag)
     if (live) return { kept: live }
   }
+  return retireAdopted(context, state, group, tip)
+}
+
+// Closes the record of an adopted group. Its branch and checkout stay with their owner.
+async function retireAdopted(context, state, group, tip) {
   // Refuse to retire a plan that changed while checking the session and its final receipt.
   const closed = await transaction(context.root, current => {
     const entry = current.groups[group.id]
@@ -162,6 +167,33 @@ async function closeAdopted(context, state, group, { activity, participants = []
     if (entry.status === 'pruned') Object.assign(entry, { prunedRefs: copy.pruned, remoteLeft: copy.left })
   })
   return { pruned: copy.pruned, remoteKept: copy.left, closed: true }
+}
+
+// A session goes on in its own checkout after the group it ran there: once that group's finish is on the land branch,
+// with no unit at work, its record closes here, although the session lives (vibe loop refuses a checkout with an open
+// group). The answer is the id of the group closed, or null: whatever else is found stays for vibe prune to judge.
+export async function closeLandedGroup(options = {}) {
+  const context = await repository(options)
+  const open = state => Object.values(state.groups).find(entry => entry.status === 'active' && entry.path === context.cwd)
+  let state = await readRuntime(context.root), group = open(state)
+  if (!group || group.managed || !group.ownerSession || !group.ready?.commit || group.runner || group.operation) return null
+  // Units that were integrated or released give their workspaces back first.
+  await pruneWork({ targetRoot: context.cwd, work: group.id })
+  state = await readRuntime(context.root)
+  group = open(state)
+  if (!group?.ready?.commit || group.runner || group.operation) return null
+  if (Object.values(state.attempts).some(entry => entry.group === group.id && needsWorkspace(entry))) return null
+  const session = await vibeSession({ targetRoot: context.cwd })
+  const { land } = session.branches
+  if (!land) return null
+  let landed = false
+  for (const ref of [`refs/heads/${land}`, `refs/remotes/${session.remote ?? 'origin'}/${land}`]) {
+    const at = await commitOf(context.cwd, ref)
+    if (at && await contains(context.cwd, group.ready.commit, at)) { landed = true; break }
+  }
+  if (!landed) return null
+  const closed = await retireAdopted(context, state, group, await commitOf(context.cwd, `refs/heads/${group.branch}`))
+  return closed.closed ? group.id : null
 }
 
 // A finished group's remote copy ends with it (src/work-remote.mjs). left: why some of it is still

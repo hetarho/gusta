@@ -9,7 +9,7 @@ import { vibeStatus, vibeSession, vibePreflight, vibePush, vibeAwake, vibeCheckp
 import { vibeInbox } from './vibe-inbox.mjs'
 import { coordView, hostName } from './vibe-coord.mjs'
 import { inboxEntries, ClaimError, REFRESH_MINUTES, STALE_MINUTES, isStale } from './coord-doc.mjs'
-import { vibePrune } from './prune.mjs'
+import { vibePrune, closeLandedGroup } from './prune.mjs'
 import { readVerification, vibeBrief } from './vibe-brief.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
 import { runVibeCheck, lastTaskRuns, recordedCheck } from './vibe-check.mjs'
@@ -603,6 +603,8 @@ export async function vibeLoop(options = {}, injected = {}) {
     const routed = await routeFor(state, null, false, { limits: { held: [], usage: {} } })
     if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요.', routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
   }
+  // The group this session ran here and landed is over: its record closes, and the session goes on.
+  await closeLandedGroup({ targetRoot: root }).catch(() => null)
   if ((await inspectWork({ targetRoot: root })).mode !== 'single') throw new SkillPackageError('vibe loop는 단독 checkout에서 실행하세요. 활성 work 공간은 work run을 사용합니다.')
   await mkdir(directory, { recursive: true })
   await bindLoopDirectory(directory, root)
