@@ -19,7 +19,7 @@ import { chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { CONVERSATION_ENV, endCutTurns, goingOn, openFrames } from './hyper-turns.mjs'
 import { asProjectUser, projectAccess } from './hyper-users.mjs'
 import { heldDecision, heldFrames, keptMessages, proposalGone } from './hyper-waiting.mjs'
-import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
+import { accountKey, activeLimits, earliestReset, limitBlocks, limitHolds, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { shareUsage } from './usage-read.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -290,11 +290,14 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         const pick = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, models, blocked: [...blocks, ...signedOut] }).chosen
         const picked = pick(blocked)
         // First a tool that a limit holds for some models only: the owner can go on with another of them.
-        limited = picked ? null : pick(blocked.filter(({ family }) => !family)) ?? pick([])
+        limited = picked ? null : pick(blocked.filter(({ family, families }) => !family && !families)) ?? pick([])
         return picked
       })
       if (!route && limited) {
-        const allowed = held.filter(({ tool, account }) => tools.includes(tool) && !policy.excludedAccounts?.includes(accountKey(tool, account)))
+        const onTools = held.filter(({ tool, account }) => tools.includes(tool) && !policy.excludedAccounts?.includes(accountKey(tool, account)))
+        // Those of the models that would run. A choice whose tool could not be read may leave none.
+        const running = onTools.filter(limit => limitHolds(limit, { tool: limit.tool, model: models?.[limit.tool] }))
+        const allowed = running.length ? running : onTools
         const until = limitTimes(allowed, now), t = translator(await readUiLanguage())
         refuse(409, chosen
           ? chosenRefusal(t, chosen, 'limit', until)

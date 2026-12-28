@@ -6,7 +6,7 @@ import { accountSignIn, agentCatalog, chatAccountCache } from './agent-catalog.m
 import { coordinatorEffort, fitCoordinatorEffort } from './orchestrator.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { routeAgent } from './agent-route.mjs'
-import { activeLimits, limitBlocks, limitsRuntime, limitTimes, readLimits, recordLimit, recordUsage, routingUsage } from './provider-limits.mjs'
+import { activeLimits, limitBlocks, limitHolds, limitsRuntime, limitTimes, readLimits, recordLimit, recordUsage, routingUsage } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { announceAccountSwitch } from './loop-control.mjs'
@@ -68,16 +68,17 @@ export function embeddedChat({ root, project = root, whole, orchestrator: provid
     const selected = modelChoice ? models?.[provider] ?? undefined : model
     const active = activeLimits(limits, now).filter(limit => limit.tool === provider)
     const usage = routingUsage(limits, scopedPolicy.tools, now), held = limitBlocks(active)
-    const toolLimits = held.filter(limit => !limit.family)
+    const toolLimits = held.filter(limit => !limit.family || limit.families)
     const picked = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
       const route = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, explicit: { model: selected },
         blocked: [...blocks, ...signedOut] }).chosen
       // A fixed chat has no alternate model to select. Let the CLI handle a
-      // family limit if it is the only obstacle to an eligible account.
+      // family limit if it is the only obstacle to an eligible account. A group
+      // of models that is full has its reset here, so it is refused with it.
       return route(held) ?? (toolLimits.length < held.length ? route(toolLimits) : null)
     })
     if (!picked) {
-      const until = limitTimes(active, now)
+      const until = limitTimes(active.filter(limit => limitHolds(limit, { tool: provider, model: selected })), now)
       throw new SkillPackageError(`No account is available for ${provider}.` +
         (until && translator(language)(` Usage limit until ${until}.`, ` ${until}까지 사용량 한도입니다.`)))
     }

@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { recordLimit } from '../src/provider-limits.mjs'
+import { limitTimes, recordLimit } from '../src/provider-limits.mjs'
 import { commandHelp, runVibeCLI } from '../src/vibe-cli.mjs'
 import { runWorkCLI } from '../src/work-cli.mjs'
 import { sessionRoute } from '../src/work-providers.mjs'
@@ -48,6 +48,28 @@ test('a recorded limit passes a preference over', async (t) => {
   await recordLimit(runtime, { kind: 'usage-limit', tool: 'codex', message: 'limit reached' })
   const got = await route({ prefer: 'codex/sol,claude/opus@low' }, 'scout', { runtime })
   assert.deepEqual([label(got), got.preference.passed.map(({ reason }) => reason)], ['claude/opus@low', ['usage-limit']])
+})
+
+test('with every account at its limit a scout and a variant say when the first one can run again', async (t) => {
+  const { root, settings, route } = await setup(t)
+  await settings('claude:difficulty,codex:difficulty')
+  const runtime = runtimeRoot({ git: { commonDir: path.join(root, '.git') } }), now = Date.now(), hours = (count) => new Date(now + count * 3600000).toISOString()
+  const limit = (tool, count, extra) => recordLimit(runtime, { kind: 'usage-limit', tool, resetAt: hours(count), ...extra })
+  const stopped = (options, role, entry) => assert.rejects(route(options, role, { runtime, now: () => now }), (error) => {
+    assert.ok(error.message.includes(`사용량 한도라 지금 실행할 수 없습니다 — ${limitTimes([entry], now)}에`), error.message)
+    return error.details.some((line) => /usage-limit$/.test(line))
+  })
+  // Claude is held by two limits: one of a single model ends first, and nothing runs until the one of the tool does.
+  await limit('claude', 4)
+  await limit('claude', 1, { family: 'sonnet' })
+  await limit('codex', 3)
+  for (const role of ['scout', 'variant']) {
+    await stopped({}, role, { tool: 'codex', account: 'default', resetAt: hours(3) })
+    // A pinned effort that another tool lacks does not hide the reset.
+    await stopped({ effort: 'max' }, role, { tool: 'claude', account: 'default', resetAt: hours(4) })
+  }
+  // What no reset helps is refused with its own reason.
+  await assert.rejects(route({ effort: 'ultra' }, 'scout', { runtime, now: () => now }), /--effort ultra로 탐색할 수 없습니다/)
 })
 
 test('a pinned effort and a difficulty go with a preference, and neither is refused because of it', async (t) => {

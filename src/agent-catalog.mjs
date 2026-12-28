@@ -4,7 +4,7 @@ import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
 import { formatRoute, parseRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
-import { accountKey, accountPace, limitsRuntime, readLimits, reportedUsage, resetLabel, usageShare, usageStatement } from './provider-limits.mjs'
+import { accountKey, accountPace, limitsRuntime, readLimits, reportedUsage, resetLabel, usageStatement } from './provider-limits.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { runProbe } from './probe-run.mjs'
 
@@ -364,8 +364,8 @@ export function buildCatalog(probes, agents = null, { limits = null, now = Date.
   const order = (tool) => agents?.includes(tool) ? agents.indexOf(tool) : AGENT_TOOLS.length
   // The last percentage a session saw the tool report; null = unknown.
   const usage = (tool) => {
-    const percent = usageShare(limits, tool, now)
-    return percent === null ? null : { percent, resetAt: limits.usage[tool].resetAt ?? null, at: limits.usage[tool].at }
+    const { usage: percent, usageResetAt: resetAt = null, usageAt: at } = usageStatement(limits, tool, { now })
+    return percent === null ? null : { percent, resetAt, at }
   }
   const reason = (tool) => { const { usageReason } = usageStatement(limits, tool, { now }); return usageReason ? { usageReason } : {} }
   // An account's `usage` is a plain percentage for readers. Routing takes its shares from the limits record, since a

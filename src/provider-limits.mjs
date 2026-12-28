@@ -150,6 +150,16 @@ function groupTarget(tool, id) {
   const others = Object.values(groups).flat()
   return { families: Object.keys(TIERS[tool]).filter((family) => !others.includes(family)), own: true }
 }
+// Whether a limit or a block ({ tool, family?, families?, own?, model?, effort? }) holds a combination, whatever its account.
+// A combination without a model (the tool's own setting) may run any family, so what is on its tool holds it. A group
+// names the families of its models: only that of the tool's own models holds such a combination and a model without a
+// family word.
+export function limitHolds(limit, { tool, model = null, effort = null }) {
+  if (limit.tool !== tool) return false
+  const family = modelFamily(tool, model)
+  if (limit.families) return family ? limit.families.includes(family) : Boolean(limit.own)
+  return !model || ((!limit.model || limit.model === model) && (!limit.effort || limit.effort === effort) && (!limit.family || limit.family === family))
+}
 // Tools whose sessions report no figure: one comes only when the tool is asked (accountUsageReport).
 const ASKED_ONLY = ['codex', 'agy']
 
@@ -277,18 +287,23 @@ export function limitStore(text) {
 const usageSeen = (state, tool, account) => state?.usage?.[accountKey(tool, account)] ?? (account === DEFAULT_ACCOUNT ? state?.usage?.[tool] : null)
 // When a window that was read at `at` stops counting: at its reset, or USAGE_TTL_MS after the read without one.
 const countsUntil = (resetAt, at) => resetAt ? Date.parse(resetAt) : Date.parse(at) + USAGE_TTL_MS
-// A tool's last reported percentage, null once it stopped counting.
-export function usageShare(state, tool, now = Date.now(), account = DEFAULT_ACCOUNT) {
+// The fullest window that still counts of a figure read at `at`, as { percent, resetAt }: a window that reset leaves the
+// others standing. null: none counts.
+const countingWindow = ({ percent, resetAt, windows }, at, now) => [{ percent, resetAt }, ...usageWindows(windows)]
+  .filter((window) => countsUntil(window.resetAt, at) > now).reduce((a, b) => a && a.percent >= b.percent ? a : b, null)
+// What counts now of an account's figure. null without one.
+const usageCounting = (state, tool, account, now) => {
   const seen = usageSeen(state, tool, account)
-  if (!validUsage(seen)) return null
-  return countsUntil(seen.resetAt, seen.at) > now ? seen.percent : null
+  return validUsage(seen) ? countingWindow(seen, seen.at, now) : null
 }
+// A tool's last reported percentage, null once it stopped counting.
+export const usageShare = (state, tool, now = Date.now(), account = DEFAULT_ACCOUNT) => usageCounting(state, tool, account, now)?.percent ?? null
 // What an account's row says: { usage: percent, usageAt, usageResetAt? } or { usage: null, usageReason }. A figure
 // from before `since`, the account's sign-in, counts as none. A tool that is only asked says `no-report-yet` once it
 // has answered for the account.
 export function usageStatement(state, tool, { account = DEFAULT_ACCOUNT, now = Date.now(), since = null } = {}) {
-  const percent = usageShare(state, tool, now, account), seen = usageSeen(state, tool, account)
-  if (percent !== null && !(Date.parse(seen.at) < since)) return { usage: percent, usageAt: seen.at, ...(seen.resetAt ? { usageResetAt: seen.resetAt } : {}) }
+  const counting = usageCounting(state, tool, account, now), seen = usageSeen(state, tool, account)
+  if (counting && !(Date.parse(seen.at) < since)) return { usage: counting.percent, usageAt: seen.at, ...(counting.resetAt ? { usageResetAt: counting.resetAt } : {}) }
   const reports = Object.hasOwn(USAGE_WINDOWS, tool) && (!ASKED_ONLY.includes(tool) || validUsage(seen))
   return { usage: null, usageReason: reports ? 'no-report-yet' : 'tool-reports-none' }
 }
@@ -328,8 +343,8 @@ export function routingGroups(store, now) {
   for (const [key, seen] of Object.entries(store?.usage ?? {})) {
     if (!validUsage(seen)) continue
     const [tool, account] = key.split('/')
-    const counting = usageGroups(tool, seen.groups).filter(({ resetAt }) => countsUntil(resetAt, seen.at) > now)
-    if (counting.length) shares[accountKey(tool, account)] = Object.fromEntries(counting.map(({ id, percent }) => [id, percent]))
+    const counting = usageGroups(tool, seen.groups).map((group) => [group.id, countingWindow(group, seen.at, now)?.percent]).filter(([, percent]) => percent !== undefined)
+    if (counting.length) shares[accountKey(tool, account)] = Object.fromEntries(counting)
   }
   return shares
 }
@@ -390,6 +405,15 @@ export function noteLimit(store, failure, now) {
 // What routeAgent must skip while these entries hold.
 export const limitBlocks = (entries) => entries.map((entry) => ({ tool: entry.tool, account: entry.account ?? DEFAULT_ACCOUNT, ...modelsOf(entry), reason: entry.reason }))
 export const earliestReset = (entries) => entries.length ? Math.min(...entries.map((entry) => Date.parse(entry.resetAt))) : null
+// The limits whose reset lets a caller go on first: those that hold what it then runs, all with that reset. route(entries)
+// answers what can run while these entries hold, null for nothing. []: no reset helps.
+export function firstRelease(entries, route) {
+  for (const resetAt of [...new Set(entries.map((entry) => Date.parse(entry.resetAt)))].sort((a, b) => a - b)) {
+    const next = route(entries.filter((entry) => Date.parse(entry.resetAt) > resetAt))
+    if (next) return entries.filter((entry) => Date.parse(entry.resetAt) === resetAt && (entry.account ?? DEFAULT_ACCOUNT) === (next.account ?? DEFAULT_ACCOUNT) && limitHolds(entry, next))
+  }
+  return []
+}
 
 const io = { readFile, writeFile, rename, mkdir, rm }
 export async function readLimits(runtime, { fs = io } = {}) {

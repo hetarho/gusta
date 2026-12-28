@@ -4,7 +4,7 @@ import { readFile, writeFile, access, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { recordLimit } from '../src/provider-limits.mjs'
+import { limitTimes, recordLimit } from '../src/provider-limits.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot } from '../src/work-runtime.mjs'
 import { abStart, abRun, abBench, abStop } from '../src/vibe-ab.mjs'
@@ -108,6 +108,24 @@ test('another account of the saved tool continues a comparison, and a model left
   probes.claude.accounts = [{ label: 'default', loggedIn: true }]
   await run('b')
   assert.deepEqual((await record()).route, { provider: 'codex', model: 'gpt-5.6-terra', effort: 'high', listed: true })
+})
+
+test('a saved combination on a model of a full group stops with the reset of that group, and the full group of the others leaves it alone', async (t) => {
+  const { root, probes, limit, prompt, record, seen, deps } = await compared(t, 'group')
+  probes.agy = { installed: true, loggedIn: true, models: ['gemini-neon', 'claude-opus-5-5'].map((model) => ({ model, efforts: ['high'], context: null })) }
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,agy\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'agy')
+  const inspect = async () => ({ autoProvider: 'claude', providers: ['claude', 'agy'].map((provider) => ({ provider, compatible: true })) })
+  await abStart({ targetRoot: root, slug: 'group', variants: 2, basePort: 5151 })
+  const run = async () => abRun({ targetRoot: root, slug: 'group', variant: 'a', promptFile: await prompt('a') }, { ...deps, inspect })
+  await writeFile(path.join(root, '.git/gusta/v1/ab/group.json'), JSON.stringify({ ...(await record()), route: { provider: 'agy', model: 'claude-opus-5-5', effort: 'high', listed: true } }))
+  const at = (hours) => new Date(Date.now() + hours * 3600000).toISOString()
+  await limit('agy', { families: ['hydrogen', 'helium', 'neon', 'carbon'], own: true, resetAt: at(1) })
+  await run()
+  assert.deepEqual(seen.map((entry) => entry.slice(1, 4)), [['agy', 'claude-opus-5-5', 'high']])
+  const group = await limit('agy', { family: 'haiku+sonnet+opus+fable', families: ['haiku', 'sonnet', 'opus', 'fable'], resetAt: at(2) })
+  await assert.rejects(run(), (error) => error.message.includes(`사용량 한도 — ${limitTimes([group])}까지`))
+  assert.equal(seen.length, 1)
 })
 
 test('--difficulty counts for the first session only, also when start runs none', async (t) => {

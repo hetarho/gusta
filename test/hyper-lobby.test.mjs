@@ -961,6 +961,18 @@ else {
   await assert.rejects(turn(), /No account is available/)
 })
 
+test('a fixed chat is refused with the reset when the group of its selected model is full, and goes on with the other group', async t => {
+  const { root } = await lobby(t)
+  await addAccount('agy', 'backup')
+  const directory = path.join(root, 'limits'), { env, calls } = await fakeCoordinator(root, 'agy')
+  const resetAt = new Date(Date.now() + 3600000).toISOString()
+  for (const account of ['default', 'backup']) await recordUsage(directory, { tool: 'agy', account, percent: 0, resetAt, groups: [{ id: '3p', percent: 100, resetAt }] })
+  const turn = model => embeddedChat({ root, env, orchestrator: 'agy', limitsDirectory: directory, model }).turn('Go', new AbortController().signal)
+  await assert.rejects(turn('claude-opus-5-5'), /No account is available for agy.*\d\d:\d\d/)
+  await turn('gemini-neon')
+  assert.deepEqual((await calls()).map(({ args }) => args[args.indexOf('--model') + 1]), ['gemini-neon'])
+})
+
 test('a changed model alone goes on in the same coordinator, a changed tool or account opens a new one', async t => {
   const { root } = await lobby(t)
   await addAccount('claude', 'backup')
@@ -1372,6 +1384,38 @@ test('with every tool limited the lobby shows the one that a limit holds for one
   await ask(frames, post, 'Go on')
   const { tool, args } = (await calls()).at(-1)
   assert.deepEqual([tool, args[args.indexOf('--model') + 1]], ['claude', 'sonnet'])
+})
+
+test('the lobby counts agy by the group of the model it would run, with the whole catalog at hand', async t => {
+  const { root, frames, start } = await lobby(t, { agentCatalog: async () => buildCatalog({
+    agy: { installed: true, loggedIn: true, models: ['gemini-neon', 'claude-opus-5-5'].map(model => ({ model, efforts: ['high'], context: null })) },
+    claude: { installed: true, loggedIn: true, models: [{ model: 'sonnet', efforts: ['high'], context: null }] },
+  }) })
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'agy')
+  await mkdir(path.dirname(globalSettingsFile()), { recursive: true })
+  await writeFile(globalSettingsFile(), '# SETTINGS\n\n- agents: agy,claude\n')
+  const { service, post } = start(env)
+  const at = hours => new Date(Date.now() + hours * 3600000).toISOString()
+  const full = (own, group) => recordUsage(path.join(hyperStateDir(process.env), 'lobby'), { tool: 'agy', percent: own, resetAt: at(2), groups: [{ id: '3p', percent: group, resetAt: at(1) }] })
+  const turn = async () => {
+    await ask(frames, post, 'Go')
+    const { tool, args } = (await calls()).at(-1)
+    return [tool, args.includes('--model') ? args[args.indexOf('--model') + 1] : null]
+  }
+  // Automatic: the own setting of agy is full, whatever room its other group has.
+  await full(100, 0)
+  assert.deepEqual(await turn(), ['claude', null])
+  // Chosen: refused until its own group resets, also when the other one resets earlier. Another model goes on.
+  await service.chooseModel({ choice: { tool: 'agy' } })
+  await full(100, 100)
+  await assert.rejects(turn(), error => /agy.*(usage limit|사용량 한도)/.test(error.message) && !error.message.includes('opus'))
+  await full(100, 0)
+  await service.chooseModel({ tool: 'agy', model: 'claude-opus-5-5' })
+  assert.deepEqual(await turn(), ['agy', 'claude-opus-5-5'])
+  await full(0, 100)
+  await assert.rejects(turn(), /agy\/[a-z+]*opus/)
+  assert.deepEqual((await calls()).map(({ tool }) => tool).filter((tool, index, all) => tool !== all[index - 1]), ['claude', 'agy'])
 })
 
 // Claude, Codex and their accounts as a catalog, both with fake programs that note their calls.

@@ -12,11 +12,11 @@ import { atomicJSON, processAlive, controlTransaction } from './loop-control.mjs
 import { executeAgentAdapter, compactUsage, agentPrompt } from './agent-adapter.mjs'
 import { inspectProviders, sessionRoute, providerFlags } from './work-providers.mjs'
 import { SETTINGS, readSetting, readSettings, permissionMode } from './settings.mjs'
-import { agentCatalog, modelFamily } from './agent-catalog.mjs'
+import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
-import { BLOCKING, readLimits, recordLimit, activeLimits, limitBlocks, limitKey, limitTimes, routingUsage } from './provider-limits.mjs'
+import { BLOCKING, readLimits, recordLimit, activeLimits, limitBlocks, limitHolds, limitKey, limitTimes, routingUsage } from './provider-limits.mjs'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { assertVariantBranch, commonContext, planShares, receiveFiles, fileInstructions } from './ab-reuse.mjs'
@@ -297,7 +297,7 @@ async function accountRoute(ctx, { provider: tool, model = null, effort = null }
   const routed = routeAgent({ role: 'variant', policy, usage: routingUsage(limits, policy.tools, now), catalog: { tools, options: [combination] }, explicit: combination,
     blocked: limitBlocks([...held, ...spent.map(({ family, ...entry }) => entry)]) })
   if (routed.chosen) return { chosen: routed.chosen }
-  const own = held.filter((entry) => entry.tool === tool && (!entry.family || !model || entry.family === modelFamily(tool, model)))
+  const own = held.filter((entry) => limitHolds(entry, combination))
   const reached = [...new Map([...own, ...spent].map((entry) => [limitKey(entry), entry])).values()]
   return { chosen: null, reason: STOPPED[routed.skipped[0]?.reason] ?? (reached.length ? `사용량 한도 — ${limitTimes(reached, now)}까지` : '쓸 수 있는 로그인 계정이 없습니다') }
 }

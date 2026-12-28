@@ -750,6 +750,31 @@ test('the switch rule compares a model of a group with the percent of its group,
   assert.equal(route({ recommended: opus, usage: routingUsage(store, tools, NOW) }).source, 'nearest')
 })
 
+test('a conversation counts with the tool\'s own models unless its owner chose one of the other group, also with the whole catalog', () => {
+  const tools = ['agy', 'claude'], read = catalog(tools, { agy: GROUPED })
+  const talk = (figures, models = {}) => routeAgent({ role: 'coordinator', policy: policy(tools), catalog: read, models, ...dispatch({ 'agy/default': figures }) })
+  // Full or past the switch: the room of the other group is none for the tool's own setting.
+  for (const own of [100, 95]) assert.equal(label(talk(figure(own, 0))), 'claude')
+  assert.deepEqual(talk(figure(100, 0)).candidates.filter(({ tool }) => tool === 'agy'), [])
+  assert.deepEqual([label(talk(figure(0, 100))), talk(figure(0, 100)).candidates.some(others)], ['agy', false])
+  const opus = { agy: 'claude-opus-5-5' }
+  assert.deepEqual([label(talk(figure(100, 0), opus)), label(talk(figure(0, 100), opus)), label(talk(figure(0, 95), opus))], ['agy/claude-opus-5-5', 'claude', 'claude'])
+})
+
+test('a weekly window past the switch keeps an account and a group behind the next tool after their short window reset', () => {
+  const windows = [{ spanMs: 5 * HOUR, percent: 100, resetAt: after(HOUR) }, { spanMs: 168 * HOUR, percent: 96, resetAt: after(72 * HOUR) }], full = { percent: 100, resetAt: after(HOUR), windows }
+  const tools = ['agy', 'claude'], open = { percent: 0, resetAt: null }
+  const route = (figures, now, input) => routeAgent({ policy: policy(tools), catalog: catalog(tools, { agy: GROUPED }), ...dispatch({ 'agy/default': { at: after(0), ...figures } }, now), ...input })
+  const own = { ...full, groups: [{ id: '3p', ...open }] }, group = { ...open, groups: [{ id: '3p', ...full }] }
+  for (const now of [NOW, NOW + 2 * HOUR]) {
+    assert.equal(route(own, now, { models: chosen('-') }).chosen.tool, 'claude')
+    const got = route(group, now, { preferred: prefer('agy/claude-opus-5-5@high,claude/opus@high') })
+    assert.deepEqual([label(got), passed(got)], ['claude/opus@high', [['agy/claude-opus-5-5@high', now === NOW ? 'usage-limit' : 'over-switch']]])
+  }
+  const later = NOW + 72 * HOUR
+  assert.deepEqual([route(own, later, { models: chosen('-') }).chosen.tool, label(route(group, later, { preferred: prefer('agy/claude-opus-5-5@high') }))], ['agy', 'agy/claude-opus-5-5@high'])
+})
+
 test('an account with a full window is passed over as at its limit until the reset, and then runs again without a new read', () => {
   const accounts = ['default', 'team'].map((name) => ({ label: name, loggedIn: true }))
   for (const [tool, probe] of [['claude', CLAUDE], ['codex', CODEX], ['agy', GROUPED]]) {
@@ -911,6 +936,13 @@ test('after a session with nothing to show its preference is passed over while a
   assert.deepEqual([label(got), got.source, passed(got)], [label(route({ avoid })), route({ avoid }).source, [['codex/terra@medium', 'avoided']]])
   const next = route({ avoid, preferred: prefer('codex/terra@medium,claude/haiku@low,claude/opus@high') })
   assert.deepEqual([label(next), next.source, passed(next).map(([, reason]) => reason)], ['claude/opus@high', 'preference', ['avoided', 'avoided']])
+  // A pinned effort stays and does not bring the avoided combination back.
+  const opus = [{ tool: 'claude', model: 'opus', effort: 'high' }]
+  for (const role of DELEGATED) {
+    const pinned = route({ role, avoid: opus, explicit: { effort: 'high' }, preferred: prefer('claude/opus@high,codex/sol@high') })
+    assert.deepEqual([label(pinned), pinned.source, passed(pinned)], ['codex/sol@high', 'preference', [['claude/opus@high', 'avoided']]], role)
+  }
+  assert.equal(label(route({ avoid: opus, explicit: { effort: 'xhigh' }, preferred: prefer('claude/opus,codex/sol') })), 'claude/opus@xhigh')
   // Nothing else can run: the same combination again, which is no preference passed over.
   const one = { ...CODEX, models: [{ model: 'terra', efforts: ['medium'], context: null, priority: 0 }] }
   const again = route({ avoid, policy: policy(['codex']), catalog: catalog(['codex'], { codex: one }), preferred: prefer('codex/terra@medium') })

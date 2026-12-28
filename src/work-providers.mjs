@@ -13,7 +13,7 @@ import { agyEffort } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { git } from './workspace.mjs'
-import { readLimits, activeLimits, limitBlocks, routingUsage } from './provider-limits.mjs'
+import { readLimits, activeLimits, firstRelease, limitBlocks, limitTimes, routingUsage } from './provider-limits.mjs'
 import { runProbe } from './probe-run.mjs'
 
 const PROBE_TIMEOUT_MS = 5000
@@ -187,11 +187,16 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
     offered = { ...offered, options: offered.options.filter((option) => option.effort === effort &&
       (!classes.has(option.tool) || familyTier(option.tool, option.model).tier === classes.get(option.tool))) }
   }
-  const blocked = [...incompatible, ...unfit.map(({ tool }) => ({ tool, reason: 'effort-unsupported' })), ...limitBlocks(held).filter((block) => !asNamed || block.family)]
-  const routed = routeAgent({ role, difficulty: options.difficulty, preferred, avoid, policy, usage, catalog: offered, models, efforts, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null }, blocked })
+  const outside = [...incompatible, ...unfit.map(({ tool }) => ({ tool, reason: 'effort-unsupported' }))]
+  const during = (limits) => routeAgent({ role, difficulty: options.difficulty, preferred, avoid, policy, usage, catalog: offered, models, efforts, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null },
+    blocked: [...outside, ...limitBlocks(limits).filter((block) => !asNamed || block.family || block.families)] })
+  const routed = during(held), refusals = () => routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`)
+  // Stopped by limits alone: when the first of them ends.
+  const release = routed.chosen || asNamed ? [] : firstRelease(held, (limits) => during(limits).chosen)
+  if (release.length) throw new SkillPackageError(`SETTINGS agents의 도구가 사용량 한도라 지금 실행할 수 없습니다 — ${limitTimes(release, now())}에 한도가 풀리면 실행할 수 있습니다.`, refusals())
   if (!routed.chosen && unfit.length) {
     const takes = unfit.map(({ tool, model, efforts }) => `${runLabel({ tool, model })}의 effort는 ${efforts.join('|') || '없음'}`)
-    throw new SkillPackageError(`--effort ${effort}로 ${role === 'scout' ? '탐색' : '실행'}할 수 없습니다 — ${takes.join(', ')}.`, routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
+    throw new SkillPackageError(`--effort ${effort}로 ${role === 'scout' ? '탐색' : '실행'}할 수 없습니다 — ${takes.join(', ')}.`, refusals())
   }
   // Its own setting applies no difficulty, and with both a model and an effort pinned no setting would.
   const refuseUnapplied = ({ tool }) => {
@@ -200,7 +205,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
     throw new SkillPackageError(`${tool}는 도구 자체 설정으로 돌아서 난이도 ${options.difficulty}를 적용할 수 없습니다 — 난이도로 모델을 고르려면 agents-models에 ${tool}:${BY_DIFFICULTY}를 저장하세요.`)
   }
   if (!routed.chosen && asNamed) { refuseUnapplied(asNamed); return given(asNamed) }
-  if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요(사용량 한도는 리셋 뒤).', routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
+  if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요.', refusals())
   if (routed.warning) process.stderr.write(`경고: ${routed.warning}\n`)
   if (routed.source !== 'preference' || !routed.chosen.model) refuseUnapplied(routed.chosen)
   return { ...given(routed.chosen), source: routed.source, ...(routed.preference ? { preference: routed.preference } : {}), ...(routed.warning ? { warning: routed.warning } : {}) }

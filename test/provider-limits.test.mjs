@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { TIERS } from '../src/agent-catalog.mjs'
 import { routeAgent } from '../src/agent-route.mjs'
-import { classifyFailure, parseResetText, parseFailure, failureLine, noteLimit, activeLimits, limitBlocks, earliestReset, readLimits, recordLimit, limitHint, fallbackNote,
-  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, PACE_UNIT_MS, accountPace, routingPace, routingLimits, reportedUsage, recordUsage, recordUsages, routingUsage, usageShare, usageStatement, limitStore } from '../src/provider-limits.mjs'
+import { classifyFailure, parseResetText, parseFailure, failureLine, noteLimit, activeLimits, limitBlocks, earliestReset, firstRelease, limitHolds, readLimits, recordLimit, limitHint, fallbackNote,
+  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, PACE_UNIT_MS, accountPace, routingPace, routingLimits, reportedUsage, recordUsage, recordUsages, routingGroups, routingUsage, usageShare, usageStatement, limitStore } from '../src/provider-limits.mjs'
+import { accountStatement } from '../src/usage-read.mjs'
 // The fullest window alone, as the switch rule reads it.
 const reportedFigure = (...args) => { const seen = reportedUsage(...args); return seen && { percent: seen.percent, resetAt: seen.resetAt } }
 
@@ -286,7 +287,7 @@ test('a recorded Codex figure at the switch share moves the choice to the next a
 
 test('dispatches that reuse one catalog order its accounts by the pace of the limits each one reads', () => {
   const now = at(10, 13, 10), day = 86400000
-  const week = (percent) => ({ percent, resetAt: iso(now + 2 * day), at: iso(now), windows: [{ spanMs: 7 * day, percent, resetAt: iso(now + 2 * day) }] })
+  const week = (percent, resetAt = iso(now + 2 * day)) => ({ percent, resetAt, at: iso(now), windows: [{ spanMs: 7 * day, percent, resetAt }] })
   // The rows carry the pace of the moment the catalog was built: first 40, second 30.
   const catalog = { tools: [{ tool: 'claude', installed: true, status: 'ok', accounts: [{ label: 'first', loggedIn: true, pace: 40 }, { label: 'second', loggedIn: true, pace: 30 }] }], options: [] }
   const chosen = (usage) => {
@@ -297,7 +298,7 @@ test('dispatches that reuse one catalog order its accounts by the pace of the li
   // Both stay under the switch; only their order turns over between the two dispatches.
   assert.deepEqual([chosen({ 'claude/first': week(20), 'claude/second': week(40) }), chosen({ 'claude/first': week(70), 'claude/second': week(40) })], ['first', 'second'])
   // A figure whose reset passed leaves the account without a pace now, whatever its row says.
-  assert.equal(chosen({ 'claude/first': { ...week(20), resetAt: iso(now - 1) }, 'claude/second': week(40) }), 'second')
+  assert.equal(chosen({ 'claude/first': week(20, iso(now - 1)), 'claude/second': week(40) }), 'second')
 })
 
 test('every reported window is stored with its percent and reset beside the fullest one', async () => {
@@ -341,8 +342,10 @@ test('an account\'s pace is what its longest window has left over the time until
   assert.equal(accountPace(store, 'claude', 'busy', now).pace, 20)
   for (const account of ['open', 'past', 'unknown', 'old', 'none']) assert.equal(accountPace(store, 'claude', account, now), null, account)
   assert.equal(accountPace(store, 'codex', 'default', now), null)
-  // a figure whose own reset passed is no figure.
-  assert.equal(accountPace(store, 'claude', 'busy', now + 2 * hour), null)
+  // After the short window reset the long one is the figure, and the pace goes on. With both reset there is neither.
+  const later = now + 2 * day - 2 * hour
+  assert.deepEqual([usageShare(store, 'claude', later, 'busy'), accountPace(store, 'claude', 'busy', later)], [60, { pace: 480, unused: 40, resetAt: iso(now + 2 * day) }])
+  assert.deepEqual([usageShare(store, 'claude', now + 2 * day, 'busy'), accountPace(store, 'claude', 'busy', now + 2 * day)], [null, null])
   assert.deepEqual(routingPace(store, ['claude', 'codex'], now), { claude: 50, codex: null, 'claude/near': 20, 'claude/fresh': 14, 'claude/busy': 20,
     'claude/open': null, 'claude/past': null, 'claude/unknown': null, 'claude/old': null, 'claude/default': 50 })
 })
@@ -391,6 +394,31 @@ test('recordUsages: figures read elsewhere give an account a pace, the later rea
 
 const recordOf = (usage, entries = []) => limitStore(JSON.stringify({ schemaVersion: 1, entries, usage }))
 const OTHERS = ['haiku', 'sonnet', 'opus', 'fable'], OWN = ['hydrogen', 'helium', 'neon', 'carbon']
+
+test('after one window reset the fullest of the others is the figure of the account and of the group, with its own reset', () => {
+  const now = at(10, 13, 10), hour = 3600000, seen = iso(now), soon = iso(now + hour), later = iso(now + 72 * hour)
+  const figure = { percent: 100, resetAt: soon, windows: [{ spanMs: 5 * hour, percent: 100, resetAt: soon }, { spanMs: 168 * hour, percent: 96, resetAt: later }] }
+  const store = recordOf({ 'agy/default': { ...figure, at: seen, groups: [{ id: '3p', families: OTHERS, ...figure }] }, 'agy/team': { percent: 100, resetAt: soon, at: seen, groups: [{ id: '3p', percent: 100, resetAt: soon }] } })
+  const read = (time) => [routingUsage(store, ['agy'], time)['agy/default'], routingGroups(store, time)['agy/default']?.['3p'], usageStatement(store, 'agy', { now: time }).usageResetAt]
+  assert.deepEqual([now, now + hour, now + 72 * hour].map(read), [[100, 100, soon], [96, 96, later], [null, undefined, undefined]])
+  assert.deepEqual([activeLimits(store, now + hour), accountStatement(store, 'agy', 'default', now + hour).groups], [[], [{ id: '3p', families: OTHERS, usage: 96, usageAt: seen, usageResetAt: later }]])
+  // Without the windows only the fullest one is known.
+  assert.deepEqual([usageShare(store, 'agy', now + hour, 'team'), routingGroups(store, now + hour)['agy/team']], [null, undefined])
+})
+
+test('the first release is the earliest reset after which something can run, with the limits that held it', () => {
+  const now = at(10, 13, 10), limit = (tool, hours, extra = {}) => ({ tool, account: 'default', reason: 'usage-limit', resetAt: iso(now + hours * 3600000), ...extra })
+  const group = { family: OTHERS.join('+'), families: OTHERS }, tool = limit('claude', 4), opus = limit('claude', 1, { family: 'opus' }), team = limit('claude', 5, { account: 'team' }), other = limit('agy', 2, group), own = limit('agy', 3, { families: OWN, own: true })
+  const route = (...combinations) => (held) => combinations.find((option) => !held.some((entry) => entry.account === (option.account ?? 'default') && limitHolds(entry, option))) ?? null
+  const all = [tool, opus, team, other, own]
+  // Its own limit ends first and the one on its tool holds on.
+  assert.deepEqual(firstRelease(all, route({ tool: 'claude', model: 'opus' })), [tool])
+  assert.deepEqual(firstRelease(all, route({ tool: 'claude', model: 'opus' }, { tool: 'claude', model: 'opus', account: 'team' }, { tool: 'agy', model: 'gemini-neon' })), [own])
+  assert.deepEqual(firstRelease(all, route({ tool: 'agy', model: 'claude-opus-5-5' })), [other])
+  // Another limit with the same reset is not named. No reset helps what no limit stops.
+  assert.deepEqual(firstRelease([...all, limit('codex', 2)], route({ tool: 'agy', model: 'claude-opus-5-5' })), [other])
+  assert.deepEqual([firstRelease(all, () => null), firstRelease([], () => null)], [[], []])
+})
 
 test('a full window counts as a limit of its account until it resets, in the form of a recorded one', () => {
   const now = at(10, 13, 10), hour = 3600000, seen = iso(now - 60000), soon = iso(now + hour), later = iso(now + 30 * hour)

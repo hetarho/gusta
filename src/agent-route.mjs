@@ -1,5 +1,5 @@
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
-import { accountKey, modelGroup } from './provider-limits.mjs'
+import { accountKey, limitHolds, modelGroup } from './provider-limits.mjs'
 import { EFFORTS, parseRun } from './spec-format.mjs'
 import { capability, costOrder, familyTier, modelFamily, modelName, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
 import { BY_DIFFICULTY, OWN_SETTING } from './agent-policy.mjs'
@@ -58,16 +58,6 @@ export function above(avoid) {
     if (!tools.has(option.tool)) return score === null || score >= level
     return score !== null && score > (unknown.has(option.tool) ? Math.max(level, DEFAULT_SCORE) : level)
   }
-}
-// A block names a tool, optionally one model family or one exact model·effort. A model-less option
-// (the tool's own setting) may run any family, so every block on its tool covers it. A block of a group names the
-// families of its models: only the one of the tool's own group (own) covers such an option and a model without a family word.
-const matches = (pattern, option) => {
-  if (pattern.tool !== option.tool) return false
-  const family = modelFamily(option.tool, option.model)
-  if (pattern.families) return family ? pattern.families.includes(family) : Boolean(pattern.own)
-  return !option.model || ((!pattern.model || pattern.model === option.model) &&
-    (!pattern.effort || pattern.effort === option.effort) && (!pattern.family || family === pattern.family))
 }
 // The lower median: the default sits mid-catalog and leans to the cheaper side of a tie.
 const median = (scores) => scores.length ? [...scores].sort((a, b) => a - b)[Math.floor((scores.length - 1) / 2)] : null
@@ -191,7 +181,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     const value = given !== undefined ? given : observed
     return Number.isFinite(value) ? value : null
   }
-  const blockOn = (route, account, blocks = blocked) => blocks.find(pattern => (!pattern.account || pattern.account === account.label) && matches(pattern, route))
+  const blockOn = (route, account, blocks = blocked) => blocks.find(pattern => (!pattern.account || pattern.account === account.label) && limitHolds(pattern, route))
   // The account a settled route runs on. undefined: none can take it.
   const accountFor = (route, blocks) => {
     const eligible = choices(route.tool).filter(account => !blockOn(route, account, blocks))
@@ -204,7 +194,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const over = (option) => {
     const route = settle(option)
     return choices(route.tool).every(account => atSwitch(route, account) ||
-      blocked.some(pattern => (pattern.families || !pattern.family) && !pattern.model && !pattern.effort && (!pattern.account || pattern.account === account.label) && matches(pattern, route)))
+      blocked.some(pattern => (pattern.families || !pattern.family) && !pattern.model && !pattern.effort && (!pattern.account || pattern.account === account.label) && limitHolds(pattern, route)))
   }
   const behind = (a, b) => Number(over(a)) - Number(over(b))
   const demote = (entries) => [...entries].sort(behind)
@@ -277,7 +267,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     // Read on the account that would run it: an account under the switch comes first, so one past it says that none is left.
     const past = ({ route, account }) => atSwitch(route, account)
     const under = [...chain.map((route) => ({ route, account: accountFor(route) })), ...read].some((next) => next.account && !past(next))
-    const follows = pinned || !avoid.length || !chain.length ? () => true : above(avoid)
+    const follows = !avoid.length || !chain.length ? () => true : above(avoid)
     const judged = read.map((wish) => ({ ...wish, reason: wish.reason ?? (under && past(wish) ? 'over-switch' : follows(wish.route) ? null : 'avoided') }))
     const at = judged.findIndex(({ reason }) => !reason)
     // What the order without a preference runs again is not passed over.
@@ -343,11 +333,14 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     return routes.map((route, rank) => ({ ...route, score: scoreOf(route), cost: costOf(route), rank,
       near: capability(tierOf(route), fitEffort(free.filter((peer) => tierOf(peer) === tierOf(route)).map(({ effort }) => effort), start.effort)) }))
   }
+  // A conversation runs the model its owner chose, else the tool's own setting, which counts with the tool's own models:
+  // room for the models of another group is none for it.
+  const counts = ({ tool, model }) => role !== 'coordinator' || !modelGroup(tool, model)
   // A tool at its own setting has that one option, of unknown capability.
   const usable = [...(reviewing ? ready.filter((tool) => !own(tool)).flatMap(reviewOptions)
-    : (catalog.options ?? []).filter((option) => ready.includes(option.tool) && !own(option.tool)).flatMap(withPeer)),
+    : (catalog.options ?? []).filter((option) => ready.includes(option.tool) && !own(option.tool)).flatMap(withPeer).filter(counts)),
     ...ready.filter(own).map((tool) => ({ ...withPin(tool), score: null, cost: 0 }))]
-  for (const pattern of blocked) if (usable.some((option) => matches(pattern, settle(option))) || ready.some((tool) => matches(pattern, settle(withPin(tool))))) skipped.push({ option: named(pattern), reason: pattern.reason ?? 'blocked' })
+  for (const pattern of blocked) if (usable.some((option) => limitHolds(pattern, settle(option))) || ready.some((tool) => limitHolds(pattern, settle(withPin(tool))))) skipped.push({ option: named(pattern), reason: pattern.reason ?? 'blocked' })
   const open = usable.filter((option) => !isBlocked(option))
   // The recommendation runs as written when its tool may run, is signed in and lists that model and effort. At its own
   // setting the tool still comes first when only that model or effort cannot run.
