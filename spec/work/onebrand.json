@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-28T13:17:47.827Z",
-  "sourceCommit": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
+  "snapshotAt": "2026-12-28T13:26:46.673Z",
+  "sourceCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
   "group": {
     "id": "onebrand",
     "branch": "gusta-session-start-brandweb-8fe4f1ff",
@@ -113,12 +113,12 @@
   },
   "summary": {
     "total": 19,
-    "completed": 4,
-    "remaining": 15,
-    "running": 1,
+    "completed": 5,
+    "remaining": 14,
+    "running": 2,
     "review": 0,
     "blocked": 0,
-    "unassigned": 14
+    "unassigned": 12
   },
   "tasks": [
     {
@@ -128,7 +128,7 @@
         "T655",
         "T663"
       ],
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T657",
@@ -167,15 +167,6 @@
       "dep": [
         "T658",
         "T659"
-      ],
-      "status": "todo"
-    },
-    {
-      "id": "T664",
-      "title": "The device cookie is set under both names and accepted under either, and the two external cookies take their new names",
-      "dep": [
-        "T662",
-        "T663"
       ],
       "status": "todo"
     },
@@ -731,6 +722,8 @@
       "submittedBase": "d89d782ae279e3e957bbdae9c065712a0c42ff68",
       "submissionId": "7abba774-4c3c-4caf-9e62-c917674f9127",
       "submittedAt": "2026-12-28T13:16:46.053Z",
+      "integratedCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
+      "integratedAt": "2026-12-28T13:17:48.849Z",
       "risk": null,
       "dispatch": {
         "id": "39e7571b-c0e9-4e54-ab51-b7ff34ecf1c3",
@@ -778,6 +771,13 @@
           "startedAt": "2026-12-28T13:16:45.670Z",
           "finishedAt": "2026-12-28T13:16:45.903Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:17:48.325Z",
+          "finishedAt": "2026-12-28T13:17:48.563Z"
+        }
       ]
     },
     {
@@ -805,6 +805,107 @@
         "status": "running",
         "startedAt": "2026-12-28T13:12:34.510Z"
       }
+    },
+    {
+      "id": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "group": "onebrand",
+      "taskId": "T656",
+      "tasks": [
+        "T656"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-28T13:17:50.686Z",
+      "startCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
+      "dispatch": {
+        "id": "2e3075e9-c268-4223-a03e-2182a598d907",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-28T13:17:51.487Z"
+      }
+    },
+    {
+      "id": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "group": "onebrand",
+      "taskId": "T664",
+      "tasks": [
+        "T664"
+      ],
+      "lane": null,
+      "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-3",
+      "contributors": [
+        "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-3"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-28T13:17:51.565Z",
+      "startCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
+      "verifiedCommit": "acc57adb17826de4bb45b42d4f30f5dfd26f01ad",
+      "submittedBase": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
+      "submissionId": "ba0264e8-bd77-4b67-8962-860cad26b4e2",
+      "submittedAt": "2026-12-28T13:25:58.846Z",
+      "risk": null,
+      "dispatch": {
+        "id": "9543aced-ea11-47d9-9737-7872a9e78ce4",
+        "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-28T13:25:59.580Z",
+        "finishedAt": "2026-12-28T13:26:45.754Z",
+        "error": null,
+        "summary": "T664 at acc57adb meets all five acceptance items and follows HYPER-58 and HYPER-59. I read the diff and the worker's evidence and ran no tests myself.\n- Device cookie: pairing and renewal set `gusta-web-device` and `gusta-hyper-device` with the same token and unchanged attributes. `find` tries every value under both names, so no request the parent commit accepts is refused. The dev instance still sets none, and stored tokens and hashes are not rewritten.\n- External cookies: the session cookie and the reconnect mark are set, read and cleared under the new names alone, because every path uses the two renamed constants.\n- Other code: routes pass the cookie list through `res.setHeader`, and the pairing test checks one line per name. The preview proxy's filter still strips both device names. The remaining test readers of `set-cookie` handle a list.\n- Evidence: the worker's log shows the recorded `vibe check --tier task` run over the related test files with 400 pass and 0 fail, and a passing lint. The comparison with the parent version and the 16 deliberate faults are the worker's report only, since the script was not kept. The full suite and packaging are left to the final gate, and `test/hyper-e2e.test.mjs` was not run (CI only)."
+      },
+      "review": {
+        "id": "46b400ad-f563-4969-b944-c7d4a67fc009",
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T664 at acc57adb meets all five acceptance items and follows HYPER-58 and HYPER-59. I read the diff and the worker's evidence and ran no tests myself.\n- Device cookie: pairing and renewal set `gusta-web-device` and `gusta-hyper-device` with the same token and unchanged attributes. `find` tries every value under both names, so no request the parent commit accepts is refused. The dev instance still sets none, and stored tokens and hashes are not rewritten.\n- External cookies: the session cookie and the reconnect mark are set, read and cleared under the new names alone, because every path uses the two renamed constants.\n- Other code: routes pass the cookie list through `res.setHeader`, and the pairing test checks one line per name. The preview proxy's filter still strips both device names. The remaining test readers of `set-cookie` handle a list.\n- Evidence: the worker's log shows the recorded `vibe check --tier task` run over the related test files with 400 pass and 0 fail, and a passing lint. The comparison with the parent version and the 16 deliberate faults are the worker's report only, since the script was not kept. The full suite and packaging are left to the final gate, and `test/hyper-e2e.test.mjs` was not run (CI only).",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "test/hyper-external.test.mjs:356",
+            "message": "T664, handoff to T666, no change needed here: this line spells the two former external cookie names to prove they are not read. The worker reports that T666's exception list does not name it. T666's name check should allow this line under ARCH-42's row for tests that hold the old names, or it will flag it."
+          }
+        ],
+        "commit": "acc57adb17826de4bb45b42d4f30f5dfd26f01ad",
+        "baseCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
+        "submissionId": "ba0264e8-bd77-4b67-8962-860cad26b4e2",
+        "createdAt": "2026-12-28T13:25:59.042Z",
+        "finishedAt": "2026-12-28T13:26:45.747Z"
+      },
+      "steps": [
+        {
+          "taskId": "T664",
+          "commit": "acc57adb17826de4bb45b42d4f30f5dfd26f01ad",
+          "at": "2026-12-28T13:25:58.837Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-28T13:25:58.463Z",
+              "finishedAt": "2026-12-28T13:25:58.691Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-28T13:25:58.463Z",
+          "finishedAt": "2026-12-28T13:25:58.691Z"
+        }
+      ]
     }
   ],
   "history": [
@@ -5740,6 +5841,446 @@
       "group": "onebrand",
       "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
       "taskId": "T663",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 184,
+      "at": "2026-12-28T13:17:48.682Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:17:48.325Z",
+            "finishedAt": "2026-12-28T13:17:48.563Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 185,
+      "at": "2026-12-28T13:17:48.849Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "1c4a5b70-b989-4947-892d-707c1d16767a",
+      "taskId": "T663",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
+        "integratedAt": "2026-12-28T13:17:48.849Z"
+      }
+    },
+    {
+      "sequence": 186,
+      "at": "2026-12-28T13:17:50.686Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+        "group": "onebrand",
+        "taskId": "T656",
+        "tasks": [
+          "T656"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T13:17:50.686Z",
+        "startCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a"
+      }
+    },
+    {
+      "sequence": 187,
+      "at": "2026-12-28T13:17:51.213Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 188,
+      "at": "2026-12-28T13:17:51.487Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "2e3075e9-c268-4223-a03e-2182a598d907",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:17:51.487Z"
+        }
+      }
+    },
+    {
+      "sequence": 189,
+      "at": "2026-12-28T13:17:51.503Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "42f318d1-0740-4915-8ee5-88cb2a3df58b",
+      "taskId": "T656",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "2e3075e9-c268-4223-a03e-2182a598d907",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:17:51.487Z"
+        }
+      }
+    },
+    {
+      "sequence": 190,
+      "at": "2026-12-28T13:17:51.565Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+        "group": "onebrand",
+        "taskId": "T664",
+        "tasks": [
+          "T664"
+        ],
+        "lane": null,
+        "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-3",
+        "contributors": [
+          "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/worker-3"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-28T13:17:51.565Z",
+        "startCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a"
+      }
+    },
+    {
+      "sequence": 191,
+      "at": "2026-12-28T13:17:52.116Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 192,
+      "at": "2026-12-28T13:17:52.391Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1370e3a3-1fde-4b47-97c7-4e87405f367d",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:17:52.391Z"
+        }
+      }
+    },
+    {
+      "sequence": 193,
+      "at": "2026-12-28T13:17:52.407Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1370e3a3-1fde-4b47-97c7-4e87405f367d",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:17:52.391Z"
+        }
+      }
+    },
+    {
+      "sequence": 194,
+      "at": "2026-12-28T13:25:58.095Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 195,
+      "at": "2026-12-28T13:25:58.291Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 196,
+      "at": "2026-12-28T13:25:58.321Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 197,
+      "at": "2026-12-28T13:25:58.846Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "acc57adb17826de4bb45b42d4f30f5dfd26f01ad",
+        "submittedBase": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
+        "submissionId": "ba0264e8-bd77-4b67-8962-860cad26b4e2",
+        "submittedAt": "2026-12-28T13:25:58.846Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T664",
+            "commit": "acc57adb17826de4bb45b42d4f30f5dfd26f01ad",
+            "at": "2026-12-28T13:25:58.837Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-28T13:25:58.463Z",
+                "finishedAt": "2026-12-28T13:25:58.691Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-28T13:25:58.463Z",
+            "finishedAt": "2026-12-28T13:25:58.691Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 198,
+      "at": "2026-12-28T13:25:58.854Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "1370e3a3-1fde-4b47-97c7-4e87405f367d",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:17:52.391Z",
+          "finishedAt": "2026-12-28T13:25:58.854Z",
+          "error": null,
+          "summary": "T664를 구현했습니다. 이제 기기를 연결한 버전이 새 버전이든 옛 버전이든, 업그레이드하거나 옛 버전으로 돌아가도 연결이 유지됩니다. 완료기준 5개를 모두 `[v]`로 체크했고, 커밋은 하지 않았습니다.\n\n**바뀐 동작**\n- **기기 쿠키**: 연결과 갱신 때 `gusta-web-device`와 `gusta-hyper-device`를 같은 토큰으로 함께 심습니다. 요청은 어느 이름으로 오든 유효하면 받습니다. 두 이름에 서로 다른 유효한 토큰이 있으면 새 이름을 따릅니다.\n- **dev**: 두 이름을 모두 받고, 지금처럼 쿠키는 심지 않습니다.\n- **외부 쿠키 둘**: `__Host-gusta-external`과 `__Host-gusta-reconnect`만 심고 읽고 지웁니다.\n- 속성·경로·수명과 저장된 토큰은 그대로입니다.\n\n**검증**\n- `vibe check --tier task`로 관련 테스트 파일 20개(400개 테스트)와 `gusta lint`가 통과했습니다. lint 경고 1건은 T693에 관한 것입니다.\n- 직전 커밋의 모듈을 옛 버전으로 삼아 한 프로세스에서 비교했습니다. 쿠키 글은 이름만 달랐고, 무작위 요청 20만 건 중 옛 버전이 받는 요청을 새 버전이 거절한 경우는 없었습니다.\n- 소스 사본에 일부러 낸 결함 16개를 테스트가 모두 잡았습니다.\n\n**한계**\n- 실제 브라우저와 실제로 설치된 옛 버전으로는 확인하지 않았습니다.\n- `test/hyper-e2e.test.mjs`는 CI 전용이라 실행하지 않았습니다. 전체 테스트와 패키징은 최종 관문에 남깁니다.\n\n**뒤 작업에 알릴 것**\n- **T666**: `test/hyper-external.test.mjs`의 한 줄에 옛 외부 쿠키 이름 둘이 있습니다. 옛 이름을 읽지 않는지 확인하는 줄이며, T666의 예외 목록에는 아직 없습니다. ARCH-42의 \"옛 이름을 막는 테스트\" 행이 허용합니다.\n- **gusta-doc-review**: HYPER-58이 말하는 방·Live·미리보기 쿠키는 코드에 없습니다. 문구 정리가 필요합니다."
+        }
+      }
+    },
+    {
+      "sequence": 199,
+      "at": "2026-12-28T13:25:59.042Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "46b400ad-f563-4969-b944-c7d4a67fc009",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "reviewing",
+          "commit": "acc57adb17826de4bb45b42d4f30f5dfd26f01ad",
+          "baseCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
+          "submissionId": "ba0264e8-bd77-4b67-8962-860cad26b4e2",
+          "createdAt": "2026-12-28T13:25:59.042Z"
+        }
+      }
+    },
+    {
+      "sequence": 200,
+      "at": "2026-12-28T13:25:59.580Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "9543aced-ea11-47d9-9737-7872a9e78ce4",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-28T13:25:59.580Z"
+        }
+      }
+    },
+    {
+      "sequence": 201,
+      "at": "2026-12-28T13:25:59.592Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "9543aced-ea11-47d9-9737-7872a9e78ce4",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-28T13:25:59.580Z"
+        }
+      }
+    },
+    {
+      "sequence": 202,
+      "at": "2026-12-28T13:26:45.747Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "46b400ad-f563-4969-b944-c7d4a67fc009",
+          "owner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T664 at acc57adb meets all five acceptance items and follows HYPER-58 and HYPER-59. I read the diff and the worker's evidence and ran no tests myself.\n- Device cookie: pairing and renewal set `gusta-web-device` and `gusta-hyper-device` with the same token and unchanged attributes. `find` tries every value under both names, so no request the parent commit accepts is refused. The dev instance still sets none, and stored tokens and hashes are not rewritten.\n- External cookies: the session cookie and the reconnect mark are set, read and cleared under the new names alone, because every path uses the two renamed constants.\n- Other code: routes pass the cookie list through `res.setHeader`, and the pairing test checks one line per name. The preview proxy's filter still strips both device names. The remaining test readers of `set-cookie` handle a list.\n- Evidence: the worker's log shows the recorded `vibe check --tier task` run over the related test files with 400 pass and 0 fail, and a passing lint. The comparison with the parent version and the 16 deliberate faults are the worker's report only, since the script was not kept. The full suite and packaging are left to the final gate, and `test/hyper-e2e.test.mjs` was not run (CI only).",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "test/hyper-external.test.mjs:356",
+              "message": "T664, handoff to T666, no change needed here: this line spells the two former external cookie names to prove they are not read. The worker reports that T666's exception list does not name it. T666's name check should allow this line under ARCH-42's row for tests that hold the old names, or it will flag it."
+            }
+          ],
+          "commit": "acc57adb17826de4bb45b42d4f30f5dfd26f01ad",
+          "baseCommit": "6a24fcdae434d4c7ed9f3cbdb5adf6d1088b020a",
+          "submissionId": "ba0264e8-bd77-4b67-8962-860cad26b4e2",
+          "createdAt": "2026-12-28T13:25:59.042Z",
+          "finishedAt": "2026-12-28T13:26:45.747Z"
+        }
+      }
+    },
+    {
+      "sequence": 203,
+      "at": "2026-12-28T13:26:45.754Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "9543aced-ea11-47d9-9737-7872a9e78ce4",
+          "runner": "ae674db3-68e5-437c-897b-b0ecb0d3bbc0",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-28T13:25:59.580Z",
+          "finishedAt": "2026-12-28T13:26:45.754Z",
+          "error": null,
+          "summary": "T664 at acc57adb meets all five acceptance items and follows HYPER-58 and HYPER-59. I read the diff and the worker's evidence and ran no tests myself.\n- Device cookie: pairing and renewal set `gusta-web-device` and `gusta-hyper-device` with the same token and unchanged attributes. `find` tries every value under both names, so no request the parent commit accepts is refused. The dev instance still sets none, and stored tokens and hashes are not rewritten.\n- External cookies: the session cookie and the reconnect mark are set, read and cleared under the new names alone, because every path uses the two renamed constants.\n- Other code: routes pass the cookie list through `res.setHeader`, and the pairing test checks one line per name. The preview proxy's filter still strips both device names. The remaining test readers of `set-cookie` handle a list.\n- Evidence: the worker's log shows the recorded `vibe check --tier task` run over the related test files with 400 pass and 0 fail, and a passing lint. The comparison with the parent version and the 16 deliberate faults are the worker's report only, since the script was not kept. The full suite and packaging are left to the final gate, and `test/hyper-e2e.test.mjs` was not run (CI only)."
+        }
+      }
+    },
+    {
+      "sequence": 204,
+      "at": "2026-12-28T13:26:45.840Z",
+      "type": "attempt",
+      "group": "onebrand",
+      "attemptId": "ca73580f-afec-40ee-8858-64fe4006d0cd",
+      "taskId": "T664",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

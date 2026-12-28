@@ -15,7 +15,10 @@ export const PAIRING = {
   touchMs: 60 * 60_000, // how stale a stored lastSeenAt may get
   cookieSeconds: 400 * 24 * 60 * 60, // the longest Chrome keeps a cookie; each session check renews it
 }
-export const DEVICE_COOKIE = 'gusta-hyper-device'
+export const DEVICE_COOKIE = 'gusta-web-device'
+// With its former name, the only one that an older version sets and reads. While a return to such a version is supported
+// (HYPER-59), a token is set under both names and accepted under either. Of two that are paired the present name's counts.
+const DEVICE_COOKIES = [DEVICE_COOKIE, 'gusta-hyper-device']
 
 const digest = value => createHash('sha256').update(value).digest()
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
@@ -42,9 +45,10 @@ export function cookieValues(header = '', name) {
   return header.split(';').map(part => part.trim()).filter(part => part.startsWith(`${name}=`)).map(part => part.slice(name.length + 1))
 }
 
-function deviceCookie(token, headers) {
+// The Set-Cookie values that give a device its token, one for each name.
+function deviceCookies(token, headers) {
   const secure = headers['x-forwarded-proto']?.split(',')[0].trim() === 'https'
-  return `${DEVICE_COOKIE}=${token}; Path=/; Max-Age=${PAIRING.cookieSeconds}; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`
+  return DEVICE_COOKIES.map(name => `${name}=${token}; Path=/; Max-Age=${PAIRING.cookieSeconds}; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`)
 }
 
 export async function create({ env, clock, deps, instance = 'prod' }) {
@@ -83,11 +87,11 @@ export async function create({ env, clock, deps, instance = 'prod' }) {
   const now = () => new Date(clock()).toISOString()
   const shown = ({ id, label, pairedAt, lastSeenAt }) => ({ id, label, pairedAt, lastSeenAt })
 
-  // The device and the token that a request's cookie names, or null.
+  // The device and the token that a request's cookies name, or null.
   function find(headers) {
     // A separate dev process must see pairings and revocations made by prod immediately.
     if (instance === 'dev') devices = load()
-    for (const token of cookieValues(headers.cookie, DEVICE_COOKIE)) {
+    for (const token of DEVICE_COOKIES.flatMap(name => cookieValues(headers.cookie, name))) {
       const hash = digest(token)
       const device = devices.find(({ tokenHash }) => timingSafeEqual(Buffer.from(tokenHash, 'hex'), hash))
       if (device) return { device, token }
@@ -102,7 +106,7 @@ export async function create({ env, clock, deps, instance = 'prod' }) {
       pending = { digest: digest(code), expiresAt: clock() + PAIRING.codeTtlMs, triesLeft: PAIRING.maxAttempts }
       return { code, expiresAt: new Date(pending.expiresAt).toISOString() }
     },
-    // Returns the Set-Cookie value of the new device.
+    // Returns the Set-Cookie values of the new device.
     pair(code, headers) {
       if (instance === 'dev') throw refuse(409, 'The dev instance is view-only.')
       if (typeof code !== 'string' || !/^\d+$/.test(code) || code.length !== PAIRING.codeLength) {
@@ -119,7 +123,7 @@ export async function create({ env, clock, deps, instance = 'prod' }) {
       const token = random(32).toString('base64url')
       const at = now()
       save([...devices, { id: random(4).toString('hex'), tokenHash: digest(token).toString('hex'), label: deviceLabel(headers['user-agent']), pairedAt: at, lastSeenAt: at }])
-      return deviceCookie(token, headers)
+      return deviceCookies(token, headers)
     },
     // The id of the paired device a request comes from, or null.
     authenticate(headers) {
@@ -131,11 +135,11 @@ export async function create({ env, clock, deps, instance = 'prod' }) {
       }
       return device.id
     },
-    // The same cookie with a new lifetime, or null when the device is not paired.
+    // The same token with a new lifetime, as `pair` returns it, or null when the device is not paired.
     renew(headers) {
       if (instance === 'dev') return null
       const { token } = find(headers) ?? {}
-      return token ? deviceCookie(token, headers) : null
+      return token ? deviceCookies(token, headers) : null
     },
     list: () => devices.map(shown),
     revoke(id) {
@@ -160,10 +164,10 @@ export function routes(context, pairing) {
         const paired = Boolean(pairing.authenticate(headers))
         return { plane: 'control', paired, language: await readUiLanguage(), instance: 'dev', protocol: context.protocol, ...(paired && await context.clientBuild()) }
       }
-      const cookie = pairing.renew(headers)
-      if (cookie) setHeader('set-cookie', cookie)
+      const cookies = pairing.renew(headers)
+      if (cookies) setHeader('set-cookie', cookies)
       // The pairing page shows the chosen theme too (HYPER-15). A paired device reads it from the theme route.
-      return { plane: 'control', paired: Boolean(cookie), language: await readUiLanguage(), instance: 'prod', protocol: context.protocol, ...(cookie ? await context.clientBuild() : context.services.theme?.read()) }
+      return { plane: 'control', paired: Boolean(cookies), language: await readUiLanguage(), instance: 'prod', protocol: context.protocol, ...(cookies ? await context.clientBuild() : context.services.theme?.read()) }
     } },
     { ...pair, handler: ({ body }, { headers, setHeader }) => {
       setHeader('set-cookie', pairing.pair(body?.code, headers))

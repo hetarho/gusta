@@ -59,7 +59,6 @@ gusta-registered: true
 | T658 | The host guide is `docs/vps-setup.md`, the old path keeps a stub, and the docs spell `gusta vps` | HYPER ARCH SITE | T655 T656 T662 | todo |
 | T659 | README and README.ko name the places to use GUSTA, and the host install block ends with `gusta vps` | SITE HYPER | T658 | todo |
 | T660 | The site's start room shows the places agent and vps as tabs, with VS Code as a secondary line | SITE | T658 T659 | todo |
-| T664 | The device cookie is set under both names and accepted under either, and the two external cookies take their new names | HYPER ARCH | T662 T663 | todo |
 | T665 | The `src/hyper-*` files and their tests take the prefixes `web-`, `host-` and `publish-`, with the five files and three reads that another version still needs | ARCH HYPER | T653 T655 T656 T657 T661 T662 T663 T664 T671 T673 T675 T676 T687 | todo |
 | T666 | Identifiers and comments in the renamed modules lose the word hyper, and a test keeps it out | ARCH HYPER | T660 T665 | todo |
 | T667 | The client package folder `hyper/` becomes `web/` | ARCH HYPER | T661 T662 T665 T666 T685 | todo |
@@ -84,7 +83,7 @@ gusta-registered: true
 | vsux6 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 2026-12-21T16:32:46.017Z | [history](work/vsux6.json) |
 | hyper | 6 | 22 | 22 | 0 | 0 | 0 | 0 | 2026-12-22T18:11:56.316Z | [history](work/hyper.json) |
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
-| onebrand | 4 | 19 | 4 | 15 | 1 | 0 | 0 | 2026-12-28T13:17:47.827Z | [history](work/onebrand.json) |
+| onebrand | 4 | 19 | 5 | 14 | 2 | 0 | 0 | 2026-12-28T13:26:46.673Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next

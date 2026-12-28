@@ -293,7 +293,7 @@ test('the trusted routes serve paired devices only, and dev has none of them', a
   const call = async (method, route, body, headers = {}) => {
     const response = await fetch(`http://${host}:${port}${route}`, { method, headers: { 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body) })
     const text = await response.text()
-    return { status: response.status, cookie: response.headers.get('set-cookie')?.split(';')[0], body: text ? JSON.parse(text) : undefined }
+    return { status: response.status, cookie: response.headers.getSetCookie()[0]?.split(';')[0], body: text ? JSON.parse(text) : undefined }
   }
   for (const name of names) assert.equal((await call(CONTRACT.routes[name].method, CONTRACT.routes[name].path.replace(':id', 'x'))).status, 401)
 
@@ -325,6 +325,49 @@ test('the trusted routes serve paired devices only, and dev has none of them', a
     .map(entry => readFileSync(path.join(entry.parentPath, entry.name), 'utf8'))
   assert.ok(written.some(text => text.includes('"kind":"external"')))
   for (const secret of [token, issued.body.code, request.id]) assert.ok(written.every(text => !text.includes(secret)))
+})
+
+test('the session and the mark are set, read and cleared under one name each', async t => {
+  const { context, service, time } = setup(t)
+  const own = externalModule.externalRoutes({ ...context, protocol: 1, clientBuild: async () => ({}) }, service)
+  // Asks a route of the external listener with the cookies of a browser.
+  const call = async (name, cookie, body) => {
+    const { method, path: target } = CONTRACT.externalRoutes[name], answer = {}
+    const { handler } = own.find(route => route.method === method && route.path === target)
+    try { answer.body = await handler({ body }, { headers: { ...PHONE, cookie }, setHeader: (header, value) => { answer[header] = value } }) }
+    catch (error) { answer.status = error.statusCode }
+    return answer
+  }
+  const cookies = (token, mark, tokenSeconds, markSeconds) => [
+    `__Host-gusta-external=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${tokenSeconds}`,
+    `__Host-gusta-reconnect=${mark}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${markSeconds}`,
+  ]
+  const { code } = await service.issue(DEFAULT)
+  const entered = await call('enter', undefined, { code })
+  const [token, mark] = entered['set-cookie'].map(text => text.split(/[=;]/)[1])
+  // 30 minutes, and two days with the two minutes of an approval.
+  assert.deepEqual(entered['set-cookie'], cookies(token, mark, 1800, 172920))
+  await service.answer(service.view().request.id, true)
+  const browser = `__Host-gusta-external=${token}; __Host-gusta-reconnect=${mark}`
+  assert.equal((await call('session', browser)).body.state, 'active')
+  assert.deepEqual((await call('touch', browser))['set-cookie'], entered['set-cookie'])
+
+  // The same values under the names of an older version open nothing, and no answer sets or clears a cookie.
+  const older = `__Host-gusta-hyper-external=${token}; __Host-gusta-hyper-reconnect=${mark}`
+  const unread = async () => {
+    const { body: { state, reconnect }, ...headers } = await call('session', older)
+    assert.deepEqual([state, reconnect, headers], ['none', false, {}])
+    for (const [name, status] of [['touch', 401], ['logout', 401], ['reconnect', 403]]) assert.deepEqual(await call(name, older), { status }, name)
+  }
+  await unread()
+  // The token works until the idle end, and the mark after it.
+  time.now += 30 * MINUTE
+  await unread()
+  const ended = await call('session', browser)
+  assert.deepEqual([ended.body.reconnect, ended['set-cookie']], [true, cookies('', '', 0, 0).slice(0, 1)])
+
+  assert.deepEqual((await call('logout', browser))['set-cookie'], cookies('', '', 0, 0))
+  assert.deepEqual((await call('session', browser))['set-cookie'], cookies('', '', 0, 0))
 })
 
 test('the external port differs from the other hyper ports', () => {

@@ -5,10 +5,15 @@ import path from 'node:path'
 import test from 'node:test'
 import { callLocal } from '../src/hyper-cli.mjs'
 import { CONTRACT } from '../src/hyper-contract.mjs'
-import { create, DEVICE_COOKIE, PAIRING, pairingCLI } from '../src/hyper-pairing.mjs'
+import { create, PAIRING, pairingCLI } from '../src/hyper-pairing.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 
 const PHONE = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36'
+// The device cookie's name, and its former one, which an older version alone sets and reads (HYPER-59).
+const NAME = 'gusta-web-device', FORMER = 'gusta-hyper-device'
+// What a device gets with a token. The names alone differ from what an older version wrote.
+const setCookies = (token, secure = '') => [NAME, FORMER].map(name => `${name}=${token}; Path=/; Max-Age=34560000; HttpOnly; SameSite=Strict${secure}`)
+const tokenOf = cookies => cookies[0].split(/[=;]/)[1]
 
 async function setup(t) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-pairing-'))
@@ -17,7 +22,8 @@ async function setup(t) {
   const open = () => create({ env: { XDG_STATE_HOME: dir }, clock: () => time.now, deps: {} })
   return { time, open, pairing: await open(), file: path.join(dir, 'gusta/hyper/devices.json') }
 }
-const cookieOf = setCookie => ({ cookie: `other=1; ${setCookie.split(';')[0]}` })
+// The request of a browser that took those cookies.
+const cookieOf = cookies => ({ cookie: ['other=1', ...cookies.map(text => text.split(';')[0])].join('; ') })
 const wrongFor = code => String((Number(code) + 1) % 10 ** PAIRING.codeLength).padStart(PAIRING.codeLength, '0')
 
 test('a code pairs one device once and a new code replaces the old one', async t => {
@@ -29,7 +35,6 @@ test('a code pairs one device once and a new code replaces the old one', async t
   const headers = cookieOf(pairing.pair(code, {}))
   assert.equal(pairing.authenticate(headers), pairing.list()[0].id)
   assert.throws(() => pairing.pair(code, {}), { statusCode: 403 })
-  for (const cookie of [undefined, '', `${DEVICE_COOKIE}=`, `${DEVICE_COOKIE}=x`]) assert.equal(pairing.authenticate({ cookie }), null)
 
   let old = pairing.mint().code
   let fresh = pairing.mint().code
@@ -56,11 +61,11 @@ test('a code expires after its lifetime and after too many wrong tries', async t
 
 test('a device stays paired after a restart until it is revoked, and its token is not stored', async t => {
   const { pairing, open, file, time } = await setup(t)
-  const setCookie = pairing.pair(pairing.mint().code, { 'user-agent': PHONE })
-  const headers = cookieOf(setCookie)
+  const cookies = pairing.pair(pairing.mint().code, { 'user-agent': PHONE })
+  const headers = cookieOf(cookies)
   const stored = readFileSync(file, 'utf8')
   assert.equal(statSync(file).mode & 0o777, 0o600)
-  assert.ok(!stored.includes(setCookie.split(/[=;]/)[1]))
+  assert.ok(!stored.includes(tokenOf(cookies)))
   assert.equal(JSON.parse(stored).devices[0].label, 'Chrome on Android')
 
   const again = await open()
@@ -82,24 +87,56 @@ test('a device stays paired after a restart until it is revoked, and its token i
   await assert.rejects(open(), /devices\.json/)
 })
 
-test('the cookie is closed to scripts and other sites, and Secure behind HTTPS', async t => {
+test('a token is set under both names, closed to scripts and other sites, and Secure behind HTTPS', async t => {
   const { pairing } = await setup(t)
   const plain = pairing.pair(pairing.mint().code, {})
-  assert.match(plain, /; HttpOnly; SameSite=Strict$/)
-  assert.equal(Buffer.from(plain.split(/[=;]/)[1], 'base64url').length, 32)
-  assert.match(pairing.renew({ ...cookieOf(plain), 'x-forwarded-proto': 'https' }), /; Secure$/)
-  assert.equal(pairing.renew({}), null)
+  const token = tokenOf(plain)
+  assert.equal(Buffer.from(token, 'base64url').length, 32)
+  assert.deepEqual(plain, setCookies(token))
+  assert.deepEqual(pairing.renew(cookieOf(plain)), plain)
+  const https = { 'x-forwarded-proto': 'https' }
+  assert.deepEqual(pairing.renew({ ...cookieOf(plain), ...https }), setCookies(token, '; Secure'))
+  const secure = pairing.pair(pairing.mint().code, https)
+  assert.deepEqual(secure, setCookies(tokenOf(secure), '; Secure'))
+})
+
+test('a paired token under either name is accepted and renewed under both, and nothing stored changes', async t => {
+  const { pairing, file } = await setup(t)
+  const pair = () => tokenOf(pairing.pair(pairing.mint().code, {}))
+  const revoked = pair()
+  pairing.revoke(pairing.list()[0].id)
+  const token = pair(), other = pair()
+  const [{ id }] = pairing.list()
+  const stored = readFileSync(file, 'utf8')
+  for (const cookie of [
+    `${FORMER}=${token}`, // paired by an older version
+    `${NAME}=${token}`,
+    `${NAME}=${token}; ${FORMER}=${token}`,
+    `${NAME}=${revoked}; ${FORMER}=${token}`, // revoked and paired again by an older version during a return
+    `${NAME}=${token}; ${FORMER}=${revoked}`,
+    `${FORMER}=${revoked}; ${FORMER}=${token}`,
+    `${FORMER}=${other}; ${NAME}=${token}`, // two paired devices: the present name decides
+  ]) {
+    assert.equal(pairing.authenticate({ cookie }), id, cookie)
+    assert.deepEqual(pairing.renew({ cookie }), setCookies(token), cookie)
+  }
+  for (const cookie of [undefined, '', `${NAME}=`, `${FORMER}=`, `${NAME}=x; ${FORMER}=x`, `${NAME}=${revoked}; ${FORMER}=${revoked}`, `other=${token}`]) {
+    assert.equal(pairing.authenticate({ cookie }), null, cookie)
+    assert.equal(pairing.renew({ cookie }), null, cookie)
+  }
+  assert.equal(readFileSync(file, 'utf8'), stored)
 })
 
 test('dev reads prod devices afresh without touching, renewing, pairing or revoking', async t => {
   const { pairing, file, time } = await setup(t)
   const env = { XDG_STATE_HOME: path.dirname(path.dirname(path.dirname(file))) }
   const dev = await create({ env, clock: () => time.now, deps: {}, instance: 'dev' })
-  const headers = cookieOf(pairing.pair(pairing.mint().code, {}))
+  const cookies = pairing.pair(pairing.mint().code, {}), headers = cookieOf(cookies)
   const before = readFileSync(file, 'utf8')
   time.now += PAIRING.touchMs * 2
   const id = dev.authenticate(headers)
   assert.ok(id)
+  for (const one of cookies) assert.equal(dev.authenticate(cookieOf([one])), id)
   assert.equal(dev.renew(headers), null)
   assert.throws(() => dev.mint(), { statusCode: 409 })
   assert.throws(() => dev.pair('000000', {}), { statusCode: 409 })
@@ -138,14 +175,17 @@ test('a paired device gets a code for one more device, and no code is written do
     const response = await fetch(`http://${host}:${port}${route}`, {
       method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
     })
-    return { status: response.status, cookie: response.headers.get('set-cookie')?.split(';')[0], body: await response.json() }
+    return { status: response.status, cookies: response.headers.getSetCookie(), body: await response.json() }
   }
-  const { pairCode, pair } = CONTRACT.routes
+  const { pairCode, pair, session } = CONTRACT.routes
   assert.equal((await post(pairCode.path, {})).status, 401)
 
   const terminal = await callLocal(CONTRACT.localRoutes.pairCode, {}, { env })
   const first = await post(pair.path, { code: terminal.code })
-  const headers = { cookie: first.cookie }
+  // Each name comes in a line of its own, from pairing and from the session check that renews it.
+  assert.deepEqual(first.cookies, setCookies(tokenOf(first.cookies)))
+  const headers = cookieOf(first.cookies)
+  assert.deepEqual((await fetch(`http://${host}:${port}${session.path}`, { headers })).headers.getSetCookie(), first.cookies)
   const made = await post(pairCode.path, {}, headers)
   assert.equal(made.status, 200)
   assert.equal(made.body.expiresAt, new Date(time.now + PAIRING.codeTtlMs).toISOString())

@@ -12,7 +12,8 @@ import * as externalModule from '../src/hyper-external.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 import { readUiLanguage } from '../src/ui-language.mjs'
 
-const { EXTERNAL, EXTERNAL_COOKIE, EXTERNAL_MARK_COOKIE } = externalModule
+const { EXTERNAL } = externalModule
+const EXTERNAL_COOKIE = '__Host-gusta-external', EXTERNAL_MARK_COOKIE = '__Host-gusta-reconnect'
 const HOST = 'remote.example.com'
 const ORIGIN = `https://${HOST}`
 const MINUTE = 60_000
@@ -226,7 +227,6 @@ test('a right code waits with the confirmation number and becomes active on appr
   assert.equal(more.length, 0)
   // The session cookie lives for the session's idle time, so a closed browser keeps it (ARCH-22).
   assert.match(cookie, new RegExp(`^${EXTERNAL_COOKIE}=[\\w-]{43}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${30 * 60}$`))
-  assert.ok(EXTERNAL_COOKIE.startsWith('__Host-'))
   // The mark outlasts the longest idle time and the reconnect period after it.
   const [, lifetime] = mark.match(new RegExp(`^${EXTERNAL_MARK_COOKIE}=[\\w-]{43}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=(\\d+)$`))
   assert.ok(lifetime * 1000 > EXTERNAL.reconnectMs + Math.max(...EXTERNAL.lengths) * MINUTE)
@@ -256,7 +256,7 @@ test('the device cookie opens nothing here', async t => {
   const { code } = await callLocal('/local/pair-code', {}, { env })
   const { host, port } = server.control
   const paired = await call('POST', '/api/pair', { port, headers: { host, origin: undefined }, body: { code } })
-  const device = { cookie: paired.headers['set-cookie'][0].split(';')[0] }
+  const device = { cookie: paired.headers['set-cookie'].map(text => text.split(';')[0]).join('; ') }
   assert.equal((await call('GET', '/api/rooms', { port, headers: { host, ...device } })).status, 200)
   assert.equal((await call('GET', '/api/rooms', { headers: device })).status, 401)
   const state = await call('GET', '/api/session', { headers: device })
