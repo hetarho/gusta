@@ -4,8 +4,13 @@ import { access, chmod, readFile, readdir, rm, stat, symlink, unlink, writeFile 
 import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fixture } from './helpers/work-fixture.mjs'
+import { fixture as vibeFixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { vibeLoop } from '../src/vibe-loop.mjs'
+import { mergeIntegration } from '../src/integration-run.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
-import { settingInstruction, watchTurn, turnReporter, delegatedReporter, checkProgress, reportYammy, reportWorkRun } from '../src/chat-progress.mjs'
+import { settingInstruction, watchTurn, turnReporter, delegatedReporter, checkProgress, reportYammy, reportWorkRun, reportIntegrated } from '../src/chat-progress.mjs'
 import { projectLauncher } from '../src/host-launch.mjs'
 import { turnProgress } from '../src/chat-frames.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
@@ -328,4 +333,58 @@ test('a check of a delegated session names its task, and a check of the coordina
   invalid.close()
   assert.deepEqual(turnProgress({ check: { tier: 'task', index: 1, total: 1, bytes: 0, elapsed: 5, quiet: 0, task: 'T004', log: 'x' } }).check,
     { tier: 'task', index: 1, total: 1, bytes: 0, elapsed: 5, quiet: 0, task: 'T004' })
+})
+
+// Every ID the turn's kept files hold: a reader takes their union.
+async function integrated(directory) {
+  const names = (await readdir(directory)).filter(name => /^integrated-[a-f0-9-]{36}\.json$/.test(name))
+  const files = await Promise.all(names.map(async name => JSON.parse(await readFile(path.join(directory, name), 'utf8'))))
+  return [...new Set(files.flatMap(file => file.tasks))].sort()
+}
+
+test('integrated task IDs stay in the turn folder after their command, and two commands lose none', async t => {
+  const { root } = await fixture(t)
+  const tracker = await watch(t, root)
+  const reporter = delegatedReporter('loop', tracker.env)
+  reporter.tell('T001', 'integration')
+  await Promise.all([reportIntegrated('T001', tracker.env), reportIntegrated('T002', tracker.env), reportIntegrated('T001', tracker.env)])
+  for (const invalid of ['private text', 'T1', 7, null]) await reportIntegrated(invalid, tracker.env)
+  reporter.close()
+  assert.deepEqual(await integrated(tracker.directory), ['T001', 'T002'])
+  // Other commands of the same turn, writing at the same time.
+  const module = JSON.stringify(new URL('../src/chat-progress.mjs', import.meta.url).href)
+  const command = ids => promisify(execFile)(process.execPath, ['--input-type=module', '--eval',
+    `import { reportIntegrated } from ${module}; for (const id of ${JSON.stringify(ids)}) await reportIntegrated(id)`], { env: { ...process.env, ...tracker.env } })
+  await Promise.all([command(['T003', 'T004']), command(['T005', 'T006'])])
+  assert.deepEqual(await integrated(tracker.directory), ['T001', 'T002', 'T003', 'T004', 'T005', 'T006'])
+  // Outside a turn and in a turn that ended, nothing is written and nothing fails.
+  await reportIntegrated('T007', {})
+  await reportIntegrated('T007', { GUSTA_CHAT_PROGRESS: path.join(root, 'gusta-turn-gone') })
+  assert.equal((await readdir(root)).includes('gusta-turn-gone'), false)
+  assert.equal((await integrated(tracker.directory)).includes('T007'), false)
+})
+
+test('a loop tells the turn of a task once its integration branch took it, not while the merge waits', async t => {
+  const { root } = await vibeFixture(t, 2)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- push: false\n- coord: session-ledger\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'land branch')
+  await git(root, 'branch', 'delivery'); await git(root, 'switch', '-qc', 'feature-work')
+  const tracker = await watch(t, root), held = [], merges = []
+  const result = await vibeLoop({ targetRoot: root, tag: 'plan0001', provider: 'codex', maxUnits: 2, integrationPollMs: 1, env: tracker.env }, {
+    preflight: async () => ({ ok: true, checks: [] }), catalog: async () => null, check: async () => ({ ok: true }),
+    execute: async (options, job) => {
+      held.push(await integrated(tracker.directory))
+      const id = job.brief.taskId
+      await archiveTask(options.targetRoot, id)
+      await git(options.targetRoot, 'add', '-A'); await git(options.targetRoot, 'commit', '-qm', `${id} done`)
+      return { exitCode: 0, result: { kind: 'task', id, outcome: 'completed', pushed: false, next: '' } }
+    },
+    // The first merge is refused. The next one takes both tasks.
+    merge: async options => {
+      merges.push(options.tag)
+      return merges.length === 1 ? { ok: false, reason: 'conflict', took: [] } : mergeIntegration(options)
+    } })
+  assert.equal(result.error, null, JSON.stringify(result.integration))
+  assert.deepEqual(held, [[], []])
+  assert.deepEqual(await integrated(tracker.directory), ['T001', 'T002'])
 })

@@ -59,8 +59,8 @@ test('a loop with a turn folder writes its running task, phase and counts at eac
     ['review T002', { task: 'T002', phase: 'review', completed: 2, total: 3 }],
     ['gate', { task: 'T002', phase: 'verification', completed: 3, total: 3 }],
   ])
-  // The run takes its file with it, and only units and reviews were sessions.
-  assert.deepEqual(await readdir(folder), [])
+  // The run takes its file with it, the integrated IDs stay, and only units and reviews were sessions.
+  assert.deepEqual((await readdir(folder)).filter((name) => !name.startsWith('integrated-')), [])
   assert.equal(result.units, 3)
 })
 

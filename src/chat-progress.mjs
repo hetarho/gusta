@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { settingSuggestion, turnProgress } from './chat-frames.mjs'
 import { agentGuard } from './secret-guard.mjs'
-import { SESSION_TAG } from './spec-format.mjs'
+import { SESSION_TAG, TASK_ID } from './spec-format.mjs'
 
 export const planInstruction = 'For each multi-step request, publish a short user-facing plan before work and update it after each step and before long checks. Overwrite $GUSTA_CHAT_PROGRESS/plan.json with JSON {"steps":["first step","next step"],"completed":0}. Use 2–12 concise titles in the user’s language and the count of finished steps in order. No secrets, logs or commands. The folder changes each turn. Skip if unavailable or denied. Never request more access for progress.'
 export const settingInstruction = 'If a GUSTA skill stops because this request needs a different `agents` policy or a wider `yammy-level`, overwrite $GUSTA_CHAT_PROGRESS/setting.json with JSON {"key":"agents"|"yammy-level","value":"<policy text or level>","why":"<one short line in the user\'s language>"} and say in one line that Chat shows a card to change it. Change a setting only when the user asks. Skip if unavailable.'
@@ -152,6 +152,23 @@ export async function reportWorkRun(name, env = process.env) {
   if (!directory || !validWork(name)) return
   const works = worksOf(await read(path.join(directory, 'runs.json'))) ?? []
   await keep(directory, 'runs.json', { works: [...works.filter(work => work !== name), name].slice(-workLimit) })
+}
+
+// The tasks a delegated command integrated, for the plan of the turn. Each process has a file of its
+// own and leaves it, so commands that write at once lose none: a reader takes the union.
+const integratedName = 'integrated-' + randomUUID() + '.json'
+const integratedLimit = 12 * 32 // as many as a plan can name: steps × tasks of a step
+const validTask = id => typeof id === 'string' && id.length <= 12 && TASK_ID.test(id)
+let integrating
+
+export function reportIntegrated(task, env = process.env) {
+  const directory = turnDirectory(env)
+  if (!directory || !validTask(task)) return
+  return integrating = Promise.resolve(integrating).then(async () => {
+    const value = await read(path.join(directory, integratedName))
+    const tasks = Array.isArray(value?.tasks) ? value.tasks.filter(id => validTask(id) && id !== task) : []
+    await keep(directory, integratedName, { tasks: [...tasks, task].slice(-integratedLimit) })
+  })
 }
 
 // The running task of one delegated command, written at each change of phase. `tasks` are the

@@ -64,7 +64,6 @@ gusta-registered: true
 | T744 | Repair a check that failed before T743 | ARCH | - | todo |
 | T746 | The plan sheet and the pill of the web client show the share of the work that is done | WEB | T745 | todo |
 | T745 | The coordinator gives a turn's plan by a command and the CLI finishes its steps | ARCH | T747 | todo |
-| T747 | Delegated commands tell a turn which tasks are integrated | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -80,6 +79,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
+- gusta-implement-task T741
 - gusta-implement-task T736 T740
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)

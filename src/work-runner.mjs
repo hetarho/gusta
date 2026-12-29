@@ -18,7 +18,7 @@ import { claimReview, finishReview, releaseReview, resumeWork } from './work-rev
 import { launchKey } from './work-launch.mjs'
 import { workerHandoffs } from './work-handoff.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
-import { turnReporter, reportWorkRun } from './chat-progress.mjs'
+import { turnReporter, reportWorkRun, reportIntegrated } from './chat-progress.mjs'
 import { workLimits, activeAttempt, archivedTasks, pendingReview, unitTasks } from './work-policy.mjs'
 import { mergeCheckout } from './git-merge.mjs'
 import { git } from './workspace.mjs'
@@ -811,7 +811,10 @@ async function runGroup(options, deps, taken) {
         const key = integrationKey(approved)
         hosted.set(lastTask = approved.taskId, 'integration')
         await report()
-        try { await integrateWork({ ...options, attempt: approved.id, verify, signal: abort.signal, onVerify: verifying(approved.taskId, 'integration') }) } catch (error) {
+        try {
+          const integrated = await integrateWork({ ...options, attempt: approved.id, verify, signal: abort.signal, onVerify: verifying(approved.taskId, 'integration') })
+          for (const task of unitTasks(integrated)) await reportIntegrated(task, options.env)
+        } catch (error) {
           const current = (await readRuntime(context.root)).attempts[approved.id]
           // A planning commit or another landing can move the branch mid-check: try again a few times.
           const transient = (error.details ?? []).some((detail) => /이동했습니다|미커밋·미추적|기획 공간의 HEAD/.test(String(detail)))
