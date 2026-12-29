@@ -300,6 +300,9 @@ async function pruneWip(context, tag) {
   return { pruned, kept }
 }
 
+// A loop that was killed leaves `running: true`. It is over once its process on this machine is gone.
+const loopRuns = ({ running, host, pid }) => Boolean(running) && !(pid && host === os.hostname() && !pidAlive(pid))
+
 // Whether a session still works on a branch, as this clone last saw it: a reason (a shared-gate
 // participant, a live session row, a running loop or an open Yammy candidate) keeps what it works in.
 async function sessionActivity(context) {
@@ -314,7 +317,7 @@ async function sessionActivity(context) {
     return !shared.ok ? `공동 통합 기록을 읽지 못해 보존합니다: ${shared.error ?? shared.reason}`
       : participant ? `공동 통합 참여자(${participant.status})입니다. 그 세션이 끝났으면 소유자가 vibe integration withdraw --participant ${participant.id}로 닫습니다.`
       : view?.doc.active.some((row) => row.branch === branch && !isStale(row, now)) ? '살아 있는 세션 행이 있습니다.'
-      : tag && JSON.parse(await readFile(path.join(context.workspace.git.commonDir, 'gusta', 'v1', 'loops', tag, 'loop.json'), 'utf8').catch(() => '{}')).running ? '이 tag의 loop가 실행 중입니다.'
+      : tag && loopRuns(JSON.parse(await readFile(path.join(context.workspace.git.commonDir, 'gusta', 'v1', 'loops', tag, 'loop.json'), 'utf8').catch(() => '{}'))) ? '이 tag의 loop가 실행 중입니다.'
       : await yammyDeadline(context.runtime, branch).then((end) => end ? 'Yammy 후보의 실행 시간이 남아 있습니다.' : null, () => null)
   }
   return { activity, participants, gate: shared.ok ? shared.state.gate ?? null : null }

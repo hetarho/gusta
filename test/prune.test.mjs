@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { appendFile, mkdir, writeFile } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { gateHolds, vibePrune, CLOSED_COMPARISON_KEEP_MS } from '../src/prune.mjs'
@@ -234,6 +236,23 @@ test('kept in every kind: changed files, live work, an undecided choice, a branc
   assert.deepEqual(await setup.remoteHeads(), ['gusta-session-start-moved-1'])
   assert.deepEqual(await setup.heads(), ['ab/cart/a', 'ab/cart/b', 'ab/cart/c', 'fix/login', 'gusta-session-by-hand', 'gusta-session-start-dirty-1', 'gusta-session-start-live-1', 'integration/dirty', 'yammy/dd11/1'])
   assert.deepEqual(result.removed, { session: 1, candidate: 0, yammy: 0, variant: 0 })
+})
+
+test('a landed session whose loop was killed goes, and one whose loop runs here or on another machine stays', async (t) => {
+  const { root, workspace, add, prune } = await project(t)
+  const { pid: dead } = spawnSync(process.execPath, ['-e', '']), host = os.hostname()
+  const trees = []
+  for (const [tag, loop] of Object.entries({ killed: { host, pid: dead }, runs: { host, pid: process.pid }, away: { host: 'another-machine', pid: dead } })) {
+    const branch = `gusta-session-start-${tag}-1`, tree = await add(`start-${tag}-1`, branch, { land: true })
+    await writeFile(path.join(await git(tree, 'rev-parse', '--absolute-git-dir'), 'gusta-session.json'), JSON.stringify({ schemaVersion: 1, kind: 'start', tag, branch, root: tree, sourceRoot: root }))
+    const folder = path.join(workspace.git.commonDir, 'gusta', 'v1', 'loops', tag)
+    await mkdir(folder, { recursive: true })
+    await writeFile(path.join(folder, 'loop.json'), JSON.stringify({ running: true, ...loop }))
+    trees.push(tree)
+  }
+  const result = await prune()
+  assert.deepEqual(trees.map((tree) => existsSync(tree)), [false, true, true], JSON.stringify(result))
+  for (const tag of ['runs', 'away']) assert.match(reasonOf(result, `gusta-session-start-${tag}-1`), /loop가 실행 중/)
 })
 
 test('vibe prune prints counts by kind, the space freed and the count kept for work not landed in one line', async (t) => {
