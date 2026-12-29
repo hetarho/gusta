@@ -43,7 +43,7 @@ brief의 stale-base·history가 델타다. 무관하면 base만 갱신한다. �
 - 결정론적 검사는 기존 증거를 재사용하고 실제 불변식 공백만 작은 fixture로 보완한다. 테스트 분류는 스크립트 이름이 아니라 격리 범위·의존성으로 한다.
 - agent AC는 완료기준이 이름으로 요구할 때만 computer use로 관찰해 [기록 형식](../gusta-start/references/agent-checks.md)대로 남긴다. 도구가 없거나 owner가 unit이 아니거나 stage가 integration이면 not-run·이유·owner로 인계한다. pass를 꾸미거나 E2E로 대신하지 않는다.
 - acceptance가 done 전 전체 스위트 성공·관찰 pass를 요구하면 통과로 체크하지 않고 그 스위트도 돌리지 않는다.
-  - 맡김 단위 세션: gusta-create-task로 그 기준을 최종 관문 인계로 고쳐 쓰고 `vibe inbox add --kind decided`로 남긴다. 주차하지 않는다.
+  - 맡김 단위 세션: gusta-create-task로 그 기준을 최종 관문 인계로 고쳐 쓰고 `vibe inbox add --kind decided`로 남긴다. 옵션은 `--about`·`--why`·`--result`·`--detail`이다. 주차하지 않는다.
   - 그 밖: 같은 안을 gusta-create-task(묶음은 조정자)로 승인받는다. 승인된 예외는 따르고 미승인·미지원이면 parked.
 - 긴 명령은 완료 알림을 기다린다(sleep→조회 반복 금지).
 
