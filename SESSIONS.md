@@ -34,16 +34,11 @@ gusta-kind: sessions
 | T824 | yamrun1 | gusta-session-start-yamrun1-bd521590 | f4907e142094 | 2026-12-29T11:33Z |
 | T804 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 3b301509433a | 2026-12-29T11:38Z |
 | T830 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 4e09b0acab31 | 2026-12-29T11:47Z |
-| T827 | paceorch | gusta-session-start-paceorch-5e190400 | 6b5ca39c2849 | 2026-12-29T11:55Z |
 | T831 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b0fdf3092e2e | 2026-12-29T11:55Z |
 | T807 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a81550eb6b20 | 2026-12-29T12:03Z |
-| T828 | paceorch | gusta-session-start-paceorch-5e190400 | 4d4c8fe397ea | 2026-12-29T12:04Z |
 | T832 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 6bab8e789843 | 2026-12-29T12:09Z |
-| T833 | paceorch | gusta-session-start-paceorch-5e190400 | d3adf262e4f7 | 2026-12-29T12:11Z |
 | T834 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 97c75ea14507 | 2026-12-29T12:13Z |
-| T835 | paceorch | gusta-session-start-paceorch-5e190400 | 4adb646f3cc6 | 2026-12-29T12:16Z |
 | T813 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b66ffc06ae26 | 2026-12-29T12:17Z |
-| T829 | paceorch | gusta-session-start-paceorch-5e190400 | b5d6d6d29454 | 2026-12-29T12:19Z |
 
 ## log
 - 261229 T829 done
