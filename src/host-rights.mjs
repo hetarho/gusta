@@ -420,13 +420,22 @@ export async function create(context) {
   // Answers that no session had heard when the server stopped.
   for (const id of untold) expect(id)
   if (given) await interrupt()
-  const unsubscribe = journal.subscribe(({ stream, kind, data }) => {
+  // `keyOf` the conversations whose last answer has option buttons and proposes nothing to approve.
+  const offering = new Set()
+  const unsubscribe = journal.subscribe(({ stream, kind, data, conversation }) => {
+    if (kind === 'frame' && stream.startsWith(ROOM) && ['start', 'answer', 'fatal'].includes(data?.type)) {
+      const key = keyOf(stream.slice(ROOM.length), conversation)
+      if (data.type === 'answer' && data.choices?.length && !data.approval) offering.add(key)
+      else offering.delete(key)
+    }
     if (kind === 'conversations' && stream.startsWith(ROOM)) {
       const project = stream.slice(ROOM.length)
       // One that works goes on by itself, also when its tab is closed: a message that waited, a run.
       if (data.open || !['idle', 'stopped'].includes(data.state)) remark(project, data.id)
       // `null`: requests from before the room had a conversation.
-      if (data.state === 'idle') for (const conversation of [data.id, null]) tell(project, conversation)
+      // Option buttons are a question to the owner (WEB-34), but no turn goes on behind them: the answer is told as when idle.
+      const rests = data.state === 'idle' || data.state === 'question' && offering.has(keyOf(project, data.id))
+      if (rests) for (const conversation of [data.id, null]) tell(project, conversation)
     }
     if (stream === 'lobby' && kind === 'frame' && ['answer', 'fatal'].includes(data?.type)) hand()
   })
