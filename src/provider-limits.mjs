@@ -133,11 +133,14 @@ const USAGE_WINDOWS = {
   agy: (event) => agyWindows(event, 'gemini'),
 }
 // The groups of other makers' models with windows of their own, by tool and id: the family words of TIERS each one
-// covers. A group that is missing here is not counted.
-const USAGE_GROUPS = { agy: { '3p': ['haiku', 'sonnet', 'opus', 'fable'] } }
+// covers. A group that is missing here is not counted. `gpt` has no tier: it names the group of a model and ranks none.
+const USAGE_GROUPS = { agy: { '3p': ['haiku', 'sonnet', 'opus', 'fable', 'gpt'] } }
+// The family word that says which windows a model counts in: that of TIERS, else a word of a group.
+const windowFamily = (tool, model) => modelFamily(tool, model) ?? Object.values(USAGE_GROUPS[tool] ?? {}).flat()
+  .find((word) => !Object.hasOwn(TIERS[tool], word) && String(model ?? '').toLowerCase().split(/[^a-z0-9]+/).includes(word)) ?? null
 // The group a model counts with, by id. null: the figure of its account, also for a model without a family word.
 export function modelGroup(tool, model) {
-  const family = modelFamily(tool, model)
+  const family = windowFamily(tool, model)
   return Object.entries(USAGE_GROUPS[tool] ?? {}).find(([, families]) => families.includes(family))?.[0] ?? null
 }
 // What a limit on a group (null: on the figure of the account) holds. A tool without groups: all of it, {}. Else
@@ -156,7 +159,7 @@ function groupTarget(tool, id) {
 // family word.
 export function limitHolds(limit, { tool, model = null, effort = null }) {
   if (limit.tool !== tool) return false
-  const family = modelFamily(tool, model)
+  const family = windowFamily(tool, model)
   if (limit.families) return family ? limit.families.includes(family) : Boolean(limit.own)
   return !model || ((!limit.model || limit.model === model) && (!limit.effort || limit.effort === effort) && (!limit.family || limit.family === family))
 }

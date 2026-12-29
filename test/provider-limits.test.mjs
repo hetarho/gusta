@@ -209,8 +209,8 @@ test('Antigravity: the windows of its own models are the account\'s figure and p
   const now = at(10, 13, 10), day = 86400000, hour = 3600000, week = iso(now + 5 * day), hours = iso(now + 3 * hour), late = iso(now + 2 * day)
   const own = [agyBucket('gemini-weekly', 'weekly', 0.5, week), agyBucket('gemini-5h', '5h', 0, hours)]
   const windows = [{ spanMs: 7 * day, percent: 50, resetAt: week }, { spanMs: 5 * hour, percent: 100, resetAt: hours }]
-  const families = ['haiku', 'sonnet', 'opus', 'fable']
-  assert.ok(families.every((family) => Object.hasOwn(TIERS.agy, family)))
+  const families = ['haiku', 'sonnet', 'opus', 'fable', 'gpt']
+  assert.ok(families.filter((family) => family !== 'gpt').every((family) => Object.hasOwn(TIERS.agy, family)))
   const seen = reportedUsage('agy', agyAnswer(own, [agyBucket('3p-weekly', 'weekly', 0.033, late), agyBucket('3p-5h', '5h', 1)]), now)
   assert.deepEqual(seen, { percent: 100, resetAt: hours, windows, groups: [{ id: '3p', families, percent: 96.7, resetAt: late,
     windows: [{ spanMs: 7 * day, percent: 96.7, resetAt: late }, { spanMs: 5 * hour, percent: 0, resetAt: null }] }] })
@@ -241,7 +241,7 @@ test('the groups of a figure are kept with it, and an unknown group, an invalid 
   const now = at(10, 13, 10), week = iso(now + 5 * 86400000), files = new Map()
   const fs = { readFile: async (file) => { if (!files.has(file)) throw new Error('ENOENT'); return files.get(file) }, writeFile: async (file, text) => { files.set(file, text) },
     rename: async (from, to) => { files.set(to, files.get(from)); files.delete(from) }, mkdir: async () => {}, rm: async (file) => { files.delete(file) } }
-  const window = { spanMs: 7 * 86400000, percent: 40, resetAt: week }, group = { id: '3p', families: ['haiku', 'sonnet', 'opus', 'fable'], percent: 40, resetAt: week, windows: [window] }
+  const window = { spanMs: 7 * 86400000, percent: 40, resetAt: week }, group = { id: '3p', families: ['haiku', 'sonnet', 'opus', 'fable', 'gpt'], percent: 40, resetAt: week, windows: [window] }
   const figure = (groups, account = 'team', tool = 'agy') => ({ tool, account, percent: 10, resetAt: week, at: iso(now), windows: [{ ...window, percent: 10 }], groups })
   const written = await recordUsages('runtime', [figure([{ ...group, plan: 'max', windows: [{ ...window, owner: 'acct-1' }, { percent: 140 }] }, { ...group, id: 'new' }]),
     figure([{ ...group, percent: 140 }], 'over'), figure('none', 'text'), figure([group], 'team', 'claude')], { fs })
@@ -393,7 +393,7 @@ test('recordUsages: figures read elsewhere give an account a pace, the later rea
 })
 
 const recordOf = (usage, entries = []) => limitStore(JSON.stringify({ schemaVersion: 1, entries, usage }))
-const OTHERS = ['haiku', 'sonnet', 'opus', 'fable'], OWN = ['hydrogen', 'helium', 'neon', 'carbon']
+const OTHERS = ['haiku', 'sonnet', 'opus', 'fable', 'gpt'], OWN = ['hydrogen', 'helium', 'neon', 'carbon']
 
 test('after one window reset the fullest of the others is the figure of the account and of the group, with its own reset', () => {
   const now = at(10, 13, 10), hour = 3600000, seen = iso(now), soon = iso(now + hour), later = iso(now + 72 * hour)
@@ -460,7 +460,7 @@ test('with every account full the caller waits for the earliest reset, as for a 
   assert.equal(routed.chosen, null)
   assert.deepEqual([...new Set(routed.skipped.map(({ reason }) => reason))], ['usage-limit'])
   assert.equal(earliestReset(held), now + 2.5 * hour)
-  assert.match(limitHint(held, now), /^agy\/team\/haiku\+sonnet\+opus\+fable 12:30·codex 13:00·claude\/team 14:00·/)
+  assert.match(limitHint(held, now), /^agy\/team\/haiku\+sonnet\+opus\+fable\+gpt 12:30·codex 13:00·claude\/team 14:00·/)
   // The same accounts at limits that sessions met: the same targets and resets.
   let met = recordOf({})
   for (const [key, seen] of Object.entries(usage)) {
@@ -484,10 +484,10 @@ test('a limit that an agy session met holds the group of its model alone', async
   const met = (model) => classifyFailure({ tool: 'agy', model, events: [{ event: 'result', result: { status: 'ERROR', error: 'RESOURCE_EXHAUSTED: wait until quota resets in 1h' } }] }, { now })
   const other = { family: OTHERS.join('+'), families: OTHERS }, own = { families: OWN, own: true }
   const of = ({ scope, family, families, own: mine }) => [scope, { ...(family ? { family } : {}), families, ...(mine ? { own: mine } : {}) }]
-  assert.deepEqual(of(met('claude-opus-5-5')), ['family', other])
+  for (const model of ['claude-opus-5-5', 'gpt-oss-120b']) assert.deepEqual(of(met(model)), ['family', other], model)
   // Its own models, its own setting and a model without a family word.
   for (const model of ['gemini-neon', null, 'gemini-pro-orchestrator']) assert.deepEqual(of(met(model)), ['tool', own], String(model))
-  assert.deepEqual([...OTHERS, ...OWN].sort(), Object.keys(TIERS.agy).sort())
+  assert.deepEqual([...OTHERS, ...OWN].sort(), [...Object.keys(TIERS.agy), 'gpt'].sort())
   assert.equal(classifyFailure({ tool: 'agy', model: 'claude-opus-5-5', events: [{ event: 'result', result: { status: 'ERROR', error: 'not signed in' } }] }).families, undefined)
 
   const recorded = await recordLimit('runtime', { ...parseFailure(failureLine(met('claude-opus-5-5'))), account: 'team' }, { fs, now })
@@ -496,6 +496,7 @@ test('a limit that an agy session met holds the group of its model alone', async
     catalog: { tools: [{ tool: 'agy', installed: true, status: 'ok', accounts: [{ label: 'team', loggedIn: true }] }], options: [] }, blocked: limitBlocks(activeLimits(await readLimits('runtime', { fs }), now)) }).chosen !== null
   const all = async () => [await runs('claude-opus-5-5'), await runs('claude-sonnet-5-5'), await runs('gemini-neon'), await runs(null)]
   assert.deepEqual(await all(), [false, false, true, true])
+  assert.equal(await runs('gpt-oss-120b'), false, 'a GPT model counts in the windows of the other makers')
   // A limit on the own group is a second one. Both hold until their resets.
   assert.equal((await recordLimit('runtime', { ...met(null), account: 'team' }, { fs, now })).own, true)
   assert.deepEqual([(await readLimits('runtime', { fs })).entries.length, await all()], [2, [false, false, false, false]])
