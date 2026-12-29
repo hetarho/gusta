@@ -643,10 +643,16 @@ gusta-kind: report
 ## checks
 - review T768 (unit 2): changes_requested by codex/gpt-6.2-sol@high, 1 findings → T769
 - review T769 (unit 3): approved by codex/gpt-6.2-sol@high, 1 findings
-- time: 14m — planning 5m/1, implementation 4m/2 (model 3m, task checks 1m), gate 0m, CI 0m, host 5m; slowest T768 5m; input 2.6M tokens, cache read 90%
+- shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: fail (assertion or error) (/srv/gusta/gusta/.git/gusta/v1/logs/check-43d7e426-b9a5-4506-bea9-6ac3e620574a.log)
+- shared integration: integration-failed (dc860bc005e1a1b5ac4852a18a34ed6189271444); full verification is not repeated automatically.
+- time: 24m — planning 5m/1, implementation 4m/2 (model 3m, task checks 1m), gate 0m, CI 0m, host 15m; slowest T768 5m; input 2.6M tokens, cache read 90%
 - task checks: 8 runs, 1m
+- usage: Usage (complete, CLI adapter only): 3 sessions / 3/3 invocations; processed input 2555794, output 27378, cache read 2297649, cache creation 258075; cache read / processed input 89.9%; USD 2.2977448000000003 (3/3 reported). Models: claude/claude-opus-5-6 3. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/28f829df-8b3b-4722-a1f6-b7db4027e6d4/report.md>)
 
 ## next
-- loop stopped: scope-done
-- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-lobbydot-f1608445 at 7ecd1fd90703edb744654c14fcd8138815a96970
+- loop stopped: gate-failed — 최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요
+- verification: 1 rounds, 1 failed; pending repair: T770; code pushed: false
+- priority task: T770
+- landing waits: integration-failed (gate 8d11c859-5bf8-4a06-9b9a-185c99ace631) — The host queued T770 for a fresh unit. Follow continuation to resume within the original deadline.
+  - failed: XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check (log /srv/gusta/gusta/.git/gusta/v1/logs/check-43d7e426-b9a5-4506-bea9-6ac3e620574a.log)
+- session branch on origin: gusta-session-start-lobbydot-f1608445 at dc860bc005e1a1b5ac4852a18a34ed6189271444
