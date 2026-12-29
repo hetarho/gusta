@@ -7,6 +7,7 @@ import { vibeSession } from './vibe-session.mjs'
 import { coordFor, coordView, coordWrite, heldTasks, landedTasks, sessionActivity, assertCoordinator, hostName } from './vibe-coord.mjs'
 import { applyEvent, isoMinute, isStale, readSessions, GROUP_TAG, REFRESH_MINUTES } from './coord-doc.mjs'
 import { readTaskBoard } from './task-board.mjs'
+import { declaredTouches } from './task-choice.mjs'
 import { planUnits } from './task-graph.mjs'
 import { activeAttempt, scopedBoard, unitTasks } from './work-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -59,6 +60,9 @@ async function judge(session, group, doc, { ids, atWork = [], now, live, landed 
   return held.filter(({ id, reason }) => wanted.has(id) && reason !== 'landed')
     .map((hold) => hold.reason === 'unlanded' ? { ...hold, branch: doc.unlanded.find(({ id }) => id === hold.id)?.branch } : hold)
 }
+
+// What these tasks declare in the planning checkout, by ID.
+const filesOf = async (session, ids) => Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await declaredTouches(session, id).catch(() => null)])))
 
 // The open tasks that are the group's to do. Those of the main session never are.
 async function openTasks(session, group, added = []) {
@@ -117,7 +121,7 @@ export function openReservation(group, { live = async () => group, working = asy
   // What the last write saw: the commit and scope it read, its tasks and when. unsent: the remote did not take it.
   let stamp = null, known = new Set(), lost = [], wroteAt = 0, unsent = false
   // The tasks at work that the last write put on the record, and what kept the unit it was to begin from starting.
-  let marked = '[]', refused = []
+  let marked = [], markedFiles = '[]', refused = []
   const atWork = async () => [...new Set(await working(begun))].sort()
   // Tries in a row that failed, and when the next one is.
   let failed = 0, retryAt = 0
@@ -153,6 +157,7 @@ export function openReservation(group, { live = async () => group, working = asy
     const lives = await liveness(session, readSessions((await coord.store.read()).text), tag), landed = await landedOf(session)
     const heldIn = (doc, at) => judge(session, group, doc, { ids: asked, atWork: busy, now: at, live: lives(at), landed })
     const stops = (held) => held.filter(({ id }) => starting.includes(id))
+    const files = await filesOf(session, [...busy, ...starting].sort())
     let marks = []
     const written = await coordWrite(session, async (text, { now }) => {
       // A start makes the reservation anew: one a dead runner left does not keep its time.
@@ -173,10 +178,10 @@ export function openReservation(group, { live = async () => group, working = asy
       const lanes = [...new Set(free.map(({ lane }) => lane).filter(Boolean))].filter((lane) => !tasks.some((task) => task.lane === lane && taken.has(task.id)))
       let next = applyEvent(base, { type: 'beat', tag, now, host: hostName(), mode: 'autopilot', doing: '-', branch: group.branch, commit: session.workspace.git.head.slice(0, 12) })
       const { released = [], text: reserved } = free.length ? applyEvent(next.text, { type: 'reserve', tag, lanes, tasks: free.map(({ id }) => id), now, live: alive }) : next
-      const marking = applyEvent(reserved, { type: 'at-work', tag, tasks: marks.filter((id) => !taken.has(id)), now }).text
+      const marking = applyEvent(reserved, { type: 'at-work', tag, tasks: marks.filter((id) => !taken.has(id)), files, now }).text
       return { text: marking, changed: marking !== text, released }
     }, { tag, message: `gusta ${tag}: work group ${group.id}`, publish: 'always', injected, coord })
-    known = new Set(ids); stamp = key; marked = JSON.stringify(marks); wroteAt = now(); failed = 0
+    known = new Set(ids); stamp = key; marked = marks; markedFiles = JSON.stringify(marks.map((id) => files[id])); wroteAt = now(); failed = 0
     // Another device can have begun a unit on the same files in between. The remote takes one push after the other, so
     // the later of the two finds the other's here.
     if (starting.length && !refused.length) refused = stops(await heldIn(readSessions((await coord.store.read()).text), isoMinute()))
@@ -191,12 +196,14 @@ export function openReservation(group, { live = async () => group, working = asy
       failed += 1
     }
   }
-  // Whether the record lacks a task of the group, what it has at work or a sign of life.
+  // Whether the record lacks a task of the group, what it has at work, the files of that or a sign of life.
   async function due() {
-    if (now() - wroteAt >= REFRESH_MS || JSON.stringify(await atWork()) !== marked) return true
+    if (now() - wroteAt >= REFRESH_MS || JSON.stringify(await atWork()) !== JSON.stringify(marked)) return true
     const { current, key } = await look()
     if (key === stamp) return false
-    if ((await openTasks(await vibeSession({ targetRoot: group.path }), current, added)).some(({ id }) => !known.has(id))) return true
+    const planned = await vibeSession({ targetRoot: group.path }), files = await filesOf(planned, marked)
+    if (JSON.stringify(marked.map((id) => files[id])) !== markedFiles) return true
+    if ((await openTasks(planned, current, added)).some(({ id }) => !known.has(id))) return true
     stamp = key
     return false
   }
@@ -215,17 +222,22 @@ export function openReservation(group, { live = async () => group, working = asy
       if (writes) await attempt(write)
       else if (unsent && now() >= retryAt) await attempt(publish)
     }),
-    // Called before every dispatch of a worker: its unit stands as at work on the record of every device until it is
-    // integrated or released (ARCH-53). → the holds that keep it from starting; none when the record cannot be used.
+    // Whether a worker of this run had the attempt already.
+    begun: (attemptId) => begun.has(attemptId),
+    // Called right before a worker starts, once it has a tool to run on: its unit stands as at work on the record of
+    // every device until it is integrated or released (ARCH-53). → the holds that keep it from starting; none when the
+    // record cannot be used.
     begin: (attemptId, tasks) => serial(async () => {
       if (ended || begun.has(attemptId)) return []
       refused = []
       await attempt(() => write({ starting: tasks }))
       const stopped = refused
       if (!stopped.length) begun.add(attemptId)
-      else if (tasks.some((id) => JSON.parse(marked).includes(id))) await attempt(write)
+      else if (tasks.some((id) => marked.includes(id))) await attempt(write)
       return stopped
     }),
+    // The worker `begin` was called for did not start after all: its unit holds no file.
+    cancel: (attemptId) => serial(async () => { if (begun.delete(attemptId) && !ended) await attempt(write) }),
     // What keeps the group's tasks, and `ids` whatever its scope, from starting now, with the remote's record taken in.
     async holds(ids) {
       const read = await groupHolds(await live().catch(() => null) ?? group, { atWork: await atWork().catch(() => []), ids, fetch: true, added }, injected)

@@ -13,7 +13,7 @@ const before = (a, b) => a.rank - b.rank || (a.at < b.at ? -1 : a.at > b.at ? 1 
 
 // tag: the asking session, whose own holds do not stop it; without one, every hold counts.
 // sessions, reservations, unlanded: the rows of readSessions; `working` of a reservation is at work like `doing` of a
-// session. tasks: the open tasks in the usual order,
+// session, and its `files` come before what `tasks` says of them. tasks: the open tasks in the usual order,
 // { id, st, lane, dep: IDs, files: declared files or null }. done, landed, parked: IDs archived here,
 // archived on land, and named by an entry that waits for the owner or for outside work.
 // → per task, in the same order, the first that applies:
@@ -29,7 +29,7 @@ export function taskHolds({ tag = null, sessions = [], reservations = [], unland
   const standing = reservations.filter((row) => row.tag === tag || alive.some((session) => session.tag === row.tag))
 
   // The one session at work on a task: the asking one when it is, else the smaller tag.
-  const worker = (id) => [...alive.filter((row) => row.doing === id), ...standing.filter((row) => row.working?.includes(id))].map((row) => ({ tag: row.tag, rank: AT_WORK, at: '' }))
+  const worker = (id) => [...alive.filter((row) => row.doing === id), ...standing.filter((row) => row.working?.includes(id))].map((row) => ({ tag: row.tag, rank: AT_WORK, at: '', files: row.files?.[id] }))
     .sort((a, b) => (b.tag === tag) - (a.tag === tag) || before(a, b))[0]
   // The one session that reserved it. Its ID in a row comes before the name of its lane: a session that
   // lost a task to another keeps the lane's name.
@@ -53,8 +53,8 @@ export function taskHolds({ tag = null, sessions = [], reservations = [], unland
 
   const holders = new Map(tasks.map(({ id }) => [id, holder(id)]))
   // The tasks of the other sessions that hold their files, the first holder first.
-  const holding = tasks.flatMap(({ id, files }) => {
-    const hold = holders.get(id)
+  const holding = tasks.flatMap(({ id, files: declared }) => {
+    const hold = holders.get(id), files = hold?.files ?? declared
     if (!hold || hold.tag === tag || !files?.length || (hold.rank === RESERVED && waitsForOther(id, hold.tag))) return []
     return [{ ...hold, task: id, files }]
   }).sort(before)

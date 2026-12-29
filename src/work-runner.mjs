@@ -453,12 +453,13 @@ async function runGroup(options, deps, taken) {
     return live
   })
 
+  // → the holds of other sessions that kept a worker from starting, if any.
   const launch = async (role, attempt, slot, review) => {
-    if (stopping) {
+    const stoppedBefore = async () => {
       if (review) await releaseReview({ ...options, review: review.id, reason: 'runner stopped before launch' })
       else await transaction(context.root, (state) => { Object.assign(attemptOf(state, attempt.id), { status: 'blocked', reason: 'runner stopped before launch' }) })
-      return
     }
+    if (stopping) return void await stoppedBefore()
     await recordDecisionWait([])
     await recordHoldWait([])
     const workspace = review?.workspace ?? attempt.workspace
@@ -532,6 +533,15 @@ async function runGroup(options, deps, taken) {
     const brief = role === 'worker' ? await briefFor(context, liveGroup, current, { worker: !current.correction }).catch(() => null) : null
     const handoffs = options.handoff && config.kind === 'builtin' && brief
       ? await workerHandoffs({ root: context.cwd, state: live, brief, env: options.env }).catch(() => []) : []
+    // On the record of every device before its worker starts: another device can have begun a unit on its files since.
+    // Only now, with a tool to run on: a unit that waits for a usage limit is not at work.
+    const first = role === 'worker' && !reservation.begun(attempt.id)
+    if (role === 'worker') {
+      const stopped = await reservation.begin(attempt.id, unitTasks(attempt))
+      if (stopped.length) return stopped
+    }
+    const notStarted = async () => { if (first) await reservation.cancel(attempt.id) }
+    if (stopping) { await notStarted(); return void await stoppedBefore() }
     const reserved = await transaction(context.root, (state) => {
       const entry = attemptOf(state, attempt.id)
       if (role === 'worker' && (entry.status !== 'doing' || entry.owner !== current.owner || entry.taskId !== current.taskId ||
@@ -552,7 +562,7 @@ async function runGroup(options, deps, taken) {
       }
       return true
     })
-    if (!reserved) return
+    if (!reserved) return void await notStarted()
     if (role === 'worker') await announceAccountSwitch(current.workerRoute, route, { root: context.cwd, env: options.env ?? process.env })
     jobs.set(id, job)
     dispatched += 1
@@ -585,7 +595,7 @@ async function runGroup(options, deps, taken) {
         const dispatch = attemptOf(state, attempt.id).dispatch
         if (dispatch.id === id) Object.assign(dispatch, { status: 'failed', inputTooLarge: sent.tooLarge })
       })
-      return
+      return void await notStarted()
     }
     const file = createWriteStream(log, { flags: 'a', mode: 0o600 })
     // A log write failure must not end the dispatch. The record never holds log content (it reaches
@@ -646,6 +656,7 @@ async function runGroup(options, deps, taken) {
       if (dispatch.id !== id) fail('dispatch ownership changed')
       Object.assign(dispatch, { pid: child.pid ?? null, status: child.pid ? 'running' : 'failed' })
     })
+    if (!child.pid) await notStarted()
   }
 
   // A worker that needs a planning decision files it and frees its slot; its partial work
@@ -929,14 +940,12 @@ async function runGroup(options, deps, taken) {
             await transaction(context.root, (live) => { Object.assign(attemptOf(live, attempt.id), { status: 'blocked', reason: 'worker retry limit; inspect review findings' }) })
             failures.push({ attempt: attempt.id, error: 'worker retry limit' }); continue
           }
-          // On the record of every device before its worker starts: another device can have begun a unit on its files since.
-          const stopped = await reservation.begin(attempt.id, unitTasks(attempt))
-          if (stopped.length) {
+          const stopped = await launch('worker', attempt, slot)
+          if (stopped) {
             waiting.set(attempt.id, stopped)
             for (const { id } of stopped) passedOver.add(id)
-            watching = true; continue
+            watching = true
           }
-          await launch('worker', attempt, slot)
         }
         for (let slot = 1; slot <= limits.reviewers && !stopping && dispatched < config.maxDispatches; slot += 1) {
           if ([...jobs.values()].some((job) => job.role === 'reviewer' && job.slot === slot)) continue

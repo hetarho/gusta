@@ -5,13 +5,17 @@ import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { openCoord } from '../src/coord-branch.mjs'
-import { applyEvent, readSessions } from '../src/coord-doc.mjs'
+import { applyEvent, isoMinute, readSessions } from '../src/coord-doc.mjs'
+import { heldTasks } from '../src/vibe-coord.mjs'
+import { vibeSession } from '../src/vibe-session.mjs'
 import { startWork, configureWork, claimWork, claimNextWork, submitWork, workBoard } from '../src/work-groups.mjs'
 import { claimReview, finishReview } from '../src/work-review.mjs'
 import { openReservation } from '../src/work-reservation.mjs'
 import { runWork } from '../src/work-runner.mjs'
 import { readRuntime, transaction } from '../src/work-runtime.mjs'
-import { git, checkFile, commit, complete, laneFixture, laneAdapter, laneTask } from './helpers/work-fixture.mjs'
+import { buildCatalog } from '../src/agent-catalog.mjs'
+import { recordLimit } from '../src/provider-limits.mjs'
+import { git, checkFile, commit, complete, laneFixture, laneAdapter, laneTask, providerStubs } from './helpers/work-fixture.mjs'
 
 const verify = [checkFile('spec/ssot/ARCH.md')]
 const runtime = (setup) => path.join(setup.root, '.git/gusta/v1')
@@ -333,4 +337,42 @@ test('of two groups that begin units on one file at once, the one the remote too
   // From now on it is the other that waits, and a heartbeat keeps the record as it is.
   await reservation.tick()
   assert.deepEqual([(await mine()).working, reservation.error], [['T002'], null])
+})
+
+test('a unit split off during a run holds its files on a device whose planning does not know it', async (t) => {
+  const { setup, group, device } = await sharedFile(t, 'split-files', { tasks: 'T001' })
+  const reservation = openReservation(group, { working: async (begun) => begun.has('x') ? ['T004'] : [] })
+  const mine = async () => (await device.shared()).reserved.find(({ tag }) => tag === group.integrationTag)
+  await reservation.start()
+  const file = path.join(group.path, 'spec/tasks/T004.lane.md'), state = path.join(group.path, 'spec/STATE.md')
+  const plan = async (touches) => { await writeFile(file, laneTask('T004', '-', '-').replace('touches:-', `touches:${touches}`)); await commit(group.path, 'plan') }
+  await writeFile(state, (await readFile(state, 'utf8')).replace(/(\| T003 [^\n]*\n)/, '$1| T004 | lane | ARCH | - | todo |\n'))
+  await plan('src/shared.mjs')
+  assert.deepEqual(await reservation.begin('x', ['T004']), [])
+  await device.write({ type: 'reserve', lanes: [], tasks: ['T002'] })
+  // The other device: its checkout has T002 on the same file and no T004.
+  const clone = path.join(setup.temporary, 'device')
+  const blocked = async () => {
+    const session = await vibeSession({ targetRoot: clone })
+    return (await heldTasks(session, { tag: 'other', doc: await device.shared(), now: isoMinute() })).filter(({ reason }) => reason === 'files').map(({ id, tag, file: held, with: task }) => [id, tag, held, task])
+  }
+  assert.deepEqual(await blocked(), ['T002', 'T003'].map((id) => [id, group.integrationTag, 'src/shared.mjs', 'T004']))
+  // Planning changes what the unit at work declares: the next heartbeat says so.
+  await plan('src/moved.mjs')
+  await reservation.tick()
+  assert.deepEqual([(await mine()).files, await blocked()], [{ T004: ['src/moved.mjs'] }, []])
+  await reservation.cancel('x')
+  assert.deepEqual([(await mine()).working, reservation.error], [undefined, null])
+})
+
+test('a unit that finds every tool at its limit never stands as at work', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', '-']])
+  const group = await startWork({ ...setup, name: 'limited' })
+  const env = await providerStubs(setup, ''), models = [{ model: 'opus', efforts: ['low', 'medium', 'high'], context: null }]
+  await recordLimit(runtime(setup), { tool: 'claude', kind: 'usage-limit', resetAt: new Date(Date.now() + 3600000).toISOString() })
+  const result = await runWork({ ...setup, work: group.id, env, verify, autopilot: true, pollMs: 20, limitWaitMs: 1000 }, { catalog: () => buildCatalog({ claude: { installed: true, loggedIn: true, models } }, ['claude']) })
+  assert.deepEqual([result.outcome, result.dispatched], ['usage-limit', 0], JSON.stringify(result))
+  const history = (await git(setup.root, 'log', '-p', '--format=', 'gusta', '--', 'SESSIONS.md')).stdout
+  assert.match(history, /\| tag \| at \| lanes \| tasks \|/)
+  assert.doesNotMatch(history, /working \|/)
 })

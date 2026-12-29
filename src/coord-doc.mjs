@@ -14,7 +14,8 @@ export const EMPTY_SESSIONS = '---\ngusta-kind: sessions\n---\n# SESSIONS\n> Run
 export const UNLANDED_HEADER = ['| id | tag | branch | commit | at |', '|---|---|---|---|---|']
 const RESERVED_HEADER = ['| tag | at | lanes | tasks |', '|---|---|---|---|']
 // With what a session of several workers has at work, which its one `doing` cell cannot hold. Only a record with such a
-// row has the column.
+// row has the column. A task stands there with the files it declares (`T001:src/a/,src/b.mjs`): one that was planned
+// during the run may be in no planning copy another device has.
 const WORKING_HEADER = ['| tag | at | lanes | tasks | working |', '|---|---|---|---|---|']
 export const STALE_MINUTES = 90
 // A heartbeat that only moves `at` is committed once the row is this old: well before the row
@@ -50,8 +51,18 @@ const names = (values, pattern) => {
 // A lanes or tasks cell of `## reserved`: names with a space between, `-` for none.
 const nameCell = (values, pattern) => names(values, pattern).join(' ') || '-'
 const readNames = (value, pattern) => value.split(/\s+/).filter((name) => pattern.test(name))
-const withWorking = ({ tag, at, lanes, tasks }, working) => ({ tag, at, lanes, tasks, ...(working.length ? { working } : {}) })
-const reservation = (row) => { const [tag, at, lanes, tasks, working] = padded(row, 5); return withWorking({ tag, at, lanes: readNames(lanes, LANE), tasks: readNames(tasks, TASK_ID) }, readNames(working, TASK_ID)) }
+// working: task IDs. files: what those of them that declare any declare, by ID.
+const withWorking = ({ tag, at, lanes, tasks }, working, files = {}) => {
+  const declared = working.filter((id) => files[id]?.length).map((id) => [id, files[id]])
+  return { tag, at, lanes, tasks, ...(working.length ? { working } : {}), ...(declared.length ? { files: Object.fromEntries(declared) } : {}) }
+}
+const workingCell = ({ working = [], files = {} }) => working.map((id) => files[id] ? `${id}:${files[id].map((file) => file.replace(/[%|,\s]/g, encodeURIComponent)).join(',')}` : id).join(' ') || '-'
+const readWorking = (value) => value.split(/\s+/).map((entry) => /^([^:]+)(?::(.+))?$/.exec(entry)).filter((found) => found && TASK_ID.test(found[1]))
+  .map(([, id, files]) => [id, (files?.split(',') ?? []).filter(Boolean).map((file) => file.replace(/%(?:25|7C|2C|20)/gi, decodeURIComponent))])
+const reservation = (row) => {
+  const [tag, at, lanes, tasks, cell] = padded(row, 5), working = readWorking(cell)
+  return withWorking({ tag, at, lanes: readNames(lanes, LANE), tasks: readNames(tasks, TASK_ID) }, working.map(([id]) => id), Object.fromEntries(working))
+}
 const standsFor = ({ lanes, tasks, working = [] }) => lanes.length + tasks.length + working.length > 0
 
 // A task this session may not take. owner is the tag holding it, reason how: `claimed` (a live
@@ -162,7 +173,7 @@ export function splitState(stateText, { rows: withRows = true, line: keepLine = 
 
 const rowOf = (rows, tag) => rows.find((row) => row.tag === tag)
 // The row with `tasks` alone: one it lost is no longer its own at work either.
-const keepTasks = (row, tasks) => withWorking({ ...row, tasks }, (row.working ?? []).filter((id) => tasks.includes(id) || !row.tasks.includes(id)))
+const keepTasks = (row, tasks) => withWorking({ ...row, tasks }, (row.working ?? []).filter((id) => tasks.includes(id) || !row.tasks.includes(id)), row.files)
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 
 // The log line of a reservation its session ended itself, as against one released as stale. → tag, time and,
@@ -187,8 +198,10 @@ function mergeReserved(base, ours, theirs) {
       if (same(before, our)) return [their]
       if (same(before, their)) return [our]
       const [was, here, there] = [before, our, their].map((row) => row?.working ?? [])
+      // The files of a task follow the side that changed them.
+      const moved = Object.entries(their.files ?? {}).filter(([id, files]) => !same(before?.files?.[id], files))
       return [withWorking({ tag, at: our.at < their.at ? our.at : their.at, lanes: names([...our.lanes, ...their.lanes], LANE), tasks: names([...our.tasks, ...their.tasks], TASK_ID) },
-        names([...here, ...there].filter((id) => !was.includes(id) || (here.includes(id) && there.includes(id))), TASK_ID))]
+        names([...here, ...there].filter((id) => !was.includes(id) || (here.includes(id) && there.includes(id))), TASK_ID), { ...their.files, ...our.files, ...Object.fromEntries(moved) })]
     }
     const kept = our ?? their
     return !same(before, kept) || seen(our ? ours : theirs, tag) > seen(base, tag) ? [kept] : []
@@ -324,7 +337,7 @@ const writeUnlanded = (text, rows) => writeSection(text, 'unlanded', rows.length
 const writeRequests = (text, lines) => writeSection(text, 'requests', lines, ['reserved', 'unlanded', 'log'])
 const reservedTable = (rows) => {
   const wide = rows.some((row) => row.working)
-  return [...(wide ? WORKING_HEADER : RESERVED_HEADER), ...rows.map((row) => rowLine([row.tag, row.at, nameCell(row.lanes, LANE), nameCell(row.tasks, TASK_ID), ...(wide ? [nameCell(row.working, TASK_ID)] : [])]))]
+  return [...(wide ? WORKING_HEADER : RESERVED_HEADER), ...rows.map((row) => rowLine([row.tag, row.at, nameCell(row.lanes, LANE), nameCell(row.tasks, TASK_ID), ...(wide ? [workingCell(row)] : [])]))]
 }
 const writeReserved = (text, rows) => writeSection(text, 'reserved', rows.length ? reservedTable(rows) : [], ['unlanded', 'log'])
 
@@ -365,18 +378,18 @@ const EVENTS = {
     need(rowOf(readSessions(text).active, tag), `예약하려면 세션 ${tag}의 행이 먼저 있어야 합니다.`)
     const { text: free, released } = takeOver(text, { tag, tasks: wanted.tasks, now, live })
     const rows = readSessions(free).reserved, previous = rowOf(rows, tag)
-    const row = withWorking({ tag, at: previous?.at ?? now, lanes: names([...previous?.lanes ?? [], ...wanted.lanes], LANE), tasks: names([...previous?.tasks ?? [], ...wanted.tasks], TASK_ID) }, previous?.working ?? [])
+    const row = withWorking({ tag, at: previous?.at ?? now, lanes: names([...previous?.lanes ?? [], ...wanted.lanes], LANE), tasks: names([...previous?.tasks ?? [], ...wanted.tasks], TASK_ID) }, previous?.working ?? [], previous?.files)
     if (same(previous, row)) return { text: free, changed: released.length > 0, released }
     return { text: writeReserved(free, previous ? rows.map((entry) => entry === previous ? row : entry) : [...rows, row]), changed: true, released }
   },
-  // All the tasks a session of several workers has at work now. They hold their files like the `doing` of a row, also
-  // one that this session has not reserved itself.
-  'at-work'(text, { tag, tasks, now }) {
+  // All the tasks a session of several workers has at work now, with the `files` they declare by ID. They hold those
+  // like the `doing` of a row, also one that this session has not reserved itself.
+  'at-work'(text, { tag, tasks, files, now }) {
     timed(now)
     const rows = readSessions(text).reserved, previous = rowOf(rows, tag), working = names(tasks, TASK_ID)
-    if (same(previous?.working ?? [], working)) return { text, changed: false }
+    const row = withWorking(previous ?? { tag, at: now, lanes: [], tasks: [] }, working, files)
+    if (same([previous?.working, previous?.files], [row.working, row.files])) return { text, changed: false }
     need(rowOf(readSessions(text).active, tag), `작업 중인 태스크를 적으려면 세션 ${tag}의 행이 먼저 있어야 합니다.`)
-    const row = withWorking(previous ?? { tag, at: now, lanes: [], tasks: [] }, working)
     return { text: writeReserved(text, (previous ? rows.map((entry) => entry === previous ? row : entry) : [...rows, row]).filter(standsFor)), changed: true }
   },
   // The reservation ends and the session goes on. With `now` the end is logged, also where this copy holds no row:

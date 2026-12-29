@@ -437,3 +437,15 @@ test('at-work: 워커가 여럿인 세션의 작업 중 태스크는 예약 줄�
   assert.deepEqual([reservations(won.text), working(won.text)], [['aaaa::T001 T003', 'bbbb::T002'], ['T001']])
   assert.deepEqual(working(applyEvent(base, { type: 'reserved-keep', tag: 'aaaa', lanes: [], tasks: ['T002', 'T003'] }).text), ['T002'])
 })
+
+test('at-work: 작업 중인 태스크는 선언한 파일과 함께 실리고, 병합은 파일을 바꾼 쪽을 따른다', () => {
+  const row = (text) => readSessions(text).reserved.find(({ tag }) => tag === 'aaaa')
+  const mark = (files) => ({ type: 'at-work', tag: 'aaaa', tasks: Object.keys(files), files, now: at(1) })
+  const base = apply(PAIR, reserve('aaaa', ['T001']), mark({ T001: ['src/a/', 'src/b|c,d%.mjs'], T002: null }))
+  assert.ok(base.includes('| T001 | T001:src/a/,src/b%7Cc%2Cd%25.mjs T002 |\n'), base)
+  assert.deepEqual([row(base).working, row(base).files], [['T001', 'T002'], { T001: ['src/a/', 'src/b|c,d%.mjs'] }])
+  assert.equal(applyEvent(base, mark({ T001: ['src/a/', 'src/b|c,d%.mjs'], T002: null })).changed, false)
+  const ours = apply(base, mark({ T001: ['src/new.mjs'], T002: null })), theirs = apply(base, session('aaaa', { now: at(2) }), reserve('aaaa', ['T004']))
+  for (const [left, right] of [[ours, theirs], [theirs, ours]]) assert.deepEqual(row(mergeSessions(base, left, right).text).files, { T001: ['src/new.mjs'] })
+  assert.equal(row(apply(base, mark({ T002: null }))).files, undefined)
+})
