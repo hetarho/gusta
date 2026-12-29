@@ -35,6 +35,7 @@ gusta-kind: sessions
 - 261229 decided T846: L3 quality ¦ 구현 실행의 마지막 리뷰 지적 두 건 가운데 무엇을 고칠지 정해야 했습니다. ¦ 마감을 막을 수 있는 문제만 고치고, 멈춘 이유의 이름이 달라지는 드문 경우는 그대로 둡니다. ¦ 반영할 브랜치를 정하지 않은 프로젝트에서 다른 세션을 기다리다 끝난 실행이 held-by-others 대신 integration-waiting으로 표시될 수 있습니다. 소유자가 대화에서 고른 안입니다. 대안: 두 지적을 모두 고치기.
 
 ## log
+- 261229 gusta-create-task T869..T877: gap reading settled in ARCH r94 and the impl notes
 - 261229 sketch delegated-pace: documented as ARCH-52 r93, T869 to T876 and T877; ideation delegated-pace converted; task gaps not run
 - 261229 T851 integrated
 - 261229 T846 integrated
@@ -54,4 +55,3 @@ gusta-kind: sessions
 - 261229 T867 done
 - 261229 T866 done
 - 261229 T814 done
-- 261229 T864 done
