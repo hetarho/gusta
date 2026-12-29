@@ -82,8 +82,8 @@ function fakeEngine() {
         send({ type: 'start', text })
         if (text === 'wait') return
         send({ type: 'progress', text: 'reading' })
-        // Option buttons: an ordinary answer posts no notice (WEB-4).
-        send({ type: 'answer', text: `Finished: ${text}`, choices: ['Go on', 'Enough'], error: false, approval: null })
+        // Option buttons: an ordinary answer posts no notice (WEB-4). `plain` gets one, which asks nothing.
+        send({ type: 'answer', text: `Finished: ${text}`, ...(text !== 'plain' && { choices: ['Go on', 'Enough'] }), error: false, approval: null })
         if (text === 'run') { world.working = true; await chat.runs(chat.id, { tag: 'run01', works: [] }); send({ type: 'run', state: 'working', status: { step: '#1' } }) }
       },
       dispose() { live = false },
@@ -164,8 +164,12 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   assert.deepEqual([data.project, data.links], [{ id, name: 'app' }, { room: `/rooms/${id}` }])
   const inRoom = kind => seen.filter(event => event.stream === stream && event.kind === kind).map(event => event.data)
   assert.deepEqual(inRoom('frame').map(data => data.type), ['ready', 'start', 'progress', 'answer'])
-  // The room's stream also carries the record of its conversation, here with the result of the turn.
-  await until(event => event.stream === stream && event.kind === 'conversations' && event.data.id === engine.conversation && event.data.state === 'idle' && event.data.result)
+  // The room's stream also carries the record of its conversation, here with the result of the turn. Its answer has option
+  // buttons, so it asks the owner (WEB-39).
+  const asked = await until(event => event.stream === stream && event.kind === 'conversations' && event.data.id === engine.conversation && event.data.state === 'question' && event.data.result)
+  // While it asks, a hand-over would go to a new conversation (WEB-2). The owner's next message ends that.
+  assert.equal((await first.call('POST', `/api/rooms/${id}/frame`, { type: 'send', text: 'plain' })).status, 200)
+  await until(event => event.stream === stream && event.kind === 'conversations' && event.data.id === engine.conversation && event.data.state === 'idle' && event.data.result > asked.data.result)
 
   const file = path.join(base, 'request.md')
   let output = ''
@@ -182,7 +186,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   // The run holds that conversation, so the hand-over goes to a new one, which is refused in this
   // project without a commit (WEB-41). The working conversation gets nothing.
   await assert.rejects(handover('more'), /This project has no commit yet, and only one conversation can work until the first commit\./)
-  assert.deepEqual([engine.received, engine.opened.length], [['hello', 'run'], 1])
+  assert.deepEqual([engine.received, engine.opened.length], [['hello', 'plain', 'run'], 1])
 
   const before = (await first.call('GET', '/api/notices')).body
   assert.equal(before.length, 2)
@@ -203,7 +207,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   assert.deepEqual(engine.opened.at(-1), { lobby: undefined, conversation })
   engine.end()
   await resumed.until(notice('done', 'Saved: 1 (Faster start). Held: 0.'))
-  assert.deepEqual(engine.received, ['hello', 'run'])
+  assert.deepEqual(engine.received, ['hello', 'plain', 'run'])
 })
 
 test('a run whose turn the stop cut short is locked again after the start, and its end is noticed', { timeout: 20000, skip: process.platform === 'win32' }, async t => {

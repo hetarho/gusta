@@ -805,6 +805,24 @@ test('a room is told how a request ended when no command read the end in time', 
   assert.deepEqual(sent, expected)
 })
 
+test('an end that came during a turn is told after it also when the answer has option buttons, but not beside a proposal', async t => {
+  const { rooms, sent, journal, pass, ask, finish } = await channel(t)
+  const answer = async frame => {
+    journal.append('room:a', 'frame', { type: 'answer', text: 'ok', ...frame }, 'one')
+    rooms.busy = false
+    journal.append('room:a', 'conversations', { id: 'one', state: 'question' })
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  const id = await ask()
+  rooms.busy = true
+  await finish(id, 'done', 'Installed.')
+  await pass()
+  await answer({ choices: ['Go on'], approval: { action: 'plan' } })
+  assert.deepEqual(sent, [])
+  await answer({ choices: ['Go on'], approval: null })
+  assert.deepEqual(sent, [['a', `Rights request ${id} (containers): done — Installed.`]])
+})
+
 test('a command that confirms the end it read leaves the room without a message', async t => {
   const { rights, sent, pass, idle, ask, finish } = await channel(t)
   const id = await ask()
