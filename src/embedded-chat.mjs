@@ -22,9 +22,11 @@ import { translator } from './ui-language.mjs'
 // lists that effort is fitted to, once per chat and only when an effort is set. Under a launcher the tools are asked
 // outside the project, as for the sign-in: there they run as the service user and must not read the project's settings (ARCH-18).
 // `project`, `guarded` and `whole`: see createChat in src/chat.mjs. The coordinator runs in `root`.
+// `storedLimits()` resolves to the limits an account is chosen by, where more than the record of `limitsDirectory` counts.
+// What a turn observes is still written to that record alone.
 // `onSession({ tool, id })` hears the native session of the conversation as its tool names it, without `id` when it is cleared.
 export function embeddedChat({ root, project = root, guarded, whole, orchestrator: provider, model, modelChoice, effortChoice = () => coordinatorEffort({ root: project, global: lobby }), modelCatalog,
-  account, selectRoute, lobby = false, limitsDirectory, launcher, access, skill, instructions, env, progress = () => {}, onPlan, onModel, onSession, notify, inlinePreview, language, conversation }) {
+  account, selectRoute, lobby = false, limitsDirectory, storedLimits, launcher, access, skill, instructions, env, progress = () => {}, onPlan, onModel, onSession, notify, inlinePreview, language, conversation }) {
   const options = { root, project, guarded, whole, provider, model, language, conversation, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
   modelCatalog ??= () => launcher ? agentCatalog({ targetRoot: launcher.outside, env }, { limits: () => null }) : agentCatalog({ targetRoot: root, env })
   let current = { tool: provider, account }
@@ -39,6 +41,10 @@ export function embeddedChat({ root, project = root, guarded, whole, orchestrato
     return { tools: [{ tool: provider, installed: true, status: 'ok', accounts: profiles }], options: [] }
   })
   const runtime = () => limitsDirectory ?? (lobby ? null : (directory ??= limitsRuntime(root)))
+  async function ownLimits() {
+    const dir = await runtime()
+    return dir ? readLimits(dir) : null
+  }
   // Returns the failure with its account and the reset that was recorded.
   async function observe(route, usage, failure) {
     if (failure) failure = { ...failure, account: route.account ?? DEFAULT_ACCOUNT }
@@ -60,8 +66,7 @@ export function embeddedChat({ root, project = root, guarded, whole, orchestrato
     const policy = policyFromSettings(settings)
     const exclusions = policy.excludedAccounts?.filter(id => id.startsWith(provider + '/'))
     const several = Boolean(entries.length || exclusions?.length || checkSignIn)
-    const dir = await runtime(), now = Date.now()
-    const limits = dir ? await readLimits(dir) : { entries: [] }
+    const limits = await (storedLimits ?? ownLimits)() ?? { entries: [] }, now = Date.now()
     const selected = modelChoice ? models?.[provider] ?? undefined : model
     // What stops the tool or a group of its models, not one model family alone.
     const wide = limit => !limit.family || limit.families

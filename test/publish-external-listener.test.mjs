@@ -59,7 +59,7 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
         { ...newRoomConversation, handler: note('control newConversation') },
         { ...roomProgress, handler: async ({ params }) => (await rooms.progress?.(), { at: 'now', previews: [{ id: 'p', branch: 'feature', url: `https://${params.id}.example`, openedAt: 'now', port: SECRET }], proposals: [{ kind: 'yammy', id: 'yammy:a', title: 'A', secret: SECRET }], running: { count: 1, sessions: [{ kind: 'loop', tag: 'night', secret: SECRET }] }, waiting: { count: 1, parked: [{ id: 'p', text: SECRET }] }, inbox: { decided: 1 }, secret: SECRET }) },
         { ...roomExhibits, handler: () => ({
-          sketch: { waiting: [{ slug: 's', title: 'S', day: '2026-01-01', secret: SECRET, options: [{ name: 'a', address: 'https://s.example/a.html', approach: 'plain', secret: SECRET }] }], past: [],
+          sketch: { waiting: [{ slug: 's', title: 'S', day: '2026-01-01', pick: 'a', secret: SECRET, options: [{ name: 'a', address: 'https://s.example/a.html', approach: 'plain', secret: SECRET }] }], past: [],
             unsaved: [{ slug: 'u', address: 'https://u.example', day: '2026-01-02', conversation: 'c', port: SECRET }] },
           showcase: { waiting: [{ slug: 'feature', title: 'feature', day: null, single: true, port: SECRET, options: [{ name: 'feature', address: 'https://feature.example' }] }], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false, secret: SECRET }] }, secret: SECRET,
         }) },
@@ -304,7 +304,7 @@ test('progress, exhibit and release answers are scoped to the rooms of the sessi
   const unknown = await get('/api/unknown')
   const exhibits = await get('/api/rooms/a/exhibits')
   assert.deepEqual([exhibits.status, exhibits.json()], [200, {
-    sketch: { waiting: [{ slug: 's', title: 'S', day: '2026-01-01', options: [{ name: 'a', address: 'https://s.example/a.html', approach: 'plain' }] }], past: [],
+    sketch: { waiting: [{ slug: 's', title: 'S', day: '2026-01-01', pick: 'a', options: [{ name: 'a', address: 'https://s.example/a.html', approach: 'plain' }] }], past: [],
       unsaved: [{ slug: 'u', address: 'https://u.example', day: '2026-01-02', conversation: 'c' }] },
     // A branch's working screen stays a showcase of one option outside too.
     showcase: { waiting: [{ slug: 'feature', title: 'feature', day: null, single: true, options: [{ name: 'feature', address: 'https://feature.example' }] }], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false }] },

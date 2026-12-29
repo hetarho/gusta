@@ -289,6 +289,22 @@ test('Stop ends the unit of the turn and nothing else, and a finished turn stops
   await assert.rejects(coordinator.ask('third', undefined, new AbortController().signal), /claude CLI was not found/)
 })
 
+test('a command of the CLI runs as the project user in a unit that is killed whole, without an account of the server', linux, async t => {
+  const { commands, launcher, folder } = machine(t), args = ['vibe', 'yammy', 'run-next', '--json']
+  const launched = await launcher.prepareCli({ args, cwd: '/srv/gusta/app' }), [name] = readdirSync(folder), file = path.join(folder, name), unit = `gusta-yammy-${name}.service`
+  assert.deepEqual([launched.command, ...launched.args], ['sudo', '-n', 'systemd-run', `--unit=${unit}`, '--uid=gusta-work',
+    '--property=KillMode=control-group', '--property=KillSignal=SIGKILL', '--property=UMask=0027', `--property=EnvironmentFile=${file}`, '--working-directory=/srv/gusta/app',
+    '--expand-environment=no', '--pipe', '--wait', '--collect', '--quiet', '--', '/opt/gusta-hyper-running/bin/node', '/opt/gusta-hyper-running/gusta/bin/gusta.mjs', ...args])
+  const lines = readFileSync(file, 'utf8')
+  assert.match(lines, /^HOME="\/home\/gusta-work"$/m)
+  assert.doesNotMatch(lines, /CLAUDE_|ANTHROPIC|GH_TOKEN|SSH_AUTH_SOCK|LOCAL_TOKEN/)
+  await launched.stop(new Promise(() => {}))
+  assert.deepEqual([commands, readdirSync(folder)], [[['admin', 'systemctl', 'stop', unit]], []])
+  // Those that a killed server left behind.
+  await launcher.endCli()
+  assert.deepEqual(commands.at(-1), ['admin', 'systemctl', 'stop', 'gusta-yammy-*.service'])
+})
+
 test('images a tool opens are handed to the project user for the turn', linux, async t => {
   const { commands, env, launcher } = machine(t)
   const child = client([{ type: 'thread.started', thread_id: 't1' }, { type: 'item.completed', item: { type: 'agent_message', text: 'seen' } }, { type: 'turn.completed' }])

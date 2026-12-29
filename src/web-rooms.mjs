@@ -27,7 +27,8 @@ import { findWorkspace, followLand, hasStart, removeWorkspace, sweepWorkspaces, 
 import { coordinatorSkill } from './orchestrator.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { registeredProjects } from './project-registry.mjs'
-import { accountKey, activeLimits, limitHolds, limitsRuntime, limitTimes, readLimits, routingUsage } from './provider-limits.mjs'
+import { orchestratorTool } from './orchestrator-tool.mjs'
+import { accountKey, accountPace, activeLimits, fiveHourShare, latestLimits, limitHolds, limitsRuntime, limitStore, limitTimes, projectLimits, readLimits, routingUsage } from './provider-limits.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { readSettings, vibeSettings } from './settings.mjs'
 import { RESUMES_ANYWHERE } from './tui-coordinator.mjs'
@@ -76,7 +77,8 @@ export function create(context) {
   const rooms = new Map()
   // Project id → the conversations with something waiting outside their engine. It outlasts the engines and the room.
   // The key is the conversation the caller named, or null. The value is the one it stands in, null while the room has none.
-  const flags = { rights: new Map(), live: new Map() }
+  // `yammy`: the request of a Yammy run to the owner (ARCH-50).
+  const flags = { rights: new Map(), live: new Map(), yammy: new Map() }
   // Project id → the state of its GUSTA as read last (WEB-46), null while it is not known. It outlasts the room too.
   const kits = new Map()
   // The version whose code runs. The file on disk can be another one after an update that waits for a restart.
@@ -130,8 +132,16 @@ export function create(context) {
   let digests = new Map(Object.entries(loadTokens()))
   // Outside every project, as the launcher's `outside`: a tool that ran in one would read the project's settings.
   const outside = webStateDir(env)
-  // Where the limits of project sessions are kept on a server with the two users: it cannot write in a project.
+  // Where the limits of the rooms' coordinators are kept on a server with the two users: it cannot write in a project.
   const limitsDirectory = path.join(outside, 'lobby')
+  // The limits a room chooses its tool and account by, null without a record. With the two users the sessions that a
+  // coordinator starts write the project's record, so the later of both counts (ARCH-16).
+  async function limitsOf(root, users) {
+    if (!users) return projectLimits(root).catch(() => null)
+    const [own, project] = await Promise.all([readLimits(limitsDirectory), users.invoke('./provider-limits.mjs', 'projectLimits', root).catch(() => null)])
+    // The answer is project data: `limitStore` drops what is no figure and no limit.
+    return latestLimits([own, limitStore(JSON.stringify(project))])
+  }
   const signIn = (tool, label) => (deps.accountSignIn ?? accountSignIn)(tool, label, { env, cwd: outside })
   const toolbox = toolCatalog({ clock, signIn, read: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: outside, env }, { limits: () => null }) })
   const policyOf = async root => policyFromSettings((await readSettings({ root })).settings)
@@ -259,6 +269,8 @@ export function create(context) {
       turn: false, locked: false, approval: false, choices: false, questions: false, seen: false, stopped: false, interrupted: false,
       // The number of turns that began since the room was opened.
       began: 0,
+      // The tool an automatic conversation moved to, null on the default one (ARCH-52). It outlasts the engine.
+      automatic: null,
     })
     return room.talks.get(id)
   }
@@ -287,11 +299,21 @@ export function create(context) {
 
   const flagged = id => Object.values(flags).some(waiting => waiting.has(id))
 
+  // The Yammy run that works in the room (WEB-64) as { conversation, deadline, step }, or null.
+  const yammyOf = id => context.services.yammy?.now(id) ?? null
+
+  // Between two messages of a Yammy run its conversation works too, whatever the last answer asked: the planning agent answers it.
   function stateOf(room, talk) {
-    // The owner's answer is needed even while a turn or a run works: its session waits for it (WEB-18).
-    for (const waiting of Object.values(flags)) {
-      if ([...waiting.get(room.project.id)?.values() ?? []].some(id => (id ?? conversations.last(room.place)) === talk.id)) return 'question'
-    }
+    const state = ownState(room, talk)
+    return yammyOf(room.project.id)?.conversation === talk.id && !flaggedIn(room, talk) ? 'working' : state
+  }
+
+  // The owner's answer is needed even while a turn or a run works: its session waits for it (WEB-18).
+  const flaggedIn = (room, talk) => Object.values(flags).some(waiting =>
+    [...waiting.get(room.project.id)?.values() ?? []].some(id => (id ?? conversations.last(room.place)) === talk.id))
+
+  function ownState(room, talk) {
+    if (flaggedIn(room, talk)) return 'question'
     if (talk.stopped) return 'stopped'
     if (talk.locked) return 'locked'
     if ((talk.approval || talk.choices || talk.questions) && !talk.seen) return 'question'
@@ -309,12 +331,13 @@ export function create(context) {
     return { state, status: views.find(view => view.state === state)?.status ?? '' }
   }
 
-  function settle(room, talk) {
+  // `always`: something else than the state changed too.
+  function settle(room, talk, always = false) {
     if (talk) conversations.setState(room.place, talk.id, view(room, talk))
     const { id, name } = room.project, { state, status } = roomView(id)
-    if (state === room.state) return
+    if (state === room.state && !always) return
     room.state = state
-    journal.append('lobby', 'rooms', { id, name, state, status, kit: kits.get(id) ?? null })
+    journal.append('lobby', 'rooms', { id, name, state, status, kit: kits.get(id) ?? null, yammy: yammyOf(id) })
   }
 
   // Reads the state of a project's GUSTA and tells every client when it changed. A read that fails leaves what was known:
@@ -335,7 +358,7 @@ export function create(context) {
       const changed = !isDeepStrictEqual(kits.get(id), kit)
       kitRead.set(id, read)
       kits.set(id, kit)
-      if (changed) journal.append('lobby', 'rooms', { id, name, ...roomView(id), kit })
+      if (changed) journal.append('lobby', 'rooms', { id, name, ...roomView(id), kit, yammy: yammyOf(id) })
       if (changed && delivering && !trying.has(id) && !isHeld(kit)) deliverKept(id)
     } catch { /* As above. */ }
     return kits.get(id) ?? null
@@ -541,14 +564,17 @@ export function create(context) {
   const failed = (room, talk, session, error) => onFrame(room, talk, session, { type: 'fatal', text: String(error?.message ?? error).slice(0, 1000) })
 
   // The tool the project's coordinator opens with, and what was read to know it. It throws when none can run.
-  // `chosen`: the tool the owner chose, null for automatic. `base`: the tool automatic began with, for an open conversation.
-  async function toolOf(root, chosen = null, base = null) {
+  // `chosen`: the tool the owner chose, null for automatic. `current`: the tool an automatic conversation moved to.
+  // `base`: the default tool an open engine began with.
+  async function toolOf(root, chosen, { current = null, base = null } = {}) {
     const users = await access()
     const { settings, values } = await readSettings({ root })
     const policy = policyFromSettings(settings), launcher = launcherOf(users), entries = accounts()
-    // Without an explicit tool the engine opens read-only.
-    if (!chosen) base ??= AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : await automaticTool(policy, users, entries)
-    const provider = chosen ?? await openTool(root, base, { policy, users, entries })
+    if (!chosen) {
+      base = [base, values.orchestrator].find(tool => policy.tools.includes(tool) && allowedLabels(policy, tool, entries).length)
+        ?? await automaticTool(policy, users, entries)
+    }
+    const provider = chosen ?? await openTool(root, { base, current, policy, users, entries })
     if (launcher) await refuseLobbyTool(provider, allowedLabels(policy, provider, entries), launcher.signedIn)
     return { provider, base, users, values }
   }
@@ -571,34 +597,37 @@ export function create(context) {
     return best
   }
 
-  // The tool automatic goes on with (WEB-38): `base` while it has an account under the policy's switch, else the first
-  // tool of the policy that stands better, is signed in and has GUSTA in the project. `base` when none does.
-  async function openTool(root, base, { policy, users, entries }) {
-    const directory = users ? limitsDirectory : await limitsRuntime(root).catch(() => null), now = clock()
-    if (!directory) return base
-    const limits = await readLimits(directory), usage = routingUsage(limits, [...new Set([base, ...policy.tools])], now)
+  // The tool automatic goes on with (ARCH-52): `base`, or a tool of the policy that is signed in and has GUSTA in the
+  // project.
+  async function openTool(root, { base, current, policy, users, entries }) {
+    if (!base) return base
+    const limits = await limitsOf(root, users), now = clock()
+    if (!limits) return base
+    const usage = routingUsage(limits, policy.tools, now)
     // A limit of one model family is left to the tool, as in `checkChosen`.
     const held = activeLimits(limits, now).filter(limit => limit.families ? limitHolds(limit, { tool: limit.tool }) : !limit.family)
-    // 2: an account under the switch, 1: only accounts past it, 0: none.
-    async function standing(tool, ask) {
-      const labels = allowedLabels(policy, tool, entries)
-      let free = labels.filter(label => !held.some(({ tool: name, account = DEFAULT_ACCOUNT }) => name === tool && account === label))
-      // A signed-out account is no way on. The tool of the conversation is asked only when a limit leaves some of its accounts.
-      if (ask || free.length < labels.length) {
-        const states = await Promise.all(free.map(label => signInOf(tool, users)(tool, label).catch(() => null)))
-        free = free.filter((_, index) => states[index] !== false)
-      }
-      return !free.length ? 0 : free.some(label => !(usage[accountKey(tool, label)] >= (policy.switchAt ?? Infinity))) ? 2 : 1
-    }
-    let best = base, most = await standing(base, false)
-    if (most === 2) return base
+    const tools = policy.tools.map(tool => ({ tool, accounts: allowedLabels(policy, tool, entries).map(label => ({
+      label,
+      limited: held.some(({ tool: name, account = DEFAULT_ACCOUNT }) => name === tool && account === label),
+      past: usage[accountKey(tool, label)] >= (policy.switchAt ?? Infinity),
+      pace: accountPace(limits, tool, label, now)?.pace ?? null,
+      fiveHour: fiveHourShare(limits, tool, label, now),
+    })) })).filter(({ tool, accounts }) => tool === base || accounts.length)
+    // Sign-ins and kits are asked only when they can matter: each one can start a process.
+    const settled = (!current || current === base) && !tools.find(({ tool }) => tool === base).accounts.some(({ limited, past }) => limited || past)
+    if (settled && orchestratorTool({ base, tools }) === base) return base
     const kits = await (users ? users.invoke('./web-kit.mjs', 'toolKits', root, AGENT_TOOLS) : toolKits(root, AGENT_TOOLS)).catch(() => ({}))
-    for (const tool of policy.tools) {
-      if (tool === base || !kits[tool]) continue
-      const stands = await standing(tool, true)
-      if (stands > most) [best, most] = [tool, stands]
-    }
-    return best
+    // A signed-out account is no way on. One that does not say is.
+    const runnable = await Promise.all(tools.filter(({ tool }) => tool === base || kits[tool]).map(async ({ tool, accounts }) => {
+      const states = await Promise.all(accounts.map(({ label, limited }) => limited || signInOf(tool, users)(tool, label).catch(() => null)))
+      return { tool, accounts: accounts.filter((_, index) => states[index] !== false) }
+    }))
+    return orchestratorTool({ base, current, tools: runnable })
+  }
+
+  // Keeps the tool that the conversation runs on now. With another choice since, that one decides.
+  function remember(talk, { chosen, provider, base }) {
+    if (chosen === ownerModels.chosen(talk.key)) talk.automatic = !chosen && provider !== base ? provider : null
   }
 
   // For `ownerModels`, which asks for automatic only: the tool of the conversation's open engine, else the one the next
@@ -606,21 +635,21 @@ export function create(context) {
   const toolNow = (room, talk) => ({
     known: () => talk.session?.chosen === null ? talk.session.provider : undefined,
     // The room says what is wrong when it opens.
-    find: () => toolOf(room.project.root).then(({ provider }) => provider, () => null),
+    find: () => toolOf(room.project.root, null, { current: talk.automatic }).then(({ provider }) => provider, () => null),
   })
 
   // Whether the next turn belongs to another tool than the engine's, which has one for good.
   async function outmoded(room, talk, session) {
-    const chosen = ownerModels.chosen(talk.key)
-    if (session.chosen === chosen) {
-      if (chosen) return false
-      // Automatic leaves a tool at its limit, and returns once the tool it began with has room again.
-      const now = await toolOf(room.project.root, null, session.base).catch(() => null)
-      return Boolean(now) && now.provider !== session.provider
-    }
-    const next = chosen ?? await toolNow(room, talk).find()
-    if (next !== session.provider) return true
-    session.chosen = chosen
+    const chosen = ownerModels.chosen(talk.key), same = session.chosen === chosen
+    if (chosen && same) return false
+    // Automatic follows the limits and the pace (ARCH-52).
+    const now = chosen ? { provider: chosen, base: null }
+      : await toolOf(room.project.root, null, { current: talk.automatic, base: same ? session.base : null }).catch(() => null)
+    // An engine opened for another choice ends, and the next one says what is wrong.
+    if (!now) return !same
+    if (now.provider !== session.provider) return true
+    Object.assign(session, { chosen, base: now.base })
+    remember(talk, session)
     return false
   }
 
@@ -646,8 +675,8 @@ export function create(context) {
     const labels = allowedLabels(policy, chosen, accounts())
     if (!policy.tools.includes(chosen) || !labels.length) refuseFor('not-allowed')
     const asks = signInOf(chosen, users)
-    const directory = users ? limitsDirectory : await limitsRuntime(root), now = clock()
-    const limits = (directory ? activeLimits(await readLimits(directory), now) : [])
+    const stored = await limitsOf(root, users), now = clock()
+    const limits = (stored ? activeLimits(stored, now) : [])
       .filter(({ tool, account = DEFAULT_ACCOUNT }) => tool === chosen && labels.includes(account))
     // A limit of one model family is left to the tool. One of a group of models counts when the model of the turn is in it.
     const model = limits.some(({ families }) => families) ? (await ownerModels.turn(talk.key))?.[chosen] : null
@@ -687,7 +716,7 @@ export function create(context) {
     // They go with the others that wait.
     if (talk.next) return
     await checkChosen(room, talk, true)
-    const { provider, users } = await toolOf(room.project.root, ownerModels.chosen(talk.key))
+    const { provider, users } = await toolOf(room.project.root, ownerModels.chosen(talk.key), { current: talk.automatic })
     await fit(room, talk, { folder: session.folder, provider }, users)
     // A command can have begun meanwhile. Its end asks again.
     if (talk.session !== session || talk.turn || talk.next || !session.waiting.size) return
@@ -718,6 +747,7 @@ export function create(context) {
     const given = old.engine.release(), { held } = next, { going } = talk
     drop(talk)
     Object.assign(talk, { session: next, going })
+    remember(talk, next)
     next.held = null
     for (const frame of held) onFrame(room, talk, next, frame)
     track(room, talk, next, next.engine.carry(given), true)
@@ -966,7 +996,7 @@ export function create(context) {
     const { id, root } = room.project
     // It would stop this conversation's first turn too.
     await swept
-    const { provider, base, users, values } = await toolOf(root, session.chosen)
+    const { provider, base, users, values } = await toolOf(root, session.chosen, { current: talk.automatic })
     Object.assign(session, { provider, base })
     await place(room, talk, session)
     // With another choice since, the devices already know the tool of the next turn.
@@ -1017,11 +1047,17 @@ export function create(context) {
         launcher,
         deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary'), saveSettings },
         limitsDirectory,
+        // The account is chosen by the figures that the tool was chosen by (ARCH-52).
+        storedLimits: () => limitsOf(root, users),
       }),
     })
     // The room was closed meanwhile.
     if (!owns(talk, session)) session.engine.dispose()
-    else settle(room, talk)
+    else {
+      // One that opens beside another has not taken over yet.
+      if (talk.session === session) remember(talk, session)
+      settle(room, talk)
+    }
   }
 
   // `lacks`: the reason `tool-kit` and the tool, which an external session does not read.
@@ -1097,11 +1133,49 @@ export function create(context) {
   // A turn or a run works, or a message is on its way to start one.
   const busy = talk => turning(talk) || talk.locked
   // Whether a hand-over reaches the conversation: nothing works in it and it waits for no answer.
-  const admits = (room, talk) => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
+  const admits = (room, talk) => ['idle', 'stopped'].includes(ownState(room, talk)) && !busy(talk)
 
   // Whether the conversation answers a message or is about to. The server's restart would cut it, and no run (WEB-9).
   // `turns` also holds the pause between a turn and the next one, of what waited for its end.
   const answers = talk => talk.turn || Boolean(talk.session?.taken || talk.session?.turns.size)
+
+  // Whether nothing answers in the conversation and nothing is about to: no turn, no cut one that goes on and no message
+  // that is on its way or waits. A Yammy run takes its next step then.
+  function rests(id, conversation) {
+    const key = `${id}/${conversation}`, talk = rooms.get(id)?.talks.get(conversation)
+    return !(talk && (answers(talk) || talk.going || talk.begins)) && !goesOn.has(key) && !held.first(key) && !kept.due(key).length &&
+      ![...onWay].some(way => way.talk?.id === conversation)
+  }
+
+  // Ends the turn that works in the conversation, as the owner's Stop does.
+  function halt(id, conversation) {
+    const room = rooms.get(id), talk = room?.talks.get(conversation)
+    if (!talk?.turn || !talk.session?.engine) return
+    talk.interrupted = true
+    forward(room, talk, talk.session, { type: 'interrupt' })
+  }
+
+  // Cancels the proposal that is open in the conversation: the planning agent approves none (ARCH-51), and none waits for it.
+  async function decline(id, conversation) {
+    const room = rooms.get(id), talk = room?.talks.get(conversation), { session, approval } = talk ?? {}
+    if (approval && session?.engine && !turning(talk)) await forward(room, talk, session, { type: 'decision', id: approval.id, approve: false })
+  }
+
+  // Whether an allowed tool can run in the project now: an account that no usage limit holds and that is not signed out. The
+  // tool of the project's coordinator comes first. null: none can.
+  async function runnable({ root }) {
+    const [users, { settings, values }] = await Promise.all([access(), readSettings({ root })]), policy = policyFromSettings(settings), entries = accounts()
+    const limits = await limitsOf(root, users)
+    const stopped = (limits ? activeLimits(limits, clock()) : []).filter(limit => limit.families ? limitHolds(limit, { tool: limit.tool }) : !limit.family)
+    for (const tool of [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))) {
+      for (const label of allowedLabels(policy, tool, entries)) {
+        if (stopped.some(({ tool: name, account = DEFAULT_ACCOUNT }) => name === tool && account === label)) continue
+        // null: the tool does not say. The session then shows it.
+        if (await signInOf(tool, users)(tool, label).catch(() => null) !== false) return tool
+      }
+    }
+    return null
+  }
 
   // Removes the workspaces of the room whose work has landed (WEB-41) and answers as `sweepWorkspaces` does, one sweep
   // of a room at a time. `sender`: a conversation whose message is on its way. `only`: the one conversation whose folder
@@ -1282,6 +1356,7 @@ export function create(context) {
     }
     conversations.unmark(room.place, talk.id)
     if (!planned) return undefined
+    context.services.yammy?.taken(room.project.id, talk.id)
     // The start tells two runs of one conversation apart: the same line is kept once.
     const began = run ? ` (${run.startedAt.slice(0, 16).replace('T', ' ')} UTC)` : ''
     const line = t(`The owner took over this conversation and its Yammy run${began} has ended. Work runs it started go on until the owner stops them.`,
@@ -1298,7 +1373,8 @@ export function create(context) {
   // conversation over, so the message is dropped. `busy`: a turn works, a message waits or a proposal is open.
   // An owner's message on its way counts as one that waits. `paused`: the server is about to restart. A held room and a
   // folder that does not fit refuse it as any message.
-  const plan = (id, text, conversation) => underway({ talk: null }, async way => {
+  // `line`: it is the server's own line to the coordinator of a run that is complete, which asks for the request to the owner.
+  const plan = (id, text, conversation, line = false) => underway({ talk: null }, async way => {
     const room = way.room = await roomOf(id), refused = (talk, reason) => ({ ok: false, reason, ...view(room, talk) })
     if (!conversation) throw refuse(404, 'There is no such conversation.')
     let checked
@@ -1313,12 +1389,13 @@ export function create(context) {
       const session = await arrive(room, talk).catch(error => unlessStale(error, !stands(talk, checked)))
       const answer = await inWriting(talk, async () => {
         const state = await (await yammyRun(room))?.read()
-        if (!state || !heldByPlanner(state, talk.id) || state.run?.conversation !== talk.id || state.run.state !== 'working') return refused(talk, 'ended')
+        const mine = state && heldByPlanner(state, talk.id) && [state.run, ...line ? state.earlier : []].find(run => run?.conversation === talk.id)
+        if (!mine || mine.state !== (line ? 'complete' : 'working')) return refused(talk, 'ended')
         if (holds()) return refused(talk, holds())
         // As in `send`: a turn can have begun and ended while it opened.
         if (!session || talk.session !== session || !stands(talk, checked)) return null
         markFor(room, talk)
-        const { ok, ...now } = await deliver(room, talk, session, { type: 'send', text }, { author: PLANNER })
+        const { ok, ...now } = await deliver(room, talk, session, { type: 'send', text }, line ? undefined : { author: PLANNER })
         return ok ? { ok, ...now } : { ok, reason: holds() ?? 'text', ...now }
       })
       if (answer) return answer
@@ -1385,6 +1462,14 @@ export function create(context) {
     const { conversation, ...frame } = body ?? {}
     if (!CLIENT_FRAMES.has(frame.type)) throw refuse(400, 'The room does not take this frame.')
     if (Object.hasOwn(frame, 'author')) throw refuse(400, 'A frame cannot name the author of a message.')
+    const { yammy } = context.services
+    // `/gusta-yammy` does what Yammy now does (WEB-28), in a conversation of its own: nothing goes into this one.
+    if (frame.type === 'send' && yammy?.starts(frame.text)) {
+      await yammy.typed(id, frame, { external })
+      return { ...roomView(id), yammy: yammyOf(id) }
+    }
+    // The Stop of a run's band ends the run, not only the turn that works in it (ARCH-13).
+    if (frame.type === 'stopRun' && conversation && await yammy?.stop(id, conversation)) return roomView(id)
     const room = way.room = await roomOf(id), works = MESSAGE_FRAMES.includes(frame.type)
     const mark = talk => { if (external || COMMAND_FRAMES.includes(frame.type)) markFor(room, talk, external) }
     // Images stay in the engine that got the first of them, and so does their message, which was checked with it. When
@@ -1499,7 +1584,7 @@ export function create(context) {
       const chats = await Promise.all(all.map(({ id }) => conversations.lastChat(placeOf(id)).catch(() => null)))
       // One that was added since the start. Its state follows as an event.
       for (const project of all) if (!kits.has(project.id)) refreshKit(project)
-      return all.map(({ id, name }, index) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null, lastChat: chats[index], result: conversations.lastResult(placeOf(id)) }))
+      return all.map(({ id, name }, index) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null, yammy: yammyOf(id), lastChat: chats[index], result: conversations.lastResult(placeOf(id)) }))
     },
     async kit(id) { return refreshKit(await projectOf(id)) },
     // A held room starts nothing, so what does not work now does not begin to before `change` has ended.
@@ -1520,6 +1605,24 @@ export function create(context) {
       }
     },
     state: id => roomView(id).state,
+    // What a Yammy run asks of its conversation (src/web-yammy.mjs), see `plan` and the functions of these names.
+    rests, halt, decline,
+    lineOfRun: (id, text, conversation) => plan(id, text, conversation, true),
+    // Refuses a run in a held room as a message (WEB-46), and answers the tool that can run now, or null.
+    async startable(id) {
+      const { project } = await roomOf(id), kit = await refreshKit(project)
+      if (isHeld(kit)) throw refuse(409, heldReason(translator(await readUiLanguage()), kit), { ...roomView(id), reason: 'held' })
+      return runnable(project)
+    },
+    // Something goes into the conversation from an external session (WEB-33).
+    markExternal: async (id, conversation) => { const room = await roomOf(id); markFor(room, talkOf(room, conversation), true) },
+    // The run in the conversation began, took a step or ended: every device is told, also when the state stays as it was.
+    async yammyChanged(id, conversation) {
+      const room = await roomOf(id)
+      settle(room, talkOf(room, conversation), true)
+    },
+    // Resolves when the turns that the last server cut are saved.
+    cutSaved: () => cut.saved,
     // Resolves when what runs now has ended, the removal at the end of a turn included, or after STOP_MS for each.
     async settled() {
       await frames.ended(STOP_MS)
@@ -1623,7 +1726,10 @@ export function create(context) {
       const { conversation, ...choice } = body ?? {}
       const room = await roomOf(id), talk = await target(room, conversation)
       const { conversations: all } = await conversations.list(room.place, { limit: Infinity })
-      return ownerModels.choose(talk.key, toolNow(room, talk), choice, all.map(entry => `${id}/${entry.id}`))
+      const now = await ownerModels.choose(talk.key, toolNow(room, talk), choice, all.map(entry => `${id}/${entry.id}`))
+      // Automatic starts from the default tool again.
+      if (choice.choice) talk.automatic = null
+      return now
     },
     // The engine of a conversation went on with another account of its tool.
     routed(id, account, conversation) {
@@ -1691,6 +1797,7 @@ export function create(context) {
     },
     // The project is removed, so its sessions, tokens, tabs, model choices, grants and open requests end too. Its history stays.
     async close(id) {
+      await context.services.yammy?.forget(id)
       const room = rooms.get(id)
       rooms.delete(id)
       for (const talk of room?.talks.values() ?? []) drop(talk)

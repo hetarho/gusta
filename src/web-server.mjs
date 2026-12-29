@@ -444,6 +444,12 @@ export async function createWebServer({ env = process.env, root, settings, insta
         context.services[name] = service
         addRoutes(routes, await module.routes?.(context, service) ?? [])
       }
+      // After every service it uses, so that it ends before them: the talk of a Yammy run (ARCH-50).
+      const yammy = context.services.projects && context.services.rooms && context.services.conversations && await load('./web-yammy.mjs')
+      if (yammy) {
+        started.push(context.services.yammy = await yammy.create(context))
+        addRoutes(routes, yammy.routes(context, context.services.yammy))
+      }
       // After every service: a pass sweeps the rooms' workspaces and tells the rooms (ARCH-33).
       const sweep = context.services.projects && context.services.rooms && await load('./host-sweep.mjs')
       if (sweep) started.push(await sweep.create({ ...context, log }))
@@ -473,9 +479,11 @@ export async function createWebServer({ env = process.env, root, settings, insta
       pid: process.pid, root, control, protocol: PROTOCOL, ...(instance === 'prod' ? { preview: { port: Number(settings['publish-preview-port']) }, localToken } : { instance, serverId: identity }),
       startedAt: new Date(clock()).toISOString(),
     }, fs, t)
-    const { rooms, lobby, owner, accounts, kit } = context.services
+    const { rooms, lobby, owner, accounts, kit, yammy } = context.services
     const told = what => error => log(`${what}: ${error?.name} ${error?.code ?? ''}\n`)
     rooms?.resume?.().catch(told('The rooms with a working run did not open'))
+    // A Yammy run that the last stop interrupted goes on. It waits for the start check of a move by itself.
+    yammy?.resume().catch(told('The Yammy runs of the projects do not go on'))
     // The server starts the daily read of every account's usage (ARCH-16) and never waits for it. `gusta vps serve`
     // asks for it: a server that a test creates asks no tool of the machine.
     if (deps.dailyUsageRead) Promise.resolve().then(() => accounts?.readDaily?.()).catch(told('The daily usage read did not start'))

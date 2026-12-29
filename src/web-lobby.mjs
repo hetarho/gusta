@@ -21,7 +21,7 @@ import { CONVERSATION_ENV, endCutTurns, goingOn, openFrames } from './web-turns.
 import { asProjectUser, projectAccess } from './host-users.mjs'
 import { heldDecision, heldFrames, keptMessages, proposalGone } from './web-waiting.mjs'
 import { orchestratorTool } from './orchestrator-tool.mjs'
-import { accountKey, accountPace, earliestReset, fiveHourShare, limitBlocks, limitHolds, limitKey, limitsRuntime, limitTimes, modelShare, readLimits, routingLimits } from './provider-limits.mjs'
+import { accountKey, accountPace, earliestReset, fiveHourShare, latestLimits, limitBlocks, limitHolds, limitsRuntime, limitTimes, modelShare, readLimits, routingLimits } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { shareUsage } from './usage-read.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -76,19 +76,7 @@ export async function accountUsage({ env = process.env, services, deps = {} }) {
     }),
     read(lobbyDirectory(env)),
   ])
-  const usage = Object.create(null), limits = new Map()
-  const time = entry => Date.parse(entry.at ?? entry.since ?? entry.resetAt)
-  for (const store of stores) {
-    for (const [key, entry] of Object.entries(store?.usage ?? {})) {
-      const id = key.includes('/') ? key : accountKey(key)
-      if (!usage[id] || time(entry) >= time(usage[id])) usage[id] = entry
-    }
-    for (const entry of store?.entries ?? []) {
-      const id = limitKey(entry), previous = limits.get(id)
-      if (!previous || time(entry) >= time(previous)) limits.set(id, entry)
-    }
-  }
-  return { usage, entries: [...limits.values()] }
+  return latestLimits(stores)
 }
 
 // How long the write of one project's limits record may take.

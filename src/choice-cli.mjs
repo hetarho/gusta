@@ -10,7 +10,8 @@ export async function languageCLI(args) {
 }
 
 // The list with what each waiting sketch and showcase says, beside every field `choices` gives (ARCH-43): `day` on the
-// group, and `description` on an option that its session described: {title, approach, strengths, weaknesses, recommended}.
+// group, `description` on an option that its session described: {title, approach, strengths, weaknesses, recommended}, and
+// `pick` on a group with a provisional pick of a planning agent: that option's name (ARCH-51).
 async function described(groups, targetRoot) {
   const { waitingExhibits } = await import('./exhibits.mjs')
   const topics = await waitingExhibits(targetRoot, groups)
@@ -19,7 +20,7 @@ async function described(groups, targetRoot) {
     if (!topic) return group
     const said = new Map(topic.options.map(({ id, name, ...description }) => [id, description]))
     const options = group.options.map(option => Object.keys(said.get(option.id)).length ? { ...option, description: said.get(option.id) } : option)
-    return { ...group, options, day: topic.day }
+    return { ...group, options, day: topic.day, ...(topic.pick && { pick: topic.pick }) }
   })
 }
 
@@ -78,7 +79,7 @@ ${t('Save your choices, then prepare selected Yammy changes for verification. Fi
     if (result.notice) console.log(result.notice)
     if (!result.groups.length) return console.log(t('No choices pending.', '선택할 후보가 없습니다.'))
     // A description comes from a file of the project, so it is cleaned for the terminal.
-    const { clean } = await import('./tui-view.mjs')
+    const [{ clean }, { optionName }] = await Promise.all([import('./tui-view.mjs'), import('./exhibits.mjs')])
     for (const group of result.groups) {
       const landed = (group.settledBy ?? group.by) === 'landed'
       console.log(`\n${group.id}  ·  ${group.title}  ·  ${group.shared ? t('Shared', '공유') : t('Local', '이 기기')}${landed ? t(' · Ended: its variants landed', ' · 끝남: 변형이 모두 반영됨') : group.discarded ? t(' · Discarded', ' · 버림') : group.archived ? t(' · Archived', ' · 보관') : ''}`)
@@ -87,6 +88,7 @@ ${t('Save your choices, then prepare selected Yammy changes for verification. Fi
       for (const item of group.options) {
         console.log(`  [${group.selected.includes(item.id) ? 'x' : ' '}] ${item.title}  ·  ${item.id}`)
         for (const line of [item.summary, item.detail, item.files?.join(' · ')]) if (line) console.log('      ' + line)
+        if (group.pick && optionName(group.kind, item.id) === group.pick) console.log('      ' + t('Provisional pick of the planning agent', '기획 에이전트의 임시 선택'))
         for (const line of descriptionLines(item, t)) console.log('      ' + clean(line))
       }
       if (group.prepared) console.log('  ' + group.prepared)

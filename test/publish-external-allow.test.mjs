@@ -28,6 +28,8 @@ const REFUSED = [
   'roomInbox', 'confirmInboxEntry', 'approveInboxLevel', 'undoInboxAnswer', 'roomWorkspaces', 'removeRoomWorkspace', 'roomKit', 'changeRoomKit', 'move', 'tools', 'startToolsUpdate',
   'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveHosts', 'addLiveHost', 'removeLiveHost', 'liveBuild', 'liveOutput',
   'answerLiveRequest',
+  // `/gusta-yammy` in a room starts a run for an external session.
+  'startYammy',
   // The server serves neither. The contract names their paths while the web client still reads them.
   'report', 'roomReports',
 ]

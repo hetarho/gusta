@@ -25,8 +25,9 @@ import { refusedGit } from './helpers/project-user.mjs'
 import { filterEvent } from '../src/publish-external-allow.mjs'
 import { renderIntake } from '../src/toolkit-doc.mjs'
 import { writeKitSecrets } from '../src/toolkit-secrets.mjs'
-import { accounts } from '../src/accounts.mjs'
-import { limitsRuntime, recordLimit, recordUsage } from '../src/provider-limits.mjs'
+import { accounts, addAccount } from '../src/accounts.mjs'
+import { embeddedChat } from '../src/embedded-chat.mjs'
+import { limitsRuntime, projectLimits, recordLimit, recordUsage } from '../src/provider-limits.mjs'
 import { CURRENT_KIT, lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
 import { runningPlan } from './helpers/running-plan.mjs'
@@ -152,7 +153,7 @@ function setup(t, { skills = true, kit = SERVER_VERSION, onReceive, onOpen, orch
 test('a posted frame reaches the engine and its frames reach the stream unchanged and in order', async t => {
   const { id, root, context, rooms, log, received, frames, emit } = setup(t)
   const [list, post] = routes(context, rooms)
-  assert.deepEqual(await list.handler({}), [{ id, name: 'app', state: 'idle', status: '', kit: null, lastChat: null, result: null }])
+  assert.deepEqual(await list.handler({}), [{ id, name: 'app', state: 'idle', status: '', kit: null, yammy: null, lastChat: null, result: null }])
   const image = { type: 'attach', index: 0, mediaType: 'image/png', data: 'AA==' }
   const message = { type: 'send', text: 'hi', images: 1 }
   await post.handler({ params: { id }, body: image })
@@ -162,7 +163,7 @@ test('a posted frame reaches the engine and its frames reach the stream unchange
   emit({ type: 'progress', text: 'one\ntwo\n' })
   emit(answer)
   assert.deepEqual(frames(), [{ type: 'ready', conversation: 'c1' }, { type: 'start', text: 'hi' }, { type: 'progress', text: 'one\ntwo\n' }, answer])
-  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'idle', status: 'two', kit: CURRENT_KIT, lastChat: null, result: context.journal.since(0, [`room:${id}`]).findLast(({ data }) => data?.type === 'answer').id }])
+  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'idle', status: 'two', kit: CURRENT_KIT, yammy: null, lastChat: null, result: context.journal.since(0, [`room:${id}`]).findLast(({ data }) => data?.type === 'answer').id }])
 
   assert.equal(log.length, 1)
   const { targetRoot, project, provider, access, accepts, env } = log[0][1]
@@ -350,7 +351,7 @@ test('an approval still waits after the questions beside it are answered', async
 test('a waiting rights request needs an answer in every state of the room and gives that state back', async t => {
   const { id, rooms, received, log, states, emit } = setup(t)
   await rooms.flag(id, 'rights', true)
-  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'question', status: '', kit: null, lastChat: null, result: null }])
+  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'question', status: '', kit: null, yammy: null, lastChat: null, result: null }])
   assert.deepEqual(await rooms.send(id, 'hi'), { ok: false, state: 'question', status: '' })
   assert.deepEqual([received, log], [[], []])
   // The owner can still write, and seeing the room answers nothing.
@@ -549,7 +550,7 @@ test('a room whose project has no GUSTA or an older one starts nothing new and i
     assert.deepEqual([received, engines.length, last()], [[], 0, fresh], 'no engine opens')
     assert.ok(!existsSync(path.join(root, '.gusta-lock.json')) || kit, 'nothing is installed')
     const now = { state, installed: kit, server: SERVER_VERSION }
-    assert.deepEqual([await rooms.list(), listed()], [[{ id, name: 'app', state: 'idle', status: '', kit: now, lastChat: null, result: null }], [{ id, name: 'app', state: 'idle', status: '', kit: now }]])
+    assert.deepEqual([await rooms.list(), listed()], [[{ id, name: 'app', state: 'idle', status: '', kit: now, yammy: null, lastChat: null, result: null }], [{ id, name: 'app', state: 'idle', status: '', kit: now, yammy: null }]])
     // Installed or updated from elsewhere: the next message is taken, and every client hears of it once.
     mkdirSync(path.join(root, '.claude/skills/gusta'), { recursive: true })
     writeFileSync(path.join(root, '.claude/skills/gusta/SKILL.md'), '')
@@ -994,6 +995,7 @@ function projectUser(t, answers = {}, own = []) {
     invoke: async (module, name, ...args) => {
       if (module === './web-workspaces.mjs') return plainFolders[name](...args)
       if (name === 'toolKits') return toolKits(...args)
+      if (name === 'projectLimits') return JSON.parse(JSON.stringify(await (answers.projectLimits ?? projectLimits)(...args)))
       invoked.push([module, name, ...args])
       return name === 'installedVersion' ? SERVER_VERSION : answers[name]
     },
@@ -1026,6 +1028,7 @@ test('with the two users a room starts its coordinator as the project user and w
 
 test('a project room opens a tool with a sign-in of its own only when the project user is signed in', { skip: process.platform === 'win32' }, async t => {
   const agy = setup(t, { orchestrator: 'agy', ...projectUser(t).options })
+  writeFileSync(path.join(agy.root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: agy\n- agents: agy,claude\n')
   await assert.rejects(agy.rooms.receive(agy.id, { type: 'models' }), /agy.*(not signed in for rooms.*accounts view|작업방용으로 로그인.*계정 화면)/)
   assert.deepEqual(agy.log, [])
   const unset = setup(t, { orchestrator: 'off', ...projectUser(t).options })
@@ -1153,7 +1156,7 @@ test('the room shows the most urgent state of all its conversations, closed ones
   a.emit({ type: 'start', text: 'on' })
   assert.equal(rooms.state(id), 'stopped')
   await rooms.receive(id, { type: 'models', conversation: ids[2] })
-  assert.deepEqual((await rooms.list())[0], { id, name: 'app', state: 'locked', status: '#2 · saved 0 · held 0', kit: CURRENT_KIT, lastChat: null, result: context.journal.since(0, [`room:${id}`]).findLast(({ data }) => data?.type === 'fatal').id })
+  assert.deepEqual((await rooms.list())[0], { id, name: 'app', state: 'locked', status: '#2 · saved 0 · held 0', kit: CURRENT_KIT, yammy: null, lastChat: null, result: context.journal.since(0, [`room:${id}`]).findLast(({ data }) => data?.type === 'fatal').id })
   b.emit({ type: 'run', state: 'ended', summary: {} })
   assert.equal(rooms.state(id), 'working')
   b.emit({ type: 'answer', text: 'done' })
@@ -1586,7 +1589,7 @@ test('every room turn a stop cut ends once at the next start in its own conversa
   assert.deepEqual(states(), ['working', 'idle'], 'an open list reads the room again')
   // The last chat is the answer that the start gave the cut turns.
   const { id: result, at: lastChat } = context.journal.since(0, [`room:${id}`]).filter(event => event.kind === 'frame' && event.data.type === 'answer').at(-1)
-  assert.deepEqual(await again.list(), [{ id, name: 'app', state: 'idle', status: '', kit: null, lastChat, result }])
+  assert.deepEqual(await again.list(), [{ id, name: 'app', state: 'idle', status: '', kit: null, yammy: null, lastChat, result }])
   await again.resume()
   assert.equal(engines.length, 2, 'no engine opens for it')
   assert.deepEqual(await again.receive(id, { type: 'send', text: 'three', conversation: a }), { state: 'working', status: '' })
@@ -2214,6 +2217,7 @@ test('a room that opens with another tool says so, and one that cannot open has 
   assert.equal((await rooms.model(id)).model, 'opus')
 
   const closed = setup(t, { orchestrator: 'agy', ...(process.platform === 'win32' ? { projectAccess: async () => { throw new Error('no') } } : projectUser(t).options) })
+  writeFileSync(path.join(closed.root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: agy\n- agents: agy,codex,claude\n')
   assert.deepEqual(await closed.rooms.model(closed.id), modelState(null, null, [], { claude: 'not-installed', codex: 'not-installed', ...(process.platform === 'win32' ? {} : { agy: 'signed-out-in-rooms' }) }))
 })
 
@@ -2513,6 +2517,196 @@ test('automatic leaves a tool whose accounts are all at their limit, returns aft
   await full(100, 'codex')
   await turn('six')
   assert.deepEqual([providers().length, received.at(-1).text], [3, 'six'], 'the tool itself says when its limit ends')
+})
+
+// A room of two tools whose stored paces a test sets, in percent a day, by a weekly window that resets in five days.
+async function pacedTools(t, options) {
+  const asked = [], room = twoTools(t, options), day = 86400000
+  const { accountSignIn } = room.context.deps
+  room.context.deps.accountSignIn = (...args) => { asked.push(args[0]); return accountSignIn(...args) }
+  execFileSync('git', ['init', '-q', room.root])
+  const runtime = await limitsRuntime(room.root)
+  return { ...room, asked, providers: () => room.opened().map(({ provider }) => provider),
+    turn: async text => { await room.say(text); room.emit({ type: 'answer', text: 'done' }) },
+    record: async (paces, { directory = runtime, at } = {}) => {
+      const resetAt = new Date(Date.now() + 5 * day).toISOString()
+      for (const [tool, pace] of Object.entries(paces)) for (const account of labelsOf(tool)) {
+        await recordUsage(directory, { tool, account, at, percent: 100 - pace * 5, resetAt, windows: [{ spanMs: 7 * day, percent: 100 - pace * 5, resetAt }] })
+      }
+    } }
+}
+
+test('automatic leaves a default tool under 7% a day for one with twice its pace, stays there at 8 and returns at 10', async t => {
+  const { id, rooms, opened, providers, asked, turn, record } = await pacedTools(t)
+  await record({ claude: 8, codex: 18 })
+  await turn('one')
+  await record({ claude: 6.5, codex: 12 })
+  await turn('two')
+  assert.deepEqual([providers(), asked], [['claude'], []], 'nothing is asked while no tool has twice the pace')
+  await record({ codex: 14 })
+  await turn('three')
+  assert.deepEqual([providers(), (await rooms.model(id)).tool], [['claude', 'codex'], 'codex'])
+  await record({ claude: 8 })
+  await turn('four')
+  assert.deepEqual(providers(), ['claude', 'codex'])
+  await record({ claude: 10 })
+  await turn('five')
+  assert.deepEqual(providers(), ['claude', 'codex', 'claude'])
+  await record({ claude: 8 })
+  await turn('six')
+  assert.equal(providers().length, 3, 'it returned')
+  assert.equal(new Set(opened().map(({ conversation }) => conversation)).size, 1)
+})
+
+test('with the two users automatic goes by the later of the figures of the server and of the project', { skip: process.platform === 'win32' }, async t => {
+  let readable = true
+  const { options } = projectUser(t, { projectLimits: async root => { if (!readable) throw new Error('no answer'); return projectLimits(root) } })
+  const { opened, providers, turn, record } = await pacedTools(t, options)
+  const at = minutes => new Date(Date.now() - minutes * 60000).toISOString()
+  await record({ claude: 8, codex: 14 }, { at: at(50) })
+  await turn('one')
+  const directory = opened()[0].limitsDirectory
+  await record({ claude: 8, codex: 14 }, { directory, at: at(40) })
+  // A delegated session writes the project's record alone.
+  await record({ claude: 5 }, { at: at(30) })
+  await turn('two')
+  assert.deepEqual(providers(), ['claude', 'codex'])
+  await record({ claude: 10 }, { directory, at: at(20) })
+  await turn('three')
+  assert.deepEqual(providers(), ['claude', 'codex', 'claude'], 'the older figure of the project does not count')
+  await record({ claude: 5 }, { at: at(10) })
+  readable = false
+  await turn('four')
+  assert.equal(providers().length, 3, 'the figures of the server stand without an answer of the project')
+  readable = true
+  await turn('five')
+  assert.equal(providers().at(-1), 'codex')
+})
+
+test('with the two users the engine takes the account that the room moved for, by the same figures', { skip: process.platform === 'win32' }, async t => {
+  const config = mkdtempSync(path.join(os.tmpdir(), 'gusta-config-')), before = process.env.XDG_CONFIG_HOME
+  t.after(() => {
+    before === undefined ? delete process.env.XDG_CONFIG_HOME : process.env.XDG_CONFIG_HOME = before
+    rmSync(config, { recursive: true, force: true })
+  })
+  process.env.XDG_CONFIG_HOME = config
+  await addAccount('agy', 'team', { place: null })
+  const { root, opened, providers, turn, record } = await pacedTools(t, projectUser(t, {}, ['agy']).options)
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude,agy\n')
+  const at = minutes => new Date(Date.now() - minutes * 60000).toISOString()
+  await record({ claude: 8 }, { at: at(50) })
+  await turn('one')
+  const directory = opened()[0].limitsDirectory, resetAt = new Date(Date.now() + 5 * 86400000).toISOString()
+  const figure = (place, account, percent, minutes) => recordUsage(place, { tool: 'agy', account, percent, resetAt, at: at(minutes),
+    windows: [{ spanMs: 7 * 86400000, percent, resetAt }] })
+  // By the server's record the default account comes first. The project's says that it is full now.
+  await record({ claude: 8 }, { directory, at: at(40) })
+  await figure(directory, 'default', 10, 40)
+  await figure(directory, 'team', 30, 40)
+  const runtime = await limitsRuntime(root)
+  await record({ claude: 5 }, { at: at(30) })
+  await figure(runtime, 'default', 100, 30)
+  await turn('two')
+  assert.deepEqual(providers(), ['claude', 'agy'])
+  const { provider, targetRoot, env, limitsDirectory, storedLimits, launcher } = opened().at(-1), started = []
+  const chat = embeddedChat({ root: targetRoot, project: root, env, orchestrator: provider, limitsDirectory, storedLimits, effortChoice: async () => null,
+    launcher: { ...launcher, prepare: async ({ tool, account }) => { started.push([tool, account]); throw new Error('no process in this test') } } })
+  await assert.rejects(chat.turn('Go', new AbortController().signal), /no process/)
+  assert.deepEqual(started, [['agy', 'team']])
+})
+
+test('a conversation stays on the tool it moved to after a stop and after its engine ended, until the owner sets it to automatic again', async t => {
+  const { id, rooms, engines, emit, providers, say, turn, choose, record } = await pacedTools(t)
+  await record({ claude: 5, codex: 14 })
+  await say('one')
+  await record({ claude: 8 })
+  await rooms.receive(id, { type: 'interrupt' })
+  emit({ type: 'answer', text: 'stopped', error: true })
+  await turn('after the stop')
+  assert.deepEqual(providers(), ['codex'])
+  emit({ type: 'fatal', text: 'ended' })
+  await turn('two')
+  assert.deepEqual([providers(), engines[0].disposed], [['codex', 'codex'], true])
+  await choose(null)
+  await turn('three')
+  assert.equal(providers().at(-1), 'claude')
+})
+
+test('an engine opened for a chosen tool that automatic takes too counts as moved to', async t => {
+  const { providers, turn, choose, record } = await pacedTools(t)
+  await record({ claude: 5, codex: 14 })
+  await choose('codex')
+  await turn('one')
+  await choose(null)
+  await turn('two')
+  await record({ claude: 8 })
+  await turn('three')
+  assert.deepEqual(providers(), ['codex'])
+})
+
+test('a new engine that does not open leaves the conversation on its default tool', async t => {
+  let fails = true
+  const { say, providers, turn, record } = await pacedTools(t, { onOpen: ({ provider }) => { if (provider === 'codex' && fails) throw new Error('no start') } })
+  await record({ claude: 8, codex: 14 })
+  await turn('one')
+  await record({ claude: 5 })
+  await assert.rejects(say('two'), /no start/)
+  fails = false
+  await record({ claude: 8 })
+  await turn('three')
+  assert.deepEqual(providers(), ['claude', 'codex', 'claude'])
+})
+
+test('a turn, a run and an open proposal keep their engine when the default tool falls short', async t => {
+  const { engines, emit, say, providers, record } = await pacedTools(t)
+  await record({ claude: 8, codex: 14 })
+  await say('one')
+  await record({ claude: 5 })
+  await say('passed on')
+  emit({ type: 'answer', text: 'done' })
+  emit({ type: 'run', state: 'working', status: null })
+  await say('how far')
+  emit({ type: 'answer', text: 'plan', approval: { id: 'a' } })
+  emit({ type: 'run', state: 'ended', summary: null })
+  await say('wait')
+  assert.equal(engines.length, 1)
+  emit({ type: 'answer', text: 'done', approval: null })
+  await say('go on')
+  assert.deepEqual(providers(), ['claude', 'codex'])
+})
+
+for (const photos of [false, true]) {
+  test(`what waits ${photos ? 'with' : 'without'} photos goes to the tool with room`, async t => {
+    const given = { entries: [{ id: 'p', text: 'look', images: [{ mediaType: 'image/png' }] }], images: ['staged'] }
+    const { log, engines, received, frames, emit, say, providers, record } = await pacedTools(t, { onReceive: (frame, emit) =>
+      emit(frame.type === 'withdraw' ? { type: 'waiting', id: frame.id, withdrawn: true } : { type: 'start', text: frame.text }) })
+    await record({ claude: 8, codex: 14 })
+    await say('one')
+    if (photos) photoWaits(emit)
+    else emit({ type: 'waiting', id: 'w', text: 'look' })
+    engines[0].given = given
+    await record({ claude: 5 })
+    emit({ type: 'answer', text: 'done' })
+    assert.equal(await log.at(-1)[1].mayDeliver(), false)
+    for (let n = 0; photos ? !engines[1]?.carried : received.at(-1).text !== 'look'; n++) {
+      assert.ok(n < 200, JSON.stringify(frames()))
+      await settled()
+    }
+    assert.deepEqual([providers(), engines.map(({ disposed }) => disposed)], [['claude', 'codex'], [true, false]])
+    if (photos) assert.equal(engines[1].carried, given)
+    // It was remembered as the engine took over.
+    emit({ type: 'answer', text: 'done' })
+    await record({ claude: 8 })
+    await say('next')
+    assert.equal(providers().length, 2)
+  })
+}
+
+test('an orchestrator setting outside the policy gives way to the first signed-in tool of the policy', async t => {
+  const { root, providers, turn } = await pacedTools(t)
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: codex\n')
+  await turn('one')
+  assert.deepEqual(providers(), ['codex'])
 })
 
 test('automatic passes over a tool that the project has no GUSTA for', async t => {
@@ -3005,6 +3199,7 @@ test('a cut turn goes on in the workspace its session started in for a tool that
   ]) {
     const name = JSON.stringify([tool, session, there])
     const { id, root, context, rooms, restart, log, last, emit } = setup(t, { orchestrator: tool, accountSignIn: async () => true })
+    writeFileSync(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n\n- orchestrator: ${tool}\n- agents: agy,claude\n- permission-mode: acceptEdits\n`)
     mkdirSync(path.join(root, '.agents/skills/gusta'), { recursive: true })
     writeFileSync(path.join(root, '.agents/skills/gusta/SKILL.md'), '')
     await rooms.receive(id, { type: 'send', text: 'one' })

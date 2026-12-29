@@ -5,8 +5,9 @@ import { accountUsageReport, agentCatalog, asksUsage } from './agent-catalog.mjs
 import { ENV, readEnv } from './env-names.mjs'
 import { accountKey, activeLimits, limitsRuntime, markReadDay, readLimits, recordUsage, recordUsages, usageStatement } from './provider-limits.mjs'
 
-// The read of every account's usage and reset time (ARCH-16): once a day, when the owner asks for a refresh, and of
-// the accounts with an older figure for a coordinator's briefing.
+// The read of every account's usage and reset time (ARCH-16): once a day, when the owner asks for a refresh, on the
+// always-on server every 30 minutes of the accounts whose tool has a command that calls no model, and of the accounts
+// with an older figure for a coordinator's briefing.
 
 // How a tool without a command that calls no model is read: one session on the account with the tool's cheapest
 // model and the shortest prompt, as `async (tool, label) => reportedUsage answer or null`, keyed by tool.

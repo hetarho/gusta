@@ -95,6 +95,8 @@ it('reads only what the contract names', () => {
     },
     showcase: NONE,
   });
+  const picked = readExhibits({ sketch: { waiting: [{ ...LIST, pick: 'b-cards' }, { ...OLDER, pick: 7 }] }, showcase: NONE })!;
+  expect(picked.sketch.waiting.map((topic) => topic.pick)).toEqual(['b-cards', undefined]);
 });
 
 it('reads the unsaved sketches where the server lists them, and an answer without the list', () => {
@@ -148,6 +150,21 @@ it('frames an option on its own origin, and one that is not under an allowed sou
   expect(host().querySelectorAll('.exhibit-picks button')).toHaveLength(0);
   await press(host().querySelectorAll('.exhibit-marks button')[0]);
   expect(host().querySelectorAll('.exhibit-picks button')).toHaveLength(2);
+});
+
+it('marks the planning agent\'s provisional pick apart from the recommendation, and leaves the choice to the owner', async () => {
+  await start({ sketch: { waiting: [{ ...LIST, pick: 'b-cards' }], past: [] } });
+  expect(tab('Sketch').querySelector('.view-count')!.textContent).toBe('1 waiting for your choice');
+  await press(tab('Sketch'));
+  // The view still opens at the first option, which is recommended and not picked.
+  expect(host().querySelector('.exhibit-words strong')!.textContent).toBe('a-rows · One line rows');
+  expect(host().querySelector('.exhibit-picked')).toBeNull();
+  await press(host().querySelectorAll('.exhibit-marks button')[1]);
+  expect(host().querySelector('.exhibit-picked')!.textContent).toBe('Planning agent’s provisional pick');
+  expect(host().querySelector('.exhibit-recommended')).toBeNull();
+  await press(host().querySelectorAll('.exhibit-marks button')[0]);
+  expect(buttons()).toContain('Choose this one');
+  expect(buttons()).toContain('Say what to change');
 });
 
 it('exhibits the newest waiting topic, one option in a frame of its address, with what its session wrote', async () => {

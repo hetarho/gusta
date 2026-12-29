@@ -109,7 +109,7 @@ const conversation = value => pick(value, ['id', 'title', 'state', 'status', 'op
 // Only the named fields of a topic, of an option and of an unsaved sketch. An older production server lists no unsaved one.
 function roomExhibits(value) {
   const view = ({ waiting, past }) => ({
-    waiting: waiting.map(topic => ({ ...pick(topic, ['slug', 'title', 'day', 'conversation', 'single']),
+    waiting: waiting.map(topic => ({ ...pick(topic, ['slug', 'title', 'day', 'conversation', 'single', 'pick']),
       options: topic.options.map(option => pick(option, ['name', 'address', 'title', 'approach', 'strengths', 'weaknesses', 'recommended'])) })),
     past: past.map(topic => pick(topic, ['slug', 'title', 'day', 'chosen', 'dropped', 'showcase'])),
   })

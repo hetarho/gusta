@@ -15,6 +15,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe yammy run-finish --id <run> --state complete|empty [--title <text>]            완성(소유자의 확인을 기다림) 또는 제안할 것 없음으로 끝냄
   vibe yammy run-stop --reason owner|time-limit|usage-limit|error|repeat|question [--detail <text>]
                                                 실행을 멈춤. owner가 아닌 이유에는 --id <run>이 필요하다. run.works의 작업 실행은 호출한 쪽이 멈춘다
+  vibe yammy run-next --id <run> [--file <answer>]  기획 에이전트의 다음 메시지를 받는다. --file은 조정자가 직전 메시지에 한 답. 결과는 say(메시지·임시 선택)|complete|empty|ask이고,
+                                                complete·empty·ask와 반복·형식 오류·사용량 한도는 이 명령이 실행을 끝낸다. 전달되지 않은 메시지는 다시 돌려준다
   vibe yammy run-take                           소유자가 그 대화에 글을 썼다: 기획 에이전트는 떠나고 돌아오지 않는다
   vibe yammy run-close                          기다리는 제안의 탭을 닫음(거절이 아님)
   vibe yammy run-refuse --reason <text> [--title <text>]                            소유자가 제안을 거절함

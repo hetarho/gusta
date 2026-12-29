@@ -56,6 +56,13 @@ test('the route answers the waiting and the past topics of both views, each opti
   assert.deepEqual(calls.sort(), [['previews', 'a'], ['readExhibits', '/srv/a']])
 })
 
+test('a waiting topic keeps its provisional pick, and not one whose option the view does not show', () => {
+  const options = [{ id: 'cards.html', name: 'cards' }, { id: 'idea-2', name: 'idea-2' }]
+  const picked = pick => exhibitParts([{ ...waitingTopic('sketch', 'home', null, options), pick }], [], previewName).sketch.waiting[0]
+  assert.deepEqual(picked('cards'), { slug: 'home', title: 'title home', day: null, pick: 'cards', options: [{ name: 'cards' }] })
+  assert.equal('pick' in picked('idea-2'), false)
+})
+
 test('an option that is not served has no address, and planning without a wireframe is no topic', () => {
   const topics = [waitingTopic('sketch', 'home', null, [{ id: 'cards.html', name: 'cards' }, { id: 'idea-2', name: 'idea-2' }]),
     waitingTopic('sketch', 'ideas', null, [{ id: 'idea-1', name: 'idea-1' }])]
