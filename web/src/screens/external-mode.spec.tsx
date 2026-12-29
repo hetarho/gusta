@@ -291,6 +291,26 @@ it('shows the open conversations of a readable lobby as tabs to read', async () 
   expect(messages()).not.toContain('Two');
 });
 
+it('puts the unread dot on the lobby’s row for an open conversation and not for a closed one', async () => {
+  const server = conversations();
+  const open = server.add(lobbyStream, [['First', 'One']]), closed = server.add(lobbyStream, [['Old', 'Long ago']], false);
+  const app = await openPage({ lobby: true, server });
+  // The first page that is read sets the marks of the session.
+  await app.open({ stream: lobbyStream });
+  await act(async () => app.store.navigate(null));
+  const dot = () => app.host.querySelector('.lobby-row .unread-dot');
+  const answer = (id: string) => {
+    server.say(lobbyStream, id, { type: 'start', text: 'More', speaker: 'claude' });
+    server.say(lobbyStream, id, { type: 'answer', text: 'Done' });
+    return app.emit({ stream: lobbyStream, kind: 'conversations', data: server.record(lobbyStream, id) });
+  };
+  await answer(closed);
+  expect(app.store.getState().places[lobbyStream]!.records[closed]).toMatchObject({ open: false });
+  expect(dot()).toBeNull();
+  await answer(open);
+  expect(dot()!.getAttribute('aria-label')).toBe('Unread result');
+});
+
 it('shows no tab of its own for a readable lobby without an open conversation', async () => {
   const app = await openPage({ lobby: true, server: conversations() });
   await app.open({ stream: lobbyStream });

@@ -37,13 +37,15 @@ function ChatTime({ children }: { children: string }) {
   return <span className="room-time ml-auto shrink-0 whitespace-nowrap type-secondary text-muted">{children}</span>;
 }
 
-export function Home({ lang, rooms, screens, unread, lastConversation, unreadNotices, navigate, external, logout }: {
+export function Home({ lang, rooms, screens, unread, lastConversation, unreadResult, unreadNotices, navigate, external, logout }: {
   lang: Language;
   rooms: Room[];
   screens: OwnerScreen[];
   unread: Record<string, boolean>;
   /** The lobby's, as far as this session may read it. */
   lastConversation: ConversationRecord | undefined;
+  /** The lobby has an unread result, as far as this session may read it. */
+  unreadResult: boolean;
   unreadNotices: boolean;
   navigate: (view: View) => void;
   external: ExternalMode | null;
@@ -73,7 +75,8 @@ export function Home({ lang, rooms, screens, unread, lastConversation, unreadNot
                 {lastConversation && <ChatTime>{dayTimeLabel(lang, lastConversation.at)}</ChatTime>}
               </span>
             </span>
-            {unreadNotices && <span className="unread-dot" role="img" aria-label={t(lang, 'unreadNotices')} />}
+            {unreadNotices && <span className="notice-dot" role="img" aria-label={t(lang, 'unreadNotices')} />}
+            {unreadResult && <span className="unread-dot" role="img" aria-label={t(lang, 'unread')} />}
             <span className="chevron" aria-hidden="true">›</span>
           </button>
         </li>

@@ -309,6 +309,11 @@ export const pastNeedsOwner = (state: Pick<State, 'places' | 'conversationMarks'
   Object.values(state.places[stream]?.records ?? {})
     .some((record) => !record.open && (record.state === 'question' || isUnreadConversation(state, record)));
 
+/** Whether a conversation of the place has an unread result, closed ones included unless `openOnly`. */
+export const hasUnreadResult = (state: Pick<State, 'places' | 'conversationMarks'>, stream: string, openOnly: boolean) =>
+  Object.values(state.places[stream]?.records ?? {})
+    .some((record) => (record.open || !openOnly) && isUnreadConversation(state, record));
+
 const without = <T,>(record: Record<string, T>, key: string) =>
   Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
 

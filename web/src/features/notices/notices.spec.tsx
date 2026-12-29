@@ -236,7 +236,7 @@ it('marks every notice read with one press on the unread tab, and keeps them in 
   expect(app!.post.mock.calls.length).toBe(sent);
   await press(inPanel('All'));
   expect(panel()!.querySelectorAll('.notice-row')).toHaveLength(4);
-  expect(panel()!.querySelector('.unread-dot')).toBeNull();
+  expect(panel()!.querySelector('.notice-dot')).toBeNull();
   // The pressed button is gone, and the keyboard still reaches the panel.
   await key(document.activeElement!, 'Escape');
   expect(panel()).toBeNull();
@@ -249,7 +249,7 @@ it('marks every notice read from the all tab, stays on it, and leaves a later no
   await press(readAll());
   expect(chosen()).toBe('All');
   expect(panel()!.querySelectorAll('.notice-row')).toHaveLength(2);
-  expect(panel()!.querySelector('.unread-dot')).toBeNull();
+  expect(panel()!.querySelector('.notice-dot')).toBeNull();
   expect(readAll()).toBeUndefined();
   await press(tabs()[0]);
   expect(card()).toBeNull();
@@ -359,7 +359,9 @@ it('lists every notice by day and opens one in place', async () => {
   expect(days()).toEqual(['Today', 'Yesterday', 'February 20', 'December 31, 2025']);
   const rows = [...panel()!.querySelectorAll<HTMLElement>('.notice-row')];
   expect(rows.map((row) => row.querySelector('small')!.textContent)).toEqual(notices.map((entry) => entry.summary));
-  expect(rows.map((row) => row.querySelector('.unread-dot') !== null)).toEqual([true, false, false, false, false]);
+  expect(rows.map((row) => row.querySelector('.notice-dot') !== null)).toEqual([true, false, false, false, false]);
+  // The gold dot is for an unread result (WEB-10).
+  expect(document.querySelector('.unread-dot')).toBeNull();
   expect(rows[0].textContent).toMatch(/Sample projectNeeds an answer2:05\sPMWhich one\?/);
   expect(panel()!.querySelector('.notice-links')).toBeNull();
 
@@ -409,7 +411,7 @@ it('drops a notice from the stack once its row was opened', async () => {
   await press(inPanel('All'));
   await press(panel()!.querySelector('.notice-row'));
   expect(unread()).toEqual([1]);
-  expect(panel()!.querySelectorAll('.unread-dot')).toHaveLength(1);
+  expect(panel()!.querySelectorAll('.notice-dot')).toHaveLength(1);
   await press(tabs()[0]);
   expect(chosen()).toBe('Unread 1');
   expect(summary()).toBe('Summary 1');

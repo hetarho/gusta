@@ -54,7 +54,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T768 | The lobby's row has one dot for an unread result and another for an unread notice | WEB | - | todo |
+| T768 | The lobby's row has one dot for an unread result and another for an unread notice | WEB | - | doing@261229.lobbydot |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
