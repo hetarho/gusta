@@ -1,7 +1,6 @@
 import { PendingButton } from './ui/PendingButton';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import type { InboxKind } from './api/inbox';
 import { heldKit } from './api/kit';
 import { lobbyStream, roomStream } from './api/transport';
 import { fitAboveKeyboard } from './app/keyboard';
@@ -27,7 +26,6 @@ import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './feature
 import { NewConversation } from './features/lobby/NewConversation';
 import type { ExhibitPicks } from './features/exhibit/Exhibit';
 import { proposalRequest, type RecordPicks } from './features/live/Record';
-import { UnsavedConfirmations } from './features/inbox/UnsavedConfirmations';
 import { kitReason } from './features/kit/KitCard';
 import { RoomMenu } from './features/menu/RoomMenu';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
@@ -59,7 +57,6 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const [turned, turn] = useState<{ view: View; times: number } | null>(null);
   const toChat = turned && turned.view === view ? turned.times : 0;
   // The room whose inbox is to open once its menu is on the screen, and the kind to open it at.
-  const [inboxAsked, askInbox] = useState<{ room: string; kind: InboxKind | 'all' } | null>(null);
   // A button of an owner's screen waits like the lobby's own send button.
   const requestBlocked = state.dev || state.connection !== 'online' || state.sending || isSendBlocked(shownConversation(state, lobbyStream));
   // What a pressed notification asked for, until the rooms are there to open it.
@@ -256,12 +253,6 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       },
     };
   }
-  function openInbox(id: string) {
-    const found = state.rooms.find((entry) => entry.id === id);
-    if (!found) return;
-    openView({ stream: roomStream(found.id), id: found.id, title: found.name });
-    askInbox({ room: id, kind: 'all' });
-  }
   function openLobbySetting(key: string) {
     openView({ stream: lobbyStream });
     void store.openSetting({ stream: lobbyStream }, key);
@@ -341,8 +332,6 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
         <>
           {state.connection !== 'online' && <p className="banner connection-banner" role="status">{t(lang, state.connection)}</p>}
           {state.dev && <p className="banner" role="status">{t(lang, 'devBanner')}</p>}
-          <UnsavedConfirmations lang={lang} rooms={state.rooms} unsaved={state.inboxUnsaved} openInbox={openInbox}
-            dismiss={store.inboxActions.dismissFailures} />
           <div className="navigation">
             <AnimatePresence initial={false} mode="popLayout">
               {view ? (
@@ -386,8 +375,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           openSetting: (key) => openRoomSetting(view, chatView, key) }}
                         learned={{ list: state.learned[room.id], actions: store.defaultActions }}
                         inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
-                          waiting: state.inboxWaiting[room.id], unsaved: state.inboxUnsaved[room.id],
-                          asked: inboxAsked?.room === room.id ? inboxAsked.kind : null, opened: () => askInbox(null),
+                          waiting: state.inboxWaiting[room.id],
                           quote: (text) => quoteInRoom(view, chatView, text) }} />
                     )}
                   </header>

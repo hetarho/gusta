@@ -25,7 +25,9 @@ import {
 import { heldKit, kitPath, lackedTool, readKitChange, type KitChange, type ToolKit } from '../api/kit';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { createDefaultActions, type DefaultActions, type LearnedList } from '../api/defaults';
-import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
+import {
+  inboxAnswerPath, inboxLevelPath, inboxPath, inboxUndoPath, readInboxAnswer, readInboxPage, readLevelAnswer, UNDO_ENDED, type InboxActions,
+} from '../api/inbox';
 import { readWorkspaces, workspacePath, workspacesPath, type WorkspaceActions } from '../api/workspaces';
 import { readTools, TOOLS_UPDATE_SETTING, type ToolsActions, type ToolsState } from '../api/tools';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
@@ -168,8 +170,6 @@ export type State = {
   inboxWaiting: Record<string, number>;
   /** By project, the learned defaults and the candidates as the server last answered (WEB-56). */
   learned: Record<string, LearnedList>;
-  /** By project id, the confirmations that were not saved and that the owner did not put away. */
-  inboxUnsaved: Record<string, UnsavedEntries>;
   domain: Domain | null;
   domainError: boolean;
   domainProgress: DomainProgress | null;
@@ -413,7 +413,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
-    modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {}, learned: {},
+    modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, learned: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -751,7 +751,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
-      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {}, learned: {},
+      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, learned: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
@@ -3249,8 +3249,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     },
   };
 
-  // By project, the confirmations that are on their way: a read waits for them, or it could show their entries again.
-  const confirming = new Map<string, Promise<void>>();
+  // By project, the answers that are on their way: a read waits for them, or it could show their entries again.
+  const answering = new Map<string, Promise<void>>();
   // By project, the number of the read the waiting count is from: an older answer never replaces a newer one.
   const waitingFrom = new Map<string, number>();
   // The card of a conversation and the menu's sheet show one list: every answer of the route replaces it, a read or a
@@ -3275,35 +3275,36 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   };
 
   let inboxReads = 0;
+  /** Every answer changes the same record, and a read asked for meanwhile waits for it. */
+  function changeInbox<T>(project: string, path: string, body: unknown, read?: (data: unknown) => T | undefined) {
+    const sent = ask<T>(() => transport.post(path, body), read);
+    answering.set(project, Promise.all([sent, answering.get(project)]).then(() => {}));
+    return sent;
+  }
   const inboxActions: InboxActions = {
-    async load(project, kind, before) {
-      await confirming.get(project);
+    async load(project, level, before) {
+      await answering.get(project);
       const read = ++inboxReads;
-      const answer = await ask(() => transport.get(inboxPath(project, kind, before)), readInboxPage);
+      const answer = await ask(() => transport.get(inboxPath(project, level, before)), readInboxPage);
       if (answer.ok && read > (waitingFrom.get(project) ?? 0)) {
         waitingFrom.set(project, read);
         set({ inboxWaiting: { ...state.inboxWaiting, [project]: answer.data.counts.waiting } });
       }
       return answer;
     },
-    confirm(project, entries) {
-      if (!entries.length) return;
-      const current = generation;
-      const sent = Promise.all(entries.map((entry) => ask(() => transport.post(confirmPath(project, entry), {}))));
-      confirming.set(project, Promise.all([sent, confirming.get(project)]).then(([answers]) => {
-        if (current !== generation) return;
-        // Only the entries that were sent change: what is known of another one stays.
-        const unsaved = { ...state.inboxUnsaved[project] };
-        answers.forEach((answer, index) => {
-          if (answer.ok) delete unsaved[entries[index]];
-          else unsaved[entries[index]] = answer.refusal;
-        });
-        if (Object.keys(unsaved).length) set({ inboxUnsaved: { ...state.inboxUnsaved, [project]: unsaved } });
-        else inboxActions.dismissFailures(project);
-      }));
-    },
-    dismissFailures(project) {
-      if (state.inboxUnsaved[project] !== undefined) set({ inboxUnsaved: without(state.inboxUnsaved, project) });
+    answer: (project, entry, answer) => changeInbox(project, inboxAnswerPath(project, entry), { answer }, readInboxAnswer),
+    approveLevel: (project, level, ids) => changeInbox(project, inboxLevelPath(project, level), ids ? { ids } : { dryRun: true }, readLevelAnswer),
+    async undo(project, answerId) {
+      let reason: unknown;
+      const answer = await ask(async () => {
+        try {
+          return await transport.post(inboxUndoPath(project), { answerId });
+        } catch (error) {
+          if (error instanceof HttpError) reason = (error.data as { reason?: unknown } | null)?.reason;
+          throw error;
+        }
+      });
+      return answer.ok ? answer : { ...answer, final: UNDO_ENDED.includes(String(reason)) };
     },
   };
 
