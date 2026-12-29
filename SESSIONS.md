@@ -38,54 +38,7 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T799 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 32e916d48e53 | 2026-12-29T10:05Z |
-| T816 | yamrun1 | gusta-session-start-yamrun1-bd521590 | e94bfe20f687 | 2026-12-29T10:12Z |
-| T817 | yamrun1 | gusta-session-start-yamrun1-bd521590 | d70869ba39a4 | 2026-12-29T10:18Z |
-| T800 | yamrun1 | gusta-session-start-yamrun1-bd521590 | afc1d9df649a | 2026-12-29T10:26Z |
-| T820 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 601dc35388d5 | 2026-12-29T10:31Z |
-| T821 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 4ad943f85736 | 2026-12-29T10:37Z |
-| T801 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 8d4e15155822 | 2026-12-29T10:46Z |
-| T822 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 2c90451415e6 | 2026-12-29T10:54Z |
-| T823 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 12d5c669a8ba | 2026-12-29T11:07Z |
-| T803 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b4bfcc4e96ff | 2026-12-29T11:27Z |
-| T824 | yamrun1 | gusta-session-start-yamrun1-bd521590 | f4907e142094 | 2026-12-29T11:33Z |
-| T804 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 3b301509433a | 2026-12-29T11:38Z |
-| T830 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 4e09b0acab31 | 2026-12-29T11:47Z |
-| T831 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b0fdf3092e2e | 2026-12-29T11:55Z |
-| T807 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a81550eb6b20 | 2026-12-29T12:03Z |
-| T832 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 6bab8e789843 | 2026-12-29T12:09Z |
-| T834 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 97c75ea14507 | 2026-12-29T12:13Z |
-| T813 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b66ffc06ae26 | 2026-12-29T12:17Z |
-| T809 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 0b02410698c6 | 2026-12-29T12:48Z |
-| T802 | yamrun1 | gusta-session-start-yamrun1-bd521590 | c66926a11942 | 2026-12-29T12:55Z |
-| T836 | yamrun1 | gusta-session-start-yamrun1-bd521590 | ba4cde469415 | 2026-12-29T13:03Z |
-| T837 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 8d3feed0bd42 | 2026-12-29T13:07Z |
-| T805 | yamrun1 | gusta-session-start-yamrun1-bd521590 | c922bb89ff3e | 2026-12-29T13:26Z |
-| T838 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 92c2b03d7bca | 2026-12-29T13:42Z |
-| T839 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a568192cec33 | 2026-12-29T13:53Z |
-| T806 | yamrun1 | gusta-session-start-yamrun1-bd521590 | ae7afd9bc102 | 2026-12-29T13:59Z |
-| T810 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 5919516b63a5 | 2026-12-29T14:06Z |
-| T855 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 0cd20d68ecde | 2026-12-29T14:14Z |
-| T840 | cacheclk | gusta-session-start-cacheclk-00b09666 | 7976e761f028 | 2026-12-29T14:18Z |
-| T856 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 95bb4fddda6d | 2026-12-29T14:23Z |
 | T850 | work | gusta-session-start-lanehold-8ede0841 | a776a40c6821 | 2026-12-29T14:23Z |
-| T852 | cutturn | gusta-session-start-cutturn-b03e714b | 45c940d3db4d | 2026-12-29T14:23Z |
-| T841 | cacheclk | gusta-session-start-cacheclk-00b09666 | 48d7085f83e3 | 2026-12-29T14:24Z |
-| T858 | cacheclk | gusta-session-start-cacheclk-00b09666 | 184d72d95733 | 2026-12-29T14:30Z |
-| T808 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b4a9a2329644 | 2026-12-29T14:31Z |
-| T853 | cutturn | gusta-session-start-cutturn-b03e714b | 0f76b41e0612 | 2026-12-29T14:33Z |
-| T859 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 06118681624f | 2026-12-29T14:38Z |
-| T860 | cutturn | gusta-session-start-cutturn-b03e714b | 20569524a450 | 2026-12-29T14:43Z |
-| T861 | yamrun1 | gusta-session-start-yamrun1-bd521590 | ce8990d3e366 | 2026-12-29T14:45Z |
-| T811 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 5bafbdbc6037 | 2026-12-29T14:54Z |
-| T862 | codecopy | gusta-session-start-codecopy-3494739b | 392f6bd089ed | 2026-12-29T15:00Z |
-| T863 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 7455a431dc3a | 2026-12-29T15:00Z |
-| T865 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 6a7c0b53907e | 2026-12-29T15:04Z |
-| T864 | codecopy | gusta-session-start-codecopy-3494739b | 5bbdd028d3f7 | 2026-12-29T15:05Z |
-| T814 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 30893e969717 | 2026-12-29T15:07Z |
-| T866 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 33ee47203717 | 2026-12-29T15:10Z |
-| T867 | codecopy | gusta-session-start-codecopy-3494739b | f4b79bbf68bd | 2026-12-29T15:11Z |
-| T854 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a74cf280ec69 | 2026-12-29T15:12Z |
 
 ## log
 - 261229 T805 리뷰 잔여 2건은 소유자 결정으로 메모로 남긴다: P2 마지막 답이 뜬 직후 Stop하면 확인 요청과 중지 안내가 함께 남는다(src/web-yammy.mjs). P2 보류된 방에서 Yammy 대화의 탭을 닫고 폴더 삭제를 확인하면 미반영 작업이 지워질 수 있다(src/web-rooms.mjs).
