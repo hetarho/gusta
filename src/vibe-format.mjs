@@ -9,7 +9,8 @@ export async function vibeFormat(options = {}) {
   // Toolkit records are written by `gusta toolkit` alone: their lines ride only in the kit excerpt.
   const TOOLKIT_LINE = /^(?:- kit\b|- Toolkit\b|\| toolkit \|)/
   // Work outside any session is no part of a task: its line names --result only as an option of the command.
-  const WAITING_LINE = /^- waiting line\b/
+  // Which session holds a task is decided by the CLI when a session starts one: that rule rides in the state excerpt.
+  const NOT_TASK_LINE = /^- (?:waiting line|Held task)\b/
   const requested = names[options.section] ?? [options.section]
   const map = sections(markdown)
   if (!requested.every((name) => map.has(name))) throw new SkillPackageError(`알 수 없는 FORMAT section: ${options.section}`)
@@ -20,7 +21,7 @@ export async function vibeFormat(options = {}) {
       const selected = []
       let keep = false
       for (const line of lines) {
-        if (/^\S/.test(line)) keep = topic.test(line) && (options.section === 'kit' || !TOOLKIT_LINE.test(line)) && !(options.section === 'task' && WAITING_LINE.test(line))
+        if (/^\S/.test(line)) keep = topic.test(line) && (options.section === 'kit' || !TOOLKIT_LINE.test(line)) && !(options.section === 'task' && NOT_TASK_LINE.test(line))
         if (keep) selected.push(line)
       }
       lines = selected
