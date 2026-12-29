@@ -252,11 +252,12 @@ setInterval(() => {}, 1000)`], { env: { ...process.env, ...tracker.env }, stdio:
   const shown = () => tracker.events.at(-1).delegated.map(entry => entry.task)
   await tracker.refresh()
   assert.deepEqual(shown(), ['T001', 'T002'])
-  // The output closes with the process inside.
-  const closed = once(first, 'close')
   first.kill('SIGKILL')
-  await closed
-  await tracker.refresh()
+  // The system ends the process inside a moment later.
+  for (const until = Date.now() + 10_000; shown().length > 1 && Date.now() < until;) {
+    await wait(20)
+    await tracker.refresh()
+  }
   assert.deepEqual(shown(), ['T002'])
   assert.equal((await readdir(tracker.directory)).length, 2, 'it left its entry')
 })

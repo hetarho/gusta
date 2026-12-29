@@ -4,7 +4,9 @@ import { readFileSync, readlinkSync } from 'node:fs'
 import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 
-const birth = stat => stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]
+// What /proc/<pid>/stat says after the name of the process, which can hold spaces: its state first, its start time as the 20th.
+const fields = stat => stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+const birth = stat => fields(stat)[19]
 const known = read => { try { return read() } catch { return undefined } }
 
 // When Linux started a process, in its own count. null on another platform, and for one that is gone.
@@ -24,11 +26,13 @@ export function processWatch({ proc = '/proc', space: own = ownProcess.space } =
   const found = new Map()
   // Every user may read both files, also those of a sandbox that the project user started. The start time tells apart
   // sandboxes that count alike. A process that is gone has no files, and any other failure is thrown.
+  // One that has exited keeps them until its parent asks for its result.
   async function holds(number, { pid, born }) {
     try {
       const numbers = /^NSpid:\s+(.+)$/m.exec(await readFile(path.join(proc, number, 'status'), 'utf8'))?.[1].split(/\s+/) ?? []
       if (numbers.length < 2 || Number(numbers.at(-1)) !== pid) return false
-      return born === undefined || birth(await readFile(path.join(proc, number, 'stat'), 'utf8')) === born
+      const stat = await readFile(path.join(proc, number, 'stat'), 'utf8')
+      return !['Z', 'X'].includes(fields(stat)[0]) && (born === undefined || birth(stat) === born)
     } catch (error) {
       if (['ENOENT', 'ESRCH'].includes(error.code)) return false
       throw error

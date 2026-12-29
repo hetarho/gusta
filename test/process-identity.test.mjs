@@ -9,11 +9,11 @@ import { ownProcess, processWatch } from '../src/process-identity.mjs'
 async function processes(t) {
   const proc = await mkdtemp(path.join(tmpdir(), 'gusta-proc-'))
   t.after(() => rm(proc, { recursive: true, force: true }))
-  const add = async (numbers, born) => {
+  const add = async (numbers, born, state = 'S') => {
     const folder = path.join(proc, String(numbers[0]))
     await mkdir(folder, { recursive: true })
     await writeFile(path.join(folder, 'status'), `Name:\tnode\nNSpid:\t${numbers.join('\t')}\nThreads:\t1\n`)
-    await writeFile(path.join(folder, 'stat'), `${numbers[0]} (a) b) S ${Array(18).fill(0).join(' ')} ${born} 0\n`)
+    await writeFile(path.join(folder, 'stat'), `${numbers[0]} (a) b) ${state} ${Array(18).fill(0).join(' ')} ${born} 0\n`)
   }
   await add([1], 5)
   return { add, remove: number => rm(path.join(proc, String(number)), { recursive: true }), ended: processWatch({ proc, space: 'pid:[1]' }) }
@@ -32,6 +32,9 @@ test('a process of an inner namespace is found by its number there and its start
   assert.equal(await ended(other), false)
   await remove(41)
   assert.equal(await ended(other), true)
+  // It has exited, and its parent has not asked for its result.
+  await add([42, 8], 902, 'Z')
+  assert.equal(await ended({ pid: 8, space: 'pid:[2]', born: '902' }), true)
   // A sandbox without /proc tells no start time: its number alone counts.
   assert.equal(await ended({ pid: 7 }), false)
   await remove(40)
