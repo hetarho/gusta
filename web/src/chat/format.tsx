@@ -183,25 +183,28 @@ function drawList({ items }: List, key: number, actions?: ChipActions): ReactNod
 
 /** A code block with its copy button. The button stands beside the part that scrolls. */
 function CodeBlock({ text, copy, lang }: { text: string; copy: (text: string) => Promise<boolean>; lang: Language }) {
-  const [copied, setCopied] = useState(false);
+  // The text that was copied. A block still being written goes on from it, or loses the part of its closing fence.
+  // Another block drawn in this place does neither, and never says that it was copied.
+  const [copied, setCopied] = useState<string>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const shown = useRef(false);
   useEffect(() => {
     shown.current = true;
     return () => { shown.current = false; clearTimeout(timer.current); };
   }, []);
+  const same = copied !== undefined && (text.startsWith(copied) || copied.startsWith(text));
   const press = async () => {
     const done = await copy(text);
     if (!shown.current) return;
     clearTimeout(timer.current);
-    setCopied(done);
-    if (done) timer.current = setTimeout(() => setCopied(false), COPIED_MS);
+    setCopied(done ? text : undefined);
+    if (done) timer.current = setTimeout(() => setCopied(undefined), COPIED_MS);
   };
   return (
     <div className="code-frame">
       <pre><code>{text}</code></pre>
       <button type="button" className="code-copy" aria-label={t(lang, 'copyCode')} onClick={() => void press()}><CopyIcon /></button>
-      <span className="code-copied" role="status">{copied && t(lang, 'codeCopied')}</span>
+      <span className="code-copied" role="status">{same && t(lang, 'codeCopied')}</span>
     </div>
   );
 }
