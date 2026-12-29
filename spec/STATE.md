@@ -54,7 +54,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T760 | The client drops the button to move now and tells the update of a project by itself | WEB | T757 T758 | todo |
 | T762 | Active external sessions are compact cards and the rest is one line each | WEB | T761 | todo |
 | T763 | Adding a device of the owner says what it is and shows its code in a sheet | WEB | T762 | todo |
 | T765 | Sketch and Showcase have a previous and a next button | WEB | - | todo |
@@ -74,7 +73,6 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T762
-- gusta-implement-task T760
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
@@ -82,7 +80,6 @@ gusta-registered: true
 - inspect work board for remaining tasks
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
 - gusta-implement-task T694 (a failed check that could not be compared holds the task in the loop too)
-- gusta-implement-task T757 (then T758 to T760: an upgrade updates every project and cuts no work)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
 - gusta-implement-task T609 (the server's usage figures in a project's routing: T609 first, then T610)
