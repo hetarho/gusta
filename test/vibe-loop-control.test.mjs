@@ -3,12 +3,15 @@ import { vibeLoop, vibePush } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile, readdir, realpath, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
+import net from 'node:net'
+import { createInterface } from 'node:readline'
 import os from 'node:os'
 import path from 'node:path'
 import { fixture, git, execute, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 
-import { atomicJSON, readJSON, watchLoop, acquireLoop, releaseLoop, loopEvent, judgmentItems, foreignTasks, finishedSummary, finishedEvent, waitLoopEvent } from '../src/loop-control.mjs'
+import { atomicJSON, readJSON, watchLoop, acquireLoop, releaseLoop, loopEvent, judgmentItems, foreignTasks, finishedSummary, finishedEvent, tellEnd, waitLoopEvent } from '../src/loop-control.mjs'
 import { appendInbox } from '../src/state-doc.mjs'
+import { projectId } from '../src/web-contract.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 
 import { vibeInbox } from '../src/vibe-inbox.mjs'
@@ -726,6 +729,56 @@ test('a run has exactly one finished notice, whoever closes it', async (t) => {
   assert.equal(await finishedEvent(directory, state, { level: 'failure', status: 'failed', reason: 'host-lost' }), null)
   assert.equal((await readdir(path.join(directory, 'notifications'))).length, 1)
   assert.equal((await finishedEvent(directory, { ...state, runId: 'run-2' }, { level: 'info' })).runId, 'run-2')
+})
+
+const CONVERSATION = '11111111-2222-4333-8444-555555555555'
+const session = { GUSTA_WEB: '1', GUSTA_WEB_PROJECT_TOKEN: 'token', GUSTA_WEB_CONVERSATION: CONVERSATION }
+
+test('the server is told of the end of a run of its conversation alone, and a failure to tell it fails nothing', async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'gusta-finished-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const { root } = await fixture(t), summary = finishedSummary({ status: 'stopped', reason: 'no-work' })
+  const launched = [], end = (runId, env, launch = (...args) => launched.push(args)) => finishedEvent(directory, { runId, tag: 'ctrl01', cwd: root }, summary, { env, launch })
+  // Outside a conversation or without the channel nothing starts.
+  await end('run-1', {}); await end('run-2', { ...session, GUSTA_WEB_PROJECT_TOKEN: undefined })
+  assert.deepEqual(launched, [])
+  assert.equal((await end('run-3', session, () => { throw new Error('no process') })).type, 'finished')
+  const event = await end('run-4', session)
+  const file = path.join(directory, 'notifications', `${event.id}.json`)
+  assert.deepEqual(launched, [[file, root, session]])
+  const calls = [], call = async (route, body) => { calls.push([route, body]) }
+  // A folder of another project tells nothing.
+  await tellEnd(file, root, { env: { ...session, GUSTA_WEB_PROJECT: 'aaaaaaaaaaaa' }, call })
+  assert.deepEqual(calls, [])
+  await tellEnd(file, root, { env: { ...session, GUSTA_WEB_PROJECT: projectId(root) }, call })
+  const { finished, inbox, leftParked, checks, next } = summary
+  assert.deepEqual(calls, [['/project/runs', { run: 'run-4', conversation: CONVERSATION, summary: { finished, inbox, leftParked, checks, next } }]])
+  await tellEnd(file, root, { env: session, call: async () => { throw new Error('unreachable') } })
+})
+
+// The server is stopped with its queue full, so the kernel drops each new connection as a firewall does. It goes on only
+// after the process of the run has ended.
+test('a server that takes no connection does not hold the process of the run, and is told once it does', { timeout: 60000, skip: process.platform !== 'linux' }, async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'gusta-finished-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const server = spawn(process.execPath, ['-e', `const server = require('node:http').createServer((req, res) => { let body = ''; req.on('data', (part) => { body += part }).on('end', () => { res.end('{}'); console.log(body) }) })
+server.listen({ port: 0, host: '127.0.0.1', backlog: 1 }, () => console.log(server.address().port))`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  t.after(() => server.kill('SIGKILL'))
+  const lines = createInterface({ input: server.stdout })[Symbol.asyncIterator]()
+  const port = Number((await lines.next()).value)
+  server.kill('SIGSTOP')
+  const waiting = Array.from({ length: 6 }, () => net.connect(port, '127.0.0.1').on('error', () => {}))
+  t.after(() => waiting.forEach((socket) => socket.destroy()))
+  await pause(300)
+  assert.ok(waiting.some((socket) => socket.connecting), 'the queue is full')
+  const script = `import { finishedEvent, finishedSummary } from ${JSON.stringify(new URL('../src/loop-control.mjs', import.meta.url).href)}
+await finishedEvent(process.argv[1], { runId: 'run-1', tag: 'ctrl01' }, finishedSummary({ status: 'stopped', reason: 'no-work' }))`
+  const run = spawn(process.execPath, ['--input-type=module', '-e', script, directory], { stdio: 'ignore', env: { ...process.env, ...session, GUSTA_WEB_CONTROL: `http://127.0.0.1:${port}` } })
+  t.after(() => run.kill('SIGKILL'))
+  assert.equal(await new Promise((resolve) => run.once('close', resolve)), 0)
+  waiting.forEach((socket) => socket.destroy())
+  server.kill('SIGCONT')
+  assert.equal(JSON.parse((await lines.next()).value).run, 'run-1')
 })
 
 for (const blocked of ['events.jsonl', 'notifications']) test(`a finished notice whose ${blocked} write fails stays retryable, then is sent once`, async (t) => {
