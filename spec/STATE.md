@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 80 | 80 | - | 0 |
+| ARCH | 81 | 81 | - | 0 |
 | WEB | 94 | 94 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -79,7 +79,7 @@ gusta-registered: true
 | T791 | The FORMAT and STATE templates and three skills name no report | ARCH | T775 T777 T790 | todo |
 | T795 | The other references of gusta-start and the branching guide name no report | ARCH | T790 | todo |
 | T796 | gusta-self-improve-remote reads no report | ARCH | T791 | todo |
-| T797 | The guides name no session report | ARCH | T796 | todo |
+| T797 | The guides name no session report | ARCH | T771 T773 T777 T796 | todo |
 | T792 | `vibe status` counts the waiting requests and the start conversation plans them | ARCH | T773 T777 T796 | todo |
 | T793 | This project removes its saved reports and takes the new FORMAT | ARCH | T775 T797 T792 | todo |
 
