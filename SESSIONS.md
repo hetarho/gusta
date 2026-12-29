@@ -60,6 +60,7 @@ gusta-kind: sessions
 | T806 | yamrun1 | gusta-session-start-yamrun1-bd521590 | ae7afd9bc102 | 2026-12-29T13:59Z |
 
 ## log
+- 261229 gusta-update-ssot ARCH WEB start
 - 261229 T806 done
 - 261229 gusta-update-ssot WEB start
 - 261229 T839 done
@@ -79,4 +80,3 @@ gusta-kind: sessions
 - 261229 T833 done
 - 261229 T804 리뷰 잔여 P2 2건은 소유자 결정으로 메모만 남김: (1) 첫 커밋이 없는 프로젝트에서 사진 첨부 뒤 새 대화가 폴더를 맡아도 그 사진 메시지가 시작된다 (2) 작업 중 대화에서 비밀값으로 거절된 메시지도 마지막 대화를 바꾼다 (src/web-rooms.mjs)
 - 261229 T801 리뷰 잔여 P1 1건·P2 1건은 소유자 결정으로 메모만 남김: (P1) 에이전트가 직접 커밋한 선택을 소유자가 다른 폴더에서 정정하고 발행이 실패한 뒤 prune이 돌면 고르지 않은 변형의 작업 폴더가 지워질 수 있다 (P2) 이름이 다른 기획 문서로 한 선택은 넘겨받기 전까지 확정되지 않는다 (src/vibe-sketch-save.mjs, src/choice-catalog.mjs)
-- 261229 T800 리뷰 잔여 P2 1건은 소유자 결정으로 메모만 남김: 유일한 계정의 로그인 확인이 실패하면(알 수 없음) 간격 실행이 시작될 수 있다 (src/yammy-run.mjs)
