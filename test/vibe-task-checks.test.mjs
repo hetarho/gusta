@@ -3,7 +3,7 @@ import { runVibeCheck, vibeLoop } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { fixture, git, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 import { failedTestName, lastTaskRuns } from '../src/vibe-check.mjs'
 import { executeVibeUnit } from '../src/vibe-loop.mjs'
 
@@ -71,7 +71,7 @@ test('vibe status shows recent task checks and leaves out a command ARCH moved t
   assert.deepEqual(status.taskChecks, { runs: 3, ms: 163000, slow: [{ command: 'pnpm run typecheck', runs: 2, avgMs: 81000 }] })
 })
 
-test('a loop reports its task checks and suggests each slow one for the batch gate once', async (t) => {
+test('a loop records its task checks and suggests each slow one for the batch gate once', async (t) => {
   const { root } = await fixture(t, 2)
   // The owner already has a suggestion naming one of them: it is not added again.
   await vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', text: 'move task check `pnpm run build` to the final gate (ARCH batch): earlier run' })
@@ -90,9 +90,8 @@ test('a loop reports its task checks and suggests each slow one for the batch ga
   })
   assert.equal(result.ok, true, result.error)
   assert.deepEqual(result.taskChecks.slow.map(({ command, runs, avgMs }) => [command, runs, avgMs]), [['pnpm run build', 2, 90000], ['pnpm run typecheck', 2, 80000]])
-  const report = await readFile(path.join(root, result.report), 'utf8')
-  assert.equal(report.match(/^- task checks: /gm)?.length, 1)
-  assert.match(report, /^- task checks: 6 runs, 6m; avg over 60s: `pnpm run build` avg 90s ×2, `pnpm run typecheck` avg 80s ×2 — suggested for the batch gate \(inbox\)$/m)
+  const { record, summary } = await runEnd(result)
+  assert.deepEqual([record.taskChecks, summary.inbox.suggest], [result.taskChecks, 1])
   const inbox = readSessions(await git(root, 'show', 'gusta:SESSIONS.md')).inbox.filter((line) => / suggest /.test(line))
   assert.equal(inbox.filter((line) => line.includes('`pnpm run build`')).length, 1, 'already suggested: not added again')
   assert.deepEqual(inbox.filter((line) => line.includes('`pnpm run typecheck`')).map((line) => line.replace(/^- \d{6} /, '')),

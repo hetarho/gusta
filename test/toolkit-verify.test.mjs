@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { toolkitVerify, VERIFY_TAG } from '../src/toolkit-verify.mjs'
+import { toolkitVerify } from '../src/toolkit-verify.mjs'
 import { git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { KIT, SECRET, kitCopy, grepRepo, cli } from './helpers/toolkit-fixture.mjs'
 
@@ -51,12 +51,11 @@ test('verify installs the kit into a copy of its sample and runs the real unatte
   assert.deepEqual(result.commands.map(({ ok, code }) => ({ ok, code })), [{ ok: true, code: 0 }])
   assert.deepEqual(result.loop, { reason: 'scope-done', units: 3 })
 
-  // --out: the outputs and the run report.
+  // --out: the outputs. A run writes no report.
   assert.equal(result.out, out)
   // The answers came from verify.answers; the host handed each unit the secret of the temporary config home in its environment.
   assert.equal(await readFile(path.join(out, 'outputs/out/report.txt'), 'utf8'), 'verify T001 key:in-env\nverify T002 key:in-env\nverify T003 key:in-env\n')
-  assert.equal(path.dirname(result.report), path.join(out, 'reports'))
-  assert.match(await readFile(result.report, 'utf8'), new RegExp(`^---\ngusta-kind: report\n---\n# REPORT \\d{6}-${VERIFY_TAG}\\n[\\s\\S]*- task T001: completed[\\s\\S]*- task T003: completed`))
+  assert.equal(result.report, null)
 
   // --keep: the copy is a repository of its own that cannot push anywhere.
   assert.equal(path.dirname(result.project), (await readdir(work)).map((name) => path.join(work, name))[0])

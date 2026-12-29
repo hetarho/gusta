@@ -222,7 +222,7 @@ test('setting validates opt-in values and scout completion returns actual report
   assert.match(await readFile(failure.measurement.reportFile, 'utf8'), /\| Output \| unknown \|/)
 })
 
-test('enabled loop passes attribution to units and writes the aggregate into completion JSON, local manifest and owner report', async (t) => {
+test('enabled loop passes attribution to units and writes the aggregate into completion JSON and the run record', async (t) => {
   const { root } = await loopFixture(t, 1)
   await vibeSettings({ root, set: ['usage-measurement=true'] })
   await git(root, 'add', 'spec/SETTINGS.md'); await git(root, 'commit', '-qm', 'enable measurement')
@@ -238,11 +238,8 @@ test('enabled loop passes attribution to units and writes the aggregate into com
     },
   })
   assert.equal(result.measurement.totals.processedInput.known, 100)
-  const owner = await readFile(path.join(root, result.report), 'utf8')
-  assert.match(owner, /- usage: Usage.*1 sessions/)
-  assert.ok(owner.includes(result.measurement.reportLink))
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
-  assert.equal(manifest.measurement.sessions, 1)
+  assert.equal(manifest.measurement.sessions, 1); assert.match(manifest.measurement.summary, /^Usage.*1 sessions/)
   assert.equal(finishedSummary(manifest).measurement.reportFile, result.measurement.reportFile)
   const status = await vibeLoop({ targetRoot: root, tag: 'm060', status: true })
   assert.equal(status.measurement.reportFile, result.measurement.reportFile)

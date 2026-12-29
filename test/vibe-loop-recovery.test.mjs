@@ -3,7 +3,7 @@ import { vibeLoop, vibeTask } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { fixture, git, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 import { nextRung, timeboxMs, EXPLORE_EXIT_MS } from '../src/vibe-loop.mjs'
 import { vibeStatus } from '../src/vibe.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
@@ -61,7 +61,8 @@ test('a unit cut at its limit hands its uncommitted work to a fresh continuation
   assert.equal(await git(root, 'for-each-ref', 'refs/gusta/units'), '')
   const events = await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')
   assert.match(events, /"type":"unit-cut"/); assert.doesNotMatch(events, /"type":"failed"/)
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /T001: cut \(unit-timeout\) · uncommitted work → refs\/gusta\/units\/t060\//)
+  const { record } = await runEnd(result)
+  assert.equal(record.dispatches[0].outcome, 'cut (unit-timeout)'); assert.match(record.dispatches[0].leftover.ref, /^refs\/gusta\/units\/t060\//)
   assert.equal(checks, 1); assert.ok(pushes >= 1)
 })
 
@@ -88,8 +89,9 @@ test('a task that keeps getting cut is continued, split once, then parked; other
   // The park is one inbox line on the coordination branch: no STATE edit and no commit of its own.
   assert.match((await sessions(root)).inbox.join('\n'), /^- \d{6} parked T001: .*refs\/gusta\/units\/t060\/\S+-5\b/m)
   assert.deepEqual([await movedSections(root), await git(root, 'log', '--format=%s', '--grep', 'park T001')], [[], ''])
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /## parked\n- \d{6} parked T001: units kept ending/)
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /uncommitted work kept: refs\/gusta\/units\/t060\/\S+-5 \(T001, 1 files\)/)
+  const { record, summary } = await runEnd(result)
+  assert.deepEqual([summary.finished, summary.leftParked, summary.inbox.parked], [['T002', 'T003'], ['T001'], 1])
+  assert.deepEqual(record.snapshots.filter((entry) => !entry.dropped).slice(-1).map(({ ref, task, fileCount }) => [/^refs\/gusta\/units\/t060\/\S+-5$/.test(ref), task, fileCount]), [[true, 'T001', 1]])
 })
 
 test('an idle cut counts as a session failure; two stop the run, which still publishes committed work', async (t) => {
@@ -213,11 +215,10 @@ test('a task closed by hand is not done: one spec repair unit names the violatio
   assert.deepEqual((await events(result)).filter((event) => event.type === 'spec-gate').map((event) => event.next), ['spec-gate', 'parked'])
   // The close never reads as settled work: the failed lint check replaces no-work / parked-only.
   assert.equal(result.ok, false); assert.equal(result.reason, 'failed'); assert.match(result.error, /spec lint 실패/)
-  const report = await readFile(path.join(root, result.report), 'utf8')
-  assert.equal(report.match(/- task T001: rejected by spec gate/g).length, 2)
-  assert.match(report, /- task T002: completed/)
-  assert.match(report, /- spec lint: fail \(\d+ errors; first: /)
-  assert.doesNotMatch(report, /loop stopped: (no-work|parked-only)/)
+  const { record, summary, checks } = await runEnd(result)
+  assert.deepEqual(record.dispatches.map(({ task, outcome }) => [task, outcome]), [['T001', 'rejected by spec gate'], ['T001', 'rejected by spec gate'], ['T002', 'completed'], ['T003', 'completed']])
+  assert.match(checks.join('\n'), /^spec lint: fail \(\d+ errors; first: /m)
+  assert.deepEqual([record.reason, summary.finished, summary.leftParked], ['failed', ['T002', 'T003'], ['T001']])
   const status = await vibeStatus({ targetRoot: root, tag: 't060' })
   assert.equal(status.route, 'repair'); assert.equal(status.settled, false)
 })
@@ -300,7 +301,8 @@ test('units that end continue or blocked with uncommitted work hand it on as a s
   assert.match(recoveryText(jobs[3].recovery), /The blocked unit named: staging credentials; resume when the owner grants access\./)
   const events = await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')
   assert.doesNotMatch(events, /"type":"failed"/); assert.match(events, /"type":"unit-leftover"/)
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /T001: continue · uncommitted work → refs\/gusta\/units\/t060\//)
+  const [first] = (await runEnd(result)).record.dispatches
+  assert.equal(first.outcome, 'continue'); assert.match(first.leftover.ref, /^refs\/gusta\/units\/t060\//)
   assert.equal(await git(root, 'status', '--porcelain'), '')
 })
 

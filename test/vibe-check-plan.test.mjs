@@ -217,18 +217,19 @@ test('a docs-only change still runs the plan check that explicitly consumes it',
   assert.deepEqual(result.gate.failedCommands.map(({ id }) => id), ['docs'])
 })
 
-test('post-gate report changes to declared inputs refuse publication once instead of silently passing or looping', async (t) => {
+test('post-gate changes to declared inputs refuse publication once instead of silently passing or looping', async (t) => {
   const { root } = await planned(t, [{ id: 'reports', tier: 'batch', command: 'node --version', inputs: ['spec/reports/**'] }])
   let checks = 0
   const result = await vibeLoop({ targetRoot: root, tag: 'report01', provider: 'codex', maxUnits: 1 }, {
     preflight: async () => ({ ok: true, checks: [] }),
     execute: async () => {
-      await archiveTask(root, 'T001')
-      await git(root, 'add', 'spec'); await git(root, 'commit', '-qm', 'close task')
+      await archiveTask(root, 'T001'); await writeFile(path.join(root, 'app.js'), 'export const value = 2\n')
+      await git(root, 'add', 'spec', 'app.js'); await git(root, 'commit', '-qm', 'close task')
       return { exitCode: 0, result: { kind: 'task', id: 'T001', outcome: 'completed', pushed: false, next: '' } }
     },
-    check: async (config, command) => { checks++; return runVibeCheck(config, command) },
-    push: () => assert.fail('the final report changed a declared input after its check'),
+    // A session of an older version writes its report into this checkout once the check is over.
+    check: async (config, command) => { checks++; const checked = await runVibeCheck(config, command); await mkdir(path.join(root, 'spec/reports'), { recursive: true }); await writeFile(path.join(root, 'spec/reports/late.md'), 'late'); return checked },
+    push: () => assert.fail('a declared input changed after its check'),
   })
   assert.equal(result.ok, false); assert.equal(checks, 1)
   assert.match(result.error, /검증 후 검사 계획의 입력 또는 정의가 변경/)

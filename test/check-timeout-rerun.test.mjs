@@ -7,7 +7,7 @@ import { finalizeIntegration, openSessionWorkspace, vibeIntegration } from '../s
 import { integrationAttention } from '../src/integration-gate.mjs'
 import { failureEvidence, failureKind } from '../src/vibe-check.mjs'
 import { runVibeCheck } from './helpers/unit-policy.mjs'
-import { checkOutcome } from '../src/vibe-loop.mjs'
+import { checkOutcome } from '../src/loop-control.mjs'
 
 // A suite whose behavior under load is scripted from outside the candidate tree: each run appends
 // what it saw (its GUSTA_RERUN) and prints what the script for that run says.

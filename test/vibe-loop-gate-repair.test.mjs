@@ -12,7 +12,7 @@ import { vibeSession } from '../src/vibe-session.mjs'
 import { runVibeCheck } from '../src/vibe-check.mjs'
 import { readVerification } from '../src/vibe-brief.mjs'
 import { recordTiming, timingKey } from '../src/check-cache.mjs'
-import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { fixture, git, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 
 test('only the owner queues repairable failures, even though the failed gate is waiting', () => {
   const entry = { command: 'run suite', ok: false }
@@ -153,7 +153,7 @@ test('repairs go on as long as each one leaves fewer failed checks', async (t) =
   assert.equal(await shows('delivery:c.txt'), 'good')
 })
 
-test('two repairs without progress end the closing: the gate is free, land has not moved, and the report names the check and its log', async (t) => {
+test('two repairs without progress end the closing: the gate is free, land has not moved, and the summary names the check and its log', async (t) => {
   const { root, units, work, edit, options, deps, rerun, shows, record } = await closing(t, ['a'])
   work.T001 = edit({ a: 'bad' })
   const land = await git(root, 'rev-parse', 'delivery')
@@ -163,8 +163,8 @@ test('two repairs without progress end the closing: the gate is free, land has n
   assert.deepEqual([last.reason, last.continuation.kind, last.gate.pendingRepairTasks, units], ['gate-failed', 'user', [], ['T001', 'T002', 'T003']], JSON.stringify([last.error, last.continuation]))
   assert.deepEqual([last.integration.ended, gate, history[0].reason, await git(root, 'rev-parse', 'delivery')], ['no-progress', null, 'closing-no-progress', land])
   assert.deepEqual([await shows('delivery-next:T001.log'), await shows('delivery-next:T002.log'), await shows('delivery-next:T003.log')], ['T001', 'T002', 'T003'])
-  const [failed] = last.integration.gate.checks[0].checks, report = await git(last.cwd, 'show', `HEAD:${last.report}`)
-  assert.ok(failed.log && report.includes(`failed: ${failed.command} (log ${failed.log}`), report)
+  const [failed] = last.integration.gate.checks[0].checks, { checks } = await runEnd(last)
+  assert.ok(failed.log && checks.some((line) => line.startsWith(`final gate ${failed.command}: fail`) && line.includes(`(log ${failed.log}`)), checks.join('\n'))
   assert.match(last.continuation.next, /closing ended without a landing/)
 })
 

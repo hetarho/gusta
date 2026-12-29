@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git, execute, configure, archiveTask } from './helpers/vibe-fixture.mjs'
+import { fixture, git, execute, configure, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 import { executeVibeUnit } from '../src/vibe-loop.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
@@ -153,11 +153,7 @@ test('loop는 단위마다 그 태스크의 run:을 agents 안에서 배정해 �
   assert.deepEqual(Object.fromEntries(manifest.dispatches.map((entry) => [entry.task, entry.route])), routes)
   const events = (await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((event) => event.type === 'unit-route')
   assert.deepEqual(Object.fromEntries(events.map((event) => [event.task, event.route])), routes)
-  // The report's done line names what ran; where routing moved it, recommended → actual.
-  const report = await readFile(path.join(root, result.report), 'utf8')
-  assert.match(report, /- task T001: completed · codex\/sol@high \(/)
-  assert.match(report, /- task T002: completed · codex\/terra@max → claude\/sonnet@max \(/)
-  assert.match(report, /- task T003: completed · claude\/opus@high \(/)
+  assert.deepEqual(manifest.dispatches.map(({ outcome }) => outcome), ['completed', 'completed', 'completed'])
 })
 
 test('agents의 도구를 하나도 쓸 수 없으면 loop는 preflight 전에 이유와 함께 멈춘다', async (t) => {
@@ -218,13 +214,15 @@ test('a task left unfinished with no commit or newly checked acceptance runs its
   assert.deepEqual(seen.map((route) => `${route.tool}/${route.model}@${route.effort} ${route.source}`), ['codex/terra@high task', 'claude/sonnet@high escalated', 'claude/sonnet@xhigh escalated'])
   const events = (await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((event) => event.type === 'route-escalated')
   assert.deepEqual(events.map(({ from, to }) => [from, to]), [['codex/terra@high', 'claude/sonnet@high'], ['codex/terra@high, claude/sonnet@high', 'claude/sonnet@xhigh']])
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /^- \d{6} decided T001: T001 runs on claude\/sonnet@high instead of codex\/terra@high: the last unit there ended it unfinished/m)
+  const { summary } = await runEnd(result)
+  assert.equal(summary.inbox.decided, 2)
+  assert.match(summary.judgment.items[0].text, /^T001 runs on claude\/sonnet@high instead of codex\/terra@high: the last unit/)
   // A person's --provider pin is never moved.
   const pinned = (await import('../src/agent-route.mjs')).routeAgent({ recommended: 'codex/terra@high', recovery: true, agents: ['claude', 'codex'], catalog: catalog(['claude', 'codex'])(), explicit: { tool: 'codex' }, avoid: [{ tool: 'codex', model: 'terra', effort: 'high' }] })
   assert.deepEqual([pinned.chosen.tool, pinned.source], ['codex', 'explicit'])
 })
 
-test('named account routes reach the unit receipt and report', async t => {
+test('named account routes reach the unit receipt and the run record', async t => {
   const { root } = await fixture(t, 1)
   await plan(root, {}, 'claude')
   const seen = []
@@ -237,7 +235,6 @@ test('named account routes reach the unit receipt and report', async t => {
   assert.equal(seen[0].route.account, 'backup')
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
   assert.equal(manifest.dispatches[0].route.account, 'backup')
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /claude\[backup\]/)
 })
 
 test('each unit takes the account with the highest pace of the limits it reads now, not of the catalog the loop reuses', async t => {
@@ -294,7 +291,7 @@ test('--prefer routes every unit before its run:, never its reviewer, and dry-ru
   assert.deepEqual(reviews, [['claude', 'sonnet', 'high', undefined], ['claude', 'sonnet', 'high', undefined]])
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
   assert.deepEqual([manifest.prefer, ...manifest.dispatches.map(({ route }) => route.preference)], [options.prefer, preference, preference])
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /- task T001: completed · claude\/opus@low → codex\/terra@low \(preferred codex\/retired@high: model-unavailable\) \(/)
+  assert.equal(manifest.dispatches[0].route.recommended, 'claude/opus@low')
 })
 
 test('--prefer: at the limit of the preferred tool a unit starts on the next one at once, and with every tool at its limit the run waits as without it', async (t) => {
@@ -374,7 +371,7 @@ test('--prefer: a stalled task goes to the next preference, recorded as decided'
   } })
   assert.equal(result.ok, true, result.error)
   assert.deepEqual(seen.map(shown), ['codex/terra@high preference', 'claude/opus@high preference'])
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /decided T001: T001 runs on claude\/opus@high instead of codex\/terra@high/)
+  assert.match((await runEnd(result)).summary.judgment.items[0].text, /^T001 runs on claude\/opus@high instead of codex\/terra@high/)
 })
 
 test('--prefer with --provider or --model is refused before a unit, and a command adapter gets the preferred route', async (t) => {
