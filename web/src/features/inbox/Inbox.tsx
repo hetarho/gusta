@@ -10,9 +10,6 @@ import { PendingButton } from '../../ui/PendingButton';
 import { TabRow } from '../../ui/TabRow';
 import { dayLabel } from '../notices/day';
 
-/** The entry skill reads the waiting requests itself. */
-const PLANNING = '/gusta start';
-
 const kinds = { waiting: 'inboxWaiting', parked: 'inboxParked', decided: 'inboxDecided', suggest: 'inboxSuggest' } as const;
 const about = { 1: 'inboxAbout1', 2: 'inboxAbout2', 3: 'inboxAbout3', 4: 'inboxAbout4', none: 'inboxAboutNone' } as const;
 /** The levels that one answer can cover. */
@@ -47,13 +44,13 @@ function dayOf(lang: Language, date: string) {
 }
 
 type List = { entries: InboxEntry[]; next: string | null };
-/** The entry that is shown, and its place for when it is gone. */
+/** The entry that is shown, and its place for when it is gone. Without `id` it is the one that a read finds at that place. */
 type Place = { id?: string; at: number };
 /** `page`: the page after the last entry, which Next asked for. */
 type Failure = { level: InboxLevel; page: boolean; reason: string };
 type Busy = InboxAnswer | 'next' | 'counts' | 'level' | 'undo';
-/** An answer given in this sheet. Without `id` it covered the level. */
-type Given = { answerId: string; level: InboxLevel; id?: string };
+/** An answer given in this sheet, with the place its entry had. Without `id` it covered the level. */
+type Given = { answerId: string; level: InboxLevel } & Place;
 
 const START: Place = { at: 0 };
 const indexIn = (entries: InboxEntry[], { id, at }: Place) => {
@@ -116,8 +113,11 @@ export function Inbox({ lang, project, connection, actions, quote }: {
 
   const list = lists[level];
   const entries = list?.entries ?? [];
-  const at = indexIn(entries, places[level] ?? START);
-  const entry = entries[at] as InboxEntry | undefined;
+  const place = places[level] ?? START;
+  const at = indexIn(entries, place);
+  // The place after the last entry that was read waits for its page.
+  const unread = !place.id && place.at >= entries.length && Boolean(list?.next);
+  const entry = unread ? undefined : entries[at] as InboxEntry | undefined;
 
   /** One page after `shown`. Undefined when it was not read or a newer read of the level was asked for. */
   async function page(which: InboxLevel, request: number, shown?: List, following = false) {
@@ -138,11 +138,13 @@ export function Inbox({ lang, project, connection, actions, quote }: {
     return newest.current[which] = ++asked.current;
   };
 
-  /** Reads a level from its newest entry on, as far as the entry of `place`. */
+  /** Reads a level from its newest entry on, as far as `place`. */
   async function load(which: InboxLevel, place: Place) {
     const request = begin(which);
+    // One page more for an entry that newer ones moved on.
+    const short = (rows: InboxEntry[]) => place.id ? !rows.some(({ id }) => id === place.id) && rows.length <= place.at + INBOX_PAGE : rows.length <= place.at;
     let read = await page(which, request);
-    while (read?.list.next && place.id && !read.list.entries.some((row) => row.id === place.id) && read.list.entries.length <= place.at + INBOX_PAGE) {
+    while (read?.list.next && short(read.list.entries)) {
       const before = read.list.entries.length;
       read = await page(which, request, read.list);
       if (read?.list.entries.length === before) break;
@@ -151,7 +153,7 @@ export function Inbox({ lang, project, connection, actions, quote }: {
     const { list: whole } = read;
     setLists((all) => ({ ...all, [which]: whole }));
     // Held by its id, so that what a later read adds before it never takes its place under a press.
-    setPlaces((all) => all[which]?.id ? all : { ...all, [which]: { id: whole.entries[0]?.id, at: 0 } });
+    setPlaces((all) => all[which]?.id ? all : { ...all, [which]: { id: whole.entries[indexIn(whole.entries, place)]?.id, at: indexIn(whole.entries, place) } });
     return read.counts;
   }
 
@@ -206,14 +208,15 @@ export function Inbox({ lang, project, connection, actions, quote }: {
       return;
     }
     const rest = entries.filter((other) => other.id !== row.id);
-    const next = { id: rest[Math.min(at, rest.length - 1)]?.id, at };
+    // The last entry that was read is not the last of the level: the read after the answer brings the next one.
+    const next = { id: (rest[at] ?? (list?.next ? undefined : rest.at(-1)))?.id, at };
     setLists((all) => {
       const shown = all[level];
       return shown ? { ...all, [level]: { ...shown, entries: shown.entries.filter((other) => other.id !== row.id) } } : all;
     });
     setPlaces((all) => ({ ...all, [level]: next }));
     const { answerId, already } = sent.data;
-    if (answerId) setGiven((all) => [...all, { answerId, level, id: row.id }]);
+    if (answerId) setGiven((all) => [...all, { answerId, level, id: row.id, at }]);
     if (already) setSaid({ level, text: t(lang, 'inboxElsewhere') });
     void load(level, next);
   }
@@ -236,7 +239,7 @@ export function Inbox({ lang, project, connection, actions, quote }: {
     root.current?.focus({ preventScroll: true });
     if (answered.ok) {
       const { answerId, skipped } = answered.data;
-      if (answerId) setGiven((all) => [...all, { answerId, level }]);
+      if (answerId) setGiven((all) => [...all, { answerId, level, at: 0 }]);
       if (skipped) setSaid({ level, text: fill(t(lang, 'inboxSkipped'), { n: skipped }) });
       setPlaces((all) => ({ ...all, [level]: START }));
       await load(level, START);
@@ -259,10 +262,10 @@ export function Inbox({ lang, project, connection, actions, quote }: {
       if (given.length === 1) root.current?.focus({ preventScroll: true });
     }
     if (undone.ok) {
-      const place = { id: last.id, at: 0 };
+      const back = { id: last.id, at: last.at };
       setChosen(last.level);
-      setPlaces((all) => ({ ...all, [last.level]: place }));
-      await load(last.level, place);
+      setPlaces((all) => ({ ...all, [last.level]: back }));
+      await load(last.level, back);
     } else refused('inboxNotUndone', undone.refusal);
     setBusy(null);
   }
@@ -366,7 +369,7 @@ export function Inbox({ lang, project, connection, actions, quote }: {
         {counts && counts.requests > 0 && (
           <div className="chat-actions inbox-line">
             <p>{fill(t(lang, 'inboxRequests'), { n: counts.requests })}</p>
-            <button type="button" onClick={() => quote(PLANNING)}>{t(lang, 'inboxPlanning')}</button>
+            <button type="button" onClick={() => quote(t(lang, 'inboxPlanningText'))}>{t(lang, 'inboxPlanning')}</button>
           </div>
         )}
       </div>

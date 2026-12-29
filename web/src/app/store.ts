@@ -27,6 +27,7 @@ import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { createDefaultActions, type DefaultActions, type LearnedList } from '../api/defaults';
 import {
   inboxAnswerPath, inboxLevelPath, inboxPath, inboxUndoPath, readInboxAnswer, readInboxPage, readLevelAnswer, UNDO_ENDED, type InboxActions,
+  type InboxCounts,
 } from '../api/inbox';
 import { readWorkspaces, workspacePath, workspacesPath, type WorkspaceActions } from '../api/workspaces';
 import { readTools, TOOLS_UPDATE_SETTING, type ToolsActions, type ToolsState } from '../api/tools';
@@ -166,8 +167,8 @@ export type State = {
   live: Record<string, LiveRoom>;
   /** By project id, the requests to publish of the rooms this page opened. */
   publishes: Record<string, RoomPublishes>;
-  /** By project id, how many inbox entries wait for an answer, as last read. */
-  inboxWaiting: Record<string, number>;
+  /** By project id, the counts of the inbox as last read. */
+  inboxCounts: Record<string, InboxCounts>;
   /** By project, the learned defaults and the candidates as the server last answered (WEB-56). */
   learned: Record<string, LearnedList>;
   domain: Domain | null;
@@ -413,7 +414,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
-    modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, learned: {},
+    modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -751,7 +752,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
-      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, learned: {},
+      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
@@ -3251,7 +3252,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   // By project, the answers that are on their way: a read waits for them, or it could show their entries again.
   const answering = new Map<string, Promise<void>>();
-  // By project, the number of the read the waiting count is from: an older answer never replaces a newer one.
+  // By project, the number of the read the counts are from: an older answer never replaces a newer one.
   const waitingFrom = new Map<string, number>();
   // The card of a conversation and the menu's sheet show one list: every answer of the route replaces it, a read or a
   // press, unless a later request was answered first.
@@ -3288,7 +3289,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const answer = await ask(() => transport.get(inboxPath(project, level, before)), readInboxPage);
       if (answer.ok && read > (waitingFrom.get(project) ?? 0)) {
         waitingFrom.set(project, read);
-        set({ inboxWaiting: { ...state.inboxWaiting, [project]: answer.data.counts.waiting } });
+        set({ inboxCounts: { ...state.inboxCounts, [project]: answer.data.counts } });
       }
       return answer;
     },

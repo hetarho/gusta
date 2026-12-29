@@ -541,6 +541,9 @@ const en = {
   inboxTakeBackLevel: 'Take back approving all of Level {n}',
   inboxRequests: 'Requests waiting for planning: {n}',
   inboxPlanning: 'Start planning',
+  // A plain message: the chat keeps `/` for its own commands. `gusta-start 요청 기획` is what the skills take the waiting requests by.
+  inboxPlanningText: 'gusta-start 요청 기획: plan all requests that wait in the inbox.',
+  inboxMustJudge: 'Level 1: {n}',
   inboxEmpty: 'Nothing here.',
   inboxUnread: 'Could not read the inbox.',
   conversationTabs: 'Open conversations',
@@ -1289,6 +1292,8 @@ const ko: Record<Key, string> = {
   inboxTakeBackLevel: 'Level {n} 전부 승인 되돌리기',
   inboxRequests: '기획을 기다리는 요청 {n}건',
   inboxPlanning: '기획 시작',
+  inboxPlanningText: 'gusta-start 요청 기획: Inbox의 대기 요청을 모두 기획해 줘.',
+  inboxMustJudge: 'Level 1 {n}건',
   inboxEmpty: '항목이 없습니다.',
   inboxUnread: 'Inbox를 읽지 못했습니다.',
   conversationTabs: '열린 대화',

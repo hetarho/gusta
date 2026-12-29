@@ -375,7 +375,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           openSetting: (key) => openRoomSetting(view, chatView, key) }}
                         learned={{ list: state.learned[room.id], actions: store.defaultActions }}
                         inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
-                          waiting: state.inboxWaiting[room.id],
+                          counts: state.inboxCounts[room.id],
                           quote: (text) => quoteInRoom(view, chatView, text) }} />
                     )}
                   </header>

@@ -530,7 +530,7 @@ export function releaseRecord(publishedAt: string | null, before?: string) {
 type MockEntry = { id: string; level: number | null; kind: string; why: string | null; result: string | null; detail: string | null; refs: string[]; date: string; text: string };
 const inboxLine = (id: string, level: number, kind: string, why: string, result: string, detail: string, date = '260114'): MockEntry =>
   ({ id, level, kind, why, result, detail, refs: ['T041'], date, text: `${why} ${result} ${detail}` });
-/** Newest first. Level 4 has more entries than one page of the read. */
+/** Newest first. Level 4 has three pages of the read. */
 const inboxLines: MockEntry[] = [
   inboxLine('10000001', 1, 'parked', '끝난 작업의 브랜치를 자동으로 지울지 정해야 합니다.', '원격에 사본이 있는 것만 지워져 목록이 짧아집니다.', '지금은 브랜치를 남깁니다. 다른 방법: 모두 남기기'),
   inboxLine('10000002', 1, 'waiting', '결제 심사가 끝나야 합니다.', '심사가 끝나면 결제가 열립니다.', '심사 결과를 기다립니다 — until@host: npm run review'),
@@ -539,7 +539,7 @@ const inboxLines: MockEntry[] = [
   inboxLine('20000003', 2, 'parked', '빈 화면에 그림을 둘지 정해야 합니다.', '첫 화면에 그림이 보입니다.', '추천: 그림 하나'),
   inboxLine('30000001', 3, 'decided', '검사를 나누는 방법을 정했습니다.', '검사가 빨라집니다.', '다른 방법: 그대로 두기'),
   inboxLine('30000002', 3, 'suggest', '오래된 도구가 있습니다.', '설치가 빨라집니다.', '도구 하나를 바꿉니다.'),
-  ...Array.from({ length: 34 }, (_, index) =>
+  ...Array.from({ length: 64 }, (_, index) =>
     inboxLine(`400000${String(index + 10)}`, 4, 'decided', `기록 ${index + 1}을 남겼습니다.`, '제품은 그대로입니다.', '바뀐 문서 이름')),
   { id: '50000001', level: null, kind: 'parked', why: null, result: null, detail: null, refs: [], date: '251220', text: '이전 형식으로 적힌 줄' },
 ];

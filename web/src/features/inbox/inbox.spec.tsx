@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { readInboxPage } from '../../api/inbox';
 import { HttpError } from '../../api/transport';
 import { createEngine } from '../../mock/engine';
 import { createMockTransport } from '../../mock/transport';
+import { tables } from '../../i18n/strings';
 import { mount, roomView } from '../../test/harness';
 
 const PATH = '/api/rooms/sample/inbox';
@@ -44,7 +47,7 @@ const button = (name: string) => buttons().find((element) => element.textContent
 const menuButton = () => app!.host.querySelector<HTMLButtonElement>('.conversation-heading button[aria-label^="Room menu"]')!;
 async function openInbox() {
   await press(menuButton());
-  await press([...dialog().querySelectorAll<HTMLButtonElement>('.menu-row')].find((row) => row.textContent === 'Inbox')!);
+  await press([...dialog().querySelectorAll<HTMLButtonElement>('.menu-row')].find((row) => row.querySelector('.menu-name')!.textContent === 'Inbox')!);
 }
 const tabs = () => [...dialog().querySelectorAll<HTMLElement>('[role="tab"]')];
 const tabTexts = () => tabs().map(({ textContent }) => textContent);
@@ -61,7 +64,7 @@ const composer = () => app!.host.querySelector<HTMLTextAreaElement>('.composer t
 it('opens on the first level that holds an entry and shows one entry large', async () => {
   await start();
   await openInbox();
-  expect(tabTexts()).toEqual(['Level 1 2', 'Level 2 3', 'Level 3 2', 'Level 4 34', 'Not graded yet 1']);
+  expect(tabTexts()).toEqual(['Level 1 2', 'Level 2 3', 'Level 3 2', 'Level 4 64', 'Not graded yet 1']);
   expect(chosen()).toBe('Level 1 2');
   expect(dialog().textContent).toContain('you must judge');
   expect(entry()).toMatch(/^Level 1끝난 작업의 .*If approved 원격에 .*Detail지금은 .*T041 · Parked · /s);
@@ -185,16 +188,35 @@ it('moves without an answer and reads the next page when it is needed', async ()
   await choose('Level 4');
   expect(button('Previous').disabled).toBe(true);
   for (let step = 1; step < 30; step++) await press(button('Next'));
-  expect(place()).toBe('30 / 34');
+  expect(place()).toBe('30 / 64');
   const before = reads().length;
   await press(button('Next'));
   expect(reads().slice(before)).toEqual([`${PATH}?level=4&before=40000039`]);
-  expect([place(), entry()!.includes('기록 31')]).toEqual(['31 / 34', true]);
+  expect([place(), entry()!.includes('기록 31')]).toEqual(['31 / 64', true]);
   // The read after an answer goes as far as the entry that is shown.
   await press(button('Approve'));
-  expect([place(), entry()!.includes('기록 32')]).toEqual(['31 / 33', true]);
+  expect([place(), entry()!.includes('기록 32')]).toEqual(['31 / 63', true]);
   await press(button('Previous'));
-  expect(place()).toBe('30 / 33');
+  expect(place()).toBe('30 / 63');
+});
+
+it('shows the next entry after the last one of a page, and only at the end of the level the one before', async () => {
+  await start();
+  await openInbox();
+  await choose('Level 4');
+  for (let step = 1; step < 30; step++) await press(button('Next'));
+  await press(button('Approve'));
+  expect([place(), entry()!.includes('기록 31')]).toEqual(['30 / 63', true]);
+  for (let step = 30; step < 63; step++) await press(button('Next'));
+  expect(place()).toBe('63 / 63');
+  await press(button('Approve'));
+  expect([place(), entry()!.includes('기록 63')]).toEqual(['62 / 62', true]);
+  // An entry of the third page comes back into view, though the level was read anew from another place.
+  for (let step = 62; step > 1; step--) await press(button('Previous'));
+  await choose('Level 3');
+  await choose('Level 4');
+  await press(button('Take back the last answer'));
+  expect([place(), entry()!.includes('기록 64')]).toEqual(['63 / 63', true]);
 });
 
 it('leaves the entry and says why when an answer, an undo or a read is refused', async () => {
@@ -263,16 +285,38 @@ it('puts an entry and the start of planning into the input box and sends nothing
   await app!.type('.composer textarea', '');
   await openInbox();
   await press(button('Approve'));
+  await app!.type('.composer textarea', 'Mind the budget.');
   await press(button('Start planning'));
   expect(dialog()).toBeNull();
-  expect(composer().value).toBe('/gusta start');
+  // A plain message, behind a draft too: the chat refuses an unknown command.
+  expect(tables.en.inboxPlanningText).toMatch(/^gusta-start 요청 기획/);
+  expect(composer().value).toBe(`Mind the budget.\n${tables.en.inboxPlanningText}`);
   expect(app!.post).toHaveBeenCalledTimes(1);
+  await act(async () => { await app!.store.send(roomView); });
+  expect(app!.frames().filter((frame) => (frame as { type: string }).type === 'send')).toEqual([{ type: 'send', text: `Mind the budget.\n${tables.en.inboxPlanningText}` }]);
 });
 
-it('marks the menu button while an entry waits', async () => {
-  await start();
+it('asks for the grading and the planning in the words that the start skill takes', () => {
+  const skill = readFileSync(join(import.meta.dirname, '../../../../skills/gusta-start/SKILL.md'), 'utf8');
+  for (const words of ['저장된 inbox 줄의 등급 매기기', '요청 기획']) expect(skill).toContain(words);
+  for (const table of [tables.en, tables.ko]) {
+    expect(table.inboxAboutNone).toContain('저장된 inbox 줄의 등급 매기기');
+    expect(table.inboxPlanningText).toMatch(/^gusta-start 요청 기획: /);
+  }
+});
+
+it.each([
+  ['a level 1 entry', { 1: 3, waiting: 0 }, true, 'InboxLevel 1: 3'],
+  ['an entry that waits for an answer', { 1: 0, waiting: 1 }, true, 'Inbox'],
+  ['neither', { 1: 0, 2: 4, waiting: 0 }, false, 'Inbox'],
+])('marks the menu button and counts level 1 on the row: %s', async (_name, counts, marked, row) => {
+  app = await mount({ answers: { [`${PATH}?level=1`]: { counts, entries: [], next: null } } });
+  await app.open();
   expect(reads()).toEqual([`${PATH}?level=1`]);
-  expect(menuButton().getAttribute('aria-label')).toBe('Room menu, an entry waits for your answer');
+  expect(menuButton().querySelector('.menu-mark') !== null).toBe(marked);
+  expect(menuButton().getAttribute('aria-label')).toBe(marked ? 'Room menu, an entry waits for your answer' : 'Room menu');
+  await press(menuButton());
+  expect([...dialog().querySelectorAll('.menu-row')].at(-1)!.textContent).toBe(row);
 });
 
 it('has no inbox and reads none in an external session', async () => {
