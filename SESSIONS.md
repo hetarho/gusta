@@ -858,8 +858,10 @@ gusta-kind: sessions
 | T795 | work | gusta-session-start-sttabsw-69f5114e | 8a6aac9eddb9 | 2026-12-29T08:54Z |
 | T796 | work | gusta-session-start-sttabsw-69f5114e | 8a6aac9eddb9 | 2026-12-29T08:54Z |
 | T797 | work | gusta-session-start-sttabsw-69f5114e | 8a6aac9eddb9 | 2026-12-29T08:54Z |
+| T792 | work | gusta-session-start-sttabsw-69f5114e | 867a8e1891d0 | 2026-12-29T09:04Z |
 
 ## log
+- 261229 T792 integrated
 - 261229 T789 T790 T791 T795 T796 T797 integrated
 - 261229 T776 T777 T778 integrated
 - 261229 T779 T780 integrated
@@ -879,4 +881,3 @@ gusta-kind: sessions
 - 261229 fix prune: worktrees of dead previews and of killed loops go
 - 261229 T769 done
 - 261229 T768 done
-- 261229 gusta-update-ssot WEB r93, gusta-create-task T768: two dots on the lobby row of home
