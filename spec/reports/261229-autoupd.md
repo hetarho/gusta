@@ -643,10 +643,12 @@ gusta-kind: report
 - review T758 (unit 2): approved by agy
 - review T759 (unit 3): approved by agy
 - review T760 (unit 4): approved by agy
+- shared integration: merged into develop-next at 3fbbb8e7b859db23b91891e37301a8d4fefc516a; no full check here: The work is on develop-next. exacc@srv2304254, lobbyrow@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
 - time: 41m — implementation 26m/4 (model 24m, task checks 2m), gate 0m, CI 0m, host 15m; slowest T757 13m; input 9.5M tokens, cache read 93%
 - task checks: 10 runs, 2m
+- usage: Usage (complete, CLI adapter only): 4 sessions / 4/4 invocations; processed input 9454228, output 125780, cache read 8772487, cache creation 681613; cache read / processed input 92.8%; USD 7.6786744 (4/4 reported). Models: claude/claude-opus-5-6 4. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/8def85c6-4049-4200-8b0c-e1bdb87e32ae/report.md>)
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-autoupd-e394d1df at 48f614884c13bfa163b5a678286fee4a63e5c4fa
+- session branch on origin: gusta-session-start-autoupd-e394d1df at 3fbbb8e7b859db23b91891e37301a8d4fefc516a
