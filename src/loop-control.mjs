@@ -151,6 +151,8 @@ export const LOOP_HINTS = { 'needs-sketch': '/gusta sketch로 태스크까지 �
   'secret-leak': '단위가 secret 값을 저장소에 썼습니다 — 그 작업은 이 기기의 로컬 ref로 떼어 두었고 아무것도 내보내지 않았습니다. 실행 기록 loop.json의 secretLeaks를 확인하세요',
   'integration-waiting': '공동 반영이 끝나지 않았습니다 — 실행 요약의 next와 checks, vibe integration pending의 명령을 확인하세요',
   'external-wait': '세션 밖에서 도는 작업을 기다리는 태스크가 남았습니다 — 끝난 뒤 다시 실행하면 완료 조건을 확인해 이어서 합니다',
+  'held-by-others': '다른 세션이 쥔 태스크나 파일이 풀리지 않아 끝났습니다 — 실행 요약의 next에 있는 태스크와 세션을 확인하고, 그 세션이 끝난 뒤 다시 실행하세요',
+  'claim-unpublished': '원격이 조정 브랜치 push를 받지 않아 단위를 시작하지 않았습니다 — 실행 요약의 next에 있는 원인을 고친 뒤 다시 실행하세요',
   design: '이 checkout에 디자인이 열려 있어 실행을 멈췄습니다 — /gusta design-mode로 디자인을 마친 뒤 다시 실행하세요',
   'session-moved': '다른 기기가 같은 tag의 작업을 이어 갔습니다 — 이 기기가 커밋한 작업은 작업 브랜치로 올렸고 제출하지 않았습니다. 어느 기기에서 이어 갈지 사용자에게 확인하세요',
   'gate-failed': '최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요',
@@ -230,9 +232,30 @@ export function objectiveBlockers(facts = {}) {
 // remainingUnits · roomMs (work window left for one more unit) · deadline · pendingRepairTasks
 // (reported) · rerunTasks (queued work a fresh unit can take now) · command (the rerun line) ·
 // waitCommand (a running host's wait line) · limit ({ resetAt, now, latestStart }) · integration · gateRepair
-// ({ again }) · landConflict · tasksLeft.
+// ({ again }) · landConflict · heldByOthers (sessionHolds) ·
+// unpublished · unreleased (what the remote lacks or still has of the session) · tasksLeft.
 const HARD_STOPS = ['max-hours', 'max-units', 'stop-file', 'signal', 'stop-after-unit', 'cancelled']
 const said = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 240)
+// What other sessions keep from this run, from the `held` and `remaining` of a status: { task, owner, reason, lane?, file? },
+// `dep` when the task waits for that prerequisite, with the holder of the prerequisite. within: the tasks of the run. parked:
+// the IDs that wait for the owner or for outside work. A run without a scope leaves the tasks themselves to their holder
+// (ARCH-27) and waits only for files and prerequisites. A task that needs anything else too is not in the list.
+export const HELD_BY_SESSION = ['claimed', 'reserved', 'unlanded']
+export function sessionHolds({ held = [], remaining = [] }, { within = () => true, parked = new Set(), scoped = false } = {}) {
+  const holds = new Map(held.map((entry) => [entry.id, entry])), rows = new Map(remaining.map((row) => [row.id, row]))
+  const find = (id, path = []) => {
+    const own = holds.get(id)
+    if (own) return own.reason === 'landed' ? null : { owner: own.tag, reason: own.reason, ...(own.lane ? { lane: own.lane } : {}), ...(own.file ? { file: own.file } : {}) }
+    if (parked.has(id) || path.includes(id) || rows.get(id)?.st?.startsWith('blocked')) return null
+    const deps = String(rows.get(id)?.dep ?? '').split(/[\s,]+/).filter((dep) => rows.has(dep)).map((dep) => ({ dep, hold: find(dep, [...path, id]) }))
+    return deps.length && deps.every(({ hold }) => hold) ? { ...deps[0].hold, dep: deps[0].hold.dep ?? deps[0].dep } : null
+  }
+  return remaining.filter(({ id }) => within(id) && (scoped || !HELD_BY_SESSION.includes(holds.get(id)?.reason)))
+    .map(({ id }) => ({ task: id, hold: find(id) })).filter(({ hold }) => hold).map(({ task, hold }) => ({ task, ...hold }))
+}
+const HOLD_WORDS = { claimed: 'is working on it', reserved: 'reserved it', unlanded: 'finished it and it has not landed' }
+const holdText = ({ task, owner, reason, lane, file, dep }) => `${task}${dep ? ` needs ${dep}:` : ':'} session ${owner ?? '(unknown)'} ${reason === 'files' ? `holds ${file ?? 'its files'}` : `${HOLD_WORDS[reason] ?? 'holds it'}${lane ? ` (lane ${lane})` : ''}`}`
+const unreleasedText = ({ tag, lanes, tasks, reason, error, command }) => `. The remote still shows session ${tag}${lanes.length || tasks.length ? ` holding ${[...lanes.map((lane) => `lane ${lane}`), ...tasks].join(' ')}` : ''}, because it did not take the end of the session (${reason}${error ? `: ${said(error)}` : ''}): once it answers, ${command} ends it there`
 const STOPPED = {
   'stop-file': () => 'the run was stopped on request (--stop): the owner decides when to resume the remaining work',
   'stop-after-unit': () => 'the run stopped after its unit on request (--stop-after-unit): the summary of the run names what finished',
@@ -246,7 +269,9 @@ const STOPPED = {
   'needs-login': () => 'the AI tools left failed sign-in: the owner signs in (gusta agents shows which) and then asks for the run again',
   design: () => 'the owner must finish the open design with /gusta design-mode before the next unit',
   'parked-only': () => 'every task left waits for the owner\'s decision in the inbox: the owner resolves those lines (vibe inbox) and then asks for the run again',
-  'scope-blocked': (facts) => `the tasks left in scope cannot start (${listed(facts.tasksLeft ?? []) || 'vibe status lists them'}): a parked task, another session's claim or an unfinished prerequisite holds them, and the owner decides how to free them`,
+  'scope-blocked': (facts) => `the tasks left in scope cannot start (${listed(facts.tasksLeft ?? []) || 'vibe status lists them'}): a parked task or an unfinished prerequisite holds them, and the owner decides how to free them`,
+  'held-by-others': (facts) => `other sessions hold what is left of this run: ${(facts.heldByOthers ?? []).map(holdText).join('; ') || 'vibe status lists it under held'}. The owner asks for the run again when those sessions have finished or released it`,
+  'claim-unpublished': ({ unpublished }) => `the remote did not take the coordination branch (${unpublished?.reason ?? 'unknown'}${unpublished?.error ? `: ${said(unpublished.error)}` : ''}), so other devices could not see what this run holds and no further unit started. The owner restores the push of that branch, or turns coord-push off when one device alone works here, and then asks for the run again`,
   'external-wait': () => 'work started outside the session is still running and its tasks wait on it: when it ends the owner asks for the run again, and the host checks the completion command before any unit',
   'land-conflict': (facts) => `changes that landed meanwhile conflict with the session branch (${listed(facts.landConflict?.conflicts ?? []) || 'landConflict lists the files'}) and one merge unit did not resolve them. The owner decides how to combine the changes`,
   'secret-leak': () => 'a unit wrote a secret value into the repository: the owner must check the secret leak record and the affected credentials',
@@ -269,7 +294,7 @@ export function loopContinuation(facts = {}) {
   const stop = facts.stopReason ?? reason, roomMs = facts.roomMs ?? remainingMs
   const hardStop = remainingMs === 0 || remainingUnits === 0 || HARD_STOPS.includes(stop)
   const answer = (kind, next, command = null) => ({ objectiveComplete: kind === 'done', recoverable: !hardStop, hardStop, reason, remainingMs, remainingUnits, deadline, pendingRepairTasks,
-    kind, next, ...(kind === 'run' ? { command } : {}), ...(kind !== 'done' && blocking.length ? { blocking } : {}) })
+    kind, next: facts.unreleased ? `${next}${unreleasedText(facts.unreleased)}` : next, ...(kind === 'run' ? { command } : {}), ...(kind !== 'done' && blocking.length ? { blocking } : {}) })
   const user = (text) => answer('user', `report to the user: ${text}`)
   const run = (text, command = facts.command) => command ? answer('run', text, command) : user(`${text} — no command could be built, so the owner starts the run again`)
   if (running) return run(LAUNCH_WAIT, facts.waitCommand ?? null)
@@ -473,7 +498,7 @@ export function finishedSummary(state, now = {}) {
     units: state.units ?? 0, finished, inbox: added && Object.fromEntries(INBOX_KINDS.map((kind) => [kind, kinds.filter((entry) => entry === kind).length])),
     judgment: capped(waiting), parked: parked.length, leftParked: left, checks: capped(openChecks(state, now.missingBatch)), next: state.continuation?.next ?? hint ?? null,
     push, ...(landing ? { merged: landing } : {}), ...(ciUnchecked.length ? { ciUnchecked } : {}),
-    ...(state.sessionBranch ? { sessionBranch: state.sessionBranch } : {}),
+    ...(state.sessionBranch ? { sessionBranch: state.sessionBranch } : {}), ...(state.heldSeen?.length ? { heldSeen: state.heldSeen } : {}),
     ...(state.measurement ? { measurement: state.measurement } : {}),
     ...(state.gate ? { verification: state.gate } : {}), ...(state.continuation ? { objectiveComplete: state.continuation.objectiveComplete === true, continuation: state.continuation } : {}),
     ...(state.deadline ? { deadline: state.deadline, workDeadline: state.workDeadline, reserve: state.reserve } : {}) }

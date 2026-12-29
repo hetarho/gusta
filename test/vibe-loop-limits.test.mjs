@@ -87,12 +87,15 @@ test('모든 후보가 막히고 리셋이 작업 시간 안이면 모델 호출
   const started = state.now
   // No reset in the message: a guessed 30 minutes.
   const { calls, execute } = units(root, async (task, attempt) => task === 'T001' && attempt === 1 ? { kind: 'usage-limit', tool: 'claude' } : 'complete')
-  const result = await vibeLoop({ targetRoot: root, tag: 'lim2', maxUnits: 1 }, { ...deps, catalog: () => buildCatalog({ claude: CLAUDE }, ['claude']), preflight: passed, execute })
+  const beats = []
+  const result = await vibeLoop({ targetRoot: root, tag: 'lim2', maxUnits: 1 }, { ...deps, beat: async ({ end, mode }) => { beats.push(end ? 'end' : mode ?? 'refresh') }, catalog: () => buildCatalog({ claude: CLAUDE }, ['claude']), preflight: passed, execute })
   assert.equal(result.ok, true, result.error)
   assert.deepEqual(calls.map(({ task, route }) => [task, route]), [['T001', 'claude/opus'], ['T001', 'claude/opus']])
   // Minute-long sleeps up to the reset, nothing else ran meanwhile.
   assert.ok(state.sleeps.length >= 30 && state.sleeps.every((ms) => ms <= LIMIT_POLL_MS), JSON.stringify(state.sleeps))
   assert.ok(state.now - started >= 30 * 60000)
+  // The waiting session still shows a sign of life.
+  assert.ok(beats.includes('refresh'), beats.join())
   const seen = await events(result)
   const wait = seen.find((event) => event.type === 'limit-wait')
   assert.equal(wait.limits[0].tool, 'claude'); assert.equal(wait.limits[0].source, 'estimated')

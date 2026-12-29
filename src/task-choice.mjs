@@ -1,5 +1,5 @@
 // The files tasks declare, where two declarations meet, and the usual order of tasks. What another
-// session holds back is task-holds.mjs. Order and overlap are pure; declaredTouches and liveFiles
+// session holds back is task-holds.mjs. Order and shared files are pure; declaredTouches and liveFiles
 // read the task files.
 import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
@@ -49,12 +49,6 @@ export function sharedFiles(left, right) {
   return [...new Set(ownWork(left ?? []).flatMap((file) =>
     other.filter((entry) => overlaps([file], [entry])).map((entry) => entry.length > file.length ? entry : file)))]
 }
-
-// The live sessions a task with these files shares work with: rows as liveFiles returns them.
-export const overlapping = (files, rows) => rows.flatMap((row) => {
-  const shared = row.stale ? [] : sharedFiles(files, row.files)
-  return shared.length ? [{ task: row.doing, tag: row.tag, host: row.host, files: shared }] : []
-})
 
 // The usual order: the task STATE's next names first, then the rest as they stand.
 export function usualOrder(runnable, next = []) {

@@ -243,10 +243,11 @@ test('a task closed through the lifecycle passes the spec gate with no extra uni
   assert.ok(!(await events(result)).some((event) => event.type === 'spec-gate'))
   assert.equal((await lintSpec({ targetRoot: root })).errors.length, 0)
   // After the run: no session row, the finished tasks wait in unlanded (this push landed nothing),
-  // the log has their lines — and STATE got none of the sections that moved, in any commit.
+  // the log has their lines and, after each, the end of its reservation — and STATE got none of the
+  // sections that moved, in any commit.
   const doc = await sessions(root)
-  assert.deepEqual([doc.active, doc.unlanded.map((row) => `${row.id} ${row.tag} ${row.branch}`), doc.log.map((line) => line.replace(/^- \d{6} /, ''))],
-    [[], ['T001 t060 main', 'T002 t060 main', 'T003 t060 main'], ['T003 done', 'T002 done', 'T001 done']])
+  assert.deepEqual([doc.active, doc.unlanded.map((row) => `${row.id} ${row.tag} ${row.branch}`), doc.log.map((line) => line.replace(/^- \d{6} /, '').replace(/ at \S+(?: \(\d+\))?$/, ''))],
+    [[], ['T001 t060 main', 'T002 t060 main', 'T003 t060 main'], ['T003', 'T002', 'T001'].flatMap((id) => ['ended the reservation of t060', `${id} done`])])
   assert.deepEqual(await movedSections(root), [])
   assert.equal(await git(root, 'log', '--format=%H', '-G', '^## (active|inbox|log)', '--', 'spec/STATE.md'), '')
   assert.equal(await git(root, 'status', '--porcelain'), '')

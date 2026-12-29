@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T21:52:27.866Z",
-  "sourceCommit": "daa56ece0491a57b5c90b3c4cb1c9f95e532c011",
+  "snapshotAt": "2026-12-29T21:55:22.281Z",
+  "sourceCommit": "afecbd6b20ee5d2293063e1718ffdc047299d6c3",
   "group": {
     "id": "lanehold",
     "branch": "gusta-session-start-lanehold-8ede0841",
@@ -25,6 +25,33 @@
       "T850",
       "T851"
     ],
+    "runner": {
+      "id": "a61f5936-551f-404d-981f-2e6eae45995a",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null,
+          "prefer": "codex/gpt-6.2-sol@high"
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-29T21:53:00.260Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "eac76739-f845-49f0-8b39-ca9aa7619e6d",
       "adapter": "builtin",
@@ -68,23 +95,14 @@
   },
   "summary": {
     "total": 10,
-    "completed": 8,
-    "remaining": 2,
+    "completed": 9,
+    "remaining": 1,
     "running": 0,
     "review": 0,
-    "blocked": 1,
+    "blocked": 0,
     "unassigned": 1
   },
   "tasks": [
-    {
-      "id": "T846",
-      "title": "A run reserves its scope, passes over held tasks and waits without a model",
-      "dep": [
-        "T844"
-      ],
-      "lane": "hold-loop",
-      "status": "blocked"
-    },
     {
       "id": "T851",
       "title": "The guides state how a session reserves",
@@ -592,27 +610,40 @@
         "fa6578bf-be5d-4216-87d4-e03552988d0c/worker-2",
         "eac76739-f845-49f0-8b39-ca9aa7619e6d/worker-1"
       ],
-      "status": "blocked",
-      "reason": "review retry limit; inspect submission",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-29T16:33:09.362Z",
       "startCommit": "cee8031e640974bd862f236484e98e16966a9a07",
       "verifiedCommit": "36d4f3f411345c1a9680736feca2f39d661407f8",
-      "submittedBase": "daa56ece0491a57b5c90b3c4cb1c9f95e532c011",
-      "submissionId": "29a76b7e-f33c-40bc-904c-622436a57b7f",
-      "submittedAt": "2026-12-29T21:51:29.576Z",
+      "submittedBase": "afecbd6b20ee5d2293063e1718ffdc047299d6c3",
+      "submissionId": "8d755563-b5e5-420e-bc1b-82d086b854ff",
+      "submittedAt": "2026-12-29T21:52:57.466Z",
       "risk": null,
       "dispatch": {
-        "id": "1d88f6b0-e62d-408d-917b-d940a2e6150f",
-        "runner": "eac76739-f845-49f0-8b39-ca9aa7619e6d",
+        "id": "bded9ae2-1a29-4275-a154-50add7e5c723",
+        "runner": "a61f5936-551f-404d-981f-2e6eae45995a",
         "role": "reviewer",
         "slot": 1,
         "provider": "agy",
         "model": "gemini-4-neon",
         "status": "finished",
-        "startedAt": "2026-12-29T21:51:30.825Z",
-        "finishedAt": "2026-12-29T21:52:24.708Z",
-        "error": "adapter exited 1: agy가 허용되지 않은 명령에서 실행을 멈췄습니다.",
-        "summary": null
+        "startedAt": "2026-12-29T21:53:02.785Z",
+        "finishedAt": "2026-12-29T21:55:21.287Z",
+        "error": null,
+        "summary": "T846의 `36d4f3f4`를 `afecbd6b` 기준 acceptance와 SSOT(`ARCH-53`, `ARCH-27`)에 대조해 승인합니다. 이전 리뷰 `d8abce01`의 첫 번째 지적은 `refreshRow()`가 `externalWait`·`heldWait` 중 갱신 뒤 공유 통합 참여자를 다시 일시 중지하고 대기 종료 전 진행 중인 갱신을 기다리도록 수정되었으며, `test/vibe-loop-holds.test.mjs`의 회귀 테스트로 검증됨을 확인했습니다. 두 번째 지적(`land: current`의 `integration-waiting`)은 소유자 결정(`193db1c4`)대로 코드 변경 없이 태스크 결과 `limits`에 기록되었습니다. 제출 커밋의 `node ./bin/gusta.mjs lint` 기록과 워커의 영향 테스트 27개 파일(320건) 통과 보고를 확인했으며, 전체 최종 관문은 조정자 호스트에 남깁니다."
+      },
+      "review": {
+        "id": "e84c0ddd-c0f1-498a-bd72-5acfcd027d48",
+        "owner": "a61f5936-551f-404d-981f-2e6eae45995a/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T846의 `36d4f3f4`를 `afecbd6b` 기준 acceptance와 SSOT(`ARCH-53`, `ARCH-27`)에 대조해 승인합니다. 이전 리뷰 `d8abce01`의 첫 번째 지적은 `refreshRow()`가 `externalWait`·`heldWait` 중 갱신 뒤 공유 통합 참여자를 다시 일시 중지하고 대기 종료 전 진행 중인 갱신을 기다리도록 수정되었으며, `test/vibe-loop-holds.test.mjs`의 회귀 테스트로 검증됨을 확인했습니다. 두 번째 지적(`land: current`의 `integration-waiting`)은 소유자 결정(`193db1c4`)대로 코드 변경 없이 태스크 결과 `limits`에 기록되었습니다. 제출 커밋의 `node ./bin/gusta.mjs lint` 기록과 워커의 영향 테스트 27개 파일(320건) 통과 보고를 확인했으며, 전체 최종 관문은 조정자 호스트에 남깁니다.",
+        "findings": [],
+        "commit": "36d4f3f411345c1a9680736feca2f39d661407f8",
+        "baseCommit": "afecbd6b20ee5d2293063e1718ffdc047299d6c3",
+        "submissionId": "8d755563-b5e5-420e-bc1b-82d086b854ff",
+        "createdAt": "2026-12-29T21:53:00.819Z",
+        "finishedAt": "2026-12-29T21:55:21.215Z"
       },
       "reviewHistory": [
         {
@@ -730,12 +761,13 @@
         {
           "taskId": "T846",
           "commit": "36d4f3f411345c1a9680736feca2f39d661407f8",
-          "at": "2026-12-29T21:51:29.537Z",
+          "at": "2026-12-29T21:52:57.429Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-29T21:51:29.048Z",
-              "finishedAt": "2026-12-29T21:51:29.306Z"
+              "startedAt": "2026-12-29T21:52:57.368Z",
+              "finishedAt": "2026-12-29T21:52:57.368Z",
+              "cached": "2026-12-29T21:51:29.348Z"
             }
           ]
         }
@@ -743,8 +775,9 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-29T21:51:29.048Z",
-          "finishedAt": "2026-12-29T21:51:29.306Z"
+          "startedAt": "2026-12-29T21:52:57.368Z",
+          "finishedAt": "2026-12-29T21:52:57.368Z",
+          "cached": "2026-12-29T21:51:29.348Z"
         }
       ]
     },
@@ -12656,6 +12689,241 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 1747,
+      "at": "2026-12-29T21:52:56.987Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null,
+        "verifiedCommit": null
+      }
+    },
+    {
+      "sequence": 1748,
+      "at": "2026-12-29T21:52:57.248Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1749,
+      "at": "2026-12-29T21:52:57.466Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "afecbd6b20ee5d2293063e1718ffdc047299d6c3",
+        "submissionId": "8d755563-b5e5-420e-bc1b-82d086b854ff",
+        "submittedAt": "2026-12-29T21:52:57.466Z",
+        "steps": [
+          {
+            "taskId": "T846",
+            "commit": "36d4f3f411345c1a9680736feca2f39d661407f8",
+            "at": "2026-12-29T21:52:57.429Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T21:52:57.368Z",
+                "finishedAt": "2026-12-29T21:52:57.368Z",
+                "cached": "2026-12-29T21:51:29.348Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T21:52:57.368Z",
+            "finishedAt": "2026-12-29T21:52:57.368Z",
+            "cached": "2026-12-29T21:51:29.348Z"
+          }
+        ],
+        "verifiedCommit": "36d4f3f411345c1a9680736feca2f39d661407f8"
+      }
+    },
+    {
+      "sequence": 1750,
+      "at": "2026-12-29T21:53:00.291Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "a61f5936-551f-404d-981f-2e6eae45995a",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null,
+              "prefer": "codex/gpt-6.2-sol@high"
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T21:53:00.260Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1751,
+      "at": "2026-12-29T21:53:00.819Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "e84c0ddd-c0f1-498a-bd72-5acfcd027d48",
+          "owner": "a61f5936-551f-404d-981f-2e6eae45995a/reviewer-1",
+          "status": "reviewing",
+          "commit": "36d4f3f411345c1a9680736feca2f39d661407f8",
+          "baseCommit": "afecbd6b20ee5d2293063e1718ffdc047299d6c3",
+          "submissionId": "8d755563-b5e5-420e-bc1b-82d086b854ff",
+          "createdAt": "2026-12-29T21:53:00.819Z"
+        }
+      }
+    },
+    {
+      "sequence": 1752,
+      "at": "2026-12-29T21:53:02.785Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "bded9ae2-1a29-4275-a154-50add7e5c723",
+          "runner": "a61f5936-551f-404d-981f-2e6eae45995a",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "agy",
+          "model": "gemini-4-neon",
+          "status": "starting",
+          "startedAt": "2026-12-29T21:53:02.785Z"
+        }
+      }
+    },
+    {
+      "sequence": 1753,
+      "at": "2026-12-29T21:53:02.863Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "bded9ae2-1a29-4275-a154-50add7e5c723",
+          "runner": "a61f5936-551f-404d-981f-2e6eae45995a",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "agy",
+          "model": "gemini-4-neon",
+          "status": "running",
+          "startedAt": "2026-12-29T21:53:02.785Z"
+        }
+      }
+    },
+    {
+      "sequence": 1754,
+      "at": "2026-12-29T21:55:21.215Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "e84c0ddd-c0f1-498a-bd72-5acfcd027d48",
+          "owner": "a61f5936-551f-404d-981f-2e6eae45995a/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T846의 `36d4f3f4`를 `afecbd6b` 기준 acceptance와 SSOT(`ARCH-53`, `ARCH-27`)에 대조해 승인합니다. 이전 리뷰 `d8abce01`의 첫 번째 지적은 `refreshRow()`가 `externalWait`·`heldWait` 중 갱신 뒤 공유 통합 참여자를 다시 일시 중지하고 대기 종료 전 진행 중인 갱신을 기다리도록 수정되었으며, `test/vibe-loop-holds.test.mjs`의 회귀 테스트로 검증됨을 확인했습니다. 두 번째 지적(`land: current`의 `integration-waiting`)은 소유자 결정(`193db1c4`)대로 코드 변경 없이 태스크 결과 `limits`에 기록되었습니다. 제출 커밋의 `node ./bin/gusta.mjs lint` 기록과 워커의 영향 테스트 27개 파일(320건) 통과 보고를 확인했으며, 전체 최종 관문은 조정자 호스트에 남깁니다.",
+          "findings": [],
+          "commit": "36d4f3f411345c1a9680736feca2f39d661407f8",
+          "baseCommit": "afecbd6b20ee5d2293063e1718ffdc047299d6c3",
+          "submissionId": "8d755563-b5e5-420e-bc1b-82d086b854ff",
+          "createdAt": "2026-12-29T21:53:00.819Z",
+          "finishedAt": "2026-12-29T21:55:21.215Z"
+        }
+      }
+    },
+    {
+      "sequence": 1755,
+      "at": "2026-12-29T21:55:21.287Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "bded9ae2-1a29-4275-a154-50add7e5c723",
+          "runner": "a61f5936-551f-404d-981f-2e6eae45995a",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "agy",
+          "model": "gemini-4-neon",
+          "status": "finished",
+          "startedAt": "2026-12-29T21:53:02.785Z",
+          "finishedAt": "2026-12-29T21:55:21.287Z",
+          "error": null,
+          "summary": "T846의 `36d4f3f4`를 `afecbd6b` 기준 acceptance와 SSOT(`ARCH-53`, `ARCH-27`)에 대조해 승인합니다. 이전 리뷰 `d8abce01`의 첫 번째 지적은 `refreshRow()`가 `externalWait`·`heldWait` 중 갱신 뒤 공유 통합 참여자를 다시 일시 중지하고 대기 종료 전 진행 중인 갱신을 기다리도록 수정되었으며, `test/vibe-loop-holds.test.mjs`의 회귀 테스트로 검증됨을 확인했습니다. 두 번째 지적(`land: current`의 `integration-waiting`)은 소유자 결정(`193db1c4`)대로 코드 변경 없이 태스크 결과 `limits`에 기록되었습니다. 제출 커밋의 `node ./bin/gusta.mjs lint` 기록과 워커의 영향 테스트 27개 파일(320건) 통과 보고를 확인했으며, 전체 최종 관문은 조정자 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1756,
+      "at": "2026-12-29T21:55:21.498Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]
