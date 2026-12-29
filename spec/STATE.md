@@ -26,7 +26,6 @@ gusta-registered: true
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
-| project-kit-auto-update | open@261228 |
 | installed-host-names-move | open@261228 |
 | local-browser-mode | open@261228 |
 | chat-surfaces-freeze | open@261228 |
@@ -38,7 +37,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 78 | 78 | - | 0 |
-| WEB | 88 | 88 | - | 0 |
+| WEB | 89 | 89 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -55,6 +54,10 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
+| T757 | A move restarts prod without waiting for open answers | WEB | - | todo |
+| T758 | The server updates each project's older GUSTA by itself after its start | WEB | - | todo |
+| T759 | A turn that a restart cut goes on also when its project could not be updated | WEB | T758 | todo |
+| T760 | The client drops the button to move now and tells the update of a project by itself | WEB | T757 T758 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -77,7 +80,7 @@ gusta-registered: true
 - inspect work board for remaining tasks
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
 - gusta-implement-task T694 (a failed check that could not be compared holds the task in the loop too)
-- gusta-sketch project-kit-auto-update (whether projects take the server's new GUSTA by themselves: waits for the owner's answer)
+- gusta-implement-task T757 (then T758 to T760: an upgrade updates every project and cuts no work)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
 - gusta-implement-task T609 (the server's usage figures in a project's routing: T609 first, then T610)
