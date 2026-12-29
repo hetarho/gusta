@@ -36,8 +36,13 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T850 | work | gusta-session-start-lanehold-8ede0841 | a776a40c6821 | 2026-12-29T14:23Z |
+| T842 | work | gusta-session-start-lanehold-8ede0841 | cee8031e6409 | 2026-12-29T16:33Z |
+| T843 | work | gusta-session-start-lanehold-8ede0841 | cee8031e6409 | 2026-12-29T16:33Z |
+| T844 | work | gusta-session-start-lanehold-8ede0841 | cee8031e6409 | 2026-12-29T16:33Z |
+| T845 | work | gusta-session-start-lanehold-8ede0841 | cee8031e6409 | 2026-12-29T16:33Z |
 
 ## log
+- 261229 T842 T843 T844 T845 integrated
 - 261229 이미 반영됐다: 외부 접속 화면이 mark를 받고(src/publish-external-allow.mjs) mark가 있는 대화는 빈 대화가 아니다(web/src/app/store.ts), develop 55cd48cc9.
 - 261229 T859와 T861이 메시지의 쇼케이스 링크를 열게 했고 T808이 외부 세션의 시작을 열었다(develop 55cd48cc9).
 - 261229 T805 리뷰 잔여 2건은 소유자 결정으로 메모로 남긴다: P2 마지막 답이 뜬 직후 Stop하면 확인 요청과 중지 안내가 함께 남는다(src/web-yammy.mjs). P2 보류된 방에서 Yammy 대화의 탭을 닫고 폴더 삭제를 확인하면 미반영 작업이 지워질 수 있다(src/web-rooms.mjs).
@@ -57,4 +62,3 @@ gusta-kind: sessions
 - 261229 T811 done
 - 261229 T811: run-next --file이 옵션을 확인해 임시 선택을 기록
 - 261229 gusta-update-ssot ARCH start
-- 261229 T861 done
