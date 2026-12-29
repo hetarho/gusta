@@ -139,3 +139,31 @@ it('keeps photos with a command and drops staged images before trying a refused 
   ]);
   expect(thumbnails()).toEqual([]);
 });
+
+async function paste(files: File[], text = '') {
+  const event = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData: { files, getData: () => text } });
+  await act(async () => {
+    app.host.querySelector('#draft')!.dispatchEvent(event);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  return event.defaultPrevented;
+}
+
+it('attaches a pasted screenshot like a chosen photo and sends it', async () => {
+  await start();
+  expect(await paste([file('image.png', 30, 'image/png')])).toBe(true);
+  expect(thumbnails().map((image) => image.getAttribute('src'))).toEqual(['data:image/png;base64,image/png:30']);
+  await app.click('Send');
+  expect(app.frames()).toEqual([
+    { type: 'attach', index: 0, mediaType: 'image/png', data: 'image/png:30' },
+    { type: 'send', text: '', images: 1 },
+  ]);
+});
+
+it('leaves pasted text to the field, also when a picture of it comes along', async () => {
+  await start();
+  expect(await paste([], 'words')).toBe(false);
+  expect(await paste([file('cells.png', 30, 'image/png')], 'a\tb')).toBe(false);
+  expect(await paste([file('notes.txt', 5, 'text/plain')])).toBe(false);
+  expect(thumbnails()).toEqual([]);
+});
