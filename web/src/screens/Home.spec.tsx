@@ -1,4 +1,6 @@
+import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { conversationId } from '../api/conversations.fake';
 import { mount } from '../test/harness';
 
 let app: Awaited<ReturnType<typeof mount>> | undefined;
@@ -32,4 +34,69 @@ it.each([
     ['today', today], ['yesterday', yesterday], ['dated', dated], ['silent', none], ['unsaid', null],
     ['Notes', null],
   ]);
+});
+
+const talk = (count: number, title: string, at: string, open = true) =>
+  ({ id: conversationId(count), title, state: 'idle', status: '', open, at, result: null });
+/** The lists of the lobby's conversations as the server answers them. */
+const lobbyLists = (records: ReturnType<typeof talk>[]) => {
+  const list = (conversations: typeof records) => ({ conversations, next: null, last: null, at: 0 });
+  return {
+    '/api/lobby/conversations?open=1': list(records.filter(({ open }) => open)),
+    '/api/lobby/conversations?closed=1': list([]),
+    '/api/lobby/conversations': list(records),
+  };
+};
+const lobbyRow = () => {
+  const row = app!.host.querySelector('.lobby-row')!;
+  return [row.querySelector('small')!.textContent, row.querySelector('.room-time')?.textContent ?? null,
+    row.querySelector('.unread-dot[role="img"]')?.getAttribute('aria-label') ?? null];
+};
+const hint = 'Send a request to your coordinator.';
+
+it.each([
+  ['en', 'Today 3:05 PM', hint],
+  ['ko', '오늘 오후 3:05', '코디네이터에게 요청을 보내세요.'],
+])('shows the title and the time of the lobby’s last conversation, or the hint, in %s', async (language, time, none) => {
+  const empty = talk(3, '', chattedAt(20, 17));
+  app = await mount({ language, rooms, answers: lobbyLists([empty, talk(2, 'Plan the week', chattedAt(20, 15), false), talk(1, 'Earlier', chattedAt(19, 9))]) });
+  expect(lobbyRow()).toEqual(['Plan the week', time, null]);
+  await app.unmount();
+  app = await mount({ language, rooms, answers: lobbyLists([empty]) });
+  expect(lobbyRow()).toEqual([none, null, null]);
+});
+
+it('changes the lobby’s row with the events while home is open', async () => {
+  app = await mount({ rooms, answers: lobbyLists([talk(1, 'Earlier', chattedAt(19, 9), false)]) });
+  const tell = (data: unknown) => app!.emit({ stream: 'lobby', kind: 'conversations', data });
+  await tell(talk(2, 'Newer', chattedAt(20, 15), false));
+  expect(lobbyRow()).toEqual(['Newer', 'Today 3:05 PM', null]);
+  await tell(talk(2, '', chattedAt(20, 16), false));
+  expect(lobbyRow()).toEqual(['Earlier', 'Yesterday 9:05 AM', null]);
+  await tell(talk(1, '', chattedAt(20, 17), false));
+  expect(lobbyRow()).toEqual([hint, null, null]);
+});
+
+it('puts a dot on the lobby’s row while a notice is unread, and its text nowhere on home', async () => {
+  app = await mount({ rooms, answers: lobbyLists([talk(1, 'Earlier', chattedAt(19, 9))]), storage: { getItem: () => null, setItem: () => {} } });
+  await app.emit({ stream: 'lobby', kind: 'notice', data: { project: { id: 'today', name: 'today' }, summary: 'The build passed.' } });
+  expect(lobbyRow()).toEqual(['Earlier', 'Yesterday 9:05 AM', 'Unread notices']);
+  expect(app.host.textContent).not.toContain('The build passed.');
+  await act(async () => app!.store.readAllNotices());
+  expect(lobbyRow()).toEqual(['Earlier', 'Yesterday 9:05 AM', null]);
+});
+
+it.each([
+  ['without the lobby', false, ['Room notices of this session.', null, null]],
+  ['with the lobby readable', true, ['Open', 'Yesterday 9:05 AM', null]],
+])('shows an external session %s only what it may read', async (_, lobby, expected) => {
+  app = await mount({ rooms, answers: {
+    ...lobbyLists([talk(2, 'Closed', chattedAt(20, 15), false), talk(1, 'Open', chattedAt(19, 9))]),
+    '/api/rooms/today/conversations?open=1': { conversations: [], next: null, last: null, at: 0 },
+    '/api/session': { plane: 'external', state: 'active', language: 'en', lobby, minutes: 240, projects: 'all' },
+  } });
+  await app.emit({ stream: 'lobby', kind: 'conversations', data: talk(3, 'Closed later', chattedAt(20, 16), false) });
+  expect(lobbyRow()).toEqual(expected);
+  expect(app.get.mock.calls.filter(([path]) => path.startsWith('/api/lobby/conversations')).map(([path]) => path))
+    .toEqual(lobby ? ['/api/lobby/conversations?open=1'] : []);
 });

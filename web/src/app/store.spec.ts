@@ -2,7 +2,7 @@
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { createClientBuild } from './client-build';
 import { createStore, EXTERNAL_PAGE, isUnreadConversation, orderRooms, ownerView, pastConversations, pastNeedsOwner, shownConversation } from './store';
-import { conversationRoom, openTabs } from './places';
+import { conversationRoom, lastConversation, openTabs } from './places';
 import { conversationId, conversationServer } from '../api/conversations.fake';
 import type { ChatFrame, Conversation } from '../chat/reduce';
 import { LIVE_VIEW } from '../api/live';
@@ -213,7 +213,7 @@ it('marks the latest room result seen when opening its room and returns to pairi
   }, { getItem: () => '4', setItem });
   await store.start();
   emit({ id: 5, stream: 'lobby', kind: 'notice', data: { project: { id: 'sample', name: 'Sample' }, summary: 'Finished' } });
-  expect(store.getState()).toMatchObject({ latestNotice: 'Finished', unread: { sample: true } });
+  expect(store.getState()).toMatchObject({ notices: [{ summary: 'Finished' }], unread: { sample: true } });
   const view = { stream: 'room:sample', id: 'sample' };
   store.navigate(view);
   expect(setItem).toHaveBeenCalledWith('hyper:seen:room:sample', '5');
@@ -1194,7 +1194,7 @@ it('has the notices, and the mark of a room with a new one, without an earlier e
   // No event brings them, so a read that failed is tried again.
   await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
   expect(page.events).toEqual([]);
-  expect(page.state()).toMatchObject({ latestNotice: 'Finished', notices: [{ summary: 'Finished' }], unread: { one: true } });
+  expect(page.state()).toMatchObject({ notices: [{ summary: 'Finished' }], unread: { one: true } });
   page.store.navigate({ stream: 'room:one', id: 'one' });
   expect(page.state().unread.one).toBe(false);
 });
@@ -1232,6 +1232,110 @@ it.each(['question', 'unread'])('marks a closed conversation (%s) that many used
   page.store.showConversation('room:one', closed);
   await settled();
   expect(pastNeedsOwner(page.state(), 'room:one')).toBe(kind === 'question');
+});
+
+// The title of the lobby's row on home (WEB-10).
+const lastTitle = (page: Awaited<ReturnType<typeof conversing>>, openOnly = false) =>
+  lastConversation(page.state().places.lobby, openOnly)?.title;
+const lobbyPast = '/api/lobby/conversations';
+
+it('knows the last conversation of the lobby at the start, a closed idle one without a result behind empty ones too', async () => {
+  let closed = '';
+  const page = await conversing({}, (server) => {
+    server.add('lobby', [['Open', 'a']]);
+    server.add('lobby', [['Older', 'b']], false);
+    closed = server.add('lobby', [['Closed', 'c']], false);
+    server.change('lobby', closed, { result: null });
+    // The pages of this server have two.
+    for (let count = 0; count < 3; count++) server.add('lobby', [], count === 0);
+  });
+  await settled();
+  expect(page.events).toEqual([]);
+  expect(lastConversation(page.state().places.lobby, false)).toEqual(page.server.record('lobby', closed));
+  // Nothing after the first one with a title is read.
+  expect(page.gets.filter((path) => path.startsWith(lobbyPast) && !/open=1|closed=1/.test(path))).toHaveLength(2);
+});
+
+it('follows a newer message in the lobby and the clear of its last conversation while home is open', async () => {
+  let older = '', newer = '';
+  const page = await conversing({}, (server) => {
+    older = server.add('lobby', [['Older', 'a']], false);
+    newer = server.add('lobby', [['Newer', 'b']]);
+  });
+  await settled();
+  const tell = async (id: string, now: object) => {
+    page.server.change('lobby', id, now);
+    page.server.tell('lobby', 'conversations', page.server.record('lobby', id));
+    await settled();
+  };
+  expect(lastTitle(page)).toBe('Newer');
+  await tell(older, { at: '2026-01-01T00:00:00.000Z' });
+  expect(lastConversation(page.state().places.lobby, false)).toMatchObject({ title: 'Older', at: '2026-01-01T00:00:00.000Z' });
+  await tell(older, { title: '', at: '2026-01-02T00:00:00.000Z' });
+  expect(lastTitle(page)).toBe('Newer');
+  await tell(newer, { title: '', at: '2026-01-03T00:00:00.000Z' });
+  expect(lastTitle(page)).toBeUndefined();
+});
+
+it('tries the read of the lobby’s last conversation again, and keeps what an event told during it', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  let server!: ReturnType<typeof conversationServer>, closed = '', failures = 1;
+  const page = await conversing({ answers: { [lobbyPast]: () => {
+    if (failures-- > 0) throw new TypeError('offline');
+    return server.get(lobbyPast);
+  } } }, (now) => {
+    server = now;
+    closed = server.add('lobby', [['Closed', 'a']], false);
+    server.change('lobby', closed, { result: null });
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(lastTitle(page)).toBeUndefined();
+  page.hold((_method, path) => path === lobbyPast);
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  expect(page.held).toHaveLength(1);
+  server.change('lobby', closed, { title: 'Told' });
+  server.tell('lobby', 'conversations', server.record('lobby', closed));
+  page.held[0]!.settle();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(lastTitle(page)).toBe('Told');
+});
+
+it('has the last conversation of the lobby after a lost connection whose events are gone', async () => {
+  let used = '';
+  const page = await conversing({}, (server) => {
+    server.add('lobby', [['Other', 'a']]);
+    used = server.add('lobby', [['Used', 'b']]);
+  });
+  await settled();
+  page.server.connect('lost');
+  page.server.change('lobby', used, { at: '2026-01-01T00:00:00.000Z', result: null });
+  page.server.post(`${lobbyPast}/${used}`, { open: false });
+  page.server.connect('online', true);
+  await settled();
+  expect(page.tabs()).not.toContain(used);
+  expect(lastConversation(page.state().places.lobby, false)).toEqual(page.server.record('lobby', used));
+});
+
+it('asks for no closed conversation of the lobby in an external session, and for none without the lobby', async () => {
+  const fill = (server: ReturnType<typeof conversationServer>) => {
+    server.add('lobby', [['Open', 'a']]);
+    server.add('lobby', [['Closed', 'b']], false);
+  };
+  const readable = await conversing({ external: { lobby: true } }, fill);
+  await settled();
+  expect(lastTitle(readable, true)).toBe('Open');
+  // One that was closed while the page is open is not shown either.
+  readable.server.post(`${lobbyPast}/${conversationId(1)}`, { open: false });
+  await settled();
+  expect(lastTitle(readable, true)).toBeUndefined();
+  expect(new Set(readable.gets.filter((path) => path.startsWith(lobbyPast)))).toEqual(new Set([`${lobbyPast}?open=1`]));
+  const without = await conversing({ external: { lobby: false } }, fill);
+  without.server.connect('lost');
+  without.server.connect('online');
+  await settled();
+  expect(lastTitle(without, true)).toBeUndefined();
+  expect(without.gets.filter((path) => path.startsWith(lobbyPast))).toEqual([]);
 });
 
 it('says what an install changed that was already running, without an earlier event', async () => {
@@ -2428,7 +2532,7 @@ async function filled() {
   return plane;
 }
 const cleared = {
-  phase: 'external', rooms: [], conversations: {}, notices: [], latestNotice: '', drafts: {}, view: null,
+  phase: 'external', rooms: [], conversations: {}, notices: [], drafts: {}, view: null,
 };
 
 it('logs out of an external session and keeps nothing of it', async () => {

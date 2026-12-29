@@ -55,7 +55,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T765 | Sketch and Showcase have a previous and a next button | WEB | - | todo |
-| T766 | The lobby's row on home shows the lobby's last conversation | WEB | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -71,7 +70,6 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
-- gusta-implement-task T766
 - gusta-implement-task T765
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
