@@ -143,7 +143,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   function openView({ conversation, ...next }: View) {
     const current = store.getState().view;
     if (current?.stream !== next.stream) {
-      window.history.pushState({ hyperView: next }, '');
+      // Home that back() left in place of a view gives its entry to the next one: visits do not pile up.
+      if (window.history.state?.hyperView === null) window.history.replaceState({ hyperView: next }, '');
+      else window.history.pushState({ hyperView: next }, '');
       store.navigate(next);
     } else if (conversation && !next.report && !hasPanel(next.stream)) {
       // The room is in front at another of its views: the conversation is in its chat.
@@ -152,9 +154,11 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     if (conversation) void store.openLinked(next.stream, conversation);
   }
 
+  // Always home. Not history.back(): a page inside a showcase's frame adds its own steps to the same history, and
+  // those would be undone first.
   function back() {
-    if (window.history.state?.hyperView?.stream === view?.stream) window.history.back();
-    else store.navigate(null);
+    if (window.history.state?.hyperView) window.history.replaceState({ hyperView: null }, '');
+    store.navigate(null);
   }
 
 

@@ -227,6 +227,28 @@ it('displays lobby notice links and opens the notice room', async () => {
   });
 });
 
+it('leaves a room for home at once, whatever a framed page added to the history', async () => {
+  await renderApp(async ({ host, store }) => {
+    const stepBack = vi.spyOn(window.history, 'back');
+    const press = (name: string) => act(async () => host.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`)!.click());
+    const enter = () => act(async () => [...host.querySelectorAll('button')]
+      .find((entry) => entry.textContent?.includes('Sample project'))!.click());
+    await enter();
+    expect(window.history.state.hyperView.id).toBe('sample');
+    await press('Back to rooms');
+    expect(store.getState().view).toBeNull();
+    expect(stepBack).not.toHaveBeenCalled();
+    const { length } = window.history;
+    // The next visit takes the place of the one that was left.
+    await enter();
+    expect(store.getState().view?.id).toBe('sample');
+    expect(window.history.length).toBe(length);
+    await press('Back to rooms');
+    expect(store.getState().view).toBeNull();
+    stepBack.mockRestore();
+  });
+});
+
 it('keeps the draft, shows the 409 status and prevents another send in a busy room', async () => {
   await renderApp(async ({ host, store, post }) => {
     const view = { ...project, stream: 'room:sample' };
