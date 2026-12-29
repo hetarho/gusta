@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r92 | Development and verification rules for the GUSTA kit.
+> r93 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -126,15 +126,15 @@ gusta-first: [1, 3, 5]
   - A read-only coordinator names the access the change needs.
 - ARCH-15 [o] `agents` is a natural-language policy for the tools and models of every session GUSTA starts.
   - The default policy reads: "The session that started the conversation is the orchestrator. It starts suitable subagents from the signed-in tools whenever needed and mainly uses other tools once a tool's usage passes 90%." `agents` is never unset, so no run stops for it. ← the owner writes the policy freely instead of ordering tools
-  - A comma list of tools stays valid and means those tools only, in that order.
+  - A comma list of tools stays valid and means those tools only. Its order breaks a tie of the score →=ARCH-52.
   - The session that saves a policy saves its interpretation with it: tools to use, tools and accounts excluded and the switch rule. The CLI routes loop units, work workers and reviewers, scouts, variants, probes and Yammy from the interpretation without a model call. ← constraints in the text hold, and waiting never calls a model
   - When the text no longer matches its saved interpretation, the CLI routes by the default policy and warns until a session interprets it again.
   - The 90% switch applies to accounts whose usage is known →=ARCH-16. Other accounts switch when they hit a limit.
-  - An automatic conversation of the lobby or of a room keeps the tools, the exclusions and the switch rule of the interpretation. Among the tools that these leave equal, the stored usage chooses →=ARCH-52.
-  - Task `run:` lines and explicit pins apply within the interpretation. A reviewer still prefers a tool other than the author's.
+  - An automatic conversation of the lobby or of a room keeps the tools, the exclusions and the switch rule of the interpretation. Among the tools that these leave, the score chooses →=ARCH-52.
+  - Task `run:` lines and explicit pins apply within the interpretation. A `run:` names the class and the effort that the work needs, and the score chooses the tool →=ARCH-52.
     - A fix task that the loop writes after a review carries the `run:` written in the task it fixes, and none when that task has none. ← on its task's route a fix passed the same checks as on a stronger one (measured 261224)
   - By difficulty, a delegated session without a task `run:` gets its model and effort from the CLI by the difficulty of its work. No model call judges the difficulty. ← for an owner whose tool's own setting is its most expensive one, also for a simple search
-    - The interpretation chooses the tool as before. A reviewer's tool also follows the rule on its class below. The difficulty chooses the model and the effort among those the tool lists.
+    - The interpretation says which tools are allowed, and the score chooses among them →=ARCH-52. A reviewer's tool also follows the rule on its class below. The difficulty chooses the model and the effort among those the tool lists.
     - A scout starts at a balanced model with medium effort.
     - A gap reading →~ARCH-46 starts at the smallest class with high effort. ← the smallest class named the two known gaps in 5 of 6 readings at $0.03 a task, a balanced model in 6 of 6 at $0.39 (measured 261228)
     - A comparison variant and its scaffold start at a balanced model with high effort.
@@ -157,7 +157,7 @@ gusta-first: [1, 3, 5]
   - A session that ends with nothing to show is followed by one on another tool at its level or above, or on the same tool above its level. A scout is repeated once this way. An explicit pin is not left.
   - A coordinator chooses by the strengths of the models →=ARCH-45 with a preference: a tool, or a tool with one model that it lists, and an effort if it needs one. It can name several in order. ← the coordinator knows the work, and the CLI knows what can run now
     - A preference never stops, delays or refuses a run. ← a tool at its limit must not keep a kind of work from being done
-    - The CLI passes over a preferred combination that is not installed, not signed in, not listed by its tool, excluded by the interpretation, at a limit or past the switch rule while another one can run. The next preference follows, then the order that holds without one.
+    - The CLI passes over a preferred combination that is not installed, not signed in, not listed by its tool, excluded by the interpretation, at a limit or past the switch rule while another one can run. A preference that can run raises the score of its combination →=ARCH-52, and it does not decide alone.
     - A preferred effort that the model does not take is fitted as the effort of a role below. It is never refused.
     - The owner's chosen model of a tool stands over a preferred model of that tool.
     - A pin is for a tool, a model or an effort that the user named. A coordinator's own choice is always a preference.
@@ -200,12 +200,11 @@ gusta-first: [1, 3, 5]
     - Removing the account ends it for both users, and what the second user stored for it is deleted. ← a removed account must leave no sign-in within reach of a project
   - The accounts view shows each account's label and the identifier the tool reports for it.
   - `gusta agents` shows each account's usage with the time it resets, as the accounts view does →=WEB-10.
-  - Routing picks the tool by the `agents` interpretation →!ARCH-15, then among that tool's accounts under the switch rule the one with the highest pace. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
+  - Routing takes the tools that the `agents` interpretation allows →!ARCH-15 and chooses the tool and its account by the score →=ARCH-52. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
     - An account's pace is the unused share of its longest whole-tool window divided by the time left until that window resets. ← quota left unused at a reset is lost
     - A shorter window does not count for the pace. It still counts for the account's figure and the switch rule.
     - An account without a figure or without a reset time on its longest window stands after the accounts with a pace, in the order of registration.
-    - The pace never orders the tools of a delegated session. ← the `agents` policy orders tools
-    - Only the orchestrator of an automatic conversation changes its tool by pace →=ARCH-52.
+    - The pace counts in the score of every session, the orchestrator's included →=ARCH-52.
   - Limits and usage are recorded per tool and account. A session that hits a limit continues on the next account or tool without a model call.
   - Usage is known for every tool and account whose tool reports a figure GUSTA can read without reading a credential: in the events of a session, or through a command of the tool that calls no model. Every session GUSTA runs on an account records what it reports for that account.
     - Codex reports its usage windows through the `account/rateLimits/read` request of its app-server, which calls no model.
@@ -702,7 +701,12 @@ gusta-first: [1, 3, 5]
     - each model the tools list with what it does well, what it does badly and the work that fits it. A model without an entry is listed as such and can still be preferred.
   - One command of the core CLI gives the briefing and calls no model. Its content is the same for the terminal coordinator, Chat in the terminal and in the editor, the lobby, a room and a session that called a skill. No platform keeps or words strengths of its own. ← the same work must be assigned the same way wherever GUSTA runs
   - A coordinator reads the briefing before it starts delegated work in a conversation, and again after a session it started met a limit. Planning reads it before it writes a task's `run:`.
-  - The strengths are advice for the coordinator and for planning. They change no model class, no capability score and no route that the CLI chooses without a preference. ← a ranking measures other work than this project's
+  - The written strengths are advice for the coordinator and for planning. They change no model class, no capability score and no route.
+  - Beside them the table holds a ranking of the models for each kind of work →=ARCH-52, with a score from 0 to 100. The route of every session reads it.
+    - The weekly renewal computes it from the collected figures by fixed weights and saves it, also when no session writes entries. No model takes part, and no text of the renewal session enters it. ← what a session wrote must not steer the routes
+    - Each kind has its own weights over the boards that measure such work. A model that lacks the boards for half of the weight has no score of its own in that kind.
+    - The package ships a first ranking. A failed renewal keeps the ranking before it.
+    - The renewal starts no session to measure a model. ← a benchmark run of our own costs quota
   - The strengths are one table per machine.
     - It covers the models of Claude Code, Codex and Antigravity (agy) that the tools list, by family and version.
     - An entry names the source and the date of each figure it rests on, and the effort where the source gives it.
@@ -836,34 +840,32 @@ gusta-first: [1, 3, 5]
     - A coordinator's turn that works goes on and takes the owner's message as in any conversation →=ARCH-13.
     - The time limit of the run ends with it, and the conversation is the owner's from then on.
   - Reading the conversation, its sketch or its showcase takes nothing over.
-- ARCH-52 [o] The orchestrator of an automatic conversation moves to the account and the tool with room by the stored usage, before a limit stops it.
-  - It holds for every conversation of the lobby and of a room whose tool is automatic →=WEB-38. Both follow this one rule, each by the usage record it routes by →=ARCH-16. ← trying a tool to learn that it is full costs the owner a failed turn
-  - The default tool is the `orchestrator` setting. Without one, or when the `agents` policy does not allow that tool, it is the first signed-in tool of the policy.
-  - The pace is that of an account →=ARCH-16, in percent a day. The five-hour share is the used share of the account's whole-tool window of five hours, while that window runs.
-  - The account to use of a tool is chosen among its accounts that are signed in, not excluded and not at a limit, under the switch rule first →=ARCH-15:
-    - An account with a five-hour share under 90% comes before one at 90% or more. An account without that share counts as under 90%.
-    - Then the highest pace comes first. Accounts without a pace follow in the order of registration.
-  - A tool is short when the pace of its account to use is under 7% a day or the five-hour share of that account is 90% or more. That holds also under a policy without a switch rule.
-    - The pace of a tool is that of its account to use.
-    - A figure that is missing never makes a tool short.
-  - By its pace the default tool is left for another one only when both hold:
-    - The default tool is short.
-    - The other tool is not short, and its pace is at least twice that of the default tool.
-  - A tool without a pace is never a reason to move, on either side of that comparison.
-  - Of several such tools the one with the highest pace is taken. Equal ones follow the order of the policy.
-  - A conversation that moved returns with its next message once the default tool stands no worse by the limits and the switch rule, has a pace of at least 10% a day and a five-hour share under 90%. A default tool without a pace counts as having enough. ← with one threshold for both ways it would change its tool with every read
-    - Until then it stays on the tool it moved to, also where another tool has a higher pace.
-    - When the tool it moved to becomes short itself, the rule chooses again as from the default tool. The default is then taken back also below 10%, unless another tool meets both conditions above.
-  - A limit and the switch rule come before the pace, without the factor of two:
-    - A tool whose every account is at a limit is left for one that can run. A tool whose every account is past the switch rule is left for one with an account under it.
-    - Of several such tools the one that the conversation runs on stays unless it is short. Else a tool that is not short comes first, then the highest pace, then the order of the policy. A tool without a pace follows those with one. ← a short tool still answers, and one at its limit does not
-    - When no other tool stands better, the conversation stays and the tool says what is wrong.
-  - The other tool must be able to run in that place →=WEB-38. In a room it also needs GUSTA in the project →=WEB-46.
-  - The tool changes only between two messages. A working turn and a working run keep theirs, and the conversation continues from the saved history →=ARCH-12.
-  - The tool that a conversation moved to is remembered while the server runs. After a restart, and after the owner sets the conversation back to automatic, the rule starts from the default tool.
-  - The choice reads stored figures only. It calls no model and no command for usage, and a record that cannot be read leaves the default tool.
-  - A conversation with a chosen tool, the terminal Chat and the editor's Chat keep their tool. Their account follows the order above.
-  - Delegated sessions keep the order of their tools and accounts →=ARCH-15 →=ARCH-16.
+- ARCH-52 [o] One pure function chooses the tool and the account of every session GUSTA starts: the ranking for the kind of work, weighted by the usage left.
+  - It holds for the orchestrator of an automatic conversation of the lobby and of a room →~WEB-38, loop units, work workers, reviewers, scouts, gap readings and comparisons. ← one rule for all agents, so quota left on one tool is used wherever it fits
+  - It reads stored figures only and calls no model and no command for usage. The same figures give the same answer.
+  - The kind of work is known before the function runs:
+    - The kinds are orchestrate, plan, write, code, screen, review and search.
+    - An orchestrator is always orchestrate, a reviewer and a gap reading always review.
+    - For any other session the orchestrator judges the kind and names it when it delegates. Planning writes it in the task's `kind:`.
+    - Without a named kind a planning unit is plan, a scout search, a comparison screen, and any other session code.
+  - First the accounts that cannot be used drop out: signed out, excluded, at a limit, or past the switch rule while another is under it →!ARCH-15 →=ARCH-16.
+  - Then an account drops out when its pace →=ARCH-16 is under the `agents-min-pace` setting, 7% a day by default. It drops out too at 90% or more of its five-hour window, or with less than 3% of its longest window left.
+    - When this leaves none, the account with the highest pace runs. ← the rule never stops work
+  - Each tool that is left offers its model of the class the work needs →!ARCH-15. The score orders them, and the highest runs: score = performance x room x independence x keeping x preference.
+    - Performance is the score of the model in the ranking of the kind →=ARCH-45. A model without one counts as the lowest score of its class in that kind.
+    - Room grows in a straight line from 0.85 at the minimum pace to 1.15 at 21% a day, and stays there. An account without a pace counts as 14.3% a day, the even use of a week. ← performance decides between unequal models, and usage between near ones
+    - Independence is 0.8 for a reviewer on the author's tool or on a model of the author's maker, else 1.
+    - Keeping is 1.1 for the tool a conversation runs on, else 1. ← without it a conversation would change its tool with every read
+    - Preference is 1.1 for a combination the coordinator prefers and for the tool of the `orchestrator` setting, else 1.
+    - A tie follows the order of the policy, then the order of registration.
+  - The class is never raised for a better score. ← the most expensive models are for the hardest work
+  - An orchestrator is scored by the model chosen for its conversation, else by the largest class of its tool. It still runs at its own setting →!ARCH-15.
+  - A model of a group with its own window →=ARCH-16 takes the pace of that window.
+  - A tool, a model or an account that the owner named is not scored against others.
+  - The tool of a conversation changes only between two messages, and it continues from the saved history →=ARCH-12. A running session keeps its tool, and a comparison keeps the combination of its first session →!ARCH-15.
+  - A conversation with a chosen tool, the terminal Chat and the editor's Chat keep their tool. The score chooses their account.
+  - A record or a ranking that cannot be read counts as missing figures and never stops a session.
+  - The result of a session names the kind, the score of each tool with its parts, and why a tool dropped out. The briefing →=ARCH-45 shows the ranking of each kind.
 - ARCH-53 [o] A session reserves all the work it was given at once, and no other session starts a reserved task or a task on the same files.
   - A reservation names lanes, tasks or both, and belongs to one session. It stands on the coordination branch, so every device sees it.
     - It is taken whole or not at all. When another session holds a part, it is refused and names the task and its holder.
@@ -898,6 +900,7 @@ gusta-first: [1, 3, 5]
   - More tasks do not mean more work at the same time. ← measured 261229: of 50 tasks that declare files, 40 were connected through shared ones, and 10 without the ten most shared files
 
 ## chg
+- r93 261229 ARCH-52✎ ARCH-15✎ ARCH-16✎ ARCH-45✎ The pace moved only the orchestrator and delegated sessions followed the policy order → one score chooses the tool of every session: the ranking for the kind of work times the usage left. Strengths changed no route → the weekly renewal computes a ranking per kind that routes read. A pace under 7% a day drops an account out.
 - r92 261229 ARCH-31✎ Every reading role ran in Codex without its sandbox → the planning agent of a Yammy run runs there only inside it, and Codex is passed over where the sandbox does not hold.
 - r91 261229 ARCH-11✎ A fenced code block was only shown → it has a copy button in the web client.
 - r90 261229 ARCH-53✎ ARCH-54✎ A directory counted one way → both ways. Added: when a run without a scope and a work group give their reservation up, a group without a readable record, a new task on the files of a lane at work.

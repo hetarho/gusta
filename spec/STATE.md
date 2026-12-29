@@ -37,8 +37,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 92 | 92 | - | 0 |
-| WEB | 104 | 104 | - | 0 |
+| ARCH | 93 | 93 | - | 0 |
+| WEB | 105 | 105 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -56,6 +56,15 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
+| T869 | The weekly renewal saves a ranking of the models per kind of work | ARCH | - | todo |
+| T870 | One pure function scores the tools and accounts for a session | ARCH | T869 | todo |
+| T871 | A task names its kind of work | ARCH | T869 | todo |
+| T872 | The router orders delegated sessions by the score | ARCH | T870 | todo |
+| T873 | The loop and comparisons pass the kind of work | ARCH | T871 T872 | todo |
+| T874 | Automatic conversations choose their tool by the same score | ARCH WEB | T870 T872 | todo |
+| T875 | The briefing shows the ranking per kind and the usage left a day | ARCH | T869 T870 | todo |
+| T876 | The skills and guides name the kind of work and the score | ARCH | T877 T874 T875 | todo |
+| T877 | Work groups and scouts pass the kind of work | ARCH | T873 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -122,3 +131,4 @@ gusta-registered: true
 - gusta-implement-task T825 (the orchestrator changes its tool by the stored usage: T825 first, then T826, then T827 and T828; T829 is independent)
 - gusta-implement-task T842 (reservations: T842 to T845 in order, T850 beside them; T846 and T847 after T844; the web tasks T848 T849 and the guides T851 after the Yammy tasks)
 - gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
+- gusta-implement-task T869 (one score chooses the tool of every session: T869 first, then T870 and T871, then T872, then T873 and T874, T877 after T873, T875 after T870, T876 last)
