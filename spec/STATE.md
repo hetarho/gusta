@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 90 | 90 | - | 0 |
+| ARCH | 91 | 91 | - | 0 |
 | WEB | 104 | 104 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -69,6 +69,7 @@ gusta-registered: true
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 | T863 | Fix review findings of T811 | ARCH | - | todo |
+| T862 | A code block in the chat has a copy button | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -139,3 +140,4 @@ gusta-registered: true
 - gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
 - gusta-implement-task T852 (a turn that goes on after a restart: T852 first, then T853)
 - gusta-implement-task T850
+- gusta-implement-task T862

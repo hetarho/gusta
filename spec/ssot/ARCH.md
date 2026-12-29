@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r90 | Development and verification rules for the GUSTA kit.
+> r91 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -78,6 +78,10 @@ gusta-first: [1, 3, 5]
     - A table wider than the conversation is scrolled sideways inside its own frame. The conversation itself never scrolls sideways. ← rows stay comparable on a phone
     - Text that has pipes without the rule line under a header stays a paragraph.
   - Show inline code as a chip. Emphasize `gusta` commands and slash commands. A shell command chip copies the command. A slash command chip puts it in the composer.
+  - In the web client a fenced code block of a conversation has a copy button that floats at its top right corner. A press copies the whole text that the block shows, unchanged.
+    - The button is always in sight, on a touch screen too. It keeps its place while the code scrolls sideways, and it covers no code.
+    - It says "Copied" for a moment, only after the copy succeeded. That word alone may lie over the code while it shows. A failed copy never looks like a success.
+    - A view that is given no copy action draws no button.
   - A click never runs a command from an answer. ← model output never supplies a command
 - ARCH-12 [o] One Chat conversation is one coordinator session.
   - Every message continues the conversation's native session and is saved in its history. ← what the owner sees as one session must be one
@@ -892,6 +896,7 @@ gusta-first: [1, 3, 5]
   - More tasks do not mean more work at the same time. ← measured 261229: of 50 tasks that declare files, 40 were connected through shared ones, and 10 without the ten most shared files
 
 ## chg
+- r91 261229 ARCH-11✎ A fenced code block was only shown → it has a copy button in the web client.
 - r90 261229 ARCH-53✎ ARCH-54✎ A directory counted one way → both ways. Added: when a run without a scope and a work group give their reservation up, a group without a readable record, a new task on the files of a lane at work.
 - r89 261229 ARCH-8✎ ARCH-13✎ Progress belonged to one turn only → a turn that goes on after a restart takes over that of the cut turn. Also when a session stops taking messages, and when it gets those that waited for a turn that goes on.
 - r88 261229 ARCH-27✎ ARCH-43✎ ARCH-53+ ARCH-54+ A session held one task → it reserves its whole scope. A task on files of another session came last in the order → it waits. Progress listed every task left → those that no session holds. Lanes for work groups alone → drawn along shared files in every planning.
