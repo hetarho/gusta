@@ -57,7 +57,7 @@ gusta-registered: true
 | T760 | The client drops the button to move now and tells the update of a project by itself | WEB | T757 T758 | todo |
 | T762 | Active external sessions are compact cards and the rest is one line each | WEB | T761 | todo |
 | T763 | Adding a device of the owner says what it is and shows its code in a sheet | WEB | T762 | todo |
-| T764 | A worktree that a running sketch server shows from is not removed | ARCH WEB | - | todo |
+| T764 | A worktree that a running sketch server shows from is not removed | ARCH WEB | - | doing@261229.exacc |
 | T765 | Sketch and Showcase have a previous and a next button | WEB | - | todo |
 
 ## work

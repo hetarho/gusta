@@ -10,6 +10,7 @@ import { yymmdd } from '../src/spec-format.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
+import { sketchServe, sketchStop } from '../src/vibe-sketch.mjs'
 import { vibeBeat } from '../src/vibe.mjs'
 import { sweepWorkspaces } from '../src/web-workspaces.mjs'
 import { vibeLoop } from './helpers/unit-policy.mjs'
@@ -375,4 +376,23 @@ test('every other kind reads a branch that differs from land in records alone as
   const swept = await sweepWorkspaces({ root, conversations: [{ id: 'ab12', busy: false }], sizes: false })
   assert.equal(path.dirname(chat), home)
   assert.deepEqual([swept.removed, swept.kept.map((entry) => entry.why), existsSync(chat)], [0, ['ahead'], true], JSON.stringify(swept))
+})
+
+test('a landed session worktree stays while a sketch is served from it, and the reason names the sketch', async (t) => {
+  const { root, add, prune } = await project(t)
+  const branch = 'gusta-session-start-sketch-1', tree = await add('start-sketch-1', branch, { land: true })
+  const other = await add('start-plain-1', 'gusta-session-start-plain-1', { land: true })
+  const server = await sketchServe({ targetRoot: tree, slug: 'brief' })
+  t.after(() => { try { process.kill(server.pid, 'SIGKILL') } catch {} })
+  const kept = await prune()
+  assert.deepEqual([existsSync(tree), existsSync(other)], [true, false], JSON.stringify(kept))
+  assert.match(reasonOf(kept, branch), /스케치.*brief/)
+  assert.deepEqual([kept.removed.session, kept.keptUnlanded], [1, 0])
+  const records = path.join(root, '.git/gusta/v1/sketch')
+  await sketchStop({ targetRoot: root, slug: 'brief' })
+  await writeFile(path.join(records, 'torn.json'), '{')
+  assert.match(reasonOf(await prune(), branch), /torn.*읽을 수 없/)
+  await sketchStop({ targetRoot: root, slug: 'torn' })
+  assert.equal((await prune()).removed.session, 1)
+  assert.equal(existsSync(tree), false)
 })

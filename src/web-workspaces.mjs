@@ -7,6 +7,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { landedState, worktreeClean } from './landed.mjs'
 import { branchPlan, defaultBranch, readSetting, readSettings } from './settings.mjs'
+import { servedFrom, sketchesServed, sketchStop } from './vibe-sketch.mjs'
 import { BRANCH, branchOf, commitOf, lookFolder, onOwnBranch, PLACE, roundKey, shortOf } from './work-folder.mjs'
 import { worktreeHome } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
@@ -37,7 +38,8 @@ const folderBytes = async folder => Number((await run('du', ['-sk', folder])).st
 // the removed ones. `age`: milliseconds since the workspace was made. `dirty`: its changed and untracked files.
 // `own`: the folder is on the branch made for its conversation.
 // `why` it stays: off (SETTINGS prune-branches), unknown (no conversation is known, or Git cannot say), busy,
-// ahead (commits not landed), dirty, failed (Git refused the removal). A folder that is not on the conversation's own
+// ahead (commits not landed), dirty, sketch (its work has landed and a running sketch server shows from it: `commits` is
+// 0), failed (Git refused the removal). A folder that is not on the conversation's own
 // branch, or whose branch is where work lands, is unknown: only the branch GUSTA made goes, and never as its own proof.
 // `deps.git(cwd, args)` rejects when Git fails. `deps.now` and `deps.size(folder)` replace the clock and the measuring.
 export async function sweepWorkspaces({ root, conversations = [], only, remove = true, sizes = true }, deps = {}) {
@@ -50,6 +52,7 @@ export async function sweepWorkspaces({ root, conversations = [], only, remove =
   const measure = folder => sizes ? size(folder).catch(() => null) : null
   // A turn can work in the folder: reading its state must not hold the lock of its index.
   const status = (cwd, args) => run(cwd, ['--no-optional-locks', ...args])
+  let served
   for (const tree of workspace.git.worktrees) {
     const short = path.basename(tree.path).slice(PLACE.length)
     // Only what `openWorkspace` made: under the home of GUSTA's worktrees, under its name and on its branch.
@@ -65,6 +68,8 @@ export async function sweepWorkspaces({ root, conversations = [], only, remove =
     const clean = await worktreeClean({ cwd: tree.path, git: status })
     let why = !prune ? 'off' : !talks.length ? 'unknown' : talks.some(({ busy }) => busy) ? 'busy'
       : state.state !== 'landed' ? state.state : !clean ? 'dirty' : null
+    // The served files are ignored by Git: such a folder looks clean (ARCH-33).
+    if (!why && (await servedFrom(served ??= await sketchesServed({ targetRoot: root }), tree.path)).length) why = 'sketch'
     if (!why && remove) {
       const tip = await commitOf(root, `refs/heads/${own}`), bytes = await measure(tree.path)
       try {
@@ -87,7 +92,7 @@ export async function sweepWorkspaces({ root, conversations = [], only, remove =
     const dirty = clean ? 0 : await status(tree.path, ['status', '--porcelain', '--untracked-files=all']).then(text => text.split('\n').filter(Boolean).length, () => null)
     const made = await stat(path.join(tree.path, '.git')).then(({ mtimeMs }) => mtimeMs, () => null)
     result.kept.push({ conversation: talks[0]?.id ?? null, path: tree.path, bytes: await measure(tree.path), age: made === null ? null : Math.max(0, now() - made),
-      commits: state.commits, dirty, own: named, why })
+      commits: why === 'sketch' ? 0 : state.commits, dirty, own: named, why })
   }
   return result
 }
@@ -124,6 +129,7 @@ export async function recordPush({ root, remote, branch, commit, report }, deps 
 // pushed last (`recordPush`), with nothing beyond the branch removed here (ARCH-33): other commits there were not
 // listed either. A copy without that record stays, as does one this clone saw move since: by a fetch, or by a push
 // typed in the workspace. The records of the branch go with it.
+// A sketch served from the folder keeps nothing here: its server is stopped once the folder went.
 // The server calls it as the project user when there is one. `deps.git(cwd, args)` rejects when Git fails.
 export async function removeWorkspace({ root, conversation }, deps = {}) {
   const run = deps.git ?? git
@@ -131,7 +137,9 @@ export async function removeWorkspace({ root, conversation }, deps = {}) {
   if (!found?.registered) return { removed: false }
   if (found.folder && !await onOwnBranch(found)) throw Object.assign(new Error('The workspace is not on the branch of its conversation.'), { code: 'NOT_OWN' })
   const short = shortOf(conversation)
+  const sketches = (await servedFrom(await sketchesServed({ targetRoot: root }), found.place)).filter(({ dir }) => dir !== null)
   await run(root, ['worktree', 'remove', '--force', found.place])
+  for (const { slug } of sketches) await sketchStop({ targetRoot: root, slug }).catch(() => {})
   if (!found.tip) return { removed: true }
   const refs = (await run(root, ['for-each-ref', '--format=%(refname) %(objectname) %(objecttype)', 'refs/remotes', 'refs/gusta/pushed'])).split('\n').filter(Boolean).map(line => line.split(' '))
   const remotes = refs.filter(([ref]) => ref.startsWith('refs/remotes/') && ref.split('/').slice(3).join('/') === found.branch)
