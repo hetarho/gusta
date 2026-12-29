@@ -65,9 +65,9 @@ export function unfitReason(t, facts) {
     `${provider}용 GUSTA를 설치하거나 이 대화의 도구를 바꾼 뒤 다시 보내세요.`)
   if (shared) return `${t(`GUSTA is not installed for ${provider} in this project.`, `이 프로젝트에 ${provider}용 GUSTA가 설치되어 있지 않습니다.`)} ${install}`
   const found = kit?.state === 'older'
-    ? t(`The workspace of this conversation has GUSTA ${kit.installed}, which is older than the server's ${kit.server}.`,
-      `이 대화의 작업 공간에 있는 GUSTA ${kit.installed}이 서버의 ${kit.server}보다 오래되었습니다.`)
-    : t(`The workspace of this conversation has no GUSTA for ${provider}.`, `이 대화의 작업 공간에 ${provider}용 GUSTA가 없습니다.`)
+    ? t(`The work folder of this conversation has GUSTA ${kit.installed}, which is older than the server's ${kit.server}.`,
+      `이 대화의 작업 폴더에 있는 GUSTA ${kit.installed}이 서버의 ${kit.server}보다 오래되었습니다.`)
+    : t(`The work folder of this conversation has no GUSTA for ${provider}.`, `이 대화의 작업 폴더에 ${provider}용 GUSTA가 없습니다.`)
   return `${found} ${lacksTool(facts) ? install : unfitStep(t, { busy, files, detail })}`
 }
 
@@ -91,13 +91,13 @@ export async function toolKits(root, tools) {
 function unfitStep(t, { busy, files, detail }) {
   if (files?.length) {
     const named = namedFiles(t, files)
-    return t(`These GUSTA files were changed there: ${named}. Ask in the first conversation of this room to commit them in this workspace or undo the change, and to merge the land branch into the branch of this conversation. Then send the message again.`,
-      `작업 공간에서 바꾼 GUSTA 파일: ${named}. 이 방의 첫 대화에서 이 작업 공간에 커밋하거나 변경을 되돌리고, land 브랜치를 이 대화의 브랜치에 병합해 달라고 요청하세요. 그런 다음 다시 보내세요.`)
+    return t(`These GUSTA files were changed there: ${named}. Ask in another conversation of this room to commit them in this work folder or undo the change, and to merge the land branch into the branch of this conversation. Then send the message again.`,
+      `작업 폴더에서 바꾼 GUSTA 파일: ${named}. 이 방의 다른 대화에서 이 작업 폴더에 커밋하거나 변경을 되돌리고, land 브랜치를 이 대화의 브랜치에 병합해 달라고 요청하세요. 그런 다음 다시 보내세요.`)
   }
   if (busy) return t('A run works there. Send the message again when it has ended.', '거기서 실행이 작업 중입니다. 끝난 뒤 다시 보내세요.')
   if (detail) return t(`It could not be taken from the land branch: ${detail}`, `land 브랜치에서 가져오지 못했습니다: ${detail}`)
-  return t('The land branch has none that this workspace can take. Commit the GUSTA files for it on the land branch, then send the message again.',
-    '이 작업 공간이 land 브랜치에서 가져올 것이 없습니다. 필요한 GUSTA 파일을 land 브랜치에 커밋한 뒤 다시 보내세요.')
+  return t('The land branch has none that this work folder can take. Commit the GUSTA files for it on the land branch, then send the message again.',
+    '이 작업 폴더가 land 브랜치에서 가져올 것이 없습니다. 필요한 GUSTA 파일을 land 브랜치에 커밋한 뒤 다시 보내세요.')
 }
 
 // The same for an external session, which learns nothing of the tools and the setup (WEB-32).

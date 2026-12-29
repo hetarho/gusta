@@ -2423,11 +2423,11 @@ test('a workspace that does not fit takes GUSTA after it did not move, and a ref
   answer = { refused: 'failed', detail: 'fatal: no' }
   await assert.rejects(say(), { statusCode: 409, data: plain, message: /could not be taken from the land branch: fatal: no/ })
   answer = false
-  await assert.rejects(say(), { statusCode: 409, data: plain, message: /land branch has none that this workspace can take/ })
+  await assert.rejects(say(), { statusCode: 409, data: plain, message: /land branch has none that this work folder can take/ })
   // Without GUSTA for the tool there, and none from the land branch: the project lacks it, and the install is the step.
   const skill = path.join(folder, '.claude/skills/gusta')
   rmSync(skill, { recursive: true })
-  for (const [version, found] of [['0.0.1', /GUSTA 0\.0\.1, which is older than the server's/], [undefined, /workspace of this conversation has no GUSTA for claude\./]]) {
+  for (const [version, found] of [['0.0.1', /GUSTA 0\.0\.1, which is older than the server's/], [undefined, /work folder of this conversation has no GUSTA for claude\./]]) {
     lockKit(folder, version)
     await assert.rejects(say(), error => {
       assert.deepEqual([error.statusCode, error.data], [409, { ...plain, reason: 'tool-kit', tool: 'claude' }])

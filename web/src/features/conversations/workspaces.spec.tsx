@@ -107,7 +107,7 @@ it('names the conversation and what is lost, and removes only after the yes', as
 });
 
 it('keeps the mark and shows the server\'s reason when the removal is refused', async () => {
-  const reason = '이 대화가 작업 공간에서 작업 중이거나 답을 기다리고 있습니다. 작업이 끝난 뒤 지우세요.';
+  const reason = '이 대화가 작업 폴더에서 작업 중이거나 답을 기다리고 있습니다. 작업이 끝난 뒤 지우세요.';
   app = await mount({ language: 'ko', refuse: new HttpError(409, { error: reason }) });
   expect(app.mark('Both')).toContain(ko.workspaceKept);
   expect(app.mark('Both')).toContain('커밋 2개');

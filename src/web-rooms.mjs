@@ -1126,20 +1126,20 @@ export function create(context) {
       const [states, users] = await atWork(room, null)
       const state = states.find(({ id }) => id === conversation)
       if (!state) throw refuse(404, 'Unknown conversation.')
-      if (state.busy || state.asks) throw refuse(409, t('This conversation is working in its workspace or waits for an answer. Remove it when the work has ended.',
-        '이 대화가 작업 공간에서 작업 중이거나 답을 기다리고 있습니다. 작업이 끝난 뒤 지우세요.'))
+      if (state.busy || state.asks) throw refuse(409, t('This conversation is working in its work folder or waits for an answer. Remove it when the work has ended.',
+        '이 대화가 작업 폴더에서 작업 중이거나 답을 기다리고 있습니다. 작업이 끝난 뒤 지우세요.'))
       const args = { root: room.project.root, conversation }
       const done = Promise.resolve(users ? users.invoke('./web-workspaces.mjs', 'removeWorkspace', args) : workspaces.removeWorkspace(args))
       try {
         const { removed } = await going(room, [conversation], done)
-        if (!removed) throw refuse(404, t('This conversation has no workspace.', '이 대화에는 작업 공간이 없습니다.'))
+        if (!removed) throw refuse(404, t('This conversation has no work folder.', '이 대화에는 작업 폴더가 없습니다.'))
       } catch (error) {
         if (error.statusCode) throw error
-        if (error.code === 'NOT_OWN') throw refuse(409, t('This workspace was switched to another branch. It is kept: remove it with Git when its work is no longer wanted.',
-          '이 작업 공간은 다른 브랜치로 전환되어 있어 지우지 않았습니다. 그 작업이 필요 없으면 Git으로 직접 지우세요.'))
+        if (error.code === 'NOT_OWN') throw refuse(409, t('This work folder was switched to another branch. It is kept: remove it with Git when its work is no longer wanted.',
+          '이 작업 폴더는 다른 브랜치로 전환되어 있어 지우지 않았습니다. 그 작업이 필요 없으면 Git으로 직접 지우세요.'))
         throw refuse(424, error.code === 'REMOTE_KEPT'
-          ? t(`The workspace and its branch are removed here, but the remote ${error.remote} kept the branch.`, `작업 공간과 브랜치는 여기서 지웠지만 원격 ${error.remote}에는 브랜치가 남았습니다.`)
-          : t('Git could not remove the workspace.', 'Git이 작업 공간을 지우지 못했습니다.'))
+          ? t(`The work folder and its branch are removed here, but the remote ${error.remote} kept the branch.`, `작업 폴더와 브랜치는 여기서 지웠지만 원격 ${error.remote}에는 브랜치가 남았습니다.`)
+          : t('Git could not remove the work folder.', 'Git이 작업 폴더를 지우지 못했습니다.'))
       }
       return { removed: true }
     })

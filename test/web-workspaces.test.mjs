@@ -219,7 +219,7 @@ test('with the two users the project user reads and moves the workspace, and not
   await write(SKILL, '')
   await room.cut(b)
   invoked.length = 0
-  await assert.rejects(send(b), { statusCode: 409, message: /^The workspace of this conversation has no GUSTA for claude\./ })
+  await assert.rejects(send(b), { statusCode: 409, message: /^The work folder of this conversation has no GUSTA for claude\./ })
   const place = invoked.findLast(([, name]) => name !== 'sweepWorkspaces').at(-1)
   assert.ok(place.startsWith(folder))
   // The sweep a message causes runs beside it.
@@ -277,7 +277,7 @@ test('a workspace is checked again before each new turn and approval, also in a 
   const { rooms } = room, say = text => rooms.receive(id, { type: 'send', text, conversation: b })
   await say('first')
   const engine = engines.at(-1), { folder, emit } = engine
-  const old = { statusCode: 409, message: /^The workspace of this conversation has GUSTA 0\.0\.1/ }
+  const old = { statusCode: 409, message: /^The work folder of this conversation has GUSTA 0\.0\.1/ }
   // The turn switches the branch of its folder to one with an earlier GUSTA. A message into the turn is still passed on.
   await git(folder, 'checkout', '-q', '-b', 'earlier')
   lockKit(folder, '0.0.1')
@@ -347,7 +347,7 @@ test('a workspace is checked for a message sent into a turn that ended before th
   for (const late of [false, true]) {
     for (const frame of [text, image]) {
       const data = { state: 'idle', status: '' }
-      await assert.rejects(say(frame, late), { statusCode: 409, data, message: /^The workspace of this conversation has GUSTA 0\.0\.1, which is older/ })
+      await assert.rejects(say(frame, late), { statusCode: 409, data, message: /^The work folder of this conversation has GUSTA 0\.0\.1, which is older/ })
       emit({ type: 'start', text: 'again' })
       await assert.rejects(say(frame, late, { external: true }), { statusCode: 409, data, message: /^GUSTA is not ready in the folder of this conversation\. Prepare it from a trusted device/ })
       emit({ type: 'start', text: 'again' })
