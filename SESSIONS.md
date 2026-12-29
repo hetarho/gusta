@@ -808,25 +808,6 @@ gusta-kind: sessions
 - 261229 suggest ARCH-5: move task check `node --test test/chat-progress.test.mjs test/vibe-loop-turn.test.mjs test/work-run-turn.test.mjs test/vibe-loop-landing.test.mjs` to the final gate (ARCH batch): it averaged 143s over 2 runs
 - 261229 suggest ARCH-5: move task check `node --test test/vibe-loop.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-task-check-publish.test.mjs test/work-groups-runner.test.mjs test/work-groups-lane-runner.test.mjs test/host-launch.test.mjs test/editor-chat.test.mjs` to the final gate (ARCH batch): it averaged 84s over 2 runs
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T730 | shclose | gusta-session-start-shclose-0b841446 | 4d5c222925e6 | 2026-12-28T22:39Z |
-| T734 | shclose | gusta-session-start-shclose-0b841446 | 1279bbfb4c24 | 2026-12-28T22:49Z |
-| T731 | shclose | gusta-session-start-shclose-0b841446 | 6634bc37a09d | 2026-12-28T23:11Z |
-| T735 | chatws | gusta-session-start-chatws-09b8522f | fe84ad1408ab | 2026-12-28T23:18Z |
-| T739 | chatws | gusta-session-start-chatws-09b8522f | 32094ae2bb9b | 2026-12-28T23:27Z |
-| T743 | chatws | gusta-session-start-chatws-09b8522f | 9fe4c831bd00 | 2026-12-28T23:36Z |
-| T736 | chatws | gusta-session-start-chatws-09b8522f | 85b043e5c69c | 2026-12-28T23:53Z |
-| T747 | dc510594 | gusta-session-start-dc510594-88398459 | 8ee26bf4bc8e | 2026-12-29T00:02Z |
-| T749 | chatws | gusta-session-start-chatws-09b8522f | 5bc741f378e5 | 2026-12-29T00:03Z |
-| T745 | dc510594 | gusta-session-start-dc510594-88398459 | 4437e2e3e7e2 | 2026-12-29T00:12Z |
-| T737 | chatws | gusta-session-start-chatws-09b8522f | f6c929667045 | 2026-12-29T00:15Z |
-| T738 | chatws | gusta-session-start-chatws-09b8522f | ee5ac35a0a94 | 2026-12-29T00:17Z |
-| T741 | chatws | gusta-session-start-chatws-09b8522f | 95fd3995eef8 | 2026-12-29T00:21Z |
-| T746 | dc510594 | gusta-session-start-dc510594-88398459 | 625c5222fb5a | 2026-12-29T00:26Z |
-| T752 | dc510594 | gusta-session-start-dc510594-88398459 | 5e6b383127ab | 2026-12-29T00:38Z |
-
 ## log
 - 261229 T752 done
 - 261229 T746 done
