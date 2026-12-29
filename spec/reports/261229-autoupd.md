@@ -2,12 +2,13 @@
 gusta-kind: report
 ---
 # REPORT 261229-autoupd
-> mode:autopilot | host:srv2304254 | from:2026-12-29T02:51:27.392Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-29T02:51:27.392Z | to:2026-12-29T03:32:40.921Z | push:develop
 
 ## done
 - task T757: completed · claude[claude2]/opus@high (831650eee387)
 - task T758: completed · claude[claude2]/opus@high (8dfebaee379b)
 - task T759: completed · claude[claude2]/opus@high (35c7cebd4a6f)
+- task T760: completed · claude[claude2]/opus@medium (3c357b54b92b)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -641,6 +642,13 @@ gusta-kind: report
 - review T757 (unit 1): approved by agy
 - review T758 (unit 2): approved by agy
 - review T759 (unit 3): approved by agy
+- review T760 (unit 4): approved by agy
+- shared integration: merged into develop-next at 3fbbb8e7b859db23b91891e37301a8d4fefc516a; no full check here: The work is on develop-next. exacc@srv2304254, lobbyrow@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
+- time: 41m — implementation 26m/4 (model 24m, task checks 2m), gate 0m, CI 0m, host 15m; slowest T757 13m; input 9.5M tokens, cache read 93%
+- task checks: 10 runs, 2m
+- usage: Usage (complete, CLI adapter only): 4 sessions / 4/4 invocations; processed input 9454228, output 125780, cache read 8772487, cache creation 681613; cache read / processed input 92.8%; USD 7.6786744 (4/4 reported). Models: claude/claude-opus-5-6 4. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/8def85c6-4049-4200-8b0c-e1bdb87e32ae/report.md>)
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-autoupd-e394d1df at 3fbbb8e7b859db23b91891e37301a8d4fefc516a

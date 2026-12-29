@@ -11,7 +11,7 @@ const missing = { state: 'missing', installed: null, server: '1.3.0' };
 const current = { state: 'current', installed: '1.3.0', server: '1.3.0' };
 const OLDER = 'This project’s GUSTA 1.2.0 is older than the server’s 1.3.0.';
 const MISSING = 'GUSTA is not installed in this project.';
-const WORKING = 'A turn or a run works in this room. Press when it has ended.';
+const WORKING = 'A turn or a run works in this room. When it has ended, an update runs by itself and an install can be pressed.';
 const change = (state: string, more: object = {}) => ({ state, action: 'update', from: '1.2.0', to: '1.3.0', ...more });
 const roomWith = (kit: object, state = 'idle') => ({ ...project, state, status: '', kit });
 
@@ -135,6 +135,31 @@ it('shows why the update failed and keeps the button', async () => {
   app!.post.mockImplementationOnce(async () => { throw new HttpError(409, { error: 'A turn or a run works in this room.' }); });
   await press(cardButtons()[0]);
   expect(card()!.querySelector('[role="alert"]')!.textContent).toBe('A turn or a run works in this room.');
+});
+
+it('shows an update that the server runs by itself, and gives the input box back at its end', async () => {
+  answers[ROOMS] = [roomWith(older, 'working')];
+  await open();
+  await rooms(older);
+  await report(change('running'));
+  expect(card()!.querySelector('[role="progressbar"]')!.getAttribute('aria-label')).toBe('Updating GUSTA');
+  expect(cardButtons()[0].disabled).toBe(true);
+  expect(draft()).toBeNull();
+  await report(change('done', { publish: 'published' }));
+  await rooms(current);
+  expect(draft()).not.toBeNull();
+  expect(card()!.textContent).toContain('Updated GUSTA from 1.2.0 to 1.3.0.');
+  expect(app!.post).not.toHaveBeenCalled();
+});
+
+it('shows why an update that the server ran by itself failed, with the button', async () => {
+  await open();
+  await report(change('running'));
+  await report(change('failed', { error: 'Nothing was changed. Commit AGENTS.md first.' }));
+  expect(card()!.querySelector('[role="alert"]')!.textContent).toBe('Nothing was changed. Commit AGENTS.md first.');
+  expect(cardButtons().map((button) => button.textContent)).toEqual(['Update']);
+  expect(cardButtons()[0].disabled).toBe(false);
+  expect(app!.post).not.toHaveBeenCalled();
 });
 
 const REFUSED = 'The land branch was not reached.';

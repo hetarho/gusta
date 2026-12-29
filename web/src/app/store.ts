@@ -197,10 +197,6 @@ export type State = {
   /** The version whose upgrade notice the owner closed on this device. */
   upgradeClosed: string;
   move: MoveState | null;
-  /** The press to move now is under way. */
-  moveStarting: boolean;
-  /** Why the last press to move now was not taken. '' when the server gave no reason. */
-  moveRefusal: string | null;
 };
 /** `latest` is null when the server does not know it. */
 export type Version = { running: string; latest: string | null };
@@ -247,8 +243,6 @@ export type AdditionReport = { name: string; result: typeof additionResults[numb
 export type UpgradeState = {
   state: typeof upgradeStates[number]; from: string; to: string; step: string; reason: string; address: string;
   additions: AdditionReport[];
-  /** 'answer' while a move to prod waits for the lobby's answer to end. */
-  waits: string;
 };
 
 const textOf = (value: unknown) => typeof value === 'string' ? value : '';
@@ -264,35 +258,24 @@ const readReport = ({ name, result, changes, missing }: Record<string, unknown>)
 };
 
 export function readUpgrade(data: unknown): UpgradeState | undefined {
-  const { state, from, to, step, reason, address, report, waits } = (data ?? {}) as Record<string, unknown>;
+  const { state, from, to, step, reason, address, report } = (data ?? {}) as Record<string, unknown>;
   const known = upgradeStates.find((entry) => entry === state);
   return known ? {
     state: known, from: textOf(from), to: textOf(to), step: textOf(step), reason: textOf(reason), address: textOf(address),
-    additions: readList(report, 'additions', readReport) ?? [], waits: textOf(waits),
+    additions: readList(report, 'additions', readReport) ?? [],
   } : undefined;
 }
 
 export const upgrading = (upgrade: UpgradeState | null) => upgrade?.state === 'running' || upgrade?.state === 'moving';
 
-const moveStates = ['idle', 'waiting', 'starting'] as const;
-/** A move that restarts prod (WEB-20). `project` is null for the lobby, an empty `title` is not known yet. */
-export type MoveState = {
-  state: typeof moveStates[number]; to: string;
-  conversations: { project: string | null; title: string }[];
-};
-
-const readAnswering = ({ project, conversation }: Record<string, unknown>) => ({
-  project: project ? textOf((project as { name?: unknown }).name) : null,
-  title: textOf((conversation as { title?: unknown } | null | undefined)?.title),
-});
+const moveStates = ['idle', 'starting'] as const;
+/** A move that restarts prod (WEB-20). `starting`: the server restarts. */
+export type MoveState = { state: typeof moveStates[number] };
 
 export function readMove(data: unknown): MoveState | undefined {
-  const { state, to } = (data ?? {}) as Record<string, unknown>;
+  const { state } = (data ?? {}) as Record<string, unknown>;
   const known = moveStates.find((entry) => entry === state);
-  return known ? {
-    state: known, to: textOf(to),
-    conversations: readList(data, 'conversations', readAnswering) ?? [],
-  } : undefined;
+  return known && { state: known };
 }
 
 type NoticeEvent = Extract<ServerEvent, { kind: 'notice' }>;
@@ -432,7 +415,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     ownerScreens: [], additions: null, additionsError: false,
     memory: null, memoryError: null, dev: false, version: null,
     upgrade: null, tools: null, upgradeStarting: false, upgradeRefusal: null, upgradeClosed: readUpgradeClosed(),
-    move: null, moveStarting: false, moveRefusal: null,
+    move: null,
   };
   const listeners = new Set<() => void>();
   const results = new Map<string, number>();
@@ -767,7 +750,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
-      upgrade: null, tools: null, upgradeStarting: false, upgradeRefusal: null, move: null, moveStarting: false, moveRefusal: null,
+      upgrade: null, tools: null, upgradeStarting: false, upgradeRefusal: null, move: null,
       theme: serverTheme, themePending: false, themeError: null });
   }
 
@@ -3428,29 +3411,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     },
   };
 
-  function setMove(move: MoveState | null) {
-    set({ move, ...(move?.state === 'waiting' ? {} : { moveRefusal: null }) });
-  }
-
-  const loadMove = followed(routes.move.path, readMove, setMove, () => setMove(null));
+  const loadMove = followed(routes.move.path, readMove, (move) => set({ move }), () => set({ move: null }));
 
   function onMove(data: unknown) {
     const move = readMove(data);
     if (!move || state.external) return;
-    setMove(move);
-    void loadMove();
-  }
-
-  async function moveNow() {
-    if (state.phase !== 'home' || state.external || state.moveStarting) return;
-    const current = generation;
-    set({ moveStarting: true, moveRefusal: null });
-    const answer = await ask(() => transport.post(routes.startMove.path, {}));
-    if (current !== generation) return;
-    set({ moveStarting: false, moveRefusal: answer.ok ? null : answer.refusal });
-    const move = answer.ok ? readMove(answer.data) : undefined;
-    if (move) setMove(move);
-    // A refusal can mean that no move waits any more.
+    set({ move });
     void loadMove();
   }
 
@@ -3567,7 +3533,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, workspaceActions, dismissTabError, loadAccounts, accountActions,
     changeKit, installToolKit, dismissKitResult,
     loadRights, answerRights, withdrawRights, loadPublishes, answerPublish, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
-    startUpgrade, closeUpgrade, toolsActions, moveNow, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
+    startUpgrade, closeUpgrade, toolsActions, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
     push: pushControl,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     newLobbyConversation: () => newConversation(lobbyStream),

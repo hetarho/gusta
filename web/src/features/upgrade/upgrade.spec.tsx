@@ -103,8 +103,6 @@ it.each([['the notice', cardButton], ['the header', headerButton]])(
     expect(shown()).toBe('Starting it on dev');
     await report(upgradeOf('running', { step: 'migrate' }));
     expect(shown()).toBe('Migrating your additions');
-    await report(upgradeOf('moving', { waits: 'answer' }));
-    expect(shown()).toBe('Prod moves when the open answers end.');
     await report(upgradeOf('moving'));
     expect(shown()).toBe('Moving to prod. The server is restarting.');
   });
@@ -180,6 +178,6 @@ it('speaks Korean', async () => {
   expect(card()!.textContent).toContain('새 버전 GUSTA 1.3.0이 있습니다.');
   expect(cardButton()!.textContent).toBe('업데이트');
   expect(headerButton()!.textContent).toBe('1.3.0 업데이트');
-  await report(upgradeOf('moving', { waits: 'answer' }));
-  expect(card()!.textContent).toContain('답하는 중인 대화가 끝나면 prod로 넘깁니다.');
+  await report(upgradeOf('moving'));
+  expect(card()!.textContent).toContain('prod로 넘기는 중입니다. 서버를 다시 시작합니다.');
 });

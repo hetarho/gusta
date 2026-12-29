@@ -17,6 +17,7 @@ import { publishSessionBranch } from '../src/session-publish.mjs'
 import { readSetting, vibeSettings } from '../src/settings.mjs'
 import { registeredProjects, registerProject } from '../src/project-registry.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
+import { sketchServe, sketchStatus, sketchStop } from '../src/vibe-sketch.mjs'
 import { vibeWorkFolder } from '../src/work-folder.mjs'
 import { git as runGit } from '../src/workspace.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
@@ -739,6 +740,76 @@ test('the sweep keeps a workspace for each condition that does not hold, and say
   assert.deepEqual(await sweep({}, { remove: false, sizes: false }), { removed: 0, freed: 0, kept: [] })
   assert.equal(await exists(folder), true)
   assert.equal((await sweep()).removed, 1)
+})
+
+// `worked`, with a sketch server that shows from `at` (the work folder unless named) and is stopped at the end.
+async function sketched(t, { at, ttlMs, ...options } = {}) {
+  const room = await worked(t, options), targetRoot = at ? await at(room) : room.folder
+  const server = await sketchServe({ targetRoot, slug: 'brief', ttlMs, env: room.context.env })
+  const record = path.join(room.root, '.git/gusta/v1/sketch/brief.json')
+  const stop = () => sketchStop({ targetRoot: room.root, slug: 'brief', env: room.context.env })
+  t.after(() => { try { process.kill(server.pid, 'SIGKILL') } catch {} })
+  return Object.assign(room, { server, record, stop })
+}
+
+test('a landed and clean work folder stays while a sketch is served from it, uncounted and unlisted, and goes once the server was stopped', async t => {
+  const room = await sketched(t), { root, id, b, folder, branch, send, sweep, has, stop } = room
+  await send(b, 'more')
+  assert.equal(await exists(folder), true, 'the end of a turn')
+  const { removed, kept } = await room.rooms.sweepWorkspaces(id, { sizes: false })
+  assert.deepEqual([removed, kept.map(({ why, commits, dirty }) => [why, commits, dirty])], [0, [['sketch', 0, 0]]], 'the hourly sweep')
+  assert.deepEqual(await room.rooms.workspaces(id), [], 'not listed as unlanded')
+  // Work not landed keeps its own reason.
+  await room.write('new.txt', '', folder)
+  assert.equal((await sweep()).kept[0].why, 'dirty')
+  await commitAll(folder, 'more')
+  assert.equal((await sweep()).kept[0].why, 'ahead')
+  // Landed by a squash: the branch holds a commit land lacks, and nothing of it is lost.
+  await git(root, 'merge', '-q', '--squash', branch)
+  await git(root, 'commit', '-qm', 'squashed')
+  assert.deepEqual([(await sweep()).kept[0].why, await room.rooms.workspaces(id)], ['sketch', []])
+  await stop()
+  assert.equal((await sweep()).removed, 1)
+  assert.deepEqual([await exists(folder), await has(branch)], [false, false])
+})
+
+test('a recorded sketch whose server is gone, or whose process id another program has, keeps no work folder', async t => {
+  const { folder, record, sweep } = await sketched(t)
+  const saved = JSON.parse(await readFile(record, 'utf8'))
+  await writeFile(record, '{')
+  assert.equal((await sweep()).kept[0].why, 'sketch', 'a record that cannot be read keeps the folder')
+  await writeFile(record, JSON.stringify({ ...saved, pid: process.pid }))
+  assert.deepEqual((await sweep()).removed, 1, 'the port does not answer as this process')
+  assert.equal(await exists(folder), false)
+})
+
+test('a sketch server that ended by its time limit keeps no work folder', async t => {
+  const { server, sweep } = await sketched(t, { ttlMs: 1000 })
+  for (let n = 0; n < 250; n++) {
+    try { process.kill(server.pid, 0) } catch { break }
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+  assert.equal((await sweep()).removed, 1)
+})
+
+test('a sketch served from the project folder or from another worktree keeps no work folder', async t => {
+  for (const at of [({ root }) => root, async ({ root, folder }) => {
+    // Its name begins as the work folder's does.
+    await git(root, 'worktree', 'add', '-q', '-b', 'other', `${folder}-2x`, 'main')
+    return `${folder}-2x`
+  }]) {
+    const { sweep, stop } = await sketched(t, { at })
+    assert.equal((await sweep()).removed, 1)
+    await stop()
+  }
+})
+
+test('the owner removes a work folder a sketch is served from, and its server ends', async t => {
+  const { root, id, b, folder, rooms, server } = await sketched(t, { land: false })
+  assert.deepEqual(await rooms.removeWorkspace(id, b), { removed: true })
+  assert.equal(await exists(folder), false)
+  assert.deepEqual((await sketchStatus({ targetRoot: root })).sketches, [])
+  assert.throws(() => process.kill(server.pid, 0), { code: 'ESRCH' })
 })
 
 test('after a removal the conversation keeps its history, and its next work folder starts at the land branch under a new branch name', async t => {
