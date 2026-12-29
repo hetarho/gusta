@@ -72,6 +72,7 @@ const PROPOSALS = new Set(['reply', 'stop'])
 
 // Engine frame → the fields shown. Accounts, tools, models, access modes, settings and the card of a learned default
 // (`learned`, WEB-56) are left out: its routes `roomDefaults` and `changeRoomDefault` are not named above either.
+// So is the lifetime of the prompt cache (`cache`, WEB-65).
 const SHOWN = {
   ready: ['images', 'waiting'],
   history: ['messages', 'updated'],

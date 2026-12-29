@@ -337,6 +337,34 @@ console.log(JSON.stringify(prompt.endsWith('fail') ? { type: 'result', subtype: 
   assert.ok(!Object.hasOwn(await plain('one', 'model-a'), 'model'))
 })
 
+test('the answer names the lifetime of the prompt cache beside its model, when it is known (WEB-65)', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env } = await fakeCoordinator(root, 'claude')
+  await writeFile(path.join(root, 'bin/claude'), `#!${process.execPath}
+const prompt = ${claudePrompt}, send = event => console.log(JSON.stringify(event))
+if (!prompt.endsWith('silent')) send({ type: 'system', subtype: 'init', model: 'reported' })
+if (!prompt.endsWith('none')) send({ type: 'assistant', message: { model: 'reported', content: [], usage: { cache_creation: { ephemeral_1h_input_tokens: 9, ephemeral_5m_input_tokens: 0 } } } })
+send(prompt.endsWith('fail') ? { type: 'result', subtype: 'error', is_error: true } : { type: 'result', subtype: 'success', session_id: 'example-session', result: 'ok' })
+`, { mode: 0o755 })
+  const open = async accepts => {
+    const session = await editorChat({ ...setup, env, provider: 'claude', accepts, conversation: 'new' })
+    t.after(() => session.dispose())
+    return async text => {
+      await session.receive({ type: 'send', text })
+      return events.findLast(event => event.type === 'answer')
+    }
+  }
+  const send = await open(['model']), before = Date.now()
+  const { cache } = await send('one')
+  assert.deepEqual(cache, { at: cache.at, minutes: 60 })
+  assert.ok(cache.at >= before && cache.at <= Date.now())
+  const failed = await send('fail')
+  assert.deepEqual([failed.error, failed.cache.minutes], [true, 60])
+  for (const text of ['none', 'silent', '/config']) assert.ok(!Object.hasOwn(await send(text), 'cache'), text)
+  assert.ok(!Object.hasOwn(await (await open(undefined))('one'), 'cache'))
+})
+
 test('a model chosen after a turn has started is for the next turn', async t => {
   const setup = await project(t)
   const { env, calls } = await fakeCoordinator(setup.targetRoot, 'claude')
