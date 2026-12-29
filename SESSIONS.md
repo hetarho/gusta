@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| exacc | srv2304254 | autopilot | 2026-12-29T03:20Z | 2026-12-29T03:40Z | T767 | gusta-session-start-exacc-bb9162b7 | 64a64ccb651c | 4ef6319ac49e55843fe7c396 |
+| exacc | srv2304254 | autopilot | 2026-12-29T03:20Z | 2026-12-29T03:41Z | - | gusta-session-start-exacc-bb9162b7 | 6f815a5eff12 | 4ef6319ac49e55843fe7c396 |
 | lobbyrow | srv2304254 | autopilot | 2026-12-29T03:32Z | 2026-12-29T03:40Z | - | gusta-session-start-lobbyrow-456ee52c | 983bc4d798e5 | 98414f75fa79b4c91ae80760 |
 
 ## inbox
@@ -830,8 +830,10 @@ gusta-kind: sessions
 | T764 | exacc | gusta-session-start-exacc-bb9162b7 | 599520a97d96 | 2026-12-29T03:30Z |
 | T762 | exacc | gusta-session-start-exacc-bb9162b7 | 544f5002a03a | 2026-12-29T03:36Z |
 | T766 | lobbyrow | gusta-session-start-lobbyrow-456ee52c | 983bc4d798e5 | 2026-12-29T03:40Z |
+| T767 | exacc | gusta-session-start-exacc-bb9162b7 | 6f815a5eff12 | 2026-12-29T03:41Z |
 
 ## log
+- 261229 T767 done
 - 261229 T766 done
 - 261229 gusta-create-task WEB r92 → T766
 - 261229 T762 done
@@ -851,4 +853,3 @@ gusta-kind: sessions
 - 261229 gusta-create-task WEB r89 -> T757 T758 T759 T760
 - 261229 T756 done
 - 261229 ideation project-kit-auto-update converted
-- 261229 sketch project-kit-auto-update start
