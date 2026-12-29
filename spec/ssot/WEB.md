@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r88 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r89 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -109,7 +109,7 @@ gusta-first: [1, 2, 5]
     - For each turn that works the server keeps the owner's message it answers.
     - The turn goes on in the same session of its tool, told that a restart cut it and which message it was answering. Work done before the cut is not done again. ← the same message sent as a new one repeats what was already done
     - A turn cut before its session existed starts with the owner's message as it was sent.
-    - It begins after the start check of a move is over →=WEB-20, before the messages that waited in its conversation →=ARCH-13.
+    - It begins after the start check of a move is over →=WEB-20 and after its project's own update has ended or could not run →=WEB-46, before the messages that waited in its conversation →=ARCH-13.
     - Until it begins it is shown as cut with that reason, never as working. When it begins the conversation says that the answer goes on after a restart.
     - A turn goes on once. One that a stop or a restart ends again stays cut, and the owner's next message there is taken as usual. ← a turn that brings the server down must not start again and again
     - A turn the owner stopped and a turn that failed do not go on.
@@ -233,12 +233,11 @@ gusta-first: [1, 2, 5]
   - The administrator puts the change on dev and gives the owner its link in the lobby →=ARCH-19. The owner looks and answers in the lobby: keep or drop.
   - Keep moves the change to prod. Drop removes it from dev.
   - A move that restarts the server, to another version or back from one, cuts no work. The owner goes on after it as if nothing had changed. ← an update must not be felt in the work
-    - It waits while any conversation of the lobby or of a room is answering a message, and starts when no answer is open.
-    - The command a turn ran to ask for the move ends before the move and says that prod moves when the open answers end.
-    - The wait has no limit and never cuts a turn by itself. While it waits, the lobby shows that a move waits and which conversations it waits for, with a button to move now. Only that button cuts the open turns, and they go on after the move →=WEB-9. ← a turn that never ends must not hold a version back against the owner's will
-    - With no answer open, the move starts at once.
+    - It waits for no open answer. It cuts the open turns of the lobby and of the rooms, and they go on after it →=WEB-9. ← a turn that goes on by itself costs less than a version that waits for every answer
+    - It waits only until an install or update of a project's GUSTA that writes has ended →=WEB-46. ← a kill between two files leaves the project half changed
+    - The turn that asked for the move is cut like the others. When it goes on it reads how the move ended and never asks for the same move again.
     - A message that waits →=ARCH-13 when the move starts is delivered after it, with its photos, in the order sent.
-    - From the start of the move until its start check is over no turn begins. A message sent meanwhile waits too and is delivered after the ones before it. ← a version that fails the check goes back with another restart
+    - From the moment prod is told of the move until the start check is over no turn begins, and no install or update of a project's GUSTA. One that began just before is cut or waited for by the rules above. A message sent meanwhile waits too and is delivered after the ones before it. ← a version that fails the check goes back with another restart
     - After the move every device shows what it showed before: the conversation that was open, the reading place, the text being typed and its photos →=WEB-47. A project's run continues →=WEB-9.
   - prod that fails to start after a move returns to its previous state by itself, and the lobby says so.
   - The owner can ask to undo the last move.
@@ -249,7 +248,7 @@ gusta-first: [1, 2, 5]
   - The owner starts an upgrade with the update button or by asking. The button starts the upgrade command without a model call →=WEB-17.
   - An upgrade puts the new base on dev first, without additions. The upgrade command then migrates the additions one by one from the list and reports each as kept as is, changed (with what changed) or not possible on this version (with why). The owner can ask the administrator to rewrite one that was not possible →=WEB-19.
   - When dev started on the new version and there is no addition, or every addition was kept as is, the upgrade moves to prod without asking, as a keep does →=WEB-20. With an addition changed or not possible the lobby shows the report, and the owner checks dev and decides →=WEB-20. Until the move prod keeps the previous version with every addition.
-  - The lobby shows an upgrade's progress and its result: the new version running, or the failure with its reason. While the move waits for an open answer →=WEB-20 the progress says so. While the server restarts the client reconnects by itself →~WEB-13 and then shows the result.
+  - The lobby shows an upgrade's progress and its result: the new version running, or the failure with its reason. Nothing asks the owner to start the move →=WEB-20. While the server restarts the client reconnects by itself →~WEB-13 and then shows the result.
   - Once an upgrade runs on prod the server keeps the folders of the running version and of the one before it, and removes every older one. ← a return goes to the previous version only →=ARCH-19
   - A migration never deletes an addition. One that cannot be migrated stays in the list, switched off, and the report names it.
 - WEB-22 [o] The hyper orchestrator learns from its conversations with the owner.
@@ -553,11 +552,19 @@ gusta-first: [1, 2, 5]
   - No button settles several entries at once.
   - A failed read keeps what was shown and says why →=WEB-13.
   - Only a trusted device opens the inbox. An external session never does →=WEB-32.
-- WEB-46 [o] A room takes no new work while its project's GUSTA is missing or older than the server's, and leads the owner to install or update it first.
+- WEB-46 [o] The server brings every project's older GUSTA to its own version by itself, and a room takes no new work while its project's GUSTA is missing or older.
+  - After each start of prod, once the start check of a move is over →=WEB-20, the server updates every project whose GUSTA is older than its own, without a press and without a model call →~WEB-4. ← one update of the server must not cost the owner a press in each project
+    - Each project is updated on its own. One that fails or takes long holds back no other.
+    - It is the same update as the one of the button, with every rule below for files, commits, branches and pushes.
+    - While a turn or a run works in the room, the update waits for its end and then runs. It stops none.
+    - An update that fails or meets an uncommitted change changes nothing. The card shows the reason and the button. The server tries again after the next turn or run of the room has ended and after its next start, never in a loop.
+    - A missing GUSTA is never installed by itself, and a newer one is never taken back.
+    - dev updates no project →~WEB-20.
+  - A turn that a restart cut goes on also in a room that is still held because its GUSTA is older, once the first try has ended, failed or been put off, with the GUSTA the project has →=WEB-9. Neither the project nor its folder is checked for that turn. ← it began with that GUSTA, and an update that cannot run must not stop work that ran
   - Missing means the project has no GUSTA installed. Older means its installed GUSTA is of an earlier version than the GUSTA the server runs. A project whose GUSTA is newer than the server's is not held, and the room says that the server is behind →~WEB-21 in a resting warning →=WEB-49.
   - The state is read when the room opens, when the server starts and after the server's GUSTA changed →=WEB-21, without a model call →~WEB-4.
   - A held room opens as always: its conversations, Sketch, Showcase and Live are read. In place of the input box a card says which of the two it is, both versions when older, and has one button: Install or Update.
-  - While held, nothing new starts in any conversation of the room: no message, no first message of a new conversation, no Yammy run. A message that arrives anyway is refused with the reason and returns to the input box →=WEB-35.
+  - While held, nothing new starts in any conversation of the room apart from a cut turn that goes on: no message, no first message of a new conversation, no Yammy run. A message that arrives anyway is refused with the reason and returns to the input box →=WEB-35.
   - A turn or a run that works is never stopped. The button is dimmed with that reason until it has ended.
   - A room that is not held still takes a message only when the folder of its conversation →=WEB-41 has GUSTA for the conversation's tool and none older than the server's. The server installs nothing there. ← a coordinator without the skills works past the spec
   - A workspace that lacks it gets it from the land branch by itself, while no run works in it. ← the owner updates once, never once per conversation
@@ -574,7 +581,7 @@ gusta-first: [1, 2, 5]
     - On failure the card says what failed and which files stand in the way, and nothing is sent.
     - A project whose GUSTA is newer than the server's gets no button. The card says that the server is behind →~WEB-21.
     - An external session gets no card and no button →=WEB-32.
-  - Both checks, of the project and of the conversation's folder, are made anew each time a turn or an approved proposal is about to begin, also in a session that passed them before. A message into a turn that works is not held up by the folder. ← a turn can switch the branch or the files of its folder
+  - Both checks, of the project and of the conversation's folder, are made anew each time a turn, other than a cut one that goes on, or an approved proposal is about to begin, also in a session that passed them before. A message into a turn that works is not held up by the folder. ← a turn can switch the branch or the files of its folder
   - A message that waited for the end of a turn is checked then, before the next turn begins with it. When refused it starts nothing and stays in the conversation with the reason.
   - The button runs the install or update in the project's folder as the second user →=ARCH-18, without a model call →=WEB-17, and the card shows that it runs and then what changed. On success the input box returns.
   - It changes only GUSTA's own files in the project and commits them alone on the branch the folder is on. It deletes nothing the owner wrote.
@@ -907,7 +914,7 @@ gusta-first: [1, 2, 5]
 - rights: project asks(kind | reason) → approval card(once | always | refuse) → administrator acts → room told → project continues
 - screens: owner asks | agent proposes → change on dev → owner(keep ⇒ prod | drop) → prod(fails to start ⇒ returns)
 - upgrade: owner(presses update | asks) → new base on dev → additions migrated one by one → every addition kept as is ⇒ prod | report → owner(keep ⇒ prod | drop)
-- move: move that restarts prod → a conversation of the lobby or a room answers(⇒ waits, shown in the lobby | owner presses move now ⇒ cut) | none answers → restart → waiting messages delivered → result in the lobby
+- move: move that restarts prod → a project's GUSTA is being written(⇒ waits for its end) → open turns cut → restart → start check → older projects updated → cut turns go on → waiting messages delivered → result in the lobby
 - live: owner(room → Live) → publish(release branch tip) → build → start beside the old one(answers ⇒ takes over | fails ⇒ old one stays, reason shown, notice) → address(under the preview base | owner's host name)
 - live from the room: owner asks in the room → coordinator asks(commit | changed commands) → publish card(publish | not now) → owner presses on a trusted device ⇒ live
 - live values: coordinator names values(name | what it is | needed or optional) → Live(waiting for a value, count of needed ones empty) → owner(values sheet → one value alone → value) → next publishing
@@ -931,6 +938,7 @@ gusta-first: [1, 2, 5]
 - room menu: owner(menu button) → sheet(new conversation | project settings | inbox | Yammy | past conversations) → its sheet or action
 - settings: owner(room menu → project settings | lobby Settings → GUSTA tab → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
 - inbox: owner(room menu → inbox) → kind → row(confirm ⇒ out of the inbox, one log line | answer or change ⇒ text into the input box)
+- kit update: prod starts → start check over → each project with an older GUSTA(work going ⇒ after its end) → updated without a press → cut turns go on(update fails ⇒ go on too, card with the reason and the button)
 - kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → local land branch moves on to the remote one → success ⇒ commit on the folder's branch and the land branch(already the same there ⇒ no commit), input box | failure ⇒ reason, card stays
 - tool kit: owner chooses a tool → sends a message → no GUSTA for it in the folder and on the land branch ⇒ card above the input box → owner presses Install for the tool(work going ⇒ dimmed) → run without a model → commit reaches the land branch → workspace takes the files → the message is sent(fails ⇒ reason on the card, message stays)
 - theme: owner(lobby Settings) → one of four → kept on the server → every device at once
@@ -950,11 +958,12 @@ gusta-first: [1, 2, 5]
 - No credential, pairing secret, external code, session token or audio is written to the spec, a report, a notice or a log.
 - No model is called while waiting.
 - No conversation is removed or shortened without the owner's command.
-- A held room starts no session, and installing or updating a project's GUSTA stops no work and overwrites no uncommitted change.
+- A held room starts no session but the one of a turn that a restart cut, and installing or updating a project's GUSTA stops no work and overwrites no uncommitted change.
 - A setting changes in the web client only by the owner's press on a trusted device.
 - Two conversations never write in the same project folder.
 
 ## chg
+- r89 261229 WEB-9✎ WEB-20✎ WEB-21✎ WEB-46✎ A move waits without a limit for every open answer, with a button to move now → waits for none, cuts the open turns and lets them go on. A project's older GUSTA updated only by the owner's press in each room → by the server itself after its start, with the button left for one that failed. A cut turn in a held room waits for the update → goes on after the try, also when the update could not run.
 - r88 261228 WEB-36✎ The plan's bar and the pill counted finished steps of all steps → the bar has one part for each step as wide as its amount, and both show the share done as a percentage.
 - r87 261228 WEB-6✎ A difference in the reports and STATE alone counted as none for a preview alone → for a preview as for a session.
 - r86 261228 WEB-41✎ A workspace for every conversation but the first, made with its first message and removed one hour after its last → no folder for a conversation. A work folder is made when it starts to change files and removed at the end of the turn in which its work has landed. The first conversation changed files in the project's folder → it uses a work folder as the others.
