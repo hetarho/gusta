@@ -39,9 +39,11 @@ import { compareTaskChecks } from './task-check-compare.mjs'
 import { failureText, oneSpaced, repairOlder, writeRepairTask } from './repair-task.mjs'
 import { reserveTaskIds } from './vibe-plan.mjs'
 import { GROUP_TAG } from './coord-doc.mjs'
+import { endReservation, holdText, openReservation, unitHold } from './work-reservation.mjs'
+import { HOLD_WAIT } from './task-holds.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
 
-const { repository, groupOf, attemptOf, now, fail, requireStopped, commands, tierChecks, briefFor, e2eGate } = workInternals
+const { repository, groupTag, groupOf, attemptOf, now, fail, requireStopped, commands, tierChecks, briefFor, e2eGate } = workInternals
 // A session carries its context into the next lane task, correction or answered decision,
 // up to this many times in a row; then a fresh one starts. A unit may file this many decisions.
 const MAX_RESUMES = 4
@@ -82,7 +84,7 @@ async function waitForAnswer(root, waiting, pollMs, signal, deadline = Infinity)
 
 export async function recoverRunner(options) {
   const context = await repository(options)
-  return transaction(context.root, (state) => {
+  const recovered = await transaction(context.root, (state) => {
     const group = groupOf(state, options.work)
     if (!group.runner) fail('복구할 runner 기록이 없습니다.')
     requireStopped(group.runner)
@@ -97,8 +99,11 @@ export async function recoverRunner(options) {
     }
     group.lastRun = { ...endedRun(group.runner), stoppedAt: now(), outcome: 'recovered' }
     delete group.runner
-    return group.lastRun
+    return structuredClone(group)
   })
+  // The dead run could not end its reservation.
+  const coordinationError = await endReservation(recovered, context.cwd)
+  return { ...recovered.lastRun, ...(coordinationError ? { coordinationError } : {}) }
 }
 
 // The run: a task file plans (tool/model@effort), read from the workspace that runs it.
@@ -178,10 +183,12 @@ export function runnerHeartbeat(state, { group, run, jobs, recorded }, clock = n
 export async function runWork(options, deps = {}) {
   const taken = {}
   try { return await runGroup(options, deps, taken) } catch (error) {
+    // The tag is the group's, so another run that holds the runner record keeps its reservation.
+    if (taken.reservation && [undefined, taken.run].includes((await readRuntime(taken.context.root)).groups[options.work]?.runner?.id)) await taken.reservation.end()
     const published = taken.published ?? (taken.work ? await publishWork({ targetRoot: options.targetRoot, work: taken.work }, { context: taken.context }) : null)
     if (published && Array.isArray(error.details)) error.details.push(publishedLine(published))
     throw error
-  }
+  } finally { taken.release?.() }
 }
 
 // Three verification tiers: taskVerify at every task submission (optional, fast),
@@ -283,6 +290,20 @@ async function runGroup(options, deps, taken) {
     project: (await readSettings({ root: stored.path })).values, settings,
     slots: slotPlan(config, workLimits(stored.limits)), maxDispatches: config.maxDispatches, permissionMode: mode, workerNote: options.workerNote,
   } : null
+  // The group's tasks are reserved before the run is on record: a part that another session holds leaves no run behind.
+  const tagged = await transaction(context.root, (state) => {
+    const group = groupOf(state, options.work)
+    if (group.runner) runnerExists(group.runner)
+    group.integrationTag = groupTag(group)
+    return structuredClone(group)
+  })
+  const reservation = openReservation(tagged, { live: async () => (await readRuntime(context.root)).groups[tagged.id], injected: deps.coordination,
+    working: async (begun) => Object.values((await readRuntime(context.root)).attempts).filter((entry) => entry.group === tagged.id && activeAttempt(entry) && begun.has(entry.id)).flatMap(unitTasks) })
+  // From before the reservation is written a stop goes through its end: the run then starts and stops at once.
+  const starting = new AbortController(), cancel = () => starting.abort()
+  process.on('SIGINT', cancel); process.on('SIGTERM', cancel)
+  Object.assign(taken, { context, reservation, run: run.id, release: () => { process.off('SIGINT', cancel); process.off('SIGTERM', cancel) } })
+  await reservation.start()
   const group = await transaction(context.root, (state) => {
     const group = groupOf(state, options.work)
     if (group.runner) runnerExists(group.runner)
@@ -290,7 +311,7 @@ async function runGroup(options, deps, taken) {
     group.runner = run
     return structuredClone(group)
   })
-  Object.assign(taken, { work: group.id, context })
+  taken.work = group.id
   const measurementRun = usageRun(settings['usage-measurement'], context.root, run.id)
   const observeLog = settings.observe ? { file: observeFile(context.root) } : null
   let measurement
@@ -314,6 +335,13 @@ async function runGroup(options, deps, taken) {
   const decisions = []
   let lastActivity = Date.now()
   let decisionTimedOut = false
+  // What other sessions hold of the group, as last read, and the wait for their files (ARCH-53).
+  const holdPollMs = deps.holdPollMs ?? HOLD_WAIT.pollMs
+  let holds = new Map(), holdEnded = false, heldByOthers = []
+  const startedHere = (entry) => Boolean(entry.owner?.startsWith(`${run.id}/`))
+  // Read anew for every claim: the scope can grow and another device can reserve between two of them.
+  const readHolds = async (ids) => holds = await reservation.holds(ids)
+  const board = () => workBoard({ ...options, holds: async () => holds })
   let integrationStalled = false
   // The run's checkout (the group's planning or adopted session worktree) disappeared under it.
   let targetLost = null
@@ -321,9 +349,9 @@ async function runGroup(options, deps, taken) {
   // No open task is not the end while a unit is still active: another device may have archived its
   // task, and the group cannot finish before that unit is released.
   const settledAll = (board) => !finishError && !board.attempts.some(activeAttempt)
-  const outcomeFor = (board) => interrupted || heartbeatError ? 'interrupted' : settledAll(board) && board.tasks.length === 0 ? 'completed'
+  const outcomeFor = (board) => run.holdWait && run.yammyExpired ? 'held-by-others' : interrupted || heartbeatError ? 'interrupted' : settledAll(board) && board.tasks.length === 0 ? 'completed'
     : settledAll(board) && board.tasks.every((task) => task.mainSession) ? 'main-session' : settledAll(board) && joined ? 'completed' : limitStopped ?? (integrationStalled ? 'needs-attention' : dispatched >= config.maxDispatches ? 'dispatch-limit'
-      : decisionTimedOut ? 'decision-wait' : 'needs-attention')
+      : holdEnded ? 'held-by-others' : decisionTimedOut ? 'decision-wait' : 'needs-attention')
   const recordDecisionWait = async (attempts) => {
     if (JSON.stringify(run.decisionWait?.attempts ?? []) === JSON.stringify(attempts)) return
     if (attempts.length) run.decisionWait = { startedAt: now(), deadlineAt: new Date(lastActivity + decisionWaitMs).toISOString(), attempts }
@@ -335,6 +363,19 @@ async function runGroup(options, deps, taken) {
       else delete runner.decisionWait
     })
     if (run.decisionWait) process.stderr.write(`[work run] decision-wait ${JSON.stringify(run.decisionWait)}\n`)
+  }
+  // The tasks that wait for files of other sessions, with their holders: on the runner record while the run waits for nothing else.
+  const recordHoldWait = async (tasks, until) => {
+    if (JSON.stringify(run.holdWait?.tasks ?? []) === JSON.stringify(tasks)) return
+    if (tasks.length) run.holdWait = { startedAt: run.holdWait?.startedAt ?? now(), deadlineAt: new Date(until).toISOString(), tasks }
+    else delete run.holdWait
+    await transaction(context.root, (state) => {
+      const runner = groupOf(state, group.id).runner
+      if (runner?.id !== run.id) fail('runner ownership changed')
+      if (run.holdWait) runner.holdWait = run.holdWait
+      else delete runner.holdWait
+    })
+    if (run.holdWait) process.stderr.write(`[work run] hold-wait ${JSON.stringify(run.holdWait)}\n`)
   }
   // Keep a Mac awake for exactly as long as this runner lives.
   let awake = null
@@ -378,13 +419,16 @@ async function runGroup(options, deps, taken) {
   }
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)
+  taken.release()
   // A detached host forwards its signals here; one that arrived before registration stops at once.
   options.stopSignal?.addEventListener('abort', stop)
-  if (options.stopSignal?.aborted) stop()
+  if (starting.signal.aborted || options.stopSignal?.aborted) stop()
   // The heartbeat lasts as long as the runner record: through the group gate and prune, until the
   // record becomes lastRun (recorded), so a long final gate never reads as a stale host.
-  let heartbeat = Promise.resolve(), beating = false, recorded = false
+  let heartbeat = Promise.resolve(), beating = false, reserving = false, recorded = false
   const timer = setInterval(() => {
+    // Apart from the runner record: a remote that answers slowly must not hold up that sign of life.
+    if (!reserving) { reserving = true; reservation.tick().finally(() => { reserving = false }) }
     if (beating) return
     beating = true
     heartbeat = transaction(context.root, (state) => runnerHeartbeat(state, { group: group.id, run: run.id, jobs, recorded }), { history: false })
@@ -409,13 +453,15 @@ async function runGroup(options, deps, taken) {
     return live
   })
 
+  // → the holds of other sessions that kept a worker from starting, if any.
   const launch = async (role, attempt, slot, review) => {
-    if (stopping) {
+    const stoppedBefore = async () => {
       if (review) await releaseReview({ ...options, review: review.id, reason: 'runner stopped before launch' })
       else await transaction(context.root, (state) => { Object.assign(attemptOf(state, attempt.id), { status: 'blocked', reason: 'runner stopped before launch' }) })
-      return
     }
+    if (stopping) return void await stoppedBefore()
     await recordDecisionWait([])
+    await recordHoldWait([])
     const workspace = review?.workspace ?? attempt.workspace
     let expectedHead = null
     const live = await readRuntime(context.root)
@@ -487,6 +533,15 @@ async function runGroup(options, deps, taken) {
     const brief = role === 'worker' ? await briefFor(context, liveGroup, current, { worker: !current.correction }).catch(() => null) : null
     const handoffs = options.handoff && config.kind === 'builtin' && brief
       ? await workerHandoffs({ root: context.cwd, state: live, brief, env: options.env }).catch(() => []) : []
+    // On the record of every device before its worker starts: another device can have begun a unit on its files since.
+    // Only now, with a tool to run on: a unit that waits for a usage limit is not at work.
+    const first = role === 'worker' && !reservation.begun(attempt.id)
+    if (role === 'worker') {
+      const stopped = await reservation.begin(attempt.id, unitTasks(attempt))
+      if (stopped.length) return stopped
+    }
+    const notStarted = async () => { if (first) await reservation.cancel(attempt.id) }
+    if (stopping) { await notStarted(); return void await stoppedBefore() }
     const reserved = await transaction(context.root, (state) => {
       const entry = attemptOf(state, attempt.id)
       if (role === 'worker' && (entry.status !== 'doing' || entry.owner !== current.owner || entry.taskId !== current.taskId ||
@@ -507,7 +562,7 @@ async function runGroup(options, deps, taken) {
       }
       return true
     })
-    if (!reserved) return
+    if (!reserved) return void await notStarted()
     if (role === 'worker') await announceAccountSwitch(current.workerRoute, route, { root: context.cwd, env: options.env ?? process.env })
     jobs.set(id, job)
     dispatched += 1
@@ -540,7 +595,7 @@ async function runGroup(options, deps, taken) {
         const dispatch = attemptOf(state, attempt.id).dispatch
         if (dispatch.id === id) Object.assign(dispatch, { status: 'failed', inputTooLarge: sent.tooLarge })
       })
-      return
+      return void await notStarted()
     }
     const file = createWriteStream(log, { flags: 'a', mode: 0o600 })
     // A log write failure must not end the dispatch. The record never holds log content (it reaches
@@ -601,6 +656,7 @@ async function runGroup(options, deps, taken) {
       if (dispatch.id !== id) fail('dispatch ownership changed')
       Object.assign(dispatch, { pid: child.pid ?? null, status: child.pid ? 'running' : 'failed' })
     })
+    if (!child.pid) await notStarted()
   }
 
   // A worker that needs a planning decision files it and frees its slot; its partial work
@@ -687,6 +743,8 @@ async function runGroup(options, deps, taken) {
       // Without the remote the number is unique in this clone.
       const [id] = (await reserve().catch(() => reserve({ offline: true }))).ids
       await writeRepairTask(live.path, id, task)
+      reservation.add(id)
+      await reservation.tick()
       return `repair task ${id} created`
     }
     const made = await repairOlder({ root: group.path, id: job.taskId, older, commit: base, create })
@@ -783,18 +841,35 @@ async function runGroup(options, deps, taken) {
   let lastTask = null
   const report = async () => {
     if (!progress) return
-    const board = await workBoard(options).catch(() => null)
-    if (!board?.ok) return
-    const { completed, total } = board.summary
+    const current = await board().catch(() => null)
+    if (!current?.ok) return
+    const { completed, total } = current.summary
     const phases = new Map([...jobs.values()].map((job) => [job.taskId, job.role === 'reviewer' ? 'review' : 'implementation']))
     for (const [task, phase] of hosted) phases.set(task, phase)
-    progress.update({ ...board.summary, delegated: [...phases].map(([task, phase]) => ({ task, phase, completed, total })) })
+    progress.update({ ...current.summary, delegated: [...phases].map(([task, phase]) => ({ task, phase, completed, total })) })
   }
   // Told by the host's own checks: `before` is what the task shows around them.
   const verifying = (task, before = null) => async (on) => {
     if (on) hosted.set(task, 'verification'); else if (before) hosted.set(task, before); else hosted.delete(task)
     await report()
   }
+  // The attempts to dispatch again whose tasks another session has by now, or its files. They wait like a unit that has
+  // not started. An attempt this run gave to a worker is at work and waits for no file, but a task of it can be lost to
+  // another device.
+  const waitingAttempts = async (attempts) => {
+    const next = attempts.filter((entry) => ![...jobs.values()].some((job) => job.attempt === entry.id) &&
+      (entry.status === 'changes_requested' || (entry.status === 'doing' && (startedHere(entry) || orphaned(entry)))))
+    if (!next.length) return new Map()
+    const map = await readHolds()
+    return new Map(next.flatMap((entry) => unitHold(map, unitTasks(entry)) ? [[entry.id, unitTasks(entry).flatMap((id) => map.get(id) ?? [])]] : []))
+  }
+  // With nothing at work: the tasks that wait for files alone, and those another session has, which this run leaves to it.
+  const heldWork = async (attempts) => {
+    const waiting = await waitingAttempts(attempts), current = await workBoard({ ...options, holds: readHolds })
+    const units = [...waiting.values(), ...current.units.flatMap((unit) => unit.held ? [unit.held] : [])]
+    return { waiting, files: units.filter((held) => held.every(({ reason }) => reason === 'files')).flat(), lost: [...holds.values()].filter(({ id, reason }) => reason !== 'files' && current.tasks.some((task) => task.id === id)) }
+  }
+  let holdSince = null
   try {
     while (!stopping) {
       for (const job of [...jobs.values()]) if (job.settled) await settle(job)
@@ -833,21 +908,31 @@ async function runGroup(options, deps, taken) {
       }
       // A passed reset frees the hold; the tools are read again (a login may have changed meanwhile).
       if (limitHold && limitNow() >= limitHold.until) { limitHold = null; catalogRead = null }
+      // Whether a free slot stays empty for a unit that waits for files: they are looked at again meanwhile.
+      let watching = false
+      // The tasks this pass left alone because another session holds them.
+      const passedOver = new Set()
       if (dispatched < config.maxDispatches && !limitHold && !limitStopped) {
+        const freeSlot = [...jobs.values()].filter((job) => job.role === 'worker').length < limits.workers
+        if (freeSlot) await reservation.tick()
+        const waiting = freeSlot ? await waitingAttempts(entries()) : new Map()
+        if (waiting.size) watching = true
+        for (const { id } of [...waiting.values()].flat()) passedOver.add(id)
         for (let slot = 1; slot <= limits.workers && !stopping && dispatched < config.maxDispatches; slot += 1) {
           if ([...jobs.values()].some((job) => job.role === 'worker' && job.slot === slot)) continue
           const owner = `${run.id}/worker-${slot}`
           // A submitted lane step leaves the attempt doing with its next task in the same workspace.
           // A lane left between tasks by an earlier, finished runner is adopted the same way.
-          let attempt = entries().find((entry) => entry.status === 'doing' && ![...jobs.values()].some((job) => job.attempt === entry.id) &&
+          let attempt = entries().find((entry) => entry.status === 'doing' && !waiting.has(entry.id) && ![...jobs.values()].some((job) => job.attempt === entry.id) &&
             (entry.owner === owner || orphaned(entry)))
           if (attempt && attempt.owner !== owner) attempt = await adopt(attempt, owner)
           if (!attempt) {
             // One inspection serves this slot's resume and claim-next: neither writes to Git before
             // the claim's last use of it, and claim-next only needs the checkout's identity.
             const slotContext = await repository(options)
-            attempt = await resumeWork({ ...options, owner }, slotContext)
-            if (attempt.idle) attempt = await claimNextWork({ ...options, owner, workspace: 'new' }, slotContext)
+            attempt = await resumeWork({ ...options, owner, waiting }, slotContext)
+            if (attempt.idle) attempt = await claimNextWork({ ...options, owner, workspace: 'new', holds: readHolds, waiting }, slotContext)
+            for (const { held } of attempt.skipped ?? []) if (held) { passedOver.add(held.id); if (held.reason === 'files') watching = true }
           }
           if (attempt.idle) continue
           if ((paused.get(attempt.id) ?? 0) > Date.now()) continue
@@ -855,7 +940,12 @@ async function runGroup(options, deps, taken) {
             await transaction(context.root, (live) => { Object.assign(attemptOf(live, attempt.id), { status: 'blocked', reason: 'worker retry limit; inspect review findings' }) })
             failures.push({ attempt: attempt.id, error: 'worker retry limit' }); continue
           }
-          await launch('worker', attempt, slot)
+          const stopped = await launch('worker', attempt, slot)
+          if (stopped) {
+            waiting.set(attempt.id, stopped)
+            for (const { id } of stopped) passedOver.add(id)
+            watching = true
+          }
         }
         for (let slot = 1; slot <= limits.reviewers && !stopping && dispatched < config.maxDispatches; slot += 1) {
           if ([...jobs.values()].some((job) => job.role === 'reviewer' && job.slot === slot)) continue
@@ -910,23 +1000,37 @@ async function runGroup(options, deps, taken) {
         // An answer can arrive between filling the last slot and checking
         // the idle queue. Give that worker a turn even if it was the last question.
         if (beforeClaims.some(q => state.attempts[q.attempt]?.status === 'doing') && dispatched < config.maxDispatches) continue
-        const waiting = questions()
-        if (!waitForDecisions || !waiting.length || stopping || dispatched >= config.maxDispatches) break
-        await recordDecisionWait(waiting)
-        if (Date.now() - lastActivity >= decisionWaitMs) { decisionTimedOut = true; break }
-        await waitForAnswer(context.root, waiting, pollMs, abort.signal, lastActivity + decisionWaitMs)
+        if (stopping || dispatched >= config.maxDispatches) break
+        const waiting = waitForDecisions ? questions() : []
+        if (waiting.length) await recordDecisionWait(waiting)
+        const answerUntil = lastActivity + decisionWaitMs, asking = waiting.length > 0 && Date.now() < answerUntil
+        const held = await heldWork(entries())
+        // Let go of since this pass looked: it can start now.
+        if ([...passedOver].some((id) => !holds.has(id))) continue
+        holdSince = held.files.length ? holdSince ?? Date.now() : null
+        const holdUntil = deadline ?? (holdSince ?? 0) + decisionWaitMs, holding = held.files.length > 0 && Date.now() < holdUntil
+        await recordHoldWait(held.files, holdUntil)
+        heldByOthers = [...held.lost, ...held.files]
+        if (!asking && !holding) {
+          decisionTimedOut = waiting.length > 0
+          // A task that another session has is not waited for: that session finishes it.
+          holdEnded = held.files.length > 0 || (held.lost.length > 0 && entries().filter(activeAttempt).every(({ id }) => held.waiting.has(id)))
+          break
+        }
+        await waitForAnswer(context.root, asking ? waiting : [], pollMs, abort.signal, Math.min(asking ? answerUntil : Infinity, ...(holding ? [holdUntil, Date.now() + holdPollMs] : [])))
         continue
       }
       // A long-running sibling must not hold up an answered, free slot.
       if (stopping || [...jobs.values()].some(job => job.settled)) continue
+      let look
       try {
-        if (!beforeClaims.length || !waitForDecisions) await new Promise(resolve => { wakeScheduler = resolve })
+        if (!beforeClaims.length || !waitForDecisions) await new Promise(resolve => { wakeScheduler = resolve; if (watching) look = setTimeout(resolve, holdPollMs) })
         else {
           const wake = new AbortController()
           wakeScheduler = () => wake.abort()
-          await waitForAnswer(context.root, beforeClaims, pollMs, wake.signal)
+          await waitForAnswer(context.root, beforeClaims, pollMs, wake.signal, watching ? Date.now() + holdPollMs : Infinity)
         }
-      } finally { wakeScheduler = undefined }
+      } finally { wakeScheduler = undefined; clearTimeout(look) }
     }
   } catch (error) {
     if (!(await lostTarget())) throw error
@@ -957,7 +1061,7 @@ async function runGroup(options, deps, taken) {
     clearTimeout(forced)
     for (const job of [...jobs.values()]) { job.error ??= 'runner stopped before accepting result'; await settle(job) }
     // A stop still reaches the group gate (abort kills its command) and ends the run interrupted.
-    let finalBoard = await workBoard(options).catch(() => null)
+    let finalBoard = await board().catch(() => null)
     if (finalBoard?.ok) progress?.update(finalBoard.summary)
     if (groupVerify.length && !interrupted && !heartbeatError && finalBoard && !finalBoard.tasks.some((task) => !task.st?.startsWith('blocked@') && !task.mainSession) &&
         !finalBoard.attempts.some(activeAttempt)) {
@@ -971,7 +1075,7 @@ async function runGroup(options, deps, taken) {
         finishError = error.message
         failures.push({ role: 'finish', error: error.message, details: error.details ?? [] })
       }
-      finalBoard = await workBoard(options).catch(() => null)
+      finalBoard = await board().catch(() => null)
       if (finalBoard?.ok) progress?.update(finalBoard.summary)
     }
     // Every child has stopped: integrated units no longer need their workspace or branch (prune-branches).
@@ -982,6 +1086,8 @@ async function runGroup(options, deps, taken) {
       try { measurement = await finishUsageRun(measurementRun, dispatched); run.measurement = measurement }
       catch (error) { measurement = { status: 'unavailable', error: error.message }; process.stderr.write(`Usage measurement unavailable: ${error.message}\n`) }
     }
+    // Before the runner record goes: the next run reserves under the same tag.
+    await reservation.end()
     recorded = true
     await transaction(context.root, (state) => {
       const current = groupOf(state, group.id)
@@ -990,19 +1096,22 @@ async function runGroup(options, deps, taken) {
   }
   if (targetLost) {
     const restore = await restoreHint(context, group.id).catch((error) => ({ error: error.message }))
-    return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, pruneError, published, outcome: 'target-lost', targetLost: { ...targetLost, restore },
+    return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, coordinationError: reservation.error, pruneError, published, outcome: 'target-lost', targetLost: { ...targetLost, restore },
       hint: `이 실행의 checkout(${group.path})이 사라져 멈췄습니다. 워커 작업은 각 공간에 커밋돼 doing으로 남았습니다. ${restore.command ? `${restore.command}로 되살린 뒤` : '그 경로·브랜치를 되살린 뒤'} 같은 work run을 다시 실행하면 이어받습니다.` }
   }
-  const board = await workBoard(options)
+  const last = await board()
   const status = await inspectWork(options)
   const attempts = status.attempts.filter((entry) => entry.group === group.id)
-  const archived = attempts.filter((entry) => activeAttempt(entry) && entry.reason && archivedTasks(board, unitTasks(entry)).length)
-  return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, snapshot, snapshotError, finish, finishError, pruned, pruneError, published, summary: board.summary,
+  const archived = attempts.filter((entry) => activeAttempt(entry) && entry.reason && archivedTasks(last, unitTasks(entry)).length)
+  const outcome = outcomeFor(last), lost = [...holds.values()].filter(({ reason }) => reason !== 'files')
+  const held = [...new Map([...heldByOthers, ...lost].map((entry) => [entry.id, entry])).values()].filter(({ id }) => last.tasks.some((task) => task.id === id))
+  return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, coordinationError: reservation.error, snapshot, snapshotError, finish, finishError, pruned, pruneError, published, summary: last.summary,
+    ...(held.length ? { heldByOthers: held } : {}),
     ...preferenceView(run), ...(taskNotes.length ? { taskChecks: taskNotes } : {}), ...(measurement ? { measurement } : {}), ...(limitHits.length ? { limitHits } : {}), ...(run.limit ? { limit: run.limit } : {}),
     ...(limitStopped === 'usage-limit' && run.limit ? { hint: `${run.limit.limits.map((entry) => `${limitTarget(entry)} ${entry.resetAt}`).join(', ')}까지 사용량 한도 — 그 뒤 work run을 다시 실행하세요` } : limitStopped ? { hint: loopHint(limitStopped) }
-      : archived.length ? { hint: archived.map((entry) => entry.reason).join('\n') } : {}),
-    outcome: outcomeFor(board), ...(deadline === null ? {} : { yammyDeadline: run.yammyDeadline, yammyExpired: Boolean(run.yammyExpired) }),
-    remaining: board.tasks.map(({ id, waitingOn, runtimeStatus, attempt }) => ({ id, waitingOn, runtimeStatus, attempt: attempt?.id ?? null })),
+      : outcome === 'held-by-others' ? { hint: `${held.map(holdText).join(', ')}. 그 세션이 끝낸 뒤 work run을 다시 실행하세요.` } : archived.length ? { hint: archived.map((entry) => entry.reason).join('\n') } : {}),
+    outcome, ...(deadline === null ? {} : { yammyDeadline: run.yammyDeadline, yammyExpired: Boolean(run.yammyExpired) }),
+    remaining: last.tasks.map(({ id, waitingOn, runtimeStatus, attempt }) => ({ id, waitingOn, runtimeStatus, attempt: attempt?.id ?? null })),
     attempts: attempts.map(({ id, taskId, status, reason }) => ({ id, taskId, status, reason })) }
 }
 
@@ -1016,9 +1125,10 @@ export const runnerHealth = (runner, alive = processAlive, at = Date.now()) => r
 const brief = (text) => String(text).slice(0, 300)
 const outcomeOf = (result) => result.ok === false ? { ok: false, error: brief(result.error) } : { outcome: result.outcome, dispatched: result.dispatched, summary: result.summary,
   ...(result.limit ? { limit: result.limit } : {}), ...(result.hint ? { hint: result.hint } : {}),
+  ...(result.heldByOthers ? { heldByOthers: result.heldByOthers } : {}),
   ...(result.measurement ? { measurement: result.measurement } : {}), ...(result.published ? { published: result.published } : {}),
   ...(result.taskChecks ? { taskChecks: result.taskChecks } : {}), decisions: result.decisions ?? [], failures: result.failures?.length ?? 0, remaining: result.remaining?.length ?? 0,
-  errors: Object.fromEntries(['heartbeatError', 'finishError', 'pruneError', 'snapshotError'].filter((key) => result[key]).map((key) => [key, brief(result[key])])) }
+  errors: Object.fromEntries(['heartbeatError', 'coordinationError', 'finishError', 'pruneError', 'snapshotError'].filter((key) => result[key]).map((key) => [key, brief(result[key])])) }
 const preferOf = (run) => run?.providers?.worker?.prefer
 // What a task runs on beside the preference, in the preview and in the status of the run.
 const routeRow = (task, { recommended, chosen, source, preference }) => ({ task, recommended, run: chosen ? runLabel(chosen) : null, source, preference })
@@ -1041,7 +1151,7 @@ export async function workRunStatus(options, deps = {}) {
     const dispatches = Object.values(state.attempts).filter((entry) => entry.dispatch?.runner === runner.id && ['starting', 'running'].includes(entry.dispatch.status))
       .map(({ id, taskId, dispatch }) => ({ id: dispatch.id, attempt: id, taskId, role: dispatch.role, slot: dispatch.slot, provider: dispatch.provider, model: dispatch.model ?? null, startedAt: dispatch.startedAt, status: dispatch.status, log: dispatch.log ?? null }))
     return { schemaVersion: 1, work: group.id, state: health, running: health === 'running', runId: runner.id, pid: runner.pid, host: runner.host, log: runner.log ?? null,
-      startedAt: runner.startedAt, heartbeatAt: runner.heartbeatAt ?? null, ...(runner.decisionWait ? { decisionWait: runner.decisionWait } : {}), ...(runner.limitWait ? { limitWait: runner.limitWait } : {}), ...preferenceView(runner), dispatches,
+      startedAt: runner.startedAt, heartbeatAt: runner.heartbeatAt ?? null, ...(runner.decisionWait ? { decisionWait: runner.decisionWait } : {}), ...(runner.limitWait ? { limitWait: runner.limitWait } : {}), ...(runner.holdWait ? { holdWait: runner.holdWait } : {}), ...preferenceView(runner), dispatches,
       ...(health === 'host-lost' ? { next: `work runner-recover --work ${group.id}` } : {}) }
   }
   const last = group.lastRun
@@ -1066,7 +1176,8 @@ export async function stopWorkRun(options, deps = {}) {
 }
 
 export async function detachWork(options, deps = {}) {
-  const readyMs = positive(options.readyTimeoutMs, 30000, 'ready-timeout-ms')
+  // The host reserves its tasks first, and a remote out of reach may take the full timeout of two calls (REMOTE_TIMEOUT_MS).
+  const readyMs = positive(options.readyTimeoutMs, 90000, 'ready-timeout-ms')
   const context = await repository(options)
   const live = groupOf(await readRuntime(context.root), options.work)
   if (live.runner) runnerExists(live.runner)

@@ -185,7 +185,8 @@ for (const provider of ['claude', 'codex']) test(`맡김 ${provider}: 기획 공
   const shared = readSessions((await execute('git', ['--git-dir', setup.remote, 'show', 'gusta:SESSIONS.md'], { encoding: 'utf8' })).stdout)
   if (legacy) { assert.match(working, /## inbox\n- 261013 decided ITEM-2 T001/); assert.deepEqual(shared.inbox, []) }
   else { assert.doesNotMatch(working, /## inbox/); assert.deepEqual(shared.inbox.map((line) => line.replace(/^- \d{6} /, '')), [`decided ITEM-2 T001: ${saidText('How many items may a user keep? → 10 (alt: unlimited)')}`]) }
-  assert.deepEqual([shared.log.map((line) => line.replace(/^- \d{6} /, '')).sort(), shared.active], [['T001 integrated', 'T002 integrated'], []])
+  const logged = shared.log.map((line) => line.replace(/^- \d{6} /, '').replace(/ at \S+$/, '')).sort()
+  assert.deepEqual([logged, shared.active, shared.reserved], [['T001 integrated', 'T002 integrated', `ended the reservation of ${group.integrationTag}`], [], []])
   assert.deepEqual(shared.unlanded.map(({ id, branch }) => [id, branch]).sort(), [['T001', group.branch], ['T002', group.branch]])
   assert.doesNotMatch(working, /integrated/)
   assert.equal((await execute('git', ['--git-dir', setup.remote, 'show', `${group.branch}:half.txt`], { encoding: 'utf8' })).stdout, 'first half')
