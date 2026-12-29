@@ -2262,8 +2262,8 @@
       "host": "srv2304254",
       "pid": 3156582
     },
-    "phase": "checking",
-    "signal": "2026-12-29T10:33:54.938Z",
+    "phase": "failed",
+    "signal": "2026-12-29T10:34:18.567Z",
     "cohort": [
       {
         "id": "6d00b3c2816ed79bdcf551a9",
@@ -2278,14 +2278,105 @@
       }
     ],
     "candidate": "d4e4f5938290712242583b2999279752cf939ce3",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 19295,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "e3b6d55b1c94c9083e3145e049aa4913b8a7c0e7",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "d4e4f5938290712242583b2999279752cf939ce3",
+        "tree": "9797a2fd9ab1720900fec6bd648bd4e9b71c0375",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-0ec91c2d-f457-4fd0-832a-1a8f71a1b6df.log",
+        "tail": [
+          "",
+          " Test Files  1 failed | 59 passed (60)",
+          "      Tests  1 failed | 1270 passed (1271)",
+          "   Start at  10:34:03",
+          "   Duration  14.67s (tests 54%, environment 24%, import 14%, transform 7%)",
+          "",
+          "    Isolate  60 workers spawned · ~481ms startup each (spawn + environment, per file)",
+          "             at least ~3.64s faster with isolate: false — reuses workers across files instead of one per file"
+        ],
+        "failedTests": [
+          "× has a name in both languages for every key of the registry 12ms",
+          "FAIL  src/features/settings/settings.spec.tsx > has a name in both languages for every key of the registry"
+        ],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "d4e4f5938290712242583b2999279752cf939ce3",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 19295,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "e3b6d55b1c94c9083e3145e049aa4913b8a7c0e7",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "d4e4f5938290712242583b2999279752cf939ce3",
+            "tree": "9797a2fd9ab1720900fec6bd648bd4e9b71c0375",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-0ec91c2d-f457-4fd0-832a-1a8f71a1b6df.log",
+            "tail": [
+              "",
+              " Test Files  1 failed | 59 passed (60)",
+              "      Tests  1 failed | 1270 passed (1271)",
+              "   Start at  10:34:03",
+              "   Duration  14.67s (tests 54%, environment 24%, import 14%, transform 7%)",
+              "",
+              "    Isolate  60 workers spawned · ~481ms startup each (spawn + environment, per file)",
+              "             at least ~3.64s faster with isolate: false — reuses workers across files instead of one per file"
+            ],
+            "failedTests": [
+              "× has a name in both languages for every key of the registry 12ms",
+              "FAIL  src/features/settings/settings.spec.tsx > has a name in both languages for every key of the registry"
+            ],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-29T10:34:18.567Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-fc48f148-3986-4dcd-8a88-b120901c2a7f",
     "branch": "integration/fc48f148-3986-4dcd-8a88-b120901c2a7f",
     "version": {
       "skipped": "on-deploy"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
