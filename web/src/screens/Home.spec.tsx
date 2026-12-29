@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { conversationId } from '../api/conversations.fake';
+import { conversationId, conversationServer } from '../api/conversations.fake';
+import { CONVERSATION_READ_KEY } from '../app/conversation-read';
 import { mount } from '../test/harness';
 
 let app: Awaited<ReturnType<typeof mount>> | undefined;
@@ -47,11 +48,15 @@ const lobbyLists = (records: ReturnType<typeof talk>[]) => {
     '/api/lobby/conversations': list(records),
   };
 };
+/** The dots of the lobby's row from left to right, each with its text. */
+const lobbyDots = () => [...app!.host.querySelectorAll('.lobby-row [role="img"]')]
+  .map((dot) => `${dot.className}: ${dot.getAttribute('aria-label')}`);
 const lobbyRow = () => {
   const row = app!.host.querySelector('.lobby-row')!;
   return [row.querySelector('small')!.textContent, row.querySelector('.room-time')?.textContent ?? null,
-    row.querySelector('.unread-dot[role="img"]')?.getAttribute('aria-label') ?? null];
+    ...lobbyDots()];
 };
+const noticeDot = 'notice-dot: Unread notices', resultDot = 'unread-dot: Unread result';
 const hint = 'Send a request to your coordinator.';
 
 it.each([
@@ -60,35 +65,74 @@ it.each([
 ])('shows the title and the time of the lobby’s last conversation, or the hint, in %s', async (language, time, none) => {
   const empty = talk(3, '', chattedAt(20, 17));
   app = await mount({ language, rooms, answers: lobbyLists([empty, talk(2, 'Plan the week', chattedAt(20, 15), false), talk(1, 'Earlier', chattedAt(19, 9))]) });
-  expect(lobbyRow()).toEqual(['Plan the week', time, null]);
+  expect(lobbyRow()).toEqual(['Plan the week', time]);
   await app.unmount();
   app = await mount({ language, rooms, answers: lobbyLists([empty]) });
-  expect(lobbyRow()).toEqual([none, null, null]);
+  expect(lobbyRow()).toEqual([none, null]);
 });
 
 it('changes the lobby’s row with the events while home is open', async () => {
   app = await mount({ rooms, answers: lobbyLists([talk(1, 'Earlier', chattedAt(19, 9), false)]) });
   const tell = (data: unknown) => app!.emit({ stream: 'lobby', kind: 'conversations', data });
   await tell(talk(2, 'Newer', chattedAt(20, 15), false));
-  expect(lobbyRow()).toEqual(['Newer', 'Today 3:05 PM', null]);
+  expect(lobbyRow()).toEqual(['Newer', 'Today 3:05 PM']);
   await tell(talk(2, '', chattedAt(20, 16), false));
-  expect(lobbyRow()).toEqual(['Earlier', 'Yesterday 9:05 AM', null]);
+  expect(lobbyRow()).toEqual(['Earlier', 'Yesterday 9:05 AM']);
   await tell(talk(1, '', chattedAt(20, 17), false));
-  expect(lobbyRow()).toEqual([hint, null, null]);
+  expect(lobbyRow()).toEqual([hint, null]);
 });
 
 it('puts a dot on the lobby’s row while a notice is unread, and its text nowhere on home', async () => {
   app = await mount({ rooms, answers: lobbyLists([talk(1, 'Earlier', chattedAt(19, 9))]), storage: { getItem: () => null, setItem: () => {} } });
   await app.emit({ stream: 'lobby', kind: 'notice', data: { project: { id: 'today', name: 'today' }, summary: 'The build passed.' } });
-  expect(lobbyRow()).toEqual(['Earlier', 'Yesterday 9:05 AM', 'Unread notices']);
+  expect(lobbyRow()).toEqual(['Earlier', 'Yesterday 9:05 AM', noticeDot]);
   expect(app.host.textContent).not.toContain('The build passed.');
   await act(async () => app!.store.readAllNotices());
-  expect(lobbyRow()).toEqual(['Earlier', 'Yesterday 9:05 AM', null]);
+  expect(lobbyRow()).toEqual(['Earlier', 'Yesterday 9:05 AM']);
+});
+
+/** Home on a device with read marks, of a lobby with an open and a closed conversation that this device has not shown. */
+async function openUnread() {
+  const server = conversationServer(['lobby'], { pageSize: 9 });
+  const open = server.add('lobby', [['Open', 'One']]), closed = server.add('lobby', [['Closed', 'Two']], false);
+  const lists = ['?open=1', '?closed=1', ''].map((query) => `/api/lobby/conversations${query}`);
+  app = await mount({ rooms, answers: Object.fromEntries(lists.map((path) => [path, server.get(path)])),
+    storage: { getItem: (key) => key === CONVERSATION_READ_KEY ? '{"before":1,"seen":{}}' : null, setItem: () => {} } });
+  const other = app.get.getMockImplementation()!;
+  app.get.mockImplementation(async (path) => server.get(path) ?? other(path));
+  /** Shows a conversation of the lobby and goes back to home. */
+  const read = async (id: string) => {
+    await app!.open({ stream: 'lobby' });
+    await act(async () => app!.store.showConversation('lobby', id));
+    await act(async () => app!.store.navigate(null));
+  };
+  return { open, closed, read };
+}
+const tellNotice = () => app!.emit({ stream: 'lobby', kind: 'notice', data: { project: { id: 'today', name: 'today' }, summary: 'The build passed.' } });
+
+it('keeps the unread dot on the lobby’s row until its open and its closed conversation were shown', async () => {
+  const { open, closed, read } = await openUnread();
+  expect(lobbyDots()).toEqual([resultDot]);
+  await read(open);
+  expect(lobbyDots()).toEqual([resultDot]);
+  await read(closed);
+  expect(lobbyDots()).toEqual([]);
+});
+
+it('shows a dot of its own for a notice, which stays when the conversations were read', async () => {
+  const { open, closed, read } = await openUnread();
+  await tellNotice();
+  expect(lobbyDots()).toEqual([noticeDot, resultDot]);
+  await read(open);
+  await read(closed);
+  expect(lobbyDots()).toEqual([noticeDot]);
+  await act(async () => app!.store.readAllNotices());
+  expect(lobbyDots()).toEqual([]);
 });
 
 it.each([
-  ['without the lobby', false, ['Room notices of this session.', null, null]],
-  ['with the lobby readable', true, ['Open', 'Yesterday 9:05 AM', null]],
+  ['without the lobby', false, ['Room notices of this session.', null]],
+  ['with the lobby readable', true, ['Open', 'Yesterday 9:05 AM']],
 ])('shows an external session %s only what it may read', async (_, lobby, expected) => {
   app = await mount({ rooms, answers: {
     ...lobbyLists([talk(2, 'Closed', chattedAt(20, 15), false), talk(1, 'Open', chattedAt(19, 9))]),

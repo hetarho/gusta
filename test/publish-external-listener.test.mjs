@@ -510,15 +510,19 @@ test('a reader of the lobby gets its open conversations and nothing of a closed 
   say(past, 'never')
   say(closing, 'before')
   const response = await open('GET', `/api/events?after=${from}&streams=lobby`, { headers })
-  const live = events(response, 2)
+  const live = events(response, 3)
   const gone = new Promise(resolve => journal.subscribe(({ kind, data }) => { if (kind === 'conversations' && data.id === closing && !data.open) resolve() }))
   await conversations.setOpen('lobby', closing, false)
   await gone
+  // One that is closed already tells nothing more.
+  journal.append('lobby', 'conversations', { id: closing, title: SECRET, open: false }, closing)
   say(closing, 'after')
   say(kept, 'kept')
   const got = await live
   assert.deepEqual(texts(got), ['before', 'kept'])
-  assert.equal(got.length, 2)
+  // The page learns that the tab closed, so it reads the list again. Nothing else of it is told.
+  assert.deepEqual(got.filter(({ kind }) => kind === 'conversations').map(({ data }) => data), [{ id: closing, open: false }])
+  assert.equal(got.length, 3)
   // Nor in a replay, by id or in the list.
   assert.deepEqual(texts(await events(await open('GET', `/api/events?after=${from}&streams=lobby`, { headers }), 1)), ['kept'])
   assert.equal((await get(`/api/lobby/conversations/${closing}`)).status, 404)

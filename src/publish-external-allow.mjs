@@ -236,14 +236,15 @@ export function filterAnswer(name, value, grant) {
 /**
  * @param {import('./web-contract.mjs').ServerEvent} event replayed or live
  * @param {Set<string>} [openLobby] the ids of the lobby conversations that are tabs now. Another one gives nothing.
+ * @param {boolean} [closing] this live event closes a tab that the session could read. Only that it closed is told.
  * @returns {import('./web-contract.mjs').ServerEvent | null} the event with the data an external session may read
  */
-export function filterEvent(event, grant, openLobby = new Set()) {
-  const data = eventData(event, grant, openLobby)
+export function filterEvent(event, grant, openLobby = new Set(), closing = false) {
+  const data = eventData(event, grant, openLobby, closing)
   return data && { id: event.id, at: event.at, stream: event.stream, kind: event.kind, data, ...pick(event, ['conversation']) }
 }
 
-function eventData({ stream, kind, data, conversation: id }, grant, openLobby) {
+function eventData({ stream, kind, data, conversation: id }, grant, openLobby, closing) {
   if (stream.startsWith(ROOM)) {
     if (!inScope(grant, stream.slice(ROOM.length))) return null
     if (kind === 'frame') return shownFrame(data)
@@ -259,7 +260,11 @@ function eventData({ stream, kind, data, conversation: id }, grant, openLobby) {
     return kind === 'previews' ? previewChange(data, grant) : null
   }
   if (kind === 'frame') return grant.lobby && openLobby.has(id) ? shownFrame(data) : null
-  if (kind === 'conversations') return grant.lobby && openLobby.has(data?.id) ? conversation(data) : null
+  if (kind === 'conversations') {
+    if (!grant.lobby) return null
+    if (closing) return { id: data.id, open: false }
+    return openLobby.has(data?.id) ? conversation(data) : null
+  }
   return kind === 'notice' ? notice(data, grant) : null
 }
 

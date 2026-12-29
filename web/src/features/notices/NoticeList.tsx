@@ -16,7 +16,7 @@ function NoticeRow({ notice, unread, lang, read, open }: {
         <NoticeHead notice={notice} time={timeLabel(lang, notice.at)} lang={lang}>
           {!whole && <small>{notice.summary}</small>}
         </NoticeHead>
-        {unread && <span className="unread-dot" role="img" aria-label={t(lang, 'noticesUnread')} />}
+        {unread && <span className="notice-dot" role="img" aria-label={t(lang, 'noticesUnread')} />}
       </button>
       {whole && <div id={textId} className="notice-whole"><NoticeText notice={notice} lang={lang} follow={open} /></div>}
     </li>

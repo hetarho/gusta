@@ -227,7 +227,11 @@ test('an event names its conversation, and the lobby gives those of its open one
   }
   assert.equal(filterEvent(event('lobby', 'frame', frame, 1, 'd'), READER, OPEN), null)
   assert.equal(filterEvent(event('lobby', 'frame', frame), READER, OPEN), null)
-  assert.equal(filterEvent(event('lobby', 'conversations', record('d', { open: false }), 1, 'd'), READER, OPEN), null)
+  const closed = event('lobby', 'conversations', record('d', { open: false }), 1, 'd')
+  assert.equal(filterEvent(closed, READER, OPEN), null)
+  // The event that closes a tab says only that, and only to a reader of the lobby.
+  assert.deepEqual(filterEvent(closed, READER, OPEN, true).data, { id: 'd', open: false })
+  assert.equal(filterEvent(closed, GRANT, OPEN, true), null)
 
   const told = { ...noticeData('done'), conversation: { id: 'c', title: 't', root: '/secret' } }
   assert.deepEqual(filterEvent(event('lobby', 'notice', told), GRANT).data, { ...shownNotice('done'), conversation: { id: 'c', title: 't' } })

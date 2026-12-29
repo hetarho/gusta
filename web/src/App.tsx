@@ -7,7 +7,7 @@ import { lobbyStream, roomStream } from './api/transport';
 import { fitAboveKeyboard } from './app/keyboard';
 import { conversationRoom, lastConversation, openTabs, shownKey } from './app/places';
 import { holdAtTop } from './app/reveal';
-import { isSendBlocked, isWorking, ownerView, shownConversation, type createStore, type View } from './app/store';
+import { hasUnreadResult, isSendBlocked, isWorking, ownerView, shownConversation, type createStore, type View } from './app/store';
 import { fill, roomStatusLabel, t } from './i18n/strings';
 import { isPushPlace, type PushPlace } from './features/push/push';
 import { Screen } from './owner/Screen';
@@ -464,7 +464,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
               ) : (
                 <motion.div key="home" className="room-index">
                   <Home lang={lang} rooms={state.rooms} screens={state.ownerScreens}
-                    lastConversation={lastConversation(state.places[lobbyStream], Boolean(external))} unreadNotices={state.unreadNotices.length > 0}
+                    lastConversation={lastConversation(state.places[lobbyStream], Boolean(external))}
+                    unreadResult={hasUnreadResult(state, lobbyStream, Boolean(external))} unreadNotices={state.unreadNotices.length > 0}
                     unread={state.unread} navigate={openView} external={external} logout={store.logout} />
                 </motion.div>
               )}
