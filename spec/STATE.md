@@ -64,7 +64,6 @@ gusta-registered: true
 | T848 | The server answers Progress with free tasks and reservations | WEB ARCH | T845 T808 T809 T813 | todo |
 | T849 | The Progress tab shows only the work nobody has taken | WEB | T848 T808 T809 | todo |
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
-| T868 | Repair a check that failed before T845 | ARCH | - | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 
 ## work
