@@ -809,17 +809,6 @@ gusta-kind: sessions
 - 261229 suggest ARCH-5: move task check `node --test test/vibe-loop.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-task-check-publish.test.mjs test/work-groups-runner.test.mjs test/work-groups-lane-runner.test.mjs test/host-launch.test.mjs test/editor-chat.test.mjs` to the final gate (ARCH batch): it averaged 84s over 2 runs
 - 261229 decided ARCH-41 T753: 태스크 검사에 테스트용 깨끗한 환경을 어디서 줄까 → 검사를 실행하는 쪽: 명령 안의 `node --test` 호출에 package `test` 스크립트의 preload 옵션을 붙이고, 태스크 이전 커밋과의 비교도 같은 규칙으로 실행. 기록되는 명령은 쓴 그대로이고 다른 프로젝트의 명령은 preload가 없으면 바뀌지 않음 (alt: 세션 안내 문장만 고침, 빠뜨리면 또 실패 | 실행 쪽에서 `GUSTA_` 값만 지움, 공유 로그인 폴더를 못 막고 `GUSTA_DIFF_BASE`를 쓰는 명령이 깨짐 | `NODE_OPTIONS`로 전달, 테스트가 띄운 자식 프로세스까지 바뀜)
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T740 | taskenv | gusta-session-start-taskenv-3d42e401 | 71005487e73c | 2026-12-29T01:04Z |
-| T742 | taskenv | gusta-session-start-taskenv-3d42e401 | 71005487e73c | 2026-12-29T01:04Z |
-| T744 | taskenv | gusta-session-start-taskenv-3d42e401 | 71005487e73c | 2026-12-29T01:04Z |
-| T748 | taskenv | gusta-session-start-taskenv-3d42e401 | 71005487e73c | 2026-12-29T01:05Z |
-| T750 | taskenv | gusta-session-start-taskenv-3d42e401 | 71005487e73c | 2026-12-29T01:05Z |
-| T751 | taskenv | gusta-session-start-taskenv-3d42e401 | 71005487e73c | 2026-12-29T01:05Z |
-| T753 | taskenv | gusta-session-start-taskenv-3d42e401 | 7ce8398f9d4e | 2026-12-29T01:09Z |
-
 ## log
 - 261229 T753 done
 - 261229 ARCH r77, T753 planned; T740 T742 T744 T748 T750 T751 closed as not needed
