@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | lanehold | srv2304254 | autopilot | 2026-12-29T14:16Z | 2026-12-29T14:16Z | - | gusta-session-start-lanehold-8ede0841 | 98c94c34fa2a | 2f43727102109ffadd6057f0 |
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T14:18Z | 2026-12-29T14:54Z | - | gusta-session-start-yamrun1-bd521590 | 5bafbdbc6037 | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T14:18Z | 2026-12-29T14:58Z | T863 | gusta-session-start-yamrun1-bd521590 | 25754c9c2f09 | b1a81a369dd0099ed371abba |
 | codecopy | srv2304254 | autopilot | 2026-12-29T14:54Z | 2026-12-29T14:58Z | T862 | gusta-session-start-codecopy-3494739b | 06c23d377276 | ef64bbed5f2752a6bb0dab1f |
 
 ## inbox
