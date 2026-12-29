@@ -25,6 +25,7 @@ import { refusedGit } from './helpers/project-user.mjs'
 import { filterEvent } from '../src/publish-external-allow.mjs'
 import { renderIntake } from '../src/toolkit-doc.mjs'
 import { writeKitSecrets } from '../src/toolkit-secrets.mjs'
+import { accounts } from '../src/accounts.mjs'
 import { limitsRuntime, recordLimit, recordUsage } from '../src/provider-limits.mjs'
 import { CURRENT_KIT, lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
@@ -2481,6 +2482,47 @@ test('a chosen tool at its limit or signed out refuses the message with the reas
   await choose(null)
   await say('again')
   assert.equal(engines.length, 2, 'automatic goes on with the tool of the setting')
+})
+
+const labelsOf = tool => ['default', ...accounts().filter(entry => entry.tool === tool).map(({ label }) => label)]
+
+test('automatic leaves a tool whose accounts are all at their limit, returns after the reset, and stays where no other tool can run', async t => {
+  const { id, root, rooms, received, engines, signedIn, emit, opened, say } = twoTools(t)
+  execFileSync('git', ['init', '-q', root])
+  const runtime = await limitsRuntime(root), providers = () => opened().map(({ provider }) => provider)
+  // Every account that the machine of the test has.
+  const full = async (percent, tool = 'claude') => {
+    for (const account of labelsOf(tool)) await recordUsage(runtime, { tool, account, percent, resetAt: new Date(Date.now() + 3600000).toISOString() })
+  }
+  const turn = async text => { await say(text); emit({ type: 'answer', text: 'done' }) }
+  await turn('one')
+  await full(100)
+  signedIn.delete('codex')
+  await turn('two')
+  assert.deepEqual(providers(), ['claude'], 'a signed-out tool is no way on')
+  signedIn.add('codex')
+  await turn('three')
+  await turn('four')
+  assert.deepEqual([providers(), (await rooms.model(id)).tool], [['claude', 'codex'], 'codex'])
+  assert.equal(new Set(opened().map(({ conversation }) => conversation)).size, 1)
+  assert.deepEqual(engines.map(({ disposed }) => disposed), [true, false])
+  await full(10)
+  await turn('five')
+  assert.deepEqual(providers(), ['claude', 'codex', 'claude'])
+  await full(100)
+  await full(100, 'codex')
+  await turn('six')
+  assert.deepEqual([providers().length, received.at(-1).text], [3, 'six'], 'the tool itself says when its limit ends')
+})
+
+test('automatic passes over a tool that the project has no GUSTA for', async t => {
+  const { root, opened, emit, say } = twoTools(t)
+  execFileSync('git', ['init', '-q', root])
+  rmSync(path.join(root, '.agents'), { recursive: true })
+  for (const account of labelsOf('claude')) await recordLimit(await limitsRuntime(root), { kind: 'usage-limit', tool: 'claude', account })
+  await say('one')
+  emit({ type: 'answer', text: 'done' })
+  assert.deepEqual(opened().map(({ provider }) => provider), ['claude'])
 })
 
 test('a full group of models refuses the message of a chosen tool only when the model of the turn is in that group', async t => {

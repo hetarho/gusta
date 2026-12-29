@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r85 | Development and verification rules for the GUSTA kit.
+> r86 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -120,6 +120,7 @@ gusta-first: [1, 3, 5]
   - The session that saves a policy saves its interpretation with it: tools to use, tools and accounts excluded and the switch rule. The CLI routes loop units, work workers and reviewers, scouts, variants, probes and Yammy from the interpretation without a model call. ← constraints in the text hold, and waiting never calls a model
   - When the text no longer matches its saved interpretation, the CLI routes by the default policy and warns until a session interprets it again.
   - The 90% switch applies to accounts whose usage is known →=ARCH-16. Other accounts switch when they hit a limit.
+  - An automatic conversation of the lobby or of a room keeps the tools, the exclusions and the switch rule of the interpretation. Among the tools that these leave equal, the stored usage chooses →=ARCH-52.
   - Task `run:` lines and explicit pins apply within the interpretation. A reviewer still prefers a tool other than the author's.
     - A fix task that the loop writes after a review carries the `run:` written in the task it fixes, and none when that task has none. ← on its task's route a fix passed the same checks as on a stronger one (measured 261224)
   - By difficulty, a delegated session without a task `run:` gets its model and effort from the CLI by the difficulty of its work. No model call judges the difficulty. ← for an owner whose tool's own setting is its most expensive one, also for a simple search
@@ -193,7 +194,8 @@ gusta-first: [1, 3, 5]
     - An account's pace is the unused share of its longest whole-tool window divided by the time left until that window resets. ← quota left unused at a reset is lost
     - A shorter window does not count for the pace. It still counts for the account's figure and the switch rule.
     - An account without a figure or without a reset time on its longest window stands after the accounts with a pace, in the order of registration.
-    - The pace never orders tools. ← the `agents` policy orders tools
+    - The pace never orders the tools of a delegated session. ← the `agents` policy orders tools
+    - Only the orchestrator of an automatic conversation changes its tool by pace →=ARCH-52.
   - Limits and usage are recorded per tool and account. A session that hits a limit continues on the next account or tool without a model call.
   - Usage is known for every tool and account whose tool reports a figure GUSTA can read without reading a credential: in the events of a session, or through a command of the tool that calls no model. Every session GUSTA runs on an account records what it reports for that account.
     - Codex reports its usage windows through the `account/rateLimits/read` request of its app-server, which calls no model.
@@ -206,13 +208,15 @@ gusta-first: [1, 3, 5]
     - A group that GUSTA cannot match with listed models is not counted.
     - An account whose counted window is full counts as at its limit until that window resets. ← a session started on it would only fail and be started again
     - A read that fails, has no answer in time, meets a tool without the command or an account that is not signed in changes nothing: the account keeps the figure or the reason it had, and routing goes on as before. ← a look must never stop or redirect work
-  - A coordinator's briefing →=ARCH-45 reads again each account whose figure is older than ten minutes and whose tool has a command that calls no model. ← a window of five hours fills between two daily reads
+  - A coordinator's briefing →=ARCH-45 reads again each account whose figure is older than ten minutes and whose tool has a command that calls no model. ← a window of five hours fills between two reads of the server, and a machine without it reads once a day
   - GUSTA reads the usage and reset times of every signed-in account once a day, and of all of them at once when the owner asks for a refresh. ← the pace needs a current figure, also for an account that ran no session
+    - The hyper orchestrator's server also reads, every 30 minutes, each signed-in account whose tool has a command that calls no model. ← the orchestrator changes its tool by the stored figures →=ARCH-52, and a window of five hours fills between two daily reads
+    - An account that only a session can read stays at once a day. ← each such read uses quota
     - The read uses the tool's command that calls no model. Where a tool has none, it runs one session on the account with the tool's cheapest model and the shortest prompt. ← the owner accepts this quota for a known reset time
     - No other session runs only to read usage. An account at a limit, and an account the `agents` text excludes, is never read by a session.
     - On the hyper orchestrator's server the server starts the daily read. On a machine without it the first routing of a day starts it and does not wait for it.
   - On the hyper orchestrator's server every figure the server reads reaches the record that each project it hosts routes by. ← routing reads the project's record alone, and an account without a figure there stands last and is never tried
-    - This holds for the daily read, the owner's refresh and the read of an opened accounts view.
+    - This holds for the daily read, the read every 30 minutes, the owner's refresh and the read of an opened accounts view.
     - At its start and when a project is added, the server brings that project's record up to the figures it holds.
     - The server writes them as the second user →=ARCH-18. Routing reads no record of the server. ← the second user cannot read the service user's files
     - Of two figures of one account the one read later stands, whichever side read it. Each figure keeps the time it was read.
@@ -816,8 +820,37 @@ gusta-first: [1, 3, 5]
     - A coordinator's turn that works goes on and takes the owner's message as in any conversation →=ARCH-13.
     - The time limit of the run ends with it, and the conversation is the owner's from then on.
   - Reading the conversation, its sketch or its showcase takes nothing over.
+- ARCH-52 [o] The orchestrator of an automatic conversation moves to the account and the tool with room by the stored usage, before a limit stops it.
+  - It holds for every conversation of the lobby and of a room whose tool is automatic →=WEB-38. Both follow this one rule, each by the usage record it routes by →=ARCH-16. ← trying a tool to learn that it is full costs the owner a failed turn
+  - The default tool is the `orchestrator` setting. Without one, or when the `agents` policy does not allow that tool, it is the first signed-in tool of the policy.
+  - The pace is that of an account →=ARCH-16, in percent a day. The five-hour share is the used share of the account's whole-tool window of five hours, while that window runs.
+  - The account to use of a tool is chosen among its accounts that are signed in, not excluded and not at a limit, under the switch rule first →=ARCH-15:
+    - An account with a five-hour share under 90% comes before one at 90% or more. An account without that share counts as under 90%.
+    - Then the highest pace comes first. Accounts without a pace follow in the order of registration.
+  - A tool is short when the pace of its account to use is under 7% a day or the five-hour share of that account is 90% or more. That holds also under a policy without a switch rule.
+    - The pace of a tool is that of its account to use.
+    - A figure that is missing never makes a tool short.
+  - By its pace the default tool is left for another one only when both hold:
+    - The default tool is short.
+    - The other tool is not short, and its pace is at least twice that of the default tool.
+  - A tool without a pace is never a reason to move, on either side of that comparison.
+  - Of several such tools the one with the highest pace is taken. Equal ones follow the order of the policy.
+  - A conversation that moved returns with its next message once the default tool stands no worse by the limits and the switch rule, has a pace of at least 10% a day and a five-hour share under 90%. A default tool without a pace counts as having enough. ← with one threshold for both ways it would change its tool with every read
+    - Until then it stays on the tool it moved to, also where another tool has a higher pace.
+    - When the tool it moved to becomes short itself, the rule chooses again as from the default tool. The default is then taken back also below 10%, unless another tool meets both conditions above.
+  - A limit and the switch rule come before the pace, without the factor of two:
+    - A tool whose every account is at a limit is left for one that can run. A tool whose every account is past the switch rule is left for one with an account under it.
+    - Of several such tools the one that the conversation runs on stays unless it is short. Else a tool that is not short comes first, then the highest pace, then the order of the policy. A tool without a pace follows those with one. ← a short tool still answers, and one at its limit does not
+    - When no other tool stands better, the conversation stays and the tool says what is wrong.
+  - The other tool must be able to run in that place →=WEB-38. In a room it also needs GUSTA in the project →=WEB-46.
+  - The tool changes only between two messages. A working turn and a working run keep theirs, and the conversation continues from the saved history →=ARCH-12.
+  - The tool that a conversation moved to is remembered while the server runs. After a restart, and after the owner sets the conversation back to automatic, the rule starts from the default tool.
+  - The choice reads stored figures only. It calls no model and no command for usage, and a record that cannot be read leaves the default tool.
+  - A conversation with a chosen tool, the terminal Chat and the editor's Chat keep their tool. Their account follows the order above.
+  - Delegated sessions keep the order of their tools and accounts →=ARCH-15 →=ARCH-16.
 
 ## chg
+- r86 261229 ARCH-52+ ARCH-15✎ ARCH-16✎ The pace never ordered tools → it moves the orchestrator of an automatic conversation to another tool, and still never a delegated session. Usage read once a day → on the server also every 30 minutes where a command calls no model.
 - r85 261229 ARCH-35✎ Every inbox text in cfg.lang → a text the CLI words itself in Korean or English, English for any other language.
 - r84 261229 ARCH-43✎ ARCH-50✎ ARCH-51✎ A choice was refused in a turn the planning agent started → in the run's conversation until the owner takes it over. Unchanged project → the land branch where the last empty run left it. Added: two reasons a run stops, the planning record's stage during a run.
 - r83 261229 ARCH-47✎ ARCH-48✎ ARCH-49✎ An open report stayed → only while its session is registered. Added: a limit on the length of why and result, what built means for a reject, and that only a line of the kind waiting with an `until` clause takes no answer.

@@ -36,8 +36,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 85 | 85 | - | 0 |
-| WEB | 99 | 99 | - | 0 |
+| ARCH | 86 | 86 | - | 0 |
+| WEB | 100 | 100 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -65,6 +65,10 @@ gusta-registered: true
 | T813 | The reads of a comparison name the planning agent's pick | ARCH WEB | T801 T804 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
 | T831 | Fix review findings of T830 | ARCH | - | todo |
+| T826 | A coordinator's account follows the current pace and the five-hour share | ARCH | T825 | todo |
+| T827 | The lobby's automatic conversation follows the pace rule | ARCH WEB | T825 T826 | todo |
+| T828 | A room's automatic conversation follows the pace rule | ARCH WEB | T825 T826 | todo |
+| T829 | The server reads the usage every 30 minutes where no model is called | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -130,3 +134,5 @@ gusta-registered: true
 - gusta-implement-task T765 (previous and next button of a sketch and a showcase; independent)
 - gusta-implement-task T768 (the two dots of the lobby's row on home; independent)
 - gusta-implement-task T798 (Yammy as a planning agent: T798 and T799 first, then T800, then T801 T802 T803; T811 then T814 last)
+- gusta-implement-task T826 T829
+- gusta-implement-task T825 (the orchestrator changes its tool by the stored usage: T825 first, then T826, then T827 and T828; T829 is independent)
