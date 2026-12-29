@@ -234,6 +234,10 @@ import { ENV } from './env-names.mjs'
  * @property {{model: string, name: string}} [ran] the model of the last turn of `tool` since the server started, as its
  *   `answer` frame named it, and what a screen shows for it
  *
+ * @typedef {{at: number, minutes: number, least?: true}} PromptCache how long the next message still reads the prompt cache
+ *   (WEB-65). An `answer` frame has it as `cache`, only beside its `model` and only when it is known. `at`: the time of the
+ *   tool's last response in ms. `least`: the lifetime is at least `minutes`, else it is `minutes`. No external session gets it.
+ *
  * @typedef {object} Account one row of `GET /api/accounts` and of `POST /api/accounts/refresh` (WEB-10). The first
  *   asks each account by its tool's command that calls no model. The second reads every account once (ARCH-16), and a
  *   request while that read runs gets the same answer.

@@ -259,7 +259,7 @@ test('the lobby conversation needs the grant, and no frame shows accounts or set
   assert.deepEqual(filterEvent(event('lobby', 'frame', frame, 1, 'c'), READER, OPEN).data, frame)
   const cut = (stream, data) => filterEvent(event(stream, 'frame', data, 1, 'c'), READER, OPEN)?.data
   for (const stream of ['lobby', 'room:a']) {
-    assert.deepEqual(cut(stream, { type: 'answer', text: 't', error: true, approval: null, setting: { key: 'agents' }, learned: { id: 'c', line: 'l', days: [] }, failure: { account: 'secret' } }),
+    assert.deepEqual(cut(stream, { type: 'answer', text: 't', error: true, approval: null, setting: { key: 'agents' }, learned: { id: 'c', line: 'l', days: [] }, model: 'm', cache: { at: 1, minutes: 60 }, failure: { account: 'secret' } }),
       { type: 'answer', text: 't', error: true, approval: null })
     const ended = { type: 'answer', text: 'Request stopped.', error: true, stopped: true, written: 'Half', parts: [{ messages: ['q'], text: 'Half' }] }
     assert.deepEqual(cut(stream, { ...ended, model: 'secret' }), ended)

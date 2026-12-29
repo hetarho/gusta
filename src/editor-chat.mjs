@@ -71,6 +71,7 @@ export async function checkChatFolder(requested, cwd) {
 // `several`: ticking and one Send for a question that takes several options. It counts only beside `choices`.
 // `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
 // `model`: the model a turn ran, in its `answer` frame when it is known (WEB-38).
+//   With it comes `cache`, how long the next message still reads the prompt cache (WEB-65, src/prompt-cache.mjs).
 // `runs`: the client places the questions of work runs itself (WEB-39): the `questions` frame has `runs`.
 // `modelChoice()` and `storedLimits()`: see src/embedded-chat.mjs.
 // `mayDeliver()`: asked before a turn starts with the messages that waited. Unless it resolves to true, none starts.
@@ -114,7 +115,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   if (access !== undefined && (!AGENT_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
   const { skill } = provider && !instructions ? await coordinatorSkill(root, provider) : {}
   let active, approval, suggestion = null, disposed = false
-  let painted = 0, shown, ranModel, turnModels
+  let painted = 0, shown, ranModel, ranCache, turnModels
   const send = event => { if (!disposed) emit(event) }
   const shows = name => Array.isArray(accepts) && accepts.includes(name)
   const buttons = shows('choices'), ticks = shows('several'), passes = shows('passed'), namesModel = shows('model')
@@ -190,7 +191,12 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     const rest = PROGRESS_MS - (clock.now() - painted)
     if (activity !== shown || rest <= 0) {
       dropHeld()
-      return paint(text, activity, open)
+      paint(text, activity, open)
+      if (activity === 'waiting' && holding) {
+        holding = false
+        passWaiting()
+      }
+      return
     }
     held = [text, activity, open]
     if (trailing) return
@@ -222,7 +228,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     send({ type: 'plan', snapshot })
   }
   const chat = embeddedChat({ root, project: home, guarded, whole, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, storedLimits, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
-    onModel: name => { ranModel = name }, onSession: whole ? onSession : undefined, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
+    onModel: name => { ranModel = name }, onCache: cache => { ranCache = cache }, onSession: whole ? onSession : undefined, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
   const initial = await history()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
@@ -415,6 +421,8 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   let waiting = []
   // The working turn is a cut one that goes on after a restart.
   let goingOn = false
+  // That turn has not answered and waited for background work yet: what waits stays behind its first answer (WEB-9).
+  let holding = false
   const fits = entries => entries.map(entry => entry.text).join('\n\n').length <= MESSAGE_LIMIT
   const tooMuch = () => t('Waiting messages can contain up to 24,000 characters in total.', '대기 중인 메시지는 모두 합쳐 24,000자까지 보낼 수 있습니다.')
   // The working turn's own message and those passed to its session, in the order sent.
@@ -498,10 +506,10 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     waiting = waiting.filter(other => other !== entry)
     send({ type: 'waiting', id: entry.id, withdrawn: true })
   }
-  // Called whenever the session may take what waits: once it is ready, and when a message in front was withdrawn.
-  // A cut turn that goes on takes none of it: what waited then starts the next turn, in the order sent (WEB-9).
+  // Called whenever the session may take what waits: once it is ready, when a message in front was withdrawn, and when a
+  // cut turn that goes on first waits for background work. If that turn never does, what waits starts the next one.
   function passWaiting() {
-    if (goingOn) return
+    if (holding) return
     for (const entry of passable()) if (!pass(entry, () => leave(entry))) return
   }
   // Ends the exchange of the turn: what its session has not read waits, in the order sent.
@@ -641,12 +649,12 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     const speaker = fromCoordinator ? provider : null
     active = new AbortController()
     painted = 0
-    shown = ranModel = undefined
+    shown = ranModel = ranCache = undefined
     suggestion = null
     reported = null
     interrupted = false
     sent = [{ text: line, read: true }]
-    goingOn = delivered[0]?.again === true
+    goingOn = holding = delivered[0]?.again === true
     const { signal } = active, at = new Date().toISOString()
     // The turn keeps the choices it starts with, whatever it waits for before its tool runs (WEB-38).
     turnModels = fromCoordinator ? modelChoice?.() : undefined
@@ -695,7 +703,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     else if (passed) run = null
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
-    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel } : {}), ...(setting ? { setting } : {}), ...(card ? { learned: card } : {}),
+    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel, ...(ranCache ? { cache: ranCache } : {}) } : {}), ...(setting ? { setting } : {}), ...(card ? { learned: card } : {}),
       // Why the tool failed, for a client that acts on it. The message of the tool stays out.
       ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })

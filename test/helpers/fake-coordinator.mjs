@@ -64,6 +64,7 @@ else if (args.includes('--print') && prompt.endsWith('in background')) {
   // The session answers, stays open for its background task, reads one more line and ends with its input.
   const tasks = list => send({type:'system', subtype:'background_tasks_changed', tasks:list})
   const result = text => send({type:'result', subtype:'success', session_id:'example-session', result:text})
+  send({type:'user', isReplay:true, message:{role:'user', content:inline}})
   tasks([{task_id:'task-1', task_type:'local_bash'}])
   result('Started.')
   const content = ${claudeLine}

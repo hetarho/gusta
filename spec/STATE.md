@@ -69,9 +69,7 @@ gusta-registered: true
 | T849 | The Progress tab shows only the work nobody has taken | WEB | T848 T808 T809 | todo |
 | T850 | Planning puts tasks on the same files into one lane and makes one stage at a time | ARCH | - | todo |
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
-| T840 | An answer carries the lifetime of its prompt cache | WEB ARCH | - | todo |
 | T841 | The model control shows the time left of the prompt cache | WEB ARCH | T840 | todo |
-| T852 | A turn that goes on after a restart takes the waiting messages once it has answered | WEB ARCH | - | todo |
 | T853 | A turn that goes on after a restart shows the plan and the running work of the cut turn | ARCH WEB | T852 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 
@@ -90,7 +88,6 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 
 ## next
-- gusta-implement-task T840
 - gusta-implement-task T842
 - gusta-implement-task T808
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
@@ -143,3 +140,4 @@ gusta-registered: true
 - gusta-implement-task T842 (reservations: T842 to T845 in order, T850 beside them; T846 and T847 after T844; the web tasks T848 T849 and the guides T851 after the Yammy tasks)
 - gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
 - gusta-implement-task T852 (a turn that goes on after a restart: T852 first, then T853)
+- gusta-implement-task T841 T842
