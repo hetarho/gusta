@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| autoupd | srv2304254 | autopilot | 2026-12-29T02:51Z | 2026-12-29T02:51Z | T757 | gusta-session-start-autoupd-e394d1df | 1c2c8483805c | 19a1b296b02edef28b8872c2 |
+| autoupd | srv2304254 | autopilot | 2026-12-29T02:51Z | 2026-12-29T03:04Z | - | gusta-session-start-autoupd-e394d1df | fdcb59819069 | 19a1b296b02edef28b8872c2 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -816,7 +816,13 @@ gusta-kind: sessions
 - 261229 suggest ARCH-5: move task check `node --test '--test-skip-pattern=^맡김' test/work-autopilot.test.mjs` to the final gate (ARCH batch): it averaged 73s over 2 runs
 - 261229 decided T757: T757: (1) 프로젝트의 GUSTA 변경이 도는지 말하고 이동 중의 새 변경을 거절하려면 src/web-kit.mjs가, waits: answer를 없애려면 src/host-upgrade.mjs가 필요해 touches에 더했다. 대안: 저널만 보고 판단하고 거절은 후속 태스크로 미루기. (2) 대기 메시지를 적을 줄 아는 이전 서버는 얼려서 확인한 뒤 SIGKILL이 아니라 보통의 정지로 끝낸다. 대안: 모두 SIGKILL. 이유: SIGKILL이면 대기하던 메시지와 사진이 사라져 WEB-20을 어긴다. 그 서버의 정지는 도는 GUSTA 변경을 기다린다
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T757 | autoupd | gusta-session-start-autoupd-e394d1df | fdcb59819069 | 2026-12-29T03:04Z |
+
 ## log
+- 261229 T757 done
 - 261229 fix web: the back button always leaves the project for home, also after moving inside a showcase
 - 261229 sketch external-access-flow start
 - 261229 gusta-create-task WEB r89 -> T757 T758 T759 T760
@@ -836,4 +842,3 @@ gusta-kind: sessions
 - 261229 T748 done
 - 261229 T744 done
 - 261229 T742 done
-- 261229 T740 done
