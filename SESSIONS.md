@@ -806,6 +806,7 @@ gusta-kind: sessions
 - 261229 suggest ARCH-5: move task check `node --test test/chat-work-folder-secrets.test.mjs test/chat.test.mjs test/chat-progress.test.mjs test/chat-yammy.test.mjs test/editor-chat.test.mjs test/tui-coordinator.test.mjs test/work-monitor.test.mjs test/work-run-turn.test.mjs test/web-rooms.test.mjs test/web-notices.test.mjs test/coordinator-effort.test.mjs` to the final gate (ARCH batch): it averaged 76s over 2 runs
 - 261229 suggest T746: docs/design-notes.md의 Chat 진행 문단 두 줄이 T745·T746 뒤의 동작과 다르다: 조정자가 plan.json을 쓴다는 문장과 완료 비율이 계획 단계 수를 기준으로 한다는 문장. 추천: 계획은 vibe turn-plan으로 주고 비율은 단계가 담은 태스크 수(없으면 1)로 센다고 고친다. 두 태스크의 touches 밖이라 고치지 않았다.
 - 261229 suggest ARCH-5: move task check `node --test test/chat-progress.test.mjs test/vibe-loop-turn.test.mjs test/work-run-turn.test.mjs test/vibe-loop-landing.test.mjs` to the final gate (ARCH batch): it averaged 143s over 2 runs
+- 261229 suggest ARCH-5: move task check `node --test test/vibe-loop.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-task-check-publish.test.mjs test/work-groups-runner.test.mjs test/work-groups-lane-runner.test.mjs test/host-launch.test.mjs test/editor-chat.test.mjs` to the final gate (ARCH batch): it averaged 84s over 2 runs
 
 ## unlanded
 | id | tag | branch | commit | at |
