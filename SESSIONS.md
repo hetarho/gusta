@@ -817,6 +817,7 @@ gusta-kind: sessions
 - 261229 suggest ARCH-5: move task check `node --test '--test-skip-pattern=^맡김' test/work-autopilot.test.mjs` to the final gate (ARCH batch): it averaged 73s over 2 runs
 - 261229 decided T757: T757: (1) 프로젝트의 GUSTA 변경이 도는지 말하고 이동 중의 새 변경을 거절하려면 src/web-kit.mjs가, waits: answer를 없애려면 src/host-upgrade.mjs가 필요해 touches에 더했다. 대안: 저널만 보고 판단하고 거절은 후속 태스크로 미루기. (2) 대기 메시지를 적을 줄 아는 이전 서버는 얼려서 확인한 뒤 SIGKILL이 아니라 보통의 정지로 끝낸다. 대안: 모두 SIGKILL. 이유: SIGKILL이면 대기하던 메시지와 사진이 사라져 WEB-20을 어긴다. 그 서버의 정지는 도는 GUSTA 변경을 기다린다
 - 261229 decided T762: 세션 카드 아이콘의 휴대기기 판별 단어에 iOS를 더할까? → 더한다 (대안: 태스크에 적힌 iPhone, iPad, Android, Mobile, Tablet만). 이유: 서버는 iPhone과 iPad를 iOS로 적으므로 그대로 두면 컴퓨터로 보인다. 카드에서는 로비 읽기와 미사용 시간을 짧은 말로 적고 시트에는 전체 문장을 둔다
+- 261229 decided T766 WEB-10: 로비 행의 빈칸을 추천안으로 채웠습니다. 마지막 대화는 닫힌 대화까지 세고 빈 대화는 세지 않습니다. 대화가 없으면 지금의 안내 문구를 그대로 둡니다. 외부 세션에는 읽을 수 있는 열린 대화만 보이고, 없으면 안내 문구가 보입니다. 대안은 열린 대화만 세는 것이었는데, 탭을 닫으면 마지막 대화가 바뀌어 보여 고르지 않았습니다.
 
 ## unlanded
 | id | tag | branch | commit | at |
