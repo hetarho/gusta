@@ -819,6 +819,7 @@ gusta-kind: sessions
 | T755 | diffdef | gusta-session-start-diffdef-4c774364 | 8daf291d30f9 | 2026-12-29T02:22Z |
 
 ## log
+- 261229 fix web composer: a pasted screenshot attaches like a chosen photo
 - 261229 T755 done
 - 261229 T754 done
 - 261229 gusta-create-task ARCH r78 -> T754 T755 T756
@@ -838,4 +839,3 @@ gusta-kind: sessions
 - 261229 T738 done
 - 261229 T737 done
 - 261229 T745 done
-- 261229 T749 done
