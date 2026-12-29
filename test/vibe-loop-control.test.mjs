@@ -440,6 +440,37 @@ test('a report another session left here stays untouched, and what a unit writes
   assert.equal(await git(root, 'show', `HEAD:${tracked}`), asCommitted.trim())
 })
 
+test('a timed-out merge with a modify/delete conflict leaves the next unit a normal checkout', async (t) => {
+  const { root } = await fixture(t, 1), file = 'conflicted.txt'
+  await writeFile(path.join(root, file), 'base\n')
+  await git(root, 'add', file); await git(root, 'commit', '-qm', 'base file')
+  await git(root, 'switch', '-qc', 'other')
+  await writeFile(path.join(root, file), 'other side\n')
+  await git(root, 'commit', '-qam', 'modify file')
+  await git(root, 'switch', '-q', 'main')
+  await git(root, 'rm', file); await git(root, 'commit', '-qm', 'delete file')
+  const parent = await git(root, 'rev-parse', 'HEAD')
+  let calls = 0
+  const result = await vibeLoop({ ...options(root), maxUnits: 2 }, {
+    preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
+    execute: async () => {
+      if (++calls === 1) {
+        await assert.rejects(git(root, 'merge', '--no-edit', 'other'), { code: 1 })
+        assert.match(await git(root, 'status', '--porcelain'), /^DU conflicted\.txt$/m)
+        return { exitCode: 1, stopped: 'unit-timeout', result: null }
+      }
+      await assert.rejects(git(root, 'rev-parse', '--verify', '--quiet', 'MERGE_HEAD'), { code: 1 })
+      assert.equal(await git(root, 'status', '--porcelain'), '')
+      const ref = await git(root, 'for-each-ref', '--format=%(refname)', 'refs/gusta/units')
+      assert.equal(await git(root, 'show', `${ref}:${file}`), 'other side')
+      return code(root)
+    }
+  })
+  assert.equal(result.ok, true, result.error)
+  assert.equal(calls, 2)
+  assert.equal(await git(root, 'show', '-s', '--format=%P', 'HEAD'), parent)
+})
+
 for (const permanent of [false, true]) test(`manifest write failure is retried without resetting units; permanent=${permanent}`, async (t) => {
   const { root } = await fixture(t)
   let calls = 0, failures = 0

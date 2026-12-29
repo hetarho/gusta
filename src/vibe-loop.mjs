@@ -17,7 +17,7 @@ import { compareTaskChecks } from './task-check-compare.mjs'
 import { failureText, oneSpaced, repairOlder, writeRepairTask } from './repair-task.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { vibeCIWait, interruptibleSleep } from './vibe-ci.mjs'
-import { git, gitInput, inspectWorkspace } from './workspace.mjs'
+import { git, gitInput, gitOperation, inspectWorkspace } from './workspace.mjs'
 import { mergeCheckout } from './git-merge.mjs'
 import { designOf } from './interactive-state.mjs'
 import { readTimings, recordTiming, timingKey, measured, snapshotTrees, taskCheckRows, taskCheckSummary } from './check-cache.mjs'
@@ -1141,6 +1141,10 @@ export async function vibeLoop(options = {}, injected = {}) {
   // parent), the tree returns to HEAD, and the next fresh unit gets the snapshot to restore. The work
   // copy carries the ref to the remote (loop-remote.mjs). A report that was there before the unit stays as it was.
   const keepLeftover = async (task, cause, suffix = '') => {
+    // Quit the operation without resetting the index or changing the files about to be saved.
+    const operation = await gitOperation(root)
+    const command = { MERGE_HEAD: 'merge', CHERRY_PICK_HEAD: 'cherry-pick', REVERT_HEAD: 'revert' }[operation]
+    if (command) await git(root, [command, '--quit'])
     const reports = await readReports()
     const unchanged = [...otherReports].filter(([file, was]) => {
       const now = reports.get(file)
@@ -1156,6 +1160,10 @@ export async function vibeLoop(options = {}, injected = {}) {
     await git(root, ['update-ref', ref, commit])
     const files = (await git(root, ['diff', '--name-only', head, commit])).trim().split('\n').filter(Boolean)
     const scope = ['--', '.', ...[...otherReports.keys()].map((file) => `:(exclude,literal)${file}`)]
+    const conflicts = (await git(root, ['diff', '--name-only', '--diff-filter=U', '-z', ...scope])).split('\0').filter(Boolean)
+    // Restore cannot remove a path absent from HEAD while its index entry is unmerged.
+    // The snapshot is already safe, so collapse just those entries before restoring the scope.
+    if (conflicts.length) await git(root, ['update-index', '--add', '--remove', '--', ...conflicts])
     const untracked = (await git(root, ['ls-files', '--others', '--exclude-standard', '-z', ...scope])).split('\0').filter(Boolean)
     await git(root, ['restore', '--source=HEAD', '--staged', '--worktree', ...scope])
     if (untracked.length) await git(root, ['clean', '-f', '--quiet', '--', ...untracked.map((file) => `:(literal)${file}`)])
