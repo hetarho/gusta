@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r90 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r91 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -739,6 +739,7 @@ gusta-first: [1, 2, 5]
   - Both are read from the project's files and its coordination record, as the second user →=ARCH-18. Reading them calls no model →~WEB-4, starts no session and changes nothing.
   - A view shows one topic: the newest one without a choice. Where several wait, one line names how many and switches between them.
   - One option fills the view, shown from its preview address, and the owner uses it there. A swipe sideways goes to the next option, and marks show which of how many is shown. ← on a phone options side by side are too small to judge →~WEB-37
+  - The line of the marks has a button at each end, to the previous and to the next option, in Sketch and Showcase alike. It lies under the option and covers none of it. At the first and at the last option the sign on the button that leads nowhere is dimmed. A topic of one option has neither button nor marks. ← the shown option is a page of its own and takes the swipe that starts on it
   - The control plane's pages frame addresses of the preview channel only: those under the preview base →=WEB-6 and, without a connected domain, the server's preview addresses on the private network. They frame no other origin, and no page frames the control plane.
     - The framed page is of another origin: it reads nothing of the control plane and cannot move the room's page to another address. ← an option is code a session wrote
     - An option whose address is not one of these is not framed and offers its words and Open alone, without the picks.
@@ -978,6 +979,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r91 261229 WEB-53✎ Moving between options by a swipe or a mark alone → also by a previous and a next button at the ends of the line of marks.
 - r90 261229 WEB-41✎ WEB-61✎ WEB-62+ External access and pairing laid every choice, code and session out on the tab → a card for each with its state, and a sheet for choices, code and approval. Connection tab in the order pair another device, preview domain, external access → external access, add a device, preview domain. A landed work folder was removed while a sketch was shown from it → stays until the sketch server ends.
 - r89 261229 WEB-9✎ WEB-20✎ WEB-21✎ WEB-46✎ A move waits without a limit for every open answer, with a button to move now → waits for none, cuts the open turns and lets them go on. A project's older GUSTA updated only by the owner's press in each room → by the server itself after its start, with the button left for one that failed. A cut turn in a held room waits for the update → goes on after the try, also when the update could not run.
 - r88 261228 WEB-36✎ The plan's bar and the pill counted finished steps of all steps → the bar has one part for each step as wide as its amount, and both show the share done as a percentage.
