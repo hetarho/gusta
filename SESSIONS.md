@@ -834,6 +834,7 @@ gusta-kind: sessions
 - 261229 decided ARCH-47: 에이전트 검사 결과의 자리(틈 읽기가 ARCH-47과 태스크의 충돌로 짚음) → 태스크 자신의 에이전트 검사는 그 태스크의 result에, 마지막 관문의 검사는 실행 기록에 둔다. 실행 요약은 돌지 않았거나 통과하지 못한 검사를 알린다. spec/reports/만 바뀐 반영(삭제 포함)은 릴리스로 치지 않는다 (alt: 모두 실행 기록에 둔다) ← 사실 하나에 자리 하나
 
 ## log
+- 261229 ideation yammy-proposals converted: ARCH r82, WEB r95, T798-T811
 - 261229 sketch yammy-proposals start
 - 261229 gusta-update-ssot ARCH WEB start (request: status tabs, inbox levels, no reports)
 - 261229 sketch status-tabs-inbox-levels start
@@ -853,4 +854,3 @@ gusta-kind: sessions
 - 261229 T760 done
 - 261229 T761 done
 - 261229 T759 done
-- 261229 ideation exhibit-next-button converted; T765 created
