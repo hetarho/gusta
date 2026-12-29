@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | lanehold | srv2304254 | autopilot | 2026-12-29T14:16Z | 2026-12-29T14:16Z | - | gusta-session-start-lanehold-8ede0841 | 98c94c34fa2a | 2f43727102109ffadd6057f0 |
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T14:18Z | 2026-12-29T14:54Z | T811 | gusta-session-start-yamrun1-bd521590 | 5bafbdbc6037 | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T14:18Z | 2026-12-29T14:54Z | - | gusta-session-start-yamrun1-bd521590 | 5bafbdbc6037 | b1a81a369dd0099ed371abba |
 | codecopy | srv2304254 | autopilot | 2026-12-29T14:54Z | 2026-12-29T14:54Z | - | gusta-session-start-codecopy-3494739b | 3f2853554c1c | ef64bbed5f2752a6bb0dab1f |
 
 ## inbox
@@ -78,8 +78,10 @@ gusta-kind: sessions
 | T859 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 06118681624f | 2026-12-29T14:38Z |
 | T860 | cutturn | gusta-session-start-cutturn-b03e714b | 20569524a450 | 2026-12-29T14:43Z |
 | T861 | yamrun1 | gusta-session-start-yamrun1-bd521590 | ce8990d3e366 | 2026-12-29T14:45Z |
+| T811 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 5bafbdbc6037 | 2026-12-29T14:54Z |
 
 ## log
+- 261229 T811 done
 - 261229 T811: run-next --file이 옵션을 확인해 임시 선택을 기록
 - 261229 gusta-update-ssot ARCH start
 - 261229 T861 done
@@ -99,4 +101,3 @@ gusta-kind: sessions
 - 261229 gusta-update-ssot WEB ARCH start
 - 261229 T810 done
 - 261229 ideation lane-reservation converted: ARCH-53 ARCH-54 WEB-54, T842-T851
-- 261229 gusta-update-ssot ARCH WEB start
