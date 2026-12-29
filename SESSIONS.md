@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T10:26Z | T800 | gusta-session-start-yamrun1-bd521590 | afc1d9df649a | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T10:26Z | - | gusta-session-start-yamrun1-bd521590 | afc1d9df649a | b1a81a369dd0099ed371abba |
 | qcoord | srv2304254 | autopilot | 2026-12-29T10:15Z | 2026-12-29T10:25Z | T819 | gusta-session-start-qcoord-f6edf71b | f3178adf19b7 | 6d00b3c2816ed79bdcf551a9 |
 
 ## inbox
@@ -855,8 +855,10 @@ gusta-kind: sessions
 | T817 | yamrun1 | gusta-session-start-yamrun1-bd521590 | d70869ba39a4 | 2026-12-29T10:18Z |
 | T815 | qcoord | gusta-session-start-qcoord-f6edf71b | d6f4baa479ca | 2026-12-29T10:19Z |
 | T818 | qcoord | gusta-session-start-qcoord-f6edf71b | 343ebbbaf947 | 2026-12-29T10:23Z |
+| T800 | yamrun1 | gusta-session-start-yamrun1-bd521590 | afc1d9df649a | 2026-12-29T10:26Z |
 
 ## log
+- 261229 T800 done
 - 261229 T818 done
 - 261229 T815 done
 - 261229 T817 done
@@ -876,4 +878,3 @@ gusta-kind: sessions
 - 261229 T774 T775 integrated
 - 261229 T781 integrated
 - 261229 fix test: web-kit retries the removal of its temporary project
-- 261229 gusta-update-ssot WEB r98, T815 planned: starts after work group sttabs
