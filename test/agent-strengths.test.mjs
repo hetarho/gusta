@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
+import { buildCatalog } from '../src/agent-catalog.mjs'
 import { strengthsCLI } from '../src/agent-strengths-cli.mjs'
 import { SHIPPED_STRENGTHS as shipped } from '../src/agent-strengths-table.mjs'
-import { readStrengths, strengthErrors, strengthOf, strengthsFile } from '../src/agent-strengths.mjs'
-import { machineFile } from '../src/project-registry.mjs'
+import { readStrengths, strengthErrors, strengthOf, strengthsFile, validRanking } from '../src/agent-strengths.mjs'
+import { machineFile, savePrivate } from '../src/project-registry.mjs'
+import { applySettings } from '../src/settings.mjs'
+import { renewStrengths, restoreStrengths } from '../src/strengths-renew.mjs'
+import { WORK_KINDS } from '../src/work-ranking.mjs'
 
 const opus = strengthOf(shipped, 'claude', 'opus')
 const astra = strengthOf(shipped, 'codex', 'gpt-6.3-astra')
@@ -106,4 +113,102 @@ test('agents strengths prints the table, source credits and dates in text and JS
   for (const entry of shipped.entries) {
     for (const field of ['family', 'good', 'weak', 'fits']) assert.ok(text.includes(entry[field]))
   }
+  // Prints the ranking per kind, highest first, ending each kind with models without a score.
+  assert.match(text, new RegExp(`^Ranking per kind · ${shipped.ranking.date}$`, 'm'))
+  for (const kind of WORK_KINDS) {
+    const line = text.split('\n').find(row => row.startsWith(`  ${kind} `))
+    assert.ok(line, kind)
+    const scores = [...line.split('no score:')[0].matchAll(/\b(\d+)\b(?=\s*(?:·|$))/g)].map(([, n]) => Number(n))
+    for (let i = 1; i < scores.length; i++) assert.ok(scores[i - 1] >= scores[i], `${kind}: ${line}`)
+  }
+  const writeLine = text.split('\n').find(row => row.startsWith('  write '))
+  assert.match(writeLine, /no score: .*fable 5\.2/)
+})
+
+test('local file without a ranking or with an invalid or older one falls back to the shipped ranking while keeping valid entries', async () => {
+  assert.ok(validRanking(shipped.ranking))
+  assert.equal(shipped.ranking.date, shipped.date)
+  const updated = { ...opus, good: 'revised advice', date: '2026-12-29' }
+
+  // Older version file without a ranking key: reads shipped ranking beside the local entry.
+  const withoutRanking = await readStrengths({ read: () => record([updated]) })
+  assert.deepEqual(strengthOf(withoutRanking, 'claude', 'opus'), updated)
+  assert.deepEqual(withoutRanking.ranking, shipped.ranking)
+
+  // Invalid saved ranking is dropped as a whole, while the table beside it stays valid.
+  const emptyScores = Object.fromEntries(WORK_KINDS.map(kind => [kind, {}]))
+  const badRankings = [
+    null, 'bad', {}, { date: '2026-12-29' },
+    { date: '2026-02-30', scores: emptyScores },
+    { date: '2026-12-29', scores: { code: { 'opus@5.6': 90 } } },
+    { date: '2026-12-29', scores: { ...emptyScores, code: { 'opus@5.6': 101 } } },
+    { date: '2026-12-29', scores: { ...emptyScores, code: { 'opus@5.6': 90.5 } } },
+    { date: '2026-12-29', scores: { ...emptyScores, code: { 'bad key': 90 } } },
+    { date: '2026-12-29', scores: emptyScores, extra: 1 },
+  ]
+  for (const ranking of badRankings) {
+    const table = await readStrengths({ read: () => JSON.stringify({ schemaVersion: 1, date: '2026-12-29', entries: [updated], ranking }) })
+    assert.deepEqual(strengthOf(table, 'claude', 'opus'), updated)
+    assert.deepEqual(table.ranking, shipped.ranking)
+  }
+
+  // Date comparison: later wins, saved wins a tie, older falls back to shipped.
+  const savedScores = { ...emptyScores, code: { 'opus@5.6': 77 } }
+  const older = await readStrengths({ read: () => JSON.stringify({ schemaVersion: 1, date: '2026-12-29', entries: [updated], ranking: { date: '2026-12-27', scores: savedScores } }) })
+  assert.deepEqual(older.ranking, shipped.ranking)
+  const tie = await readStrengths({ read: () => JSON.stringify({ schemaVersion: 1, date: shipped.date, entries: [updated], ranking: { date: shipped.date, scores: savedScores } }) })
+  assert.deepEqual(tie.ranking, { date: shipped.date, scores: savedScores })
+  const newer = await readStrengths({ read: () => JSON.stringify({ schemaVersion: 1, date: '2026-12-29', entries: [updated], ranking: { date: '2026-12-29', scores: savedScores } }) })
+  assert.deepEqual(newer.ranking, { date: '2026-12-29', scores: savedScores })
+})
+
+test('restore brings back the ranking together with its table, and null for a file without a ranking', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-strengths-restore-')), kept = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = root
+  t.after(() => { kept === undefined ? delete process.env.XDG_CONFIG_HOME : process.env.XDG_CONFIG_HOME = kept; return rm(root, { recursive: true, force: true }) })
+  await mkdir(path.join(root, 'gusta'), { recursive: true })
+  await writeFile(machineFile('SETTINGS.md'), applySettings(null, { orchestrator: 'claude' }))
+
+  // Start from a legacy file written without a ranking.
+  const legacyEntry = { ...opus, good: 'before ranking existed', date: '2026-12-29' }
+  await savePrivate(strengthsFile(), { schemaVersion: 1, date: '2026-12-29', entries: [legacyEntry] })
+  assert.deepEqual((await readStrengths()).ranking, shipped.ranking)
+
+  const makeRows = rank => [
+    { id: 'r1', source: 'arena', board: 'agent', family: 'opus', version: '5.6', effort: 'high', rank, date: '2027-01-08' },
+    { id: 'r2', source: 'arena', board: 'agent_steerability', family: 'opus', version: '5.6', effort: 'high', rank, date: '2027-01-08' },
+  ]
+  const runRenew = (nowIso, rank, good, digest) => renewStrengths({ cwd: root, env: {} }, {
+    now: () => Date.parse(nowIso),
+    limitsDirectory: async () => null,
+    catalog: async () => buildCatalog({ claude: { installed: true, loggedIn: true, models: [{ model: 'opus', efforts: ['high'] }] } }),
+    collect: async () => ({ rows: makeRows(rank), digest }),
+    inspect: async () => ({ providers: [{ provider: 'claude', compatible: true }] }),
+    isolate: async () => [],
+    execute: async () => ({ entries: [{ family: 'opus', version: '5.6', good, weak: opus.weak, fits: opus.fits, figures: ['r1'] }] }),
+  })
+
+  // First renewal over a legacy file: restore brings back the legacy table and shipped ranking (previous.ranking was null).
+  assert.equal((await runRenew('2027-01-10T09:00:00.000Z', 1, 'renewed once', 'd1')).status, 'renewed')
+  const r1 = await readStrengths()
+  assert.equal(strengthOf(r1, 'claude', 'opus').good, 'renewed once')
+  assert.equal(r1.ranking.date, '2027-01-10')
+  assert.equal(r1.ranking.scores.review['opus@5.6'], 100)
+
+  assert.equal((await restoreStrengths()).status, 'restored')
+  const restoredLegacy = await readStrengths()
+  assert.equal(strengthOf(restoredLegacy, 'claude', 'opus').good, 'before ranking existed')
+  assert.deepEqual(restoredLegacy.ranking, shipped.ranking)
+
+  // Two renewals in a row: restore brings back the first renewal's ranking together with its table.
+  assert.equal((await runRenew('2027-01-12T09:00:00.000Z', 2, 'first renewed', 'd2')).status, 'renewed')
+  const firstTable = await readStrengths()
+  assert.equal((await runRenew('2027-01-20T09:00:00.000Z', 20, 'second renewed', 'd3')).status, 'renewed')
+  const secondTable = await readStrengths()
+  assert.notDeepEqual(secondTable.ranking, firstTable.ranking)
+
+  assert.equal((await restoreStrengths()).status, 'restored')
+  const backToFirst = await readStrengths()
+  assert.equal(strengthOf(backToFirst, 'claude', 'opus').good, 'first renewed')
+  assert.deepEqual(backToFirst.ranking, firstTable.ranking)
 })

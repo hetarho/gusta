@@ -132,7 +132,10 @@ test('the project user gets the table at the start, after a renewal and after a 
     return { models, strengths }
   }
   const textOf = async file => (await brief(file)).models.find(({ model }) => model === 'opus').strength.good
-  const same = async () => assert.deepEqual(await brief(user.file), await brief(strengthsFile()))
+  const same = async () => {
+    assert.deepEqual(await brief(user.file), await brief(strengthsFile()))
+    assert.deepEqual((await readStrengths({ file: user.file })).ranking, (await readStrengths()).ranking)
+  }
   const first = await textOf(strengthsFile())
   // Whatever the project user had before does not stay.
   await savePrivate(user.file, { ...renewed, entries: [{ ...opus, good: 'of the rooms alone' }] })
@@ -161,10 +164,10 @@ test('the project user gets the table at the start, after a renewal and after a 
   await until(async () => await textOf(user.file) === first)
   await same()
 
-  // Once for the user, whatever the number of projects, and nothing but the table.
+  // Once for the user, whatever the number of projects, and nothing but the table and its ranking.
   for (const { argv, input, code } of user.handed) {
     assert.deepEqual([argv, code], [['/opt/copy/bin/node', '/opt/copy/gusta/bin/gusta.mjs', 'agents', 'strengths', 'take'], 0])
-    assert.deepEqual(Object.keys(input), ['schemaVersion', 'date', 'entries'])
+    assert.deepEqual(Object.keys(input), ['schemaVersion', 'date', 'entries', 'ranking'])
   }
   // A check on the same day hands nothing over, and the first one of the next day does.
   assert.equal((await world.ticks[0]())[1], false)
@@ -198,10 +201,15 @@ test('the side that takes the table checks it, and a faulty one changes nothing'
   const before = await readFile(strengthsFile(), 'utf8')
   assert.deepEqual(Object.keys(JSON.parse(before)), ['schemaVersion', 'date', 'entries', 'checkedAt'])
   for (const faulty of ['', 'null', '[]', { ...table, schemaVersion: 99 }, { ...table, date: 'today' }, { ...table, entries: [] }, { ...table, entries: [null] },
-    { ...table, entries: [opus, { ...opus, good: 'see `rm` now' }] }, { ...table, entries: [{ ...opus, extra: 1 }] }]) {
+    { ...table, entries: [opus, { ...opus, good: 'see `rm` now' }] }, { ...table, entries: [{ ...opus, extra: 1 }] },
+    { ...table, ranking: { date: opus.date, scores: {} } }, { ...table, ranking: 'invalid' }]) {
     await assert.rejects(take(faulty), /nothing written/)
   }
   assert.equal(await readFile(strengthsFile(), 'utf8'), before)
+  // A valid ranking is stored beside the table and read back.
+  const customRanking = { date: opus.date, scores: { ...shipped.ranking.scores, code: { 'opus@5.6': 88 } } }
+  assert.deepEqual(JSON.parse(await take({ ...table, ranking: customRanking })), { status: 'taken', date: opus.date })
+  assert.deepEqual((await readStrengths()).ranking, customRanking)
   // It is the server's command: the help leaves it out, and the table says whose it is.
   assert.doesNotMatch(await cli(['--help']), /\btake\b/)
   const shown = await cli([])

@@ -56,9 +56,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
-| T869 | The weekly renewal saves a ranking of the models per kind of work | ARCH | - | todo |
-| T870 | One pure function scores the tools and accounts for a session | ARCH | T869 | todo |
-| T871 | A task names its kind of work | ARCH | T870 | todo |
 | T872 | The router orders delegated sessions by the score | ARCH | T870 | todo |
 | T873 | The loop and comparisons pass the kind of work | ARCH | T871 T872 | todo |
 | T874 | Automatic conversations choose their tool by the same score | ARCH WEB | T870 T872 | todo |
@@ -82,6 +79,8 @@ gusta-registered: true
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 
 ## next
+- gusta-implement-task T872
+- gusta-implement-task T857
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)

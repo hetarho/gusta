@@ -2,7 +2,7 @@
 gusta-kind: task
 ---
 # T<###> <title>
-> st:todo | ssot:<ID>-<n> <ID>-<n> | base:<ID>@<rev> | dep:- | touches:- | lane:- | explore:- | run:<tool>/<model>@<effort> or -> | ref:- | kit:-
+> st:todo | ssot:<ID>-<n> <ID>-<n> | base:<ID>@<rev> | dep:- | touches:- | lane:- | explore:- | run:<tool>/<model>@<effort> or -> | kind:<kind> or - | ref:- | kit:-
 
 ## goal
 <one line>

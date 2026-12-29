@@ -7,7 +7,7 @@ import { readVerificationPlan } from './verification-plan.mjs'
 import { productStage, readScripts, declaredChecks, e2eIssues } from './e2e-policy.mjs'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { sections, repeatedSections, tableRows, quoteLine, quoteFields, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, EXIT_LINE, EFFORTS, RUN, runValue, refValue, isBranch, kitValue, parseKitRef, SESSION_TAG, ISO_UTC, INBOX_LINE, parseSsot, references, refId } from './spec-format.mjs'
+import { sections, repeatedSections, tableRows, quoteLine, quoteFields, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, EXIT_LINE, EFFORTS, RUN, runValue, refValue, isBranch, kitValue, parseKitRef, TASK_KINDS, kindValue, SESSION_TAG, ISO_UTC, INBOX_LINE, parseSsot, references, refId } from './spec-format.mjs'
 import { touchesErrors, isTestPath, TASK_BUDGET } from './work-policy.mjs'
 import { dependencyErrors, laneErrors, laneValue, unitKey, byId } from './task-graph.mjs'
 import { declaredFiles, sharedFiles } from './task-choice.mjs'
@@ -702,6 +702,8 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     // 실행 추천은 형식만 본다 — 그 모델이 있는지는 기기마다 다르다(gusta agents).
     const run = runValue(fields.get('run'))
     if (run && !RUN.test(run)) errors.push(`tasks/${file}: run 형식 오류: ${run} (<claude|codex|agy>/<model>@<${EFFORTS.join('|')}>|-)`)
+    const kind = kindValue(fields.get('kind'))
+    if (kind && !TASK_KINDS.includes(kind)) errors.push(`tasks/${file}: kind 형식 오류: ${kind} (${TASK_KINDS.join('|')}|-)`)
     // 시안 참조도 형식만 본다 — 그 브랜치가 있는지는 원격·기기마다 다르다.
     const ref = refValue(fields.get('ref'))
     if (ref && !isBranch(ref)) errors.push(`tasks/${file}: ref 형식 오류: ${ref} (<branch>|-)`)

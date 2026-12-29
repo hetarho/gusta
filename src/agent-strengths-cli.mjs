@@ -1,12 +1,13 @@
 import { text as wholeText } from 'node:stream/consumers'
 import { parseArgs } from 'node:util'
-import { modelKey, readStrengths, strengthErrors, strengthsFile } from './agent-strengths.mjs'
+import { modelKey, readStrengths, strengthErrors, strengthsFile, validRanking } from './agent-strengths.mjs'
 import { SHIPPED_STRENGTHS } from './agent-strengths-table.mjs'
 import { printJSON } from './cli-json.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { savePrivate } from './project-registry.mjs'
 import { globalsHandedOver } from './settings.mjs'
 import { renewalState, renewStrengths, restoreStrengths } from './strengths-renew.mjs'
+import { orderedScores, WORK_KINDS } from './work-ranking.mjs'
 
 const help = `gusta agents strengths [--json]
 Show what each model does well, its weaknesses and suitable work, with the dated figures and sources, how the last
@@ -26,6 +27,10 @@ const time = iso => {
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`
 }
 const modelName = ({ family, version }) => [family, version].filter(Boolean).join(' ')
+const keyLabel = key => {
+  const [family, version] = key.split('@')
+  return version && version !== 'null' ? `${family} ${version}` : family
+}
 const effortOf = ({ effort }) => effort ? '@' + effort : ''
 
 // Ranks that differ, as `agent@max #2 → #3`. `-`: no such figure on that side.
@@ -35,12 +40,13 @@ function rankChanges(before, after) {
   const moved = [...new Set([...old.keys(), ...now.keys()])].filter(key => old.get(key) !== now.get(key))
   return moved.length ? moved.map(key => `${key} ${old.get(key) ?? '-'} → ${now.get(key) ?? '-'}`).join(' · ') : 'the same ranks at a later date'
 }
-function changeLines(models, entries) {
-  if (!models.length) return ['  Nothing']
+function changeLines(models, entries, ranking = []) {
   const table = new Map(entries.map(entry => [modelKey(entry), entry]))
-  return models.flatMap(model => model.before === null ? [`  ${modelName(model)} · new`] : [`  ${modelName(model)}`,
+  const lines = models.flatMap(model => model.before === null ? [`  ${modelName(model)} · new`] : [`  ${modelName(model)}`,
     ...['good', 'weak', 'fits'].filter(field => model.before[field]).map(field => `    ${field[0].toUpperCase() + field.slice(1)} was  ${model.before[field]}`),
     ...(model.before.figures ? [`    Ranks  ${rankChanges(model.before.figures, table.get(modelKey(model))?.figures ?? [])}`] : [])])
+  if (ranking.length) lines.push(`  Ranking order changed: ${ranking.join(', ')}`)
+  return lines.length ? lines : ['  Nothing']
 }
 
 const HANDED_OVER = 'handed-over'
@@ -57,16 +63,33 @@ function renewalLines(renewal, entries) {
   return [`Last try · ${time(triedAt)} · ${failure ? `failed: ${failure.reason}` : ENDED[outcome]}`,
     ...(failure ? [`Next try · ${time(failure.retryAt)}`] : []),
     ...(restoredAt ? [`Restored · ${time(restoredAt)} · the table before the last renewal is back in place`] : []),
-    ...(changes && !restoredAt ? ['', `Changed by the last renewal · ${time(changes.at)}`, ...changeLines(changes.models, entries),
+    ...(changes && !restoredAt ? ['', `Changed by the last renewal · ${time(changes.at)}`, ...changeLines(changes.models, entries, changes.ranking ?? []),
       ...(canRestore ? ['  gusta agents strengths restore brings back the table before it.'] : [])] : [])]
 }
 
-function strengthsText({ date, sources, entries, renewal }) {
+function rankingLines(ranking, entries) {
+  if (!ranking?.scores) return []
+  const all = [...new Set([...entries.map(modelKey), ...WORK_KINDS.flatMap(kind => Object.keys(ranking.scores[kind] ?? {}))])]
+  const width = Math.max(...WORK_KINDS.map(kind => kind.length))
+  return ['', `Ranking per kind · ${ranking.date}`, ...WORK_KINDS.map(kind => {
+    const scored = orderedScores(ranking.scores[kind])
+    const ranked = new Set(scored.map(([key]) => key))
+    const unranked = all.filter(key => !ranked.has(key)).map(keyLabel)
+    const parts = [
+      ...scored.map(([key, score]) => `${keyLabel(key)} ${score}`),
+      ...(unranked.length ? [`no score: ${unranked.join(', ')}`] : []),
+    ]
+    return `  ${kind.padEnd(width)}  ${parts.join(' · ')}`
+  })]
+}
+
+function strengthsText({ date, sources, entries, ranking, renewal }) {
   const lines = [`Model strengths · ${date}`, ...renewalLines(renewal, entries), '', 'Sources']
   for (const source of sources) {
     lines.push([source.name, source.credit, source.date, source.license].filter(Boolean).join(' · '),
       '  ' + [source.url, source.licenseUrl].filter(Boolean).join(' · '))
   }
+  lines.push(...rankingLines(ranking, entries))
   for (const entry of entries) {
     lines.push('', `${modelName(entry)} · ${entry.date}`, `  Good  ${entry.good}`, `  Weak  ${entry.weak}`, `  Fits  ${entry.fits}`)
     for (const { source, board, date, rank, value, effort } of entry.figures) {
@@ -86,26 +109,28 @@ const readTable = async () => {
 }
 
 // `gusta agents strengths take`: the entry the always-on server runs as the second user (ARCH-45). Standard input is the
-// table { schemaVersion, date, entries }, which takes the place of this user's whole record.
+// table { schemaVersion, date, entries, ranking? }, which takes the place of this user's whole record.
 const TAKE = 'take'
 async function takeTable(input) {
   let table = null
   try { table = JSON.parse(await input()) } catch { /* Refused below. */ }
-  const { schemaVersion, date, entries } = table ?? {}
+  const { schemaVersion, date, entries, ranking } = table ?? {}
   // The date of the table follows the rule for the date of an entry.
+  const rankingOk = ranking === undefined || ranking === null || validRanking(ranking)
   const valid = schemaVersion === SHIPPED_STRENGTHS.schemaVersion && Array.isArray(entries) && entries.length > 0 &&
-    [...entries, { ...entries[0], date }].every(entry => !strengthErrors(entry).length)
+    [...entries, { ...entries[0], date }].every(entry => !strengthErrors(entry).length) && rankingOk
   if (!valid) throw new SkillPackageError('gusta agents strengths take: standard input is not a valid table { schemaVersion, date, entries }, nothing written.')
   // With checkedAt an entry of the same day as the shipped one counts, as it does where the table was renewed.
-  await savePrivate(strengthsFile(), { schemaVersion, date, entries, checkedAt: new Date().toISOString() })
+  await savePrivate(strengthsFile(), { schemaVersion, date, entries, ...(ranking ? { ranking } : {}), checkedAt: new Date().toISOString() })
   return { status: 'taken', date }
 }
 
 const RUNNING = 'Another renewal is running. Try again when it has ended.'
 const ACTIONS = {
-  renew: ({ status, ranOn, changes }, entries) => status === 'running' ? RUNNING
-    : status === 'same-figures' ? 'The figures are those of the last renewal. No session ran and the table stays.'
-    : [`The table was renewed by a session on ${ranOn}. It changed:`, ...changeLines(changes, entries), 'gusta agents strengths restore brings back the table before it.'].join('\n'),
+  renew: ({ status, ranOn, changes, rankingChanges = [] }, entries) => status === 'running' ? RUNNING
+    : status === 'same-figures' ? ['The figures are those of the last renewal. No session ran and the table stays.',
+        ...(rankingChanges.length ? [`Ranking order changed: ${rankingChanges.join(', ')}.`] : [])].join('\n')
+    : [`The table was renewed by a session on ${ranOn}. It changed:`, ...changeLines(changes, entries, rankingChanges), 'gusta agents strengths restore brings back the table before it.'].join('\n'),
   restore: ({ status }) => status === 'running' ? RUNNING
     : status === 'nothing' ? 'There is no earlier table to bring back.' : 'The table before the last renewal is back. The same figures do not renew it again.',
 }
