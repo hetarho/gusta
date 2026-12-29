@@ -222,7 +222,7 @@
       "sha256": "e2a3a7df1f858fbf4280da84082c635b6c26695fc5adae75a389fa056b0fe425"
     },
     ".agents/gusta/gusta-self-improve-remote/SKILL.md": {
-      "sha256": "a18dab7c6373af48163c4ecf3e69371382427ac764005b0caf2e9c49632a824d"
+      "sha256": "5e98e69f4e88bf0e3fbdb108c558801663b0042782a08d1d2ff4ca8ba8306651"
     },
     ".agents/gusta/gusta-self-improve/agents/openai.yaml": {
       "sha256": "5d229fdae6606e6db891f6858c4481264600ed9e33efe263bdea440bfa152c95"
@@ -279,7 +279,7 @@
       "sha256": "7ef56ed02e868bf3f6c26678946cb4478e8f5a9ce4820c275fe5400e5afaee5e"
     },
     ".agents/gusta/gusta-start/references/inbox-grade.md": {
-      "sha256": "84d433de6369452e4b415fdd4d6c48f6115ce9d6f31afcb884383d69456f0457"
+      "sha256": "ef4a2a1abdaa7543ee3e35716aba7a6e79560e5092912777fb49e97deca4eeb8"
     },
     ".agents/gusta/gusta-start/references/inbox-translate.md": {
       "sha256": "f767f8a6643c8072bea68bfc2ae2d4187b1619a1c88954bdde40624b65cfa3a7"
@@ -504,7 +504,7 @@
       "sha256": "e2a3a7df1f858fbf4280da84082c635b6c26695fc5adae75a389fa056b0fe425"
     },
     ".claude/skills/gusta-self-improve-remote/SKILL.md": {
-      "sha256": "50e94b419b43b51b3a2895a656bf8596f87bab4465d7321d5348d8eafba00f40"
+      "sha256": "0327422e951d74d1aeda8dd982ff095d04350299798303cc04525097dbe42d69"
     },
     ".claude/skills/gusta-self-improve/assets/scout-prompt.md": {
       "sha256": "f3e8c4e3f359fe411e7ee1875b3a305f91f4ff33bf69cc1c0688ebe97b0963f3"
@@ -549,7 +549,7 @@
       "sha256": "7ef56ed02e868bf3f6c26678946cb4478e8f5a9ce4820c275fe5400e5afaee5e"
     },
     ".claude/skills/gusta-start/references/inbox-grade.md": {
-      "sha256": "84d433de6369452e4b415fdd4d6c48f6115ce9d6f31afcb884383d69456f0457"
+      "sha256": "ef4a2a1abdaa7543ee3e35716aba7a6e79560e5092912777fb49e97deca4eeb8"
     },
     ".claude/skills/gusta-start/references/inbox-translate.md": {
       "sha256": "f767f8a6643c8072bea68bfc2ae2d4187b1619a1c88954bdde40624b65cfa3a7"
