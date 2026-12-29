@@ -5011,6 +5011,8 @@
       "at": "2026-12-27T12:05:07.885Z"
     }
   },
-  "releaseNotes": {},
+  "releaseNotes": {
+    "T754": "설정 agents-models에 `<도구>:own`을 적으면 맡긴 세션이 그 도구의 자체 설정으로 돈다. 기본값은 아직 그대로다."
+  },
   "codeNotes": {}
 }
