@@ -140,6 +140,27 @@ test('a cut turn is saved with its authors, and goes on with them', async t => {
   assert.deepEqual([again.messages, again.authors, again.again], [['plan it', 'my way'], ['planner', 'owner'], true])
 })
 
+test('a turn that goes on keeps each message of its own in the journal, also of one author in a row, and when it is cut again', async t => {
+  const { root, env } = place(t), id = randomUUID(), dir = path.join(webStateDir(env), 'events'), journal = createJournal({ dir })
+  const messages = ['plan it', 'my way', 'and this'], authors = ['planner', 'owner', 'owner']
+  journal.append('room:p', 'frame', { type: 'start', text: messages[0], speaker: 'claude', author: 'planner' }, id)
+  for (const text of messages.slice(1)) {
+    journal.append('room:p', 'frame', { type: 'passed', id: text, text }, id)
+    journal.append('room:p', 'frame', { type: 'passed', id: text, read: true }, id)
+  }
+  const next = createJournal({ dir }), context = { env, conversationOf: () => null, foldersOf: async () => [root] }
+  const cut = endCutTurns(next, () => true, context)
+  await cut.saved
+  const going = goingOn(cut.goesOn[0], { resumes: true }), { entry } = going
+  going.shown({ type: 'waiting', id: entry.id, delivered: true })
+  for (const frame of going.shown({ type: 'start', text: entry.text, speaker: 'claude' })) next.append('room:p', 'frame', frame, id)
+  const last = createJournal({ dir }), [again] = openTurns(last, () => true)
+  assert.deepEqual([again.messages, again.authors], [messages, authors])
+  await endCutTurns(last, () => true, context).saved
+  const { turns } = await (await openConversation(root, id)).read(id)
+  assert.deepEqual(turns.map(({ parts }) => parts), [[{ messages, authors }], [{ messages, authors }]])
+})
+
 test('the text of a turn that goes on names the planning agent as the writer of its messages', () => {
   const planned = { authors: ['planner'] }, both = { messages: ['plan "it"', 'my way'], authors: ['planner', 'owner'] }
   assert.equal(goOnText('x', { authors: ['owner'], messages: ['x'] }), 'x')

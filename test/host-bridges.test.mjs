@@ -31,6 +31,8 @@ test('return: the watcher reads what an older package delivers under the former 
   await put('src/hyper-waiting.mjs', 'export function keptMessages() {}\n')
   assert.equal(await delivers(), 'messages')
   await put('src/hyper-waiting.mjs', 'export function keptMessages() {}\nexport function heldFrames({ env, name }) {}\n')
+  assert.equal(await delivers(), 'owner')
+  await put('src/editor-chat.mjs', 'export const waitingFrame = ({ author }) => ({ author })\n')
   assert.equal(await delivers(), true)
   // The new name comes first.
   await put('src/web-waiting.mjs', 'export function keptMessages() {}\n')

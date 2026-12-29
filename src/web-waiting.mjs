@@ -39,7 +39,8 @@ const marked = author => authorOf(author) === OWNER ? {} : { author: authorOf(au
 /**
  * `name`: the service that keeps them. An entry is one of the engine's (src/editor-chat.mjs), by the key of its conversation.
  * `left`: an earlier version already showed it as cut (`leaveAsCut`), so the owner can have sent it again. No turn takes
- * it by itself. It stays with its photos until the owner takes it back.
+ * it by itself, nor one of the planning agent that such a version would deliver as the owner's. It stays with its photos
+ * until the owner takes it back.
  * `author`: of a message that is not the owner's (ARCH-51), in the file and in its `waiting` frame.
  */
 export function keptMessages({ env, name, fs = nodeFs }) {
@@ -96,9 +97,10 @@ export function keptMessages({ env, name, fs = nodeFs }) {
       staged.delete(key)
       return images
     },
-    // An earlier version has shown all of them as cut.
-    leave() {
-      for (const [key, entries] of kept) kept.set(key, entries.map(entry => ({ ...entry, left: true })))
+    // An earlier version has shown them as cut, or must not deliver them. `only`: of the entries it accepts.
+    leave(only = () => true) {
+      if (![...kept.values()].flat().some(entry => !entry.left && only(entry))) return
+      for (const [key, entries] of kept) kept.set(key, entries.map(entry => only(entry) ? { ...entry, left: true } : entry))
       save()
     },
     // Delivered or withdrawn.
@@ -163,15 +165,17 @@ export function heldFrames({ env, name, fs = nodeFs }) {
   }
 }
 
-// For a version from before these files, while no server runs. It delivers nothing of them, but it shows and saves every
-// turn that a stop cut (WEB-9). So it gets what waits as that: in the turn that was cut, or as one of its own. A photo
+// For a version that cannot deliver all of these files, while no server runs. One from before them delivers nothing, but
+// it shows and saves every turn that a stop cut (WEB-9). So it gets what waits as that: in the turn that was cut, or as one of its own. A photo
 // is then its label, as in every saved conversation (WEB-25). The messages stay in their files with the photos, and the
 // next version that knows the files gives them back to the owner. A message of the planning agent only stays there: such a
 // version knows no authors and would keep it as the owner's (ARCH-51).
-// `messages`: false for a version that delivers the waiting messages itself and knows no held frames.
-export function leaveAsCut({ env, fs = nodeFs, messages = true }) {
-  const found = !messages ? [] : ['rooms', 'lobby'].map(name => ({ name, kept: keptMessages({ env, name, fs }) })).filter(({ kept }) => kept.keys().some(key => kept.due(key).length))
-  const held = ['rooms', 'lobby'].map(name => ({ name, frames: heldFrames({ env, name, fs }) })).filter(({ frames }) => frames.keys().length)
+// `delivers`: what the version delivers itself, as `deliversWaiting` tells it (src/host-promote.mjs).
+export function leaveAsCut({ env, fs = nodeFs, delivers = false }) {
+  const waiting = ['rooms', 'lobby'].map(name => ({ name, kept: keptMessages({ env, name, fs }) }))
+  if (delivers) for (const { kept } of waiting) kept.leave(({ author }) => author)
+  const found = delivers ? [] : waiting.filter(({ kept }) => kept.keys().some(key => kept.due(key).length))
+  const held = delivers === 'owner' ? [] : ['rooms', 'lobby'].map(name => ({ name, frames: heldFrames({ env, name, fs }) })).filter(({ frames }) => frames.keys().length)
   if (!found.length && !held.length) return
   const journal = createJournal({ dir: path.join(webStateDir(env), 'events'), fs })
   const cut = openTurns(journal, () => true)

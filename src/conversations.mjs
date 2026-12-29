@@ -58,7 +58,7 @@ export function withAuthors(parts, authors, { messages, text }) {
   return (parts ?? [{ messages, ...(text ? { text } : {}) }]).map(part => ({ ...part, ...authorsIn({ messages: part.messages, authors: authors.slice(from, from += part.messages.length) }) }))
 }
 // Messages with their authors as [{ author, text }]: those of one author in a row are joined.
-export function byAuthor(messages, authors) {
+function byAuthor(messages, authors) {
   const runs = []
   messages.forEach((text, index) => {
     const author = authorOf(authors[index]), last = runs.at(-1)

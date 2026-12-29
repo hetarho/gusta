@@ -463,6 +463,10 @@ test('whether a version delivers what waited is read from its own files', async 
   await writeFile(path.join(root, 'src', 'web-waiting.mjs'), 'export function keptMessages() {}\n')
   assert.equal(await deliversWaiting(executable, files), 'messages')
   await writeFile(path.join(root, 'src', 'web-waiting.mjs'), 'export function keptMessages() {}\nexport function heldFrames({ env }) {}\n')
+  assert.equal(await deliversWaiting(executable, files), 'owner', 'no engine that names an author')
+  await writeFile(path.join(root, 'src', 'editor-chat.mjs'), 'export const waitingFrame = ({ id, text }) => ({ id, text })\n')
+  assert.equal(await deliversWaiting(executable, files), 'owner')
+  await writeFile(path.join(root, 'src', 'editor-chat.mjs'), 'export const waitingFrame = ({ id, text, author }) => ({ id, text, author })\n')
   assert.equal(await deliversWaiting(executable, files), true)
 })
 
@@ -740,4 +744,38 @@ test('a version that delivers waiting messages and knows no held commands gets t
   const told = createJournal({ dir }).since(0).filter(({ kind, data }) => kind === 'frame')
   assert.deepEqual(told.map(({ stream, conversation, data }) => [stream, conversation, data.type, /did not run|실행되지 않았습니다/.test(data.text)]),
     [['room:p1', 'r1', 'notice', true], ['lobby', 'l1', 'notice', true]])
+})
+
+test('a move back to a version whose engine names no author leaves it the owner\'s waiting messages, and none of the planning agent\'s', async t => {
+  for (const heldToo of [true, false]) {
+    const f = await versionFixture(t), dir = path.join(webStateDir(f.env), 'events'), steps = [], call = f.deps.callLocal
+    await ownerCLI('owner', ['keep'], f.deps)
+    const root = path.join(f.env.XDG_STATE_HOME, 'earlier')
+    await mkdir(path.join(root, 'src'), { recursive: true })
+    await writeFile(path.join(root, 'package.json'), '{}')
+    await writeFile(path.join(root, 'src', 'web-waiting.mjs'), `export function keptMessages() {}\n${heldToo ? 'export function heldFrames() {}\n' : ''}`)
+    await writeFile(path.join(root, 'src', 'editor-chat.mjs'), 'export const waitingFrame = ({ id, text }) => ({ id, text })\n')
+    f.deps.deliversWaiting = (executable, files) => deliversWaiting(executable, files, root)
+    f.deps.callLocal = async (route, body, options) => body?.answering ? { changing: false } : call(route, body, options)
+    f.deps.callSystem = async (_command, args) => {
+      const verb = args.find(arg => ['stop', 'start', 'restart'].includes(arg))
+      if (verb) steps.push(verb)
+      // What the stopping server leaves.
+      if (verb === 'stop') {
+        keptMessages({ env: f.env, name: 'rooms' }).stop([['p1/r1', [{ id: 'a', text: 'mine', images: [] }, { id: 'b', text: 'plan it', images: [], author: 'planner' }]],
+          ['p1/r2', [{ id: 'c', text: 'plan that', images: [], author: 'planner' }]]])
+        heldFrames({ env: f.env, name: 'lobby' }).add('l1', { body: { type: 'decision', id: 'x', approve: true, conversation: 'l1' } })
+      }
+      return { code: 0, stdout: '', stderr: '' }
+    }
+    assert.equal((await ownerCLI('owner', ['undo'], f.deps)).state, 'kept')
+    assert.deepEqual(steps, ['stop', 'start'])
+    // Every version that knows these files takes for a turn only what is not `left`.
+    const file = JSON.parse(await readFile(waitingFile(f.env, 'rooms'), 'utf8')), kept = keptMessages({ env: f.env, name: 'rooms' })
+    assert.deepEqual(Object.values(file).flat().map(({ id, left, author }) => [id, left, author]), [['a', undefined, undefined], ['b', true, 'planner'], ['c', true, 'planner']])
+    assert.deepEqual([kept.due('p1/r1').map(({ id }) => id), kept.due('p1/r2')], [['a'], []])
+    // A command that waited is that version's to run when it knows them.
+    assert.equal(heldFrames({ env: f.env, name: 'lobby' }).keys().length, heldToo ? 1 : 0)
+    assert.doesNotMatch(JSON.stringify(createJournal({ dir }).since(0)), /plan it|plan that|mine/)
+  }
 })

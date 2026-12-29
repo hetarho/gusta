@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { guardText, keptTurn } from './chat.mjs'
-import { AUTHOR_NAMES, authorOf, byAuthor, openConversation, OWNER, PLANNER, withAuthors, WRITTEN } from './conversations.mjs'
+import { AUTHOR_NAMES, authorOf, openConversation, OWNER, PLANNER, withAuthors, WRITTEN } from './conversations.mjs'
 import { PROJECT_ENV, resultFile, transactionFile } from './web-contract.mjs'
 import { agentGuard } from './secret-guard.mjs'
 import { languageFile, translator } from './ui-language.mjs'
@@ -177,16 +177,16 @@ export function goOnText(request, { resumes = false, interrupted = [], moved, me
  * what waited in the conversation, and starts an ordinary turn with it alone (`again`, src/editor-chat.mjs).
  * `shown(frame)`: the frames the conversation gets for one of the engine's. The entry never shows as waiting. Its turn
  * starts under a line that the answer goes on, with the message it answers and the mark `again`, by which the journal
- * knows that the turn goes on only once. Where the planning agent wrote in the turn, the `start` frame has the messages up
- * to the next author, and `passed` frames have the others. `entry` is then the planning agent's: no text with its words
- * may count as the owner's.
+ * knows that the turn goes on only once. Where the planning agent wrote in the turn, the `start` frame has the first
+ * message and `passed` frames have the others, each with its author. `entry` is then the planning agent's: no text with
+ * its words may count as the owner's.
  * `began()`: whether that turn has started.
  */
 export function goingOn({ request, session, moved, messages = [request], authors = [] }, given) {
   // Read now: the move has ended.
   const options = { ...given, ...(moved && { moved: moved() }), messages, authors }
   const planned = authors.includes(PLANNER)
-  const [first, ...later] = planned ? byAuthor(messages, authors) : [{ author: OWNER, text: request }]
+  const [first, ...later] = planned ? messages.map((message, index) => ({ author: authorOf(authors[index]), text: message })) : [{ author: OWNER, text: request }]
   const id = randomUUID(), text = goOnText(request, options)
   // The engine gives the session to its tool, and `plain` when the tool does not go on in it.
   const resume = options.resumes && session ? { resume: { ...session, plain: goOnText(request, { ...options, resumes: false }) } } : {}
@@ -205,9 +205,9 @@ export function goingOn({ request, session, moved, messages = [request], authors
       began = true
       const line = translatorNow()('The answer goes on after a restart of the server.', '서버가 재시작된 뒤 답변을 이어 갑니다.')
       return [{ type: 'notice', text: line }, { ...frame, text: frame.text === text ? first.text : frame.text, ...marked(first), again: true },
-        ...later.flatMap(run => {
+        ...later.flatMap(message => {
           const passed = { type: 'passed', id: randomUUID() }
-          return [{ ...passed, text: run.text, ...marked(run) }, { ...passed, read: true }]
+          return [{ ...passed, text: message.text, ...marked(message) }, { ...passed, read: true }]
         })]
     },
   }
