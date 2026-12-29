@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T14:06Z | T810 | gusta-session-start-yamrun1-bd521590 | 5919516b63a5 | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T14:06Z | - | gusta-session-start-yamrun1-bd521590 | 5919516b63a5 | b1a81a369dd0099ed371abba |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -58,8 +58,10 @@ gusta-kind: sessions
 | T838 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 92c2b03d7bca | 2026-12-29T13:42Z |
 | T839 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a568192cec33 | 2026-12-29T13:53Z |
 | T806 | yamrun1 | gusta-session-start-yamrun1-bd521590 | ae7afd9bc102 | 2026-12-29T13:59Z |
+| T810 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 5919516b63a5 | 2026-12-29T14:06Z |
 
 ## log
+- 261229 T810 done
 - 261229 ideation lane-reservation converted: ARCH-53 ARCH-54 WEB-54, T842-T851
 - 261229 gusta-update-ssot ARCH WEB start
 - 261229 T806 done
@@ -79,4 +81,3 @@ gusta-kind: sessions
 - 261229 T807 리뷰 잔여 P2 해소: 조정자가 고정 커밋 96bdcaeb8의 사본에서 npm --prefix web run check를 실행해 통과(타입 검사, 테스트 1287개, vite build)
 - 261229 T834 done
 - 261229 T833 done
-- 261229 T804 리뷰 잔여 P2 2건은 소유자 결정으로 메모만 남김: (1) 첫 커밋이 없는 프로젝트에서 사진 첨부 뒤 새 대화가 폴더를 맡아도 그 사진 메시지가 시작된다 (2) 작업 중 대화에서 비밀값으로 거절된 메시지도 마지막 대화를 바꾼다 (src/web-rooms.mjs)
