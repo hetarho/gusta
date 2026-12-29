@@ -1,7 +1,7 @@
 // The workspaces of the conversations of a room (WEB-41), with a small real repository and a played engine.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -10,7 +10,6 @@ import { CONTRACT, projectId } from '../src/web-contract.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
 import { createJournal } from '../src/web-journal.mjs'
 import * as kitModule from '../src/web-kit.mjs'
-import * as progressModule from '../src/web-progress.mjs'
 import * as roomsModule from '../src/web-rooms.mjs'
 import * as workspacesModule from '../src/web-workspaces.mjs'
 import { publishSessionBranch } from '../src/session-publish.mjs'
@@ -379,61 +378,6 @@ test('without a commit a message into a further conversation is refused with the
   await git(root, 'add', '.')
   await git(root, 'commit', '-qm', 'first')
   assert.equal(await send(b), root)
-})
-
-test('a report comes from the workspace of its conversation first, then from the project folder', async t => {
-  const room = await setup(t)
-  const { root, id, rooms, write, send, another, conversations, work } = room
-  await send()
-  const a = conversations.last(`room:${id}`), b = await another()
-  await write('spec/reports/only.md', 'project')
-  await write('spec/reports/both.md', 'project')
-  assert.equal((await rooms.report(id, 'both.md', b)).text, 'project', 'it has no workspace yet')
-  await send(b)
-  const folder = await work(b)
-  await write('spec/reports/both.md', 'workspace', folder)
-  await write('spec/PRIVATE.md', 'secret', folder)
-  await symlink('../PRIVATE.md', path.join(folder, 'spec/reports/out.md'))
-  await symlink('../SETTINGS.md', path.join(root, 'spec/reports/set.md'))
-  const route = roomsModule.routes(room.context, rooms).find(({ path }) => path === '/api/rooms/:id/reports/:name')
-  const read = async (name, conversation) => (await route.handler({ params: { id, name }, query: new URLSearchParams(conversation && { conversation }) })).text
-  assert.deepEqual([await read('both.md', b), await read('only.md', b), await read('both.md', a)], ['workspace', 'project', 'project'])
-  assert.equal(await read('both.md'), 'workspace', 'without a name it is the one used last')
-  assert.equal(await read('both.md', '../../x'), 'project')
-  for (const name of ['out.md', 'set.md', '../PRIVATE.md']) await assert.rejects(read(name, b), { statusCode: 400 }, name)
-  await assert.rejects(read('none.md', b), { statusCode: 404 })
-})
-
-test('every listed report opens, also from a workspace that was not used last, as the copy its row was read from', async t => {
-  const room = await setup(t)
-  const { id, rooms, write, send, further, work } = room
-  await send()
-  const b = await further(), first = await work(b), c = await further(), second = await work(c)
-  await write('spec/reports/first.md', '# First\nfirst', first)
-  await write('spec/reports/both.md', '# Both\nfirst', first)
-  await write('spec/reports/both.md', '# Both\nsecond', second)
-  await write('spec/reports/both.md', '# Both\nproject')
-  await write('spec/reports/linked.md', '# Linked\nproject')
-  await write('spec/PRIVATE.md', 'secret', second)
-  await symlink('../PRIVATE.md', path.join(second, 'spec/reports/linked.md'))
-  const progress = progressModule.create(room.context)
-  t.after(() => progress.dispose())
-  const opened = async () => {
-    const { reports } = await progress.reports(id)
-    for (const { name, title, summary } of reports) assert.equal((await rooms.report(id, name)).text, `# ${title}\n${summary}`, name)
-    return Object.fromEntries(reports.map(({ name, summary }) => [name, summary]))
-  }
-  assert.deepEqual(await opened(), { 'first.md': 'first', 'both.md': 'second', 'linked.md': 'project' })
-  await send(b, 'again')
-  assert.deepEqual(await opened(), { 'first.md': 'first', 'both.md': 'first', 'linked.md': 'project' })
-  await assert.rejects(rooms.report(id, 'first.md', c), { statusCode: 404 }, 'a named conversation is searched alone')
-  await assert.rejects(rooms.report(id, 'none.md'), { statusCode: 404 })
-
-  // With the two users the project user reads the workspaces, in one call.
-  const invoked = []
-  room.context.deps.projectAccess = async () => ({ invoke: async (module, name, ...args) => { invoked.push([module, name, ...args]); return 'as the project user' } })
-  assert.equal((await rooms.report(id, 'first.md')).text, 'as the project user')
-  assert.deepEqual(invoked, [['./web-rooms.mjs', 'readFirstReport', [first, second], 'first.md', [400, 404]]])
 })
 
 test('the prepare commands run in a new work folder once, and a failure is told without their output', async t => {

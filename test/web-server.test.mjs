@@ -220,7 +220,7 @@ test('a stream sends no earlier notice of an ordinary answer after a reconnect',
   const last = notice({ kind: 'question', alert: 'question' })
   // An earlier version recorded these while the device was away.
   const hidden = notice({ kind: 'done' })
-  const kept = [notice({ kind: 'done', alert: 'ended' }), notice({ kind: 'done', links: { report: 'spec/reports/r.md' } }), notice({ kind: 'stopped' })]
+  const kept = [notice({ kind: 'done', alert: 'ended' }), notice({ kind: 'stopped' })]
   const stream = await open('GET', '/api/events', { headers: { ...headers, 'last-event-id': String(last) } })
   const live = notice({ kind: 'question', alert: 'question' })
   const sent = await events(stream, kept.length + 1)

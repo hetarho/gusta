@@ -345,9 +345,9 @@ test('only the service user of a complete server reaches projects as the project
 })
 
 // The project user of this machine can load the package only from `copy`, as when the package is in a private home.
-function closedPackage(copy) {
+function closedPackage(copy, folder = path.resolve('src')) {
   const { call } = machine({ users: ['gusta', 'gusta-work'] }), addresses = []
-  const source = pathToFileURL(path.resolve('src')).href
+  const source = pathToFileURL(folder).href
   return { addresses, call: (command, args, options) => {
     const [program, ...rest] = args.slice(args.indexOf('--') + 1), at = rest.findIndex(arg => arg.startsWith('file:'))
     if (at < 0) return call(command, args)
@@ -361,13 +361,18 @@ function closedPackage(copy) {
 const upgraded = '/home/gusta/.local/share/gusta/versions/0.2.0/node_modules/@haeram/gusta/'
 
 test('the project user loads a function from the root-owned copy, where it answers or fails as it does here', { skip: process.platform === 'win32' }, async () => {
-  for (const [from, copy] of [[upgraded, '/opt/gusta-hyper-running'], ['/opt/gusta-hyper/gusta/', '/opt/gusta-hyper']]) {
-    const { call, addresses } = closedPackage(copy)
-    const { invoke } = await projectAccess({ env: {}, uid: 990, platform: 'linux', from, call })
-    assert.equal(await invoke('./web-contract.mjs', 'projectId', '/'), projectId('/'))
-    await assert.rejects(invoke('./web-rooms.mjs', 'readReport', '/missing', 'a.md'), { statusCode: 404, message: 'There is no such report.' })
-    assert.deepEqual(addresses, ['web-contract', 'web-rooms'].map(name => [`${copy}/bin/node`, `file://${copy}/gusta/src/${name}.mjs`]))
-  }
+  // A source folder with one function that refuses as a service does.
+  const refusing = mkdtempSync(path.join(tmpdir(), 'gusta-refusing-'))
+  writeFileSync(path.join(refusing, 'refusing.mjs'), "export function fail(what) { throw Object.assign(new Error(`There is no such ${what}.`), { statusCode: 404 }) }\n")
+  try {
+    for (const [from, copy] of [[upgraded, '/opt/gusta-hyper-running'], ['/opt/gusta-hyper/gusta/', '/opt/gusta-hyper']]) {
+      const real = closedPackage(copy), made = closedPackage(copy, refusing)
+      const load = async ({ call }) => (await projectAccess({ env: {}, uid: 990, platform: 'linux', from, call })).invoke
+      assert.equal(await (await load(real))('./web-contract.mjs', 'projectId', '/'), projectId('/'))
+      await assert.rejects((await load(made))('./refusing.mjs', 'fail', 'thing'), { statusCode: 404, message: 'There is no such thing.' })
+      assert.deepEqual([...real.addresses, ...made.addresses], ['web-contract', 'refusing'].map(name => [`${copy}/bin/node`, `file://${copy}/gusta/src/${name}.mjs`]))
+    }
+  } finally { rmSync(refusing, { recursive: true, force: true }) }
 })
 
 test('what the project user\'s function is handed stays out of the argument list', { skip: process.platform === 'win32' }, async () => {
