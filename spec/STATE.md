@@ -61,7 +61,7 @@ gusta-registered: true
 | T810 | The editor and the terminal chat name the planning agent | ARCH | T805 T803 | todo |
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
-| T839 | Fix review findings of T838 | ARCH | - | todo |
+| T839 | Fix review findings of T838 | ARCH | - | doing@261229.yamrun1 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
