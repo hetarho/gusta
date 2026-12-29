@@ -27,7 +27,8 @@ import { changeYammyRun, readYammyRun, vibeYammyRun } from './yammy-run.mjs'
 // often the end of a turn is asked for. tries: failures in a row before a loop gives up. answerBytes: what the planning
 // agent gets of an answer.
 export const YAMMY = { lookMs: 250, readMs: 60_000, waitMs: 5000, heldMs: 30_000, halts: 240, tries: 8, answerBytes: 60_000, stopMs: 10_000 }
-const END = null
+// What a step answers beside a time: the loop ends, or the room is held and the run waits for its update.
+const END = null, HELD = 'held'
 const CLI = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
@@ -105,7 +106,7 @@ export function create(context) {
   const planner = deps.askPlanner ?? askPlanner
   const words = async () => translator(await readUiLanguage())
   // Run id → the run whose loop works: { project, id, conversation, deadline, step, ... }. `shown`: the devices see it as
-  // working. `stopped`: the owner pressed Stop. `gone`: the loop has nothing to do there any more.
+  // working. `waits`: its room is held (WEB-46). `stopped`: the owner pressed Stop. `gone`: the loop has nothing to do there any more.
   const entries = new Map()
   // The projects where a start is under way.
   const starting = new Set()
@@ -230,7 +231,7 @@ export function create(context) {
     return 0
   }
 
-  // One step of a run. Answers how long the next one waits in ms, or END.
+  // One step of a run. Answers how long the next one waits in ms, HELD or END.
   async function step(entry) {
     const state = await read(entry), run = runsOf(state).find(({ id }) => id === entry.id)
     if (entry.gone || !run || run.takenAt || run.told) return END
@@ -245,7 +246,8 @@ export function create(context) {
   // The planning agent writes the next message, or ends the run.
   async function think(entry, state) {
     // A held room starts nothing. The run waits, and the update of the project's GUSTA does not wait for it (WEB-46).
-    if (await held(entry)) return YAMMY.heldMs
+    if (await held(entry)) return HELD
+    await show(entry, { waits: false })
     await look(entry, state)
     const users = await access(), launcher = launcherOf(users)
     // The first run of a project can come before any turn there.
@@ -279,7 +281,7 @@ export function create(context) {
     let sent
     try { sent = await rooms.send(entry.project.id, next.text, entry.conversation, { author: PLANNER, message: next.id }) } catch (error) {
       if (disposed || entry.gone) return END
-      return await held(entry) ? YAMMY.heldMs : stopRun(entry, 'error', oneLine(error))
+      return error.held || await held(entry) ? HELD : stopRun(entry, 'error', oneLine(error))
     }
     if (sent.ok) await change(entry, 'deliver', { message: next.id })
     return sent.ok ? 0 : sent.reason === 'text' ? stopRun(entry, 'error', 'The message of the planning agent cannot be sent.') : later(entry, sent)
@@ -328,7 +330,7 @@ export function create(context) {
         if (paused()) return YAMMY.waitMs
         const sent = await rooms.lineOfRun(entry.project.id, requestLine(entry, run, showcases), entry.conversation, run.id).catch(error => ({ ok: false, error }))
         if (entry.gone || disposed) return END
-        if (sent.error && await held(entry)) return YAMMY.heldMs
+        if (sent.error && (sent.error.held || await held(entry))) return HELD
         if (!sent.ok && !sent.error && sent.reason !== 'text') return later(entry, sent)
       }
       await change(entry, 'note', { asked: true })
@@ -336,15 +338,18 @@ export function create(context) {
     }
     if (!await rest(entry)) return 0
     let { text, cut } = await answerTo(entry, run.id)
-    if (!text || cut) {
+    const own = !text || cut
+    if (own) {
       const t = await words()
       text = `${t(`A result is ready to look at: ${run.title}.`, `확인할 결과가 준비됐습니다: ${run.title}.`)} ${await made(entry, topics, run)}`
-      if (!await wasTold(entry, text)) await rooms.tell(entry.project.id, text, entry.conversation)
     }
     if (entry.gone) return END
-    if (entry.stopped) return 0
+    // Before anything goes out: of the owner's Stop and the request the first one in the run file counts, and the other does nothing.
+    if (!(await change(entry, 'note', { settled: true, state: 'complete' })).ok) return 0
+    if (entry.gone) return END
+    if (own && !await wasTold(entry, text)) await rooms.tell(entry.project.id, text, entry.conversation)
     await services.notices?.yammy(entry.project.id, { run: run.id, conversation: entry.conversation, text, asks: true })
-    if (!(await change(entry, 'note', { told: true, state: 'complete' })).ok) return 0
+    await change(entry, 'note', { told: true })
     if (entry.gone) return END
     entry.shown = false
     await ask(entry.project.id, entry.conversation)
@@ -424,6 +429,8 @@ export function create(context) {
       entry.woken = false
       try {
         wait = await step(entry)
+        await show(entry, { waits: wait === HELD })
+        if (wait === HELD) wait = YAMMY.heldMs
         failures = 0
       } catch (error) {
         if (disposed || entry.gone) break
@@ -440,7 +447,7 @@ export function create(context) {
 
   // Follows a run of the file. `tool`: one that can run it, for its first session.
   function follow(project, runtime, run, tool = null) {
-    const entry = { project, runtime, id: run.id, conversation: run.conversation, deadline: run.deadline ?? run.endedAt, step: run.talk?.length ? 'planning' : 'looking', shown: run.state === 'working', tool }
+    const entry = { project, runtime, id: run.id, conversation: run.conversation, deadline: run.deadline ?? run.endedAt, step: run.talk?.length ? 'planning' : 'looking', shown: run.state === 'working', waits: false, tool }
     entries.set(run.id, entry)
     const done = changed(entry).then(() => loop(entry)).finally(() => loops.delete(done))
     loops.add(done)
@@ -525,6 +532,8 @@ export function create(context) {
     },
     // The conversation of the run in the project whose planning agent writes now, or null. A run that waits has none.
     writes: project => [...entries.values()].find(entry => entry.project.id === project && entry.planner)?.conversation ?? null,
+    // Whether the working run of the room waits because the room is held: the update does not wait for it (WEB-64).
+    waits: project => Boolean([...entries.values()].findLast(entry => entry.project.id === project && entry.shown)?.waits),
     // Whether what happens in the conversation belongs to a run, whose end has a notice of its own.
     speaks: (project, conversation) => Boolean(conversation && find(project, conversation)),
     // Whether a message that is typed in a room starts a run (WEB-28).
@@ -553,7 +562,9 @@ export function create(context) {
       const entry = find(project, conversation)
       if (!entry?.shown) return false
       // Also while the coordinator of a complete run writes the request to the owner.
-      await change(entry, 'stop', { reason: 'owner', asking: true })
+      const { ok, run } = await change(entry, 'stop', { reason: 'owner', asking: true })
+      // The request to the owner is settled already, so nothing is left to stop.
+      if (!ok && run?.state === 'complete') return true
       entry.stopped = true
       entry.planner?.abort()
       rooms.halt(project, conversation)

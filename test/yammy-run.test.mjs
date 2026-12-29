@@ -53,6 +53,9 @@ test('a complete run is stopped only while its request to the owner is written, 
   assert.equal((await inner('note', { told: true, state: 'complete' })).reason, 'ended')
   await run('start', { conversation: TWO })
   await run('finish', { state: 'complete', title: 'Login' })
+  // The request goes out from here on, so a Stop is too late.
+  assert.equal((await inner('note', { settled: true, state: 'complete' })).ok, true)
+  assert.equal((await inner('stop', { reason: 'owner', asking: true })).reason, 'ended')
   assert.equal((await inner('note', { told: true, state: 'complete' })).ok, true)
   assert.equal((await inner('stop', { reason: 'owner', asking: true })).reason, 'ended')
   assert.equal(await state(), 'complete')

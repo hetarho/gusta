@@ -303,9 +303,11 @@ export function create(context) {
   const yammyOf = id => context.services.yammy?.now(id) ?? null
 
   // Between two messages of a Yammy run its conversation works too, whatever the last answer asked: the planning agent answers it.
+  // One that waits in a held room is idle: a client offers the update by this state, as `changeKit` allows it (WEB-46).
   function stateOf(room, talk) {
-    const state = ownState(room, talk)
-    return yammyOf(room.project.id)?.conversation === talk.id && !flaggedIn(room, talk) ? 'working' : state
+    const state = ownState(room, talk), { id } = room.project
+    if (yammyOf(id)?.conversation !== talk.id || flaggedIn(room, talk)) return state
+    return context.services.yammy.waits(id) && !['working', 'locked'].includes(state) ? 'idle' : 'working'
   }
 
   // The owner's answer is needed even while a turn or a run works: its session waits for it (WEB-18).
@@ -373,7 +375,8 @@ export function create(context) {
     return keeps && known && !isHeld(known) ? known : refreshKit(project)
   }
 
-  const refuseHeld = async (room, talk, kit) => { throw refuse(409, heldReason(translator(await readUiLanguage()), kit), view(room, talk)) }
+  // `held` tells the caller here why: the update can have ended when it looks.
+  const refuseHeld = async (room, talk, kit) => { throw Object.assign(refuse(409, heldReason(translator(await readUiLanguage()), kit), view(room, talk)), { held: true }) }
 
   // A held room takes no message, from whoever it comes (WEB-46). A turn can have changed the project's folder, so each
   // new one needs another read. `goes`: the message goes on with what an open engine began.
@@ -1454,7 +1457,7 @@ export function create(context) {
     const { conversations: tabs } = await conversations.list(room.place, { open: true })
     rights.endExternal(id, conversation => {
       const talk = room.talks.get(conversation)
-      if (tabs.some(tab => tab.id === conversation) || talk && (busy(talk) || !['idle', 'stopped'].includes(stateOf(room, talk)))) return false
+      if (tabs.some(tab => tab.id === conversation) || yammyOf(id)?.conversation === conversation || talk && (busy(talk) || !['idle', 'stopped'].includes(stateOf(room, talk)))) return false
       if (talk?.session && !talk.session.engine) return false
       // A stored run works until its engine says that it ended. It stays stored until the coordinator has heard of it.
       return !stored.has(conversation) || talk?.session?.run === 'ended'

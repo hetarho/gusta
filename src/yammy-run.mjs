@@ -174,8 +174,8 @@ const CHANGES = {
     if (heldByPlanner(state, conversation)) return refuse('held', find(state, { conversation }))
     if (state.run) {
       // With its works: the caller may stop them only after the next run started.
-      const { id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works, asked, told } = state.run
-      const runs = [{ id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works, asked, told }, ...state.earlier]
+      const { id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works, asked, settled, told } = state.run
+      const runs = [{ id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works, asked, settled, told }, ...state.earlier]
       state.earlier = runs.filter((run, index) => waits(run) || index < YAMMY_RUN.earlier)
     }
     state.run = { id: randomUUID(), conversation, startedAt: iso(at), deadline: iso(at + hours * 3600000), hours, level, focus,
@@ -191,7 +191,7 @@ const CHANGES = {
   }),
   // The work runs the run started are in `run.works`: the caller stops them. A run that stopped already gives them again.
   // The owner alone stops the run of a conversation without its id. `asking`: the coordinator of a complete run still writes
-  // the request to the owner, as the server alone knows. A run whose last message is there is over.
+  // the request to the owner, as the server alone knows. A run whose request is settled is over.
   stop(state, input, at) {
     if (!input.id && input.reason !== 'owner') return refuse('no-id')
     const run = find(state, input)
@@ -200,7 +200,7 @@ const CHANGES = {
       end(run, 'stopped', at, { reason: input.reason, detail: short(input.detail) || null })
       return { ok: true, run }
     }
-    return input.asking && run?.state === 'complete' && !run.told && !run.takenAt ? stop() : whileWorking(run, stop)
+    return input.asking && run?.state === 'complete' && !run.settled && !run.told && !run.takenAt ? stop() : whileWorking(run, stop)
   },
   // The owner wrote in the conversation. It is theirs from here on, also when its run ended before or is not on record.
   // A take-over that names an earlier run leaves the conversation to the run that started there after it.
@@ -254,13 +254,14 @@ const CHANGES = {
     return { ok: true, next: run.next }
   }),
   // What was done for a run that ended, each once over a restart. `asked`: the coordinator got the line that asks it for the
-  // request to the owner. `told`: the conversation has its last message, and the owner the notice of it. `state`: the run
-  // ended so for the caller. One that was stopped meanwhile has another last message.
+  // request to the owner. `settled`: that request goes out now, and no Stop comes before it any more. `told`: the
+  // conversation has its last message, and the owner the notice of it. `state`: the run ended so for the caller. One that
+  // was stopped meanwhile has another last message.
   note(state, input) {
     const run = input.id ? find(state, input) : null
     if (!run) return refuse('no-run')
     if (input.state && run.state !== input.state) return refuse('ended', run)
-    for (const mark of ['asked', 'told']) if (input[mark]) run[mark] = true
+    for (const mark of ['asked', 'settled', 'told']) if (input[mark]) run[mark] = true
     return { ok: true, run }
   },
   // The planning agent's pick of a wireframe or a variant. It settles nothing (ARCH-51). By the id of its run while that

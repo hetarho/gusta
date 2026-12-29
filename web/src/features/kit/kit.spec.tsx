@@ -91,6 +91,15 @@ it('dims the card’s button with the reason while the room works and leaves a w
   expect(app!.button('Stop')).toBeUndefined();
 });
 
+it('leaves the button to the owner while a Yammy run waits for the update', async () => {
+  // The server tells such a room as idle, with the run that waits.
+  answers[ROOMS] = [{ ...roomWith(older), yammy: { conversation: 'waits', deadline: '2030-01-01T00:00:00.000Z', step: 'planning' } }];
+  answers[KIT] = change('failed', { error: 'Nothing was changed.' });
+  await open();
+  expect(cardButtons().map(({ textContent, disabled }) => [textContent, disabled])).toEqual([['Update', false]]);
+  expect(card()!.textContent).not.toContain(WORKING);
+});
+
 it('shows that the update runs, then what changed, and gives the input box back', async () => {
   await open();
   let answer!: () => void;

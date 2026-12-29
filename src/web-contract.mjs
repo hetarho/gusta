@@ -104,7 +104,8 @@ import { ENV } from './env-names.mjs'
  *
  * @typedef {{conversation: string, deadline: string, step: string}} YammyNow the Yammy run that works in a room (WEB-64). `deadline`:
  *   ISO time of its time limit. `step`: one of CONTRACT.yammySteps. A client shows its band and its Stop by it, which is the
- *   frame `stopRun` with that `conversation`.
+ *   frame `stopRun` with that `conversation`. The conversation is `working` meanwhile, and `idle` while the run waits in a
+ *   held room: the update of the project's GUSTA does not wait for it.
  *   `POST /api/rooms/:id/yammy` with `{ hours?, level?, text? }` starts one and answers the ConversationPage of its new
  *   conversation. `hours`: one of CONTRACT.yammyHours or the project's `yammy-hours`, which is also meant without it. `text`:
  *   as long as a message may be. A refusal carries `reason`, one of CONTRACT.yammyRefusals: `value` (400), `failed` (424, and

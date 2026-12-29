@@ -255,6 +255,34 @@ test('Stop while the coordinator writes the request ends the run and its works, 
   assert.equal(room.frames('notice').length, 1)
 })
 
+test('of a Stop and the request at the end of the run only the first one counts', async t => {
+  // The notice of the request is under way when the owner presses Stop.
+  const room = setup(t, [say('Make it faster.'), { action: 'complete', text: 'Faster lists' }]), { yammy, rooms, notices } = await room.start(), { yammy: post } = notices
+  let going, send
+  const sent = new Promise(resolve => { send = resolve })
+  notices.yammy = async (...all) => { going = true; await sent; return post(...all) }
+  const { conversation: { id: conversation } } = await yammy.start(room.id)
+  await room.until(() => going)
+  await rooms.receive(room.id, { type: 'stopRun', conversation })
+  send()
+  await room.told()
+  assert.deepEqual([(await room.state()).run.state, room.frames('notice'), room.notices()], ['complete', [], [['question', 'question', 'The branch has the measurement.']]])
+  assert.equal(rooms.state(room.id), 'question')
+
+  // The Stop comes while the server writes the request that the coordinator did not.
+  const other = setup(t, [say('Make it faster.'), { action: 'complete', text: 'Faster lists, fail now' }]), { yammy: runs, rooms: others } = await other.start(), { branchOf } = others
+  others.branchOf = async (id, talk) => {
+    others.branchOf = branchOf
+    await others.receive(id, { type: 'stopRun', conversation: talk })
+    return branchOf(id, talk)
+  }
+  await runs.start(other.id)
+  await other.told()
+  assert.deepEqual([(await other.state()).run.state, other.notices()], ['stopped', []])
+  assert.deepEqual(other.frames('notice').map(({ text }) => text), ['The owner stopped this Yammy run. Nothing was made.'])
+  assert.notEqual(others.state(other.id), 'question')
+})
+
 test('the last message of a stopped run names the branch of its work folder', async t => {
   const room = setup(t, [say('Make it faster.')]), { yammy } = await room.start()
   const { conversation: { id: conversation } } = await yammy.start(room.id)
@@ -385,14 +413,27 @@ test('a held room starts no run, and one that is held between two turns waits', 
   await assert.rejects(yammy.start(room.id), error => error.statusCode === 409 && error.data.reason === 'held' && error.message.includes(older))
   assert.deepEqual([(await room.state()).run, (await room.services.conversations.list(room.place, { limit: Infinity })).conversations], [null, []])
   lockKit(room.root)
-  await yammy.start(room.id)
+  const { conversation: { id: conversation } } = await yammy.start(room.id)
+  const states = async () => [rooms.state(room.id), (await rooms.list())[0].state, (await room.record(conversation)).state]
   await room.until(() => room.asked.length === 2)
+  await room.until(async () => rooms.state(room.id) === 'idle', 'the room that waits for its update still works')
   await delay(100)
-  // It stays undelivered, and the update finds nothing that works.
+  // It stays undelivered, and the update finds nothing that works. The clients offer it by the same state (WEB-46).
   assert.deepEqual([room.frames('start').length, (await room.state()).run.state, await rooms.working()], [1, 'working', []])
-  assert.equal(await rooms.changeKit(room.id, async () => { lockKit(room.root); return 'updated' }), 'updated')
-  await room.until(() => room.frames('answer').length === 2)
+  assert.deepEqual([await states(), yammy.now(room.id).conversation], [['idle', 'idle', 'idle'], conversation])
+  // The update ends just after the message was refused once more: the run goes on with it.
+  const { send } = rooms
+  let updated
+  rooms.send = async (...all) => {
+    try { return await send(...all) } catch (error) {
+      updated ??= await rooms.changeKit(room.id, async () => { lockKit(room.root); return 'updated' })
+      throw error
+    }
+  }
+  await room.until(() => room.asked.length === 3)
+  assert.equal(updated, 'updated')
   assert.equal(room.frames('start')[1].text, 'Go on.')
+  assert.deepEqual(await states(), ['working', 'working', 'working'])
 })
 
 test('a start is refused with its reason', async t => {
