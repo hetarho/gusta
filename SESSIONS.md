@@ -44,8 +44,10 @@ gusta-kind: sessions
 | T845 | work | gusta-session-start-lanehold-8ede0841 | cee8031e6409 | 2026-12-29T16:33Z |
 | T848 | work | gusta-session-start-lanehold-8ede0841 | 3b5a29ea79b8 | 2026-12-29T17:59Z |
 | T849 | work | gusta-session-start-lanehold-8ede0841 | 3b5a29ea79b8 | 2026-12-29T17:59Z |
+| T847 | work | gusta-session-start-lanehold-8ede0841 | daa56ece0491 | 2026-12-29T21:51Z |
 
 ## log
+- 261229 T847 integrated
 - 261229 sketch delegated-pace start: stage 1, one question open
 - 261229 T848 T849 integrated
 - 261229 T842 T843 T844 T845 integrated
@@ -65,4 +67,3 @@ gusta-kind: sessions
 - 261229 T863 done
 - 261229 T862 done
 - 261229 gusta-create-task ARCH r91: T862 (copy button on chat code blocks)
-- 261229 T811 done
