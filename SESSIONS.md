@@ -861,8 +861,11 @@ gusta-kind: sessions
 | T797 | work | gusta-session-start-sttabsw-69f5114e | 8a6aac9eddb9 | 2026-12-29T08:54Z |
 | T792 | work | gusta-session-start-sttabsw-69f5114e | 867a8e1891d0 | 2026-12-29T09:04Z |
 | T793 | work | gusta-session-start-sttabsw-69f5114e | 71814216b81b | 2026-12-29T09:12Z |
+| T782 | work | gusta-session-start-sttabsw-69f5114e | 75920825ea4c | 2026-12-29T09:19Z |
+| T783 | work | gusta-session-start-sttabsw-69f5114e | 75920825ea4c | 2026-12-29T09:19Z |
 
 ## log
+- 261229 T782 T783 integrated
 - 261229 T793 integrated
 - 261229 T792 integrated
 - 261229 T789 T790 T791 T795 T796 T797 integrated
@@ -882,4 +885,3 @@ gusta-kind: sessions
 - 261229 sketch status-tabs-inbox-levels start
 - 261229 T770 done
 - 261229 fix prune: worktrees of dead previews and of killed loops go
-- 261229 T769 done
