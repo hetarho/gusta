@@ -77,7 +77,8 @@ export function create(context) {
   const rooms = new Map()
   // Project id → the conversations with something waiting outside their engine. It outlasts the engines and the room.
   // The key is the conversation the caller named, or null. The value is the one it stands in, null while the room has none.
-  const flags = { rights: new Map(), live: new Map() }
+  // `yammy`: the request of a Yammy run to the owner (ARCH-50).
+  const flags = { rights: new Map(), live: new Map(), yammy: new Map() }
   // Project id → the state of its GUSTA as read last (WEB-46), null while it is not known. It outlasts the room too.
   const kits = new Map()
   // The version whose code runs. The file on disk can be another one after an update that waits for a restart.
@@ -298,11 +299,21 @@ export function create(context) {
 
   const flagged = id => Object.values(flags).some(waiting => waiting.has(id))
 
+  // The Yammy run that works in the room (WEB-64) as { conversation, deadline, step }, or null.
+  const yammyOf = id => context.services.yammy?.now(id) ?? null
+
+  // Between two messages of a Yammy run its conversation works too, whatever the last answer asked: the planning agent answers it.
   function stateOf(room, talk) {
-    // The owner's answer is needed even while a turn or a run works: its session waits for it (WEB-18).
-    for (const waiting of Object.values(flags)) {
-      if ([...waiting.get(room.project.id)?.values() ?? []].some(id => (id ?? conversations.last(room.place)) === talk.id)) return 'question'
-    }
+    const state = ownState(room, talk)
+    return yammyOf(room.project.id)?.conversation === talk.id && !flaggedIn(room, talk) ? 'working' : state
+  }
+
+  // The owner's answer is needed even while a turn or a run works: its session waits for it (WEB-18).
+  const flaggedIn = (room, talk) => Object.values(flags).some(waiting =>
+    [...waiting.get(room.project.id)?.values() ?? []].some(id => (id ?? conversations.last(room.place)) === talk.id))
+
+  function ownState(room, talk) {
+    if (flaggedIn(room, talk)) return 'question'
     if (talk.stopped) return 'stopped'
     if (talk.locked) return 'locked'
     if ((talk.approval || talk.choices || talk.questions) && !talk.seen) return 'question'
@@ -320,12 +331,13 @@ export function create(context) {
     return { state, status: views.find(view => view.state === state)?.status ?? '' }
   }
 
-  function settle(room, talk) {
+  // `always`: something else than the state changed too.
+  function settle(room, talk, always = false) {
     if (talk) conversations.setState(room.place, talk.id, view(room, talk))
     const { id, name } = room.project, { state, status } = roomView(id)
-    if (state === room.state) return
+    if (state === room.state && !always) return
     room.state = state
-    journal.append('lobby', 'rooms', { id, name, state, status, kit: kits.get(id) ?? null })
+    journal.append('lobby', 'rooms', { id, name, state, status, kit: kits.get(id) ?? null, yammy: yammyOf(id) })
   }
 
   // Reads the state of a project's GUSTA and tells every client when it changed. A read that fails leaves what was known:
@@ -346,7 +358,7 @@ export function create(context) {
       const changed = !isDeepStrictEqual(kits.get(id), kit)
       kitRead.set(id, read)
       kits.set(id, kit)
-      if (changed) journal.append('lobby', 'rooms', { id, name, ...roomView(id), kit })
+      if (changed) journal.append('lobby', 'rooms', { id, name, ...roomView(id), kit, yammy: yammyOf(id) })
       if (changed && delivering && !trying.has(id) && !isHeld(kit)) deliverKept(id)
     } catch { /* As above. */ }
     return kits.get(id) ?? null
@@ -1121,11 +1133,49 @@ export function create(context) {
   // A turn or a run works, or a message is on its way to start one.
   const busy = talk => turning(talk) || talk.locked
   // Whether a hand-over reaches the conversation: nothing works in it and it waits for no answer.
-  const admits = (room, talk) => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
+  const admits = (room, talk) => ['idle', 'stopped'].includes(ownState(room, talk)) && !busy(talk)
 
   // Whether the conversation answers a message or is about to. The server's restart would cut it, and no run (WEB-9).
   // `turns` also holds the pause between a turn and the next one, of what waited for its end.
   const answers = talk => talk.turn || Boolean(talk.session?.taken || talk.session?.turns.size)
+
+  // Whether nothing answers in the conversation and nothing is about to: no turn, no cut one that goes on and no message
+  // that is on its way or waits. A Yammy run takes its next step then.
+  function rests(id, conversation) {
+    const key = `${id}/${conversation}`, talk = rooms.get(id)?.talks.get(conversation)
+    return !(talk && (answers(talk) || talk.going || talk.begins)) && !goesOn.has(key) && !held.first(key) && !kept.due(key).length &&
+      ![...onWay].some(way => way.talk?.id === conversation)
+  }
+
+  // Ends the turn that works in the conversation, as the owner's Stop does.
+  function halt(id, conversation) {
+    const room = rooms.get(id), talk = room?.talks.get(conversation)
+    if (!talk?.turn || !talk.session?.engine) return
+    talk.interrupted = true
+    forward(room, talk, talk.session, { type: 'interrupt' })
+  }
+
+  // Cancels the proposal that is open in the conversation: the planning agent approves none (ARCH-51), and none waits for it.
+  async function decline(id, conversation) {
+    const room = rooms.get(id), talk = room?.talks.get(conversation), { session, approval } = talk ?? {}
+    if (approval && session?.engine && !turning(talk)) await forward(room, talk, session, { type: 'decision', id: approval.id, approve: false })
+  }
+
+  // Whether an allowed tool can run in the project now: an account that no usage limit holds and that is not signed out. The
+  // tool of the project's coordinator comes first. null: none can.
+  async function runnable({ root }) {
+    const [users, { settings, values }] = await Promise.all([access(), readSettings({ root })]), policy = policyFromSettings(settings), entries = accounts()
+    const limits = await limitsOf(root, users)
+    const stopped = (limits ? activeLimits(limits, clock()) : []).filter(limit => limit.families ? limitHolds(limit, { tool: limit.tool }) : !limit.family)
+    for (const tool of [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))) {
+      for (const label of allowedLabels(policy, tool, entries)) {
+        if (stopped.some(({ tool: name, account = DEFAULT_ACCOUNT }) => name === tool && account === label)) continue
+        // null: the tool does not say. The session then shows it.
+        if (await signInOf(tool, users)(tool, label).catch(() => null) !== false) return tool
+      }
+    }
+    return null
+  }
 
   // Removes the workspaces of the room whose work has landed (WEB-41) and answers as `sweepWorkspaces` does, one sweep
   // of a room at a time. `sender`: a conversation whose message is on its way. `only`: the one conversation whose folder
@@ -1306,6 +1356,7 @@ export function create(context) {
     }
     conversations.unmark(room.place, talk.id)
     if (!planned) return undefined
+    context.services.yammy?.taken(room.project.id, talk.id)
     // The start tells two runs of one conversation apart: the same line is kept once.
     const began = run ? ` (${run.startedAt.slice(0, 16).replace('T', ' ')} UTC)` : ''
     const line = t(`The owner took over this conversation and its Yammy run${began} has ended. Work runs it started go on until the owner stops them.`,
@@ -1322,7 +1373,8 @@ export function create(context) {
   // conversation over, so the message is dropped. `busy`: a turn works, a message waits or a proposal is open.
   // An owner's message on its way counts as one that waits. `paused`: the server is about to restart. A held room and a
   // folder that does not fit refuse it as any message.
-  const plan = (id, text, conversation) => underway({ talk: null }, async way => {
+  // `line`: it is the server's own line to the coordinator of a run that is complete, which asks for the request to the owner.
+  const plan = (id, text, conversation, line = false) => underway({ talk: null }, async way => {
     const room = way.room = await roomOf(id), refused = (talk, reason) => ({ ok: false, reason, ...view(room, talk) })
     if (!conversation) throw refuse(404, 'There is no such conversation.')
     let checked
@@ -1337,12 +1389,13 @@ export function create(context) {
       const session = await arrive(room, talk).catch(error => unlessStale(error, !stands(talk, checked)))
       const answer = await inWriting(talk, async () => {
         const state = await (await yammyRun(room))?.read()
-        if (!state || !heldByPlanner(state, talk.id) || state.run?.conversation !== talk.id || state.run.state !== 'working') return refused(talk, 'ended')
+        const mine = state && heldByPlanner(state, talk.id) && [state.run, ...line ? state.earlier : []].find(run => run?.conversation === talk.id)
+        if (!mine || mine.state !== (line ? 'complete' : 'working')) return refused(talk, 'ended')
         if (holds()) return refused(talk, holds())
         // As in `send`: a turn can have begun and ended while it opened.
         if (!session || talk.session !== session || !stands(talk, checked)) return null
         markFor(room, talk)
-        const { ok, ...now } = await deliver(room, talk, session, { type: 'send', text }, { author: PLANNER })
+        const { ok, ...now } = await deliver(room, talk, session, { type: 'send', text }, line ? undefined : { author: PLANNER })
         return ok ? { ok, ...now } : { ok, reason: holds() ?? 'text', ...now }
       })
       if (answer) return answer
@@ -1409,6 +1462,14 @@ export function create(context) {
     const { conversation, ...frame } = body ?? {}
     if (!CLIENT_FRAMES.has(frame.type)) throw refuse(400, 'The room does not take this frame.')
     if (Object.hasOwn(frame, 'author')) throw refuse(400, 'A frame cannot name the author of a message.')
+    const { yammy } = context.services
+    // `/gusta-yammy` does what Yammy now does (WEB-28), in a conversation of its own: nothing goes into this one.
+    if (frame.type === 'send' && yammy?.starts(frame.text)) {
+      await yammy.typed(id, frame, { external })
+      return { ...roomView(id), yammy: yammyOf(id) }
+    }
+    // The Stop of a run's band ends the run, not only the turn that works in it (ARCH-13).
+    if (frame.type === 'stopRun' && conversation && await yammy?.stop(id, conversation)) return roomView(id)
     const room = way.room = await roomOf(id), works = MESSAGE_FRAMES.includes(frame.type)
     const mark = talk => { if (external || COMMAND_FRAMES.includes(frame.type)) markFor(room, talk, external) }
     // Images stay in the engine that got the first of them, and so does their message, which was checked with it. When
@@ -1523,7 +1584,7 @@ export function create(context) {
       const chats = await Promise.all(all.map(({ id }) => conversations.lastChat(placeOf(id)).catch(() => null)))
       // One that was added since the start. Its state follows as an event.
       for (const project of all) if (!kits.has(project.id)) refreshKit(project)
-      return all.map(({ id, name }, index) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null, lastChat: chats[index], result: conversations.lastResult(placeOf(id)) }))
+      return all.map(({ id, name }, index) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null, yammy: yammyOf(id), lastChat: chats[index], result: conversations.lastResult(placeOf(id)) }))
     },
     async kit(id) { return refreshKit(await projectOf(id)) },
     // A held room starts nothing, so what does not work now does not begin to before `change` has ended.
@@ -1544,6 +1605,24 @@ export function create(context) {
       }
     },
     state: id => roomView(id).state,
+    // What a Yammy run asks of its conversation (src/web-yammy.mjs), see `plan` and the functions of these names.
+    rests, halt, decline,
+    lineOfRun: (id, text, conversation) => plan(id, text, conversation, true),
+    // Refuses a run in a held room as a message (WEB-46), and answers the tool that can run now, or null.
+    async startable(id) {
+      const { project } = await roomOf(id), kit = await refreshKit(project)
+      if (isHeld(kit)) throw refuse(409, heldReason(translator(await readUiLanguage()), kit), { ...roomView(id), reason: 'held' })
+      return runnable(project)
+    },
+    // Something goes into the conversation from an external session (WEB-33).
+    markExternal: async (id, conversation) => { const room = await roomOf(id); markFor(room, talkOf(room, conversation), true) },
+    // The run in the conversation began, took a step or ended: every device is told, also when the state stays as it was.
+    async yammyChanged(id, conversation) {
+      const room = await roomOf(id)
+      settle(room, talkOf(room, conversation), true)
+    },
+    // Resolves when the turns that the last server cut are saved.
+    cutSaved: () => cut.saved,
     // Resolves when what runs now has ended, the removal at the end of a turn included, or after STOP_MS for each.
     async settled() {
       await frames.ended(STOP_MS)
@@ -1718,6 +1797,7 @@ export function create(context) {
     },
     // The project is removed, so its sessions, tokens, tabs, model choices, grants and open requests end too. Its history stays.
     async close(id) {
+      await context.services.yammy?.forget(id)
       const room = rooms.get(id)
       rooms.delete(id)
       for (const talk of room?.talks.values() ?? []) drop(talk)

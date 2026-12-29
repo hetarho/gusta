@@ -86,6 +86,37 @@ export function projectLauncher({ users, env, shared, command = asProjectUser })
   const status = (tool, label = DEFAULT_ACCOUNT) => asProject([...ownTool(tool, label), 'login', '--status'], { timeout: PROBE_MS })
   // Whether the project user is signed in to it. Only the exit code is read.
   const signedIn = async (tool, label) => (await status(tool, label)).code === 0
+  // The command that runs `argv` in `cwd` as the project user, in a systemd unit of its own. The caller spawns it with
+  // pipes, calls `stop` to end it and `release` when it has ended.
+  function inUnit(argv, { cwd, environment, name = 'gusta-room', end = ['--property=KillMode=process'] }) {
+    const id = randomBytes(8).toString('hex'), unit = `${name}-${id}.service`, file = path.join(folder, id)
+    const release = () => rmSync(file, { force: true })
+    mkdirSync(folder, { recursive: true, mode: 0o700 })
+    writeFileSync(file, Object.entries(environment).map(line).join(''), { flag: 'wx', mode: 0o600 })
+    return {
+      command: 'sudo',
+      args: ['-n', 'systemd-run', `--unit=${unit}`, `--uid=${project}`,
+        // By default only the tool ends with its turn. What it started detached goes on (WEB-9).
+        ...end, '--property=UMask=0027', `--property=EnvironmentFile=${file}`,
+        `--working-directory=${cwd}`, '--expand-environment=no', '--pipe', '--wait', '--collect', '--quiet',
+        // systemd-run would look the tool up in root's PATH. env uses the session's.
+        '--', ...argv],
+      env: { PATH: process.env.PATH },
+      release,
+      // `ended` resolves when the command has ended.
+      async stop(ended) {
+        // A unit that has not started yet cannot start without its file.
+        release()
+        let over = false
+        ended.then(() => { over = true })
+        for (let n = 0; n < STOP.attempts && !over; n++) {
+          if ((await users.admin(['systemctl', 'stop', unit])).code === 0) return
+          await sleep(STOP.waitMs)
+        }
+        if (!over) process.emitWarning(`The unit ${unit} was not stopped.`)
+      },
+    }
+  }
   return {
     signedIn, status,
     // The command of the tool's own sign-in for that account, which the relay starts in its terminal. Everything
@@ -119,8 +150,7 @@ export function projectLauncher({ users, env, shared, command = asProjectUser })
     },
     // The preference context of `root` (src/taste.mjs), whose private files the server may not open.
     preferences: (root, options) => users.invoke('./taste.mjs', 'preferencePrompt', root, options),
-    // The command that runs `tool` in `cwd`. `values` are the variables of this turn. The caller spawns it with
-    // pipes, calls `stop` to end the tool and `release` when it has ended.
+    // The command that runs `tool` in `cwd`, see `inUnit`. `values` are the variables of this turn.
     async prepare({ tool, account = DEFAULT_ACCOUNT, args, cwd, values }) {
       const { variables, options } = signIn(tool, account, users.project, shared)
       await refuseLobbyTool(tool, [account], signedIn)
@@ -133,34 +163,16 @@ export function projectLauncher({ users, env, shared, command = asProjectUser })
         ...kept, HOME: users.project.home, PATH: await users.path(),
         ...variables, ...handOverAccounts(), ...Object.fromEntries(author), ...await handOverSettings(users.project.home), ...await handOverDefaults(), ...values,
       }
-      const id = randomBytes(8).toString('hex'), unit = `gusta-room-${id}.service`, file = path.join(folder, id)
-      const release = () => rmSync(file, { force: true })
-      mkdirSync(folder, { recursive: true, mode: 0o700 })
-      writeFileSync(file, Object.entries(environment).map(line).join(''), { flag: 'wx', mode: 0o600 })
-      return {
-        command: 'sudo',
-        args: ['-n', 'systemd-run', `--unit=${unit}`, `--uid=${project}`,
-          // Only the tool ends with its turn. What it started detached goes on (WEB-9).
-          '--property=KillMode=process', '--property=UMask=0027', `--property=EnvironmentFile=${file}`,
-          `--working-directory=${cwd}`, '--expand-environment=no', '--pipe', '--wait', '--collect', '--quiet',
-          // systemd-run would look the tool up in root's PATH. env uses the session's.
-          '--', '/usr/bin/env', tool, ...options, ...args],
-        env: { PATH: process.env.PATH },
-        release,
-        // `ended` resolves when the command has ended.
-        async stop(ended) {
-          // A unit that has not started yet cannot start without its file.
-          release()
-          let over = false
-          ended.then(() => { over = true })
-          for (let n = 0; n < STOP.attempts && !over; n++) {
-            if ((await users.admin(['systemctl', 'stop', unit])).code === 0) return
-            await sleep(STOP.waitMs)
-          }
-          if (!over) process.emitWarning(`The unit ${unit} was not stopped.`)
-        },
-      }
+      return inUnit(['/usr/bin/env', tool, ...options, ...args], { cwd, environment })
     },
+    // The same for a command of GUSTA's own CLI, such as the one that asks the planning agent of a Yammy run (ARCH-50). It
+    // chooses its tool and account itself. `stop` kills it with all it started, so that it cannot record that as a failure.
+    async prepareCli({ args, cwd }) {
+      const environment = { ...kept, HOME: users.project.home, PATH: await users.path(), ...handOverAccounts(), ...await handOverSettings(users.project.home), ...await handOverDefaults() }
+      return inUnit([`${users.copy}/bin/node`, this.cli, ...args], { cwd, environment, name: 'gusta-yammy', end: ['--property=KillMode=control-group', '--property=KillSignal=SIGKILL'] })
+    },
+    // Ends the commands of `prepareCli` that a server which was killed left behind.
+    async endCli() { await users.admin(['systemctl', 'stop', 'gusta-yammy-*.service']) },
     // Hands a folder this process made, with `files` in it, to the project user. The server still reads it.
     async give(directory, files = []) {
       if (files.length) await admin(['chown', `${project}:${service}`, '--', ...files])

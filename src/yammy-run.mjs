@@ -160,8 +160,8 @@ function seeInterval(state, value, at) {
   if ((state.interval?.value ?? 'off') !== value) state.interval = { value, seenAt: iso(at) }
 }
 
-// What each step does to the record inside its transaction. next, answer, deliver, work, pick, unpick, hold and release belong to
-// the code around the talk and have no command.
+// What each step does to the record inside its transaction. next, answer, deliver, note, work, pick, unpick, hold and release
+// belong to the code around the talk and have no command.
 const CHANGES = {
   async start(state, { conversation = null, hours, level, focus = null, interval }, at, facts) {
     if (interval !== undefined) {
@@ -174,8 +174,8 @@ const CHANGES = {
     if (heldByPlanner(state, conversation)) return refuse('held', find(state, { conversation }))
     if (state.run) {
       // With its works: the caller may stop them only after the next run started.
-      const { id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works } = state.run
-      const runs = [{ id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works }, ...state.earlier]
+      const { id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works, asked, told } = state.run
+      const runs = [{ id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works, asked, told }, ...state.earlier]
       state.earlier = runs.filter((run, index) => waits(run) || index < YAMMY_RUN.earlier)
     }
     state.run = { id: randomUUID(), conversation, startedAt: iso(at), deadline: iso(at + hours * 3600000), hours, level, focus,
@@ -251,6 +251,14 @@ const CHANGES = {
     run.next.delivered = true
     return { ok: true, next: run.next }
   }),
+  // What was done for a run that ended, each once over a restart. `asked`: the coordinator got the line that asks it for the
+  // request to the owner. `told`: the conversation has its last message, and the owner the notice of it.
+  note(state, input) {
+    const run = input.id ? find(state, input) : null
+    if (!run) return refuse('no-run')
+    for (const mark of ['asked', 'told']) if (input[mark]) run[mark] = true
+    return { ok: true, run }
+  },
   // The planning agent's pick of a wireframe or a variant. It settles nothing (ARCH-51). By the id of its run while that
   // works, or for a command of the conversation as long as the planning agent holds it.
   pick(state, input) {
