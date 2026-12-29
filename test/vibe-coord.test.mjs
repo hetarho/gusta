@@ -17,7 +17,7 @@ import { vibeSession } from '../src/vibe-session.mjs'
 import { publishSessionBranch } from '../src/session-publish.mjs'
 import { readSessions, applyEvent, lineId, ClaimError } from '../src/coord-doc.mjs'
 import { upsertActive } from '../src/state-doc.mjs'
-import { fixture, machines, git, execute } from './helpers/vibe-fixture.mjs'
+import { fixture, machines, archiveTask, git, execute } from './helpers/vibe-fixture.mjs'
 import { said, saidText } from './helpers/inbox.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -142,6 +142,43 @@ test('예약: 원격이 먼저 가진 태스크만 lost로 잃고, 닿지 못한
   const back = await vibeClaim({ targetRoot: a, tag: 'aaaa', tasks: 'T002' })
   assert.deepEqual([back.ok, back.unpublished, back.lost, back.reserved.tasks], [true, false, [{ task: 'T001', owner: 'bbbb', reason: 'reserved' }], ['T002']])
   assert.deepEqual((await vibeStatus({ targetRoot: b, tag: 'bbbb' })).held, [{ id: 'T002', tag: 'aaaa', reason: 'reserved' }])
+})
+
+test('두 기기가 같은 파일의 다른 태스크를 서로 모른 채 시작하면 원격에 늦은 쪽의 시작을 거절하고 푼다', async (t) => {
+  const starts = [(root) => vibeClaim({ targetRoot: root, tag: 'bbbb', task: 'T002' }), (root) => vibeBeat({ targetRoot: root, tag: 'bbbb', doing: 'T002' })]
+  for (const start of starts) {
+    const { a, b, remote } = await machines(t)
+    for (const root of [a, b]) for (const name of ['T001.first', 'T002.second']) await edit(path.join(root, `spec/tasks/${name}.md`), (text) => text.replace('dep:-', 'dep:- | touches:src/x.mjs'))
+    for (const [root, tag] of [[a, 'aaaa'], [b, 'bbbb']]) { await vibeStatus({ targetRoot: root, tag }); await vibeBeat({ targetRoot: root, tag, mode: 'autopilot' }) }
+    await vibeClaim({ targetRoot: a, tag: 'aaaa', task: 'T001' })
+    // b has not fetched since, so its own check finds the file free.
+    await assert.rejects(start(b), refused({ task: 'T002', owner: 'aaaa', reason: 'files', file: 'src/x.mjs', lost: true }))
+    for (const root of [b, remote]) assert.deepEqual((await sessions(root)).active.map((row) => `${row.tag}:${row.doing}`).sort(), ['aaaa:T001', 'bbbb:-'])
+    // The first one keeps its task.
+    assert.equal((await vibeClaim({ targetRoot: a, tag: 'aaaa', task: 'T001' })).claimed, true)
+  }
+})
+
+test('land에 이미 보관된 태스크는 옛 checkout에서 todo로 보여도 시작하지 않고, beat --doing도 wip 스냅샷이 새로운 세션의 것을 가져가지 않는다', async (t) => {
+  const { root } = await fixture(t, 3, { apart: true })
+  await vibeSettings({ targetRoot: root, set: ['land=main'] })
+  await commitAll(root, 'land on main')
+  await git(root, 'checkout', '-qb', 'old')
+  await git(root, 'checkout', '-q', 'main')
+  await archiveTask(root, 'T001')
+  await commitAll(root, 'T001 landed')
+  await git(root, 'checkout', '-q', 'old')
+  for (const start of [() => vibeClaim({ targetRoot: root, tag: 'bbbb', task: 'T001' }), () => vibeTask({ targetRoot: root, step: 'start', task: 'T001', tag: 'bbbb' })]) {
+    await assert.rejects(start(), (error) => refused({ task: 'T001', reason: 'landed' })(error) && /vibe sync/.test(error.message))
+  }
+  // aaaa's row is old, its snapshot is not.
+  const old = clock(minutes(-120))
+  await vibeClaim({ targetRoot: root, tag: 'aaaa', task: 'T002' }, old)
+  await vibeClaim({ targetRoot: root, tag: 'aaaa', tasks: 'T003' }, old)
+  await git(root, 'branch', 'wip/aaaa')
+  await vibeBeat({ targetRoot: root, tag: 'bbbb', mode: 'pair' })
+  await assert.rejects(vibeBeat({ targetRoot: root, tag: 'bbbb', doing: 'T002' }), refused({ owner: 'aaaa', reason: 'claimed' }))
+  await assert.rejects(vibeBeat({ targetRoot: root, tag: 'bbbb', doing: 'T003' }), refused({ owner: 'aaaa', reason: 'reserved' }))
 })
 
 test('기기 a·b: push되지 않은 작업 브랜치의 세션이 다른 기기 status에 pushed:false로 보인다', async (t) => {

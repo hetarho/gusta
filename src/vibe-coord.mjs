@@ -16,7 +16,7 @@ import { readSessions, readActive, applyEvent, claimTask, sweepStale, refreshDue
 import { delegatedCheckout } from './work-policy.mjs'
 import { activeRows, taskRow } from './state-doc.mjs'
 import { headerReader } from './document-headers.mjs'
-import { declaredFiles, declaredTouches } from './task-choice.mjs'
+import { declaredFiles, declaredTouches, sharedFiles } from './task-choice.mjs'
 import { laneValue } from './task-graph.mjs'
 import { taskHolds } from './task-holds.mjs'
 import { quoteLine, quoteFields, sections, tableRows, TASK_ID } from './spec-format.mjs'
@@ -203,13 +203,43 @@ export async function heldTasks(context, { tag = null, doc, sessions = doc.activ
   })
 }
 
+// Alive as a start judges it: by the row's `at`, or by a snapshot the session left since. Read before the write, for
+// the sessions of `text` that hold something and the `legacy` STATE rows. → (now) → (row) → alive
+async function lifeSigns(context, text, { tag, legacy = [] }) {
+  const doc = readSessions(text)
+  const holders = [...doc.active.filter((row) => row.tag !== tag && (row.doing !== '-' || doc.reserved.some((entry) => entry.tag === row.tag))), ...legacy]
+  const snapshots = new Map(await readInOrder(holders, async (row) => [row.tag, await wipTime(context, row.tag)], 4))
+  return (now) => (row) => !isStale(row, now) || (snapshots.get(row.tag) ? !isStale({ at: snapshots.get(row.tag) }, now) : false)
+}
+const atWork = (text, live) => new Set(readSessions(text).active.filter((row) => row.doing !== '-' && live(row)).map((row) => `${row.tag} ${row.doing}`))
+
+// Two devices can each pass the file check before either sees the other's start. The publish takes the remote in, and
+// what it brought was there first (ARCH-53): a start of this clone cannot be new here, as it was checked against ours.
+// The later start is given up and refused. seen: the tasks at work when this one was checked.
+async function refuseLaterStart(context, written, { tag, task, seen, coord, injected }) {
+  const { text } = await written.store.read()
+  const late = readSessions(text).active.filter((row) => row.tag !== tag && TASK_ID.test(row.doing) && !seen.has(`${row.tag} ${row.doing}`))
+  if (!late.length) return
+  const live = (await lifeSigns(context, text, { tag }))(isoMinute())
+  const read = (id) => declaredTouches(context, id).catch(() => null)
+  const files = await read(task)
+  for (const row of late.filter(live)) {
+    const [file] = sharedFiles(files, await read(row.doing))
+    if (!file) continue
+    await coordWrite(context, (current, { now }) => applyEvent(current, { type: 'release', tag, task, now }), { tag, message: `gusta ${tag}: give up ${task}`, publish: 'always', injected, coord })
+    throw new ClaimError(`${task}가 선언한 파일 ${file}을 ${row.tag} 세션의 ${row.doing}가 원격에 먼저 올렸습니다. 이 세션의 선점은 풀렸습니다.`, { task, owner: row.tag, reason: 'files', file, lost: true })
+  }
+}
+
 // What claimTask and `reserve` cannot tell from the record alone: a task reserved with its lane, and for a start the
-// files of another session. Refused with a ClaimError; the claims and finished tasks are theirs to refuse.
+// files of another session and a task the land branch has archived. Refused with a ClaimError; the claims and the
+// unlanded tasks are theirs to refuse.
 async function assertFree(context, text, { tag, tasks, starting = null, now, live }) {
   const { target, branch, remote, branches } = context, land = target ?? branch
   const landed = await landedTasks(context.root, [remote && land && `refs/remotes/${remote}/${land}`, branches.land && `refs/heads/${branches.land}`]).catch(() => new Set())
   const held = await heldTasks(context, { tag, doc: readSessions(text), landed, now, live, starting })
   for (const { id, tag: owner, reason, lane, file, with: other } of held.filter((entry) => tasks.includes(entry.id))) {
+    if (reason === 'landed' && id === starting) throw new ClaimError(`${id}는 land 브랜치에 이미 반영됐습니다. 먼저 가져오세요(vibe sync).`, { task: id, owner: null, reason })
     if (reason === 'reserved') throw new ClaimError(`${id}는 ${owner} 세션이 예약했습니다${lane ? `(lane ${lane})` : ''}.`, { task: id, owner, reason, lane })
     if (reason === 'files' && id === starting) throw new ClaimError(`${id}가 선언한 파일 ${file}을 ${owner} 세션의 ${other}가 쥐고 있습니다.`, { task: id, owner, reason, file })
   }
@@ -245,17 +275,25 @@ export async function beatSession(context, options, injected = {}) {
   }
   const task = TASK_ID.test(options.doing ?? '') ? options.doing : null
   const known = await registration(coord, tag)
-  const who = identity(context, (await coord.store.read()).text, options, known)
+  const before = (await coord.store.read()).text
+  const who = identity(context, before, options, known)
+  const lives = task ? await lifeSigns(context, before, { tag }) : null
   const integration = await registerIntegration(context, { ...options, host: who.host }, injected)
   const where = { ...await place(context), ...(integration.participant ? { session: integration.participant } : {}) }
+  // The tasks at work when this start was checked; null when it starts nothing the session does not hold.
+  let seen = null
   const written = await coordWrite(context, async (text, { now }) => {
     const who = identity(context, text, options, known)
     if (!rowOf(text, tag) && !who.mode) fail('새 세션 행에는 --mode가 필요합니다.')
-    if (task && rowOf(text, tag)?.doing !== task) await assertFree(context, text, { tag, tasks: [task], starting: task, now })
-    return heartbeat(task ? claimTask(text, { tag, task, now, ...who, ...where })
+    const live = lives?.(now)
+    const starting = task && rowOf(text, tag)?.doing !== task
+    seen = starting && !isOwn(taskRow(context.state ?? '', task)?.st, tag) ? atWork(text, live) : null
+    if (starting) await assertFree(context, text, { tag, tasks: [task], starting: task, now, live })
+    return heartbeat(task ? claimTask(text, { tag, task, now, live, ...who, ...where })
       : applyEvent(text, { type: 'beat', tag, now, ...who, doing: options.doing, ...where }), text, tag, now)
   }, { tag, message: `gusta ${tag}: ${task ? `claim ${task}` : 'beat'}`, injected, coord })
   if (task) lostClaim(written.coordination, task)
+  if (seen) await refuseLaterStart(context, written, { tag, task, seen, coord, injected })
   return { schemaVersion: 1, row: rowOf((await written.store.read()).text, tag), changed: written.changed, coordination: written.coordination,
     integration: participantSummary(integration) }
 }
@@ -299,22 +337,22 @@ export async function claimSession(context, options, { landState = null, check =
   const before = (await coord.store.read()).text
   const known = await registration(coord, tag)
   const taking = task ? [task] : wanted
-  // Sessions seen holding a task and still snapshotting: alive whatever their row's `at` says.
   const legacy = taking.length ? mergeLegacy(readSessions(''), context.state, { activeFrom: [landState] }).active.filter((row) => row.tag !== tag && taking.includes(row.doing)) : []
-  const seen = readSessions(before)
-  const holders = taking.length ? [...seen.active.filter((row) => row.tag !== tag && (row.doing !== '-' || seen.reserved.some((entry) => entry.tag === row.tag))), ...legacy] : []
-  const snapshots = new Map(await readInOrder(holders, async (row) => [row.tag, await wipTime(context, row.tag)], 4))
+  const lives = taking.length ? await lifeSigns(context, before, { tag, legacy }) : null
   const who = identity(context, before, options, known)
   const integration = await registerIntegration(context, { ...options, host: who.host }, injected)
   const where = { ...await place(context), ...(integration.participant ? { session: integration.participant } : {}) }
+  let seen = null
   const written = await coordWrite(context, async (text, { now }) => {
     const who = identity(context, text, options, known)
     who.mode ??= DEFAULT_MODE
     if (!taking.length) return heartbeat(applyEvent(text, { type: 'beat', tag, now, ...who, ...where }), text, tag, now)
-    const live = (row) => !isStale(row, now) || (snapshots.get(row.tag) ? !isStale({ at: snapshots.get(row.tag) }, now) : false)
+    const live = lives(now)
     // A project that has not moved its active table yet: a live row there holds the task too.
     const old = legacy.find((row) => !rowOf(text, row.tag) && live(row))
     if (old) throw new ClaimError(`${old.doing}는 ${old.tag} 세션이 선점했습니다.`, { task: old.doing, owner: old.tag, reason: 'claimed', row: old })
+    // A repair and a task the session already holds are never refused.
+    seen = task && !options.repairTask && rowOf(text, tag)?.doing !== task && !isOwn(taskRow(context.state ?? '', task)?.st, tag) ? atWork(text, live) : null
     if (!options.repairTask) await assertFree(context, text, { tag, tasks: taking, starting: task ?? null, now, live })
     if (task) return heartbeat(claimTask(text, { tag, task, now, live, ...who, ...where }), text, tag, now)
     const beat = applyEvent(text, { type: 'beat', tag, now, ...who, ...where })
@@ -322,6 +360,7 @@ export async function claimSession(context, options, { landState = null, check =
     return heartbeat({ ...reserved, changed: beat.changed || reserved.changed }, text, tag, now)
   }, { tag, message: `gusta ${tag}: ${wanted.length ? `reserve ${[...lanes, ...tasks].join(' ')}` : `claim ${task ?? 'session'}`}`, publish: 'always', injected, coord })
   if (task) lostClaim(written.coordination, task)
+  if (seen) await refuseLaterStart(context, written, { tag, task, seen, coord, injected })
   return { ...claimResult(written, (await written.store.read()).text, tag, task), integration: participantSummary(integration) }
 }
 // reserved: what the session has reserved after this write, or null. lost: what the remote had first.
