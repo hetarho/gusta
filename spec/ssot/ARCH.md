@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r86 | Development and verification rules for the GUSTA kit.
+> r87 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -77,7 +77,7 @@ gusta-first: [1, 3, 5]
   - A click never runs a command from an answer. ← model output never supplies a command
 - ARCH-12 [o] One Chat conversation is one coordinator session.
   - Every message continues the conversation's native session and is saved in its history. ← what the owner sees as one session must be one
-  - A Yammy run started in the web client has a conversation of its own →=ARCH-50. Its messages come from the owner or from the planning agent →=ARCH-51.
+  - A Yammy run started in the web client has a conversation of its own →=ARCH-50. Its messages come from the owner, the planning agent or the server →=ARCH-51.
   - An approval applies only to the work it named. Local command results stay out of the session until `/share`.
   - A different coordinator tool, or a native session another client made stale, continues from the saved history.
 - ARCH-13 [o] Chat takes the owner's message while a turn or a run works. Stop is never needed to send one.
@@ -806,7 +806,8 @@ gusta-first: [1, 3, 5]
   - Without a host, `/gusta-yammy` is Yammy now in the conversation it is typed in: that session is the coordinator and takes each message of the planning agent from the CLI.
   - Candidates saved by earlier improvement runs stay and are chosen as before →~ARCH-4. No new run makes such candidates.
 - ARCH-51 [o] What the planning agent of a Yammy run writes never counts as the owner's word.
-  - Every message keeps its author: the owner or the planning agent. The author stands in the saved history, in the text a session continues from and after a restart. A message saved without an author is the owner's.
+  - Every message keeps its author: the owner, the planning agent or the server. The author stands in the saved history, in the text a session continues from and after a restart. A message saved without an author is the owner's.
+  - The server is the author of one message alone: the instruction that asks the coordinator of a complete run for the request to the owner →=ARCH-50. It counts neither as the owner's word nor as the planning agent's.
   - The server alone sets the author. A client, a project's file or a session's text cannot name one.
   - The planning agent's pick of a wireframe or a variant is provisional. It is kept apart from the owner's choices.
     - It settles nothing →=ARCH-38: every wireframe and variant stays until the owner chooses, and the planning record does not pass the stage that a choice ends.
@@ -850,6 +851,7 @@ gusta-first: [1, 3, 5]
   - Delegated sessions keep the order of their tools and accounts →=ARCH-15 →=ARCH-16.
 
 ## chg
+- r87 261229 ARCH-12✎ ARCH-51✎ The author of a message is the owner or the planning agent → also the server, for the instruction that asks the coordinator for the request to the owner.
 - r86 261229 ARCH-52+ ARCH-15✎ ARCH-16✎ The pace never ordered tools → it moves the orchestrator of an automatic conversation to another tool, and still never a delegated session. Usage read once a day → on the server also every 30 minutes where a command calls no model.
 - r85 261229 ARCH-35✎ Every inbox text in cfg.lang → a text the CLI words itself in Korean or English, English for any other language.
 - r84 261229 ARCH-43✎ ARCH-50✎ ARCH-51✎ A choice was refused in a turn the planning agent started → in the run's conversation until the owner takes it over. Unchanged project → the land branch where the last empty run left it. Added: two reasons a run stops, the planning record's stage during a run.
