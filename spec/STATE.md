@@ -31,6 +31,7 @@ gusta-registered: true
 | chat-surfaces-freeze | open@261228 |
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
+| status-tabs-inbox-levels | open@261229 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
