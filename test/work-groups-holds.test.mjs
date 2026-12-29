@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import { readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { openCoord } from '../src/coord-branch.mjs'
+import { applyEvent, readSessions } from '../src/coord-doc.mjs'
+import { startWork, claimNextWork, workBoard } from '../src/work-groups.mjs'
+import { openReservation } from '../src/work-reservation.mjs'
+import { runWork } from '../src/work-runner.mjs'
+import { readRuntime, transaction } from '../src/work-runtime.mjs'
+import { git, checkFile, commit, laneFixture, laneAdapter, laneTask } from './helpers/work-fixture.mjs'
+
+const verify = [checkFile('spec/ssot/ARCH.md')]
+const runtime = (setup) => path.join(setup.root, '.git/gusta/v1')
+const sessions = async (setup) => readSessions((await git(setup.root, 'show', 'gusta:SESSIONS.md')).stdout)
+// The events of another session on the coordination branch.
+const other = async (setup, ...events) => (await openCoord({ cwd: setup.root, remote: null })).update((text, { now }) =>
+  events.reduce((next, event) => applyEvent(next, { tag: 'other', now, ...event }).text, applyEvent(text, { type: 'beat', tag: 'other', now, host: 'box', mode: 'pair' }).text))
+const workersOf = async (log) => (await readFile(log, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter(({ role }) => role === 'worker').map(({ taskId }) => taskId)
+async function until(check) {
+  for (const end = Date.now() + 60000; Date.now() < end; await delay(50)) { const value = await check(); if (value) return value }
+  throw new Error('timed out')
+}
+
+test('a start that finds a part held by another session stops with its name and holder, and leaves nothing behind', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', 'a'], ['T002', '-', 'b']])
+  const group = await startWork({ ...setup, name: 'held-start' })
+  await other(setup, { type: 'reserve', lanes: ['a'], tasks: ['T001'] })
+  const log = path.join(setup.temporary, 'dispatch.log'), adapter = await laneAdapter(setup, log)
+  await assert.rejects(runWork({ ...setup, work: group.id, ...adapter, verify }), /T001\(lane a\): other 세션이 예약/)
+  assert.equal((await readRuntime(runtime(setup))).groups[group.id].runner, undefined)
+  const doc = await sessions(setup)
+  assert.deepEqual([doc.active.map(({ tag }) => tag), doc.reserved.map(({ tag }) => tag)], [['other'], ['other']])
+  assert.deepEqual(await workersOf(log), [])
+})
+
+test('a unit whose files another session holds waits while the others run, and starts once they are free', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', 'a'], ['T002', 'T001', 'a'], ['T003', '-', 'b'], ['T004', '-', '-']])
+  // Only the second step of lane a touches the file the other session works on.
+  await writeFile(path.join(setup.root, 'spec/tasks/T002.lane.md'), laneTask('T002', 'T001', 'a').replace('touches:src/a/', 'touches:src/shared.mjs'))
+  await writeFile(path.join(setup.root, 'spec/tasks/T004.lane.md'), laneTask('T004', '-', '-').replace('touches:-', 'touches:src/shared.mjs'))
+  await commit(setup.root, 'touches')
+  const group = await startWork({ ...setup, name: 'held-files', tasks: 'T001 T002 T003' })
+  await other(setup, { type: 'beat', doing: 'T004' })
+  const unit = (await workBoard({ ...setup, work: group.id })).units.find(({ key }) => key === 'lane:a')
+  assert.equal(unit.claimable, false)
+  assert.match(unit.reason, /T002: src\/shared\.mjs.*other.*T004/)
+  const log = path.join(setup.temporary, 'dispatch.log'), adapter = await laneAdapter(setup, log)
+  const running = runWork({ ...setup, work: group.id, ...adapter, verify }, { holdPollMs: 200 })
+  const wait = await until(async () => (await readRuntime(runtime(setup))).groups[group.id].runner?.holdWait)
+  assert.deepEqual(wait.tasks.map(({ id, tag, file }) => [id, tag, file]), [['T002', 'other', 'src/shared.mjs']])
+  assert.deepEqual(await workersOf(log), ['T003'])
+  const held = await sessions(setup), row = held.active.find(({ tag }) => tag === group.integrationTag)
+  assert.deepEqual([row.mode, row.doing, row.branch], ['autopilot', '-', group.branch])
+  assert.deepEqual(held.reserved.map(({ tag, lanes, tasks }) => [tag, lanes, tasks]), [[group.integrationTag, ['a', 'b'], ['T001', 'T002', 'T003']]])
+  await other(setup, { type: 'release', task: 'T004' })
+  const result = await running
+  assert.equal(result.outcome, 'completed', JSON.stringify(result))
+  assert.deepEqual([result.coordinationError, result.heldByOthers], [null, undefined])
+  assert.deepEqual(await workersOf(log), ['T003', 'T001', 'T002'])
+  const after = await sessions(setup)
+  assert.deepEqual([after.active.map(({ tag }) => tag), after.reserved], [['other'], []])
+})
+
+test('a run left with held units alone ends held-by-others, also for a unit an earlier run began', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', 'a'], ['T002', 'T001', 'a'], ['T003', '-', '-']])
+  await writeFile(path.join(setup.root, 'spec/tasks/T003.lane.md'), laneTask('T003', '-', '-').replace('touches:-', 'touches:src/a/x.mjs'))
+  await commit(setup.root, 'touches')
+  const group = await startWork({ ...setup, name: 'held-end', tasks: 'T001 T002' })
+  const log = path.join(setup.temporary, 'dispatch.log'), adapter = await laneAdapter(setup, log)
+  const options = { ...setup, work: group.id, ...adapter, verify }
+  assert.equal((await runWork({ ...options, maxDispatches: 1 })).outcome, 'dispatch-limit')
+  assert.deepEqual((await sessions(setup)).reserved, [])
+  await other(setup, { type: 'beat', doing: 'T003' })
+  const ended = await runWork({ ...options, decisionWaitMs: 600 }, { holdPollMs: 200 })
+  assert.equal(ended.outcome, 'held-by-others', JSON.stringify(ended))
+  assert.deepEqual(ended.heldByOthers.map(({ id, tag, with: task, file }) => [id, tag, task, file]), [['T001', 'other', 'T003', 'src/a/x.mjs'], ['T002', 'other', 'T003', 'src/a/x.mjs']])
+  assert.match(ended.hint, /other/)
+  assert.deepEqual(await workersOf(log), ['T001'])
+  await other(setup, { type: 'release', task: 'T003' })
+  assert.equal((await runWork(options)).outcome, 'completed')
+})
+
+test('a coordination branch that cannot be used stops no run, and the result says so', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', 'a']])
+  const group = await startWork({ ...setup, name: 'no-record' })
+  await git(setup.root, 'branch', '-f', 'gusta', 'trunk')
+  const result = await runWork({ ...setup, work: group.id, ...await laneAdapter(setup, path.join(setup.temporary, 'dispatch.log')), verify })
+  assert.equal(result.outcome, 'completed', JSON.stringify(result))
+  assert.match(result.coordinationError, /gusta/)
+})
+
+test('a reservation gives a sign of life in time, takes what the group adds and leaves out what another session has', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', 'a'], ['T002', '-', 'b']])
+  const group = await startWork({ ...setup, name: 'alive' })
+  let clock = Date.now()
+  const reservation = openReservation(group, { now: () => clock, injected: { coord: { now: () => new Date(clock) } } })
+  const tip = async () => (await git(setup.root, 'rev-parse', 'gusta')).stdout, mine = async () => (await sessions(setup)).reserved.find(({ tag }) => tag === group.integrationTag)
+  await reservation.start()
+  const first = await tip()
+  clock += 29 * 60000
+  await reservation.tick()
+  assert.equal(await tip(), first)
+  clock += 60000
+  await reservation.tick()
+  assert.notEqual(await tip(), first)
+  assert.equal(Date.parse((await sessions(setup)).active[0].at), Math.floor(clock / 60000) * 60000)
+  // The planning checkout splits off a task: it is reserved at once.
+  await writeFile(path.join(group.path, 'spec/tasks/T003.lane.md'), laneTask('T003', '-', 'b'))
+  const state = path.join(group.path, 'spec/STATE.md')
+  await writeFile(state, (await readFile(state, 'utf8')).replace(/(\| T002 [^\n]*\n)/, '$1| T003 | lane | ARCH | - | todo |\n'))
+  await commit(group.path, 'split')
+  await reservation.tick()
+  assert.deepEqual((await mine()).tasks, ['T001', 'T002', 'T003'])
+  // Another device had T001 first, as a merge of the record leaves it.
+  await (await openCoord({ cwd: setup.root, remote: null })).update((text, { now }) => {
+    const kept = applyEvent(text, { type: 'reserved-keep', tag: group.integrationTag, lanes: ['b'], tasks: ['T002', 'T003'] }).text
+    const joined = applyEvent(kept, { type: 'beat', tag: 'other', now, host: 'box', mode: 'pair' }).text
+    return applyEvent(joined, { type: 'reserve', tag: 'other', lanes: [], tasks: ['T001'], now }).text
+  })
+  assert.deepEqual([...(await reservation.holds([])).values()].map(({ id, tag, reason }) => [id, tag, reason]), [['T001', 'other', 'reserved']])
+  const claimed = await claimNextWork({ ...setup, work: group.id, owner: 'w', holds: () => reservation.holds([]) })
+  assert.deepEqual(claimed.tasks, ['T002', 'T003'])
+  await reservation.end()
+  await reservation.tick()
+  const after = await sessions(setup)
+  assert.deepEqual([after.active.map(({ tag }) => tag), after.reserved.map(({ tag }) => tag), reservation.error], [['other'], ['other'], null])
+})
+
+test('finished tasks of the group do not hold it, those of another group do, and an old record gets a tag', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', 'a']])
+  const group = await startWork({ ...setup, name: 'own-rows' })
+  await transaction(runtime(setup), (state) => { delete state.groups[group.id].integrationTag })
+  const finished = (branch) => ({ type: 'task-done', tag: 'work', task: 'T001', branch, commit: 'abc' })
+  const adapter = await laneAdapter(setup, path.join(setup.temporary, 'dispatch.log'))
+  await other(setup, finished('work/else'))
+  await assert.rejects(runWork({ ...setup, work: group.id, ...adapter, verify }), /T001.*work\(work\/else\)/)
+  await other(setup, finished(group.branch))
+  assert.equal((await runWork({ ...setup, work: group.id, ...adapter, verify })).outcome, 'completed')
+  assert.match((await readRuntime(runtime(setup))).groups[group.id].integrationTag, /^[0-9a-f]{8}$/)
+})

@@ -22,6 +22,7 @@ import { vibeSession } from './vibe-session.mjs'
 import { coordWrite, coordView, recordLanded, assertCoordinator } from './vibe-coord.mjs'
 import { readSessions, applyEvent, GROUP_TAG } from './coord-doc.mjs'
 import { openIntegration } from './integration-gate.mjs'
+import { holdsNow, holdText, unitHold } from './work-reservation.mjs'
 import { finalizeIntegration } from './integration-run.mjs'
 import { openIntegrationBranch, startCommit } from './integration-branch.mjs'
 import { assertImplementationWorkspace, sessionWorkspacePolicy } from './session-workspace.mjs'
@@ -37,6 +38,8 @@ const date = () => yymmdd()
 const creator = () => ({ pid: process.pid, host: os.hostname() })
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const digest = (value) => createHash('sha256').update(value).digest('hex')
+// The group's session tag. A record from before groups had one gets the tag its finish always used.
+const groupTag = (group) => group.integrationTag ?? digest(group.id).slice(0, 8)
 const head = async (root, ref = 'HEAD') => (await git(root, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`])).trim()
 const ancestor = async (root, old, next) => (await git(root, ['merge-base', '--is-ancestor', old, next], [1])) !== null
 const clean = async (root) => !(await git(root, ['status', '--porcelain', '--untracked-files=all'])).trim()
@@ -679,14 +682,16 @@ export async function claimWork(options) {
 }
 
 // context: the caller's repository() for this same claim (the runner's slot pass), else a new one.
+// options.holds: reads what other sessions hold of the group (a run asks the remote), else this clone's record.
+// options.waiting: the attempts that wait for another session's files. They take no slot.
 export async function claimNextWork(options, context = null) {
   if (!options.owner?.trim()) fail('claim-next에는 --owner가 필요합니다.')
   return claimTask(options, true, context)
 }
 
 // Why the group takes no new unit for owner now, judged on one runtime state; null when it may.
-function claimRefusal(state, group, owner, next) {
-  const local = Object.values(state.attempts).filter((entry) => entry.group === group.id)
+function claimRefusal(state, group, owner, next, waiting = new Set()) {
+  const local = Object.values(state.attempts).filter((entry) => entry.group === group.id && !waiting.has(entry.id))
   const limits = workLimits(group.limits)
   if (local.filter(workerBusy).length >= limits.workers) return 'worker-capacity'
   if (next && local.some((entry) => workerBusy(entry) && entry.owner === owner)) return 'owner-busy'
@@ -705,7 +710,7 @@ async function claimTask(options, next = false, given = null) {
   // for capacity, owner-busy, a pending correction or backpressure therefore does not report plan,
   // scope or --workspace errors: they surface at the next claim that can take work, and `work next`
   // reports wait meanwhile.
-  const refused = next ? claimRefusal(initial, group, options.owner, next) : null
+  const refused = next ? claimRefusal(initial, group, options.owner, next, options.waiting) : null
   if (refused) return { idle: true, reason: refused, skipped: [] }
   const commit = await head(context.cwd, `refs/heads/${group.branch}`)
   const board = scopedBoard(await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: commit }), group)
@@ -713,7 +718,7 @@ async function claimTask(options, next = false, given = null) {
   // Read/validate immutable task snapshots before the short allocation transaction.
   const claimed = new Set(Object.values(initial.attempts).filter(active).flatMap(unitTasks))
   const units = rankedUnits(planUnits(board.tasks, board.doneIds, claimed), board.tasks)
-  const candidates = []
+  let candidates = []
   const skipped = []
   const considered = units.filter((entry) => next ? entry.ready : entry.ids.includes(options.task))
   // Every candidate's task and SSOT files at the one commit, in one batch.
@@ -729,6 +734,14 @@ async function claimTask(options, next = false, given = null) {
     }
   }
   if (!next && !candidates.length) fail(`${options.task}: 다른 실행이 이미 선점했거나 todo 태스크가 아닙니다.`)
+  // No unit starts on what another session holds, nor on its files (ARCH-53).
+  const holds = candidates.length ? await (options.holds ?? (() => holdsNow(group, Object.values(initial.attempts))))() : new Map()
+  candidates = candidates.filter(({ unit }) => {
+    const held = unitHold(holds, unit.ids)
+    if (held && !next) fail(`다른 세션이 끝낼 때까지 배정할 수 없습니다. ${holdText(held)}.`, [held.id, held.tag])
+    if (held) skipped.push({ task: unit.ids.join(' '), reason: holdText(held), held })
+    return !held
+  })
   const mode = options.workspace ?? 'auto'
   if (!['auto', 'current', 'new'].includes(mode)) fail('workspace는 auto, current, new 중 하나여야 합니다.')
   const bound = Object.values(initial.attempts).some((entry) => entry.workspace === context.cwd && !entry.cleanedAt)
@@ -752,7 +765,7 @@ async function claimTask(options, next = false, given = null) {
     const idle = (reason) => { if (!next) fail(reason); return { idle: true, reason, skipped } }
     if (await head(context.cwd, `refs/heads/${group.branch}`) !== commit || candidates.some((entry) => entry.commit !== commit)) return idle('planning-changed; retry')
     const all = Object.values(state.attempts)
-    const refusal = claimRefusal(state, live, owner, next)
+    const refusal = claimRefusal(state, live, owner, next, options.waiting)
     if (refusal) return idle(refusal)
     const available = prepared.find(({ current }) => (!live.taskScope || current.unit.ids.every((id) => live.taskScope.includes(id))) && !all.some((entry) => active(entry) &&
       (unitTasks(entry).some((taskId) => current.unit.ids.includes(taskId)) || overlaps(current.unit.touches, entry.touches))))
@@ -1293,12 +1306,14 @@ export async function workBoard(options) {
   const context = await repository(options)
   const state = await readRuntime(context.root)
   const group = groupOf(state, options.work)
-  return groupBoard(context, state, group)
+  return groupBoard(context, state, group, readTaskBoard, options.holds ?? (() => holdsNow(group, Object.values(state.attempts))))
 }
 
 // Use the same ownership and overlap calculation for a live monitor and
 // a board query. A monitor reads its history and attempts from this snapshot.
-export async function groupBoard(context, state, group, readTasks = readTaskBoard) {
+// holds: reads what other sessions hold (a monitor leaves it out). A unit that only they keep back is not
+// claimable: `reason` names the holder and `held` each task of it that waits.
+export async function groupBoard(context, state, group, readTasks = readTaskBoard, holds = async () => new Map()) {
   const board = scopedBoard(await readTasks({ targetRoot: context.cwd, inspection: context.workspace, ref: `refs/heads/${group.branch}` }), group)
   const attempts = Object.values(state.attempts)
   const live = attempts.filter(active)
@@ -1306,13 +1321,17 @@ export async function groupBoard(context, state, group, readTasks = readTaskBoar
   const usable = !group.operation && board.ok && board.warnings.length === 0
   const deferred = mainSessionTasks(board.tasks)
   const unitsById = new Map(units.flatMap(unit => unit.ids.map(id => [id, unit])))
+  const free = new Set(units.filter((unit) => unit.ready && !live.some((entry) => overlaps(unit.touches, entry.touches))))
+  const known = units.some((unit) => !unit.mainSession) ? await holds() : new Map()
+  const heldUnits = new Map([...free].filter((unit) => unitHold(known, unit.ids)).map((unit) => [unit, unit.ids.flatMap((id) => known.get(id) ?? [])]))
+  const claimable = (unit) => usable && free.has(unit) && !heldUnits.has(unit)
   for (const task of board.tasks) {
     task.mainSession = deferred.has(task.id)
     const attempt = live.find((entry) => unitTasks(entry).includes(task.id))
     const unit = unitsById.get(task.id)
     task.attempt = attempt ?? null
     task.unit = unit?.key ?? (attempt?.lane ? `lane:${attempt.lane}` : task.id)
-    task.claimable = Boolean(unit?.ready) && usable && !live.some((entry) => overlaps(unit.touches, entry.touches))
+    task.claimable = claimable(unit)
     task.runtimeStatus = attempt?.status ?? null
   }
   const local = attempts.filter((entry) => entry.group === group.id)
@@ -1320,7 +1339,7 @@ export async function groupBoard(context, state, group, readTasks = readTaskBoar
     units: [
       ...local.filter(active).map((entry) => ({ key: entry.lane ? `lane:${entry.lane}` : entry.taskId, lane: entry.lane ?? null, tasks: unitTasks(entry), attempt: entry.id, status: entry.status, current: entry.taskId })),
       ...units.map((unit) => ({ key: unit.key, lane: unit.lane, tasks: unit.ids, waitingOn: unit.waitingOn, mainSession: unit.mainSession,
-        claimable: unit.ready && usable && !live.some((entry) => overlaps(unit.touches, entry.touches)) })),
+        claimable: claimable(unit), ...(heldUnits.has(unit) ? { reason: holdText(unitHold(known, unit.ids)), held: heldUnits.get(unit) } : {}) })),
     ],
     verified: await groupVerification(context, group),
     summary: workSummary(board, local),
@@ -1422,7 +1441,7 @@ export async function finishWork(options, injected = {}) {
         ready = { commit, at: now(), verified: false, owner: { tag: group.ownerSession.tag, branch: group.ownerSession.branch }, checks, agentChecks }
         integration = { pending: true, reason: 'owning-session-working', coordination: submitted.ok ? 'registered' : submitted.reason }
       } else {
-        integration = await finalize({ targetRoot: group.path, tag: group.integrationTag ?? digest(group.id).slice(0, 8), verify: checks, agentChecks, signal: options.signal, timeoutMs: timeout })
+        integration = await finalize({ targetRoot: group.path, tag: groupTag(group), verify: checks, agentChecks, signal: options.signal, timeoutMs: timeout })
         if (integration.ok && integration.verified && integration.landed) {
           await requireClean(group.path)
           await git(group.path, ['merge', '--ff-only', '--quiet', integration.landed])
@@ -1575,4 +1594,4 @@ export async function unlockWork(options) {
 }
 
 // Shared protocol primitives; only public lifecycle APIs are re-exported by index.mjs.
-export const workInternals = { repository, groupOf, attemptOf, noOperation, notIntegrating, requireStopped, destination, requireClean, assertWorkspace, checkWorker, head, clean, now, creator, fail, verify, commands, tierChecks, approvalHolds, groupVerification, groupReadiness, groupResult, storedPolicy, pushLanded, briefFor, specGate, e2eGate }
+export const workInternals = { repository, groupTag, groupOf, attemptOf, noOperation, notIntegrating, requireStopped, destination, requireClean, assertWorkspace, checkWorker, head, clean, now, creator, fail, verify, commands, tierChecks, approvalHolds, groupVerification, groupReadiness, groupResult, storedPolicy, pushLanded, briefFor, specGate, e2eGate }

@@ -189,14 +189,14 @@ const isOwn = (st, tag) => Boolean(tag && st?.startsWith('doing@') && st.split('
 // The tasks of this checkout that `tag` must not start now, by ARCH-53 → { id, tag, reason } with the holder, and
 // `lane` for a reservation by lane or `file` for the first file it waits for (`with`: the task that holds it).
 // What the record says the session has at work, or finished itself, waits for no file; a `doing` st of this checkout
-// alone does not, since a claim given up leaves it behind. starting: a task asked for by name, whose own
-// prerequisites and st are not judged here. A declaration that cannot be read counts as none.
+// alone does not, since a claim given up leaves it behind. starting: a task asked for by name, or a list of them, whose
+// own prerequisites and st are not judged here. A declaration that cannot be read counts as none.
 export async function heldTasks(context, { tag = null, doc, sessions = doc.active, landed = [], parked = [], now, live, starting = null, fields, done }) {
   if (!sessions.some((row) => row.tag !== tag && row.doing !== '-') && !doc.reserved.some((row) => row.tag !== tag) && !doc.unlanded.length && ![...landed].length) return []
   fields ??= await taskFields(context.root)
   done ??= await doneTasks(context.root)
   const rows = openRows(context), listed = new Set(rows.map(({ id }) => id))
-  const tasks = rows.map((row) => ({ ...row, ...(row.id === starting ? { st: 'todo', dep: [] } : {}), lane: fields.get(row.id)?.get('lane'), files: declaredFiles(fields.get(row.id)?.get('touches')) }))
+  const tasks = rows.map((row) => ({ ...row, ...([starting].flat().includes(row.id) ? { st: 'todo', dep: [] } : {}), lane: fields.get(row.id)?.get('lane'), files: declaredFiles(fields.get(row.id)?.get('touches')) }))
   // A task another session holds and this checkout does not list still holds its files.
   const elsewhere = [...new Set([...sessions.map((row) => row.doing), ...doc.reserved.flatMap((row) => row.tasks)])].filter((id) => TASK_ID.test(id) && !listed.has(id) && !done.has(id))
   tasks.push(...await readInOrder(elsewhere, async (id) => ({ id, dep: [], files: await declaredTouches(context, id).catch(() => null) }), 4))
