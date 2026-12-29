@@ -188,7 +188,7 @@ export async function runWork(options, deps = {}) {
     const published = taken.published ?? (taken.work ? await publishWork({ targetRoot: options.targetRoot, work: taken.work }, { context: taken.context }) : null)
     if (published && Array.isArray(error.details)) error.details.push(publishedLine(published))
     throw error
-  }
+  } finally { taken.release?.() }
 }
 
 // Three verification tiers: taskVerify at every task submission (optional, fast),
@@ -298,7 +298,10 @@ async function runGroup(options, deps, taken) {
     return structuredClone(group)
   })
   const reservation = openReservation(tagged, { live: async () => (await readRuntime(context.root)).groups[tagged.id], injected: deps.coordination })
-  Object.assign(taken, { context, reservation, run: run.id })
+  // From before the reservation is written a stop goes through its end: the run then starts and stops at once.
+  const starting = new AbortController(), cancel = () => starting.abort()
+  process.on('SIGINT', cancel); process.on('SIGTERM', cancel)
+  Object.assign(taken, { context, reservation, run: run.id, release: () => { process.off('SIGINT', cancel); process.off('SIGTERM', cancel) } })
   await reservation.start()
   const group = await transaction(context.root, (state) => {
     const group = groupOf(state, options.work)
@@ -418,9 +421,10 @@ async function runGroup(options, deps, taken) {
   }
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)
+  taken.release()
   // A detached host forwards its signals here; one that arrived before registration stops at once.
   options.stopSignal?.addEventListener('abort', stop)
-  if (options.stopSignal?.aborted) stop()
+  if (starting.signal.aborted || options.stopSignal?.aborted) stop()
   // The heartbeat lasts as long as the runner record: through the group gate and prune, until the
   // record becomes lastRun (recorded), so a long final gate never reads as a stale host.
   let heartbeat = Promise.resolve(), beating = false, reserving = false, recorded = false
@@ -840,19 +844,20 @@ async function runGroup(options, deps, taken) {
     if (on) hosted.set(task, 'verification'); else if (before) hosted.set(task, before); else hosted.delete(task)
     await report()
   }
-  // The attempts an earlier run left whose tasks or files another session holds by now. They wait like a unit that has
-  // not started. An attempt this run started is at work and waits for no file.
+  // The attempts to dispatch again whose tasks another session has by now, or its files. They wait like a unit that has
+  // not started. An attempt this run started is at work and waits for no file, but a task of it can be lost to another device.
   const waitingAttempts = async (attempts) => {
-    const earlier = attempts.filter((entry) => !startedHere(entry) && (entry.status === 'changes_requested' || (entry.status === 'doing' && orphaned(entry))))
-    if (!earlier.length) return new Map()
+    const next = attempts.filter((entry) => ![...jobs.values()].some((job) => job.attempt === entry.id) &&
+      (entry.status === 'changes_requested' || (entry.status === 'doing' && (startedHere(entry) || orphaned(entry)))))
+    if (!next.length) return new Map()
     const map = await readHolds()
-    return new Map(earlier.flatMap((entry) => unitHold(map, unitTasks(entry)) ? [[entry.id, unitTasks(entry).flatMap((id) => map.get(id) ?? [])]] : []))
+    return new Map(next.flatMap((entry) => unitHold(map, unitTasks(entry)) ? [[entry.id, unitTasks(entry).flatMap((id) => map.get(id) ?? [])]] : []))
   }
   // With nothing at work: the tasks that wait for files alone, and those another session has, which this run leaves to it.
   const heldWork = async (attempts) => {
     const waiting = await waitingAttempts(attempts), current = await workBoard({ ...options, holds: readHolds })
     const units = [...waiting.values(), ...current.units.flatMap((unit) => unit.held ? [unit.held] : [])]
-    return { files: units.filter((held) => held.every(({ reason }) => reason === 'files')).flat(), lost: [...holds.values()].filter(({ id, reason }) => reason !== 'files' && current.tasks.some((task) => task.id === id)) }
+    return { waiting, files: units.filter((held) => held.every(({ reason }) => reason === 'files')).flat(), lost: [...holds.values()].filter(({ id, reason }) => reason !== 'files' && current.tasks.some((task) => task.id === id)) }
   }
   let holdSince = null
   try {
@@ -994,7 +999,7 @@ async function runGroup(options, deps, taken) {
         if (!asking && !holding) {
           decisionTimedOut = waiting.length > 0
           // A task that another session has is not waited for: that session finishes it.
-          holdEnded = held.files.length > 0 || (held.lost.length > 0 && !entries().some(activeAttempt))
+          holdEnded = held.files.length > 0 || (held.lost.length > 0 && entries().filter(activeAttempt).every(({ id }) => held.waiting.has(id)))
           break
         }
         await waitForAnswer(context.root, asking ? waiting : [], pollMs, abort.signal, Math.min(asking ? answerUntil : Infinity, ...(holding ? [holdUntil, Date.now() + holdPollMs] : [])))

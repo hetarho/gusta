@@ -46,11 +46,14 @@ const landedOf = ({ root, remote, target, branch, branches }) =>
   landedTasks(root, [remote && `refs/remotes/${remote}/${target ?? branch}`, branches.land && `refs/heads/${branches.land}`]).catch(() => new Set())
 
 // Which of `ids` another session holds, or holds the files of. atWork: the group's tasks a worker has already. Each
-// task is judged as if it started now: a lane starts as a whole, so a step inside it waits for files too.
+// task is judged as if it started now: a lane starts as a whole, so a step inside it waits for files too. A task the
+// record gives to another session is not the group's at work any more, although a worker had it here.
 async function judge(session, group, doc, { ids, atWork = [], now, live, landed }) {
   const tag = tagOf(group), own = ownView(doc, group), wanted = new Set(ids)
-  const sessions = [...own.active, ...atWork.map((doing) => ({ tag, doing, at: now }))]
-  const held = await heldTasks(session, { tag, doc: own, sessions, landed, now, live, starting: ids })
+  const read = (sessions) => heldTasks(session, { tag, doc: own, sessions, landed, now, live, starting: ids })
+  let held = await read(own.active)
+  const taken = new Set(held.filter(({ reason }) => reason !== 'files').map(({ id }) => id)), working = atWork.filter((id) => !taken.has(id))
+  if (working.length && held.length) held = await read([...own.active, ...working.map((doing) => ({ tag, doing, at: now }))])
   return held.filter(({ id, reason }) => wanted.has(id) && reason !== 'landed')
     .map((hold) => hold.reason === 'unlanded' ? { ...hold, branch: doc.unlanded.find(({ id }) => id === hold.id)?.branch } : hold)
 }
@@ -126,8 +129,9 @@ export function openReservation(group, { live = async () => group, now = Date.no
     unsent = Boolean(reason)
     if (reason) throw new SkillPackageError(reason)
   }
-  // The record here is right and only the remote lacks it.
-  const publish = async () => published((await coordWrite(session, (text) => ({ text, changed: false }), { tag, publish: 'always', injected })).coordination)
+  // The record here is right and only the remote lacks it. The first try after a write asks the remote even while the
+  // clone leaves it alone after a failure (REMOTE_BACKOFF_MINUTES): the others cannot see the new reservation yet.
+  const publish = async () => published((await coordWrite(session, (text) => ({ text, changed: false }), { tag, publish: 'always', flush: failed === 1, injected })).coordination)
 
   async function write({ first = false } = {}) {
     unsent = false
@@ -158,7 +162,7 @@ export function openReservation(group, { live = async () => group, now = Date.no
       const { released = [], text: reserved } = free.length ? applyEvent(next.text, { type: 'reserve', tag, lanes, tasks: free.map(({ id }) => id), now, live: alive }) : next
       return { text: reserved, changed: reserved !== text, released }
     }, { tag, message: `gusta ${tag}: work group ${group.id}`, publish: 'always', injected, coord })
-    known = new Set(ids); stamp = key; wroteAt = now()
+    known = new Set(ids); stamp = key; wroteAt = now(); failed = 0
     published(written.coordination)
   }
   // What failed is tried again at the next heartbeat, then ever less often.

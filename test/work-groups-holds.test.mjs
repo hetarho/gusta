@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
@@ -159,6 +160,12 @@ async function twoDevices(setup) {
     } }
 }
 
+// The workers of laneAdapter finish once the file `gate` is there.
+async function gated(setup, gate) {
+  const script = path.join(setup.temporary, 'lane-adapter.mjs')
+  await writeFile(script, (await readFile(script, 'utf8')).replace("if(job.role==='worker') {", `if(job.role==='worker') { while(!fs.existsSync(${JSON.stringify(gate)})) await new Promise((resolve)=>setTimeout(resolve,20));`))
+}
+
 test('a claim takes in what another device reserved, although this clone has not fetched it', async (t) => {
   const setup = await laneFixture(t, [['T001', '-', '-'], ['T002', '-', '-']])
   const group = await startWork({ ...setup, name: 'remote-hold' }), device = await twoDevices(setup)
@@ -173,8 +180,7 @@ test('a task that joins the scope of a run is not dispatched when another device
   const setup = await laneFixture(t, [['T001', '-', '-'], ['T002', '-', '-']])
   const group = await startWork({ ...setup, name: 'grown-scope', tasks: 'T001', workers: 2 }), device = await twoDevices(setup)
   const log = path.join(setup.temporary, 'dispatch.log'), gate = path.join(setup.temporary, 'gate'), adapter = await laneAdapter(setup, log)
-  const script = path.join(setup.temporary, 'lane-adapter.mjs')
-  await writeFile(script, (await readFile(script, 'utf8')).replace("if(job.role==='worker') {", `if(job.role==='worker') { while(!fs.existsSync(${JSON.stringify(gate)})) await new Promise((resolve)=>setTimeout(resolve,20));`))
+  await gated(setup, gate)
   const running = runWork({ ...setup, work: group.id, ...adapter, verify }, { holdPollMs: 200 })
   await until(async () => (await workersOf(log)).length)
   await device.reserve('T002')
@@ -208,14 +214,15 @@ test('a unit that waits for files takes no slot from the review repair of anothe
 test('a reservation the remote did not take is published at the next heartbeat, and an end it did not take is reported', async (t) => {
   const setup = await laneFixture(t, [['T001', '-', '-']])
   const group = await startWork({ ...setup, name: 'refused-push' }), { shared } = await twoDevices(setup)
+  // Out of reach: the clone then leaves the remote alone for ten minutes.
   let refuses = true
   const remote = async (cwd, args) => {
-    if (refuses && args[0] === 'push') throw Object.assign(new Error('push'), { stderr: 'pre-receive hook declined' })
+    if (refuses) throw Object.assign(new Error('remote'), { stderr: 'Could not resolve host: example' })
     return (await git(cwd, ...args)).stdout
   }
   const reservation = openReservation(group, { injected: { coord: { remote } } })
   await reservation.start()
-  assert.match(reservation.error, /hook declined/)
+  assert.match(reservation.error, /network|backoff/)
   await assert.rejects(shared())
   const local = (await git(setup.root, 'rev-parse', 'gusta')).stdout
   refuses = false
@@ -224,6 +231,53 @@ test('a reservation the remote did not take is published at the next heartbeat, 
   assert.equal((await git(setup.root, 'rev-parse', 'gusta')).stdout, local)
   refuses = true
   await reservation.end()
-  assert.match(reservation.error, /예약 해제가 원격에 반영되지 않아.*hook declined/)
+  assert.match(reservation.error, /예약 해제가 원격에 반영되지 않아.*resolve host/)
   assert.deepEqual([(await sessions(setup)).reserved, (await shared()).reserved.length], [[], 1])
+})
+
+test('a task another device took from an attempt of this run is not dispatched again, and its holder is named', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', 'a'], ['T002', 'T001', 'a']])
+  const group = await startWork({ ...setup, name: 'lost-step' })
+  const log = path.join(setup.temporary, 'dispatch.log'), gate = path.join(setup.temporary, 'gate'), adapter = await laneAdapter(setup, log)
+  await gated(setup, gate)
+  const running = runWork({ ...setup, work: group.id, ...adapter, verify }, { holdPollMs: 200 })
+  await until(async () => (await workersOf(log)).length)
+  // As the merge of the remote's record leaves it.
+  await other(setup, { type: 'reserved-keep', tag: group.integrationTag, lanes: [], tasks: ['T001'] }, { type: 'reserve', lanes: [], tasks: ['T002'] })
+  await writeFile(gate, '')
+  const result = await running
+  assert.deepEqual(await workersOf(log), ['T001'], JSON.stringify(result))
+  assert.deepEqual([result.outcome, result.heldByOthers.map(({ id, tag, reason }) => [id, tag, reason])], ['held-by-others', [['T002', 'other', 'reserved']]])
+})
+
+test('a stop while the start still waits for the remote ends the reservation', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', '-']])
+  const group = await startWork({ ...setup, name: 'early-stop' }), { shared } = await twoDevices(setup)
+  const log = path.join(setup.temporary, 'dispatch.log'), adapter = await laneAdapter(setup, log)
+  const pushing = path.join(setup.temporary, 'pushing'), gate = path.join(setup.temporary, 'gate'), script = path.join(setup.temporary, 'run.mjs')
+  await writeFile(script, `import { execFileSync } from 'node:child_process'
+import { existsSync, writeFileSync } from 'node:fs'
+import { runWork } from ${JSON.stringify(new URL('../src/work-runner.mjs', import.meta.url).href)}
+const remote = async (cwd, args) => {
+  const out = execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8' })
+  if (args[0] === 'push') { writeFileSync(${JSON.stringify(pushing)}, ''); while (!existsSync(${JSON.stringify(gate)})) await new Promise((resolve) => setTimeout(resolve, 20)) }
+  return out
+}
+const result = await runWork(${JSON.stringify({ targetRoot: setup.root, work: group.id, adapter: adapter.adapter, verify })}, { coordination: { coord: { remote } } })
+process.stdout.write(JSON.stringify(result))
+`)
+  const child = execFile(process.execPath, [script], { encoding: 'utf8', env: adapter.env })
+  t.after(() => { if (child.exitCode === null) child.kill('SIGKILL') })
+  let out = ''
+  child.stdout.on('data', (data) => { out += data })
+  const closed = new Promise((resolve) => child.once('close', resolve))
+  await until(() => readFile(pushing).catch(() => null))
+  assert.equal((await shared()).reserved.length, 1)
+  child.kill('SIGTERM')
+  await delay(100)
+  await writeFile(gate, '')
+  assert.equal(await closed, 0)
+  assert.equal(JSON.parse(out).outcome, 'interrupted', out)
+  assert.deepEqual([(await shared()).reserved, (await shared()).active, await workersOf(log)], [[], [], []])
+  assert.equal((await readRuntime(runtime(setup))).groups[group.id].runner, undefined)
 })
