@@ -813,6 +813,7 @@ gusta-kind: sessions
 - 261229 decided ARCH-9 T755: ARCH-9: 모델 선택 시트는? → 선택: 저장한 선택이 없으면 난이도를 고른 상태로 보이고, 선택지의 순서와 문구는 그대로 둔다. 난이도인 도구의 모델 목록이 없으면 컨트롤을 끄고 난이도 안내를 숨긴다. 화면과 CLI가 주고받는 값은 그대로다(null=자체 설정). 이유: 따로 업데이트되는 편집기 확장과 CLI가 서로 맞는다. 대안: 난이도를 맨 위로 옮기거나 own을 그대로 주고받기.
 - 261229 suggest ARCH-5: move task check `env -u CLAUDE_CODE_EFFORT_LEVEL -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS node --test test/agent-route.test.mjs test/settings.test.mjs test/agent-briefing.test.mjs test/chat-setup.test.mjs test/session-route-prefer.test.mjs test/tui-coordinator.test.mjs test/vibe-loop-route.test.mjs test/editor-chat.test.mjs test/work-autopilot.test.mjs test/skill-rules.test.mjs` to the final gate (ARCH batch): it averaged 180s over 2 runs
 - 261229 suggest ARCH-5: move task check `node --test test/chat-setup.test.mjs test/vscode-setup.test.mjs test/editor-chat.test.mjs test/vscode-chat.test.mjs test/web-lobby.test.mjs test/web-rooms.test.mjs` to the final gate (ARCH batch): it averaged 75s over 3 runs
+- 261229 suggest ARCH-5: move task check `node --test '--test-skip-pattern=^맡김' test/work-autopilot.test.mjs` to the final gate (ARCH batch): it averaged 73s over 2 runs
 
 ## unlanded
 | id | tag | branch | commit | at |
