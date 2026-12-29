@@ -33,7 +33,8 @@ export async function withoutAuthor(root, home, base = process.env) {
   for (const key of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL']) delete env[key]
   return env
 }
-export async function fixture(t, count = 3) {
+// apart: each task declares a file of its own, so that sessions can work side by side. By default all declare src/.
+export async function fixture(t, count = 3, { apart = false } = {}) {
   const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-v060-')))
   t.after(() => rm(temporary, { recursive: true, force: true }))
   const root = path.join(temporary, 'project')
@@ -49,7 +50,7 @@ export async function fixture(t, count = 3) {
   for (let i = 1; i <= count; i++) {
     const id = `T${String(i).padStart(3, '0')}`
     rows.push(`| ${id} | example | ARCH | - | todo |`)
-    await writeFile(path.join(root, `spec/tasks/${id}.example.md`), `# ${id} Example\n> st:todo | ssot:ARCH-1 | base:ARCH@1 | dep:- | touches:src/\n\n## goal\nFix example.\n\n## acceptance\n- [ ] Works with a regression test.\n\n## impl notes\n- -\n\n## result\n`)
+    await writeFile(path.join(root, `spec/tasks/${id}.example.md`), `# ${id} Example\n> st:todo | ssot:ARCH-1 | base:ARCH@1 | dep:- | touches:src/${apart ? `${id}.js` : ''}\n\n## goal\nFix example.\n\n## acceptance\n- [ ] Works with a regression test.\n\n## impl notes\n- -\n\n## result\n`)
   }
   state = state.replace('## next', `${rows.join('\n')}\n\n## next`)
   await writeFile(path.join(root, 'spec/STATE.md'), state)

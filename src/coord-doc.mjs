@@ -51,11 +51,12 @@ const reservation = (row) => { const [tag, at, lanes, tasks] = padded(row, 4); r
 
 // A task this session may not take. owner is the tag holding it, reason how: `claimed` (a live
 // session is doing it), `unlanded` (finished, waiting to land) or `reserved` (a live session
-// reserved it). lost: the claim was made here and the remote had the task first.
+// reserved it, `lane` when by its lane) or `files` (it holds `file`, which the task declares too).
+// lost: the claim was made here and the remote had the task first.
 export class ClaimError extends SkillPackageError {
-  constructor(message, { task, owner, reason, row = null, lost = false }) {
+  constructor(message, { task, owner, reason, row = null, lost = false, lane, file }) {
     super(message, [task, owner])
-    Object.assign(this, { name: 'ClaimError', task, owner, reason, row, lost })
+    Object.assign(this, { name: 'ClaimError', task, owner, reason, row, lost, ...(lane ? { lane } : {}), ...(file ? { file } : {}) })
   }
 }
 

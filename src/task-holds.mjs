@@ -64,7 +64,7 @@ export function taskHolds({ tag = null, sessions = [], reservations = [], unland
     const row = unlanded.find((entry) => entry.id === id && entry.tag !== tag)
     if (row) return { tag: row.tag, how: 'unlanded' }
     if (onLand.has(id)) return { tag: null, how: 'landed' }
-    const reserved = reserver(id)
+    const reserved = holder(id)
     return reserved && reserved.tag !== tag ? { tag: reserved.tag, how: 'reserved' } : null
   }
   const waitedFiles = ({ id, files }) => {

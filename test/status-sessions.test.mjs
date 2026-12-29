@@ -41,7 +41,7 @@ test('a run record without a clean end is an unfinished session, and an open rep
 })
 
 test('a quiet session with an open claim or unlanded work is unfinished with its host, and a live one is not', async (t) => {
-  const { root } = await fixture(t, 3)
+  const { root } = await fixture(t, 3, { apart: true })
   const claim = (tag, task, host, injected) => vibeClaim({ targetRoot: root, tag, task, host, mode: 'autopilot' }, injected)
   await claim('quiet1', 'T001', 'far', old); await claim('quiet2', 'T002', 'far', old); await claim('live1', 'T003', 'near')
   const row = (tag, host = 'far') => ({ tag, branch: 'main', host, source: 'coord' })
@@ -73,7 +73,7 @@ test('status --section progress reads lanes from the task files, live claims and
   const lanes = { T001: 'a', T002: 'a', T003: 'b', T004: 'c' }
   for (const [id, lane] of Object.entries(lanes)) {
     const file = path.join(root, `spec/tasks/${id}.example.md`)
-    await writeFile(file, `---\ngusta-kind: task\n---\n# ${id} Example\n> st:todo | ssot:ARCH-1 | base:ARCH@1 | dep:- | touches:src/ | lane:${lane}\n\n## result\n`)
+    await writeFile(file, `---\ngusta-kind: task\n---\n# ${id} Example\n> st:todo | ssot:ARCH-1 | base:ARCH@1 | dep:- | touches:src/${id}.js | lane:${lane}\n\n## result\n`)
   }
   await archiveTask(root, 'T001'); await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'lanes')
   const own = 'own1'

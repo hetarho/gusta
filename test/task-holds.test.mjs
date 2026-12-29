@@ -90,4 +90,6 @@ test('a task added to a reserved lane is held with it, and a listed task counts 
   const shared = [reserved('aaaa', [], { lanes: ['core'], at: '2026-10-13T06:00Z' }), ...reservations]
   assert.deepEqual(holds({ tag: 'bbbb', sessions, reservations: shared, tasks }).slice(0, 2), ['T001 ready', 'T002 held aaaa reserved'])
   assert.deepEqual(holds({ tag: 'aaaa', sessions, reservations: shared, tasks }).slice(0, 2), ['T001 held bbbb reserved', 'T002 ready'])
+  // What a session finished itself is not held from it by a later reservation of the lane.
+  assert.equal(holds({ tag: 'aaaa', sessions, reservations, unlanded: [{ id: 'T002', tag: 'aaaa' }], tasks })[1], 'T002 ready')
 })

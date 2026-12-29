@@ -6,13 +6,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { readInOrder } from './read-in-order.mjs'
-import { headerReader } from './document-headers.mjs'
 import { inspectWorkspace, git, gitInput, batchShow } from './workspace.mjs'
-import { yymmdd, sections, tableRows, quoteLine, quoteFields, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
+import { yymmdd, sections, tableRows, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
 import { activeRows, upsertActive, mergeState } from './state-doc.mjs'
 import { inboxEntries, requestEntries, heldEntries, readSessions, isStale, GROUP_TAG } from './coord-doc.mjs'
 import { countByLevel } from './inbox-level.mjs'
-import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, assertCoordinator, assertSessionTag, isDelegated, sessionActivity, hostName } from './vibe-coord.mjs'
+import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, heldTasks, landedTasks, doneTasks, taskFields, taskQuotes, assertCoordinator, assertSessionTag, isDelegated, sessionActivity, hostName } from './vibe-coord.mjs'
 import { designOf } from './interactive-state.mjs'
 import { workingTree, checkKey, cachedPass, recordPass, withHeavyLock, readTimings, taskTimingRows, taskCheckSummary } from './check-cache.mjs'
 import { runtimeRoot, readRuntime } from './work-runtime.mjs'
@@ -37,7 +36,7 @@ import { mergedWork } from './integration-closing.mjs'
 import { openIntegrationBranch, outsideIntegration } from './integration-branch.mjs'
 import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
-import { liveFiles, declaredFiles, orderTasks, usualOrder } from './task-choice.mjs'
+import { liveFiles, usualOrder } from './task-choice.mjs'
 import { OBSERVE_HINT } from './observe.mjs'
 import { heldSecrets, leakedFiles } from './secret-guard.mjs'
 import { publishSessionBranch } from './session-publish.mjs'
@@ -519,8 +518,15 @@ async function upstreamOf(context) {
 // Take a task for this session on the coordination branch (src/vibe-coord.mjs claimSession): no
 // push target, clean tree or commit is needed, and nothing in the working tree changes. Without
 // --task it registers the session. Refused — a ClaimError — while another live session holds the
-// task, another session's finished copy waits to land, or the remote had it first (lost).
-export async function vibeClaim(options = {}, injected = {}) {
+// task or a file it declares, another session's finished copy waits to land, or the remote had it
+// first (lost). --lanes and --tasks reserve that work for the session, and --release ends that.
+export async function vibeClaim(input = {}, injected = {}) {
+  const words = (value) => value === undefined ? undefined : [value].flat().flatMap((entry) => `${entry}`.split(/[\s,]+/)).filter(Boolean)
+  const options = { ...input, lanes: words(input.lanes), tasks: words(input.tasks) }
+  const reserving = options.lanes !== undefined || options.tasks !== undefined
+  if (options.release && (options.task || reserving)) fail('--release는 --task·--lanes·--tasks와 함께 쓰지 않습니다. 세션의 예약 전체를 끝냅니다.')
+  if (options.task && reserving) fail('--lanes·--tasks는 예약이고 --task는 지금 할 태스크 하나의 선점입니다. 따로 실행하세요.')
+  if (reserving && !options.lanes?.length && !options.tasks?.length) fail('--lanes나 --tasks에 예약할 이름이 필요합니다.')
   if (!SESSION_TAG.test(options.tag ?? '') || (options.task && !TASK_ID.test(options.task))) fail('claim에는 --tag와 선택적 --task T###가 필요합니다.')
   assertSessionTag(options.tag)
   if (options.repairTask !== undefined && (typeof options.repairTask !== 'boolean' || options.repairTask && !options.task)) fail('repairTask에는 task와 boolean 값이 필요합니다.')
@@ -627,19 +633,6 @@ async function comparisonsField(workspace) {
   return open.length ? { comparisons: open } : {}
 }
 
-// Read active task quote fields once. Archived history stays filename-only; an active file without
-// a STATE row remains visible as a repair issue instead of silently becoming settled work.
-const taskFields = async (root) => new Map([...await taskQuotes(path.join(root, 'spec/tasks'))].map(([id, quote]) => [id, quoteFields(quote)]))
-// The quote line of each task file in a folder, by ID. A file is read no further than that line.
-async function taskQuotes(dir) {
-  const names = (await readdir(dir).catch(() => [])).filter((name) => name.endsWith('.md') && /^T\d+\./.test(name))
-  const header = await headerReader(dir, names)
-  return new Map(await readInOrder(names, async (name) => {
-    const id = name.split('.')[0]
-    try { return [id, quoteLine(await header(name) ?? '') ?? ''] }
-    catch { return [id, ''] }
-  }))
-}
 const timeboxesOf = (tasks, fields) => tasks.flatMap(({ id }) => {
   const timebox = exploreValue(fields.get(id)?.get('explore'))
   return timebox ? [{ id, timebox }] : []
@@ -801,8 +794,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     // Only what picking a skill needs: no code fetch, no other sessions, no task list.
     return { schemaVersion: 1, ...(attention.length ? { attention } : {}), settings: { unset: settings.unset }, counts: { inbox: inbox.length }, route: (await routing()).route }
   }
-  let view = null
-  const landed = new Set()
+  let view = null, landed = new Set()
   if (context) {
     const { branch, head: remoteHead } = await upstreamOf(context)
     const [distance, remoteText, porcelain] = await Promise.all([
@@ -835,10 +827,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     // Tasks the land branch already archived (its remote copy as last fetched, and its local one):
     // a checkout that has not taken land in yet still shows them todo.
     const land = context.branches.land && await resolveCommit(root, `refs/heads/${context.branches.land}`)
-    for (const ref of new Set([remoteHead, land].filter(Boolean))) {
-      const names = (await git(root, ['ls-tree', '--name-only', '-z', `${ref}:spec/tasks/done`], [128]))?.split('\0') ?? []
-      for (const name of names) if (/^T\d{3,}\./.test(name)) landed.add(name.split('.')[0])
-    }
+    landed = await landedTasks(root, [remoteHead, land])
   }
   const { local, design, fields, issues, implementation, executable, route } = await routing()
   // Untasked planning input: SSOT deltas (rev > tasked), adopted reviews and legacy open/ready
@@ -849,30 +838,26 @@ export async function vibeStatus(options = {}, injected = {}) {
   const untasked = sketch.pending.length + sketch.reviews.length + sketch.ideation.length > 0
   const inbox = view ? inboxEntries(view.doc.inbox) : local.inbox
   const parked = new Set(heldEntries(view ? view.doc : readSessions(text)).flatMap((entry) => entry.refs))
-  const doneFiles = await readdir(path.join(root, 'spec/tasks/done')).catch(() => [])
-  const done = new Set(doneFiles.map((file) => file.split('.')[0]))
+  const done = await doneTasks(root)
   const own = result.self && { ...result.self, stale: isStale(result.self, new Date().toISOString()) }
   const unfinished = view ? await unfinishedSessions(workspace, { tag: options.tag, active: [...result.others, ...(own ? [own] : [])], unlanded: view.doc.unlanded, landed,
     open: (id) => !landed.has(id) && !done.has(id) }) : []
   // held: remaining tasks this session must not start — another live session is doing them
-  // (claimed), another session finished them and they have not landed (unlanded), or the land
-  // branch has them archived and this checkout has not taken land in yet (landed: sync first).
-  const remaining = new Set(local.tasks.map((task) => task.id))
-  const held = view ? [...result.others.filter((row) => !row.stale).map((row) => ({ id: row.doing, tag: row.tag, reason: 'claimed' })),
-    ...view.doc.unlanded.filter((row) => row.tag !== options.tag).map((row) => ({ id: row.id, tag: row.tag, reason: 'unlanded' })),
-    ...[...landed].map((id) => ({ id, tag: null, reason: 'landed' }))]
-    .filter((entry, index, all) => remaining.has(entry.id) && entry.id !== result.self?.doing && all.findIndex((other) => other.id === entry.id) === index) : []
+  // (claimed) or reserved them (reserved), it holds a file they declare (files: not now), another
+  // session finished them and they have not landed (unlanded), or the land branch has them archived
+  // and this checkout has not taken land in yet (landed: sync first).
+  const held = view ? (await heldTasks({ ...context, state: text }, { tag: options.tag, doc: view.doc, landed, parked, fields, done,
+    sessions: [...result.others.filter((row) => !row.stale), ...(result.self ? [result.self] : [])], live: () => true })).map(({ with: _, ...entry }) => entry) : []
   const taken = new Set(held.map((entry) => entry.id))
   const runnable = local.tasks.filter((task) => !parked.has(task.id) && !taken.has(task.id) && (task.st === 'todo' || ownTag(task)) &&
     (task.dep === '-' || !task.dep || task.dep.split(/[\s,]+/).filter(Boolean).every((id) => done.has(id))))
-  // Of what can run, what shares no declared file with a live session's task comes first.
   const next = (sections(text).get('next') ?? []).filter((line) => line.startsWith('- ')).slice(0, 3)
-  const order = orderTasks(usualOrder(runnable.map((task) => task.id), next), { live: result.others, files: new Map(runnable.map((task) => [task.id, declaredFiles(fields.get(task.id)?.get('touches'))])) })
+  const order = usualOrder(runnable.map((task) => task.id), next)
   // lost: tasks this checkout says are ours that someone else holds (the remote had them first).
   // contested: tasks we finished that another session is doing anyway — the coordination branch
   // settles two claims, not a claim against a finished task.
   const coordination = view && { branch: view.branch, ...(view.error ? { error: view.error } : {}), legacy: view.legacy,
-    lost: [...view.lost, ...held.filter((entry) => implementation.resume.includes(entry.id) && !view.lost.some((lost) => lost.task === entry.id)).map((entry) => ({ task: entry.id, owner: entry.tag, reason: entry.reason }))],
+    lost: [...view.lost, ...held.filter((entry) => ['claimed', 'reserved', 'unlanded'].includes(entry.reason) && implementation.resume.includes(entry.id) && !view.lost.some((lost) => lost.task === entry.id)).map((entry) => ({ task: entry.id, owner: entry.tag, reason: entry.reason }))],
     contested: view.doc.unlanded.filter((row) => options.tag && row.tag === options.tag).flatMap((row) => result.others.filter((other) => !other.stale && other.doing === row.id).map((other) => ({ task: row.id, owner: other.tag }))),
     push: view.push, sync: view.sync }
   // Advisory: an unreadable timings file or ARCH never fails status.

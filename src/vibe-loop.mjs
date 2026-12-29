@@ -1986,7 +1986,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       // no push target, clean tree, commit or merge here. A recovery keeps the task whatever its row
       // says (blocked, a malformed close). Refused — another live session holds it, or its finished
       // copy waits to land — the task is skipped for this run and the next one is chosen.
-      try { await deps.claim({ ...options, targetRoot: root, task: selected, mode: 'autopilot', ...(recovery?.taskId === selected ? { repairTask: true } : {}) }) }
+      try { await deps.claim({ ...options, tasks: undefined, targetRoot: root, task: selected, mode: 'autopilot', ...(recovery?.taskId === selected ? { repairTask: true } : {}) }) }
       catch (caught) {
         if (!(caught instanceof ClaimError)) throw caught
         refused.set(selected, { owner: caught.owner ?? null, reason: caught.reason ?? 'claimed' })

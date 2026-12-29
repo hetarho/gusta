@@ -58,7 +58,7 @@ const offline = async (root, run) => {
 }
 
 test('같은 clone의 두 worktree: 동시 선점은 하나만 성공하고 push 없이 status에 서로 보인다', async (t) => {
-  const { root, temporary } = await fixture(t)
+  const { root, temporary } = await fixture(t, 3, { apart: true })
   const trees = { aaaa: path.join(temporary, 'tree a'), bbbb: path.join(temporary, 'tree b') }
   for (const [tag, tree] of Object.entries(trees)) await git(root, 'worktree', 'add', '-q', '-b', `feat/${tag}`, tree)
   await Promise.all(Object.entries(trees).map(([tag, tree]) => vibeBeat({ targetRoot: tree, tag, mode: 'autopilot', host: `host-${tag}` })))
@@ -85,6 +85,63 @@ test('같은 clone의 두 worktree: 동시 선점은 하나만 성공하고 push
   await assert.rejects(vibeBeat({ targetRoot: trees[loser], tag: loser, doing: 'T001' }), refused({ owner: winner, reason: 'claimed' }))
   await vibeBeat({ targetRoot: trees[winner], tag: winner, doing: '-' })
   assert.equal((await vibeBeat({ targetRoot: trees[loser], tag: loser, doing: 'T001' })).row.doing, 'T001')
+})
+
+// T001·T002는 lane core, T003은 T001과 같은 파일, T004는 따로다.
+async function lanes(t) {
+  const { root } = await fixture(t, 4, { apart: true })
+  for (const [id, change] of Object.entries({ T001: 'src/T001.js | lane:core', T002: 'src/T002.js | lane:core', T003: 'src/' })) await edit(path.join(root, `spec/tasks/${id}.example.md`), (text) => text.replace(`touches:src/${id}.js`, `touches:${change}`))
+  await commitAll(root, 'lanes')
+  for (const tag of ['aaaa', 'bbbb']) await vibeBeat({ targetRoot: root, tag, mode: 'pair' })
+  return { root, claim: (tag, options) => vibeClaim({ targetRoot: root, tag, ...options }), start: (tag, task) => vibeTask({ targetRoot: root, step: 'start', task, tag }), held: async (tag) => { const { held, runnable } = await vibeStatus({ targetRoot: root, tag }); return [held, runnable] } }
+}
+
+test('예약: lane과 태스크를 통째로 잡고, 다른 세션의 선점·시작·status가 그 예약과 파일을 따른다', async (t) => {
+  const { root, claim, start, held } = await lanes(t)
+  const taken = await claim('aaaa', { lanes: 'core', tasks: 'T004' })
+  assert.deepEqual([taken.ok, taken.claimed, taken.reserved.lanes, taken.reserved.tasks, taken.lost, taken.unpublished], [true, false, ['core'], ['T001', 'T002', 'T004'], [], false])
+  assert.deepEqual(await held('bbbb'), [[{ id: 'T001', tag: 'aaaa', reason: 'reserved', lane: 'core' }, { id: 'T002', tag: 'aaaa', reason: 'reserved', lane: 'core' },
+    { id: 'T003', tag: 'aaaa', reason: 'files', file: 'src/T001.js' }, { id: 'T004', tag: 'aaaa', reason: 'reserved' }], []])
+  assert.deepEqual(await held('aaaa'), [[], ['T001', 'T002', 'T003', 'T004']])
+  for (const go of [(task) => claim('bbbb', { task }), (task) => start('bbbb', task), (task) => vibeBeat({ targetRoot: root, tag: 'bbbb', doing: task })]) {
+    await assert.rejects(go('T001'), (error) => refused({ task: 'T001', owner: 'aaaa', reason: 'reserved', lane: 'core' })(error) && /aaaa/.test(error.message))
+    await assert.rejects(go('T003'), (error) => refused({ task: 'T003', owner: 'aaaa', reason: 'files', file: 'src/T001.js' })(error) && /src\/T001\.js.*aaaa.*T001/.test(error.message))
+  }
+  assert.equal(await git(root, 'status', '--porcelain'), '')
+  // 하나라도 남의 것이면 아무것도 예약하지 않는다. 파일이 겹치는 태스크는 예약할 수 있다(시작만 기다린다).
+  await assert.rejects(claim('bbbb', { tasks: 'T003 T004' }), refused({ task: 'T004', owner: 'aaaa', reason: 'reserved' }))
+  assert.deepEqual((await sessions(root)).reserved.map((row) => row.tag), ['aaaa'])
+  assert.deepEqual((await claim('bbbb', { tasks: ['T003'] })).reserved.tasks, ['T003'])
+  assert.deepEqual((await held('bbbb'))[1], [])
+  // 예약한 lane에 나중에 더한 태스크도 함께 잡혀 있다.
+  await edit(path.join(root, 'spec/STATE.md'), (text) => text.replace('| T004 | example', '| T005 | example | ARCH | - | todo |\n| T004 | example'))
+  await writeFile(path.join(root, 'spec/tasks/T005.example.md'), '# T005 Example\n> st:todo | ssot:ARCH-1 | base:ARCH@1 | dep:- | touches:lib/ | lane:core\n')
+  for (const options of [{ task: 'T005' }, { tasks: 'T005' }]) await assert.rejects(claim('bbbb', options), refused({ task: 'T005', owner: 'aaaa', reason: 'reserved', lane: 'core' }))
+  // 해제하면 세션은 하던 태스크와 함께 남고, 작업 중인 태스크의 파일만 막는다.
+  await claim('aaaa', { task: 'T002' })
+  const freed = await claim('aaaa', { release: true })
+  assert.deepEqual([freed.ok, freed.reserved, freed.row.doing], [true, null, 'T002'])
+  assert.deepEqual((await held('bbbb'))[0].map(({ id, reason, file }) => [id, reason, file]), [['T002', 'claimed', undefined], ['T003', 'files', 'src/T002.js']])
+  // 이미 하고 있는 태스크는 파일이 겹쳐도 거절하지 않는다.
+  assert.equal((await claim('aaaa', { task: 'T002' })).claimed, true)
+})
+
+test('예약: 열린 태스크가 없는 lane과 열려 있지 않은 태스크는 이름으로 거절한다', async (t) => {
+  const { root, claim } = await lanes(t)
+  await edit(path.join(root, 'spec/STATE.md'), (text) => text.replace('| T004 | example | ARCH | - | todo |', '| T004 | example | ARCH | - | blocked@261020 |'))
+  await assert.rejects(claim('aaaa', { lanes: 'core gone', tasks: 'T004 T999' }), (error) => /gone/.test(error.message) && /T004 T999/.test(error.message) && !/core/.test(error.message))
+  assert.deepEqual((await sessions(root)).reserved, [])
+})
+
+test('예약: 원격이 먼저 가진 태스크만 lost로 잃고, 닿지 못한 예약은 unpublished로 알린다', async (t) => {
+  const { a, b } = await machines(t)
+  for (const [root, tag] of [[a, 'aaaa'], [b, 'bbbb']]) { await vibeStatus({ targetRoot: root, tag }); await vibeBeat({ targetRoot: root, tag, mode: 'autopilot' }) }
+  const alone = await offline(a, () => vibeClaim({ targetRoot: a, tag: 'aaaa', tasks: 'T001 T002' }))
+  assert.deepEqual([alone.ok, alone.unpublished, alone.reserved.tasks], [true, true, ['T001', 'T002']])
+  assert.deepEqual([(await vibeClaim({ targetRoot: b, tag: 'bbbb', tasks: 'T001' })).unpublished], [false])
+  const back = await vibeClaim({ targetRoot: a, tag: 'aaaa', tasks: 'T002' })
+  assert.deepEqual([back.ok, back.unpublished, back.lost, back.reserved.tasks], [true, false, [{ task: 'T001', owner: 'bbbb', reason: 'reserved' }], ['T002']])
+  assert.deepEqual((await vibeStatus({ targetRoot: b, tag: 'bbbb' })).held, [{ id: 'T002', tag: 'aaaa', reason: 'reserved' }])
 })
 
 test('기기 a·b: push되지 않은 작업 브랜치의 세션이 다른 기기 status에 pushed:false로 보인다', async (t) => {
@@ -467,7 +524,7 @@ test('죽은 세션 행은 다른 세션이 쓸 때 걷어 내고, 태스크를 
 })
 
 test('등록했던 세션의 행이 걷힌 뒤에도 task start·claim·checkpoint는 건너뛰지 않고 재등록해 선점한다', async (t) => {
-  const { root, temporary } = await fixture(t)
+  const { root, temporary } = await fixture(t, 3, { apart: true })
   const other = path.join(temporary, 'other tree')
   await git(root, 'worktree', 'add', '-q', '-b', 'feat/other', other)
   // aa가 등록하고 90분 넘게 쉬었다. 그사이 tag 없는 자기 쓰기(inbox, vibe push의 landed 기록)는 aa 행을 걷지 않는다.
@@ -620,7 +677,7 @@ test('조정 쓰기 뒤에도 작업 트리·HEAD·index는 그대로다', async
 })
 
 test('이관 전 프로젝트: 조정 문서와 STATE의 옛 active·inbox·log를 합쳐 읽고, 쓰기는 조정 브랜치에만 한다', async (t) => {
-  const { root } = await fixture(t)
+  const { root } = await fixture(t, 3, { apart: true })
   const stateFile = path.join(root, 'spec/STATE.md')
   await edit(stateFile, (text) => upsertActive(upsertActive(text, { tag: 'zzzz', host: 'old-host', mode: 'autopilot', since: minutes(-5), at: minutes(-5), doing: 'T002' }),
     { tag: 'aaaa', host: 'old-mbp', mode: 'pair', since: minutes(-9), at: minutes(-9), doing: '-' })
@@ -803,7 +860,7 @@ test('커밋이 없는 git 저장소에 git 사용자 정보가 없으면 조정
 })
 
 test('vibe CLI: inbox·log·claim은 JSON을 출력하고 거절된 선점은 누가 왜인지 싣는다', async (t) => {
-  const { root, temporary } = await fixture(t)
+  const { root, temporary } = await fixture(t, 3, { apart: true })
   const run = async (...args) => {
     const result = await execute(process.execPath, [cli, 'vibe', ...args, '--target', root], { encoding: 'utf8' }).catch((error) => error)
     return { code: result.code ?? 0, json: JSON.parse(result.stdout) }
@@ -832,6 +889,13 @@ test('vibe CLI: inbox·log·claim은 JSON을 출력하고 거절된 선점은 �
   assert.deepEqual([claimed.code, claimed.json.claimed, claimed.json.row.host, claimed.json.unpublished], [0, true, 'mbp', false])
   const refusedClaim = await run('claim', '--tag', 'bbbb', '--task', 'T001', '--mode', 'pair')
   assert.deepEqual([refusedClaim.code, refusedClaim.json.ok, refusedClaim.json.claim], [1, false, { task: 'T001', owner: 'aaaa', reason: 'claimed', lost: false }])
+  // 예약·해제도 같은 명령이다. 옵션을 섞으면 거절한다.
+  const reserved = await run('claim', '--tag', 'aaaa', '--tasks', 'T002,T003')
+  assert.deepEqual([reserved.code, reserved.json.reserved.tasks, reserved.json.lost], [0, ['T002', 'T003'], []])
+  assert.deepEqual((await run('claim', '--tag', 'bbbb', '--task', 'T002')).json.claim, { task: 'T002', owner: 'aaaa', reason: 'reserved', lost: false })
+  for (const wrong of [['--release', '--tasks', 'T002'], ['--release', '--task', 'T002'], ['--task', 'T002', '--lanes', 'core'], ['--tasks', ' ']]) assert.equal((await run('claim', '--tag', 'aaaa', ...wrong)).code, 1)
+  const released = await run('claim', '--tag', 'aaaa', '--release')
+  assert.deepEqual([released.code, released.json.reserved, released.json.row.doing], [0, null, 'T001'])
   const status = await run('status', '--tag', 'bbbb', '--no-fetch')
   assert.deepEqual([status.json.held, status.json.coordination.sync], [[{ id: 'T001', tag: 'aaaa', reason: 'claimed' }], { action: 'none', reason: 'no-fetch' }])
   const help = (await execute(process.execPath, [cli, 'vibe', '--help'], { encoding: 'utf8' })).stdout

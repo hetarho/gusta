@@ -24,7 +24,7 @@ import { withHeavyLock } from '../src/check-cache.mjs'
 const shell = (value) => `'${value.replaceAll("'", "'\\''")}'`
 const node = (code) => `node -e ${shell(code)}`
 async function project(t, { plan, version = false, count = 0 } = {}) {
-  const value = await fixture(t, count), { root } = value
+  const value = await fixture(t, count, { apart: true }), { root } = value
   if (version) {
     await writeFile(path.join(root, 'package.json'), JSON.stringify({ name: 'verification-fixture', version: '1.0.0' }))
     await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'version baseline')

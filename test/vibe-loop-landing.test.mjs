@@ -17,7 +17,7 @@ import { said } from './helpers/inbox.mjs'
 
 // A project that publishes: land `delivery` on a bare remote, push true.
 async function project(t, count = 1) {
-  const value = await fixture(t, count), { root, temporary } = value, remote = path.join(temporary, 'origin.git')
+  const value = await fixture(t, count, { apart: true }), { root, temporary } = value, remote = path.join(temporary, 'origin.git')
   await git(root, 'branch', 'delivery'); await git(root, 'switch', '-qc', 'feature-work')
   await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- push: true\n- coord: session-ledger\n')
   await writeFile(path.join(root, 'spec/ssot/ARCH.md'), '# ARCH Architecture\n> r1 | Architecture\n\n## decisions\n- ARCH-1 [o] Verification.\n  - task: `node --version`.\n  - batch: `node --version`.\n  - CI: workflow.\n\n## chg\n- r1 261101 initial\n')
