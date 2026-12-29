@@ -59,7 +59,7 @@ In the mood for something special? **Yammy** has a planning agent take your seat
 
 - **Start at once:** press **Yammy now** in the web client, **Yammy** in VS Code's GUSTA Chat, or type `/gusta-yammy`.
 - **Set an interval:** set `yammy-interval` to `6h`, `3d` or another whole number of hours or days. It is `off` by default, needs the always-on server (`gusta vps`), and each run uses provider quota for up to `yammy-hours`.
-- **Take over:** write a message in the run's conversation. The planning agent leaves and does not return. In VS Code and the terminal chat, stop the working response first.
+- **Take over:** write a message in the run's conversation. The planning agent leaves and does not return. You do not need to stop a response first, but the terminal chat takes no input while one works.
 
 [How a Yammy run works](docs/self-improve.md#yammy로-제안-받기) (Korean)
 

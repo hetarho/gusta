@@ -26,7 +26,7 @@ Your selected **Claude**, **Codex** or **Antigravity (agy)** model coordinates Y
 
 **Set an interval:** `yammy-interval` (`6h`, `3d`; `off` by default) starts runs by itself on the always-on server (`gusta vps`), not in VS Code. Each run uses provider quota for up to `yammy-hours`.
 
-**Take over:** your message waits while the run's response works, so stop the response and then write. The planning agent leaves and does not return.
+**Take over:** write in the run's conversation at any time, without stopping the response. The planning agent leaves when you send and does not return. The message itself can show as Waiting until the response ends.
 
 Candidates that earlier runs saved stay in **Choices**, where you decide which to apply.
 
