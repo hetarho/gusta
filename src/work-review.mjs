@@ -130,12 +130,13 @@ export async function finishReview(options) {
 }
 
 // context: the caller's repository() for this same assignment (the runner's slot pass), else a new one.
+// options.waiting: the attempts that wait for another session's work, as in claimNextWork. They take no slot and are not resumed.
 export async function resumeWork(options, context = null) {
   if (!options.owner?.trim()) fail('resume에는 --owner가 필요합니다.')
   context ??= await repository(options)
   return transaction(context.root, (state) => {
     const group = groupOf(state, options.work)
-    const attempts = Object.values(state.attempts).filter((entry) => entry.group === group.id)
+    const attempts = Object.values(state.attempts).filter((entry) => entry.group === group.id && !options.waiting?.has(entry.id))
     if (attempts.filter(workerBusy).length >= workLimits(group.limits).workers) return { idle: true, reason: 'worker-capacity' }
     if (attempts.some((entry) => workerBusy(entry) && entry.owner === options.owner)) return { idle: true, reason: 'owner-busy' }
     const attempt = attempts.filter((entry) => entry.status === 'changes_requested' && (!options.attempt || entry.id === options.attempt))

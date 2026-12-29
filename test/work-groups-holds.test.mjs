@@ -5,11 +5,12 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { openCoord } from '../src/coord-branch.mjs'
 import { applyEvent, readSessions } from '../src/coord-doc.mjs'
-import { startWork, claimNextWork, workBoard } from '../src/work-groups.mjs'
+import { startWork, configureWork, claimWork, claimNextWork, submitWork, workBoard } from '../src/work-groups.mjs'
+import { claimReview, finishReview } from '../src/work-review.mjs'
 import { openReservation } from '../src/work-reservation.mjs'
 import { runWork } from '../src/work-runner.mjs'
 import { readRuntime, transaction } from '../src/work-runtime.mjs'
-import { git, checkFile, commit, laneFixture, laneAdapter, laneTask } from './helpers/work-fixture.mjs'
+import { git, checkFile, commit, complete, laneFixture, laneAdapter, laneTask } from './helpers/work-fixture.mjs'
 
 const verify = [checkFile('spec/ssot/ARCH.md')]
 const runtime = (setup) => path.join(setup.root, '.git/gusta/v1')
@@ -139,4 +140,90 @@ test('finished tasks of the group do not hold it, those of another group do, and
   await other(setup, finished(group.branch))
   assert.equal((await runWork({ ...setup, work: group.id, ...adapter, verify })).outcome, 'completed')
   assert.match((await readRuntime(runtime(setup))).groups[group.id].integrationTag, /^[0-9a-f]{8}$/)
+})
+
+// A bare remote with the fixture's branch, and the coordination of another device on a clone of it.
+async function twoDevices(setup) {
+  const bare = path.join(setup.temporary, 'remote.git'), clone = path.join(setup.temporary, 'device')
+  await git(setup.root, 'init', '--bare', '-b', 'trunk', bare)
+  await git(setup.root, 'remote', 'add', 'origin', bare)
+  await git(setup.root, 'push', '-q', 'origin', 'trunk')
+  await git(setup.root, 'clone', '-q', bare, clone)
+  for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.com']]) await git(clone, 'config', key, value)
+  return { shared: async () => readSessions((await git(bare, 'show', 'gusta:SESSIONS.md')).stdout),
+    async reserve(task) {
+      const coord = await openCoord({ cwd: clone })
+      await coord.sync()
+      await coord.update((text, { now }) => applyEvent(applyEvent(text, { type: 'beat', tag: 'other', now, host: 'box', mode: 'pair' }).text, { type: 'reserve', tag: 'other', lanes: [], tasks: [task], now }).text)
+      assert.equal((await coord.publish()).pushed, true)
+    } }
+}
+
+test('a claim takes in what another device reserved, although this clone has not fetched it', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', '-'], ['T002', '-', '-']])
+  const group = await startWork({ ...setup, name: 'remote-hold' }), device = await twoDevices(setup)
+  await device.reserve('T001')
+  await assert.rejects(claimWork({ ...setup, work: group.id, task: 'T001' }), /T001: other 세션이 예약/)
+  await device.reserve('T002')
+  const next = await claimNextWork({ ...setup, work: group.id, owner: 'w' })
+  assert.deepEqual([next.idle, next.skipped.map(({ task }) => task)], [true, ['T001', 'T002']])
+})
+
+test('a task that joins the scope of a run is not dispatched when another device reserved it first', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', '-'], ['T002', '-', '-']])
+  const group = await startWork({ ...setup, name: 'grown-scope', tasks: 'T001', workers: 2 }), device = await twoDevices(setup)
+  const log = path.join(setup.temporary, 'dispatch.log'), gate = path.join(setup.temporary, 'gate'), adapter = await laneAdapter(setup, log)
+  const script = path.join(setup.temporary, 'lane-adapter.mjs')
+  await writeFile(script, (await readFile(script, 'utf8')).replace("if(job.role==='worker') {", `if(job.role==='worker') { while(!fs.existsSync(${JSON.stringify(gate)})) await new Promise((resolve)=>setTimeout(resolve,20));`))
+  const running = runWork({ ...setup, work: group.id, ...adapter, verify }, { holdPollMs: 200 })
+  await until(async () => (await workersOf(log)).length)
+  await device.reserve('T002')
+  await configureWork({ ...setup, work: group.id, tasks: 'T001 T002' })
+  await writeFile(gate, '')
+  const result = await running
+  assert.deepEqual(await workersOf(log), ['T001'])
+  assert.deepEqual([result.outcome, result.heldByOthers.map(({ id, tag, reason }) => [id, tag, reason])], ['held-by-others', [['T002', 'other', 'reserved']]], JSON.stringify(result))
+})
+
+test('a unit that waits for files takes no slot from the review repair of another', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', 'a'], ['T002', '-', 'b'], ['T003', '-', '-']])
+  await writeFile(path.join(setup.root, 'spec/tasks/T003.lane.md'), laneTask('T003', '-', '-').replace('touches:-', 'touches:src/a/x.mjs'))
+  await commit(setup.root, 'touches')
+  const group = await startWork({ ...setup, name: 'one-slot', tasks: 'T001 T002', workers: 2 })
+  const earlier = (slot) => `11111111-1111-4111-8111-111111111111/worker-${slot}`
+  await claimWork({ ...setup, work: group.id, task: 'T001', owner: earlier(1) })
+  const repair = await claimWork({ ...setup, work: group.id, task: 'T002', owner: earlier(2) })
+  await complete(repair.workspace, 'T002')
+  await submitWork({ ...setup, attempt: repair.id })
+  const review = await claimReview({ ...setup, work: group.id, attempt: repair.id, owner: 'reviewer' })
+  await finishReview({ ...setup, review: review.id, result: { verdict: 'changes_requested', summary: 'fix', findings: [{ priority: 'P2', where: 'T002.txt:1', message: 'fix' }] } })
+  await configureWork({ ...setup, work: group.id, workers: 1 })
+  await other(setup, { type: 'beat', doing: 'T003' })
+  const log = path.join(setup.temporary, 'dispatch.log')
+  const result = await runWork({ ...setup, work: group.id, ...await laneAdapter(setup, log), verify, decisionWaitMs: 600 }, { holdPollMs: 200 })
+  assert.deepEqual(await workersOf(log), ['T002'], JSON.stringify(result))
+  assert.deepEqual([result.outcome, result.attempts.map(({ taskId, status }) => [taskId, status])], ['held-by-others', [['T001', 'doing'], ['T002', 'integrated']]])
+})
+
+test('a reservation the remote did not take is published at the next heartbeat, and an end it did not take is reported', async (t) => {
+  const setup = await laneFixture(t, [['T001', '-', '-']])
+  const group = await startWork({ ...setup, name: 'refused-push' }), { shared } = await twoDevices(setup)
+  let refuses = true
+  const remote = async (cwd, args) => {
+    if (refuses && args[0] === 'push') throw Object.assign(new Error('push'), { stderr: 'pre-receive hook declined' })
+    return (await git(cwd, ...args)).stdout
+  }
+  const reservation = openReservation(group, { injected: { coord: { remote } } })
+  await reservation.start()
+  assert.match(reservation.error, /hook declined/)
+  await assert.rejects(shared())
+  const local = (await git(setup.root, 'rev-parse', 'gusta')).stdout
+  refuses = false
+  await reservation.tick()
+  assert.deepEqual((await shared()).reserved.map(({ tag, tasks }) => [tag, tasks]), [[group.integrationTag, ['T001']]])
+  assert.equal((await git(setup.root, 'rev-parse', 'gusta')).stdout, local)
+  refuses = true
+  await reservation.end()
+  assert.match(reservation.error, /예약 해제가 원격에 반영되지 않아.*hook declined/)
+  assert.deepEqual([(await sessions(setup)).reserved, (await shared()).reserved.length], [[], 1])
 })

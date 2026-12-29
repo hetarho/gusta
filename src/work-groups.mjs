@@ -682,7 +682,7 @@ export async function claimWork(options) {
 }
 
 // context: the caller's repository() for this same claim (the runner's slot pass), else a new one.
-// options.holds: reads what other sessions hold of the group (a run asks the remote), else this clone's record.
+// options.holds(ids): reads what other sessions hold of the candidates, with the remote's record taken in.
 // options.waiting: the attempts that wait for another session's files. They take no slot.
 export async function claimNextWork(options, context = null) {
   if (!options.owner?.trim()) fail('claim-next에는 --owner가 필요합니다.')
@@ -735,7 +735,7 @@ async function claimTask(options, next = false, given = null) {
   }
   if (!next && !candidates.length) fail(`${options.task}: 다른 실행이 이미 선점했거나 todo 태스크가 아닙니다.`)
   // No unit starts on what another session holds, nor on its files (ARCH-53).
-  const holds = candidates.length ? await (options.holds ?? (() => holdsNow(group, Object.values(initial.attempts))))() : new Map()
+  const holds = candidates.length ? await (options.holds ?? ((ids) => holdsNow(group, Object.values(initial.attempts), { ids, fetch: true })))(candidates.flatMap(({ unit }) => unit.ids)) : new Map()
   candidates = candidates.filter(({ unit }) => {
     const held = unitHold(holds, unit.ids)
     if (held && !next) fail(`다른 세션이 끝낼 때까지 배정할 수 없습니다. ${holdText(held)}.`, [held.id, held.tag])

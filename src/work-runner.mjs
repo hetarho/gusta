@@ -52,8 +52,6 @@ const MAX_DECISIONS = 3
 const RUNNER_OWNER = /^[0-9a-f-]{36}\/worker-\d+$/
 // Directives that continue the unit's own work (a time or usage limit, a lost run checkout), not a planning change.
 const CONTINUED = ['timeout', 'limit', 'restored']
-// What other sessions hold is read from the remote before a unit starts, and used for the slots filled this soon after.
-const HOLD_FRESH_MS = 5000
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // The task checks of an attempt, one file for each of its tasks: a failure of an earlier lane task is that
 // task's, and a returned task goes on in its own file.
@@ -335,15 +333,14 @@ async function runGroup(options, deps, taken) {
   let decisionTimedOut = false
   // What other sessions hold of the group, as last read, and the wait for their files (ARCH-53).
   const holdPollMs = deps.holdPollMs ?? HOLD_WAIT.pollMs
-  let holds = { at: 0, map: new Map() }, holdEnded = false, heldByOthers = []
+  let holds = new Map(), holdEnded = false, heldByOthers = []
   const startedHere = (entry) => Boolean(entry.owner?.startsWith(`${run.id}/`))
-  const readHolds = async () => {
-    if (Date.now() - holds.at < Math.min(HOLD_FRESH_MS, holdPollMs)) return holds.map
+  // Read anew for every claim: the scope can grow and another device can reserve between two of them.
+  const readHolds = async (ids) => {
     const atWork = Object.values((await readRuntime(context.root)).attempts).filter((entry) => entry.group === group.id && activeAttempt(entry) && startedHere(entry)).flatMap(unitTasks)
-    holds = { map: await reservation.holds(atWork), at: Date.now() }
-    return holds.map
+    return holds = await reservation.holds(atWork, ids)
   }
-  const board = () => workBoard({ ...options, holds: async () => holds.map })
+  const board = () => workBoard({ ...options, holds: async () => holds })
   let integrationStalled = false
   // The run's checkout (the group's planning or adopted session worktree) disappeared under it.
   let targetLost = null
@@ -855,7 +852,7 @@ async function runGroup(options, deps, taken) {
   const heldWork = async (attempts) => {
     const waiting = await waitingAttempts(attempts), current = await workBoard({ ...options, holds: readHolds })
     const units = [...waiting.values(), ...current.units.flatMap((unit) => unit.held ? [unit.held] : [])]
-    return { files: units.filter((held) => held.every(({ reason }) => reason === 'files')).flat(), lost: [...holds.map.values()].filter(({ id, reason }) => reason !== 'files' && current.tasks.some((task) => task.id === id)) }
+    return { files: units.filter((held) => held.every(({ reason }) => reason === 'files')).flat(), lost: [...holds.values()].filter(({ id, reason }) => reason !== 'files' && current.tasks.some((task) => task.id === id)) }
   }
   let holdSince = null
   try {
@@ -898,20 +895,14 @@ async function runGroup(options, deps, taken) {
       if (limitHold && limitNow() >= limitHold.until) { limitHold = null; catalogRead = null }
       // Whether a free slot stays empty for a unit that waits for files: they are looked at again meanwhile.
       let watching = false
+      // The tasks this pass left alone because another session holds them.
+      const passedOver = new Set()
       if (dispatched < config.maxDispatches && !limitHold && !limitStopped) {
         const freeSlot = [...jobs.values()].filter((job) => job.role === 'worker').length < limits.workers
         if (freeSlot) await reservation.tick()
         const waiting = freeSlot ? await waitingAttempts(entries()) : new Map()
         if (waiting.size) watching = true
-        // Corrections of the attempts that need not wait.
-        const resume = async (owner, slotContext) => {
-          if (!waiting.size) return resumeWork({ ...options, owner }, slotContext)
-          for (const entry of entries().filter(({ id, status }) => status === 'changes_requested' && !waiting.has(id))) {
-            const resumed = await resumeWork({ ...options, owner, attempt: entry.id }, slotContext)
-            if (!resumed.idle) return resumed
-          }
-          return { idle: true }
-        }
+        for (const { id } of [...waiting.values()].flat()) passedOver.add(id)
         for (let slot = 1; slot <= limits.workers && !stopping && dispatched < config.maxDispatches; slot += 1) {
           if ([...jobs.values()].some((job) => job.role === 'worker' && job.slot === slot)) continue
           const owner = `${run.id}/worker-${slot}`
@@ -924,9 +915,9 @@ async function runGroup(options, deps, taken) {
             // One inspection serves this slot's resume and claim-next: neither writes to Git before
             // the claim's last use of it, and claim-next only needs the checkout's identity.
             const slotContext = await repository(options)
-            attempt = await resume(owner, slotContext)
+            attempt = await resumeWork({ ...options, owner, waiting }, slotContext)
             if (attempt.idle) attempt = await claimNextWork({ ...options, owner, workspace: 'new', holds: readHolds, waiting }, slotContext)
-            if (attempt.skipped?.some(({ held }) => held?.reason === 'files')) watching = true
+            for (const { held } of attempt.skipped ?? []) if (held) { passedOver.add(held.id); if (held.reason === 'files') watching = true }
           }
           if (attempt.idle) continue
           if ((paused.get(attempt.id) ?? 0) > Date.now()) continue
@@ -994,6 +985,8 @@ async function runGroup(options, deps, taken) {
         if (waiting.length) await recordDecisionWait(waiting)
         const answerUntil = lastActivity + decisionWaitMs, asking = waiting.length > 0 && Date.now() < answerUntil
         const held = await heldWork(entries())
+        // Let go of since this pass looked: it can start now.
+        if ([...passedOver].some((id) => !holds.has(id))) continue
         holdSince = held.files.length ? holdSince ?? Date.now() : null
         const holdUntil = deadline ?? (holdSince ?? 0) + decisionWaitMs, holding = held.files.length > 0 && Date.now() < holdUntil
         await recordHoldWait(held.files, holdUntil)
@@ -1090,7 +1083,7 @@ async function runGroup(options, deps, taken) {
   const status = await inspectWork(options)
   const attempts = status.attempts.filter((entry) => entry.group === group.id)
   const archived = attempts.filter((entry) => activeAttempt(entry) && entry.reason && archivedTasks(last, unitTasks(entry)).length)
-  const outcome = outcomeFor(last), lost = [...holds.map.values()].filter(({ reason }) => reason !== 'files')
+  const outcome = outcomeFor(last), lost = [...holds.values()].filter(({ reason }) => reason !== 'files')
   const held = [...new Map([...heldByOthers, ...lost].map((entry) => [entry.id, entry])).values()].filter(({ id }) => last.tasks.some((task) => task.id === id))
   return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, coordinationError: reservation.error, snapshot, snapshotError, finish, finishError, pruned, pruneError, published, summary: last.summary,
     ...(held.length ? { heldByOthers: held } : {}),

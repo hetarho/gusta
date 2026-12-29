@@ -12,6 +12,8 @@ import { activeAttempt, scopedBoard, unitTasks } from './work-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const REFRESH_MS = REFRESH_MINUTES * 60000
+// The longest pause between two tries of a write or a publication that failed.
+const RETRY_MS = 60000
 const tagOf = (group) => group.integrationTag ?? GROUP_TAG
 const errorText = (error) => [error.message, ...(error.details ?? [])].join(' ').slice(-1000)
 const shown = ({ tag, branch }) => tag === GROUP_TAG && branch ? `${tag}(${branch})` : tag
@@ -62,7 +64,8 @@ async function openTasks(session, group, added = []) {
 }
 
 // What keeps tasks of the group from starting → { holds: Map by task ID, error }. A record that cannot be read holds nothing.
-export async function groupHolds(group, { atWork = [], fetch = false, added } = {}, injected = {}) {
+// ids: tasks to judge beside the open ones of the group's scope.
+export async function groupHolds(group, { atWork = [], fetch = false, ids: asked = [], added } = {}, injected = {}) {
   try {
     const session = await vibeSession({ targetRoot: group.path })
     const view = await coordView(session, { fetch, tag: tagOf(group), injected })
@@ -70,19 +73,25 @@ export async function groupHolds(group, { atWork = [], fetch = false, added } = 
     const { doc } = view, own = ownView(doc, group), tag = tagOf(group)
     const others = own.active.some((row) => row.tag !== tag && row.doing !== '-') || [...own.reserved, ...own.unlanded].some((row) => row.tag !== tag)
     if (!others) return { holds: new Map(), error: view.sync.error ?? null }
-    const now = isoMinute(), ids = (await openTasks(session, group, added)).map(({ id }) => id)
+    const now = isoMinute(), ids = [...new Set([...asked, ...(await openTasks(session, group, added)).map(({ id }) => id)])]
     const held = await judge(session, group, doc, { ids, atWork, now, live: (await liveness(session, doc, tag))(now), landed: await landedOf(session) })
     return { holds: new Map(held.map((hold) => [hold.id, hold])), error: view.sync.error ?? null }
   } catch (error) { return { holds: new Map(), error: errorText(error) } }
 }
-// The same for a command outside a run: every live attempt of the group is at work, and nothing is fetched.
-export const holdsNow = async (group, attempts) => (await groupHolds(group, { atWork: attempts.filter((entry) => entry.group === group.id && activeAttempt(entry)).flatMap(unitTasks) })).holds
+// The same for a command outside a run: every live attempt of the group is at work. A view fetches nothing.
+export const holdsNow = async (group, attempts, options) => (await groupHolds(group, { ...options, atWork: attempts.filter((entry) => entry.group === group.id && activeAttempt(entry)).flatMap(unitTasks) })).holds
+
+// Why the remote lacks what this clone holds, or null: it has it, or this project publishes nothing.
+const unsentReason = ({ push, unpublished }) => unpublished && (push.error || push.reason === 'backoff')
+  ? `조정 기록이 이 기기에만 있습니다(${push.reason}${push.error ? `: ${push.error}` : ''}).` : null
 
 // The session of the group ends: its row and its reservation go. `session` stands in the shared Git directory, since
 // the planning checkout may be gone by now.
 async function release(session, tag, injected) {
   const shared = { ...session, root: session.workspace.git.commonDir }
-  return coordWrite(shared, (text, { now }) => applyEvent(text, { type: 'release', tag, now }), { tag, message: `gusta ${tag}: work group end`, flush: true, injected })
+  const { coordination } = await coordWrite(shared, (text, { now }) => applyEvent(text, { type: 'release', tag, now }), { tag, message: `gusta ${tag}: work group end`, flush: true, injected })
+  const unsent = unsentReason(coordination)
+  if (unsent) throw new SkillPackageError(`예약 해제가 원격에 반영되지 않아 다른 기기에는 아직 예약으로 보입니다. 원격이 답하면 다음 조정 기록과 함께 올라갑니다. ${unsent}`)
 }
 // For a runner that died without ending its reservation → why it could not be ended, or null.
 export async function endReservation(group, root, injected = {}) {
@@ -99,8 +108,10 @@ export async function endReservation(group, root, injected = {}) {
 export function openReservation(group, { live = async () => group, now = Date.now, injected = {} } = {}) {
   const tag = tagOf(group), added = new Set()
   let error = null, session = null, ended = false, queue = Promise.resolve()
-  // What the last write saw: the commit and scope it read, its tasks, when, and how often it failed since.
-  let stamp = null, known = new Set(), lost = [], wroteAt = 0, failed = 0, retryAt = 0
+  // What the last write saw: the commit and scope it read, its tasks and when. unsent: the remote did not take it.
+  let stamp = null, known = new Set(), lost = [], wroteAt = 0, unsent = false
+  // Tries in a row that failed, and when the next one is.
+  let failed = 0, retryAt = 0
   const report = (message) => { if (message) error = message }
   const serial = (run) => { const next = queue.then(run); queue = next.catch(() => {}); return next }
 
@@ -110,7 +121,16 @@ export function openReservation(group, { live = async () => group, now = Date.no
     return { current, key: JSON.stringify([tip, current.taskScope ?? null, [...added]]) }
   }
 
+  function published(coordination) {
+    const reason = unsentReason(coordination)
+    unsent = Boolean(reason)
+    if (reason) throw new SkillPackageError(reason)
+  }
+  // The record here is right and only the remote lacks it.
+  const publish = async () => published((await coordWrite(session, (text) => ({ text, changed: false }), { tag, publish: 'always', injected })).coordination)
+
   async function write({ first = false } = {}) {
+    unsent = false
     const { current, key } = await look()
     session = await vibeSession({ targetRoot: group.path })
     await assertCoordinator(session, 'work')
@@ -138,41 +158,45 @@ export function openReservation(group, { live = async () => group, now = Date.no
       const { released = [], text: reserved } = free.length ? applyEvent(next.text, { type: 'reserve', tag, lanes, tasks: free.map(({ id }) => id), now, live: alive }) : next
       return { text: reserved, changed: reserved !== text, released }
     }, { tag, message: `gusta ${tag}: work group ${group.id}`, publish: 'always', injected, coord })
-    const { push, unpublished } = written.coordination
-    if (unpublished) report(push.error ?? (push.reason === 'backoff' ? `원격 조정 브랜치에 올리지 못했습니다(${push.backoff.reason})` : null))
-    known = new Set(ids); stamp = key; wroteAt = now(); failed = 0
+    known = new Set(ids); stamp = key; wroteAt = now()
+    published(written.coordination)
   }
-  // A failed write is tried again at the next heartbeat, then ever less often.
-  const attempt = async (options) => {
-    try { await write(options) } catch (problem) {
+  // What failed is tried again at the next heartbeat, then ever less often.
+  const attempt = async (run) => {
+    try { await run(); failed = 0; retryAt = 0 } catch (problem) {
       if (problem.held) throw problem
       report(errorText(problem))
-      retryAt = failed ? now() + Math.min(REFRESH_MS, 10000 * 2 ** failed) : 0
+      retryAt = failed ? now() + Math.min(RETRY_MS, 10000 * 2 ** failed) : 0
       failed += 1
     }
+  }
+  // Whether the record lacks a task of the group or a sign of life.
+  async function due() {
+    if (now() - wroteAt >= REFRESH_MS) return true
+    const { current, key } = await look()
+    if (key === stamp) return false
+    if ((await openTasks(await vibeSession({ targetRoot: group.path }), current, added)).some(({ id }) => !known.has(id))) return true
+    stamp = key
+    return false
   }
 
   return {
     get error() { return error },
-    start: () => serial(() => attempt({ first: true })),
+    start: () => serial(() => attempt(() => write({ first: true }))),
     // A task the run itself adds, whatever its approved scope.
     add: (id) => { added.add(id) },
-    // Called at every heartbeat. It writes for a task that is not reserved yet and for a sign of life that is due.
+    // Called at every heartbeat. It writes for a task that is not reserved yet and for a sign of life that is due, and
+    // publishes what the remote did not take. A new task does not wait for the next try of a publication.
     tick: () => serial(async () => {
-      if (ended) return
-      try {
-        if (failed ? now() < retryAt : now() - wroteAt < REFRESH_MS) {
-          if (failed) return
-          const { current, key } = await look()
-          if (key === stamp) return
-          if ((await openTasks(await vibeSession({ targetRoot: group.path }), current, added)).every(({ id }) => known.has(id))) { stamp = key; return }
-        }
-      } catch (problem) { report(errorText(problem)); return }
-      await attempt()
+      if (ended || (now() < retryAt && !unsent)) return
+      let writes
+      try { writes = await due() } catch (problem) { report(errorText(problem)); return }
+      if (writes) await attempt(write)
+      else if (unsent && now() >= retryAt) await attempt(publish)
     }),
-    // What keeps the group's tasks from starting now, with the remote's record taken in.
-    async holds(atWork) {
-      const read = await groupHolds(await live().catch(() => null) ?? group, { atWork, fetch: true, added }, injected)
+    // What keeps the group's tasks, and `ids` whatever its scope, from starting now, with the remote's record taken in.
+    async holds(atWork, ids) {
+      const read = await groupHolds(await live().catch(() => null) ?? group, { atWork, ids, fetch: true, added }, injected)
       report(read.error)
       // A task the other session let go of is reserved at the next heartbeat.
       if (!read.error && lost.some((id) => [undefined, 'files'].includes(read.holds.get(id)?.reason))) { stamp = null; known = new Set(); lost = [] }
