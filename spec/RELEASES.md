@@ -4,7 +4,13 @@ gusta-kind: releases
 # RELEASES
 
 ## waiting
-- -
+- T740 Repair a check that failed before T734
+- T742 Repair a check that failed before T739
+- T744 Repair a check that failed before T743
+- T748 Repair a check that failed before T736
+- T750 Repair a check that failed before T747
+- T751 Repair a check that failed before T746
+- T753 태스크 검사에서 테스트 파일을 직접 지정해 실행해도 프로젝트 test 스크립트의 preload가 함께 적용되어, 서버의 계정·설정 때문에 검사가 거짓으로 실패하지 않습니다.
 
 ## 0.31.2 | 261229
 - T730 비교하던 안이 모두 제품에 반영되면 그 비교가 저절로 끝나고 쇼케이스도 닫힙니다. 고르지 않은 안의 브랜치는 14일 동안 남습니다.
