@@ -19,6 +19,7 @@ gusta-kind: sessions
 - 261229 decided T834: T832의 웹 빌드 미실행 지적: 단위에서 빌드를 돌릴지, 마감 관문에 맡길지 → 마감 관문에 맡김. 단위 지시가 빌드를 마감으로 미루고, 마감의 npm run check가 vite build를 포함함. 빌드는 아직 실행되지 않음
 - 261229 decided T802: run-next이 complete·empty·ask와 반복·형식 오류·사용량 한도에서 실행을 직접 끝낼까, 부른 쪽이 run-finish·run-stop을 부르게 할까 → run-next이 끝낸다. 대안: 결과만 돌려주고 부른 쪽이 끝내기. 이유: 실행 수명 주기를 한 곳에 두면 서버와 /gusta-yammy가 같은 규칙을 따른다. 조정자의 답은 --file로 받고 그 답이 직전 메시지의 전달 확인을 겸한다. 대화는 실행 기록 run.talk에 남긴다.
 - 261229 suggest T811: run-next은 기획 에이전트의 임시 선택(pick)을 돌려주기만 하고 기록하지 않는다. 서버에서는 T805가 옵션을 확인해 기록하지만, 서버 없는 /gusta-yammy에는 기록할 코드가 없다. T811 전에 CLI 경로(예: run-next이 옵션을 확인해 기록)를 정해야 한다.
+- 261229 parked T836: T836(T802 리뷰 P1): Yammy 기획 에이전트(planner)는 Codex에서 read-only 샌드박스로 실행되는데, ARCH-31은 읽기 전용 역할 전부를 샌드박스 없이 실행하라고 한다. 보안 정책이라 정하지 않고 지금의 더 엄격한 상태(샌드박스 유지)를 그대로 두었다. 추천안: ARCH-31에 planner 예외를 적는다(소유자 자리에 앉는 세션이라 쓰기를 프롬프트만으로 막지 않는다. user namespace를 막은 호스트에서는 Codex planner가 시작하지 못하므로 다른 도구로 넘어간다). 대안: 예외 없이 ARCH-31대로 샌드박스를 끄고 호스트가 세션 뒤 checkout을 검사한다. 결정되면 /gusta sketch로 ARCH-31을 고친다.
 
 ## unlanded
 | id | tag | branch | commit | at |
