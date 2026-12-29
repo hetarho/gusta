@@ -1754,37 +1754,178 @@ test('what waits when the server stops is the next turn of its conversation afte
   assert.doesNotMatch(JSON.stringify(written), new RegExp(`first photo|${Buffer.from('first photo').toString('base64')}`))
 })
 
-test('what waited over an upgrade stays with the reason while its room is held, can be taken back and goes out after the update', async t => {
+const reaches = async (turns, count) => { for (let n = 0; turns.length < count; n++) { assert.ok(n < 100, JSON.stringify(turns)); await settled() } }
+
+test('what waited over an upgrade stays with the reason while its room is held, can be taken back and goes out after the update, and the cut turn goes on before it', async t => {
   const { turns, engine } = keepingEngine()
   const { id, root, context, rooms, restart, last, frames } = setup(t, { engine })
   for (const text of ['one', 'look', 'not this', 'and this']) await rooms.receive(id, { type: 'send', text })
   await rooms.dispose()
   lockKit(root, '0.0.1')
-  const held = await restart()
+  const held = await restart(), from = frames().length
   await held.deliverKept()
-  assert.match(frames().at(-1).text, /GUSTA 0\.0\.1 is older than the server's.*\n\n.*stays here/s)
+  await reaches(turns, 2)
+  // The turn that the stop cut goes on alone, with the GUSTA the project has.
+  assert.deepEqual(turns[1], { conversation: last(), texts: ['one'], photos: [] })
+  const notices = frames().slice(from).filter(({ type }) => type === 'notice').map(({ text }) => text)
+  assert.equal(notices.length, 2)
+  assert.match(notices[0], /GUSTA 0\.0\.1 is older than the server's.*\n\n.*stays here/s)
+  assert.equal(notices[1], 'The answer goes on after a restart of the server.')
+  await assert.rejects(held.receive(id, { type: 'send', text: 'new' }), { statusCode: 409, message: /is older/ })
   const drop = waits(frames()).findLast(({ text }) => text === 'not this').id
   await held.receive(id, { type: 'withdraw', id: drop })
   assert.deepEqual(frames().at(-1), { type: 'waiting', id: drop, withdrawn: true })
   await assert.rejects(held.waiting(id, last(), drop), { statusCode: 404 })
-  assert.equal(turns.length, 1)
+  await held.receive(id, { type: 'interrupt' })
+  await settled()
+  assert.equal(turns.length, 2, 'what waited does not follow the cut turn')
+  await assert.rejects(held.receive(id, { type: 'send', text: 'new' }), { statusCode: 409, message: /is older/ })
   await held.dispose()
 
   const again = await restart()
   await again.deliverKept()
-  assert.equal(turns.length, 1)
+  await settled()
+  assert.equal(turns.length, 2)
   lockKit(root)
   await again.kit(id)
-  for (let n = 0; turns.length === 1; n++) {
-    assert.ok(n < 100, JSON.stringify(frames()))
-    await settled()
-  }
-  // The turn that the first stop cut goes on too: no server had begun it.
-  assert.deepEqual(turns[1], { conversation: last(), texts: ['one'], photos: [] })
-  await again.receive(id, { type: 'interrupt' })
-  for (let n = 0; turns.length === 2; n++) { assert.ok(n < 100); await settled() }
+  await reaches(turns, 3)
   assert.deepEqual(turns[2], { conversation: last(), texts: ['look', 'and this'], photos: [] })
   assert.equal(existsSync(waitingFile(context.env, 'rooms')), false)
+})
+
+test('a cut turn begins after the first update of its project has ended, failed or been put off, in the session it had, and then what waited (WEB-46)', async t => {
+  for (const [name, updated] of [['updated', true], ['failed or put off', false]]) {
+    const { turns, engine } = keepingEngine()
+    const { id, root, context, rooms, restart, last, frames } = setup(t, { engine })
+    for (const text of ['one', 'later']) await rooms.receive(id, { type: 'send', text })
+    context.journal.append(`room:${id}`, 'session', { tool: 'claude', id: 's1' }, last())
+    await rooms.dispose()
+    lockKit(root, '0.0.1')
+    const again = await restart()
+    let ended
+    const delivered = again.deliverKept(new Map([[id, new Promise(resolve => { ended = resolve })]])), from = frames().length
+    await settled()
+    assert.deepEqual([turns.length, again.state(id), frames().length], [1, 'idle', from], `${name}: it waits without a word`)
+    // The change itself does not deliver before its try is over.
+    if (updated) await again.changeKit(id, async () => lockKit(root))
+    await settled()
+    assert.equal(turns.length, 1)
+    ended()
+    await delivered
+    await reaches(turns, 2)
+    assert.match(turns[1].texts.join(), /^The server restarted and cut your last turn/, name)
+    await again.receive(id, { type: 'interrupt' })
+    await settled()
+    assert.deepEqual(turns.slice(2).map(({ texts }) => texts), updated ? [['later']] : [], name)
+    if (updated) assert.equal(frames().slice(from).filter(({ type }) => type === 'notice').length, 1)
+  }
+})
+
+test('a cut turn of a project without GUSTA stays as shown until the install (WEB-46)', async t => {
+  const { turns, engine } = keepingEngine()
+  const { id, root, rooms, restart } = setup(t, { engine })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  await rooms.dispose()
+  rmSync(path.join(root, '.gusta-lock.json'))
+  const again = await restart()
+  await again.deliverKept()
+  await settled()
+  assert.equal(turns.length, 1)
+  await again.changeKit(id, async () => lockKit(root))
+  await reaches(turns, 2)
+  assert.deepEqual(turns[1].texts, ['one'])
+})
+
+test('a cut turn goes on also when its folder has no GUSTA for its tool, and the next message is refused (WEB-46)', async t => {
+  const { turns, engine } = keepingEngine()
+  const { id, root, rooms, restart } = setup(t, { engine })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  await rooms.dispose()
+  rmSync(path.join(root, '.claude'), { recursive: true })
+  const again = await restart()
+  await again.deliverKept()
+  await reaches(turns, 2)
+  assert.deepEqual(turns[1].texts, ['one'])
+  await again.receive(id, { type: 'interrupt' })
+  await assert.rejects(again.receive(id, { type: 'send', text: 'new' }), { statusCode: 409 })
+  assert.equal(turns.length, 2)
+})
+
+test('the cut turn of one project does not wait for the update of another (WEB-46)', async t => {
+  const { turns, engine } = keepingEngine()
+  const { id, root, context, rooms, restart } = setup(t, { engine })
+  const other = path.join(path.dirname(root), 'other')
+  cpSync(root, other, { recursive: true })
+  const entries = [{ id, name: 'app', root }, { id: projectId(other), name: 'other', root: other }]
+  context.services.projects = { list: async () => entries, find: async key => entries.find(entry => entry.id === key) }
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  await rooms.receive(entries[1].id, { type: 'send', text: 'two' })
+  await rooms.dispose()
+  lockKit(root, '0.0.1')
+  const again = await restart()
+  let ended
+  const delivered = again.deliverKept(new Map([[id, new Promise(resolve => { ended = resolve })]]))
+  await reaches(turns, 3)
+  await settled()
+  assert.deepEqual(turns.slice(2).map(({ texts }) => texts), [['two']])
+  ended()
+  await delivered
+  await reaches(turns, 4)
+  assert.deepEqual(turns[3].texts, ['one'])
+})
+
+test('two cut turns of a held project both go on, and no update runs from the first begin to the last end (WEB-46)', async t => {
+  const { turns, engine } = keepingEngine()
+  let late = null, open
+  const slow = new Promise(resolve => { open = resolve })
+  const { id, root, context, rooms, restart, last } = setup(t, { engine: async options => {
+    if (options.conversation === late) await slow
+    return engine(options)
+  } })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const a = last(), { id: b } = await startOver(context, rooms, id)
+  await rooms.receive(id, { type: 'send', text: 'two', conversation: b })
+  await rooms.dispose()
+  lockKit(root, '0.0.1')
+  const again = await restart(), tries = []
+  const update = () => again.changeKit(id, async () => lockKit(root)).then(() => tries.push('done'), error => tries.push(error.refused))
+  context.services.kit = { workEnded: update }
+  late = b
+  const delivered = again.deliverKept()
+  await reaches(turns, 3)
+  assert.deepEqual(turns[2].texts, ['one'])
+  // The first ends while the engine of the second still opens.
+  await again.receive(id, { type: 'interrupt', conversation: a })
+  await settled()
+  assert.deepEqual(tries, ['working'])
+  open()
+  await delivered
+  await update()
+  await reaches(turns, 4)
+  assert.deepEqual([turns[3].texts, tries], [['two'], ['working', 'working']])
+  await again.receive(id, { type: 'interrupt', conversation: b })
+  for (let n = 0; tries.length < 3; n++) { assert.ok(n < 100); await settled() }
+  assert.deepEqual([tries.at(-1), (await again.kit(id)).state, turns.length], ['done', 'current', 4])
+})
+
+test('a cut turn does not begin while an update of its project works (WEB-46)', async t => {
+  const { turns, engine } = keepingEngine()
+  const { id, root, rooms, restart } = setup(t, { engine })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  await rooms.dispose()
+  lockKit(root, '0.0.1')
+  const again = await restart()
+  let end
+  const change = again.changeKit(id, () => new Promise((_, reject) => { end = () => reject(new Error('no')) }))
+  for (let n = 0; !end; n++) { assert.ok(n < 100); await settled() }
+  const delivered = again.deliverKept()
+  await settled()
+  assert.equal(turns.length, 1)
+  end()
+  await assert.rejects(change, /no/)
+  await delivered
+  await reaches(turns, 2)
+  assert.deepEqual(turns[1].texts, ['one'])
 })
 
 test('while no turn may start a room keeps a message without an engine, and an open engine is asked again after it', async t => {
