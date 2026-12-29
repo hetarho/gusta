@@ -56,7 +56,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T740 | Repair a check that failed before T734 | ARCH | - | todo |
-| T741 | A session worktree whose branch differs from land in reports and STATE alone is removed | ARCH | - | todo |
 | T742 | Repair a check that failed before T739 | ARCH | - | todo |
 | T744 | Repair a check that failed before T743 | ARCH | - | todo |
 | T748 | Repair a check that failed before T736 | ARCH | - | todo |
@@ -77,6 +76,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
+- gusta-implement-task T742
 - gusta-implement-task T740
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
@@ -119,4 +119,3 @@ gusta-registered: true
 - gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)
 - gusta-implement-task T739 (a conversation without a folder of its own: T739 first, then T736, T737, T738 last; T735 and T741 are independent)
 - gusta-implement-task T747 (a turn's plan by a command that shows the share done: T747 first, then T745, T746 last)
-- gusta-implement-task T741
