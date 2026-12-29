@@ -2236,10 +2236,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-qcoord-f6edf71b",
-      "head": "30dd358ad960fb01f4c3d4386ce9bc65d4b8501b",
+      "head": "49a7cf6aa5782bf449a5b03a2efdaea000754e63",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-29T10:32:24.309Z",
+      "status": "working",
+      "at": "2026-12-29T10:32:31.534Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "unfinished"
