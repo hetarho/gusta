@@ -38,7 +38,7 @@ export function Status({ lang, roomId, roomState, online, source, product, reads
       <div key={tab} className="flex min-h-0 flex-1 flex-col" role="tabpanel" id={`${id}-view`} aria-labelledby={`${id}-${tab}`}>
         {tab === 'progress' && <RoomRecord lang={lang} roomId={roomId} roomState={roomState} online={online} reads={reads}
           picks={picks} note={product} />}
-        {tab === 'live' && <Live lang={lang} roomId={roomId} online={online} source={source} release={releases.record} />}
+        {tab === 'live' && <Live lang={lang} roomId={roomId} online={online} source={source} releases={releases} />}
         {tab === 'changelog' && <ChangeLog lang={lang} online={online} releases={releases} place={place} />}
       </div>
     </>

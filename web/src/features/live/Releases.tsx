@@ -78,6 +78,17 @@ const Entries = ({ entries }: { entries: ReleaseEntry[] }) => (
   </ul>
 );
 
+/** Says that the record could not be read, so that it does not look like a project without releases. */
+export function ReadFailed({ lang, online, failure, read }: { lang: Language; online: boolean } & Pick<Releases, 'failure' | 'read'>) {
+  if (!failure) return null;
+  return (
+    <div className="chat-card">
+      <p className="error" role="alert">{failure.detail || t(lang, 'releaseReadError')}</p>
+      {online && <div className="chat-actions"><button type="button" onClick={read}>{t(lang, 'retry')}</button></div>}
+    </div>
+  );
+}
+
 /** The Change Log tab: the waiting entries, then the releases newest first. Its end asks for more of them. */
 export function ChangeLog({ lang, online, releases: { record, settled, failure, more, read, loadMore }, place }: {
   lang: Language; online: boolean; releases: Releases;
@@ -101,12 +112,7 @@ export function ChangeLog({ lang, online, releases: { record, settled, failure, 
     }}>
       {!online && <p className="chat-card" role="status">{t(lang, 'recordLost')}</p>}
       {!settled && online && <p className="mx-3 mt-3 type-secondary text-muted" role="status">{t(lang, 'loading')}</p>}
-      {!record && failure && (
-        <div className="chat-card">
-          <p className="error" role="alert">{failure.detail || t(lang, 'releaseError')}</p>
-          {online && <div className="chat-actions"><button type="button" onClick={read}>{t(lang, 'retry')}</button></div>}
-        </div>
-      )}
+      {!record && <ReadFailed lang={lang} online={online} failure={failure} read={read} />}
       {empty && <p className="mx-3 mt-3 type-secondary text-muted">{t(lang, 'changeLogEmpty')}</p>}
       {record && (
         <section className="release-record mx-3 max-w-(--measure)" aria-label={t(lang, 'releaseRecord')}>

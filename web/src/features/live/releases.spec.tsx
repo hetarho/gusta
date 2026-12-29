@@ -98,6 +98,33 @@ it('shows the newest release and its date in a room that hosts no product', asyn
   expect(card()).not.toContain('Published');
 });
 
+it('says on Live that the release record could not be read, reads it again and keeps what it had', async () => {
+  let broken = true;
+  const room = { ...project, state: 'idle', status: '' };
+  const answers: Record<string, unknown> = { [LIVE]: running, '/api/rooms': [room] };
+  Object.defineProperty(answers, RELEASES, { enumerable: true, get: () => {
+    if (broken) throw new HttpError(424, {});
+    return answer();
+  } });
+  app = await mount({ answers });
+  await app.open(roomView);
+  await app.click('Status');
+  await app.click('Live');
+  const alert = () => view().querySelector('[role="alert"]')?.textContent;
+  expect(card()).toContain('Running');
+  expect(alert()).toBe('Could not read the release record.');
+  broken = false;
+  await app.click('Try again');
+  expect(alert()).toBeUndefined();
+  expect(card()).toContain('Published: 0.3.0');
+  // A change of the room reads again.
+  broken = true;
+  answers['/api/rooms'] = [{ ...room, state: 'working' }];
+  await app.emit({ stream: 'system', kind: 'rooms', data: null });
+  expect(alert()).toBe('Could not read the release record.');
+  expect(card()).toContain('Published: 0.3.0');
+});
+
 it('shows on Change Log the waiting entries with their count, then each release newest first', async () => {
   await openStatus({ [RELEASES]: answer() });
   await app!.click('Change Log');

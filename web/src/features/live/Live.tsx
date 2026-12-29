@@ -7,7 +7,7 @@ import type { ReleaseRecord } from '../../api/releases';
 import { safeLink } from '../../chat/Report';
 import { fill, t, type Key, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
-import { named } from './Releases';
+import { named, ReadFailed, type Releases } from './Releases';
 import { LiveSheet, sheetNames, when, type SheetName } from './Sheets';
 
 const stateNames = {
@@ -84,10 +84,10 @@ function Refusal({ lang, refusal, of }: { lang: Language; refusal: LiveRoom['ref
   </p>;
 }
 
-export function Live({ lang, roomId, online, source, release }: {
+export function Live({ lang, roomId, online, source, releases }: {
   lang: Language; roomId: string; online: boolean; source: LiveSource;
-  /** The room's release record, where the project has one. */
-  release?: ReleaseRecord;
+  /** The read of the room's release record. What was read stays on the card over a read that failed. */
+  releases: Releases;
 }) {
   const { shown, failed, stale, changing: pressed, refusal } = useSyncExternalStore(source.subscribe,
     useCallback(() => source.room(roomId), [source, roomId])) ?? {};
@@ -127,7 +127,8 @@ export function Live({ lang, roomId, online, source, release }: {
       {!online && <p className="chat-card" role="status">{t(lang, 'recordLost')}</p>}
       {failed && <p className="chat-card error" role="alert">{t(lang, 'liveError')}</p>}
       {!shown && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
-      {shown && <Product lang={lang} live={shown} href={href} release={release} />}
+      {shown && <Product lang={lang} live={shown} href={href} release={releases.record} />}
+      <ReadFailed lang={lang} online={online} failure={releases.failure} read={releases.read} />
       {publishable && (
         <div className="chat-actions mx-3 mt-3 max-w-(--measure) type-secondary">
           <PendingButton lang={lang} pending={publishing} type="button" className="primary w-full justify-center"
