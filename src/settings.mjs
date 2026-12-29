@@ -690,6 +690,14 @@ async function releaseLegacy(root, unset) {
 // `vibe settings` prints one language of each description, the project's cfg.lang. A screen takes both from effectiveSettings.
 const inLanguage = (result, lang) => ({ ...result, settings: result.settings.map(entry => ({ ...entry, about: entry.about[lang === 'ko' ? 1 : 0] })) })
 
+// `vibe settings` without --json: each value with its description under it. What is wrong goes to standard error.
+export function renderSettings({ file, settings, errors, unknown, warnings, changed }) {
+  const rows = settings.map(({ key, value, source, about }) => `${key}: ${value}  (${source})\n${about.replace(/^/gm, '    ')}`)
+  const out = [file, ...rows, ...(changed.length ? [`changed: ${changed.join(', ')}`] : []), ''].join('\n')
+  const note = [...errors, ...unknown.map(key => `unknown setting: ${key}`), ...warnings.map(warning => warning.message)]
+  return { out, note: note.map(line => line + '\n').join('') }
+}
+
 export async function vibeSettings(options = {}) {
   const changes = parseChanges(options), unset = (options.unset ?? []).map(settingName)
   if (options.global) {

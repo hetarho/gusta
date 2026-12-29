@@ -759,7 +759,7 @@ test('a line under a new name is read alone and not beside the former key, with 
   const project = path.join(temporary, 'project')
   await mkdir(path.join(project, 'spec'), { recursive: true })
   await writeFile(path.join(project, 'spec/SETTINGS.md'), '# SETTINGS\n- web-port: 4900\n')
-  const run = async (...args) => JSON.parse((await execute(process.execPath, [cli, 'vibe', 'settings', ...args], { cwd: project, env: process.env })).stdout)
+  const run = async (...args) => JSON.parse((await execute(process.execPath, [cli, 'vibe', 'settings', ...args, '--json'], { cwd: project, env: process.env })).stdout)
   assert.deepEqual(shown(await run('--global')), wanted)
   assert.deepEqual(shown(await run()), [{ file: 'spec/SETTINGS.md', key: 'web-port', stored: 'hyper-port', read: true }, ...wanted])
   assert.equal(await text(), held, 'a reading writes nothing')
@@ -818,4 +818,10 @@ test('vibe settings prints the description in cfg.lang beside the unchanged note
   assert.deepEqual(push(effectiveSettings(null)).about, [english, korean])
   const row = language => configEntries(shown, false, (...texts) => texts[language]).find(entry => entry.key === 'push').note
   assert.deepEqual([row(0), row(1)], [english, korean])
+
+  await writeFile(path.join(root, 'spec/STATE.md'), '# STATE\n## cfg\n- lang: ko\n')
+  const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+  const run = async (...args) => (await execute(process.execPath, [cli, 'vibe', 'settings', ...args], { cwd: root, env: process.env })).stdout
+  assert.ok((await run()).includes(`\npush: false  (default)\n    ${korean.replaceAll('\n', '\n    ')}\n`))
+  assert.equal(push(JSON.parse(await run('--json'))).about, korean)
 })
