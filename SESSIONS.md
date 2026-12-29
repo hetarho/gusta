@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T12:12Z | T834 | gusta-session-start-yamrun1-bd521590 | 97c75ea14507 | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T12:13Z | - | gusta-session-start-yamrun1-bd521590 | 97c75ea14507 | b1a81a369dd0099ed371abba |
 | paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T12:11Z | - | gusta-session-start-paceorch-5e190400 | d3adf262e4f7 | 52053a0c8e95b55ccb48deb4 |
 
 ## inbox
@@ -43,8 +43,10 @@ gusta-kind: sessions
 | T828 | paceorch | gusta-session-start-paceorch-5e190400 | 4d4c8fe397ea | 2026-12-29T12:04Z |
 | T832 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 6bab8e789843 | 2026-12-29T12:09Z |
 | T833 | paceorch | gusta-session-start-paceorch-5e190400 | d3adf262e4f7 | 2026-12-29T12:11Z |
+| T834 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 97c75ea14507 | 2026-12-29T12:13Z |
 
 ## log
+- 261229 T834 done
 - 261229 T833 done
 - 261229 T804 리뷰 잔여 P2 2건은 소유자 결정으로 메모만 남김: (1) 첫 커밋이 없는 프로젝트에서 사진 첨부 뒤 새 대화가 폴더를 맡아도 그 사진 메시지가 시작된다 (2) 작업 중 대화에서 비밀값으로 거절된 메시지도 마지막 대화를 바꾼다 (src/web-rooms.mjs)
 - 261229 T801 리뷰 잔여 P1 1건·P2 1건은 소유자 결정으로 메모만 남김: (P1) 에이전트가 직접 커밋한 선택을 소유자가 다른 폴더에서 정정하고 발행이 실패한 뒤 prune이 돌면 고르지 않은 변형의 작업 폴더가 지워질 수 있다 (P2) 이름이 다른 기획 문서로 한 선택은 넘겨받기 전까지 확정되지 않는다 (src/vibe-sketch-save.mjs, src/choice-catalog.mjs)
@@ -64,4 +66,3 @@ gusta-kind: sessions
 - 261229 예전 결정함 항목 833개를 소유자 요청으로 삭제(내용은 조정 브랜치 기록 da553cad6에 남음)
 - 261229 T824 done
 - 261229 T803 done
-- 261229 T823 done
