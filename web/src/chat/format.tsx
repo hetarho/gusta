@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { t, type Language } from '../i18n/strings';
+import { CopyIcon } from './icons';
 
 const TOKEN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\n]+\))/g;
 // The indent says how deep an item stands.
@@ -10,11 +12,16 @@ const TABLE_RULE = /^\s*\|?(?:\s*:?-+:?\s*\|)+(?:\s*:?-+:?)?\s*$/;
 // An escaped character, an inline code span or a pipe: only a pipe on its own splits cells.
 const CELL_PART = /\\.|`[^`\n]+`|\|/g;
 
+/** How long a block says that it was copied. */
+export const COPIED_MS = 2000;
+
+/** What a press in a text does. A copy tells whether it succeeded, and the code blocks say so in the language given with it. */
 export type ChipActions = {
-  copy?: (text: string) => void; fill?: (text: string) => void;
+  fill?: (text: string) => void;
   /** What pressing a link to this address does. Undefined for one that leads nowhere in the app: it stays text. */
   link?: (address: string) => (() => void) | undefined;
-};
+}
+  & ({ copy?: undefined } | { copy: (text: string) => Promise<boolean>; lang: Language });
 
 type Span = { kind: 'text' | 'code' | 'strong' | 'link'; text: string; address?: string };
 type Align = 'left' | 'center' | 'right' | undefined;
@@ -46,7 +53,7 @@ function inline(text: string, actions?: ChipActions): ReactNode[] {
   return spans(text).map(({ kind, text: value, address }, key) => {
     if (kind === 'code') {
       const action = /^\/\w/.test(value) ? actions?.fill : /^gusta\b/.test(value) ? actions?.copy : undefined;
-      return action ? <button type="button" className="code-chip" key={key} onClick={() => action(value)}><code>{value}</code></button>
+      return action ? <button type="button" className="code-chip" key={key} onClick={() => void action(value)}><code>{value}</code></button>
         : <code className="code-chip" key={key}>{value}</code>;
     }
     if (kind === 'strong') return <strong key={key}>{value}</strong>;
@@ -180,9 +187,81 @@ function drawList({ items }: List, key: number, actions?: ChipActions): ReactNod
   })}</Marks>;
 }
 
-export function formatText(text: string, actions?: ChipActions): ReactNode[] {
+/** A code block with its copy button. The button stands beside the part that scrolls. Its key says which block it is, so what it tells of a copy is of that block. */
+function CodeBlock({ text, copy, lang }: { text: string; copy: (text: string) => Promise<boolean>; lang: Language }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => { shown.current = false; clearTimeout(timer.current); };
+  }, []);
+  const press = async () => {
+    const done = await copy(text);
+    if (!shown.current) return;
+    clearTimeout(timer.current);
+    setCopied(done);
+    if (done) timer.current = setTimeout(() => setCopied(false), COPIED_MS);
+  };
+  return (
+    <div className="code-frame">
+      <pre><code>{text}</code></pre>
+      <button type="button" className="code-copy" aria-label={t(lang, 'copyCode')} onClick={() => void press()}><CopyIcon /></button>
+      <span className="code-copied" role="status">{copied && t(lang, 'codeCopied')}</span>
+    </div>
+  );
+}
+
+type Code = { id: number; text: string };
+// What the start of a closing fence leaves at the end of a block still being written.
+const FENCE_START = /^\n?[ \t]*`{0,2}$/;
+
+/** The code blocks of a text. One that the text before it (`was`) held too keeps its id, wherever it stands now. */
+function identify(texts: string[], was: Code[]): Code[] {
+  const last = was.at(-1);
+  // Only the last block can still have been written: it goes on, or loses the start of its closing fence.
+  const goesOn = (old: Code, text = '') => old.text === text ||
+    (old === last && (text.startsWith(old.text) || (old.text.startsWith(text) && FENCE_START.test(old.text.slice(text.length)))));
+  let ids: (number | undefined)[];
+  if (was.length <= texts.length && was.every((old, at) => goesOn(old, texts[at]))) ids = texts.map((_, at) => was[at]?.id);
+  else {
+    // A final answer can leave out what stood above, so equal blocks are paired from the end.
+    const left = [...was];
+    ids = texts.toReversed().map((text) => {
+      const at = left.findLastIndex((old) => old.text === text);
+      return at < 0 ? undefined : left.splice(at, 1)[0].id;
+    }).reverse();
+    if (last && left.includes(last)) {
+      const at = texts.findIndex((text, index) => ids[index] === undefined && goesOn(last, text));
+      if (at >= 0) ids[at] = last.id;
+    }
+  }
+  let next = Math.max(-1, ...was.map(({ id }) => id)) + 1;
+  return texts.map((text, at) => ({ id: ids[at] ?? next++, text }));
+}
+
+const codesOf = (text: string, was: Code[] = []) =>
+  identify(parseText(text).flatMap((block) => (block.kind === 'code' ? [block.text] : [])), was);
+
+/** A text that can change while it is shown, as an answer does until it ends. Its code blocks stay the same ones. */
+export function LiveText({ text, actions }: { text: string; actions?: ChipActions }) {
+  const [drawn, setDrawn] = useState(() => ({ text, codes: codesOf(text) }));
+  let { codes } = drawn;
+  if (drawn.text !== text) {
+    codes = codesOf(text, codes);
+    setDrawn({ text, codes });
+  }
+  return formatText(text, actions, codes);
+}
+
+export function formatText(text: string, actions?: ChipActions, codes = codesOf(text)): ReactNode[] {
+  let code = 0;
   return parseText(text).map((block, key) => {
-    if (block.kind === 'code') return <pre key={key}><code>{block.text}</code></pre>;
+    if (block.kind === 'code') {
+      const { id } = codes[code++];
+      return actions?.copy ? <CodeBlock key={`code-${id}`} text={block.text} copy={actions.copy} lang={actions.lang} />
+        : <pre key={key}><code>{block.text}</code></pre>;
+    }
     if (block.kind === 'table') return drawTable(block, key, actions);
     if (block.kind === 'quote') return <blockquote key={key}>{inline(block.text, actions)}</blockquote>;
     if (block.kind === 'heading') {

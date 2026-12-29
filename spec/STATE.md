@@ -66,7 +66,6 @@ gusta-registered: true
 | T850 | Planning puts tasks on the same files into one lane and makes one stage at a time | ARCH | - | todo |
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
-| T862 | A code block in the chat has a copy button | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -133,6 +132,4 @@ gusta-registered: true
 - gusta-implement-task T825 (the orchestrator changes its tool by the stored usage: T825 first, then T826, then T827 and T828; T829 is independent)
 - gusta-implement-task T842 (reservations: T842 to T845 in order, T850 beside them; T846 and T847 after T844; the web tasks T848 T849 and the guides T851 after the Yammy tasks)
 - gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
-- gusta-implement-task T852 (a turn that goes on after a restart: T852 first, then T853)
 - gusta-implement-task T850
-- gusta-implement-task T862

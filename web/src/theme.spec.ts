@@ -220,6 +220,19 @@ it('lays code and tables flat, over the light and with a scroll of their own', (
   expect(staged('.chat-scroll::before')).toContain(' z-1 ');
 });
 
+it('keeps the copy button of a code block outside the part that scrolls, and no code under it (ARCH-11)', () => {
+  const frame = staged('.code-frame');
+  expect(frame).toMatch(/ relative z-2 .*bg-canvas/);
+  // Clipping would cut the pressing area, and a scroll of the frame would take the button along.
+  expect(frame).not.toContain('overflow');
+  const code = staged('.code-frame > pre');
+  expect(code).toMatch(/ static .*bg-transparent; box-shadow: none;/);
+  // The button's width, its distance from the edge and as much again as the gap.
+  expect(code).toContain('margin-right: calc(var(--size-small) + var(--spacing) * 2);');
+  expect(staged('.code-copy')).toMatch(/ absolute top-1 right-1 .*size-\(--size-small\)/);
+  expect(staged('.code-copied')).toMatch(/ pointer-events-none absolute .*bg-canvas /);
+});
+
 const over = (top: Colour, alpha: number, under: Colour): Colour => under.map((value, at) => top[at] * alpha + value * (1 - alpha));
 /** The colour and the alpha that a light or a shade is strongest with. Its fall-off is not counted. */
 const strength = (name: string): [Colour, number] => {
@@ -563,7 +576,7 @@ it('gives every view, sheet and panel a target of 44 px, also under a button tha
   expect([shared('size-control'), shared('size-small')]).toEqual(['2.25rem', '1.875rem']);
   // Every rule that draws a button at one of the smaller sizes has the pressing area that reaches past it.
   const [, reaching] = /\n  ([^\n]*::before) \{\s*content: ""; @apply absolute;\s*inset: min\(0px, \(100% - var\(--size-touch\)\) \/ 2\);/.exec(rules)!;
-  for (const button of ['.chat-actions', '.home-actions', '.notice-next', '.primary', '.yammy-button', '.newest-button', '.toast-coin', '.toast-close', '.status-stop', '.exhibit-step']) {
+  for (const button of ['.chat-actions', '.home-actions', '.notice-next', '.primary', '.yammy-button', '.newest-button', '.toast-coin', '.toast-close', '.status-stop', '.exhibit-step', '.code-copy']) {
     expect(reaching).toContain(button);
   }
   expect(bodies('.status-open::before')).toContain('inset-block: calc((100% - var(--size-touch)) / 2);');

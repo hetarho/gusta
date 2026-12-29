@@ -3,7 +3,7 @@ import type { PublishRequest } from '../api/publish';
 import type { RightsRequest } from '../api/rights';
 import { publishEnd } from '../features/live/PublishCard';
 import { toldEnds } from '../features/rights/RightsCards';
-import { formatText, type ChipActions } from './format';
+import { LiveText, type ChipActions } from './format';
 import { transcriptText, type Outgoing } from '../app/outbox';
 import { answerLines, firstUnread, questionOpen, type Conversation, type Message } from './reduce';
 import type { Attachment } from '../features/attach/image';
@@ -29,15 +29,18 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
   const rightsEnds = rights && toldEnds(messages, rights.finished);
   const publishEnds = publishes && toldEnds(messages, publishes.finished, publishEnd);
   const afterTranscript = [...conversation.waiting ?? [], ...outgoing].map(({ text, author }: { text: string; author?: Message['author'] }) => ({ who: 'user', text, author }));
+  // The text being written answers what was read, so an unread message stays below it (ARCH-13). That text has the key and
+  // the children of the message that will stand in its place: what a code block tells of its copy stays when the answer ends.
+  const writtenAt = conversation.partial ? firstUnread(messages) : messages.length;
   const list = messages.map(({ who, text, author, choices, several, passed, ended, at }, index) => {
     const right = rightsEnds?.get(index);
     if (right) return <Fragment key={`rights-${right.id}`}>{rights!.card(right)}</Fragment>;
     const publish = publishEnds?.get(index);
     if (publish) return <Fragment key={`publish-${publish.id}`}>{publishes!.card(publish)}</Fragment>;
     return (
-      <article {...(who === 'user' ? sideOf(lang, author) : { className: 'message', 'aria-label': t(lang, 'coordinator') })} key={index}>
+      <article {...(who === 'user' ? sideOf(lang, author) : { className: 'message', 'aria-label': t(lang, 'coordinator') })} key={index < writtenAt ? index : index + 1}>
         <Planner lang={lang} author={author} />
-        {formatText(text, actions)}
+        <LiveText text={text} actions={actions} />
         {at && timeOfDay(at, lang) && <time className="passed-mark answer-time" dateTime={at}>{timeOfDay(at, lang)}</time>}
         {choices && <Choices lang={lang} options={choices} several={several} later={[...messages.slice(index + 1), ...afterTranscript]}
           open={questionOpen([...messages, ...afterTranscript], index)} choose={choose} held={held} />}
@@ -46,9 +49,13 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
       </article>
     );
   });
-  // The text being written answers what was read, so an unread message stays below it (ARCH-13).
   if (conversation.partial) {
-    list.splice(firstUnread(messages), 0, <article className="message written-message" key="partial">{formatText(conversation.partial, actions)}</article>);
+    list.splice(writtenAt, 0, (
+      <article className="message written-message" key={writtenAt}>
+        <Planner lang={lang} author={undefined} />
+        <LiveText text={conversation.partial} actions={actions} />
+      </article>
+    ));
   }
   return (
     <div className="message-list">
@@ -57,7 +64,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
       {conversation.waiting?.map(({ id, text, author, photos }) => (
         <article {...sideOf(lang, author, 'waiting-message')} key={id}>
           <Planner lang={lang} author={author} />
-          {formatText(text, actions)}
+          <LiveText text={text} actions={actions} />
           <Photos lang={lang} photos={photos} />
           <div className="waiting-mark">
             <span>{t(lang, 'waitingToSend')}</span>
@@ -70,7 +77,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
         const { id, text, photos, state } = entry;
         return (
           <article className="message owner-message" aria-label={t(lang, 'you')} key={`outgoing-${id}`}>
-            {formatText(state === 'taken' ? transcriptText(entry) : text, actions)}
+            <LiveText text={state === 'taken' ? transcriptText(entry) : text} actions={actions} />
             {state !== 'taken' && <Photos lang={lang} photos={photos} />}
             {state !== 'taken' && <div className="waiting-mark">{t(lang, 'sendingMessage')}</div>}
           </article>

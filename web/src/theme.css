@@ -404,6 +404,8 @@
   .message p { white-space: pre-wrap; }
   /* Code and tables lie flat: a plain surface that is over the lamp's reflection too. */
   .message pre { @apply relative z-2 overflow-x-auto rounded-lg bg-canvas p-2; }
+  /* With a copy button the frame is the surface, and the code scrolls inside it. The button never scrolls away. */
+  .code-frame { @apply relative z-2 rounded-lg bg-canvas; }
   .message ol, .chat-card ol { @apply list-decimal pl-5; }
   .message ul, .chat-card ul { @apply list-disc pl-5; }
   /* A wide table scrolls in its own frame. Its words stay whole, so Korean wraps between words. */
@@ -828,7 +830,7 @@
   }
   /* A button is drawn lower than a finger is wide. What is pressed reaches past its edge to that size, which is half the gap to the next one. */
   :is(.chat-actions, .home-actions, .notice-next) button, .chat-actions a, .chat-card > a, .primary, .yammy-button, .newest-button, .toast-coin, .toast-close, .status-stop, .exhibit-step { @apply relative; }
-  :is(.chat-actions, .home-actions, .notice-next) button::before, .chat-actions a::before, .chat-card > a::before, .primary::before, .yammy-button::before, .newest-button::before, .toast-coin::before, .toast-close::before, .status-stop::before, .exhibit-step::before {
+  :is(.chat-actions, .home-actions, .notice-next) button::before, .chat-actions a::before, .chat-card > a::before, .primary::before, .yammy-button::before, .newest-button::before, .toast-coin::before, .toast-close::before, .status-stop::before, .exhibit-step::before, .code-copy::before {
     content: ""; @apply absolute;
     inset: min(0px, (100% - var(--size-touch)) / 2);
   }
@@ -1031,9 +1033,17 @@
   .message blockquote { @apply border-l-2 border-muted pl-3; white-space: pre-wrap; color: var(--tone-quiet); }
   .message strong { font-weight: 650; }
   /* Code and tables are cut into the pane. */
-  .message pre, .table-frame { border-radius: var(--radius-well); box-shadow: inset 0 0 0 1px rgb(255 240 214 / 0.09), inset 0 2px 6px rgb(0 0 0 / 0.5); }
-  .message > :is(pre, .table-frame):not(:first-child), .message > :is(pre, .table-frame) + * { margin-top: calc(var(--spacing) * 3); }
-  .message > pre { @apply px-3 py-2.5 type-code; tab-size: 2; overscroll-behavior-x: contain; }
+  .message pre, .code-frame, .table-frame { border-radius: var(--radius-well); box-shadow: inset 0 0 0 1px rgb(255 240 214 / 0.09), inset 0 2px 6px rgb(0 0 0 / 0.5); }
+  .message > :is(pre, .code-frame, .table-frame):not(:first-child), .message > :is(pre, .code-frame, .table-frame) + * { margin-top: calc(var(--spacing) * 3); }
+  .message > pre, .code-frame > pre { @apply px-3 py-2.5 type-code; tab-size: 2; overscroll-behavior-x: contain; }
+  /* The code ends before the button, scrolled or not. An empty block has the height of its button. */
+  .code-frame { min-height: calc(var(--size-small) + var(--spacing) * 2); }
+  .code-frame > pre { @apply static rounded-none bg-transparent; box-shadow: none; margin-right: calc(var(--size-small) + var(--spacing) * 2); }
+  .code-copy { @apply absolute top-1 right-1 grid size-(--size-small) place-items-center text-accent hover:bg-raised; border-radius: var(--radius-control); min-height: 0; }
+  .code-copy .icon { @apply size-4; }
+  /* Only this word may lie over the code, for as long as it shows. */
+  .code-copied { @apply pointer-events-none absolute top-1 flex items-center bg-canvas type-secondary whitespace-nowrap text-ink; right: calc(var(--size-small) + var(--spacing) * 2); min-height: var(--size-small); }
+  .code-copied:not(:empty) { @apply px-2; }
   .message .table-frame :is(th, td) { @apply px-2.5 py-1.5 type-secondary; }
   .message .table-frame th { @apply whitespace-nowrap; background-color: color-mix(in srgb, var(--color-ink) 7%, transparent); }
   .message .table-frame td:first-child { @apply font-medium; }
