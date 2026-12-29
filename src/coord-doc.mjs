@@ -1,16 +1,18 @@
 // SESSIONS.md: what running sessions coordinate on — who is working, which task each holds, the
-// owner's inbox and the requests its answers left, the log and the finished tasks not landed yet. It
-// lives alone on the coordination branch (src/coord-branch.mjs), not in spec/STATE.md. Everything
-// here is text in, text out.
+// owner's inbox and the requests its answers left, the tasks each session reserved, the log and the
+// finished tasks not landed yet. It lives alone on the coordination branch (src/coord-branch.mjs),
+// not in spec/STATE.md. Everything here is text in, text out.
 import { createHash } from 'node:crypto'
 import { SkillPackageError } from './errors.mjs'
 import { tableRows, yymmdd, INBOX_LINE, ISO_UTC, SESSION_TAG, TASK_ID } from './spec-format.mjs'
+import { LANE, byId } from './task-graph.mjs'
 import { readGraded } from './inbox-level.mjs'
 import { SESSION_ACTIVE_HEADER, parseState, renderState, upsertActive, appendInbox, closeTasks, mergeState } from './state-doc.mjs'
 
 export const SESSIONS_FILE = 'SESSIONS.md'
 export const EMPTY_SESSIONS = '---\ngusta-kind: sessions\n---\n# SESSIONS\n> Running sessions, their claims, the inbox and the log. Written by the gusta CLI on its own branch; never merged into a code branch.\n'
 export const UNLANDED_HEADER = ['| id | tag | branch | commit | at |', '|---|---|---|---|---|']
+const RESERVED_HEADER = ['| tag | at | lanes | tasks |', '|---|---|---|---|']
 export const STALE_MINUTES = 90
 // A heartbeat that only moves `at` is committed once the row is this old: well before the row
 // would read as stale elsewhere, and rarely enough that heartbeats do not fill the branch.
@@ -35,9 +37,21 @@ const rowLine = (values) => `| ${values.join(' | ')} |`
 const padded = (row, width) => [...row, ...Array(width).fill('-')].slice(0, width).map((value) => value || '-')
 const record = (keys) => (row) => Object.fromEntries(padded(row, keys.length).map((value, index) => [keys[index], value]))
 
+// The names of a reservation, each once and in order: refused as a whole when one is no such name.
+const names = (values, pattern) => {
+  const list = [...new Set([values ?? []].flat())]
+  const wrong = list.filter((value) => !pattern.test(value))
+  need(!wrong.length, `예약할 수 없는 ${pattern === LANE ? 'lane 이름' : '태스크 ID'}입니다: ${wrong.join(', ')}`, wrong)
+  return list.sort(byId)
+}
+// A lanes or tasks cell of `## reserved`: names with a space between, `-` for none.
+const nameCell = (values, pattern) => names(values, pattern).join(' ') || '-'
+const readNames = (value, pattern) => value.split(/\s+/).filter((name) => pattern.test(name))
+const reservation = (row) => { const [tag, at, lanes, tasks] = padded(row, 4); return { tag, at, lanes: readNames(lanes, LANE), tasks: readNames(tasks, TASK_ID) } }
+
 // A task this session may not take. owner is the tag holding it, reason how: `claimed` (a live
-// session is doing it) or `unlanded` (finished, waiting to land). lost: the claim was made here
-// and the remote had the task first.
+// session is doing it), `unlanded` (finished, waiting to land) or `reserved` (a live session
+// reserved it). lost: the claim was made here and the remote had the task first.
 export class ClaimError extends SkillPackageError {
   constructor(message, { task, owner, reason, row = null, lost = false }) {
     super(message, [task, owner])
@@ -57,7 +71,7 @@ export function readSessions(text) {
   const body = (name) => blocks.find((block) => block.name === name)?.body ?? []
   const bullets = (name) => body(name).map((line) => line.trimEnd()).filter((line) => line.startsWith('- '))
   return { active: activeRows(body('active')), inbox: bullets('inbox'), requests: bullets('requests'), log: bullets('log'),
-    unlanded: tableRows(body('unlanded')).map(record(UNLANDED_KEYS)) }
+    reserved: tableRows(body('reserved')).map(reservation), unlanded: tableRows(body('unlanded')).map(record(UNLANDED_KEYS)) }
 }
 
 const sectionPattern = (name) => new RegExp(`^##[ \\t]+${name}[ \\t]*(?:\\r?\\n|(?![\\s\\S]))[\\s\\S]*?(?=^##[ \\t]|(?![\\s\\S]))`, 'm')
@@ -71,7 +85,7 @@ export const legacySections = (stateText) => LEGACY_SECTIONS.filter((name) => se
 // Lines come from `stateText`; rows also from `activeFrom` (another copy of STATE, e.g. the
 // remote's), earlier texts first. `settled`: inbox lines SESSIONS once held; STATE's copy of one is stale.
 export function mergeLegacy(doc, stateText, { activeFrom = [], settled = [] } = {}) {
-  const merged = { active: [...doc.active], inbox: [...doc.inbox], requests: [...doc.requests], log: [...doc.log], unlanded: [...doc.unlanded] }
+  const merged = { active: [...doc.active], inbox: [...doc.inbox], requests: [...doc.requests], log: [...doc.log], reserved: [...doc.reserved], unlanded: [...doc.unlanded] }
   for (const text of [...activeFrom, stateText]) {
     for (const row of readSessions(text ?? '').active) if (!merged.active.some((entry) => entry.tag === row.tag)) merged.active.push({ ...row, legacy: true })
   }
@@ -140,24 +154,55 @@ export function splitState(stateText, { rows: withRows = true, line: keepLine = 
   return { state, sessions: renderState(blocks), moved }
 }
 
+const rowOf = (rows, tag) => rows.find((row) => row.tag === tag)
+const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)
+
+// Reservations merge by tag. A row both sides changed is the union of the two, first made at the
+// earlier time. A row one side removed stays removed, unless the other side changed it or saw its
+// session alive since: then it was released as stale too early.
+function mergeReserved(base, ours, theirs) {
+  const seen = (doc, tag) => rowOf(doc.active, tag)?.at ?? ''
+  return [...new Set([...ours.reserved, ...theirs.reserved].map(({ tag }) => tag))].flatMap((tag) => {
+    const [before, our, their] = [base, ours, theirs].map((doc) => rowOf(doc.reserved, tag))
+    if (our && their) {
+      if (same(before, our)) return [their]
+      if (same(before, their)) return [our]
+      return [{ tag, at: our.at < their.at ? our.at : their.at, lanes: names([...our.lanes, ...their.lanes], LANE), tasks: names([...our.tasks, ...their.tasks], TASK_ID) }]
+    }
+    const kept = our ?? their
+    return !same(before, kept) || seen(our ? ours : theirs, tag) > seen(base, tag) ? [kept] : []
+  })
+}
+
 // Three-way merge of SESSIONS.md by the STATE section rules (log and inbox lines unioned, rows by
 // ID, the later `at` wins a row both sides moved), with nothing left for a person to resolve:
 // what no rule settles goes to theirs. One task held on both sides is theirs too — the remote is
 // who claimed first. Our session lets go (doing `-`) and is reported in `lost` with the owner,
-// whether the remote holds the task in active or already finished it into unlanded.
+// whether the remote holds the task in active, already finished it into unlanded or reserved it.
+// A reservation of ours loses such a task alone and keeps the rest.
 export function mergeSessions(base, ours, theirs) {
   let { text } = mergeState(base ?? '', ours || EMPTY_SESSIONS, theirs || EMPTY_SESSIONS, { prefer: 'theirs' })
-  const remote = readSessions(theirs)
+  const remote = readSessions(theirs), merged = readSessions(text)
   const backed = (row) => remote.active.some((other) => other.tag === row.tag && other.doing === row.doing)
-  const holders = readSessions(text).active.filter((row) => row.doing !== '-')
+  const reservedThere = (tag, task) => Boolean(rowOf(remote.reserved, tag)?.tasks.includes(task))
+  const holders = merged.active.filter((row) => row.doing !== '-')
+  const reserved = mergeReserved(readSessions(base), readSessions(ours), remote)
   const lost = []
-  for (const row of holders.filter((entry) => !backed(entry))) {
-    const owner = holders.find((other) => other.tag !== row.tag && other.doing === row.doing && backed(other))
-    const done = remote.unlanded.find((entry) => entry.id === row.doing && entry.tag !== row.tag)
-    if (!owner && !done) continue
-    lost.push({ task: row.doing, owner: owner?.tag ?? done.tag, tag: row.tag, reason: owner ? 'claimed' : 'unlanded' })
-    text = upsertActive(text, { ...row, doing: '-' }, WIDE)
+  // Whether the remote has the task under another tag; the loss is recorded once a session and task.
+  const loses = (tag, task) => {
+    if (lost.some((entry) => entry.tag === tag && entry.task === task)) return true
+    const [owner, reason] = [
+      [holders.find((other) => other.tag !== tag && other.doing === task && backed(other)), 'claimed'],
+      [remote.unlanded.find((entry) => entry.tag !== tag && entry.id === task), 'unlanded'],
+      [reserved.find((other) => other.tag !== tag && other.tasks.includes(task) && reservedThere(other.tag, task)), 'reserved'],
+    ].find(([row]) => row) ?? []
+    if (owner) lost.push({ task, owner: owner.tag, tag, reason })
+    return Boolean(owner)
   }
+  for (const row of holders) if (!backed(row) && loses(row.tag, row.doing)) text = upsertActive(text, { ...row, doing: '-' }, WIDE)
+  const kept = reserved.map((row) => ({ ...row, tasks: row.tasks.filter((task) => reservedThere(row.tag, task) || !loses(row.tag, task)) }))
+    .filter((row) => row.lanes.length || row.tasks.length)
+  if (!same(kept, merged.reserved)) text = writeReserved(text, kept)
   return { text, lost }
 }
 
@@ -174,16 +219,17 @@ export function refreshDue(text, tag, now) {
   return Boolean(row) && (Date.parse(now) - Date.parse(row.at)) / 60000 >= REFRESH_MINUTES
 }
 
-// Rows of sessions that are gone — stale and holding no task — leave when another session
-// writes. `keep` is the writer's own tag (or tags: also a session whose hold this write just
+// Rows of sessions that are gone — stale, holding no task and no reservation — leave when another
+// session writes. `keep` is the writer's own tag (or tags: also a session whose hold this write just
 // released, so the row that says who had the task outlives the write). A stale row still holding a
-// task stays: it says who to ask, and claimTask releases it when someone takes the task.
+// task or a reservation stays: it says who to ask, and whoever takes the task releases it.
 export function sweepStale(text, { now, keep = [] } = {}) {
   timed(now)
-  const kept = new Set([keep].flat())
+  const doc = readSessions(text)
+  const kept = new Set([keep, doc.reserved.map(({ tag }) => tag)].flat())
   let next = text
   const removed = []
-  for (const row of readSessions(text).active) {
+  for (const row of doc.active) {
     if (kept.has(row.tag) || row.doing !== '-' || !isStale(row, now)) continue
     next = upsertActive(next, { tag: row.tag }, { ...WIDE, remove: true })
     removed.push(row.tag)
@@ -191,28 +237,55 @@ export function sweepStale(text, { now, keep = [] } = {}) {
   return { text: next, removed }
 }
 
+// Who else holds a task → { row, reason }, or undefined. A reservation is as alive as its session's active row.
+function holding(doc, task, tag, alive) {
+  const find = (rows, test) => rows.find((row) => row.tag !== tag && test(row))
+  const living = (row) => Boolean(row) && alive(row)
+  return [
+    { reason: 'claimed', row: find(doc.active, (row) => row.doing === task && living(row)) },
+    { reason: 'unlanded', row: find(doc.unlanded, (row) => row.id === task) },
+    { reason: 'reserved', row: find(doc.reserved, (row) => row.tasks.includes(task) && living(rowOf(doc.active, row.tag))) },
+  ].find(({ row }) => row)
+}
+const REFUSED = {
+  claimed: (task, { tag }) => `${task}는 ${tag} 세션이 선점했습니다.`,
+  unlanded: (task, { tag, branch, commit }) => `${task}는 ${tag} 세션이 끝냈고 아직 반영되지 않았습니다(${branch} ${commit}).`,
+  reserved: (task, { tag }) => `${task}는 ${tag} 세션이 예약했습니다.`,
+}
+
+// Free `tasks` for `tag`: refused while another session holds one of them, else what dead sessions
+// still have on them is released — the claim, and a reservation as a whole — with one log line each.
+function takeOver(text, { tag, tasks, now, live }) {
+  const doc = readSessions(text), alive = liveness(live, now)
+  for (const task of tasks) {
+    const held = holding(doc, task, tag, alive)
+    if (held) throw new ClaimError(REFUSED[held.reason](task, held.row), { task, owner: held.row.tag, reason: held.reason, row: held.row })
+  }
+  const claims = doc.active.filter((row) => row.tag !== tag && tasks.includes(row.doing))
+  const reservations = doc.reserved.filter((row) => row.tag !== tag && row.tasks.some((task) => tasks.includes(task)))
+  const released = [...new Set([...claims, ...reservations].map((row) => row.tag))]
+  let next = text
+  for (const row of claims) next = upsertActive(next, { ...row, doing: '-' }, WIDE)
+  if (reservations.length) next = writeReserved(next, doc.reserved.filter((row) => !reservations.includes(row)))
+  for (const gone of released) {
+    const had = names([...claims.filter((row) => row.tag === gone).map((row) => row.doing), ...rowOf(reservations, gone)?.tasks ?? []], TASK_ID)
+    next = applyEvent(next, { type: 'log', text: `released stale ${gone} from ${had.join(' ')}`, now }).text
+  }
+  return { text: next, released }
+}
+
 // Take a task for this session (its row is created or moved like a beat: host and mode for a new
 // row, branch and commit when known). Refused with a ClaimError while another live session is
-// doing it, or while another session's finished copy waits in unlanded. `live` decides who is
+// doing it or reserved it, or while another session's finished copy waits in unlanded. `live` decides who is
 // alive — a predicate on the active row, or the live tags; by default a row whose `at` is within
 // STALE_MINUTES of now. A dead session's hold is released, named in `released` and logged
 // (`released stale <tag> from <task>`): whoever finds the task taken over can tell who had it.
 export function claimTask(text, { tag, task, now, live, host, mode, branch, commit, session } = {}) {
   need(SESSION_TAG.test(tag ?? '') && TASK_ID.test(task ?? ''), '선점에는 세션 tag와 태스크 T###가 필요합니다.')
   timed(now)
-  const doc = readSessions(text)
-  const done = doc.unlanded.find((row) => row.id === task && row.tag !== tag)
-  if (done) throw new ClaimError(`${task}는 ${done.tag} 세션이 끝냈고 아직 반영되지 않았습니다(${done.branch} ${done.commit}).`, { task, owner: done.tag, reason: 'unlanded', row: done })
-  const holders = doc.active.filter((row) => row.tag !== tag && row.doing === task)
-  const owner = holders.find(liveness(live, now))
-  if (owner) throw new ClaimError(`${task}는 ${owner.tag} 세션이 선점했습니다.`, { task, owner: owner.tag, reason: 'claimed', row: owner })
-  let next = text || EMPTY_SESSIONS
-  for (const row of holders) {
-    next = upsertActive(next, { ...row, doing: '-' }, WIDE)
-    next = applyEvent(next, { type: 'log', text: `released stale ${row.tag} from ${task}`, now }).text
-  }
+  const { text: next, released } = takeOver(text || EMPTY_SESSIONS, { tag, tasks: [task], now, live })
   const beat = applyEvent(next, { type: 'beat', tag, now, doing: task, host, mode, branch, commit, session })
-  return { text: beat.text, changed: beat.changed || holders.length > 0, released: holders.map((row) => row.tag) }
+  return { text: beat.text, changed: beat.changed || released.length > 0, released }
 }
 
 // Replace a section. An empty body leaves none; a new one goes before the first of `before` there is.
@@ -228,7 +301,8 @@ function writeSection(text, name, body, before) {
   return renderState(blocks)
 }
 const writeUnlanded = (text, rows) => writeSection(text, 'unlanded', rows.length ? [...UNLANDED_HEADER, ...rows.map((row) => rowLine(UNLANDED_KEYS.map((key) => row[key])))] : [], ['log'])
-const writeRequests = (text, lines) => writeSection(text, 'requests', lines, ['unlanded', 'log'])
+const writeRequests = (text, lines) => writeSection(text, 'requests', lines, ['reserved', 'unlanded', 'log'])
+const writeReserved = (text, rows) => writeSection(text, 'reserved', rows.length ? [...RESERVED_HEADER, ...rows.map((row) => rowLine([row.tag, row.at, nameCell(row.lanes, LANE), nameCell(row.tasks, TASK_ID)]))] : [], ['unlanded', 'log'])
 
 const EVENTS = {
   // This session's row. `changed` is false when only `at` moved: the text carries the new time,
@@ -247,11 +321,34 @@ const EVENTS = {
     if (!changed && previous.at === now) return { text, changed }
     return { text: upsertActive(text, row, wide(row)), changed }
   },
-  // With a task: let go of that task only. Without: the session ended, its row goes.
+  // With a task: let go of that task only. Without: the session ended, its row and its reservation go.
   release(text, { tag, task, now }) {
-    const row = readSessions(text).active.find((entry) => entry.tag === tag)
-    if (!row || (task && row.doing !== task)) return { text, changed: false }
-    return { text: upsertActive(text, task ? { ...row, doing: '-', at: now ?? row.at } : { tag }, { ...WIDE, remove: !task }), changed: true }
+    const row = rowOf(readSessions(text).active, tag)
+    if (!task) {
+      const left = EVENTS.unreserve(text, { tag })
+      return row ? { text: upsertActive(left.text, { tag }, { ...WIDE, remove: true }), changed: true } : left
+    }
+    if (row?.doing !== task) return { text, changed: false }
+    return { text: upsertActive(text, { ...row, doing: '-', at: now ?? row.at }, WIDE), changed: true }
+  },
+  // Lanes and tasks for this session, all of them or none (ClaimError). `tasks` names those of the lanes too:
+  // no task file is read here. More for the same session joins its row, which keeps the time it was first made.
+  // `live` and `released` are those of claimTask.
+  reserve(text, { tag, lanes, tasks, now, live }) {
+    timed(now)
+    const wanted = { lanes: names(lanes, LANE), tasks: names(tasks, TASK_ID) }
+    need(wanted.lanes.length || wanted.tasks.length, '예약할 lane이나 태스크가 필요합니다.')
+    need(rowOf(readSessions(text).active, tag), `예약하려면 세션 ${tag}의 행이 먼저 있어야 합니다.`)
+    const { text: free, released } = takeOver(text, { tag, tasks: wanted.tasks, now, live })
+    const rows = readSessions(free).reserved, previous = rowOf(rows, tag)
+    const row = { tag, at: previous?.at ?? now, lanes: names([...previous?.lanes ?? [], ...wanted.lanes], LANE), tasks: names([...previous?.tasks ?? [], ...wanted.tasks], TASK_ID) }
+    if (same(previous, row)) return { text: free, changed: released.length > 0, released }
+    return { text: writeReserved(free, previous ? rows.map((entry) => entry === previous ? row : entry) : [...rows, row]), changed: true, released }
+  },
+  // The reservation ends and the session goes on.
+  unreserve(text, { tag }) {
+    const rows = readSessions(text).reserved, kept = rows.filter((row) => row.tag !== tag)
+    return kept.length === rows.length ? { text, changed: false } : { text: writeReserved(text, kept), changed: true }
   },
   // `line`, or kind·refs·text·now to build it. A line already there is not added twice.
   'inbox-add'(text, { line, kind, refs, text: note, now }) {
@@ -306,7 +403,7 @@ const EVENTS = {
     }
     for (const line of log) if (kept.includes(line)) kept.splice(kept.indexOf(line), 1)
     const ours = new Set(requestEntries(doc.requests).filter(({ answerId }) => answerId === id).map(({ line }) => line))
-    const next = writeSection(writeRequests(writeSection(text, 'inbox', body, ['requests', 'unlanded', 'log']), doc.requests.filter((line) => !ours.has(line))), 'log', kept, [])
+    const next = writeSection(writeRequests(writeSection(text, 'inbox', body, ['requests', 'reserved', 'unlanded', 'log']), doc.requests.filter((line) => !ours.has(line))), 'log', kept, [])
     return { text: next, changed: next !== text, restored, requests: ours.size, logged: doc.log.length - kept.length }
   },
   // A planning takes the waiting requests: they leave the record, whose history keeps them.

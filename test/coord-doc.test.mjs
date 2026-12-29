@@ -39,7 +39,7 @@ test('splitState: active·inbox·log만 떼어 내고 나머지 바이트는 그
   // 무엇을 옮길지 고를 수 있다: 섹션은 STATE에서 모두 빠지고, 고르지 않은 행·줄은 SESSIONS에 가지 않는다.
   const picked = splitState(HEAD + ACTIVE + INBOX + MIDDLE + LOG, { rows: false, line: (line) => !line.includes('T000') && !line.includes('parked') })
   assert.deepEqual([picked.state, picked.moved], [HEAD + MIDDLE, ['active', 'inbox', 'log']])
-  assert.deepEqual(readSessions(picked.sessions), { active: [], inbox: ['- 261013 decided ARCH-1: runtime → node (alt: deno)'], requests: [], log: ['- 261012 gusta-create-task ARCH'], unlanded: [] })
+  assert.deepEqual(readSessions(picked.sessions), { active: [], inbox: ['- 261013 decided ARCH-1: runtime → node (alt: deno)'], requests: [], log: ['- 261012 gusta-create-task ARCH'], reserved: [], unlanded: [] })
   assert.equal(splitState(HEAD + ACTIVE + MIDDLE, { rows: false }).sessions, EMPTY_SESSIONS)
 })
 
@@ -286,4 +286,111 @@ test('이관 전 STATE: 옛 섹션을 알아보고 SESSIONS에 없는 행·줄�
   const entries = inboxEntries(['- 261013 parked T002 T003: needs "a" | decision', '  - 261013 parked T002 T003: needs "a" | decision  ', 'not a line'])
   assert.deepEqual(entries.map(({ id, ...entry }) => entry), Array(2).fill({ line: '- 261013 parked T002 T003: needs "a" | decision', date: '261013', kind: 'parked', refs: ['T002', 'T003'], text: 'needs "a" | decision', level: null, subject: null, why: null, result: null, detail: null }))
   assert.deepEqual([entries[0].id, entries[0].id.length], [lineId('- 261013 parked T002 T003: needs "a" | decision'), 8])
+})
+
+const reserve = (tag, tasks, extra = {}) => ({ type: 'reserve', tag, tasks, now: NOW, ...extra })
+const reservations = (text) => readSessions(text).reserved.map((row) => `${row.tag}:${row.lanes.join(' ')}:${row.tasks.join(' ')}`)
+const refused = (task, owner, reason) => (error) => error instanceof ClaimError && error.task === task && error.owner === owner && error.reason === reason
+const PAIR = apply(EMPTY_SESSIONS, session('aaaa'), session('bbbb'))
+
+test('reserve: lane과 태스크를 통째로 예약하고, 더 예약하면 처음 시각을 지킨 채 더한다', () => {
+  const first = applyEvent(PAIR, reserve('aaaa', ['T010', 'T002', 'T010'], { lanes: ['core'] }))
+  assert.deepEqual([first.changed, first.released], [true, []])
+  assert.ok(first.text.includes(`## reserved\n| tag | at | lanes | tasks |\n|---|---|---|---|\n| aaaa | ${NOW} | core | T002 T010 |\n`))
+  assert.deepEqual(readSessions(first.text).reserved, [{ tag: 'aaaa', at: NOW, lanes: ['core'], tasks: ['T002', 'T010'] }])
+  const more = applyEvent(first.text, reserve('aaaa', ['T003'], { lanes: ['api'], now: at(20) }))
+  assert.deepEqual(readSessions(more.text).reserved, [{ tag: 'aaaa', at: NOW, lanes: ['api', 'core'], tasks: ['T002', 'T003', 'T010'] }])
+  assert.deepEqual(applyEvent(more.text, reserve('aaaa', ['T003'], { now: at(30) })), { text: more.text, changed: false, released: [] })
+  // lane 없이 예약한 칸은 `-`이고 빈 목록으로 읽힌다.
+  assert.deepEqual(readSessions(applyEvent(PAIR, reserve('aaaa', ['T001'])).text).reserved[0].lanes, [])
+  // 빈 요청, 이름이 아닌 단어, 행이 없는 세션은 통째로 거절한다.
+  assert.throws(() => applyEvent(PAIR, reserve('aaaa', [])), /필요합니다/)
+  assert.throws(() => applyEvent(PAIR, reserve('aaaa', ['T001', 'T1 | x'])), /태스크 ID/)
+  assert.throws(() => applyEvent(PAIR, reserve('aaaa', ['T001'], { lanes: ['Core Lane'] })), /lane 이름/)
+  assert.throws(() => applyEvent(PAIR, reserve('cccc', ['T001'])), /cccc의 행/)
+})
+
+test('reserve·claimTask: 다른 살아 있는 세션이 쥔 태스크는 태스크·주인·이유와 함께 거절한다', () => {
+  const claimed = apply(PAIR, session('bbbb', { doing: 'T001' }))
+  const reserved = apply(PAIR, reserve('bbbb', ['T001']))
+  const unlanded = apply(reserved, { type: 'task-done', tag: 'bbbb', task: 'T001', branch: 'b', commit: 'abc1234', now: NOW })
+  assert.throws(() => applyEvent(claimed, reserve('aaaa', ['T002', 'T001'])), refused('T001', 'bbbb', 'claimed'))
+  assert.throws(() => applyEvent(reserved, reserve('aaaa', ['T002', 'T001'])), refused('T001', 'bbbb', 'reserved'))
+  assert.throws(() => applyEvent(unlanded, reserve('aaaa', ['T001'])), refused('T001', 'bbbb', 'unlanded'))
+  assert.throws(() => applyEvent(apply(unlanded, session('bbbb', { doing: 'T001' })), reserve('aaaa', ['T001'])), refused('T001', 'bbbb', 'claimed'))
+  assert.throws(() => claimTask(reserved, { tag: 'aaaa', task: 'T001', now: NOW }), refused('T001', 'bbbb', 'reserved'))
+  // 예약한 세션 자신은 시작할 수 있고, 예약은 그대로다.
+  assert.deepEqual(reservations(claimTask(reserved, { tag: 'bbbb', task: 'T001', now: NOW }).text), ['bbbb::T001'])
+})
+
+test('죽은 세션의 예약은 그 태스크를 가져가는 쪽이 통째로 풀고 log에 남긴다', () => {
+  const old = at(-STALE_MINUTES - 1)
+  const text = apply(EMPTY_SESSIONS, session('bbbb', { now: old }), reserve('bbbb', ['T001', 'T002'], { now: old }), session('aaaa'))
+  // 예약이 있는 죽은 행은 걷지 않는다.
+  assert.deepEqual(sweepStale(text, { now: NOW }).removed, [])
+  for (const taken of [applyEvent(text, reserve('aaaa', ['T001'])), claimTask(text, { tag: 'aaaa', task: 'T001', now: NOW })]) {
+    assert.deepEqual([taken.changed, taken.released], [true, ['bbbb']])
+    assert.deepEqual(reservations(taken.text).filter((row) => row.startsWith('bbbb')), [])
+    assert.deepEqual(readSessions(taken.text).log, ['- 261013 released stale bbbb from T001 T002'])
+  }
+  // 이름이 겹치지 않으면 그대로 둔다.
+  assert.deepEqual(reservations(applyEvent(text, reserve('aaaa', ['T003'])).text), ['bbbb::T001 T002', 'aaaa::T003'])
+  // 생존은 예약 시각이 아니라 세션 행이 정한다: 오래된 예약도 살아 있는 세션의 것이면 거절한다.
+  assert.throws(() => applyEvent(apply(text, session('bbbb')), reserve('aaaa', ['T001'])), refused('T001', 'bbbb', 'reserved'))
+  assert.throws(() => applyEvent(text, reserve('aaaa', ['T001'], { live: ['bbbb'] })), refused('T001', 'bbbb', 'reserved'))
+  // 쥔 태스크도 함께 가져가면 선점까지 풀고, log는 한 줄이다.
+  const both = applyEvent(apply(text, session('bbbb', { now: old, doing: 'T001' })), reserve('aaaa', ['T001']))
+  assert.deepEqual([readSessions(both.text).active[0].doing, readSessions(both.text).log.length], ['-', 1])
+  // 행이 없는 예약은 죽은 것이다.
+  const orphan = text.replace(/\| bbbb \| host-bbbb .*\n/, '')
+  assert.deepEqual(applyEvent(orphan, reserve('aaaa', ['T002'])).released, ['bbbb'])
+})
+
+test('release·unreserve와 다른 사건: 예약은 세션과 함께 끝나고, 그 밖의 사건은 건드리지 않는다', () => {
+  const text = apply(PAIR, reserve('aaaa', ['T001', 'T002'], { lanes: ['core'] }))
+  const ended = applyEvent(text, { type: 'release', tag: 'aaaa' })
+  assert.deepEqual([ended.changed, readSessions(ended.text).active.map((row) => row.tag), headings(ended.text)], [true, ['bbbb'], ['active']])
+  const orphan = text.replace(/\| aaaa \| host-aaaa .*\n/, '')
+  assert.deepEqual(applyEvent(orphan, { type: 'release', tag: 'aaaa' }), { text: ended.text, changed: true })
+  assert.deepEqual(applyEvent(text, { type: 'unreserve', tag: 'aaaa' }), { text: PAIR, changed: true })
+  assert.deepEqual(applyEvent(text, { type: 'unreserve', tag: 'bbbb' }), { text, changed: false })
+  const parked = '- 261013 parked T009: needs a decision'
+  const busy = apply(text, session('aaaa', { doing: 'T001', now: at(1) }), { type: 'release', tag: 'aaaa', task: 'T001', now: at(2) }, { type: 'log', text: 'note', now: NOW },
+    { type: 'task-done', tag: 'aaaa', task: 'T001', branch: 'a', commit: 'abc1234', now: at(3) }, { type: 'inbox-add', line: parked })
+  const asked = applyEvent(busy, { type: 'inbox-answer', id: '0a1b2c3d', answer: 'approve', lines: [parked], requests: [{ line: parked }], now: NOW })
+  assert.deepEqual(headings(asked.text), ['active', 'requests', 'reserved', 'unlanded', 'log'])
+  const landed = apply(asked.text, { type: 'landed', task: 'T001' })
+  assert.deepEqual(readSessions(landed).reserved, readSessions(text).reserved)
+  assert.deepEqual(readSessions(EMPTY_SESSIONS).reserved, [])
+  assert.deepEqual(mergeLegacy(readSessions(text), HEAD).reserved, readSessions(text).reserved)
+})
+
+test('mergeSessions: 원격의 예약이 남고, 진 세션은 겹친 태스크만 잃고 lost로 안다', () => {
+  const ours = apply(PAIR, reserve('aaaa', ['T001', 'T002'], { lanes: ['core'] })), theirs = apply(PAIR, reserve('bbbb', ['T002', 'T003']))
+  const { text, lost } = mergeSessions(PAIR, ours, theirs)
+  assert.deepEqual(lost, [{ task: 'T002', owner: 'bbbb', tag: 'aaaa', reason: 'reserved' }])
+  assert.deepEqual(reservations(text), ['aaaa:core:T001', 'bbbb::T002 T003'])
+  assert.deepEqual(mergeSessions(PAIR, theirs, ours).lost, [{ task: 'T002', owner: 'aaaa', tag: 'bbbb', reason: 'reserved' }])
+  // 합친 뒤에는 원격에 있는 것이라 다시 합쳐도 잃을 것이 없다.
+  assert.deepEqual(mergeSessions(theirs, text, apply(theirs, session('bbbb', { now: at(1) }))).lost, [])
+  // 남은 이름이 없는 예약은 행도 없다. 원격이 하고 있거나 끝낸 태스크도 같은 규칙이다.
+  const only = apply(PAIR, reserve('aaaa', ['T001']))
+  const doing = mergeSessions(PAIR, only, apply(PAIR, session('bbbb', { doing: 'T001' })))
+  assert.deepEqual([doing.lost, reservations(doing.text)], [[{ task: 'T001', owner: 'bbbb', tag: 'aaaa', reason: 'claimed' }], []])
+  const done = mergeSessions(PAIR, only, apply(PAIR, { type: 'task-done', tag: 'bbbb', task: 'T001', branch: 'b', commit: 'abc1234', now: NOW }))
+  assert.deepEqual(done.lost.map((entry) => entry.reason), ['unlanded'])
+  // 원격이 예약한 태스크를 이미 시작했으면 선점도 놓는다. 한 태스크는 한 번만 알린다.
+  const started = mergeSessions(PAIR, apply(only, session('aaaa', { doing: 'T001' })), apply(PAIR, reserve('bbbb', ['T001'])))
+  assert.deepEqual([started.lost, readSessions(started.text).active[0].doing], [[{ task: 'T001', owner: 'bbbb', tag: 'aaaa', reason: 'reserved' }], '-'])
+})
+
+test('mergeSessions: 같은 tag의 예약은 합집합과 이른 시각이고, 끝난 예약은 되살아나지 않는다', () => {
+  const ours = apply(PAIR, reserve('aaaa', ['T001'], { lanes: ['core'], now: at(5) })), theirs = apply(PAIR, reserve('aaaa', ['T002'], { lanes: ['api'], now: at(2) }))
+  assert.deepEqual(readSessions(mergeSessions(PAIR, ours, theirs).text).reserved, [{ tag: 'aaaa', at: at(2), lanes: ['api', 'core'], tasks: ['T001', 'T002'] }])
+  const base = apply(PAIR, reserve('bbbb', ['T001']))
+  const freed = apply(base, { type: 'unreserve', tag: 'bbbb' }, reserve('aaaa', ['T001'])), other = apply(base, { type: 'log', text: 'note', now: NOW })
+  for (const merged of [mergeSessions(base, freed, other), mergeSessions(base, other, freed)]) assert.deepEqual([reservations(merged.text), merged.lost], [['aaaa::T001'], []])
+  // 죽었다고 보고 푼 세션이 그사이 살아 있었으면 원격에 먼저 있던 예약이 남는다.
+  const alive = mergeSessions(base, freed, apply(base, session('bbbb', { now: at(40) })))
+  assert.deepEqual([reservations(alive.text), alive.lost.map(({ tag, owner }) => [tag, owner])], [['bbbb::T001'], [['aaaa', 'bbbb']]])
 })
