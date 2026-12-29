@@ -2343,11 +2343,11 @@
       "branch": "gusta-session-start-codecopy-3494739b",
       "head": "7b521b7586f51a1fdfd854cbb34542e9b097ed69",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T15:15:38.709Z",
+      "status": "paused",
+      "at": "2026-12-29T15:15:40.648Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "session-ended"
+      "reason": "merged"
     },
     "8ea2fd9911408cdeaa72c7d6": {
       "id": "8ea2fd9911408cdeaa72c7d6",
