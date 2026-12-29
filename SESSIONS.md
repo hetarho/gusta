@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | lanehold | srv2304254 | autopilot | 2026-12-29T14:16Z | 2026-12-29T14:16Z | - | gusta-session-start-lanehold-8ede0841 | 98c94c34fa2a | 2f43727102109ffadd6057f0 |
 | yamrun1 | srv2304254 | autopilot | 2026-12-29T14:18Z | 2026-12-29T15:10Z | - | gusta-session-start-yamrun1-bd521590 | 33ee47203717 | b1a81a369dd0099ed371abba |
-| codecopy | srv2304254 | autopilot | 2026-12-29T14:54Z | 2026-12-29T15:08Z | T867 | gusta-session-start-codecopy-3494739b | 99d1eda5ff56 | ef64bbed5f2752a6bb0dab1f |
+| codecopy | srv2304254 | autopilot | 2026-12-29T14:54Z | 2026-12-29T15:11Z | - | gusta-session-start-codecopy-3494739b | f4b79bbf68bd | ef64bbed5f2752a6bb0dab1f |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -89,8 +89,10 @@ gusta-kind: sessions
 | T864 | codecopy | gusta-session-start-codecopy-3494739b | 5bbdd028d3f7 | 2026-12-29T15:05Z |
 | T814 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 30893e969717 | 2026-12-29T15:07Z |
 | T866 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 33ee47203717 | 2026-12-29T15:10Z |
+| T867 | codecopy | gusta-session-start-codecopy-3494739b | f4b79bbf68bd | 2026-12-29T15:11Z |
 
 ## log
+- 261229 T867 done
 - 261229 T866 done
 - 261229 T814 done
 - 261229 T864 done
@@ -110,4 +112,3 @@ gusta-kind: sessions
 - 261229 T841 done
 - 261229 T852 done
 - 261229 T850 integrated
-- 261229 T856 done
