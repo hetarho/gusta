@@ -44,7 +44,7 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
   }
   const reads = new Set([lobbyConversations, lobbyConversation, roomConversations, roomConversation].map(({ path }) => path))
   const own = new Set([CONTRACT.routes.events, CONTRACT.routes.session, CONTRACT.routes.pair, CONTRACT.routes.pairCode])
-  const rest = Object.entries(CONTRACT.routes).filter(([name, route]) => !named.has(route) && !own.has(route) && !/external/i.test(name)).map(([, route]) => route)
+  const rest = Object.entries(CONTRACT.routes).filter(([name, route]) => !named.has(route) && !own.has(route) && !/external/i.test(name) && !(rooms.startYammy && name === 'startYammy')).map(([, route]) => route)
   const stubs = {
     conversations: saved && {
       create: ({ journal, clock }) => conversationsModule.createConversations({ dir: path.join(dir, 'conversations'), journal, clock, store }),
@@ -79,12 +79,14 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
     owner: { create: () => ({}), routes: () => [{ method: 'GET', path: CONTRACT.assets.ownerTheme, raw: true, handler: () => ({ type: 'text/css', body: SECRET }) }] },
     external: externalModule,
   }
+  // The talk of the Yammy runs, where a test starts one.
+  const talk = rooms.startYammy ? { create: () => ({ start: note('startYammy', rooms.startYammy), resume: async () => {} }), routes: () => [{ ...CONTRACT.routes.startYammy, handler: note('control startYammy') }] } : null
   const server = await createWebServer({
     env, root: dir, instance,
     settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'host-dev-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601', 'publish-external-hostname': HOST, 'publish-external-port': '0', ...settings },
     deps: {
       clock: () => time.now, clientDist: path.join(dir, 'dist'), log: text => logs.push(text),
-      loadModule: async specifier => stubs[Object.keys(SERVICES).find(name => SERVICES[name] === specifier)] ?? null,
+      loadModule: async specifier => specifier === './web-yammy.mjs' ? talk : stubs[Object.keys(SERVICES).find(name => SERVICES[name] === specifier)] ?? null,
       createDevOwner: async () => ({}),
       createServer: handler => {
         const listener = http.createServer(handler), { listen } = listener
@@ -271,7 +273,7 @@ test('an active session reaches the allowed routes of its rooms only, with reduc
   assert.deepEqual((await get('/api/notices')).json().map(({ data }) => data), [{ kind: 'done', summary: 'a', at: 'now', project: { id: 'a', name: 'One' }, links: {} }])
   assert.deepEqual((await get('/api/rooms/a/rights')).json(), { requests: [{ id: 'r', project: 'a', kind: 'other', reason: 'why', state: 'waiting' }] })
 
-  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'notices', 'previews', 'rights', 'roomConversations', 'roomConversation', 'roomProgress', 'roomExhibits', 'roomReleases', 'theme', 'liveRequests'])
+  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'startYammy', 'notices', 'previews', 'rights', 'roomConversations', 'roomConversation', 'roomProgress', 'roomExhibits', 'roomReleases', 'theme', 'liveRequests'])
   for (const [name, { method, path: target }] of Object.entries(CONTRACT.routes)) {
     const inside = target.replace(/:\w+/g, 'a')
     if (!allowed.has(name)) assert.equal((await call(method, inside, { headers })).status, 404, name)
@@ -656,6 +658,26 @@ test('a device whose session ended by its idle time reconnects with its mark alo
   assert.deepEqual(external.view().rights, [])
   assert.equal((await call(logout.method, logout.path, { headers: { cookie: mark } })).status, 401)
   assert.deepEqual(calls, [])
+})
+
+test('a session starts a Yammy run in a room of its scope, and one without the room is refused', async t => {
+  const conversation = { id: uuid(9), title: '', state: 'working', status: '', open: true, at: 'T', result: null, mark: 'yammy', root: SECRET }
+  const answers = [() => ({ conversation, turns: [], next: null, at: 4, standing: [], frames: [], secret: SECRET }),
+    () => { throw refusal(409, { reason: 'working', conversation: uuid(9), account: SECRET }) }]
+  const { call, calls, session } = await start(t, { saved: { 'room:a': [uuid(1)], 'room:b': [uuid(2)] }, rooms: { startYammy: () => answers.shift()() } })
+  const { headers } = await session()
+  const body = { hours: 2, level: 'ux', text: 'speed' }
+  const ask = id => call('POST', `/api/rooms/${id}/yammy`, { headers, body })
+  assert.equal((await ask('b')).status, 404)
+  assert.deepEqual(calls, [])
+  const { root: _, ...shown } = conversation
+  const begun = await ask('a')
+  assert.deepEqual([begun.status, begun.json().conversation], [200, shown])
+  assert.ok(!begun.text.includes(SECRET))
+  // As external, so that the conversation and the room are marked (WEB-33).
+  assert.deepEqual(calls.splice(0), [['startYammy', 'a', body, { external: true }]])
+  const refused = await ask('a')
+  assert.deepEqual([refused.status, refused.json()], [409, { reason: 'working', conversation: uuid(9), error: 'refused' }])
 })
 
 test('a session of 24 hours keeps its cookie for 24 hours of idle time and ends on the server then', async t => {

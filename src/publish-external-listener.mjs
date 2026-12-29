@@ -2,7 +2,7 @@
 // session. A proxy forwards to it, so neither the address nor a forwarding header of a request proves anything.
 import path from 'node:path'
 import { CONTRACT } from './web-contract.mjs'
-import { allowFrame, allowOwn, allowRoute, filterAnswer, filterEvent, streamsFor } from './publish-external-allow.mjs'
+import { allowFrame, allowOwn, allowRoute, filterAnswer, filterEvent, filterRefusal, streamsFor } from './publish-external-allow.mjs'
 import { externalRoutes, requireSession } from './publish-external.mjs'
 import {
   canonicalHost, closeListener, listenOn, readBody, refuse, requestHost, requestListener, runHandler, send, sendJSON, sendStatic, startStream, under,
@@ -111,11 +111,12 @@ export function createExternalListener(context, { external, routes, clientDist, 
     const value = await runHandler(async () => {
       // The room knows the conversation a command goes into, so it sets the marks (WEB-33).
       if (name === 'newRoomConversation') return services.rooms.newConversation(params.id, { external: true })
+      if (name === 'startYammy') return services.yammy.start(params.id, body ?? {}, { external: true })
       if (marks) return services.rooms.receive(params.id, body, { external: true })
       return route.handler({ params, query: name === 'lobbyConversations' ? new URLSearchParams({ open: '1' }) : query, body })
     }, `external ${method} ${pattern}`, log).catch(error => {
-      // A room's refusal carries the room's state. Nothing else of it is for an external session.
-      throw refuse(error.statusCode, error.message, filterAnswer('roomFrame', error.data, grant))
+      // Nothing else of a refusal is for an external session.
+      throw refuse(error.statusCode, error.message, filterRefusal(name, error.data))
     })
     // The session can end while a read waits for the project, and nothing is answered to one that ended.
     if (method === 'GET') grant = requireSession(external, caller)

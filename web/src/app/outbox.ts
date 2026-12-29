@@ -7,7 +7,7 @@ export type Outgoing = {
   id: number;
   text: string;
   photos: Attachment[];
-  origin: 'draft' | 'option' | 'screen' | 'yammy';
+  origin: 'draft' | 'option' | 'screen';
   state: 'queued' | 'posting' | 'taken' | 'unsure';
   draft?: string;
 };

@@ -55,7 +55,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T808 | Yammy now opens the conversation of the run | WEB | T805 T807 | todo |
+| T808 | Yammy now opens the conversation of the run | WEB | T805 T807 | doing@261229.yamrun1 |
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
 | T854 | Repair a check that failed before T810 | ARCH | - | todo |

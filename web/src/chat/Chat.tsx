@@ -12,6 +12,7 @@ import { AlwaysAllowed } from '../features/rights/AlwaysAllowed';
 import { finishedRequests, requestsOf, RightsCard, RightsCards } from '../features/rights/RightsCards';
 import { finishedPublishes, PublishCard, PublishCards } from '../features/live/PublishCard';
 import { splitKey } from '../api/conversations';
+import { runIn, stepText } from '../features/yammy/message';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
 import { VoiceStatus, VoiceToggle } from '../features/voice/VoiceBar';
@@ -176,6 +177,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const outbox = state.outbox[view.stream];
   const sendError = state.messageErrors[view.stream] || state.sendError;
   const locked = room?.state === 'locked' || Boolean(run);
+  // The Yammy run of this conversation, until it ends or the owner writes here (WEB-28).
+  const yammyRun = runIn(room, splitKey(view.stream).id);
+  const banded = locked || Boolean(yammyRun);
   // A held room starts nothing new (WEB-46): the card takes the input box's place.
   const project = view.id;
   const kit = kitOf(room);
@@ -229,7 +233,12 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   };
   // A room has one line above its input box: the Yammy button or the run that works, the resting warnings and the status. The lobby has no
   // such line, so there the last two float over the end of the conversation.
-  const band = locked && !pressed.includes('dismissRun') && viewOnly(<RunBand lang={lang} run={run} disabled={blocked}
+  const step = yammyRun && stepText(yammyRun.step);
+  const band = yammyRun ? viewOnly(<RunBand lang={lang} title={t(lang, 'yammyWorking')} disabled={blocked}
+    run={{ status: { deadline: yammyRun.deadline, step: step && t(lang, step) } }}
+    stopping={pressed.includes('stopRun')} error={pressError('stopRun', 'stopError')}
+    stop={() => void store.postFrame(view, { type: 'stopRun' })} dismiss={() => {}} />)
+    : locked && !pressed.includes('dismissRun') && viewOnly(<RunBand lang={lang} run={run} disabled={blocked}
     stopping={pressed.includes('stopRun')}
     error={pressError('stopRun', 'stopError') ?? pressError('dismissRun', 'closeError') ?? stopError}
     stop={() => void store.postFrame(view, { type: 'stopRun' })}
@@ -345,11 +354,11 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       {above === 'loading' && <Toast lang={lang}>{t(lang, 'earlierLoading')}</Toast>}
       </div>
       {/* Only the change around the run band moves: a box that grows while typing must not stretch. */}
-      <motion.div ref={input} layout={!reduceMotion} layoutDependency={locked} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
+      <motion.div ref={input} layout={!reduceMotion} layoutDependency={banded} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
         {(boxTaken || kitHeld) && boxError && <p className="error" role="alert">
           {typeof boxError === 'string' ? boxError : t(lang, 'sendError')}
         </p>}
-        {yammy ? <div className="foot-line" data-run={locked || undefined}>{locked ? band : yammy}{status}</div> : band}
+        {yammy ? <div className="foot-line" data-run={banded || undefined}>{banded ? band : yammy}{status}</div> : band}
         {project && viewOnly(<KitCard lang={lang} kit={kit} change={state.kits[project]} result={state.kitResults[project]}
           lacks={lacks?.tool} starting={Boolean(lacks ? lacks.starting : state.kitStarting[project])}
           refusal={lacks ? lacks.refusal : state.kitRefusals[project]} working={roomWorks}

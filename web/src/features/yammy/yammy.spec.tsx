@@ -3,11 +3,12 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { HttpError } from '../../api/transport';
 import { mount, roomView } from '../../test/harness';
 import { MESSAGE_LENGTH } from '../setup/sheet';
-import { hourChoices, savedHours, SETUP_WAIT_MS, textLimit, YAMMY_HOURS, yammyMessage } from './message';
+import { hourChoices, savedHours, SETUP_WAIT_MS, startBody, YAMMY_HOURS } from './message';
 
 const LEVELS = ['performance', 'quality', 'design', 'ux', 'product'];
 const NAMES = ['Performance', 'Quality', 'Design', 'User flows', 'Product'];
-const BUSY = 'The room is working. Start Yammy when it is done.';
+const BUSY = 'A Yammy run already works in this room.';
+const RUN = '/api/rooms/sample/yammy';
 const FRAME = '/api/rooms/sample/frame';
 
 let app: Awaited<ReturnType<typeof mount>> | undefined;
@@ -58,7 +59,7 @@ async function openSheet(result?: Record<string, unknown>) {
 
 it('shows the line only in the room chat above the composer', async () => {
   await open();
-  expect(button().textContent).toBe('Start Yammy');
+  expect(button().textContent).toBe('Yammy now');
   expect(description()).toBe('Improves the project for the hours you set');
   expect(button().closest('.chat-input')?.querySelector('.composer')).not.toBeNull();
   expect(header().textContent).not.toContain('Yammy');
@@ -99,9 +100,9 @@ it('offers saved hours that are none of the four as a fifth choice, and takes an
 });
 
 it.each([
-  ['', '/gusta-yammy 8h level:design'],
-  ['  the sign-in screen\nand its errors  ', '/gusta-yammy 8h level:design\nthe sign-in screen\nand its errors'],
-])('sends one message with the choices and closes the sheet (text %j)', async (text, message) => {
+  ['', {}],
+  ['  the sign-in screen\nand its errors  ', { text: 'the sign-in screen\nand its errors' }],
+])('starts a run by the route and sends nothing into the conversation (text %j)', async (text, focus) => {
   await open();
   app!.store.editDraft(roomView.stream, 'a draft');
   await openSheet();
@@ -109,92 +110,83 @@ it.each([
   await pick('Design');
   await type(text);
   app!.post.mockClear();
+  let answer!: (page: unknown) => void;
+  app!.post.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
   await press(inDialog('Start'));
-  expect(app!.post.mock.calls).toEqual([[FRAME, { type: 'send', text: message }]]);
+  expect(app!.post.mock.calls).toEqual([[RUN, { hours: 8, level: 'design', ...focus }]]);
+  // The sheet waits for the conversation, and a second press starts no second run.
+  expect((inDialog('Starting…') as HTMLButtonElement).disabled).toBe(true);
+  await act(async () => answer({}));
   expect(dialog()).toBeNull();
+  expect(app!.post).toHaveBeenCalledOnce();
+  expect(app!.host.querySelector('.owner-message')).toBeNull();
   expect(app!.store.getState().drafts[roomView.stream]).toBe('a draft');
 });
 
-const sending = () => [...app!.host.querySelectorAll('.owner-message')]
-  .filter((message) => message.querySelector('.waiting-mark')).map((message) => message.textContent);
-
 it.each([
-  ['on a trusted device', {}],
-  ['in an external session', { answers: { '/api/session':
-    { plane: 'external', state: 'active', projects: 'all', lobby: false, minutes: 30, language: 'en' } } }],
-])('closes the sheet and shows the message on its way before the server answers %s', async (name, options) => {
-  await open(options);
-  await press(button());
-  if (!name.endsWith('session')) await reply();
-  app!.post.mockImplementationOnce(() => new Promise(() => {}));
-  await press(inDialog('Start'));
-  expect(dialog()).toBeNull();
-  expect(sending()).toEqual([expect.stringContaining('/gusta-yammy')]);
-  // No second run is started beside the one on its way.
-  expect(button().getAttribute('aria-disabled')).toBe('true');
-});
-
-it('opens the sheet again with the reason and the choices when the send is refused', async () => {
+  ['held', 'The room is held until its GUSTA is ready, so no run can start.'],
+  ['working', BUSY],
+  ['quota', 'No allowed account has quota left for a run now.'],
+  ['failed', 'The words of the server.'],
+])('keeps the sheet with its choices when the start is refused as %s', async (reason, shown) => {
   await open();
   await openSheet();
   await pick('4 h');
   await pick('Product');
   await type('speed');
-  app!.post.mockRejectedValueOnce(new HttpError(409, { state: 'idle', status: 'The engine is closing.' }));
+  app!.post.mockRejectedValueOnce(new HttpError(409, { error: 'The words of the server.', reason }));
   await press(inDialog('Start'));
-  expect(alert()).toBe('The engine is closing.');
-  expect(sending()).toEqual([]);
-  expect(app!.store.getState().drafts[roomView.stream] ?? '').toBe('');
+  expect(alert()).toBe(shown);
   expect(radios().map(({ checked }) => checked)).toEqual(['4 h', 'Product']);
   expect(dialog()!.querySelector('textarea')!.value).toBe('speed');
-  expect(app!.store.getState().sendError).toBe(false);
-
-  // Without an answer the message keeps its mark: the conversation from the server decides.
-  app!.post.mockRejectedValueOnce(new Error('offline'));
-  await press(inDialog('Start'));
-  expect(dialog()).toBeNull();
-  expect(sending()).toHaveLength(1);
-  await app!.frame({ type: 'start', text: '/gusta-yammy 4h level:product\nspeed' });
-  expect(sending()).toEqual([]);
+  expect((inDialog('Start') as HTMLButtonElement).disabled).toBe(false);
 });
 
-it.each([
-  ['while', false],
-  ['before', true],
-])('keeps a refused run for its room when it is refused %s another room opens its sheet', async (_when, refusedFirst) => {
+it('says that a run may have started when no answer comes', async () => {
+  await open();
+  await openSheet();
+  app!.post.mockRejectedValueOnce(new Error('offline'));
+  await press(inDialog('Start'));
+  expect(alert()).toBe('No answer came. Yammy may have started.');
+});
+
+it('shows a sheet that was closed during the start again when the start is refused', async () => {
+  await open();
+  await openSheet();
+  await pick('4 h');
+  let refuse!: () => void;
+  app!.post.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+    refuse = () => reject(new HttpError(409, { reason: 'quota' }));
+  }));
+  await press(inDialog('Start'));
+  await press(inDialog('Cancel'));
+  expect(dialog()).toBeNull();
+  await press(button());
+  expect(inDialog('Starting…')).toBeDefined();
+  await press(inDialog('Cancel'));
+  await act(async () => refuse());
+  expect(alert()).toBe('No allowed account has quota left for a run now.');
+  expect(radios()[0]!.checked).toBe('4 h');
+  await press(inDialog('Cancel'));
+  expect(app!.store.getState().yammy).toEqual({});
+});
+
+it('keeps a refused run for its room while another one is shown', async () => {
   const other = { id: 'other', name: 'Other project', stream: 'room:other' };
   await open({ rooms: [roomView, other].map(({ id, name }) => ({ id, name, state: 'idle', status: '' })) });
   await openSheet();
-  await pick('4 h');
-  await pick('Product');
   await type('speed');
   let refuse!: () => void;
   app!.post.mockImplementationOnce(() => new Promise((_resolve, reject) => {
-    refuse = () => reject(new HttpError(409, { state: 'idle', status: 'The engine is closing.' }));
+    refuse = () => reject(new HttpError(409, { reason: 'quota' }));
   }));
   await press(inDialog('Start'));
   await app!.open(other);
-  if (refusedFirst) await act(async () => refuse());
+  await act(async () => refuse());
   expect(dialog()).toBeNull();
-
-  await press(button());
-  const request = frames().findLast((frame) => frame.type === 'setup')!.request!;
-  await app!.frame({ type: 'setup', request, result: { levels: LEVELS, yammyLevel: 'quality', yammyHours: '2' } }, other.stream);
-  await type('the other focus');
-  if (!refusedFirst) await act(async () => refuse());
-  // The other room's sheet keeps what the owner is typing and shows no foreign reason.
-  expect(alert()).toBeUndefined();
-  expect(radios().map(({ checked }) => checked)).toEqual(['2 h', 'Quality']);
-  expect(dialog()!.querySelector('textarea')!.value).toBe('the other focus');
-
   await app!.open();
-  expect(alert()).toBe('The engine is closing.');
-  expect(radios().map(({ checked }) => checked)).toEqual(['4 h', 'Product']);
+  expect(alert()).toBe('No allowed account has quota left for a run now.');
   expect(dialog()!.querySelector('textarea')!.value).toBe('speed');
-  // The reason stands in the sheet only, and closing the sheet ends it.
-  expect(app!.store.getState().messageErrors[roomView.stream]).toBe(false);
-  await press(inDialog('Cancel'));
-  expect(app!.store.getState().yammy).toEqual({});
 });
 
 it.each([
@@ -226,35 +218,24 @@ it('shows the reason when the request cannot be posted or no reply arrives', asy
   expect(buttons()).toEqual(['Close']);
 });
 
-it('is dimmed during a turn and sends nothing on a press', async () => {
+it('is not dimmed by a turn of the shown conversation', async () => {
   await open();
-  // A server that keeps messages waiting still starts no run beside the working one.
   await app!.frame({ type: 'ready', waiting: true });
   await app!.frame({ type: 'start', text: 'work' });
-  expect(button().getAttribute('aria-disabled')).toBe('true');
-  expect(description()).toBe(BUSY);
-  await press(button());
-  expect(dialog()).toBeNull();
-  expect(frames().filter(({ type }) => type === 'setup' || type === 'send')).toEqual([]);
-});
-
-
-it('replaces the line with the run band while a run works', async () => {
-  await open();
-  await app!.frame({ type: 'ready', waiting: true });
-  await app!.frame({ type: 'run', state: 'working', status: { step: 'exploring' } });
-  expect(app!.host.querySelector('.yammy-button')).toBeNull();
-  expect(app!.host.querySelector('.run-band')).not.toBeNull();
-});
-
-it('cannot start from an open sheet once the room works', async () => {
-  await open();
+  expect(button().getAttribute('aria-disabled')).toBeNull();
   await openSheet();
-  await app!.frame({ type: 'start', text: 'work' });
+  await press(inDialog('Start'));
+  expect(app!.post).toHaveBeenLastCalledWith(RUN, { hours: 2, level: 'quality' });
+});
+
+it('cannot start from an open sheet once a run works in the room', async () => {
+  const rooms = [{ id: 'sample', name: 'Sample project', state: 'idle', status: '', yammy: null as unknown }];
+  await open({ rooms });
+  await openSheet();
+  rooms[0]!.yammy = { conversation: 'other', deadline: '2030-01-01T00:00:00.000Z', step: 'looking' };
+  await app!.emit({ stream: 'lobby', kind: 'rooms', data: null });
   expect(dialog()!.textContent).toContain(BUSY);
   expect((inDialog('Start') as HTMLButtonElement).disabled).toBe(true);
-  await act(async () => app!.store.startYammy(roomView, { hours: 1, level: 'quality', text: '' }));
-  expect(frames().map(({ type }) => type)).toEqual(['setup']);
 });
 
 it('starts none on the dev instance', async () => {
@@ -285,27 +266,19 @@ it('uses the Korean names of the agents sheet', async () => {
   ]);
 });
 
-it('builds the message and its choices', () => {
+it('builds the choices and what the route takes', () => {
   expect(YAMMY_HOURS).toEqual([1, 2, 4, 8]);
   expect([savedHours({ yammyHours: '0.5' }), savedHours({}), savedHours(null)]).toEqual([0.5, 1, 1]);
   expect(hourChoices(2)).toEqual([1, 2, 4, 8]);
   expect(hourChoices(0.5)).toEqual([0.5, 1, 2, 4, 8]);
-  expect(yammyMessage({ hours: 2, level: 'ux', text: ' \n ' })).toBe('/gusta-yammy 2h level:ux');
-  expect(yammyMessage({ hours: 2, level: 'ux', text: ' focus ' })).toBe('/gusta-yammy 2h level:ux\nfocus');
+  expect(startBody({ hours: 2, level: 'ux', text: ' \n ' })).toEqual({ hours: 2, level: 'ux' });
 });
 
-it('keeps the message within the limit a turn takes', async () => {
-  const setup = { levels: LEVELS, level: 'ux', hours: 2 };
-  const full = 'a'.repeat(textLimit(setup));
-  const longest = yammyMessage({ hours: 8, level: 'performance', text: full });
-  expect(longest).toHaveLength(MESSAGE_LENGTH);
-  expect(longest.endsWith(full)).toBe(true);
-  expect(yammyMessage({ hours: 1, level: 'ux', text: 'a'.repeat(MESSAGE_LENGTH + 1) })).toHaveLength(MESSAGE_LENGTH);
-
+it('takes a focus as long as a message may be', async () => {
   await open();
   await openSheet();
   const field = dialog()!.querySelector('textarea')!;
-  expect(field.maxLength).toBe(textLimit(setup));
-  await type('a'.repeat(MESSAGE_LENGTH));
-  expect(field.value).toHaveLength(textLimit(setup));
+  expect(field.maxLength).toBe(MESSAGE_LENGTH);
+  await type('a'.repeat(MESSAGE_LENGTH + 1));
+  expect(field.value).toHaveLength(MESSAGE_LENGTH);
 });

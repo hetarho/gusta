@@ -1,5 +1,5 @@
-// The Yammy button's choices and the message it sends (WEB-28). No I/O here.
-import { MESSAGE_LENGTH } from '../setup/sheet';
+// The choices of the Yammy sheet and what the start route takes and answers (WEB-28). No I/O here.
+import type { Room } from '../../api/transport';
 
 export const YAMMY_HOURS = [1, 2, 4, 8];
 /** How long the sheet waits for the room's `setup` reply before it says that none came. */
@@ -29,14 +29,25 @@ export function readYammySetup(result: unknown): YammySetup | undefined {
 
 export const hourChoices = (saved: number) => [...new Set([...YAMMY_HOURS, saved])].sort((a, b) => a - b);
 
-const command = (hours: number, level: string) => `/gusta-yammy ${hours}h level:${level}`;
-
-/** The longest text that fits beside any of the sheet's choices: changing a choice then cuts nothing. */
-export const textLimit = ({ levels, hours }: YammySetup) =>
-  MESSAGE_LENGTH - 1 - Math.max(...hourChoices(hours).flatMap((choice) => levels.map((level) => command(choice, level).length)));
-
-export function yammyMessage({ hours, level, text }: YammyChoices) {
-  const head = command(hours, level);
-  const focus = text.trim().slice(0, MESSAGE_LENGTH - head.length - 1);
-  return focus ? `${head}\n${focus}` : head;
+/** What the start route takes. An empty text states no focus. */
+export function startBody({ hours, level, text }: YammyChoices) {
+  const focus = text.trim();
+  return { hours, level, ...(focus ? { text: focus } : {}) };
 }
+
+const REFUSALS = { held: 'yammyHeld', working: 'yammyBusy', quota: 'yammyQuota' } as const;
+/** The client's words for a refused start. Undefined: the server's own reason is shown. */
+export function startRefusal(data: unknown) {
+  const reason = (data as { reason?: unknown } | null | undefined)?.reason;
+  return typeof reason === 'string' && Object.hasOwn(REFUSALS, reason) ? REFUSALS[reason as keyof typeof REFUSALS] : undefined;
+}
+
+/** The run that works in the room, when it works in this conversation. */
+export const runIn = (room: Room | undefined, conversation: string | undefined) =>
+  room?.yammy && room.yammy.conversation === conversation ? room.yammy : undefined;
+
+const STEPS = {
+  looking: 'yammyLooking', planning: 'yammyPlanning', sketching: 'yammySketching', showcase: 'yammyShowcase', asking: 'yammyAsking',
+} as const;
+/** The words of a step. Undefined for one that a newer server names. */
+export const stepText = (step: string) => Object.hasOwn(STEPS, step) ? STEPS[step as keyof typeof STEPS] : undefined;

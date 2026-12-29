@@ -2,8 +2,10 @@ import type { Run } from './reduce';
 import { StopIcon } from './icons';
 import { clockLabel, t, type Language } from '../i18n/strings';
 
-export function RunBand({ lang, run, disabled, stopping, error, stop, dismiss }: {
-  lang: Language; run?: Run; disabled: boolean; stopping: boolean;
+export function RunBand({ lang, title, run, disabled, stopping, error, stop, dismiss }: {
+  lang: Language;
+  /** What works, where it is not any run. */
+  title?: string; run?: Run; disabled: boolean; stopping: boolean;
   /** Why the last Stop or Close was taken back. */
   error?: string;
   stop: () => void; dismiss: () => void;
@@ -16,7 +18,7 @@ export function RunBand({ lang, run, disabled, stopping, error, stop, dismiss }:
     <div className="run-band">
       {!unreadable && <span className="status-spinner" aria-hidden="true" />}
       <div role="status">
-        <strong>{t(lang, stopping ? 'stopping' : 'locked')}</strong>
+        <strong>{stopping ? t(lang, 'stopping') : title ?? t(lang, 'locked')}</strong>
         <p>{unreadable ? unreadable.reason : [
           until && `${t(lang, 'deadline')} ${until}`,
           status?.step,
