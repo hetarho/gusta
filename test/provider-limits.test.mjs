@@ -378,9 +378,9 @@ test('recordUsages: figures read elsewhere give an account a pace, the later rea
     const store = await readLimits(runtime, { fs })
     return routeAgent({ policy: { tools: ['claude'], switchAt: 90 }, catalog, ...routingLimits(store, ['claude'], now) }).chosen.account
   }
-  // Known to the reader alone: no figure here, so it stands after the account with a pace although registered first.
+  // Known to the reader alone: no figure here, so it counts as even use, above the 10 a day of the other one.
   assert.equal(routingPace(await readLimits(runtime, { fs }), ['claude'], now)['claude/spare'], undefined)
-  assert.equal(await chosen(), 'default')
+  assert.equal(await chosen(), 'spare')
   const figure = { tool: 'claude', account: 'spare', percent: 10, resetAt: week, at: iso(now + 1000), windows: windows(10) }
   const written = await recordUsages(runtime, [{ ...figure, plan: 'max', accountId: 'acct-1', source: 'server' },
     { tool: 'claude', account: 'spare', percent: 99, resetAt: week, at: iso(now - 5000), windows: windows(99) },

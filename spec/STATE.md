@@ -56,7 +56,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
-| T872 | The router orders delegated sessions by the score | ARCH | T870 | todo |
+| T872 | The router orders delegated sessions by the score | ARCH | T870 | doing@261229.pscore |
 | T873 | The loop and comparisons pass the kind of work | ARCH | T871 T872 | todo |
 | T874 | Automatic conversations choose their tool by the same score | ARCH WEB | T870 T872 | todo |
 | T875 | The briefing shows the ranking per kind and the usage left a day | ARCH | T869 T870 | todo |

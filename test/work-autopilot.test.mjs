@@ -398,24 +398,25 @@ test('맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTIN
   const undecided = await runWork({ ...setup, work: group.id, env, autopilot: true, dryRun: true }, { catalog: () => assert.fail('no catalog on dry-run') })
   assert.deepEqual([undecided.outcome, undecided.agents, undecided.warning], [undefined, ['claude', 'codex', 'agy'], undefined])
   // The group branch takes the planning commit (runs + agents) before the runner starts.
-  for (const [id, run] of [['T001.limits', 'codex/terra@high'], ['T002.runtime', 'claude/opus@low']]) {
+  for (const [id, run] of [['T001.limits', 'codex/terra@high'], ['T002.runtime', 'claude/fable@low']]) {
     const file = path.join(group.path, `spec/tasks/${id}.md`)
     await writeFile(file, (await readFile(file, 'utf8')).replace('lane:-', `lane:- | run:${run}`))
   }
-  await writeFile(path.join(group.path, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n- agents-models: codex:sol,claude:difficulty\n')
+  await writeFile(path.join(group.path, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: codex,claude\n- agents-models: claude:opus,codex:difficulty\n')
   await commit(group.path, 'plan runs')
   const CLAUDE = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus', 'fable'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh', 'max'], context: null })) }
   const CODEX = { installed: true, loggedIn: true, models: ['terra', 'sol'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh'], context: 272000 })) }
   const result = await runWork({ ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, pollMs: 20 }, { catalog: () => buildCatalog({ claude: CLAUDE, codex: CODEX }, ['claude', 'codex']) })
   assert.equal(result.outcome, 'completed', JSON.stringify(result))
   const workers = Object.fromEntries((await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((call) => call.role === 'worker').map(({ taskId, tool, model, effort, envEffort }) => [taskId, { tool, model, effort, envEffort }]))
-  // agents-models replaces the model of T001's run: and leaves Claude, routed by difficulty, as planned.
+  // Codex, first in the policy, takes T001 as planned. It has no model of the class of T002, and agents-models replaces
+  // the model that Claude runs there.
   // Codex gets -m and -c model_reasoning_effort; Claude gets --effort and the same level in its env.
-  assert.deepEqual(workers, { T001: { tool: 'codex', model: 'sol', effort: 'model_reasoning_effort=high', envEffort: null }, T002: { tool: 'claude', model: 'opus', effort: 'low', envEffort: 'low' } })
+  assert.deepEqual(workers, { T001: { tool: 'codex', model: 'terra', effort: 'model_reasoning_effort=high', envEffort: null }, T002: { tool: 'claude', model: 'opus', effort: 'low', envEffort: 'low' } })
   const attempts = Object.values((await readRuntime(runtimeRoot(await inspectWorkspace(setup)))).attempts).filter((entry) => entry.group === group.id)
-  assert.deepEqual(Object.fromEntries(attempts.map((entry) => [entry.taskId, entry.workerRoute])), {
-    T001: { tool: 'codex', model: 'sol', effort: 'high', source: 'setting', recommended: 'codex/terra@high' },
-    T002: { tool: 'claude', model: 'opus', effort: 'low', source: 'task', recommended: 'claude/opus@low' },
+  assert.deepEqual(Object.fromEntries(attempts.map(({ taskId, workerRoute: { parts, ...route } }) => [taskId, { ...route, scored: Boolean(parts) }])), {
+    T001: { tool: 'codex', model: 'terra', effort: 'high', source: 'task', recommended: 'codex/terra@high', kind: 'code', scored: true },
+    T002: { tool: 'claude', model: 'opus', effort: 'low', source: 'setting', recommended: 'claude/fable@low', kind: 'code', scored: true },
   })
 })
 

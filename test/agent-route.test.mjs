@@ -13,12 +13,17 @@ const BOTH = ['claude', 'codex'], ALL = [...BOTH, 'agy']
 const AGY = { installed: true, loggedIn: true, models: [{ model: 'gemini-neon', efforts: ['low', 'high'], context: null }] }
 const policy = (tools, switchAt = 90) => ({ tools, switchAt })
 const label = (route) => runLabel(route.chosen)
+// Equal scores follow the order of the policy: with Codex first a run: on it stays there.
+const CODEX_FIRST = ['codex', 'claude']
+// The parts of a route with no figures, no ranking and no preference: an account without a pace counts as even use.
+const EVEN = { performance: 1, room: 0.85 + (1.15 - 0.85) * (100 / 7 - 7) / (21 - 7), independence: 1, keeping: 1, preference: 1 }
+const ACCOUNTS = ['default', 'backup', 'spare'].map((name) => ({ label: name, loggedIn: true }))
 
 test('우선순위: 명시 지정 > 태스크 run: > 기본값, 명시 --provider는 그 도구로 고정한다', () => {
-  const agents = BOTH
+  const agents = CODEX_FIRST
   const task = routeAgent({ agents, catalog: catalog(agents), recommended: 'codex/sol@high' })
   assert.deepEqual([label(task), task.source, task.recommended, task.score], ['codex/sol@high', 'task', 'codex/sol@high', 9])
-  assert.deepEqual(routeRecord(task), { tool: 'codex', model: 'sol', effort: 'high', source: 'task', recommended: 'codex/sol@high' })
+  assert.deepEqual(routeRecord(task), { tool: 'codex', model: 'sol', effort: 'high', source: 'task', recommended: 'codex/sol@high', kind: 'code', parts: EVEN })
   // A pinned tool keeps the task's capability on that tool; a pinned model/effort overrides the field.
   const pinned = routeAgent({ agents, catalog: catalog(agents), recommended: 'codex/sol@high', explicit: { tool: 'claude' } })
   assert.deepEqual([label(pinned), pinned.source, pinned.skipped[0].reason], ['claude/opus@high', 'explicit', 'pinned-tool'])
@@ -50,7 +55,7 @@ test('쓸 수 없는 추천은 score가 가장 가까운 allowed 조합으로 �
   assert.equal(label(routeAgent({ agents: ['codex', 'claude'], catalog: catalog(['codex', 'claude']), recommended: 'codex/unknown@low' })), 'codex/luna-mini@low')
   // candidates: every usable option nearest first, the fallback order (chosen first).
   const order = routeAgent({ agents: BOTH, catalog: catalog(BOTH), recommended: 'claude/sonnet@high' })
-  assert.deepEqual(order.candidates.slice(0, 3).map(runLabel), ['claude/sonnet@high', 'codex/terra@high', 'claude/haiku@max'])
+  assert.deepEqual(order.candidates.slice(0, 3).map(runLabel), ['claude/sonnet@high', 'codex/terra@high', 'claude/sonnet@medium'])
   assert.equal(order.candidates.length, 36)
   // blocked (a usage limit, U4) moves to the next candidate and says why.
   const blocked = routeAgent({ agents: BOTH, catalog: catalog(BOTH), recommended: 'claude/sonnet@high', blocked: [{ tool: 'claude', reason: 'usage-limit' }] })
@@ -62,7 +67,7 @@ test('쓸 수 없는 추천은 score가 가장 가까운 allowed 조합으로 �
 test('추천이 없으면 agents 첫 도구를 역할의 시작 조합으로; 폴백은 다른 도구의 시작 조합, 그다음 그 score에 가까운 조합', () => {
   const claude = routeAgent({ agents: ['claude'], catalog: catalog(['claude']) })
   assert.deepEqual([claude.chosen, claude.source, claude.score, claude.recommended], [{ tool: 'claude', model: 'opus', effort: 'high' }, 'default', 9, null])
-  assert.deepEqual(routeRecord(claude), { tool: 'claude', model: 'opus', effort: 'high', source: 'default', recommended: null })
+  assert.deepEqual(routeRecord(claude), { tool: 'claude', model: 'opus', effort: 'high', source: 'default', recommended: null, kind: 'code', parts: EVEN })
   assert.equal(label(routeAgent({ agents: ['codex', 'claude'], catalog: catalog(['codex', 'claude']) })), 'codex/sol@high')
   assert.equal(label(routeAgent({ agents: BOTH, catalog: catalog(BOTH), recommended: '-' })), 'claude/opus@high')
   // The level of a route without a model: the balanced family at high effort.
@@ -97,8 +102,8 @@ test('난이도: 역할의 시작 조합, simple·hard는 그 조합이고 모�
     assert.deepEqual([label(route({ role, difficulty: 'simple' })), label(route({ role, difficulty: 'hard' }))], ['claude/haiku@high', 'claude/opus@high'])
   }
   assert.throws(() => route({ role: 'scout', difficulty: 'huge' }), /huge.*simple, normal, hard/)
-  // A run: keeps deciding.
-  assert.equal(label(route({ difficulty: 'simple', recommended: 'codex/sol@high' })), 'codex/sol@high')
+  // A run: keeps deciding the class and the effort.
+  assert.equal(label(route({ difficulty: 'simple', recommended: 'codex/sol@low' })), 'claude/opus@low')
   // A stalled unit without a run: moves to another tool at its level, or up on its own.
   const avoid = [{ tool: 'claude', model: 'opus', effort: 'high' }]
   assert.deepEqual([label(route({ avoid })), route({ avoid }).source], ['codex/sol@high', 'escalated'])
@@ -140,8 +145,9 @@ test('난이도: 모델을 읽을 수 없는 도구와 카탈로그 없는 호�
   const unread = catalog(BOTH, { claude: { ...CLAUDE, models: [], error: 'help-unparsed' } })
   const own = { tool: 'claude', model: null, effort: null }
   for (const explicit of [{ tool: 'claude' }, {}]) assert.deepEqual(routeAgent({ policy: policy(['claude']), catalog: unread, explicit }).chosen, own)
-  // A readable tool goes first, as before.
-  assert.deepEqual(routeAgent({ policy: policy(BOTH), catalog: unread }).candidates.map(runLabel).filter((name, index, all) => !index || index === all.length - 1), ['codex/sol@high', 'claude'])
+  // A readable tool goes first, whatever the figures of the two.
+  for (const input of [{}, { pace: { claude: 30, codex: 8 } }]) assert.deepEqual(routeAgent({ policy: policy(BOTH), catalog: unread, ...input }).candidates.slice(0, 2).map(runLabel), ['codex/sol@high', 'claude'])
+  assert.equal(label(routeAgent({ policy: policy(BOTH), catalog: unread, pace: { codex: 2 } })), 'claude')
   assert.deepEqual([routeAgent({ policy: policy(BOTH) }).chosen, label(routeAgent({ policy: policy(BOTH), models: { claude: 'opus' } }))], [own, 'claude/opus'])
   const coordinator = routeAgent({ role: 'coordinator', policy: policy(BOTH), catalog: catalog(BOTH), difficulty: 'hard' })
   assert.deepEqual([coordinator.chosen, coordinator.candidates.slice(0, 4).map(runLabel)], [own, ['claude', 'codex', 'claude/sonnet@high', 'codex/terra@high']])
@@ -264,8 +270,8 @@ test('리뷰어의 계열은 워커의 모델, 없으면 run:의 것이고 적�
   const own = { tool: 'claude', model: null, effort: null }
   for (const effort of ['medium', 'max']) assert.deepEqual(['haiku', 'sonnet', 'fable'].map((model) => review({ worker: own, recommended: `claude/${model}@${effort}` })), ['codex/terra@high', 'codex/terra@high', 'codex/astra@high'])
   assert.deepEqual([review({ worker: own }), review({})], ['codex/sol@high', 'claude/opus@high'])
-  // No worker's tool: the tool of the run: goes first, also when it does not list the run: as written.
-  assert.deepEqual([review({ recommended: 'codex/sol@low' }), review({ recommended: 'codex/terra@max' })], ['codex/sol@high', 'codex/terra@high'])
+  // No worker's tool: the class of the run:, on the first tool of the policy.
+  assert.deepEqual([review({ recommended: 'codex/sol@low' }), review({ recommended: 'codex/terra@max' })], ['claude/opus@high', 'claude/sonnet@high'])
   // An effort on the command or for the role applies in place of high.
   const worker = { tool: 'claude', model: 'sonnet', effort: 'high' }
   assert.deepEqual([review({ worker, explicit: { effort: 'low' } }), review({ worker, efforts: { reviewer: 'xhigh' } })], ['codex/terra@low', 'codex/terra@xhigh'])
@@ -309,7 +315,7 @@ test('지정한 리뷰어 모델이 목록에 없는 도구에는 배정하지 �
 })
 
 test('같은 계열의 다른 버전만 제공하는 도구에는 지정한 리뷰어 모델을 배정하지 않는다', async () => {
-  const tools = ['claude', 'agy'], worker = { tool: 'claude', model: 'opus', effort: 'high' }
+  const tools = ['agy', 'claude'], worker = { tool: 'claude', model: 'opus', effort: 'high' }
   const listing = (model) => catalog(tools, { agy: { ...AGY, models: [{ model, efforts: ['low', 'high'], context: null }] } })
   const input = (model, tool) => ({ role: 'reviewer', policy: policy(tools), worker, explicit: { model: 'claude-opus-5-6', tool }, catalog: listing(model) })
   // Another version on agy: Claude Code takes the full ID by its alias, and agy, named, gets no route.
@@ -324,10 +330,11 @@ test('같은 계열의 다른 버전만 제공하는 도구에는 지정한 리�
 })
 
 test('도구 없이 지정한 리뷰어 모델은 받을 수 있는 도구를 모두 모은 뒤, 지금 돌 수 있는 도구에서 보통 순서로 고른다', () => {
-  const tools = ['claude', 'agy'], listing = (probes) => catalog(tools, { agy: { ...AGY, models: [{ model: 'claude-opus-5-5', efforts: ['low', 'high'], context: null }] }, ...probes })
+  const tools = ['agy', 'claude'], listing = (probes) => catalog(tools, { agy: { ...AGY, models: [{ model: 'claude-opus-5-5', efforts: ['low', 'high'], context: null }] }, ...probes })
   const route = (input) => routeAgent({ role: 'reviewer', policy: policy(tools), catalog: listing(), worker: { tool: 'claude', model: 'opus', effort: 'high' }, recommended: 'claude/opus@high', explicit: { model: 'claude-opus-5-5' }, ...input })
   const limit = (tool) => ({ tool, account: 'default', reason: 'usage-limit' })
-  // Agy lists it and Claude Code takes it by its alias: the other tool first, then the author's.
+  // Agy lists it and Claude Code takes it by its alias. A model of the author's maker is no more independent on another
+  // tool, so the order of the policy decides.
   assert.deepEqual(route().candidates.map(runLabel), ['agy/claude-opus-5-5@high', 'claude/claude-opus-5-5@high'])
   // Agy at its limit, past the switch with the group of that model, signed out or excluded: Claude runs it at high effort.
   for (const input of [{ blocked: [limit('agy')] }, { groups: { 'agy/default': { '3p': 95 } } }, { catalog: listing({ agy: { ...AGY, loggedIn: false, models: [{ model: 'claude-opus-5-5', efforts: ['low', 'high'], context: null }] } }) }, { policy: policy(['claude']) }]) {
@@ -339,19 +346,17 @@ test('도구 없이 지정한 리뷰어 모델은 받을 수 있는 도구를 �
 })
 
 test('같은 등급·에포트로 합쳐진 모델도 리뷰어 후보다: 대표 모델의 계열이 막히면 다른 모델이 high로 리뷰한다', () => {
-  const tools = ['claude', 'agy'], models = [{ model: 'claude-opus-5-5', efforts: ['medium', 'high'], context: null, priority: 1 }, { model: 'gemini-neon', efforts: ['low', 'high'], context: null, priority: 0 }]
+  const tools = ['agy', 'claude'], models = [{ model: 'claude-opus-5-5', efforts: ['medium', 'high'], context: null, priority: 1 }, { model: 'gemini-neon', efforts: ['low', 'high'], context: null, priority: 0 }]
   const route = (input) => routeAgent({ role: 'reviewer', policy: policy(tools), catalog: catalog(tools, { agy: { ...AGY, models } }), worker: { tool: 'claude', model: 'opus', effort: 'high' }, ...input })
   const blocked = [{ tool: 'agy', family: 'neon', reason: 'usage-limit' }]
-  // The model the catalog keeps for the class goes first, then the other one.
-  assert.deepEqual(route().candidates.slice(0, 2).map(runLabel), ['agy/gemini-neon@high', 'agy/claude-opus-5-5@high'])
+  // The model the catalog keeps for the class goes first, and the other one stays behind the scored accounts.
+  assert.deepEqual(route().candidates.slice(0, 3).map(runLabel), ['agy/gemini-neon@high', 'claude/opus@high', 'agy/claude-opus-5-5@high'])
   for (const explicit of [{}, { tool: 'agy' }, { model: 'claude-opus-5-5' }, { tool: 'agy', model: 'claude-opus-5-5' }]) for (const worker of [{ tool: 'claude', model: 'opus', effort: 'high' }, null]) {
-    // Without a worker's tool the first tool of the policy reviews, unless agy is named.
-    if (!worker && !explicit.tool) continue
     assert.equal(label(route({ blocked, explicit, worker })), 'agy/claude-opus-5-5@high', JSON.stringify({ explicit, worker }))
   }
   // Two models of a larger class: the one that takes high reviews, though the other one's score is nearer the balanced class.
   const larger = catalog(tools, { agy: { ...AGY, models: [{ model: 'claude-opus-5-5', efforts: ['low', 'medium'], context: null, priority: 0 }, { model: 'gemini-neon', efforts: ['high'], context: null, priority: 1 }] } })
-  assert.deepEqual(route({ catalog: larger, worker: { tool: 'claude', model: 'sonnet', effort: 'high' } }).candidates.slice(0, 2).map(runLabel), ['agy/gemini-neon@high', 'agy/claude-opus-5-5@medium'])
+  assert.deepEqual(route({ catalog: larger, worker: { tool: 'claude', model: 'sonnet', effort: 'high' } }).candidates.map(runLabel).filter((name) => name.startsWith('agy/')), ['agy/gemini-neon@high', 'agy/claude-opus-5-5@medium'])
   // A block of one combination counts at the effort that runs.
   const exact = [{ tool: 'agy', model: 'gemini-neon', effort: 'high', reason: 'overloaded' }]
   assert.deepEqual([label(route({ blocked: exact })), label(route({ blocked: exact, explicit: { effort: 'low' } }))], ['agy/claude-opus-5-5@high', 'agy/gemini-neon@low'])
@@ -396,35 +401,31 @@ test('a tool stays eligible while one of its signed-in accounts is under the rul
   }).tool, 'codex')
 })
 
-test('among a tool\'s accounts under the switch rule the highest pace runs, and the pace never orders tools', () => {
-  const labels = ['default', 'backup', 'spare'], accounts = labels.map(label => ({ label, loggedIn: true }))
-  const base = { policy: policy(BOTH), catalog: catalog(BOTH, { claude: { ...CLAUDE, accounts } }) }
+test('the pace orders the accounts of all tools at once, and one without a pace counts as even use', () => {
+  const base = { policy: policy(BOTH), catalog: catalog(BOTH, { claude: { ...CLAUDE, accounts: ACCOUNTS } }) }
   const chosen = extra => routeAgent({ ...base, ...extra }).chosen
   // Either order of registration: the higher pace.
-  assert.equal(chosen({ pace: { claude: 5, 'claude/backup': 20, 'claude/spare': 10 } }).account, 'backup')
-  assert.equal(chosen({ pace: { claude: 20, 'claude/backup': 5, 'claude/spare': 10 } }).account, 'default')
-  assert.equal(chosen({ pace: { 'claude/default': 1, 'claude/spare': 3 } }).account, 'spare')
-  // Without a pace: after every account with one, and among themselves in the order of registration.
-  assert.equal(chosen({ pace: { claude: null, 'claude/backup': null, 'claude/spare': 0.1 } }).account, 'spare')
-  assert.equal(chosen({ pace: { claude: null, 'claude/backup': null, 'claude/spare': 9 }, blocked: [{ tool: 'claude', account: 'spare' }] }).account, 'default')
-  assert.equal(chosen({ pace: { 'claude/backup': 4, 'claude/spare': 4 } }).account, 'backup')
+  assert.equal(chosen({ pace: { claude: 8, 'claude/backup': 20, 'claude/spare': 10 } }).account, 'backup')
+  assert.equal(chosen({ pace: { claude: 20, 'claude/backup': 8, 'claude/spare': 10 } }).account, 'default')
+  // Without a pace: 14.3 a day, and among themselves the order of registration.
+  assert.equal(chosen({ pace: { claude: 14, 'claude/spare': 15 } }).account, 'spare')
+  assert.equal(chosen({ pace: { claude: 14, 'claude/spare': 13 } }).account, 'backup')
   assert.equal(chosen({ pace: {} }).account, 'default')
   // At the switch, at a reported limit or excluded: not picked while another account is eligible, whatever its pace.
-  const pace = { claude: 1, 'claude/backup': 99, 'claude/spare': 2 }
+  const pace = { claude: 8, 'claude/backup': 99, 'claude/spare': 20, codex: 9 }
   assert.equal(chosen({ pace, usage: { 'claude/backup': 90 } }).account, 'spare')
   assert.equal(chosen({ pace, blocked: [{ tool: 'claude', account: 'backup', reason: 'usage-limit' }] }).account, 'spare')
   assert.equal(chosen({ pace, policy: { ...base.policy, excludedAccounts: ['claude/backup'] } }).account, 'spare')
-  // Every eligible account at the switch: the first one, as before.
+  // Every eligible account at the switch: the score again.
   const full = { 'claude/default': 95, 'claude/backup': 95, 'claude/spare': 95 }
-  assert.equal(chosen({ pace, usage: full, policy: policy(['claude']) }).account, 'default')
-  // The tools keep the order of the interpretation, and the fallbacks carry the same account.
-  const tools = routeAgent({ ...base, catalog: catalog(BOTH, { claude: { ...CLAUDE, accounts }, codex: { ...CODEX, accounts } }), pace: { 'claude/backup': 1, 'codex/spare': 500 } })
-  assert.deepEqual([tools.chosen.tool, tools.chosen.account], ['claude', 'backup'])
-  assert.deepEqual([...new Set(tools.candidates.map(({ tool, account }) => `${tool}/${account}`))].sort(), ['claude/backup', 'codex/spare'])
-  // Without a catalog, and with one account per tool, the pace changes nothing.
-  for (const input of [{ policy: policy(BOTH) }, { policy: policy(BOTH), catalog: catalog(BOTH) }, { policy: policy(BOTH), catalog: catalog(BOTH), recommended: 'codex/sol@high' }]) {
-    assert.deepEqual(routeAgent({ ...input, pace: { claude: 1, codex: 900, 'codex/default': 900 } }), routeAgent(input))
-  }
+  assert.equal(chosen({ pace, usage: full, policy: policy(['claude']) }).account, 'backup')
+  // Another tool with more room, and each account of every tool is a candidate of its own.
+  const two = catalog(BOTH, { claude: { ...CLAUDE, accounts: ACCOUNTS }, codex: { ...CODEX, accounts: ACCOUNTS } })
+  const tools = routeAgent({ ...base, catalog: two, pace: { claude: 9, 'claude/backup': 12, 'claude/spare': 10, codex: 11, 'codex/backup': 8, 'codex/spare': 16 } })
+  assert.deepEqual(tools.candidates.filter(({ parts }) => parts).map(({ tool, account }) => `${tool}/${account}`), ['codex/spare', 'claude/backup', 'codex/default', 'claude/spare', 'claude/default', 'codex/backup'])
+  assert.deepEqual([tools.chosen, tools.source], [{ tool: 'codex', model: 'sol', effort: 'high', account: 'spare' }, 'score'])
+  // Without a catalog no model of another tool is known, and nothing is scored.
+  for (const recommended of [null, 'codex/sol@high']) assert.deepEqual(routeAgent({ policy: policy(BOTH), recommended, pace: { claude: 1, codex: 900 } }), routeAgent({ policy: policy(BOTH), recommended }))
 })
 
 test('with fiveHour, an account at 90 or more comes after one of its tool below it, whatever the pace', () => {
@@ -463,8 +464,8 @@ test('the catalog carries each account\'s pace, and the caller\'s fresher pace c
   const built = buildCatalog({ claude: { ...CLAUDE, accounts }, codex: CODEX }, BOTH, { limits, now })
   assert.deepEqual(built.tools.find(({ tool }) => tool === 'claude').accounts.map(account => account.pace), [10, 30, undefined])
   assert.equal(routeAgent({ policy: policy(BOTH), catalog: built }).chosen.account, 'backup')
-  assert.equal(routeAgent({ policy: policy(BOTH), catalog: built, pace: { 'claude/backup': null } }).chosen.account, 'default')
-  assert.equal(routeAgent({ policy: policy(BOTH), catalog: built, pace: { 'claude/spare': 31 } }).chosen.account, 'spare')
+  assert.equal(routeAgent({ policy: policy(BOTH), catalog: built, pace: { 'claude/backup': 5 } }).chosen.account, 'spare')
+  assert.equal(routeAgent({ policy: policy(BOTH), catalog: built, pace: { 'claude/backup': 9, 'claude/spare': 31 } }).chosen.account, 'spare')
 })
 
 test('a chosen account does not turn the recommended combination into a fallback', () => {
@@ -483,9 +484,10 @@ test('agents-models: 배정된 도구는 고른 모델로 돌고, 도구 순서�
   assert.deepEqual([label(route({ recommended: 'claude/retired@low' })), route({ recommended: 'claude/retired@low' }).skipped], ['claude/sonnet@low', []])
   // The highest listed effort at or below the wanted one, else the lowest.
   const listing = (efforts) => catalog(BOTH, { codex: { ...CODEX, models: [{ model: 'sol', efforts, context: null }] } })
-  assert.equal(label(route({ recommended: 'codex/terra@max' })), 'codex/sol@xhigh')
-  assert.equal(label(route({ catalog: listing(['high', 'low']), recommended: 'codex/terra@medium' })), 'codex/sol@low')
-  assert.equal(label(route({ catalog: listing(['high', 'xhigh']), recommended: 'codex/terra@low' })), 'codex/sol@high')
+  const onCodex = (input) => label(route({ policy: policy(CODEX_FIRST), ...input }))
+  assert.equal(onCodex({ recommended: 'codex/terra@max' }), 'codex/sol@xhigh')
+  assert.equal(onCodex({ catalog: listing(['high', 'low']), recommended: 'codex/terra@medium' }), 'codex/sol@low')
+  assert.equal(onCodex({ catalog: listing(['high', 'xhigh']), recommended: 'codex/terra@low' }), 'codex/sol@high')
   // No run: the effort of the role or the difficulty, fitted to the chosen model. Every delegated role takes the choice.
   for (const [role, effort] of [['worker', 'high'], ['variant', 'high'], ['scout', 'medium']]) assert.deepEqual([label(route({ role })), route({ role }).source], [`claude/sonnet@${effort}`, 'setting'])
   assert.equal(label(route({ role: 'scout', difficulty: 'hard' })), 'claude/sonnet@high')
@@ -540,7 +542,7 @@ test('도구 자체 설정(<도구>:own): 맡김 세션은 난이도가 있어�
   const own = (tool) => ({ tool, model: null, effort: null })
   const unread = catalog(BOTH, { claude: { ...CLAUDE, models: [], error: 'help-unparsed' } })
   for (const read of [catalog(BOTH), unread, null]) for (const role of DELEGATED) {
-    const route = (input) => routeAgent({ role, policy: policy(BOTH), catalog: read, models: chosen(OWNED), ...input })
+    const route = (input) => routeAgent({ role, policy: policy(input?.recommended?.startsWith('codex') && ['worker', 'reviewer'].includes(role) ? CODEX_FIRST : BOTH), catalog: read, models: chosen(OWNED), ...input })
     for (const difficulty of [null, 'simple', 'hard']) for (const recommended of [null, 'codex/sol@high', 'codex/retired@low']) {
       const got = route({ difficulty, recommended }), tool = recommended && ['worker', 'reviewer'].includes(role) ? 'codex' : 'claude'
       // A model that Codex does not list is passed over, which only a catalog tells.
@@ -569,7 +571,7 @@ test('<도구>:difficulty는 설정을 넘기지 않은 경로와 같고, 옆에
     assert.deepEqual(routeAgent({ ...input, models: chosen('claude:difficulty,codex:difficulty') }), routeAgent(input))
   }
   const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), models: chosen('claude:difficulty,codex:own'), ...input })
-  assert.deepEqual([label(route({ recommended: 'claude/sonnet@low' })), label(route()), label(route({ recommended: 'codex/sol@high' }))], ['claude/sonnet@low', 'claude/opus@high', 'codex/sol@high'])
+  assert.deepEqual([label(route({ recommended: 'claude/sonnet@low' })), label(route()), label(route({ recommended: 'codex/sol@high', policy: policy(CODEX_FIRST) }))], ['claude/sonnet@low', 'claude/opus@high', 'codex/sol@high'])
   assert.deepEqual([label(route({ explicit: { tool: 'codex' } })), label(route({ blocked: [{ tool: 'claude' }] }))], ['codex', 'codex'])
   const mixed = route({ models: chosen('claude:sonnet,codex:own') })
   assert.deepEqual([label(mixed), mixed.source, label(route({ models: chosen('claude:sonnet,codex:own'), explicit: { tool: 'codex' } }))], ['claude/sonnet@high', 'setting', 'codex'])
@@ -683,9 +685,9 @@ test('agents-efforts: 정한 역할의 경로는 모두 그 에포트로 돌고 
   }
   // In place of the effort of the run: and of the difficulty.
   const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), ...input })
-  assert.deepEqual(['claude/opus@high', 'codex/sol@high'].map((recommended) => label(route({ recommended, efforts: set('worker:medium') }))), ['claude/opus@medium', 'codex/sol@medium'])
+  assert.deepEqual([BOTH, CODEX_FIRST].map((tools) => label(route({ policy: policy(tools), recommended: 'codex/sol@high', efforts: set('worker:medium') }))), ['claude/opus@medium', 'codex/sol@medium'])
   assert.deepEqual([label(route({ role: 'scout', models: chosen('claude:difficulty') })), label(route({ role: 'scout', models: chosen('claude:difficulty'), efforts: set('scout:max') }))], ['claude/sonnet@medium', 'claude/sonnet@max'])
-  assert.equal(label(route({ recommended: 'codex/sol@high', models: { codex: 'terra' }, efforts: set('worker:low') })), 'codex/terra@low')
+  assert.equal(label(route({ policy: policy(CODEX_FIRST), recommended: 'codex/sol@high', models: { codex: 'terra' }, efforts: set('worker:low') })), 'codex/terra@low')
   // A route that follows one with nothing to show is compared at the effort both run.
   assert.deepEqual(['high', 'low'].map((effort) => label(route({ recommended: 'claude/opus@high', efforts: set(`worker:${effort}`), avoid: [{ tool: 'claude', model: 'opus', effort }] }))), ['codex/sol@high', 'codex/sol@low'])
   // A limit is read against the combination that runs.
@@ -709,7 +711,7 @@ test('agents-efforts: 모델이 받지 않는 에포트는 그 아래 가장 높
   const tools = ['agy', 'codex'], probes = { agy: { ...AGY, models: [{ model: 'gemini-neon', efforts: ['medium', 'xhigh'], context: null }, { model: 'gemini-plain', efforts: [], context: null }] } }
   const route = (effort, input = {}) => routeAgent({ role: 'scout', policy: policy(tools), catalog: catalog(tools, probes), models: { agy: 'gemini-neon' }, efforts: set(`scout:${effort}`), ...input })
   assert.deepEqual(['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map((effort) => label(route(effort))), ['agy/gemini-neon@medium', 'agy/gemini-neon@medium', 'agy/gemini-neon@medium', 'agy/gemini-neon@xhigh', 'agy/gemini-neon@xhigh', 'agy/gemini-neon@xhigh'])
-  assert.equal(label(routeAgent({ role: 'reviewer', policy: policy(BOTH), catalog: catalog(BOTH), recommended: 'codex/sol@high', efforts: set('reviewer:ultra') })), 'codex/sol@xhigh')
+  assert.equal(label(routeAgent({ role: 'reviewer', policy: policy(CODEX_FIRST), catalog: catalog(BOTH), recommended: 'codex/sol@high', efforts: set('reviewer:ultra') })), 'codex/sol@xhigh')
   // A model that takes no effort runs without one, and nothing warns.
   const plain = route('high', { models: { agy: 'gemini-plain' } })
   assert.deepEqual([label(plain), plain.warning], ['agy/gemini-plain', undefined])
@@ -889,7 +891,7 @@ test('the first preference that can run is chosen before the run: and before the
     assert.deepEqual(got.candidates.map(runLabel), [...named, ...plain.filter((item) => !named.includes(item))])
   }
   const got = route({ recommended: 'claude/opus@high', preferred: prefer('codex/terra@low') })
-  assert.deepEqual(routeRecord(got), { tool: 'codex', model: 'terra', effort: 'low', source: 'preference', recommended: 'claude/opus@high', preference: { asked: prefer('codex/terra@low'), passed: [] } })
+  assert.deepEqual(routeRecord(got), { tool: 'codex', model: 'terra', effort: 'low', source: 'preference', recommended: 'claude/opus@high', kind: 'code', parts: { ...EVEN, preference: 1.1 }, preference: { asked: prefer('codex/terra@low'), passed: [] } })
   assert.equal(got.score, got.candidates[0].score)
   // A tool alone: the route it gets without the preference, at the preferred effort when there is one.
   for (const [asked, input, wanted] of [['codex', {}, 'codex/sol@high'], ['codex', { difficulty: 'simple' }, 'codex/luna-mini@high'], ['codex@low', {}, 'codex/sol@low'],
@@ -968,7 +970,7 @@ test('an explicit pin stands over every preference', () => {
 })
 
 test('at its own setting a tool takes the model and the effort of a preference or of the run: on it, and no other session does', () => {
-  const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), models: chosen(OWNED), ...input })
+  const route = (input) => routeAgent({ policy: policy(input.recommended ? CODEX_FIRST : BOTH), catalog: catalog(BOTH), models: chosen(OWNED), ...input })
   const seen = (input) => { const got = route(input); return [label(got), got.source] }
   for (const role of DELEGATED) {
     assert.deepEqual(seen({ role, preferred: prefer('codex/sol@high') }), ['codex/sol@high', 'preference'])
@@ -1161,7 +1163,7 @@ test('a preferred tool that does not take the pinned effort is passed over, whic
 test('a combination without a model brings in none of the other group', () => {
   const agy = { ...AGY, models: ['gemini-neon', 'claude-haiku-5-5'].map((model) => ({ model, efforts: ['high'], context: null })) }, saved = { tool: 'agy', model: null, effort: 'high' }
   const route = (figures) => routeAgent({ role: 'variant', policy: policy(ALL), catalog: { tools: catalog(ALL, { agy }).tools, options: [saved] }, explicit: saved, ...dispatch({ 'agy/default': figures }) })
-  assert.deepEqual([route(figure(100, 0)).chosen, route(figure(0, 100)).chosen, route(figure(0, 100)).candidates], [null, saved, [{ ...saved, score: null }]])
+  assert.deepEqual([route(figure(100, 0)).chosen, route(figure(0, 100)).chosen, route(figure(0, 100)).candidates.map(runLabel)], [null, saved, [runLabel(saved)]])
 })
 
 test('the switch rule compares only what may follow a session with nothing to show', () => {
@@ -1207,4 +1209,136 @@ test('with nothing left but preferences the one that ended with nothing to show 
   // Nothing else at all: the same again.
   const again = route({ avoid, preferred: avoid })
   assert.deepEqual([label(again), passed(again)], [first, []])
+})
+
+// Figures under which Codex wins the score of every kind: a higher rank for its models, and as much room as Claude.
+const KINDS = { worker: 'code', scout: 'search', variant: 'screen', reviewer: 'review', gaps: 'review' }
+const ranked = (claude, codex) => Object.fromEntries(['orchestrate', 'plan', 'write', 'code', 'screen', 'review', 'search'].map((kind) => [kind,
+  { ...Object.fromEntries(['haiku', 'sonnet', 'opus', 'fable'].map((family) => [`${family}@5.6`, claude])), ...Object.fromEntries(['luna', 'terra', 'sol', 'astra'].map((family) => [`${family}@6.2`, codex])) }]))
+const scored = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), ranking: ranked(60, 90), ...input })
+
+test('the tool with the higher score runs in every scored role, and an account under the minimum pace is passed over', () => {
+  const start = { worker: 'sol@high', scout: 'terra@medium', variant: 'terra@high', reviewer: 'sol@high', gaps: 'luna-mini@high' }
+  for (const role of Object.keys(KINDS)) {
+    const got = scored({ role })
+    assert.deepEqual([label(got), got.source, got.kind], [`codex/${start[role]}`, 'score', KINDS[role]], role)
+    const [best, next] = got.candidates
+    assert.deepEqual([best.tool, best.parts.performance, next.tool, next.parts.performance, best.total > next.total], ['codex', 90, 'claude', 60, true], role)
+    assert.deepEqual([best.score, routeRecord(got).kind, routeRecord(got).parts], [got.score, KINDS[role], best.parts], role)
+    // The other way round, and room for a model that is not far behind.
+    assert.equal(scored({ role, ranking: ranked(90, 60) }).chosen.tool, 'claude', role)
+    assert.equal(scored({ role, ranking: ranked(80, 90), pace: { claude: 21, codex: 8 } }).chosen.tool, 'claude', role)
+    // Under the minimum, 7 a day by default, the best model stays out.
+    const low = scored({ role, pace: { codex: 6.9 } })
+    assert.deepEqual([low.chosen.tool, low.skipped], ['claude', [{ option: { tool: 'codex' }, reason: 'low-pace' }]], role)
+    assert.deepEqual([scored({ role, pace: { codex: 7 } }).chosen.tool, scored({ role, pace: { codex: 7 }, minPace: 8 }).chosen.tool, scored({ role, pace: { codex: 1 }, minPace: 0 }).chosen.tool], ['codex', 'claude', 'codex'], role)
+    // Of several accounts only the one that is short stays out, and what is nearly used up does too.
+    const accounts = { catalog: catalog(BOTH, { codex: { ...CODEX, accounts: ACCOUNTS } }) }
+    assert.deepEqual([scored({ role, ...accounts, pace: { codex: 2, 'codex/backup': 8, 'codex/spare': 9 } }).chosen.account, scored({ role, ...accounts, unused: { codex: 2.9, 'codex/backup': 3 } }).chosen.account], ['spare', 'backup'], role)
+    // All of them short: the highest pace of all tools runs, and it is not among those passed over.
+    const last = scored({ role, pace: { claude: 5, codex: 4 } })
+    assert.deepEqual([last.chosen.tool, last.candidates[0].lastResort, last.skipped], ['claude', true, [{ option: { tool: 'codex' }, reason: 'low-pace' }]], role)
+  }
+})
+
+test('a run: keeps its class and its effort while the score changes its tool', () => {
+  for (const [run, other] of [['claude/opus@low', 'codex/sol@low'], ['claude/sonnet@medium', 'codex/terra@medium'], ['claude/fable@xhigh', 'codex/astra@xhigh'], ['claude/haiku@high', 'codex/luna-mini@high']]) {
+    const got = scored({ recommended: run }), stay = scored({ recommended: run, ranking: ranked(90, 60) })
+    assert.deepEqual([label(got), got.source, got.recommended, got.skipped], [other, 'score', run, []])
+    assert.deepEqual([label(stay), stay.source], [run, 'task'])
+    // A reviewer takes the class at high effort, and the tool of the author counts for less.
+    const review = (ranking) => label(scored({ role: 'reviewer', recommended: run, worker: { tool: 'claude', model: run.split(/[/@]/)[1], effort: 'high' }, ranking }))
+    assert.deepEqual([review(ranked(70, 60)), review(ranked(90, 60))].map((name) => name.split('/')[0]), ['codex', 'claude'])
+  }
+  // A tool without a model of the class stays behind, whatever its score, and runs when the others drop out.
+  const small = { catalog: catalog(BOTH, { codex: { ...CODEX, models: CODEX.models.slice(0, 2) } }), recommended: 'claude/opus@high' }
+  assert.deepEqual([label(scored(small)), label(scored({ ...small, pace: { claude: 3 } }))], ['claude/opus@high', 'codex/terra@xhigh'])
+  // The class is not raised either.
+  const large = { catalog: catalog(BOTH, { codex: { ...CODEX, models: CODEX.models.slice(3) } }), recommended: 'claude/opus@high' }
+  assert.equal(label(scored(large)), 'claude/opus@high')
+  // A tool at its own setting counts with the lowest score of the class.
+  const own = scored({ recommended: 'claude/opus@high', models: chosen('codex:own'), ranking: { code: { 'opus@5.6': 80, 'sol@6.2': 90, 'neon@4': 50 } } })
+  assert.deepEqual(own.candidates.filter(({ parts }) => parts).map((option) => [runLabel(option), option.parts.performance]), [['claude/opus@high', 80], ['codex', 50]])
+})
+
+test('the score never changes a pinned tool, model or account', () => {
+  const pair = { catalog: catalog(BOTH, { claude: { ...CLAUDE, accounts: ACCOUNTS } }), pace: { claude: 1, 'claude/backup': 20, 'claude/spare': 9 } }
+  for (const role of Object.keys(KINDS)) {
+    const pinned = (explicit, input) => scored({ role, ...pair, explicit, ...input })
+    const tool = pinned({ tool: 'claude' })
+    assert.deepEqual([tool.chosen.tool, tool.chosen.account, tool.source, tool.candidates.every((option) => option.tool === 'claude')], ['claude', 'backup', 'explicit', true], role)
+    assert.deepEqual(['opus', 'haiku'].map((model) => pinned({ model }).chosen).map(({ tool: on, model }) => `${on}/${model}`), ['claude/opus', 'claude/haiku'], role)
+    // The account under the minimum pace, since it was named. At its limit nothing takes its place.
+    const account = pinned({ tool: 'claude', account: 'default' })
+    assert.deepEqual([account.chosen.account, account.candidates.every((option) => option.account === 'default')], ['default', true], role)
+    assert.equal(pinned({ tool: 'claude', account: 'default' }, { blocked: [{ tool: 'claude', account: 'default', reason: 'usage-limit' }] }).chosen, null, role)
+    assert.equal(label(pinned({ tool: 'claude', model: 'opus', effort: 'max' })), 'claude[backup]/opus@max', role)
+  }
+})
+
+test('a preference raises a score and does not decide alone', () => {
+  for (const role of Object.keys(KINDS)) {
+    // 10% is enough between near models and not between unequal ones.
+    const near = scored({ role, ranking: ranked(85, 90), preferred: prefer('claude') }), far = scored({ role, preferred: prefer('claude') })
+    assert.deepEqual([near.chosen.tool, near.source, near.candidates[0].parts.preference, passed(near)], ['claude', 'preference', 1.1, []], role)
+    assert.deepEqual([far.chosen.tool, far.source, passed(far)], ['codex', 'score', [['claude', 'lower-score']]], role)
+  }
+  // Two alike: the earlier one, whatever the order of the policy. A better score of the later one wins.
+  assert.equal(label(scored({ ranking: null, preferred: prefer('codex/sol@low,claude/opus@low') })), 'codex/sol@low')
+  const later = scored({ preferred: prefer('claude/opus@low,codex/sol@low') })
+  assert.deepEqual([label(later), later.source, passed(later)], ['codex/sol@low', 'preference', [['claude/opus@low', 'lower-score']]])
+  // One that drops out says why. The rest of its tool counts without it.
+  const short = scored({ ranking: ranked(85, 90), pace: { claude: 5 }, preferred: prefer('claude/opus@low') })
+  assert.deepEqual([label(short), passed(short), short.skipped], ['codex/sol@high', [['claude/opus@low', 'low-pace']], [{ option: { tool: 'claude' }, reason: 'low-pace' }]])
+  const model = scored({ ranking: { code: { 'opus@5.6': 60, 'terra@6.2': 70, 'sol@6.2': 90 } }, preferred: prefer('codex/terra@high') })
+  assert.deepEqual([label(model), passed(model)], ['codex/sol@high', [['codex/terra@high', 'lower-score']]])
+})
+
+test('limits, the switch rule and the avoided routes stand above the score', () => {
+  for (const role of Object.keys(KINDS)) {
+    const claude = (input) => assert.equal(scored({ role, ...input }).chosen.tool, 'claude', `${role} ${JSON.stringify(input)}`)
+    claude({ blocked: [{ tool: 'codex', reason: 'usage-limit' }] })
+    claude({ usage: { codex: 90 }, pace: { claude: 2, codex: 50 } })
+    claude({ avoid: [scored({ role }).chosen] })
+    // Past the switch on both the score chooses again.
+    assert.equal(scored({ role, usage: { claude: 95, codex: 90 } }).chosen.tool, 'codex', role)
+    assert.deepEqual(scored({ role, usage: { codex: 90 } }).skipped, [{ option: { tool: 'codex' }, reason: 'over-switch' }], role)
+  }
+  assert.equal(scored({ avoid: [scored({}).chosen] }).source, 'escalated')
+  // Nothing reaches the level of the avoided one: that one again, not a lower one of the other tool.
+  const top = { recommended: 'claude/fable@max', avoid: [{ tool: 'claude', model: 'fable', effort: 'max' }] }
+  assert.deepEqual([label(scored({ ...top, ranking: null })), scored({ ...top, ranking: null }).source], ['claude/fable@max', 'task'])
+  // The recovery floor: only Claude reaches it.
+  const floor = { recommended: 'claude/fable@max', recovery: true }
+  assert.deepEqual([label(scored(floor)), label(scored({ ...floor, recovery: false }))], ['claude/fable@max', 'codex/astra@xhigh'])
+})
+
+test('a five-hour share of 90 drops an account of a worker, and without figures and a ranking the policy decides', () => {
+  const accounts = catalog(BOTH, { codex: { ...CODEX, accounts: ACCOUNTS } })
+  const got = scored({ catalog: accounts, fiveHour: { codex: 90, 'codex/backup': 89.9, 'codex/spare': 95 } })
+  assert.deepEqual([got.chosen.account, got.skipped], ['backup', ['default', 'spare'].map((account) => ({ option: { tool: 'codex', account }, reason: 'five-hour-full' }))])
+  assert.equal(scored({ fiveHour: { 'codex/default': 90 } }).chosen.tool, 'claude')
+  for (const tools of [BOTH, CODEX_FIRST]) for (const role of Object.keys(KINDS)) for (const recommended of [null, 'claude/opus@high', 'codex/sol@high']) {
+    assert.equal(routeAgent({ role, recommended, policy: policy(tools), catalog: catalog(tools) }).chosen.tool, tools[0], `${tools} ${role} ${recommended}`)
+  }
+  // A probe and a coordinator are not scored.
+  for (const role of ['probe', 'coordinator']) assert.deepEqual(scored({ role, kind: 'code', pace: { claude: 1 } }), routeAgent({ role, policy: policy(BOTH), catalog: catalog(BOTH) }))
+})
+
+test('the kind that the caller names is ranked, a review stays one, and an unknown kind or orchestrate is refused', () => {
+  const ranking = { ...ranked(60, 90), plan: { 'opus@5.6': 90, 'sol@6.2': 60 } }
+  assert.deepEqual(['plan', 'code', null].map((kind) => [scored({ ranking, kind }).chosen.tool, scored({ ranking, kind }).kind]), [['claude', 'plan'], ['codex', 'code'], ['codex', 'code']])
+  for (const role of ['reviewer', 'gaps']) for (const kind of ['plan', 'orchestrate']) assert.equal(scored({ role, ranking, kind }).kind, 'review')
+  for (const role of ['worker', 'scout', 'variant']) for (const kind of ['orchestrate', 'design', 'toString']) assert.throws(() => scored({ role, kind }), new RegExp(`${kind}.*plan, write, code, screen, review, search`))
+})
+
+test('a model of a group is scored by the pace and the unused share of its own window', () => {
+  const day = 24 * HOUR, week = (percent) => ({ percent, resetAt: after(4 * day), windows: [{ spanMs: 7 * day, percent, resetAt: after(4 * day) }] })
+  const seen = (own, group) => dispatch({ 'agy/default': { ...week(own), at: after(0), groups: [{ id: '3p', ...week(group) }] } })
+  const route = (figures) => routeAgent({ policy: policy(['agy', 'claude']), catalog: catalog(['agy', 'claude'], { agy: GROUPED }), recommended: 'agy/claude-opus-5-5@high', ...figures })
+  // 80 used leave 5 a day, 40 used leave 15.
+  assert.deepEqual([label(route(seen(80, 40))), label(route(seen(40, 80)))], ['agy/claude-opus-5-5@high', 'claude/opus@high'])
+  assert.deepEqual(route(seen(40, 80)).skipped, [{ option: { tool: 'agy' }, reason: 'low-pace' }])
+  assert.deepEqual([seen(80, 40).unused.agy, seen(80, 40).unused.groups], [20, { 'agy/default': { '3p': 60 } }])
+  assert.deepEqual(seen(80, 40).pace.groups, { 'agy/default': { '3p': 15 } })
 })

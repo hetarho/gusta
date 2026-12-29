@@ -3,15 +3,19 @@ import { accountKey, BLOCKING, limitHolds, modelGroup } from './provider-limits.
 import { EFFORTS, parseRun } from './spec-format.mjs'
 import { capability, costOrder, familyTier, modelFamily, modelName, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
 import { BY_DIFFICULTY, OWN, modelChoice } from './agent-policy.mjs'
-import { AGENT_TOOLS } from './settings.mjs'
+import { AGENT_TOOLS, SETTINGS } from './settings.mjs'
 import { ORCHESTRATOR_PACE } from './orchestrator-tool.mjs'
+import { scoreRoutes } from './agent-score.mjs'
+import { WORK_KINDS } from './work-ranking.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // Which tool·model·effort a headless session runs on. The CLI decides it from the task's `run:`
 // (planned with `gusta agents`) and the SETTINGS `agents` policy, never the model of the session that
 // starts it.
-// Order of the tool: explicit --provider > a coordinator's preference (--prefer) that can run now > the task's run: > the
-// default. Order of the model: explicit --model > the owner's one model for the tool (SETTINGS agents-models) > the
+// The tool: explicit --provider, else the one of the best score (agent-score, ARCH-52) among those that can run now. A
+// coordinator's preference (--prefer) raises the score of what it names, and a task's run: names the class and the
+// effort, not the tool.
+// Order of the model: explicit --model > the owner's one model for the tool (SETTINGS agents-models) > the
 // preference > the task's run: > that of the difficulty, or none at the tool's own setting. Order of the effort: explicit
 // --effort > the owner's effort for the role (SETTINGS agents-efforts) > the preference > the task's run: > that of the
 // difficulty. It never changes the tool or the model. A reviewer takes the class of its worker's model, else of the
@@ -45,6 +49,17 @@ const reviewStart = ({ tool, model }) => ({ tier: Math.max(STARTS.leastReviewTie
 // settings sit nearest this score, the middle of both scales. It is also the level a tool without one is raised from.
 export const DEFAULT_SCORE = capability(2, 'high')
 
+// The kind of work of each scored role while its caller names none. A reviewer and a gap reading are always review.
+const KINDS = Object.freeze({ worker: 'code', scout: 'search', variant: 'screen', reviewer: 'review', gaps: 'review' })
+const DELEGATED_KINDS = WORK_KINDS.filter((kind) => kind !== 'orchestrate')
+// null: the score does not choose for the role (a probe, a coordinator).
+function kindOf(role, kind = null) {
+  if (kind === null || !Object.hasOwn(KINDS, role) || KINDS[role] === 'review') return KINDS[role] ?? null
+  if (!DELEGATED_KINDS.includes(kind)) throw new SkillPackageError(`알 수 없는 작업 종류: ${kind}. ${DELEGATED_KINDS.join(', ')} 중 선택하세요.`)
+  return kind
+}
+const MIN_PACE = Number(SETTINGS['agents-min-pace'].default)
+
 const scoreOf = ({ tool, model, effort }) => tool && model && effort ? capability(familyTier(tool, model).tier, effort) : null
 const costOf = ({ tool, model, effort }) => costOrder(familyTier(tool, model).tier, effort)
 const same = (a, b) => a.tool === b.tool && (a.model ?? null) === (b.model ?? null) && (a.effort ?? null) === (b.effort ?? null)
@@ -61,6 +76,8 @@ export function above(avoid) {
     return score !== null && score > (unknown.has(option.tool) ? Math.max(level, DEFAULT_SCORE) : level)
   }
 }
+// The order of two lists of numbers, by the first one that differs.
+const byKeys = (x, y) => { const index = x.findIndex((value, at) => value !== y[at]); return index < 0 ? 0 : x[index] - y[index] }
 // The lower median: the default sits mid-catalog and leans to the cheaper side of a tie.
 const median = (scores) => scores.length ? [...scores].sort((a, b) => a - b)[Math.floor((scores.length - 1) / 2)] : null
 const toolState = (entry) => entry?.status === SIGNED_OUT_FOR_PROJECTS ? SIGNED_OUT_FOR_PROJECTS : !entry?.installed ? 'not-installed' : entry.loggedIn === false && !entry.accounts?.some(account => account.loggedIn !== false) ? 'not-logged-in' : entry.status !== 'ok' ? 'unknown' : null
@@ -97,11 +114,15 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // and an option at switchAt or above goes behind the others. usage: { tool or tool/account: percent }, missing = unknown.
 // groups: { tool/account: { group id: percent } } (routingGroups), what a model of such a group (modelGroup) is compared by
 // in place of the figure of its account. Missing = what usage carries (routingUsage).
-// pace: { tool or tool/account: number or null } (routingPace), read with usage. It orders the accounts of one tool
-// under the switch, highest first, and never the tools. Missing = the pace on the catalog's account row.
-// fiveHour: { tool or tool/account: percent or null } (routingFiveHour). When it is handed in, an account whose share is
-// ORCHESTRATOR_PACE.fiveHourFull or more comes after the others, before the pace, under the switch and past it (ARCH-52).
-// Only callers that start a conversation's coordinator pass it.
+// kind: the kind of work (kindOf). ranking: the whole map of workRanking, null = every model counts the same. minPace: the
+// setting agents-min-pace, null = its default. They count for the scored roles, with the catalog alone: without it no
+// model of another tool is known, and nothing is scored.
+// pace, unused: { tool or tool/account: number or null } (routingLimits), read with usage, with those of the groups of
+// models as `groups`. The score reads them. Missing = the pace on the catalog's account row, and no unused share. For a
+// coordinator the pace orders the accounts of one tool under the switch, highest first, and never the tools.
+// fiveHour: { tool or tool/account: percent or null } (routingFiveHour). The score drops an account by it. For a
+// coordinator an account whose share is ORCHESTRATOR_PACE.fiveHourFull or more comes after the others, before the pace,
+// under the switch and past it (ARCH-52).
 // models: { tool: model, BY_DIFFICULTY or OWN } the owner chose for delegated sessions (modelsFromSettings). A tool
 // not named runs by difficulty. At OWN a session gets no model and no effort but those of a pin, of a preference or
 // of a worker's run: on the tool it names. It decides the model a tool runs, never which tool runs. Only callers that
@@ -110,20 +131,24 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // of the difficulty on every route, fitted to the model, and never stops a run. A probe takes none.
 // agents: a caller's plain tool list instead of a policy; a pin may leave it.
 // catalog: { tools, options } from agentCatalog or null.
-// explicit: { tool, model, effort } the user pinned; blocked: [{ tool, family?, families?, own?, model?, effort?, reason? }]
+// explicit: { tool, model, effort, account } the user pinned, the account with its tool; blocked: [{ tool, family?, families?, own?, model?, effort?, reason? }]
 // options this run must not take (a usage limit, a sign-in failure); worker: the reviewed worker's route.
 // avoid: routes whose units on this task ended it unfinished with nothing to show; unless pinned, an
 // option on another tool at their level or above, or on their tool above it, runs first (source escalated). A pinned
 // effort alone does not keep a preference on them.
 // preferred: [{ tool, model?, effort? }] (parsePreferences), what the coordinator would like, in order. A probe and a
-// coordinator ignore it. The first one that can run now is chosen (source preference), before the run: and the start.
+// coordinator ignore it. Each one that can run now has its score raised, and of equal ones the earlier runs (source
+// preference when one of them won).
 // preference, in the answer when there was one: { asked, passed: [{ option, reason }] }, passed being each one up to the
 // chosen that does not run as named. The chosen one is there too when the owner's settings or its model change it.
-// candidates: every usable option nearest first (chosen first) — the fallback order.
-export function routeAgent({ role = 'worker', difficulty = null, recommended = null, preferred = [], recovery = false, policy = null, usage = {}, groups = usage.groups ?? {}, pace = {}, fiveHour = null, agents = null, catalog = null, models = {}, efforts = {}, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
+// source: score = the score chose another tool than that of the run:, or than the first one without a run:.
+// candidates: every usable option (chosen first), the fallback order: one per account by the score, with `total` and
+// `parts` beside its capability `score`, then the other options nearest first. `lastResort` = every account dropped out.
+// skipped: also the accounts that dropped out, with low-pace, five-hour-full, nearly-empty or over-switch.
+export function routeAgent({ role = 'worker', difficulty = null, recommended = null, preferred = [], recovery = false, policy = null, usage = {}, groups = usage.groups ?? {}, pace = {}, unused = {}, fiveHour = null, kind = null, ranking = null, minPace = null, agents = null, catalog = null, models = {}, efforts = {}, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
   if (!ROUTE_ROLES.includes(role)) throw new Error(`unknown route role: ${role}`)
-  const roleStart = startOf(role, difficulty), reviewing = role === 'reviewer'
-  const pin = { tool: explicit.tool ?? null, model: explicit.model ?? null, effort: explicit.effort ?? null }
+  const roleStart = startOf(role, difficulty), reviewing = role === 'reviewer', work = kindOf(role, kind)
+  const pin = { tool: explicit.tool ?? null, model: explicit.model ?? null, effort: explicit.effort ?? null, account: explicit.account ?? null }
   const pinned = Boolean(pin.tool || pin.model || pin.effort)
   const parsed = typeof recommended === 'string' ? parseRun(recommended) : recommended ?? null
   // A probe, a variant, a scout and a gap reading take no run:: one default, so A/B variants stay comparable.
@@ -178,7 +203,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   }
   const exclusions = new Set(policy?.excludedAccounts ?? [])
   const choices = (tool) => (tools.get(tool)?.accounts ?? [{ label: DEFAULT_ACCOUNT }]).filter(account =>
-    account.loggedIn !== false && !exclusions.has(accountKey(tool, account.label)))
+    account.loggedIn !== false && !exclusions.has(accountKey(tool, account.label)) && (!pin.account || tool !== pin.tool || account.label === pin.account))
   const atSwitch = ({ tool, model }, { label, usage: observed }) => {
     const key = accountKey(tool, label), group = modelGroup(tool, model)
     const share = group ? groups[key]?.[group] : usage[key] ?? observed?.percent ?? (label === DEFAULT_ACCOUNT ? usage[tool] : null)
@@ -193,6 +218,14 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const fiveHourFull = (tool, { label }) => {
     const key = accountKey(tool, label), share = fiveHour[key] !== undefined ? fiveHour[key] : label === DEFAULT_ACCOUNT ? fiveHour[tool] : null
     return (share ?? 0) >= ORCHESTRATOR_PACE.fiveHourFull
+  }
+  // What the score counts of an account for a route. A model of a group with its own window has the figures of that window
+  // and no five-hour share.
+  const figuresOf = (route, account) => {
+    const key = accountKey(route.tool, account.label), group = modelGroup(route.tool, route.model)
+    if (group) return { pace: pace.groups?.[key]?.[group] ?? null, unused: unused.groups?.[key]?.[group] ?? null, fiveHour: null }
+    const own = (figures) => figures?.[key] ?? (account.label === DEFAULT_ACCOUNT ? figures?.[route.tool] : null) ?? null
+    return { pace: paceOf(route.tool, account), unused: own(unused), fiveHour: own(fiveHour) }
   }
   const blockOn = (route, account, blocks = blocked) => blocks.find(pattern => (!pattern.account || pattern.account === account.label) && limitHolds(pattern, route))
   // The account a settled route runs on. undefined: none can take it.
@@ -238,19 +271,92 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     ? { ...option, account } : option
   // A preference has its account already.
   const withAccount = option => option.account ? option : onAccount(option, pick(option)?.label)
-  // base: the order that holds without a preference, its first one chosen.
+  // One entry for each account that can run a tool: the first of the tool's options in `chain` that it takes, by `rank`:
+  // those that follow the avoided routes (and beside a preference take the difficulty), those that reach the class of a
+  // reviewer or the recovery floor, those under the switch. What stands behind by one of these is not scored against the
+  // rest. `soft` puts behind, once accounts dropped out: a tool whose models are unread, a class away from the asked one
+  // or a stand-in for a blocked combination, a tool that ended with nothing.
+  const seatsOf = (chain, wishes, raised) => {
+    const lead = Math.min(...chain.map((option) => lacks.get(option)))
+    const seat = (route, account, more) => ({ tool: route.tool, model: route.model ?? null, account: account.label, route, order: order(route.tool),
+      tier: route.model ? familyTier(route.tool, route.model).tier : askedTier, ...figuresOf(route, account), ...more })
+    const past = (route, account) => Number(atSwitch(route, account))
+    const liked = wishes.flatMap(({ route, blocks, index }) => choices(route.tool).filter((account) => !blockOn(route, account, blocks))
+      .map((account) => seat(route, account, { wish: index, order: index - preferred.length, rank: [0, chain.length ? lead : 0, past(route, account)], soft: [0, 0, 0] })))
+    // The class of a pinned model or of the owner's one is not asked for, and that of a reviewer is in `rank`. While an
+    // account takes the model of the run:, another one of that tool stands behind it.
+    const own = available && !over(available) ? settle(available) : null
+    const astray = ({ tool, model }) => reviewing || pin.model || !model || chosenModels.has(tool) ? 0
+      : own?.tool === tool && own.model !== model ? 1 : Math.abs(familyTier(tool, model).tier - askedTier)
+    // An option in place of a nearer combination that is blocked alone (an overload). An effort that is pinned or set for
+    // the role leaves no nearer one.
+    const away = (route) => Math.abs(scoreOf(route) - target)
+    const standsIn = (option, account) => !pin.effort && !roleEffort && scoreOf(option) !== null && blocked.some((block) => block.tool === option.tool && scoreOf(block) !== null &&
+      (!block.account || block.account === account.label) && away(block) < away(option))
+    const plain = [...new Set(chain.map(({ tool }) => tool))].flatMap((tool) => choices(tool).flatMap((account) => chain
+      .filter((option) => option.tool === tool && !blockOn(option, account))
+      .map((option) => seat(option, account, { rank: [(raised && !up(option)) || (wishes.length && unapplied(option)) ? 1 : 0, lacks.get(option), past(option, account)],
+        soft: [stateOf(tool) === 'unknown' ? 1 : 0, astray(option) || Number(standsIn(option, account)), raised && avoid.some((route) => route.tool === tool) ? 1 : 0] }))
+      .sort((x, y) => byKeys(x.rank, y.rank)).slice(0, 1)))
+    const seats = [...liked, ...plain]
+    return seats.filter((entry, index) => seats.findIndex((other) => other.account === entry.account && same(other.route, entry.route)) === index)
+  }
+  // The seats of the first rank in the order they run, best first, those of the ranks behind it, and which of the first
+  // rank dropped out.
+  const rate = (seats) => {
+    const ranks = [...new Set(seats.map(({ rank }) => rank.join()))].map((key) => seats.filter(({ rank }) => rank.join() === key)).sort(([x], [y]) => byKeys(x.rank, y.rank))
+    const rated = ranks.map((entries) => {
+      const { ordered, dropped } = scoreRoutes(entries, { kind: work, ranking, minPace: minPace ?? MIN_PACE, author: reviewing && worker?.tool ? worker : null, preferred: ({ wish }) => wish !== undefined })
+      return { dropped, order: ordered[0].lastResort ? ordered : [...ordered.sort((x, y) => byKeys(x.soft, y.soft)), ...dropped] }
+    })
+    return { first: rated[0].order, later: rated.slice(1).flatMap((entry) => entry.order), dropped: rated[0].dropped }
+  }
+  const scoredOption = ({ route, account, score: total, parts, lastResort }) => ({ ...onAccount({ tool: route.tool, model: route.model ?? null, effort: route.effort ?? null }, account),
+    score: scoreOf(route), total, parts, ...(lastResort ? { lastResort } : {}) })
+  // base: the order that holds without the score and without a preference. why: its source.
   const result = (base, why, skipped) => {
-    const { wishes, preference, chain, source } = prefer(base, why)
-    if (!wishes.length) {
+    const { judged, chain, source, raised } = prefer(base, why), wishes = judged.filter(({ reason }) => !reason)
+    if (!work || !catalog || !(chain.length || wishes.length)) {
       const { score, ...chosen } = chain[0] ?? {}
-      return answer(chain.length ? chosen : null, source, chain, skipped, preference)
+      return answer(chain.length ? chosen : null, source, chain, skipped, told(judged, chain[0]))
     }
-    const order = [...wishes.map((route) => ({ ...route, score: scoreOf(route) })), ...chain]
-    return answer(wishes[0], 'preference', order.filter((option, index) => order.findIndex((other) => same(other, option)) === index), skipped, preference)
+    const { first, later, dropped } = rate(seatsOf(chain, wishes, raised)), best = first[0]
+    // Whether the score would have chosen another route without the avoided ones.
+    const left = raised && !same(rate(seatsOf(base, wishes, false)).first[0].route, best.route)
+    // Behind the first rank the options keep the order they have without the score.
+    const at = (route) => { const index = chain.findIndex((option) => same(option, route)); return index < 0 ? chain.length : index }
+    const open = chain.filter((option) => ![...first, ...later].some(({ route }) => same(route, option)))
+    const behindFirst = [...later.map((entry) => [at(entry.route), scoredOption(entry)]), ...open.map((option) => [at(option), option])].sort(([x], [y]) => x - y)
+    const candidates = [...first.map(scoredOption), ...behindFirst.map(([, option]) => option)]
+    const { score, total, parts, lastResort, ...chosen } = candidates[0]
+    // Why a preference that could run did not: it dropped out, or another one scored higher.
+    const lost = (index) => dropped.find(({ wish }) => wish === index)?.reasons[0] ?? 'lower-score'
+    const out = [...dropped.filter((entry) => entry.tool !== best.tool || entry.account !== best.account).flatMap(({ tool, account, reasons }) => reasons.map((reason) => ({ option: onAccount({ tool }, account), reason }))),
+      ...later.filter((entry) => entry.rank[2] > best.rank[2] && !first.some(({ tool, account }) => tool === entry.tool && account === entry.account) && !skipped.some(({ option, reason }) => option.tool === entry.tool && reason === 'over-switch'))
+        .map(({ tool, account }) => ({ option: onAccount({ tool }, account), reason: 'over-switch' }))]
+    const once = out.filter((entry, index) => out.findIndex(({ option, reason }) => reason === entry.reason && option.tool === entry.option.tool && option.account === entry.option.account) === index)
+    return answer(chosen, best.wish !== undefined ? 'preference' : left ? 'escalated' : scoredSource(chosen, chain[0], source),
+      candidates, [...skipped, ...once],
+      told(judged.map((wish, index) => ({ ...wish, reason: wish.reason ?? (index === best.wish ? null : lost(index)) })), chosen))
+  }
+  // The label of a route that no preference named: base is the first option without the score, source its label.
+  const scoredSource = (chosen, base, source) => {
+    if (!['task', 'default', 'nearest'].includes(source)) return source
+    if (available && same(chosen, settle(available))) return 'task'
+    if (chosen.tool === base.tool) return source === 'task' ? 'nearest' : source
+    return source === 'nearest' && !reviewing ? source : 'score'
+  }
+  // What the answer says of the preferences: each one before the one that runs, and those that do not run as named. One
+  // that the order without a preference runs after all is not passed over.
+  const told = (judged, chosen) => {
+    if (!judged.length) return null
+    const ran = judged.findIndex(({ reason, route }) => !reason || (chosen && route && same(route, chosen)))
+    const passed = judged.slice(0, ran < 0 ? judged.length : ran + 1).map((wish, index) => index === ran ? { ...wish, reason: null } : wish).filter(({ reason, changed }) => reason ?? changed)
+    return { asked: preferred, passed: passed.map(({ option, reason, changed }) => ({ option, reason: reason ?? changed })) }
   }
   const answer = (chosen, source, candidates, skipped, preference) => ({ role, chosen: chosen ? withAccount(chosen) : null,
     source: chosen && own(chosen.tool) && !chosen.model && ['task', 'default', 'nearest'].includes(source) ? 'own' : chosenModels.has(chosen?.tool) && ['task', 'default'].includes(source) ? 'setting' : source,
-    recommended: label, score: chosen ? scoreOf(chosen) : null, candidates: candidates.map(withAccount), skipped,
+    ...(work ? { kind: work } : {}), recommended: label, score: chosen ? scoreOf(chosen) : null, candidates: candidates.map(withAccount), skipped,
     ...(preference ? { preference } : {}), ...warningOf(chosen) })
   const warningOf = (chosen) => {
     const warnings = [
@@ -264,8 +370,8 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   // A named difficulty would change nothing on a tool that runs at its own setting without a model, so its caller refuses
   // that route: it is no option beside a preference, and a preference must not bring it about.
   const unapplied = ({ tool, model }) => Boolean(difficulty) && own(tool) && !model && !toolState(tools.get(tool))
-  // What a preference runs as, { route, account, changed? }, or the reason why it cannot run now. changed: why it does not
-  // run as named.
+  // What a preference runs as, { route, account, blocks, changed? }, or the reason why it cannot run now. blocks: what
+  // holds its accounts. changed: why it does not run as named.
   const wishRoute = ({ tool, model, effort }, chain) => {
     if (pin.tool || pin.model) return { reason: 'pinned' }
     if (!listedTools.includes(tool)) return { reason: 'not-in-policy' }
@@ -290,16 +396,18 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     if (!account) return { reason: choices(tool).length ? blockOf(route, blocks)?.reason ?? 'blocked' : 'not-in-policy' }
     const changed = model && model !== route.model ? 'agents-models' : !effort || effort === route.effort ? null
       : roleEffort ? 'agents-efforts' : pin.effort ? 'pinned' : 'effort-unsupported'
-    return { route, account, changed }
+    return { route, account, blocks, changed }
   }
-  // The routes of the preferences that can run, in order, as { wishes, preference, chain, source }. base, why: the order
-  // without one and its source. One that does not follow the avoided routes is passed over, and then the order behind it
-  // follows them as well, whatever effort is pinned. One past the switch is passed over while another that follows is not.
-  // The order behind them has only the options that take the difficulty, while there is one.
+  // The preferences as read now, in order, each with its reason when it cannot run, and the order behind them: { judged,
+  // chain, source, raised }. base, why: the order without one and its source. raised: whether one of these follows the
+  // avoided routes, and then such ones go first. One that does not follow them is passed over, and then the order behind it follows them as well, whatever
+  // effort is pinned. One past the switch is passed over while another that follows is not. The order behind them has only
+  // the options that take the difficulty, while there is one.
   const prefer = (all, why) => {
-    if (!preferred.length || ['probe', 'coordinator'].includes(role)) return { wishes: [], chain: all, source: why }
+    const plain = { judged: [], chain: all, source: why, raised: avoid.length > 0 && !pinned && all.some(up) }
+    if (!preferred.length || !work) return plain
     const others = all.filter((option) => !unapplied(option)), base = others.length ? others : all
-    const read = preferred.map((option) => ({ option, ...wishRoute(option, base) }))
+    const read = preferred.map((option, index) => ({ option, index, ...wishRoute(option, base) }))
     const able = read.filter(({ reason }) => !reason)
     // With no order behind them the next preference is the only other option: one that differs, else the same again.
     const rules = others.length ? [higher] : [higher, (route) => !avoid.some((tried) => same(tried, route))]
@@ -308,13 +416,10 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     const past = ({ route, account }) => atSwitch(route, account)
     const under = [...others.filter(up).map((route) => ({ route, account: accountFor(route) })), ...able.filter(({ route }) => follows(route))].some((next) => next.account && !past(next))
     const judged = read.map((wish) => ({ ...wish, reason: wish.reason ?? (!follows(wish.route) ? 'avoided' : under && past(wish) ? 'over-switch' : null) }))
-    const [chain, source] = judged.some(({ reason }) => reason === 'avoided') ? raise(base, why) : [base, why]
-    const at = judged.findIndex(({ reason }) => !reason)
-    // With no wish left, one that the order behind them runs after all is not passed over.
-    const ran = at < 0 && chain.length ? judged.findIndex(({ route }) => route && same(route, chain[0])) : at
-    const passed = judged.slice(0, ran < 0 ? judged.length : ran + 1).map((wish, index) => index === ran ? { ...wish, reason: null } : wish).filter(({ reason, changed }) => reason ?? changed)
-    return { chain, source, wishes: judged.filter(({ reason }) => !reason).map(({ route, account }) => onAccount(route, account.label)),
-      preference: { asked: preferred, passed: passed.map(({ option, reason, changed }) => ({ option, reason: reason ?? changed })) } }
+    const following = base.some(up) || judged.some(({ reason }) => !reason)
+    if (!judged.some(({ reason }) => reason === 'avoided')) return { judged, chain: base, source: why, raised: avoid.length > 0 && !pinned && following }
+    const [chain, source] = raise(base, why)
+    return { judged, chain, source, raised: following }
   }
   if (!catalog) {
     // Taken as written: the pin or the task's run:, then (unless a tool is pinned) the other allowed
@@ -418,6 +523,8 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   // A pinned effort moves the start and leaves its model tier. It does not move a reviewer's, whose options stand at
   // the effort of the start.
   const wanted = (defaulted || reviewing) && start ? { tier: start.tier, effort: (reviewing ? null : pin.effort) ?? start.effort } : null
+  // The class the work asks for: that of the start, else that of the run:. A tie of the distance goes to it.
+  const askedTier = wanted?.tier ?? (rec ? familyTier(rec.tool, rec.model).tier : null)
   const target = wanted ? capability(wanted.tier, wanted.effort) : defaulted ? DEFAULT_SCORE : rec ? scoreOf(rec) : median(usable.map((option) => option.score))
   const floor = recovery && target !== null && !defaulted && !reviewing ? target : -Infinity
   // An unknown capability is the tool's own level: never below the floor and at no distance from the target.
@@ -432,12 +539,10 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     ? [over(option) ? 1 : 0, order(option.tool), option.cost, -option.score, option.rank ?? 0]
     : [lack(option), over(option) ? 1 : 0, other(option) ? 0 : 1, planned(option) ? 0 : 1,
         known(option) ? Math.abs((option.near ?? option.score) - (target ?? option.score)) : 0,
-        wanted && option.model && familyTier(option.tool, option.model).tier !== wanted.tier ? 1 : 0,
+        askedTier !== null && option.model && familyTier(option.tool, option.model).tier !== askedTier ? 1 : 0,
         known(option) ? Math.abs(option.score - (option.near ?? option.score)) : 0, option.cost, order(option.tool), option.rank ?? 0]
   const compare = (a, b) => {
-    const [x, y] = [key(a), key(b)]
-    for (let index = 0; index < x.length; index++) if (x[index] !== y[index]) return x[index] - y[index]
-    return a.tool.localeCompare(b.tool) || (a.model ?? '').localeCompare(b.model ?? '')
+    return byKeys(key(a), key(b)) || a.tool.localeCompare(b.tool) || (a.model ?? '').localeCompare(b.model ?? '')
   }
   // The recommended model may be one the catalog folded into another of its tier: it still runs as written. It is no
   // option of a reviewer, whose blocked ones are left out below, at the effort they would run at.
@@ -521,5 +626,7 @@ export async function routeNamed(options, read) {
   return kept ? filled : asWritten
 }
 
-// The route a dispatch record, manifest and job carry: what ran and why.
-export const routeRecord = (route) => route.chosen ? { ...route.chosen, source: route.source, recommended: route.recommended, ...(route.preference ? { preference: route.preference } : {}), ...(route.warning ? { warning: route.warning } : {}) } : null
+// The route a dispatch record, manifest and job carry: what ran and why, with the parts of its own score.
+export const routeRecord = (route) => route.chosen ? { ...route.chosen, source: route.source, recommended: route.recommended,
+  ...(route.kind ? { kind: route.kind } : {}), ...(route.candidates?.[0]?.parts ? { parts: route.candidates[0].parts } : {}),
+  ...(route.preference ? { preference: route.preference } : {}), ...(route.warning ? { warning: route.warning } : {}) } : null

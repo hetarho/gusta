@@ -47,7 +47,7 @@ test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 
     const dry = await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)
     assert.deepEqual([dry.reason, dry.agents], [undefined, ['claude', 'codex', 'agy']])
     assert.deepEqual(dry.routing.map(({ task, run, source, policy, warning }) => [task, run, source, policy, warning]), [
-      ['T001', 'claude/sonnet@high', 'task', 'default', undefined], ['T002', 'codex/sol@high', 'task', 'default', undefined], ['T003', 'claude/opus@high', 'default', 'default', undefined],
+      ['T001', 'claude/sonnet@high', 'task', 'default', undefined], ['T002', 'claude/opus@high', 'score', 'default', undefined], ['T003', 'claude/opus@high', 'default', 'default', undefined],
     ])
     // A named tool takes a run: on it as written, and a unit without one gets the model and the effort of its difficulty.
     const pinned = async (options, injected) => (await vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', dryRun: true, ...options }, { ...deps, ...injected })).routing.map(({ task, run, source }) => [task, run, source])
@@ -61,7 +61,7 @@ test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 
     assert.deepEqual(await pinned({}, unread), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude', 'explicit']])
     // By difficulty: the run: of the task, else a loop unit's start.
     await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n${BY_DIFFICULTY}`)
-    assert.deepEqual((await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)).routing.map(({ run, source }) => [run, source]), [['claude/sonnet@high', 'task'], ['codex/sol@high', 'task'], ['claude/opus@high', 'default']])
+    assert.deepEqual((await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)).routing.map(({ run, source }) => [run, source]), [['claude/sonnet@high', 'task'], ['claude/opus@high', 'score'], ['claude/opus@high', 'default']])
     assert.deepEqual(await pinned({ tasks: 'T001 T003' }), [['T001', 'claude/sonnet@high', 'explicit'], ['T003', 'claude/opus@high', 'explicit']])
     // The named tool still runs when the catalog calls it signed out.
     assert.deepEqual(await pinned({ tasks: 'T001 T003' }, { catalog: () => buildCatalog({ claude: { ...CLAUDE, loggedIn: false }, codex: CODEX }, ['claude', 'codex']) }), [['T001', 'claude/sonnet@high', 'explicit'], ['T003', 'claude', 'explicit']])
@@ -101,7 +101,8 @@ test('--provider만 준 loop는 run: 없는 태스크의 단위와 그 리뷰어
     await plan(root, runs, agents)
     const seen = [], unit = complete(root, [])
     const execute = async (options, job) => {
-      seen.push([job.role, job.route])
+      const { parts, ...route } = job.route
+      seen.push([job.role, route, Boolean(parts)])
       return job.role === 'reviewer' ? { exitCode: 0, result: { verdict: 'approved', summary: 'fine', findings: [] } } : unit(options, job)
     }
     const result = await vibeLoop({ targetRoot: root, tag: 'route8', maxUnits: 1, provider: 'claude', review: 'all', reviewerProvider: 'codex' }, { catalog: catalog(['claude', 'codex']), preflight: passed, execute })
@@ -110,12 +111,12 @@ test('--provider만 준 loop는 run: 없는 태스크의 단위와 그 리뷰어
   }
   const [open, planned] = await Promise.all([ran('claude,codex', {}), ran('?', { T001: 'claude/sonnet@low' })])
   assert.deepEqual(open, [
-    ['unit', { tool: 'claude', model: 'opus', effort: 'high', source: 'explicit', recommended: null }],
-    ['reviewer', { tool: 'codex', model: 'sol', effort: 'high', source: 'explicit', recommended: null }],
+    ['unit', { tool: 'claude', model: 'opus', effort: 'high', source: 'explicit', recommended: null, kind: 'code' }, true],
+    ['reviewer', { tool: 'codex', model: 'sol', effort: 'high', source: 'explicit', recommended: null, kind: 'review' }, true],
   ])
   assert.deepEqual(planned, [
-    ['unit', { tool: 'claude', model: 'sonnet', effort: 'low', source: 'explicit', recommended: 'claude/sonnet@low' }],
-    ['reviewer', { tool: 'codex', model: 'terra', effort: 'high', source: 'explicit', recommended: 'claude/sonnet@low' }],
+    ['unit', { tool: 'claude', model: 'sonnet', effort: 'low', source: 'explicit', recommended: 'claude/sonnet@low', kind: 'code' }, false],
+    ['reviewer', { tool: 'codex', model: 'terra', effort: 'high', source: 'explicit', recommended: 'claude/sonnet@low', kind: 'review' }, true],
   ])
 })
 
@@ -136,7 +137,7 @@ test('loop는 단위마다 그 태스크의 run:을 agents 안에서 배정해 �
   const dry = await vibeLoop({ targetRoot: root, tag: 'route2', dryRun: true }, { ...deps, execute: () => assert.fail('no unit') })
   assert.deepEqual([dry.provider, dry.agents, dry.modelRequests], ['route', ['claude', 'codex'], 0])
   assert.deepEqual(dry.routing.map(({ task, recommended, run, source }) => [task, recommended, run, source]), [
-    ['T001', 'codex/sol@high', 'codex/sol@high', 'task'],
+    ['T001', 'codex/sol@high', 'claude/opus@high', 'score'],
     ['T002', 'codex/terra@max', 'claude/sonnet@max', 'nearest'],
     // No run: the first allowed tool at a loop unit's start.
     ['T003', null, 'claude/opus@high', 'default'],
@@ -145,10 +146,12 @@ test('loop는 단위마다 그 태스크의 run:을 agents 안에서 배정해 �
   const result = await vibeLoop({ targetRoot: root, tag: 'route2', maxUnits: 3 }, deps)
   assert.equal(result.ok, true, result.error)
   const routes = Object.fromEntries(seen.map(({ task, route }) => [task, route]))
-  assert.deepEqual(routes, {
-    T001: { tool: 'codex', model: 'sol', effort: 'high', source: 'task', recommended: 'codex/sol@high' },
-    T002: { tool: 'claude', model: 'sonnet', effort: 'max', source: 'nearest', recommended: 'codex/terra@max' },
-    T003: { tool: 'claude', model: 'opus', effort: 'high', source: 'default', recommended: null },
+  // Each record carries the parts of its own score.
+  assert.ok(Object.values(routes).every(({ parts }) => parts.performance === 1 && parts.preference === 1))
+  assert.deepEqual(Object.fromEntries(Object.entries(routes).map(([task, { parts, ...route }]) => [task, route])), {
+    T001: { tool: 'claude', model: 'opus', effort: 'high', source: 'score', recommended: 'codex/sol@high', kind: 'code' },
+    T002: { tool: 'claude', model: 'sonnet', effort: 'max', source: 'nearest', recommended: 'codex/terra@max', kind: 'code' },
+    T003: { tool: 'claude', model: 'opus', effort: 'high', source: 'default', recommended: null, kind: 'code' },
   })
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
   assert.deepEqual(Object.fromEntries(manifest.dispatches.map((entry) => [entry.task, entry.route])), routes)
@@ -182,7 +185,7 @@ test('내장 어댑터 단위는 route의 도구·모델·에포트로 실행된
 // A unit that did the work and handed the rest on (continue, its changes kept as the snapshot) is not stuck.
 test('a continue that leaves its work uncommitted keeps the task route for the next unit', async (t) => {
   const { root } = await fixture(t, 1)
-  await plan(root, { T001: 'codex/terra@high' }, 'claude,codex')
+  await plan(root, { T001: 'codex/terra@high' }, 'codex,claude')
   const seen = []
   const result = await vibeLoop({ targetRoot: root, tag: 'route6', maxUnits: 3 }, { catalog: catalog(['claude', 'codex']), preflight: passed,
     execute: async (options, job) => {
@@ -199,7 +202,7 @@ test('a continue that leaves its work uncommitted keeps the task route for the n
 // The same route kept failing one task with nothing to show while another tool could have run it.
 test('a task left unfinished with no commit or newly checked acceptance runs its next unit on another tool or a higher tier, recorded as decided', async (t) => {
   const { root } = await fixture(t, 1)
-  await plan(root, { T001: 'codex/terra@high' }, 'claude,codex')
+  await plan(root, { T001: 'codex/terra@high' }, 'codex,claude')
   const seen = []
   // Each stalled unit leaves only an uncommitted note (kept as its snapshot), as in the field.
   const blocked = { exitCode: 0, result: { kind: 'task', id: 'T001', outcome: 'blocked', pushed: false, next: 'wait', blocker: { dependency: 'an independent reviewer', resume: 'a review exists' } } }
@@ -212,9 +215,9 @@ test('a task left unfinished with no commit or newly checked acceptance runs its
     },
   })
   assert.equal(result.ok, true, result.error)
-  assert.deepEqual(seen.map((route) => `${route.tool}/${route.model}@${route.effort} ${route.source}`), ['codex/terra@high task', 'claude/sonnet@high escalated', 'claude/sonnet@xhigh escalated'])
+  assert.deepEqual(seen.map((route) => `${route.tool}/${route.model}@${route.effort} ${route.source}`), ['codex/terra@high task', 'claude/sonnet@high escalated', 'codex/terra@xhigh escalated'])
   const events = (await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((event) => event.type === 'route-escalated')
-  assert.deepEqual(events.map(({ from, to }) => [from, to]), [['codex/terra@high', 'claude/sonnet@high'], ['codex/terra@high, claude/sonnet@high', 'claude/sonnet@xhigh']])
+  assert.deepEqual(events.map(({ from, to }) => [from, to]), [['codex/terra@high', 'claude/sonnet@high'], ['codex/terra@high, claude/sonnet@high', 'codex/terra@xhigh']])
   const { summary } = await runEnd(result)
   assert.equal(summary.inbox.decided, 2)
   assert.match(summary.judgment.items[0].text, /^T001 배정을 codex\/terra@high에서 claude\/sonnet@high\(으\)로 바꿨다: /)

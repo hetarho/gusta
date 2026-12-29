@@ -351,8 +351,16 @@ function perAccount(store, tools, read) {
   }
   return figures
 }
-// The pace number of every account, keyed like routingUsage. null = no pace.
-export const routingPace = (store, tools, now) => perAccount(store, tools, (tool, account) => accountPace(store, tool, account, now)?.pace ?? null)
+// One number of accountPace for every account, keyed like routingUsage, null = none. It carries those of the groups of
+// models as `groups`, out of its keys: { <tool>/<account>: { <group id>: number or null } }.
+function paceNumbers(store, tools, now, name) {
+  const read = (tool, account, model) => accountPace(store, tool, account, now, model)?.[name] ?? null
+  // A family word stands for a model of its group.
+  const groups = Object.fromEntries(Object.keys(store?.usage ?? {}).map((key) => key.split('/')).filter(([tool]) => Object.hasOwn(USAGE_GROUPS, tool)).map(([tool, account = DEFAULT_ACCOUNT]) =>
+    [accountKey(tool, account), Object.fromEntries(Object.entries(USAGE_GROUPS[tool]).map(([id, [family]]) => [id, read(tool, account, family)]))]))
+  return Object.defineProperty(perAccount(store, tools, (tool, account) => read(tool, account)), 'groups', { value: groups })
+}
+export const routingPace = (store, tools, now) => paceNumbers(store, tools, now, 'pace')
 // The five-hour share of every account, keyed like routingPace. null = no running window of five hours.
 export const routingFiveHour = (store, tools, now) => perAccount(store, tools, (tool, account) => fiveHourShare(store, tool, account, now))
 // The percent a session counts by: that of the group of its model, else the account's figure. null without one.
@@ -402,10 +410,11 @@ export function activeLimits(store, now) {
   return active
 }
 // What one dispatch routes by, from one read of the store at one time: a caller that reuses its catalog passes all of
-// it, so the accounts are ordered by the pace of now and not by the one on the catalog's rows.
+// it, so the score counts the figures of now and not the pace on the catalog's rows. unused: the unused percent of the
+// longest window, as pace.
 export function routingLimits(store, tools, now) {
   const usage = routingUsage(store, tools, now)
-  return { held: activeLimits(store, now), usage, groups: usage.groups, pace: routingPace(store, tools, now), fiveHour: routingFiveHour(store, tools, now) }
+  return { held: activeLimits(store, now), usage, groups: usage.groups, pace: routingPace(store, tools, now), unused: paceNumbers(store, tools, now, 'unused'), fiveHour: routingFiveHour(store, tools, now) }
 }
 // The models a limit or a failure is on: nothing for all of its tool and account.
 export const modelsOf = ({ family, families, own }) => ({ ...(family ? { family } : {}), ...(families ? { families } : {}), ...(own ? { own } : {}) })
