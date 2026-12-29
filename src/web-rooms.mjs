@@ -21,6 +21,7 @@ import { ownSetting } from './own-model.mjs'
 import { endCutTurns, goingOn, openFrames, saveCutTurn } from './web-turns.mjs'
 import { projectAccess } from './host-users.mjs'
 import { heldDecision, heldFrames, keptMessages, proposalGone } from './web-waiting.mjs'
+import { sweepLine } from './host-sweep.mjs'
 import { findWorkspace, followLand, hasStart, removeWorkspace, sweepWorkspaces, takeKit, workFolderHome } from './web-workspaces.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { getPackageInfo } from './package-info.mjs'
@@ -517,6 +518,8 @@ export function create(context) {
         break
       case 'answer':
         talk.turn = false
+        // It looks later: what starts at once keeps the folder.
+        sweepAfter(room, talk)
         // Not now: the engine first starts the turn of what waits in it.
         if (held.first(talk.key)) setImmediate(() => giveHeld(talk.key))
         talk.approval = frame.approval || false
@@ -553,6 +556,7 @@ export function create(context) {
         session.notice = frame.text
         break
       case 'fatal':
+        if (talk.turn) sweepAfter(room, talk)
         drop(talk)
         talk.stopped = true
         break
@@ -1059,13 +1063,15 @@ export function create(context) {
   const answers = talk => talk.turn || Boolean(talk.session?.taken || talk.session?.turns.size)
 
   // Removes the workspaces of the room whose work has landed (WEB-41) and answers as `sweepWorkspaces` does, one sweep
-  // of a room at a time. `sender`: a conversation whose message is on its way. A message into a conversation the sweep
-  // found at rest waits in `open` until it has ended: its folder may be going.
-  function sweep(room, { sender = null, remove = true, sizes = true } = {}) {
+  // of a room at a time. `sender`: a conversation whose message is on its way. `only`: the one conversation whose folder
+  // is looked at. A message into a conversation the sweep found at rest waits in `open` until it has ended: its folder
+  // may be going.
+  function sweep(room, { sender = null, only, remove = true, sizes = true } = {}) {
     return inTurn(room, async () => {
       const { root } = room.project
-      const [states, users] = await atWork(room, sender)
-      const args = { root, conversations: states, remove, sizes }
+      const [all, users] = await atWork(room, sender)
+      const states = only ? all.filter(({ id }) => id === only) : all
+      const args = { root, conversations: states.map(({ id, busy: works }) => ({ id, busy: works })), ...(only && { only }), remove, sizes }
       const done = Promise.resolve(users ? users.invoke('./web-workspaces.mjs', 'sweepWorkspaces', args) : workspaces.sweepWorkspaces(args, { now: clock }))
       return going(room, remove ? states.filter(({ busy: works }) => !works).map(state => state.id) : [], done)
     })
@@ -1079,8 +1085,9 @@ export function create(context) {
     return result
   }
 
-  // [[{ id, busy, at }] of the room's conversations, the project user]. `busy`: a turn or a run works in it, it waits for
-  // an answer or a message is on its way into it. No wait between its answer and `going`: what begins later finds that.
+  // [[{ id, busy, asks }] of the room's conversations, the project user]. `busy`: a turn or a run works in it, or a
+  // message is on its way or waits to start a turn. `asks`: it waits for an answer or has stopped, which keeps no folder
+  // from the sweep and holds back the owner's removal. No wait between its answer and `going`: what begins later finds that.
   async function atWork(room, sender) {
     const { id, root } = room.project
     const { conversations: all } = await conversations.list(room.place, { limit: Infinity })
@@ -1088,11 +1095,12 @@ export function create(context) {
     const runs = new Set()
     for (const entry of all) if (await store.runs(entry.id)) runs.add(entry.id)
     const users = await access()
-    return [all.map(({ id: talkId, state, at }) => {
-      const talk = room.talks.get(talkId)
-      const busyNow = talkId === sender?.id || state !== 'idle' || runs.has(talkId) || kept.due(`${id}/${talkId}`).length > 0
-        || Boolean(talk && (!admits(room, talk) || answers(talk))) || [...onWay].some(way => way.room === room && way.talk?.id === talkId)
-      return { id: talkId, busy: busyNow, at }
+    return [all.map(({ id: talkId, state }) => {
+      const talk = room.talks.get(talkId), key = `${id}/${talkId}`
+      const busyNow = talkId === sender?.id || runs.has(talkId) || kept.due(key).length > 0 || goesOn.has(key) || Boolean(held.first(key))
+        || Boolean(talk && (busy(talk) || answers(talk) || talk.session?.waiting.size))
+        || [...onWay].some(way => way.room === room && way.talk?.id === talkId)
+      return { id: talkId, busy: busyNow, asks: state !== 'idle' || Boolean(talk && !admits(room, talk)) }
     }), users]
   }
 
@@ -1118,7 +1126,7 @@ export function create(context) {
       const [states, users] = await atWork(room, null)
       const state = states.find(({ id }) => id === conversation)
       if (!state) throw refuse(404, 'Unknown conversation.')
-      if (state.busy) throw refuse(409, t('This conversation is working in its workspace or waits for an answer. Remove it when the work has ended.',
+      if (state.busy || state.asks) throw refuse(409, t('This conversation is working in its workspace or waits for an answer. Remove it when the work has ended.',
         '이 대화가 작업 공간에서 작업 중이거나 답을 기다리고 있습니다. 작업이 끝난 뒤 지우세요.'))
       const args = { root: room.project.root, conversation }
       const done = Promise.resolve(users ? users.invoke('./web-workspaces.mjs', 'removeWorkspace', args) : workspaces.removeWorkspace(args))
@@ -1135,6 +1143,50 @@ export function create(context) {
       }
       return { removed: true }
     })
+  }
+
+  // The removal at the end of a turn (WEB-41): of this conversation's work folder alone, told in the conversation when it
+  // went. No turn waits for it and none fails by it: what stays is left to the next sweep.
+  function sweepAfter(room, talk) {
+    const turns = [...talk.session?.turns ?? []]
+    frames.add((async () => {
+      // A turn that just ended can still store the run it started, and a message can be about to reach the engine.
+      await Promise.all([...turns, new Promise(resolve => setImmediate(resolve))])
+      const { id, root } = room.project
+      if (!alive(room) || !(await workspaces.findWorkspace(root, talk.id))?.folder) return
+      const { removed, freed } = await sweep(room, { only: talk.id })
+      const line = sweepLine({ removed: { workspace: removed }, freedBytes: freed, keptUnlanded: 0 })
+      if (line && alive(room)) await tell(id, line, talk.id)
+    })())
+  }
+
+  // A proposal whose engine stands in a workspace that went has ended (WEB-41): the next message starts in the project's
+  // folder.
+  async function proposalStands(room, talk) {
+    if (room.sweeping?.free.has(talk.id)) await room.sweeping.done
+    const { session } = talk
+    if (!talk.approval || !session?.engine || talk.turn || session.folder === room.project.root) return
+    if (!await misplaced(room, { folder: session.folder })) return
+    if (talk.session === session) drop(talk)
+    settle(room, talk)
+    const t = translator(await readUiLanguage())
+    throw refuse(409, t('This proposal has ended: the work folder it was made in is removed. Send your request again.',
+      '이 제안은 끝났습니다. 제안을 만든 작업 폴더가 지워졌습니다. 다시 요청해 주세요.'), view(room, talk))
+  }
+
+  // A line in a conversation from the server itself. It opens no engine. The history keeps it for the pages read later
+  // and for the next turn (WEB-48).
+  async function tell(id, text, conversation) {
+    const to = conversation ?? conversations.last(placeOf(id)) ?? undefined, at = new Date().toISOString()
+    journal.append(placeOf(id), 'frame', { type: 'notice', text }, to)
+    if (!to) return
+    try {
+      const { root } = await projectOf(id)
+      await (await (deps.openConversation ?? openConversation)(root, to, { keepId: true })).tell(text, { at })
+    } catch (error) {
+      // The project was removed meanwhile.
+      if (error.statusCode !== 404) process.emitWarning(`A line of the server is not in the history: ${error.code ?? error.message}`)
+    }
   }
 
   // The sweep a message causes. Nothing waits for it.
@@ -1232,6 +1284,7 @@ export function create(context) {
     if (keep(room, talk, frame)) return view(room, talk)
     const ready = async () => {
       if (begins(talk)) return arrive(room, talk)
+      if (frame.type === 'decision') await proposalStands(room, talk)
       const session = await open(room, talk, works)
       // An approval starts work in the folder too.
       if (begun && !works) await refit(room, talk, session)
@@ -1299,6 +1352,12 @@ export function create(context) {
       }
     },
     state: id => roomView(id).state,
+    // Resolves when what runs now has ended, the removal at the end of a turn included, or after STOP_MS for each.
+    async settled() {
+      await frames.ended(STOP_MS)
+      // A turn that ended meanwhile has added its removal.
+      await frames.ended(STOP_MS)
+    },
     // For a move that restarts the server (WEB-20).
     // `decided`: with those where an answer to an open proposal waits for the agent tools. The proposal would end with the server.
     answering(decided = true) {
@@ -1411,20 +1470,7 @@ export function create(context) {
         if (error.statusCode !== 404) throw error
       }
     },
-    // A line in a conversation from the server itself. It opens no engine. The history keeps it for the pages read later
-    // and for the next turn (WEB-48).
-    async tell(id, text, conversation) {
-      const to = conversation ?? conversations.last(placeOf(id)) ?? undefined, at = new Date().toISOString()
-      journal.append(placeOf(id), 'frame', { type: 'notice', text }, to)
-      if (!to) return
-      try {
-        const { root } = await projectOf(id)
-        await (await (deps.openConversation ?? openConversation)(root, to, { keepId: true })).tell(text, { at })
-      } catch (error) {
-        // The project was removed meanwhile.
-        if (error.statusCode !== 404) process.emitWarning(`A line of the server is not in the history: ${error.code ?? error.message}`)
-      }
-    },
+    tell,
     // Looked up in the workspace of the named conversation first (WEB-41), or without a name in every workspace of the
     // room as its list of reports does (WEB-42). The project's folder comes last.
     async report(id, name, conversation) {

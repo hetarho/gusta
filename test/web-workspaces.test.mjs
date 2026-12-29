@@ -88,6 +88,8 @@ async function setup(t, { commit = true, skills = true, arch, deps } = {}) {
     // Sends into a conversation and returns the folder its engine works in.
     async send(conversation, text = 'hi') {
       await room.rooms.receive(id, { type: 'send', text, ...(conversation && { conversation }) })
+      // The check at the end of the turn has passed too.
+      await room.rooms.settled()
       return engines.findLast(engine => engine.conversation === (conversation ?? room.conversations.last(`room:${id}`))).folder
     },
     // Another conversation with a message: an empty one would be given again.
@@ -134,6 +136,8 @@ test('a conversation with a work folder still runs in the project folder', async
   const room = await setup(t), { root, engines, send, another, work } = room
   await send()
   const b = await another(), folder = await work(b)
+  // A file of its own keeps the folder through the ends of the turns.
+  await room.write('new.txt', '', folder)
   assert.deepEqual([await send(b), engines.at(-1).project], [root, root])
   await room.restart()
   assert.equal(await send(b), root)
@@ -144,6 +148,7 @@ test('a cut turn goes on in the workspace of an earlier version while it is ther
   const room = await setup(t), { root, send, another, work } = room
   await send()
   const b = await another(), folder = await work(b)
+  await room.write('new.txt', '', folder)
   await room.cut(b)
   assert.deepEqual([await send(b), await send(b, 'again')], [folder, folder])
   // Gone while the engine is open: the next session starts in the project's folder.
@@ -641,21 +646,24 @@ test('a take that fails leaves the folder as it was and says why', async t => {
   assert.deepEqual([await git(folder, 'rev-parse', 'HEAD'), await git(folder, 'status', '--porcelain')], [before, ''])
 })
 
-// A room with one further conversation whose work in its workspace is committed, and a clock two hours on.
+// A room with one further conversation whose work in its workspace is committed.
 async function worked(t, { land = true } = {}) {
   const room = await setup(t)
   const { root, write, send, another } = room
   await send()
-  const b = await another(), folder = await room.work(b), branch = `gusta-chat-${b.slice(0, 8)}`
+  const b = await another()
+  // The turn comes first: at its end a folder that holds nothing would go.
   await send(b)
+  const folder = await room.work(b), branch = `gusta-chat-${b.slice(0, 8)}`
   await write('b.txt', 'b\n', folder)
   await commitAll(folder, 'work')
   if (land) await git(root, 'merge', '-q', '--ff-only', branch)
-  const later = Date.now() + 2 * workspacesModule.WORKSPACE_QUIET_MS
+  // One clock for all, so that the same folder has the same age.
+  const at = Date.now() + 1000
   const sweep = (talk = {}, { remove, sizes, ...deps } = {}) => workspacesModule.sweepWorkspaces(
-    { root, conversations: [{ id: b, busy: false, at: new Date().toISOString(), ...talk }], remove, sizes }, { now: () => later, size: async () => 2048, ...deps })
+    { root, conversations: [{ id: b, busy: false, ...talk }], remove, sizes }, { now: () => at, size: async () => 2048, ...deps })
   const has = async name => Boolean(await git(root, 'branch', '--list', name))
-  return Object.assign(room, { b, folder, branch, sweep, has, later })
+  return Object.assign(room, { b, folder, branch, sweep, has })
 }
 const exists = folder => realpath(folder).then(() => true, () => false)
 // A push by code of GUSTA: the push by commit as its callers send it, then its record. Answers whether it recorded.
@@ -698,7 +706,7 @@ test('the sweep leaves a remote branch whose tip is not the local tip', async t 
 })
 
 test('the sweep keeps a workspace for each condition that does not hold, and says which', async t => {
-  const { root, write, folder, branch, sweep, has, b, later } = await worked(t)
+  const { root, write, folder, branch, sweep, has, b } = await worked(t)
   const kept = async (why, ...args) => {
     const result = await sweep(...args)
     assert.deepEqual([result.removed, result.kept.map(entry => entry.why)], [0, [why]], why)
@@ -706,7 +714,6 @@ test('the sweep keeps a workspace for each condition that does not hold, and say
     return result.kept[0]
   }
   await kept('busy', { busy: true })
-  await kept('recent', { at: new Date(later - workspacesModule.WORKSPACE_QUIET_MS + 1000).toISOString() })
   await kept('unknown', { id: 'another-conversation' })
   const fails = match => async (cwd, args) => {
     if (match(args)) throw Object.assign(new Error('git failed'), { code: 128 })
@@ -725,8 +732,8 @@ test('the sweep keeps a workspace for each condition that does not hold, and say
   await write('b.txt', 'changed\n', folder)
   assert.equal((await kept('dirty')).dirty, 1)
   await commitAll(folder, 'more')
-  const ahead = await kept('ahead', { at: new Date(0).toISOString() })
-  assert.deepEqual([ahead.commits, ahead.dirty, ahead.age > workspacesModule.WORKSPACE_QUIET_MS], [1, 0, true])
+  const ahead = await kept('ahead')
+  assert.deepEqual([ahead.commits, ahead.dirty], [1, 0])
   // Only listing removes nothing, also what could go.
   await git(root, 'merge', '-q', '--ff-only', branch)
   assert.deepEqual(await sweep({}, { remove: false, sizes: false }), { removed: 0, freed: 0, kept: [] })
@@ -737,9 +744,6 @@ test('the sweep keeps a workspace for each condition that does not hold, and say
 test('after a removal the conversation keeps its history, and its next work folder starts at the land branch under a new branch name', async t => {
   const room = await worked(t)
   const { root, id, b, folder, branch, send, work, has } = room
-  // The room's own sweep, two hours on.
-  room.context.clock = () => Date.now() + 2 * workspacesModule.WORKSPACE_QUIET_MS
-  await room.restart()
   const before = await room.conversations.read(`room:${id}`, b)
   const result = await room.rooms.sweepWorkspaces(id, { sizes: false })
   assert.deepEqual([result.removed, await exists(folder), await has(branch)], [1, false, false])
@@ -757,10 +761,78 @@ test('after a removal the conversation keeps its history, and its next work fold
   assert.equal(await git(folder, 'branch', '--show-current'), `${branch}-3`)
 })
 
-test('the room\'s sweep keeps the workspace of a conversation that had a message within the hour', async t => {
-  const room = await worked(t)
-  const result = await room.rooms.sweepWorkspaces(room.id, { sizes: false })
-  assert.deepEqual([result.removed, result.kept.map(entry => entry.why), await exists(room.folder)], [0, ['recent'], true])
+test('the room\'s sweep removes a landed workspace right after a message, also in a conversation that waits for an answer', async t => {
+  for (const state of ['idle', 'question', 'stopped']) {
+    const room = await worked(t), { id, b, folder, branch, has, conversations } = room
+    conversations.setState(`room:${id}`, b, { state, status: '' })
+    // The owner's removal still waits for the answer.
+    if (state !== 'idle') await assert.rejects(room.rooms.removeWorkspace(id, b), { statusCode: 409 })
+    const result = await room.rooms.sweepWorkspaces(id, { sizes: false })
+    assert.deepEqual([result.removed, result.kept, await exists(folder), await has(branch)], [1, [], false, false], state)
+  }
+})
+
+test('work not landed or not committed stays through the end of a turn and the sweep, pushed or not, and is listed', async t => {
+  for (const [pushed, left] of [[false, 'commit'], [true, 'commit'], [false, 'changed'], [false, 'untracked'], [true, 'untracked']]) {
+    const room = await worked(t, { land: left !== 'commit' }), { base, root, id, b, folder, branch, write, send, has } = room, of = `${left} ${pushed}`
+    if (left === 'changed') await write('b.txt', 'changed\n', folder)
+    if (left === 'untracked') await write('new.txt', '', folder)
+    if (pushed) {
+      const remote = path.join(base, 'remote.git')
+      await git(base, 'init', '-q', '--bare', remote)
+      await git(root, 'remote', 'add', 'origin', remote)
+      await git(root, 'push', '-q', 'origin', branch)
+    }
+    await send(b, 'more')
+    assert.equal((await room.rooms.sweepWorkspaces(id, { sizes: false })).removed, 0, of)
+    assert.deepEqual([await exists(folder), await has(branch)], [true, true], of)
+    assert.deepEqual((await room.rooms.workspaces(id)).map(entry => entry.conversation), [b], of)
+  }
+})
+
+test('after the removal at the end of a turn the conversation stays, and the command makes a new folder from the land branch', async t => {
+  const room = await worked(t), { root, id, b, folder, branch, send, has } = room
+  await git(root, 'commit', '-q', '--allow-empty', '-m', 'later')
+  await send(b, 'more')
+  assert.deepEqual([await exists(folder), await has(branch)], [false, false])
+  const texts = (await room.conversations.read(`room:${id}`, b))
+  assert.match(JSON.stringify(texts), /more/)
+  assert.match(room.frames(b).at(-1).text, /^Removed after landing: conversation workspaces 1 · .+ freed · 0 kept for work not landed\.$/)
+  const answer = await vibeWorkFolder({ targetRoot: root, name: b }, { check: { refused: null } })
+  assert.deepEqual([answer.folder, answer.created, answer.branch], [folder, true, `${branch}-2`])
+  assert.equal(await git(folder, 'rev-parse', 'HEAD'), await git(root, 'rev-parse', 'main'))
+})
+
+test('a proposal of an engine whose workspace went is refused as ended, and the next message starts in the project folder', async t => {
+  const engines = [], room = await setup(t, { deps: { editorChat: async options => {
+    const engine = { ...options, received: [] }
+    engines.push(engine)
+    return { dispose() {}, carry: async () => {}, receive: async frame => {
+      engine.received.push(frame.type)
+      if (frame.type !== 'send') return
+      options.emit({ type: 'start', text: frame.text })
+      options.emit({ type: 'answer', text: 'done' })
+    } }
+  } } })
+  const { root, id, another } = room
+  const say = conversation => room.rooms.receive(id, { type: 'send', text: 'hi', ...(conversation && { conversation }) })
+  await say()
+  const b = await another(), folder = await room.work(b)
+  // Kept through the turn: it holds a file.
+  await room.write('new.txt', '', folder)
+  await room.cut(b)
+  await say(b)
+  await room.rooms.settled()
+  const engine = engines.at(-1)
+  assert.equal(engine.targetRoot, folder)
+  engine.emit({ type: 'answer', text: 'plan', approval: { id: 'p', action: 'start' } })
+  await room.rooms.settled()
+  await rm(path.join(folder, 'new.txt'))
+  assert.equal((await room.rooms.sweepWorkspaces(id, { sizes: false })).removed, 1)
+  await assert.rejects(room.rooms.receive(id, { type: 'decision', id: 'p', approve: true, conversation: b }), { statusCode: 409, message: /ended|끝났/ })
+  assert.deepEqual(engine.received, ['send'])
+  await say(b)
+  assert.equal(engines.at(-1).targetRoot, root)
 })
 
 test('the sweep keeps a workspace when no land branch is known and the project folder is on no branch', async t => {
@@ -986,4 +1058,27 @@ test('a first push by GUSTA of a commit the owner already pushed records nothing
   assert.equal(await record(), null)
   await assert.rejects(remove(), { code: 'REMOTE_KEPT', remote: 'origin' })
   assert.equal(await git(remote, 'rev-parse', branch), mine)
+})
+
+test('a message that arrives while the removal at the end of a turn is under way waits until it has ended', async t => {
+  let release, reached
+  const under = new Promise(resolve => { reached = resolve }), gate = new Promise(resolve => { release = resolve })
+  const { sweepWorkspaces } = workspacesModule
+  const room = await setup(t, { deps: { workspaces: { sweepWorkspaces: async (args, deps) => {
+    if (args.only) { reached(); await gate }
+    return sweepWorkspaces(args, deps)
+  } } } })
+  const { id, send, another, work, engines } = room
+  await send()
+  const b = await another()
+  await work(b)
+  await room.rooms.receive(id, { type: 'send', text: 'first', conversation: b })
+  await under
+  const second = room.rooms.receive(id, { type: 'send', text: 'second', conversation: b })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  const engine = engines.findLast(entry => entry.conversation === b)
+  assert.equal(engine.received.filter(type => type === 'send').length, 1)
+  release()
+  await second
+  assert.equal(engine.received.filter(type => type === 'send').length, 2)
 })

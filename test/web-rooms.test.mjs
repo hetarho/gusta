@@ -30,6 +30,7 @@ import { limitsRuntime, recordLimit, recordUsage } from '../src/provider-limits.
 import { CURRENT_KIT, lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
 import { runningPlan } from './helpers/running-plan.mjs'
+import { openWorkspace } from '../src/work-folder.mjs'
 
 // The tools of the fixture's lists can run. agy is on no machine here.
 // `kits`: the tools the project has GUSTA for.
@@ -145,7 +146,7 @@ function setup(t, { skills = true, kit = SERVER_VERSION, onReceive, onOpen, orch
   const listed = () => journal.since(0, ['lobby']).filter(({ kind }) => kind === 'rooms').map(({ data }) => data)
   // Without the events that tell a change of the project's GUSTA alone.
   const states = () => listed().filter(({ state, kit }, index, all) => state !== (all[index - 1]?.state ?? 'idle') || kit?.state === all[index - 1]?.kit?.state).map(({ state }) => state)
-  return { id, root, context, rooms, restart, last, records, log, received, engines, frames, listed, states, writers, emit: frame => engines.at(-1).emit(frame) }
+  return { id, root, journal, context, rooms, restart, last, records, log, received, engines, frames, listed, states, writers, emit: frame => engines.at(-1).emit(frame) }
 }
 
 test('a posted frame reaches the engine and its frames reach the stream unchanged and in order', async t => {
@@ -2812,4 +2813,107 @@ test('a cut turn of a project that is gone does not go on', async t => {
   await again.deliverKept()
   await settled()
   assert.equal(turns.length, 1)
+})
+
+// A room whose project is a repository with a remote, with the real work folders. `play.during` runs while a turn is
+// open, as its coordinator does, and `play.end` is the frame that ends it.
+async function landing(t, workspaces) {
+  const play = { during: async () => {}, end: { type: 'answer', text: 'done' } }
+  const room = setup(t, { onReceive: async (frame, emit, conversation) => {
+    if (frame.type !== 'send') return
+    emit({ type: 'start', text: frame.text })
+    await play.during(conversation)
+    if (play.end) emit(play.end)
+  } })
+  const { root, context } = room, remote = path.join(path.dirname(root), 'remote.git')
+  const git = (folder, ...args) => execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: codex,claude\n- permission-mode: acceptEdits\n- land: main\n')
+  git(root, 'init', '-q', '-b', 'main')
+  git(root, 'config', 'user.name', 'T')
+  git(root, 'config', 'user.email', 't@example.test')
+  git(root, 'add', '.')
+  git(root, 'commit', '-qm', 'first')
+  git(path.dirname(root), 'init', '-q', '--bare', remote)
+  git(root, 'remote', 'add', 'origin', remote)
+  await room.rooms.dispose()
+  context.deps.workspaces = workspaces
+  const rooms = await room.restart()
+  let folder, branch
+  // The coordinator makes the work folder, commits there, pushes the branch and lands it, unless `land` is false.
+  const work = ({ land = true, changed = false } = {}) => async conversation => {
+    folder = (await openWorkspace(root, conversation)).folder
+    branch = git(folder, 'branch', '--show-current')
+    writeFileSync(path.join(folder, `${branch}.txt`), 'work\n')
+    git(folder, 'add', '.')
+    git(folder, 'commit', '-qm', 'work')
+    git(folder, 'push', '-q', 'origin', branch)
+    if (land) git(root, 'merge', '-q', '--ff-only', branch)
+    if (changed) writeFileSync(path.join(folder, 'new.txt'), '')
+  }
+  const say = async (conversation, text = 'go') => {
+    await rooms.receive(room.id, { type: 'send', text, ...(conversation && { conversation }) })
+    await rooms.settled()
+  }
+  const there = () => [existsSync(folder), Boolean(git(root, 'branch', '--list', branch)), Boolean(git(remote, 'branch', '--list', branch))]
+  const lines = () => room.journal.since(0, [`room:${room.id}`]).filter(({ data }) => data?.type === 'notice' && /^Removed after landing/.test(data.text))
+  return Object.assign(room, { rooms, play, work, say, there, lines, git })
+}
+
+test('at the end of a turn a landed work folder goes with its branch here and on the remote, and its conversation is told', async t => {
+  const room = await landing(t), { play, work, say, there, lines } = room
+  for (const end of [{ type: 'answer', text: 'done' }, { type: 'answer', text: 'failed', error: true }, { type: 'fatal', text: 'gone' }]) {
+    Object.assign(play, { during: work(), end })
+    const before = lines().length
+    await say()
+    assert.deepEqual(there(), [false, false, false], end.text)
+    const told = lines().slice(before)
+    assert.equal(told.length, 1, end.text)
+    assert.match(told[0].data.text, /^Removed after landing: conversation workspaces 1 · .+ freed · 0 kept for work not landed\.$/)
+    assert.ok(told[0].conversation, 'the line stands in the conversation')
+  }
+  // Nothing went, so nothing is said.
+  Object.assign(play, { during: async () => {}, end: { type: 'answer', text: 'done' } })
+  const before = lines().length
+  await say()
+  assert.equal(lines().length, before)
+})
+
+test('the end of a turn keeps a work folder with work not landed, with a changed file or with a turn or run in it', async t => {
+  const room = await landing(t), { play, work, say, there, lines, rooms, id, root } = room
+  for (const state of [{ land: false }, { changed: true }]) {
+    play.during = work(state)
+    const conversation = (await rooms.newConversation(id)).id
+    await say(conversation)
+    assert.deepEqual(there(), [true, true, true], JSON.stringify(state))
+  }
+  // A stored run works in the conversation: its folder stays, and the next end of a turn after it takes it.
+  const conversation = (await rooms.newConversation(id)).id, store = await openConversation(root, conversation, { keepId: true })
+  play.during = async talk => {
+    await work()(talk)
+    await store.runs(conversation, { tag: 'run01', works: [] })
+  }
+  await say(conversation)
+  assert.deepEqual(there(), [true, true, true])
+  await store.runs(conversation, null)
+  play.during = async () => {}
+  await say(conversation)
+  assert.deepEqual(there(), [false, false, false])
+  assert.equal(lines().length, 1)
+  // While a turn is open nothing is looked at.
+  Object.assign(play, { during: work(), end: null })
+  await say((await rooms.newConversation(id)).id)
+  assert.deepEqual(there(), [true, true, true])
+})
+
+test('a failure of the removal at the end of a turn fails no turn and tells nothing', async t => {
+  let looked = 0
+  const room = await landing(t, { sweepWorkspaces: async () => { looked++; throw new Error('Git failed') } })
+  const { play, work, say, there, lines, frames, rooms, id } = room
+  play.during = work()
+  await say()
+  assert.equal(looked > 0, true)
+  assert.deepEqual([there(), lines(), rooms.state(id), frames().at(-1)], [[true, true, true], [], 'idle', { type: 'answer', text: 'done' }])
+  play.during = async () => {}
+  await say()
+  assert.equal(frames().at(-1).text, 'done')
 })
