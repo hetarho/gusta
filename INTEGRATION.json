@@ -2256,8 +2256,8 @@
       "branch": "gusta-session-start-paceorch-5e190400",
       "head": "7ac0d844b8b78c2568122dd69e20623d7d3bed8e",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T12:22:24.948Z",
+      "status": "paused",
+      "at": "2026-12-29T12:22:26.814Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
