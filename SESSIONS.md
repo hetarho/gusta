@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| pscore | srv2304254 | autopilot | 2026-12-29T22:38Z | 2026-12-29T22:46Z | T870 | gusta-session-start-pscore-ce658d1b | c6cf9e6e56b3 | 3c0ae813611059cfa4c16383 |
+| pscore | srv2304254 | autopilot | 2026-12-29T22:38Z | 2026-12-29T22:50Z | - | gusta-session-start-pscore-ce658d1b | 42205b315996 | 3c0ae813611059cfa4c16383 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -39,8 +39,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T869 | pscore | gusta-session-start-pscore-ce658d1b | ce3a3bf67357 | 2026-12-29T22:45Z |
+| T870 | pscore | gusta-session-start-pscore-ce658d1b | 42205b315996 | 2026-12-29T22:50Z |
 
 ## log
+- 261229 T870 done
 - 261229 T869 done
 - 261229 gusta-create-task T869..T877: gap reading settled in ARCH r94 and the impl notes
 - 261229 sketch delegated-pace: documented as ARCH-52 r93, T869 to T876 and T877; ideation delegated-pace converted; task gaps not run
@@ -60,4 +62,3 @@ gusta-kind: sessions
 - 261229 T862: owner keeps the last review finding as a note, no fix (web/src/chat/format.tsx:220): when a block is copied while the answer is written and the finished answer adds a block before it that starts the same, "copied" can show on the wrong block for up to 2 s; the clipboard is right
 - 261229 T854 done
 - 261229 T867 done
-- 261229 T866 done
