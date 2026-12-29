@@ -22,7 +22,7 @@ export async function readSetup({ root, env }, { settings = readSettings, inspec
     yammyLevel: read.values['yammy-level'],
     yammyHours: read.values['yammy-hours'],
     // Signed out only when the tool says so: an unreadable login is never guessed.
-    // model null = the tool's own setting, saved or by default. A saved model the tool no longer lists stays: routing
+    // model null = the tool's own setting, saved as `own`. A saved model the tool no longer lists stays: routing
     // ignores it and picks by difficulty, so the sheet must show it and let the owner clear it.
     // `names`: each model, and the saved one, as the sheet shows it. `own`: the model of the tool's own setting, null when not read.
     tools: await Promise.all(providers.map(async ({ provider, compatible }) => {

@@ -42,6 +42,14 @@ test('a scout and a variant run on the preferred route, by difficulty and at the
   }
 })
 
+test('a named difficulty is taken on a tool the setting does not name and refused at its own setting', async (t) => {
+  const { root, settings, route } = await setup(t)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n')
+  for (const role of ['scout', 'variant']) assert.equal(label(await route({ difficulty: 'hard' }, role)), 'claude/opus@high')
+  await settings('claude:own')
+  for (const role of ['scout', 'variant']) await assert.rejects(route({ difficulty: 'hard' }, role), /claude:difficulty/)
+})
+
 test('a recorded limit passes a preference over', async (t) => {
   const { root, settings, route } = await setup(t)
   await settings('claude:difficulty,codex:difficulty')
@@ -210,7 +218,7 @@ test('a preferred tool alone is passed over when a limit holds every model that 
 
 test('by the default policy a preference past the switch runs beside a difficulty that the other tool cannot apply', async (t) => {
   const { root, route } = await setup(t)
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: codex:own\n')
   const runtime = runtimeRoot({ git: { commonDir: path.join(root, '.git') } }), resetAt = new Date(Date.now() + 3600000).toISOString()
   for (const [tool, percent] of [['claude', 95], ['codex', 10]]) await recordUsage(runtime, { tool, percent, resetAt })
   for (const role of ['scout', 'variant']) {

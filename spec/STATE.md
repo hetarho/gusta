@@ -54,7 +54,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T756 | Delegated sessions run by difficulty by default | ARCH | T754 T755 | todo |
 | T757 | A move restarts prod without waiting for open answers | WEB | - | todo |
 | T758 | The server updates each project's older GUSTA by itself after its start | WEB | - | todo |
 | T759 | A turn that a restart cut goes on also when its project could not be updated | WEB | T758 | todo |
@@ -74,7 +73,6 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
-- gusta-implement-task T756
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
@@ -82,6 +80,7 @@ gusta-registered: true
 - inspect work board for remaining tasks
 - gusta-implement-task T689 (reviewer class and effort, and the cache lifetime of Claude loop units: T689, T690 and T691 need no order but share files, so one at a time; T692 after T691, T693 after T689 and T691)
 - gusta-implement-task T694 (a failed check that could not be compared holds the task in the loop too)
+- gusta-implement-task T757 (then T758 to T760: an upgrade updates every project and cuts no work)
 - gusta-implement-task T631 (a showcase settled by the planning record is closed without a remembered command)
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
 - gusta-implement-task T609 (the server's usage figures in a project's routing: T609 first, then T610)
@@ -116,4 +115,3 @@ gusta-registered: true
 - gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)
 - gusta-implement-task T739 (a conversation without a folder of its own: T739 first, then T736, T737, T738 last; T735 and T741 are independent)
 - gusta-implement-task T747 (a turn's plan by a command that shows the share done: T747 first, then T745, T746 last)
-- gusta-implement-task T757 (then T758 to T760: an upgrade updates every project and cuts no work)

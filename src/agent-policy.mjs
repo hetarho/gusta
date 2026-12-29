@@ -61,12 +61,9 @@ export function resolvePolicy({ agents, route } = {}) {
 export const BY_DIFFICULTY = 'difficulty'
 // The word in a model's place that runs a tool at its own setting.
 export const OWN = 'own'
-// The mode beside the models: every tool the setting does not name runs at its own setting. A symbol, so
-// the entries stay the owner's choices alone. A caller that hands plain models routes the rest by difficulty.
-export const OWN_SETTING = Symbol('own-setting')
 
-// What delegated sessions on a tool run as: OWN, BY_DIFFICULTY or one model. A tool not named takes the default of the mode.
-export const modelChoice = (models, tool) => Object.hasOwn(models, tool) ? models[tool] : models[OWN_SETTING] ? OWN : BY_DIFFICULTY
+// What delegated sessions on a tool run as: OWN, BY_DIFFICULTY or one model. A tool not named runs by difficulty.
+export const modelChoice = (models, tool) => Object.hasOwn(models, tool) ? models[tool] : BY_DIFFICULTY
 // Whether the owner chose one model for at least one tool.
 export const namesModel = (models) => Object.values(models).some((choice) => choice !== OWN && choice !== BY_DIFFICULTY)
 
@@ -85,7 +82,7 @@ export function parseModels(value) {
   return models
 }
 // Read by the callers that start delegated sessions, apart from the policy that every route takes.
-export const modelsFromSettings = (entries) => ({ ...parseModels(entries.find((entry) => entry.key === 'agents-models')?.value), [OWN_SETTING]: true })
+export const modelsFromSettings = (entries) => ({ ...parseModels(entries.find((entry) => entry.key === 'agents-models')?.value) })
 
 // The roles whose sessions take an effort from SETTINGS `agents-efforts`. worker = a loop unit or a work
 // worker, variant = a comparison's scaffold and its variants, coordinator = the session of a conversation.

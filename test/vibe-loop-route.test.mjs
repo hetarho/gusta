@@ -46,16 +46,16 @@ test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 
     const dry = await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)
     assert.deepEqual([dry.reason, dry.agents], [undefined, ['claude', 'codex', 'agy']])
     assert.deepEqual(dry.routing.map(({ task, run, source, policy, warning }) => [task, run, source, policy, warning]), [
-      ['T001', 'claude/sonnet@high', 'task', 'default', undefined], ['T002', 'codex/sol@high', 'task', 'default', undefined], ['T003', 'claude', 'own', 'default', undefined],
+      ['T001', 'claude/sonnet@high', 'task', 'default', undefined], ['T002', 'codex/sol@high', 'task', 'default', undefined], ['T003', 'claude/opus@high', 'default', 'default', undefined],
     ])
-    // A named tool runs at its own setting too, with no catalog read: only a run: on that tool gives it a model.
+    // A named tool takes a run: on it as written, and a unit without one gets the model and the effort of its difficulty.
     const pinned = async (options, injected) => (await vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', dryRun: true, ...options }, { ...deps, ...injected })).routing.map(({ task, run, source }) => [task, run, source])
     const unread = { catalog: () => assert.fail('no catalog') }
-    assert.deepEqual(await pinned({}, unread), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude', 'explicit']])
+    assert.deepEqual(await pinned({}), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude/opus@high', 'explicit']])
     assert.deepEqual(await pinned({ tasks: 'T003', model: 'haiku', effort: 'low' }, unread), [['T003', 'claude/haiku@low', 'explicit']])
     // The named tool runs even when the catalog says it cannot.
     assert.deepEqual(await pinned({ tasks: 'T003' }, { catalog: () => buildCatalog({ claude: { ...CLAUDE, loggedIn: false }, codex: CODEX }, ['claude', 'codex']) }), [['T003', 'claude', 'explicit']])
-    // claude:own says the same by name.
+    // At claude:own only a run: on the tool gives it a model, with no catalog read.
     await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: claude:own\n')
     assert.deepEqual(await pinned({}, unread), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude', 'explicit']])
     // By difficulty: the run: of the task, else a loop unit's start.

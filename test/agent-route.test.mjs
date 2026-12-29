@@ -580,24 +580,35 @@ test('혼합 설정: 자체 설정 세션이 빈손으로 끝나면 다른 도�
   assert.equal(label(route({ catalog: terra('medium'), policy: policy(['codex', 'claude']), avoid: [both[1]] })), 'claude')
 })
 
-test('claude:own,codex:own routes every session as an empty setting does, without a warning about own', async () => {
+test('agents-models에 적지 않은 도구는 줄이 없거나 -이거나 다른 도구만 적어도 <도구>:difficulty와 같은 경로다', () => {
   const unread = catalog(BOTH, { claude: { ...CLAUDE, models: [], error: 'help-unparsed' } }), avoid = [{ tool: 'claude', model: null, effort: null }]
+  const pins = [{}, { tool: 'claude' }, { tool: 'codex', model: 'sol' }, { model: 'opus' }, { effort: 'low' }]
   const inputs = [null, 'claude/opus@low', 'codex/sol@high', 'codex/retired@low'].flatMap((recommended) => [null, 'simple', 'hard'].flatMap((difficulty) =>
-    [[], prefer('codex/sol@low')].flatMap((preferred) => [[], avoid].map((avoid) => ({ recommended, difficulty, preferred, avoid })))))
-  const pins = [{ tool: 'claude' }, { tool: 'codex', model: 'sol' }, { tool: 'claude', effort: 'low' }, { tool: 'codex', model: 'sol', effort: 'high' }]
-  for (const read of [catalog(BOTH), unread, null]) for (const role of [...DELEGATED, 'gaps', 'probe', 'coordinator']) for (const input of inputs) {
-    const both = (explicit) => ['claude:own,codex:own', '-'].map((value) => ({ role, policy: policy(BOTH), models: chosen(value), explicit, ...input }))
-    const note = `${role} ${JSON.stringify(input)}`
-    for (const explicit of [{}, ...pins, { model: 'opus' }, { effort: 'low' }]) {
-      const [named, empty] = both(explicit).map((given) => routeAgent({ ...given, catalog: read }))
-      assert.deepEqual(named, empty, note)
-      assert.doesNotMatch(named.warning ?? '', /:own/, note)
-    }
-    for (const explicit of pins) {
-      const [named, empty] = await Promise.all(both(explicit).map(async (given) => { let reads = 0; return [await routeNamed(given, async () => { reads++; return read }), reads] }))
-      assert.deepEqual(named, empty, note)
-    }
+    [[], avoid].flatMap((avoid) => pins.map((explicit) => ({ recommended, difficulty, avoid, explicit })))))
+  // [what the owner saved, the same with the unnamed tools written out]
+  const saved = [[modelsFromSettings([]), 'claude:difficulty,codex:difficulty'], [chosen('-'), 'claude:difficulty,codex:difficulty'], [chosen('codex:own'), 'claude:difficulty,codex:own']]
+  for (const read of [catalog(BOTH), unread, null]) for (const role of [...DELEGATED, 'gaps']) for (const input of inputs) for (const [models, written] of saved) {
+    const route = (given) => routeAgent({ role, policy: policy(BOTH), catalog: read, models: given, ...input })
+    assert.deepEqual(route(models), route(chosen(written)), `${role} ${written} ${JSON.stringify(input)}`)
   }
+  const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), models: chosen('-'), ...input })
+  // A reviewer with no worker and no run: to follow: one class above balanced, high effort.
+  assert.equal(label(route({ role: 'reviewer' })), 'claude/opus@high')
+  // A tool whose models cannot be read runs at its own setting: only a set or a named effort reaches it.
+  for (const role of [...DELEGATED, 'gaps']) {
+    const blind = (input) => route({ role, catalog: unread, explicit: { tool: 'claude' }, ...input }).chosen
+    assert.deepEqual([blind(), blind({ efforts: set(`${role === 'gaps' ? 'worker' : role}:low`) }).model], [{ tool: 'claude', model: null, effort: null }, null], role)
+    assert.deepEqual(blind({ explicit: { tool: 'claude', effort: 'max' } }), { tool: 'claude', model: null, effort: 'max' }, role)
+  }
+  assert.equal(route({ role: 'scout', catalog: unread, explicit: { tool: 'claude' }, efforts: set('scout:low') }).chosen.effort, 'low')
+  // A probe and a coordinator take nothing from the setting, and own is never warned about.
+  for (const role of ['probe', 'coordinator']) assert.deepEqual(route({ role }), route({ role, models: chosen(OWNED) }))
+  for (const role of DELEGATED) assert.doesNotMatch(route({ role, models: chosen(OWNED) }).warning ?? '', /:own/)
+})
+
+test('줄이 없는 도구를 고정한 실행: run: 없는 단위는 난이도의 모델·에포트를 받고, 그 도구의 run:은 적힌 대로다', async () => {
+  const route = (input) => routeNamed({ role: 'worker', policy: policy(BOTH), models: chosen('-'), explicit: { tool: 'claude' }, ...input }, async () => catalog(BOTH))
+  assert.deepEqual([label(await route()), label(await route({ recommended: 'claude/sonnet@low' }))], ['claude/opus@high', 'claude/sonnet@low'])
 })
 
 test('도구를 고정한 자체 설정 실행은 카탈로그를 읽지 않는다', async () => {
