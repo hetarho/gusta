@@ -2005,13 +2005,61 @@
       "branch": "gusta-session-start-taskenv-3d42e401",
       "head": "1e8dc2c6c5f62996bdc86752a4a76ee053d0ef08",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T01:10:11.213Z",
+      "status": "paused",
+      "at": "2026-12-29T01:10:13.036Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "e22ba768-678f-40ee-8e1b-7f1edf64d9b7",
+    "owner": "taskenv",
+    "ownerId": "dfb810ab69fadb804d85c625",
+    "via": "merge",
+    "land": "develop",
+    "base": "2f71e8282b1c5a54c296e3ebf9df92b819d58b14",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "1e8dc2c6c5f62996bdc86752a4a76ee053d0ef08"
+    },
+    "at": "2026-12-29T01:10:13.036Z",
+    "deadline": "2026-12-29T09:01:49.637Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3624882
+    },
+    "phase": "preparing",
+    "signal": "2026-12-29T01:10:13.036Z",
+    "cohort": [
+      {
+        "id": "8d467ab82acb571ac993d697",
+        "tag": "chatws",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-chatws-09b8522f",
+        "head": "71005487e73c6e53eaf42322107cd5d0147a78a3",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "dfb810ab69fadb804d85c625",
+        "tag": "taskenv",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-taskenv-3d42e401",
+        "head": "1e8dc2c6c5f62996bdc86752a4a76ee053d0ef08",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "cfaf52f5-8f6c-4485-914e-538d7151c43e",
