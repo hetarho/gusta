@@ -402,7 +402,8 @@ test('status: every open plan carries the stage its document has reached, in the
   assert.deepEqual(JSON.parse(compact.stdout).sketch, full.sketch)
   // The summary gains this one field: beside its own it holds what the inbox section does, which names no plan.
   const { route, design, counts, ideation, ...shared } = await vibeStatus({ targetRoot: root, section: 'summary' })
-  assert.deepEqual({ route, design, counts, ideation }, { route: 'implementation', design: null, counts: { inbox: 0, remaining: 2, issues: 0 }, ideation: open })
+  const { inboxLevels, requests, ...others } = counts
+  assert.deepEqual({ route, design, counts: others, ideation }, { route: 'implementation', design: null, counts: { inbox: 0, remaining: 2, issues: 0 }, ideation: open })
   const { inbox, ...rest } = await vibeStatus({ targetRoot: root, section: 'inbox' })
   assert.deepEqual([inbox, rest], [[], shared])
 })

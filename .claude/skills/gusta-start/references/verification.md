@@ -47,16 +47,17 @@ ARCH 단계별 명령으로 충분하면 그대로 쓴다. 독립 검사 여러 
 - 원격 불명·미발행은 반영 완료로 세지 않는다.
 
 단위 세션은 끝내기 전 spec lint 경고(기존 경고는 통합 결과 `specWarnings`)를 소유 스킬대로 고친다. STATE·태스크 정합은 gusta-implement-task 마감, base<rev는 gusta-create-task, SSOT 참조·pending은 gusta-update-ssot, SSOT 형식은 gusta-doc-review다.
-사람 판단이 필요한 것만 경고 원문과 함께 parked로 남기고, 못 고친 수는 보고서 checks에 남긴다.
+사람 판단이 필요한 것만 경고 원문과 함께 parked로 남기고, 못 고친 수는 태스크 result의 `limits`에 남긴다.
 
 ## 실패 뒤
 
 - 수리 단위는 `nextAction`대로 실패·영향·미실행 범위만 다룬다. `vibe check --tier task --diff-base <관문 커밋>`으로 수정분을 확인하고 유효한 성공은 재사용한다. 입력·정책 변경 같은 무효화 근거가 있을 때만 전체를 재실행한다.
 - 실패 재현용 빌드는 `--heavy`로 한 번에 하나씩, 다른 검사와 동시에 돌리지 않는다. CI에서 실패한 E2E의 `--heavy` 재현은 production일 때 구현 세션 밖에서만 한다.
-- 범위 밖 문제는 보고서 limits와 inbox(`suggest` 또는 다음 태스크)로 분리한다.
+- 돌지 않은 검사는 태스크 result의 `limits`와 끝 요약에 이름을 적는다.
+- 범위 밖 문제는 태스크 result의 `limits`와 inbox(`suggest` 또는 다음 태스크)로 분리한다.
 - 호스트가 끝난 뒤 잇는 실행도 같은 `--tag`·원래 마감을 쓴다.
 - 미완료를 통과로 바꾸거나 하드 관문·권한을 우회하지 않는다.
 
 ## CI
 
-land·배포 push마다 `vibe ci wait --commit <sha> --diff-base <묶음 시작 SHA> --json` 한 번(또는 push `--wait-ci`)으로 기다린다 — Claude는 셸 백그라운드+완료 알림, Codex는 긴 timeout의 단일 블로킹 호출이고 sleep→조회 반복은 하지 않는다. 같은 SHA에서 이미 통과한 CI·릴리스 증거는 재사용한다. `unchecked`면 `reason`·`hint`를 보고서 next의 `check CI later: <sha> <checkUrl>`에 남기고 진행한다. 맡김에서 CI 실패는 호스트가 근거를 담은 수정 태스크를 만들어 **다음 단위로 우선 실행**한다.
+land·배포 push마다 `vibe ci wait --commit <sha> --diff-base <묶음 시작 SHA> --json` 한 번(또는 push `--wait-ci`)으로 기다린다 — Claude는 셸 백그라운드+완료 알림, Codex는 긴 timeout의 단일 블로킹 호출이고 sleep→조회 반복은 하지 않는다. 같은 SHA에서 이미 통과한 CI·릴리스 증거는 재사용한다. CI 결과의 자리는 실행 기록이다. `unchecked`면 끝 요약의 다음 단계에 `check CI later: <sha> <checkUrl>`과 `reason`·`hint`를 적고 진행한다. 맡김에서 CI 실패는 호스트가 근거를 담은 수정 태스크를 만들어 **다음 단위로 우선 실행**한다.

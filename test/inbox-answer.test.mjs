@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
-import { readFile, rename, writeFile } from 'node:fs/promises'
+import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { answerPlan } from '../src/inbox-answer.mjs'
 import { EMPTY_SESSIONS, applyEvent, inboxEntries, mergeSessions, readSessions } from '../src/coord-doc.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { vibeStatus } from '../src/vibe.mjs'
-import { fixture, git, machines } from './helpers/vibe-fixture.mjs'
+import { execute, fixture, git, machines } from './helpers/vibe-fixture.mjs'
 import { saidText } from './helpers/inbox.mjs'
 
+const bin = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const clock = { coord: { now: () => new Date('2026-10-13T07:44:00Z') } }
 const line = (kind, refs, detail, about = 'upkeep') => `- 261012 ${kind} ${refs}: ${saidText(detail, about)}`
 const until = ' — until@host: `true`'
@@ -53,6 +55,25 @@ test('requests of two devices are both kept, and one that a planning took on eit
   assert.deepEqual(readSessions(mergeSessions(ours, other, applyEvent(ours, { type: 'requests-take' }).text).text).requests, [])
 })
 
+test('status counts the waiting requests and the inbox by level, and gives no request count without a record it read', async (t) => {
+  const { root } = await fixture(t), run = cli(root)
+  const [parked] = await seed(run, [line('parked', 'T002', 'a', 'cost'), line('suggest', '-', 'b')])
+  const counts = async () => Promise.all([{}, { section: 'summary' }].map(async (own) => {
+    const { inbox, inboxLevels, requests } = (await vibeStatus({ targetRoot: root, ...own })).counts
+    return { inbox, inboxLevels, requests }
+  }))
+  const levels = (own) => ({ 1: 0, 2: 0, 3: 0, 4: 0, none: 0, ...own })
+  const both = (value) => [value, value]
+  assert.deepEqual(await counts(), both({ inbox: 2, inboxLevels: levels({ 1: 1, 3: 1 }), requests: 0 }))
+  await run('approve', { id: [parked] })
+  assert.deepEqual(await counts(), both({ inbox: 1, inboxLevels: levels({ 3: 1 }), requests: 1 }))
+  // A branch of that name which holds code is no record: the read fails and nothing says that nothing waits.
+  await git(root, 'update-ref', 'refs/heads/gusta', 'HEAD')
+  assert.deepEqual((await counts()).map(({ requests }) => requests), [null, null])
+  await rm(path.join(root, '.git'), { recursive: true, force: true })
+  assert.deepEqual((await counts()).map(({ requests }) => requests), [null, null])
+})
+
 test('approve and reject by id are one event each; undo puts the lines back where they stood', async (t) => {
   const { root } = await fixture(t), run = cli(root)
   await rename(path.join(root, 'spec/tasks/T003.example.md'), path.join(root, 'spec/tasks/done/T003.example.md'))
@@ -82,7 +103,9 @@ test('approve and reject by id are one event each; undo puts the lines back wher
   assert.deepEqual([doc.inbox, doc.requests.length, doc.log], [[lines[0], lines[1], lines[2], lines[4]], 1, []])
   await assert.rejects(run('undo', { answer: approved.answerId }), /이미 되돌린/)
   await assert.rejects(run('undo', { answer: 'deadbeef' }), /그 답이 없습니다/)
+  const waiting = await run('requests')
   const taken = await run('requests', { take: true })
+  assert.equal(taken.text, waiting.text)
   assert.match(taken.text, /^1\. 소유자가 이 결정을 거절했다\..*반영됐다[\s\S]*fourth$/)
   assert.deepEqual([taken.taken, (await inboxOf(root)).requests, (await run('requests', { take: true })).taken], [1, [], 0])
   await assert.rejects(run('undo', { answer: rejected.answerId }), /기획이 이미 가져가/)
@@ -108,8 +131,13 @@ test('a level is answered only after its counts, never level 1 or a line without
 test('a request reaches the other device, and what it took there cannot be taken back here', async (t) => {
   const { a, b } = await machines(t)
   const here = cli(a), there = cli(b)
-  const [id] = await seed(here, [line('parked', 'T001', 'a')])
-  const { answerId } = await there('approve', { id: [id] })
-  assert.deepEqual([(await here('approve', { id: [id] })).entries[0].reason, (await here('requests', { take: true })).taken], ['missing', 1])
+  const [id, other] = await seed(here, [line('parked', 'T001', 'a'), line('suggest', '-', 'b')])
+  const { answerId } = await there('approve', { id: [id, other] })
+  assert.equal((await here('approve', { id: [id] })).entries[0].reason, 'missing')
+  // What a start reads through the CLI, before it takes anything, is the whole request text that taking gives.
+  const read = JSON.parse((await execute(process.execPath, [bin, 'vibe', 'inbox', 'requests', '--target', a])).stdout)
+  assert.match(read.text, /^1\. [\s\S]*\n2\. [\s\S]*suggest/)
+  const taken = await here('requests', { take: true })
+  assert.deepEqual([taken.taken, taken.text], [2, read.text])
   await assert.rejects(there('undo', { answer: answerId }), /기획이 이미 가져가/)
 })

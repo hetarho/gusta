@@ -14,6 +14,9 @@ export const UNTIL_CLAUSE = / — until@([^\s:`]+): `(.+)`$/
 
 const JOIN = ` ${PART_SEPARATOR} `
 export const levelOf = (subject) => Object.hasOwn(INBOX_SUBJECTS, subject ?? '') ? INBOX_SUBJECTS[subject] : null
+// How many entries each level holds. none: saved without a level.
+export const levelName = (entry) => `${entry.level ?? 'none'}`
+export const countByLevel = (entries) => Object.fromEntries([...INBOX_LEVELS.map(String), 'none'].map((name) => [name, entries.filter((entry) => levelName(entry) === name).length]))
 
 // The text after `<refs>: ` of a line. until: the clause as waitText writes it, or ''.
 export const gradedText = (subject, { why, result, detail }, until = '') => `${[`L${levelOf(subject)} ${subject}`, why, result, detail].join(JOIN)}${until}`
