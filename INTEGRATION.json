@@ -2226,6 +2226,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "e3b6d55b1c94c9083e3145e049aa4913b8a7c0e7"
+    },
+    "6d00b3c2816ed79bdcf551a9": {
+      "id": "6d00b3c2816ed79bdcf551a9",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "qcoord",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-qcoord-f6edf71b",
+      "head": "6b4b586824cfb342bb7a8530011342baf1434a4f",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-29T10:15:27.844Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
