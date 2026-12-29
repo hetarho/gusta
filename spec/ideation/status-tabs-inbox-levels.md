@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION status-tabs-inbox-levels
-> st:open@261229 | stage:1 | The owner sees where the project stands in three tabs and settles the inbox by level
+> st:ready@261229 | stage:3 | The owner sees where the project stands in three tabs and settles the inbox by level
 
 ## vision
 The owner said on 261229: a report is not something a person can read; judge whether it is worth keeping for search, and drop it if not. Files are kept only where they raise quality. The inbox is too hard to read and to judge.
@@ -20,14 +20,15 @@ Measured on 261229 in this project: 97 reports, 16 MB on disk. Their `decided` s
 - [o] Inbox levels, 1 = the owner must judge because it steers the product. Proposed four: 1 product direction, cost, deletion, privacy, security · 2 what a user sees or feels · 3 quality, speed, upkeep · 4 a record
 - [o] An entry begins with why it needs a choice and what the product becomes, with the detail below
 - [o] Three answers: approve, reject, detail in Chat. Approve all for one level, never for level 1
-- [?] Proposed guards for the answers: see open
+- [o] Guards for the answers ← accepted with the choice of b-one on 261229: the CLI puts cost, deletion, privacy and security at level 1 whatever the session says; reject on a decided line that is already built makes a request to change it; approve all first says how many stay as they are and how many become new tasks, and can be taken back; the saved lines are graded once by a session
 
 ## shape
 - flow: Status → Progress | Live | Change Log; menu → inbox → level → approve | reject | Chat
 - v1: all of the above / not: a view across projects
 
 ## views
-- -
+- [o] b-one: a level is picked, one entry is shown large with its reason, result and detail, and a judgement leads to the next → status-tabs-inbox-levels/b-one.html
+- [x] a-list: the levels fold in one list, each with approve all ← the owner chose one entry at a time
 
 ## prototype
 - -
@@ -37,6 +38,5 @@ Measured on 261229 in this project: 97 reports, 16 MB on disk. Their `decided` s
 - [o] WEB: WEB-43, WEB-44, WEB-45, WEB-48, WEB-54, WEB-55
 
 ## open
-- Which inbox layout: a-list (levels fold in one list) or b-one (one entry at a time)?
-- Proposed guards: the CLI puts cost, deletion, privacy and security at level 1 whatever the session says; reject on a decided line that is already built makes a request to change it; approve all first says how many stay as they are and how many become new tasks, and can be taken back; the saved 808 lines are graded once by a session.
+- Which inbox layout? → b-one
 - Tasks are written by the strongest model of the account with the most quota left, and implementation goes to fitting agents ← the owner asked for this on 261229
