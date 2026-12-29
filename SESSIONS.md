@@ -23,6 +23,7 @@ gusta-kind: sessions
 - 261229 decided T836: T836: 기획 에이전트 세션의 GUSTA 명령 금지를 프롬프트가 아니라 CLI가 강제하게 했다. 세션 환경에 GUSTA_ROLE=planner를 싣고 bin/gusta.mjs가 그 표시가 있으면 모든 명령을 거절한다(대안: Codex 셸 도구 자체를 끄기 — 프로젝트와 Git을 읽지 못하게 되어 버렸다). Codex는 MCP 서버·웹 검색·앱·플러그인·하위 에이전트를 끄고, 끌 수 없는 서버가 남으면 그 도구에서 기획 에이전트를 실행하지 않는다. 모델 목록을 못 읽은 도구는 coordinator 경로 전체(로비·방 포함)에서 자체 설정으로 마지막 순서에 실행된다(ARCH-15).
 - 261229 decided T837: T837: Codex 기획 세션의 경계를 무엇으로 둘지 — 환경변수 표시 대신 Codex 샌드박스가 실제로 시작되고 쓰기를 거절하는지 세션 전에 확인하고, 확인되지 않으면 그 도구를 건너뛰도록 정했습니다. 대안은 셸 제거(읽기 불가)였습니다. 샌드박스가 시작되지 않는 호스트(이 서버 포함)에서는 Codex가 기획 에이전트로 쓰이지 않습니다.
 - 261229 parked T802: T802: review findings remain after 2 fix rounds (P1 T837 · src/agent-adapter.mjs:481-500,527-535, bin/gusta.mjs:499, P2 T837 · src/agent-adapter.mjs:494-495,547-552); decide how to proceed
+- 261229 suggest T808 T805: Yammy 요청문의 링크(/rooms/<방 id>?view=showcase&topic=<이름>)를 웹 클라이언트가 아직 쇼케이스 화면으로 열지 않고, 이 일을 맡은 태스크도 없습니다. 추천: T808에 함께 넣습니다(주소의 view·topic을 읽어 그 화면을 열기). 외부 세션이 시작 버튼을 쓰려면 T808에서 src/publish-external-listener.mjs도 고쳐야 합니다(표시가 붙는 요청을 모두 메시지로 넘기고 있어 startYammy는 따로 불러야 함). T808의 touches에는 이 파일이 없습니다.
 
 ## unlanded
 | id | tag | branch | commit | at |
