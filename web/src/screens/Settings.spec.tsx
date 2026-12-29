@@ -39,7 +39,7 @@ it('opens on Screen and shows on each tab its own parts only, in their order', a
   expect(parts(view.host)).toEqual(['GUSTA settings · every project', 'Agent tools']);
   await pressTab(view.host, 'Connection');
   expect(chosenTab(view.host)).toEqual(['Connection']);
-  expect(parts(view.host)).toEqual(['Pair another device', 'Preview domain', 'External access']);
+  expect(parts(view.host)).toEqual(['External access', 'Add my device', 'Preview domain']);
 });
 
 it('moves the tabs with the arrow keys and keeps their line outside of what scrolls', async () => {
@@ -62,49 +62,75 @@ it('moves the tabs with the arrow keys and keeps their line outside of what scro
   expect(document.activeElement!.getAttribute('aria-controls')).toBe(panel.id);
 });
 
-it('shows a requested pairing code with its remaining minutes until the time is up or the view closes', async () => {
+const card = (host: Element) => host.querySelector('[aria-label="Add my device"]')!;
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const inSheet = (name: string) => [...dialog()!.querySelectorAll('button')].find((button) => button.textContent === name)!;
+const escape = () => act(async () => { dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+
+it('says what adding a device is and shows one code with its time left in a sheet, until it is closed', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   const view = await mountAccounts();
   app = view;
   await view.home();
   await view.click('Settings');
   await pressTab(view.host, 'Connection');
-  const section = () => view.host.querySelector('[aria-label="Pair another device"]')!;
-  const shown = () => section().querySelector('[role="status"]')?.textContent ?? null;
+  const shown = () => dialog()!.querySelector('[role="status"]')?.textContent ?? null;
   const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-  const answer = () => ({ code: '042137', expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() });
-  view.post.mockImplementation(async () => answer());
+  let made = 0;
+  view.post.mockImplementation(async () => ({ code: `04213${++made}`, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() }));
 
-  expect(shown()).toBeNull();
-  await view.click('Get a code');
+  expect(card(view.host).querySelector('p')!.textContent)
+    .toBe('Registers your phone or computer for lasting use on the private network, unlike external access.');
+  expect(view.button('Get a code')).toBeUndefined();
+  expect(dialog()).toBeNull();
+  expect(view.post).not.toHaveBeenCalled();
+  await view.click('Add');
   expect(view.post).toHaveBeenCalledExactlyOnceWith('/api/pair-code', {});
-  expect(shown()).toBe('042137Enter it on the other device. It works once and expires in 10 min.');
-  await pass(60_000);
-  expect(shown()).toContain('expires in 9 min');
+  expect(dialog()!.getAttribute('aria-label')).toBe('Add my device');
+  expect(shown()).toBe('042131Enter it on the other device. It works once and expires in 10 min.');
+  expect(card(view.host).textContent).not.toContain('042131');
+
+  await escape();
+  expect(dialog()).toBeNull();
+  expect(document.body.textContent).not.toContain('042131');
+  expect(view.post).toHaveBeenCalledOnce();
+  await view.click('Add');
+  expect(shown()).toContain('042132');
+
   // One minute at a time: the next timer is set only once React has drawn.
-  for (let minute = 0; minute < 8; minute++) await pass(60_000);
-  await pass(30_000);
+  for (let minute = 0; minute < 9; minute++) await pass(60_000);
   expect(shown()).toContain('expires in 1 min');
-  await pass(30_000);
-  expect(shown()).toBeNull();
-
-  await view.click('Get a code');
+  await pass(60_000);
+  expect(shown()).toBe('The code expired.');
+  expect(dialog()!.textContent).not.toContain('042132');
+  expect(view.post).toHaveBeenCalledTimes(2);
   await view.connect('lost');
-  expect(view.button('Get a code')!.disabled).toBe(true);
+  expect(inSheet('Make a new code').disabled).toBe(true);
   await view.connect('online');
-  expect(view.button('Get a code')!.disabled).toBe(false);
+  await act(async () => inSheet('Make a new code').click());
+  expect(shown()).toContain('042133');
+  expect(view.post).toHaveBeenCalledTimes(3);
+});
 
-  view.post.mockRejectedValueOnce(new HttpError(500, { error: 'The server could not finish the request.' }));
-  await view.click('Get a code');
-  expect(section().querySelector('[role="alert"]')!.textContent).toBe('The server could not finish the request.');
-
-  // The view leaves after its exit animation, which needs the real timers.
-  vi.useRealTimers();
-  await view.home();
-  await vi.waitFor(() => expect(view.host.querySelector('[aria-label="Pair another device"]')).toBeNull());
+it('shows a refused code request in the server\'s words in the sheet, with a retry', async () => {
+  const view = await mount();
+  app = view;
   await view.click('Settings');
   await pressTab(view.host, 'Connection');
-  expect(shown()).toBeNull();
+  view.post.mockRejectedValueOnce(new HttpError(500, { error: 'The server could not finish the request.' }));
+  await view.click('Add');
+  const alert = () => dialog()!.querySelector('[role="alert"]')?.textContent;
+  expect(alert()).toBe('The server could not finish the request.');
+
+  view.post.mockRejectedValueOnce(new Error('offline'));
+  await act(async () => inSheet('Try again').click());
+  expect(alert()).toBe('Could not do that. Try again.');
+
+  view.post.mockResolvedValueOnce({ code: '042137', expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() });
+  await act(async () => inSheet('Try again').click());
+  expect(alert()).toBeUndefined();
+  expect(dialog()!.querySelector('.type-number')!.textContent).toBe('042137');
+  expect(document.activeElement).toBe(dialog());
 });
 
 const root = document.documentElement;

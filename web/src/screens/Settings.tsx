@@ -1,56 +1,20 @@
 import { useId, useState } from 'react';
-import type { Answer } from '../api/accounts';
 import type { SettingActions } from '../api/settings';
 import { THEMES, type Theme } from '../api/theme';
-import type { PairCode, SettingsTab } from '../app/store';
+import type { SettingsTab } from '../app/store';
 import { DomainSection, type DomainProps } from '../features/domain/DomainSection';
-import { Countdown, ExternalSection, type ExternalProps } from '../features/external/ExternalSection';
+import { ExternalSection, type ExternalProps } from '../features/external/ExternalSection';
 import { PushSection, type PushProps } from '../features/push/PushSection';
 import { ToolsSection, type ToolsProps } from '../features/tools/ToolsSection';
 import { ProjectSettings } from '../features/settings/ProjectSettings';
 import { t, type Key, type Language } from '../i18n/strings';
 import { TabRow } from '../ui/TabRow';
+import { PairDevice, type PairProps } from './PairDevice';
 
 // Each language is offered under its own name.
 const languages = [['en', 'English'], ['ko', '한국어']] as const;
 
 const tabNames: Record<SettingsTab, Key> = { screen: 'settingsScreen', gusta: 'settingsGusta', connection: 'settingsConnection' };
-
-// The code lives in this component only: leaving the tab or the screen, or running out of time drops it.
-type PairProps = { lang: Language; online: boolean; pairCode: () => Promise<Answer<PairCode>> };
-
-function PairDevice({ lang, online, pairCode }: PairProps) {
-  const [made, setMade] = useState<PairCode | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function request() {
-    setBusy(true);
-    setError(null);
-    const answer = await pairCode();
-    setBusy(false);
-    if (!answer.ok) return setError(answer.refusal || t(lang, 'actionFailed'));
-    setMade(answer.data);
-  }
-
-  return (
-    <section className="chat-card" aria-label={t(lang, 'pairAnother')}>
-      <strong>{t(lang, 'pairAnother')}</strong>
-      {made && (
-        <div role="status">
-          <p className="type-number">{made.code}</p>
-          <Countdown key={made.expiresAt} expiresAt={made.expiresAt} text={t(lang, 'codeExpires')} over={() => setMade(null)} />
-        </div>
-      )}
-      {error !== null && <p className="error" role="alert">{error}</p>}
-      <div className="chat-actions">
-        <button type="button" className="primary" disabled={!online || busy} onClick={() => void request()}>
-          {t(lang, 'getCode')}
-        </button>
-      </div>
-    </section>
-  );
-}
 
 type ThemeProps = {
   current: Theme; pending: boolean; error: true | string | null; choose: (theme: Theme) => void;
@@ -148,9 +112,9 @@ export function Settings({ lang, secure, setLanguage, online, pairCode, domain, 
         )}
         {tab === 'connection' && (
           <>
+            <ExternalSection lang={lang} online={online} {...external} />
             <PairDevice lang={lang} online={online} pairCode={pairCode} />
             <DomainSection lang={lang} online={online} {...domain} />
-            <ExternalSection lang={lang} online={online} {...external} />
           </>
         )}
       </div>

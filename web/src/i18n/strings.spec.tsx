@@ -50,7 +50,7 @@ function memory(initial: Record<string, string> = {}) {
   return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
 }
 
-/** English words left on screen. Names of products, tools and the other language are the same in both. */
+/** English words left on screen. Names of products, tools, the other language and PC are the same in both. */
 function english(host: HTMLElement) {
   const found: string[] = [];
   const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
@@ -58,7 +58,7 @@ function english(host: HTMLElement) {
   for (const element of host.querySelectorAll('[aria-label], [alt], [title], [placeholder]')) {
     for (const name of ['aria-label', 'alt', 'title', 'placeholder']) found.push(element.getAttribute(name) ?? '');
   }
-  return found.join(' ').replace(/GUSTA|English|Claude|Codex|DNS|HTTPS|Yammy/g, '').match(/[A-Za-z]{2,}/g) ?? [];
+  return found.join(' ').replace(/GUSTA|English|Claude|Codex|DNS|HTTPS|Yammy|PC/g, '').match(/[A-Za-z]{2,}/g) ?? [];
 }
 
 const room = { id: 'sample', name: '샘플', state: 'idle', status: '' };

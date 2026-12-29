@@ -64,7 +64,7 @@ Hosting a project's product also needs `ss` with its `--cgroup` option, from the
 
 ## Pair your phone
 
-Put the phone on the same private network, open the HTTPS address shown with the code and enter the code. It works once, for 10 minutes. A paired device can show a code for another one in Settings. On the server, `gusta vps pair` prints a new code, `gusta vps devices` lists devices and `gusta vps devices revoke <id>` removes one.
+Put the phone on the same private network, open the HTTPS address shown with the code and enter the code. It works once, for 10 minutes. To register another phone or computer of yours for lasting use on the private network, open **Settings**, **Connection** on a paired device and press **Add** on the **Add my device** card. A sheet shows a code with its time left, also good once, for 10 minutes; closing it drops the digits, and opening it again makes a new code. This is not external access, which is temporary. On the server, `gusta vps pair` prints a new code, `gusta vps devices` lists devices and `gusta vps devices revoke <id>` removes one.
 
 ## Notifications
 
@@ -194,7 +194,7 @@ The automatic setup uses Cloudflare and needs the server's public address on one
 1. Choose a name that is not listed in `web-hostnames` and is not under the preview base, including a preview base you connect later.
 2. In Cloudflare, make a token from the "Edit zone DNS" template and select only that one zone. It is kept apart from the preview token.
 3. If your provider has a firewall, open port 443 there. The proxy binary is the one of the preview domain, step 1 above.
-4. In Settings on a trusted device, under external access, choose to connect a host name and enter the name and the token.
+4. On a trusted device, open **Settings**, **Connection**, press **Connect a host name** on the external access card and enter the name and the token.
 
 The server creates the DNS record, gets a certificate for that name and shows each step. A step that fails says why.
 
@@ -224,7 +224,7 @@ GUSTA then installs no proxy and creates no DNS record. Settings shows the name 
 
 ### Use it
 
-1. In Settings on a trusted device, choose the scope (every project or the ones you tick), whether the lobby's conversations are readable (no unless you choose it) and the time under **Ends after no use for**: 30 minutes (chosen beforehand), 1 hour, 4 hours, 8 hours or 24 hours. Then issue an external code.
+1. On a trusted device, open **Settings**, **Connection** and press **Allow external access**. In the sheet, choose the scope (every project or the ones you tick), whether the lobby's conversations are readable (no unless you choose it) and the time under **Ends after no use for**: 30 minutes (chosen beforehand), 1 hour, 4 hours, 8 hours or 24 hours. Then press **Make a code**.
 2. On the other device, open `https://remote.example.com` and enter the code. It has 8 digits, works once and expires after 2 minutes. Five wrong entries discard it, and a new code replaces it. The server takes at most 10 entries a minute.
 3. Both screens show the same 6-digit confirmation number, and your trusted device also shows the external device, “Ends {time} after the last use.” with the chosen time, and the scope. Approve within 2 minutes, only if the numbers match. If they differ or you did not ask, refuse.
 
@@ -253,7 +253,7 @@ In a room in scope you see the tabs and the list of past conversations. You can 
 No connection has been made on a real server yet, and these screens have not been opened in a browser. The first time:
 
 1. Run `gusta vps external status` as above and expect `connected` (`manual` for a name set by hand).
-2. Open the external page from a device that is off the private network. Issue a code, compare the number and approve.
+2. Open the external page from a device that is off the private network. In **Settings**, **Connection** press **Allow external access** and **Make a code**, enter the code, compare the number and press **Approve**.
 3. Send a message in a room and see the answer arrive without reloading.
 4. End the session in Settings and see the external page return to the code entry.
 5. With a preview domain connected too, open a preview as well. The one proxy serves both, and the two together have not been tried.
@@ -377,7 +377,7 @@ gusta vps
 
 ### 휴대폰 연결하기
 
-휴대폰을 같은 사설망에 두고, 코드와 함께 나온 HTTPS 주소를 열어 코드를 입력합니다. 코드는 10분 동안 한 번만 쓸 수 있습니다. 연결된 기기의 설정에서 다른 기기용 코드를 낼 수 있습니다. 서버에서는 `gusta vps pair`로 새 코드를 출력하고, `gusta vps devices`로 기기를 보고, `gusta vps devices revoke <id>`로 해제합니다.
+휴대폰을 같은 사설망에 두고, 코드와 함께 나온 HTTPS 주소를 열어 코드를 입력합니다. 코드는 10분 동안 한 번만 쓸 수 있습니다. 내 다른 휴대폰이나 PC를 사설망에서 계속 쓰도록 등록하려면, 연결된 기기에서 **설정**의 **연결**을 열고 **내 기기 추가** 카드의 **추가**를 누릅니다. 시트에 코드와 남은 시간이 보이며 이 코드도 10분 동안 한 번만 쓸 수 있습니다. 시트를 닫으면 번호가 사라지고 다시 열면 새 코드를 만듭니다. 잠깐 쓰는 외부 접속과는 다릅니다. 서버에서는 `gusta vps pair`로 새 코드를 출력하고, `gusta vps devices`로 기기를 보고, `gusta vps devices revoke <id>`로 해제합니다.
 
 ### 알림
 
@@ -507,7 +507,7 @@ Cloudflare에 있는 내 도메인으로 미리보기를 공개하려면 다음�
 1. `web-hostnames`에 없고 미리보기 기준 이름(나중에 연결할 것 포함)에 속하지 않는 이름을 고릅니다.
 2. Cloudflare에서 "Edit zone DNS" 템플릿으로 토큰을 만들고 그 zone 하나만 선택합니다. 미리보기 토큰과 따로 보관합니다.
 3. 서버 업체에 방화벽이 있으면 거기서 443 포트를 엽니다. 프록시 실행 파일은 위 미리보기 도메인의 1번과 같습니다.
-4. 신뢰 기기의 설정에서 외부 접속의 호스트 이름 연결을 고르고 이름과 토큰을 넣습니다.
+4. 신뢰 기기에서 **설정**의 **연결**을 열고 외부 접속 카드의 **호스트 이름 연결**을 눌러 이름과 토큰을 넣습니다.
 
 서버가 DNS 레코드를 만들고 그 이름의 인증서를 받으며 단계를 보여 줍니다. 실패한 단계는 이유를 알려 줍니다.
 
@@ -537,7 +537,7 @@ sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bi
 
 #### 사용하기
 
-1. 신뢰 기기의 설정에서 범위(모든 프로젝트 또는 고른 프로젝트), 로비 대화들 읽기(고르지 않으면 불가), **사용하지 않으면 끝나는 시간**(30분(미리 선택됨)·1시간·4시간·8시간)을 정하고 외부 코드를 발급합니다.
+1. 신뢰 기기에서 **설정**의 **연결**을 열고 **외부 접속 허용**을 누릅니다. 시트에서 범위(모든 프로젝트 또는 고른 프로젝트), 로비 대화들 읽기(고르지 않으면 불가), **사용하지 않으면 끝나는 시간**(30분(미리 선택됨)·1시간·4시간·8시간·24시간)을 정하고 **코드 만들기**를 누릅니다.
 2. 다른 기기에서 `https://remote.example.com`을 열고 코드를 입력합니다. 코드는 8자리이고 한 번만 쓸 수 있으며 2분 뒤 만료됩니다. 다섯 번 틀리면 버려지고, 새 코드를 발급하면 이전 코드는 없어집니다. 서버는 1분에 10번까지만 입력을 받습니다.
 3. 두 화면에 같은 6자리 확인 번호가 보이고, 신뢰 기기에는 외부 기기, 고른 시간을 넣은 “마지막 사용 후 {time}이 지나면 끝납니다.”, 범위도 보입니다. 번호가 같을 때만 2분 안에 승인합니다. 다르거나 내가 요청하지 않았으면 거절합니다.
 
@@ -566,7 +566,7 @@ sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bi
 아직 실제 서버에서 연결한 적이 없고, 이 화면들을 브라우저에서 열어 보지 않았습니다. 처음에는 다음을 확인하세요.
 
 1. 위 방식으로 `gusta vps external status`를 실행해 `connected`(직접 설정한 이름은 `manual`)를 확인합니다.
-2. 사설망 밖의 기기에서 외부 페이지를 엽니다. 코드를 발급해 번호를 비교하고 승인합니다.
+2. 사설망 밖의 기기에서 외부 페이지를 엽니다. **설정**의 **연결**에서 **외부 접속 허용**, **코드 만들기**를 눌러 나온 코드를 입력하고, 번호를 비교해 **승인**합니다.
 3. 방에 메시지를 보내고 새로 고침 없이 답이 오는지 봅니다.
 4. 설정에서 세션을 종료하고 외부 페이지가 코드 입력으로 돌아가는지 봅니다.
 5. 미리보기 도메인도 연결했다면 미리보기도 하나 엽니다. 프록시 하나가 둘을 함께 제공하며, 둘을 함께 시험한 적은 없습니다.
