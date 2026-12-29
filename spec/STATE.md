@@ -56,7 +56,7 @@ gusta-registered: true
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T763 | Adding a device of the owner says what it is and shows its code in a sheet | WEB | T762 | todo |
 | T765 | Sketch and Showcase have a previous and a next button | WEB | - | todo |
-| T767 | Fix review findings of T762 | ARCH | - | todo |
+| T767 | Fix review findings of T762 | ARCH | - | doing@261229.exacc |
 | T766 | The lobby's row on home shows the lobby's last conversation | WEB | - | todo |
 
 ## work
