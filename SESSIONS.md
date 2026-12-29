@@ -819,13 +819,6 @@ gusta-kind: sessions
 - 261229 decided T766 WEB-10: 로비 행의 빈칸을 추천안으로 채웠습니다. 마지막 대화는 닫힌 대화까지 세고 빈 대화는 세지 않습니다. 대화가 없으면 지금의 안내 문구를 그대로 둡니다. 외부 세션에는 읽을 수 있는 열린 대화만 보이고, 없으면 안내 문구가 보입니다. 대안은 열린 대화만 세는 것이었는데, 탭을 닫으면 마지막 대화가 바뀌어 보여 고르지 않았습니다.
 - 261229 decided WEB-10 T768: 로비 줄의 알림 점은 무슨 색이고, 둘 다 안 읽었으면 어떻게 보이나 → 알림은 기존 초록(positive) 점, 새 답은 지금의 금색 점이고 둘 다면 나란히 둔다. 점마다 스크린리더 글이 따로 있고, 전체 알림 목록의 안 읽음 점도 같은 초록이다. 이유: 기존 색 중 금색과 뚜렷이 다르고 오류색이 아닌 것은 초록뿐이다. 한계: 대화 탭의 안 읽은 답 표시도 지금 초록이다(이번 범위 밖) (alt: 알림 전용 새 색 추가 | 새 답이 알림보다 우선해 점 하나만 표시)
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T768 | lobbydot | gusta-session-start-lobbydot-f1608445 | febcb4bc1b65 | 2026-12-29T05:03Z |
-| T769 | lobbydot | gusta-session-start-lobbydot-f1608445 | 985f76a0a1e1 | 2026-12-29T05:07Z |
-| T770 | lobbydot | gusta-session-start-lobbydot-f1608445 | 0f979acbd953 | 2026-12-29T05:21Z |
-
 ## log
 - 261229 T770 done
 - 261229 fix prune: worktrees of dead previews and of killed loops go
