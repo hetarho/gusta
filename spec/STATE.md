@@ -36,8 +36,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 84 | 84 | - | 0 |
-| WEB | 97 | 97 | - | 0 |
+| ARCH | 85 | 85 | - | 0 |
+| WEB | 99 | 99 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -70,6 +70,7 @@ gusta-registered: true
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T813 | The reads of a comparison name the planning agent's pick | ARCH WEB | T801 T804 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
+| T815 | A question the coordinator answers shows as handled by it | WEB | T788 T812 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

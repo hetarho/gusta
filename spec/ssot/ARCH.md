@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r84 | Development and verification rules for the GUSTA kit.
+> r85 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -466,6 +466,7 @@ gusta-first: [1, 3, 5]
   - A test removes its fixture folders and ends every process it started, also when it fails. A fixture process ends by itself when the test that started it is gone. ← measured 261226: 95 fixture processes held about 5 G on a server where sessions run the suite, and two test files removed no folder
 - ARCH-35 [o] The text of an inbox line is in the owner's language, cfg.lang.
   - A session that adds an inbox line writes its text in cfg.lang. ← the owner settles the inbox, and a line they cannot read holds every line beside it
+  - A text that the CLI words itself exists in Korean and English, the languages of the product's own texts →~WEB-11. Any other cfg.lang gets the English one, and the owner can ask for its translation as for any saved line. ← the CLI writes it without a model call, so it can give only a language it holds
   - Identifiers stay as written in any language: decision and task IDs, refs, commands, paths, setting keys, code and document literals, and the `until@<host>` clause. ← they are looked up as written
   - The date, the kind word and the refs of a line keep FORMAT notation. Spec documents keep the document language →=ARCH-3.
   - Log lines are not covered.
@@ -817,6 +818,7 @@ gusta-first: [1, 3, 5]
   - Reading the conversation, its sketch or its showcase takes nothing over.
 
 ## chg
+- r85 261229 ARCH-35✎ Every inbox text in cfg.lang → a text the CLI words itself in Korean or English, English for any other language.
 - r84 261229 ARCH-43✎ ARCH-50✎ ARCH-51✎ A choice was refused in a turn the planning agent started → in the run's conversation until the owner takes it over. Unchanged project → the land branch where the last empty run left it. Added: two reasons a run stops, the planning record's stage during a run.
 - r83 261229 ARCH-47✎ ARCH-48✎ ARCH-49✎ An open report stayed → only while its session is registered. Added: a limit on the length of why and result, what built means for a reject, and that only a line of the kind waiting with an `until` clause takes no answer.
 - r82 261229 ARCH-12✎ ARCH-13✎ ARCH-36✎ ARCH-38✎ ARCH-43✎ ARCH-50+ ARCH-51+ A Yammy run improved the project and saved candidate branches → a planning agent holds a conversation in the owner's place up to a showcase and asks the owner. Added: the `yammy-interval` setting, the author of a message, a provisional pick. The default of `yammy-level`: performance → product. A showcase never started by itself → it does in a Yammy run.
