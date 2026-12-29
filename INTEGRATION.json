@@ -2010,8 +2010,8 @@
       "host": "srv2304254",
       "pid": 781699
     },
-    "phase": "checking",
-    "signal": "2026-12-29T00:28:15.414Z",
+    "phase": "failed",
+    "signal": "2026-12-29T00:36:47.558Z",
     "cohort": [
       {
         "id": "7e1bba74403acb01d4089ccb",
@@ -2059,14 +2059,109 @@
       }
     ],
     "candidate": "32a7275ff7dec18d7fb47c6165a88eb8192e9b94",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 507674,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "9fd6d995bac087e041ce779f9b375d61dae503e5",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "32a7275ff7dec18d7fb47c6165a88eb8192e9b94",
+        "tree": "2669b091f77c6081b9dc1e456482a930cd77f290",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-e851b260-e3b6-49ec-ac02-cbbbadb59d37.log",
+        "tail": [
+          "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
+          "    generatedMessage: true,",
+          "    code: 'ERR_ASSERTION',",
+          "    actual: [ [ 'new.md', 'not committed', '2026-02-01' ], [ 'old.md', 'one', '2026-01-01' ], [ 'older.md', 'one', '2025-01-01' ], [ 'edited.md', 'one', '2024-01-01' ] ],",
+          "    expected: [ [ 'edited.md', 'two', '2026-03-01' ], [ 'new.md', 'not committed', '2026-02-01' ], [ 'old.md', 'one', '2026-01-01' ], [ 'older.md', 'one', '2025-01-01' ] ],",
+          "    operator: 'deepStrictEqual',",
+          "    diff: 'simple'",
+          "  }"
+        ],
+        "failedTests": [
+          "✖ two loops: the first ends after its last merge and names the one that works; the second runs the full check once and lands both (12827.305956ms)",
+          "✖ a paired device works in a room, a hand-over reaches it, and a restart brings everything back (447.638765ms)",
+          "✖ conversation worktrees are discovered and their reports read before the project (99.739179ms)",
+          "✖ a new worktree does not make the reports it checks out newer than later ones of the project (101.864411ms)"
+        ],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "32a7275ff7dec18d7fb47c6165a88eb8192e9b94",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 507674,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "9fd6d995bac087e041ce779f9b375d61dae503e5",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "32a7275ff7dec18d7fb47c6165a88eb8192e9b94",
+            "tree": "2669b091f77c6081b9dc1e456482a930cd77f290",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-e851b260-e3b6-49ec-ac02-cbbbadb59d37.log",
+            "tail": [
+              "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
+              "    generatedMessage: true,",
+              "    code: 'ERR_ASSERTION',",
+              "    actual: [ [ 'new.md', 'not committed', '2026-02-01' ], [ 'old.md', 'one', '2026-01-01' ], [ 'older.md', 'one', '2025-01-01' ], [ 'edited.md', 'one', '2024-01-01' ] ],",
+              "    expected: [ [ 'edited.md', 'two', '2026-03-01' ], [ 'new.md', 'not committed', '2026-02-01' ], [ 'old.md', 'one', '2026-01-01' ], [ 'older.md', 'one', '2025-01-01' ] ],",
+              "    operator: 'deepStrictEqual',",
+              "    diff: 'simple'",
+              "  }"
+            ],
+            "failedTests": [
+              "✖ two loops: the first ends after its last merge and names the one that works; the second runs the full check once and lands both (12827.305956ms)",
+              "✖ a paired device works in a room, a hand-over reaches it, and a restart brings everything back (447.638765ms)",
+              "✖ conversation worktrees are discovered and their reports read before the project (99.739179ms)",
+              "✖ a new worktree does not make the reports it checks out newer than later ones of the project (101.864411ms)"
+            ],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-29T00:36:47.558Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-47a3e54a-d094-4d18-90e4-b28fa57e7bc2",
     "branch": "integration/47a3e54a-d094-4d18-90e4-b28fa57e7bc2",
     "version": {
       "skipped": "on-deploy"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
