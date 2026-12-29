@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T22:01:14.611Z",
-  "sourceCommit": "8dd9618178db1ae1283e418cffa597ec2ab1dbaf",
+  "snapshotAt": "2026-12-29T22:01:46.942Z",
+  "sourceCommit": "dcc09698a83a89960dc46729a750751b3108b191",
   "group": {
     "id": "lanehold",
     "branch": "gusta-session-start-lanehold-8ede0841",
@@ -11,6 +11,23 @@
       "workers": 2,
       "reviewers": 1,
       "maxPending": 8
+    },
+    "ready": {
+      "commit": "dcc09698a83a89960dc46729a750751b3108b191",
+      "at": "2026-12-29T22:01:46.145Z",
+      "verified": false,
+      "owner": {
+        "tag": "lanehold",
+        "branch": "gusta-session-start-lanehold-8ede0841"
+      },
+      "checks": [],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "owning-session-working",
+      "candidate": null,
+      "verified": false,
+      "scope": null
     },
     "review": "all",
     "taskScope": [
@@ -13873,6 +13890,33 @@
           "failures": [],
           "autopilot": true,
           "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1796,
+      "at": "2026-12-29T22:01:46.182Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "dcc09698a83a89960dc46729a750751b3108b191",
+          "at": "2026-12-29T22:01:46.145Z",
+          "verified": false,
+          "owner": {
+            "tag": "lanehold",
+            "branch": "gusta-session-start-lanehold-8ede0841"
+          },
+          "checks": [],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "owning-session-working",
+          "candidate": null,
+          "verified": false,
+          "scope": null
         }
       }
     }
