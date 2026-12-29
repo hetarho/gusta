@@ -809,6 +809,7 @@ gusta-kind: sessions
 - 261229 suggest ARCH-5: move task check `node --test test/vibe-loop.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-task-check-publish.test.mjs test/work-groups-runner.test.mjs test/work-groups-lane-runner.test.mjs test/host-launch.test.mjs test/editor-chat.test.mjs` to the final gate (ARCH batch): it averaged 84s over 2 runs
 
 ## log
+- 261229 gusta-update-ssot ARCH start
 - 261229 T752 done
 - 261229 T746 done
 - 261229 T741 done
@@ -828,4 +829,3 @@ gusta-kind: sessions
 - 261228 T735 done
 - 261228 T731 done
 - 261228 ideation chat-without-workspace converted
-- 261228 sketch chat-without-workspace: WEB-41@86 ARCH-33@74 → T735 T736 T737 T738 T739; open: session worktrees kept by a report commit
