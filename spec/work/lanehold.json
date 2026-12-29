@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T15:59:37.588Z",
-  "sourceCommit": "94b870e231eb76e9342eb9ce0d3bf7ce005fa7a4",
+  "snapshotAt": "2026-12-29T16:08:07.555Z",
+  "sourceCommit": "e9798c6d56185da3bce2ce5111ccbb5daab1883f",
   "group": {
     "id": "lanehold",
     "branch": "gusta-session-start-lanehold-8ede0841",
@@ -23,7 +23,7 @@
       "T850"
     ],
     "lastRun": {
-      "id": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+      "id": "2468fcca-a1dc-456e-95e7-4cfc3819d576",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -44,17 +44,11 @@
           "version": null
         }
       ],
-      "startedAt": "2026-12-29T14:16:55.424Z",
-      "stoppedAt": "2026-12-29T15:59:37.060Z",
-      "dispatched": 13,
+      "startedAt": "2026-12-29T16:08:06.225Z",
+      "stoppedAt": "2026-12-29T16:08:07.065Z",
+      "dispatched": 0,
       "outcome": "needs-attention",
-      "failures": [
-        {
-          "attempt": "57945fef-6939-44d8-b51f-d14836decdec",
-          "role": "worker",
-          "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node -e 'console.log(process.env.GUSTA_TIER,process.env.GUSTA_DIFF_BASE,process.env.GUSTA_TASK);console.log(\"x\".repeat(50000));console.log(\"FAIL regression name\");process.exit(2)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `verification-plan:verification.json#task` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"setTimeout(()=>{},10000)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `'/opt/gusta-hyper-running/bin/node' -e 'const child=require('\\''child_process'\\'').spawn(process.execPath,['\\''-e'\\'',\"setInterval(()=>{},1000)\"],{stdio:'\\''ignore'\\''});require('\\''fs'\\'').writeFileSync(process.env.PID_FILE,String(child.pid));child.unref();process.exit(1)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node /tmp/gusta-v060-YDE5yU/fail.mjs` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"process.exit(3)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal)"
-        }
-      ],
+      "failures": [],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -63,9 +57,9 @@
     "total": 7,
     "completed": 1,
     "remaining": 6,
-    "running": 0,
+    "running": 4,
     "review": 0,
-    "blocked": 4,
+    "blocked": 0,
     "unassigned": 2
   },
   "tasks": [
@@ -74,7 +68,7 @@
       "title": "The coordination record keeps the reservations of a session",
       "dep": [],
       "lane": "hold-core",
-      "status": "blocked"
+      "status": "doing"
     },
     {
       "id": "T843",
@@ -83,7 +77,7 @@
         "T842"
       ],
       "lane": "hold-core",
-      "status": "blocked"
+      "status": "doing"
     },
     {
       "id": "T844",
@@ -92,7 +86,7 @@
         "T843"
       ],
       "lane": "hold-core",
-      "status": "blocked"
+      "status": "doing"
     },
     {
       "id": "T845",
@@ -101,7 +95,7 @@
         "T844"
       ],
       "lane": "hold-core",
-      "status": "blocked"
+      "status": "doing"
     },
     {
       "id": "T846",
@@ -138,13 +132,14 @@
       "contributors": [
         "e37e98fd-07c7-4068-a4a4-6738c227f771/worker-1"
       ],
-      "status": "blocked",
-      "reason": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node -e 'console.log(process.env.GUSTA_TIER,process.env.GUSTA_DIFF_BASE,process.env.GUSTA_TASK);console.log(\"x\".repeat(50000));console.log(\"FAIL regression name\");process.exit(2)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `verification-plan:verification.json#task` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"setTimeout(()=>{},10000)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `'/opt/gusta-hyper-running/bin/node' -e 'const child=require('\\''child_process'\\'').spawn(process.execPath,['\\''-e'\\'',\"setInterval(()=>{},1000)\"],{stdio:'\\''ignore'\\''});require('\\''fs'\\'').writeFileSync(process.env.PID_FILE,String(child.pid));child.unref();process.exit(1)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node /tmp/gusta-v060-YDE5yU/fail.mjs` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"process.exit(3)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal)",
+      "status": "released",
+      "reason": "상위 브랜치에 포함되지 않은 커밋이 있습니다. 작업 공간을 보존합니다.",
       "createdAt": "2026-12-29T14:16:55.663Z",
       "startCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
       "submittedBase": "a776a40c68210e8517ba0610f4ff1eb361821f13",
       "submissionId": "653633b3-f864-4ab9-8da1-5b290047a2d7",
       "submittedAt": "2026-12-29T14:51:14.579Z",
+      "releasedAt": "2026-12-29T16:00:44.978Z",
       "risk": null,
       "dispatch": {
         "id": "cf6c72e1-6b62-4b64-bf09-bfa1471416a0",
@@ -403,6 +398,26 @@
           "finishedAt": "2026-12-29T14:23:14.970Z"
         }
       ]
+    },
+    {
+      "id": "688d66a5-95d6-41da-b313-2dd9b9ea9907",
+      "group": "lanehold",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "lane": "hold-core",
+      "owner": "lanehold",
+      "contributors": [
+        "lanehold"
+      ],
+      "status": "doing",
+      "reason": null,
+      "createdAt": "2026-12-29T16:00:56.255Z",
+      "startCommit": "61c5a79cec06397990436344bb5dbe3583ad8cac"
     }
   ],
   "history": [
@@ -3209,6 +3224,216 @@
               "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node -e 'console.log(process.env.GUSTA_TIER,process.env.GUSTA_DIFF_BASE,process.env.GUSTA_TASK);console.log(\"x\".repeat(50000));console.log(\"FAIL regression name\");process.exit(2)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `verification-plan:verification.json#task` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"setTimeout(()=>{},10000)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `'/opt/gusta-hyper-running/bin/node' -e 'const child=require('\\''child_process'\\'').spawn(process.execPath,['\\''-e'\\'',\"setInterval(()=>{},1000)\"],{stdio:'\\''ignore'\\''});require('\\''fs'\\'').writeFileSync(process.env.PID_FILE,String(child.pid));child.unref();process.exit(1)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node /tmp/gusta-v060-YDE5yU/fail.mjs` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"process.exit(3)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal)"
             }
           ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1439,
+      "at": "2026-12-29T16:00:44.978Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "blocked",
+      "status": "released",
+      "changes": {
+        "status": "released",
+        "reason": "check log mixed with fixture records; commits move to a clean attempt",
+        "releasedAt": "2026-12-29T16:00:44.978Z"
+      }
+    },
+    {
+      "sequence": 1440,
+      "at": "2026-12-29T16:00:56.255Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "688d66a5-95d6-41da-b313-2dd9b9ea9907",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "688d66a5-95d6-41da-b313-2dd9b9ea9907",
+        "group": "lanehold",
+        "taskId": "T842",
+        "tasks": [
+          "T842",
+          "T843",
+          "T844",
+          "T845"
+        ],
+        "lane": "hold-core",
+        "owner": "lanehold",
+        "contributors": [
+          "lanehold"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T16:00:56.255Z",
+        "startCommit": "61c5a79cec06397990436344bb5dbe3583ad8cac"
+      }
+    },
+    {
+      "sequence": 1441,
+      "at": "2026-12-29T16:00:56.821Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "688d66a5-95d6-41da-b313-2dd9b9ea9907",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1442,
+      "at": "2026-12-29T16:08:05.375Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "688d66a5-95d6-41da-b313-2dd9b9ea9907",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1443,
+      "at": "2026-12-29T16:08:06.248Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "2468fcca-a1dc-456e-95e7-4cfc3819d576",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T16:08:06.225Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1444,
+      "at": "2026-12-29T16:08:06.922Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "released",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1445,
+      "at": "2026-12-29T16:08:07.014Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "cleaning",
+      "status": "released",
+      "changes": {
+        "status": "released",
+        "reason": "상위 브랜치에 포함되지 않은 커밋이 있습니다. 작업 공간을 보존합니다."
+      }
+    },
+    {
+      "sequence": 1446,
+      "at": "2026-12-29T16:08:07.065Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "2468fcca-a1dc-456e-95e7-4cfc3819d576",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T16:08:06.225Z",
+          "stoppedAt": "2026-12-29T16:08:07.065Z",
+          "dispatched": 0,
+          "outcome": "needs-attention",
+          "failures": [],
           "autopilot": true,
           "decisionWaitMs": 900000
         }
