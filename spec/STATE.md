@@ -71,7 +71,7 @@ gusta-registered: true
 | onebrand | 4 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-12-28T16:29:26.210Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
-| lanehold | 2 | 10 | 9 | 1 | 0 | 0 | 0 | 2026-12-29T21:55:22.281Z | [history](work/lanehold.json) |
+| lanehold | 2 | 10 | 9 | 1 | 0 | 0 | 0 | 2026-12-29T21:55:26.839Z | [history](work/lanehold.json) |
 
 ## next
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)

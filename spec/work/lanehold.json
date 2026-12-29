@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T21:55:22.281Z",
-  "sourceCommit": "afecbd6b20ee5d2293063e1718ffdc047299d6c3",
+  "snapshotAt": "2026-12-29T21:55:26.839Z",
+  "sourceCommit": "bfc5b23d03f55aa93583625445e7d76ef5e6104b",
   "group": {
     "id": "lanehold",
     "branch": "gusta-session-start-lanehold-8ede0841",
@@ -25,7 +25,7 @@
       "T850",
       "T851"
     ],
-    "runner": {
+    "lastRun": {
       "id": "a61f5936-551f-404d-981f-2e6eae45995a",
       "adapter": "builtin",
       "providers": {
@@ -33,7 +33,8 @@
           "provider": "route",
           "model": null,
           "version": null,
-          "prefer": "codex/gpt-6.2-sol@high"
+          "prefer": "codex/gpt-6.2-sol@high",
+          "routes": []
         },
         "reviewer": {
           "provider": "route",
@@ -49,46 +50,10 @@
         }
       ],
       "startedAt": "2026-12-29T21:53:00.260Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "eac76739-f845-49f0-8b39-ca9aa7619e6d",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        },
-        "reviewer": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      },
-      "workers": [
-        {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      ],
-      "startedAt": "2026-12-29T21:47:11.930Z",
-      "stoppedAt": "2026-12-29T21:52:27.290Z",
-      "dispatched": 4,
-      "outcome": "needs-attention",
-      "failures": [
-        {
-          "attempt": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
-          "role": "reviewer",
-          "error": "adapter exited 1: agy가 허용되지 않은 명령에서 실행을 멈췄습니다."
-        },
-        {
-          "attempt": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
-          "error": "review retry limit"
-        }
-      ],
+      "stoppedAt": "2026-12-29T21:55:26.311Z",
+      "dispatched": 1,
+      "outcome": "dispatch-limit",
+      "failures": [],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -618,6 +583,9 @@
       "submittedBase": "afecbd6b20ee5d2293063e1718ffdc047299d6c3",
       "submissionId": "8d755563-b5e5-420e-bc1b-82d086b854ff",
       "submittedAt": "2026-12-29T21:52:57.466Z",
+      "integratedCommit": "bfc5b23d03f55aa93583625445e7d76ef5e6104b",
+      "integratedAt": "2026-12-29T21:55:23.454Z",
+      "cleanedAt": "2026-12-29T21:55:26.255Z",
       "risk": null,
       "dispatch": {
         "id": "bded9ae2-1a29-4275-a154-50add7e5c723",
@@ -778,6 +746,13 @@
           "startedAt": "2026-12-29T21:52:57.368Z",
           "finishedAt": "2026-12-29T21:52:57.368Z",
           "cached": "2026-12-29T21:51:29.348Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-29T21:55:22.632Z",
+          "finishedAt": "2026-12-29T21:55:23.036Z"
         }
       ]
     },
@@ -12924,6 +12899,110 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1757,
+      "at": "2026-12-29T21:55:23.206Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-29T21:55:22.632Z",
+            "finishedAt": "2026-12-29T21:55:23.036Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1758,
+      "at": "2026-12-29T21:55:23.454Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "bfc5b23d03f55aa93583625445e7d76ef5e6104b",
+        "integratedAt": "2026-12-29T21:55:23.454Z"
+      }
+    },
+    {
+      "sequence": 1759,
+      "at": "2026-12-29T21:55:25.398Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1760,
+      "at": "2026-12-29T21:55:26.255Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
+      "taskId": "T846",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-29T21:55:26.255Z"
+      }
+    },
+    {
+      "sequence": 1761,
+      "at": "2026-12-29T21:55:26.311Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "a61f5936-551f-404d-981f-2e6eae45995a",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null,
+              "prefer": "codex/gpt-6.2-sol@high",
+              "routes": []
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T21:53:00.260Z",
+          "stoppedAt": "2026-12-29T21:55:26.311Z",
+          "dispatched": 1,
+          "outcome": "dispatch-limit",
+          "failures": [],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
