@@ -4,6 +4,9 @@ gusta-kind: releases
 # RELEASES
 
 ## waiting
+- -
+
+## 0.33.1 | 261229
 - T771 작업이 끝날 때 보고서 파일을 더는 만들지 않습니다. 결과는 대화와 작업 기록에서 봅니다.
 - T772 끝나지 않은 작업이 있으면 보고서 없이도 `vibe status`가 어떤 작업인지 알려 줍니다.
 - T773 `vibe status --section progress`로 남은 태스크 수와 작업 줄기별 상태를 볼 수 있습니다.
