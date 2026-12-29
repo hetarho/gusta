@@ -2279,7 +2279,54 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "b846fd83-8c94-4235-84d8-77cf01920662",
+    "owner": "natfix",
+    "ownerId": "fe4c2e590b80a26eac1d4cbe",
+    "via": "merge",
+    "land": "develop",
+    "base": "bd4ae59026432dc1a124f313f48ec17418ce95c3",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "915f67d3ef166094b1513de74d9b3cefee090ed0"
+    },
+    "at": "2026-12-29T11:58:47.190Z",
+    "deadline": "2026-12-29T12:58:35.873Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1535644
+    },
+    "phase": "preparing",
+    "signal": "2026-12-29T11:58:47.190Z",
+    "cohort": [
+      {
+        "id": "52053a0c8e95b55ccb48deb4",
+        "tag": "paceorch",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-paceorch-5e190400",
+        "head": "206eac16720ad3ee2f89cc809d47436ae2bf9360",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "fe4c2e590b80a26eac1d4cbe",
+        "tag": "natfix",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-natfix-5238833a",
+        "head": "915f67d3ef166094b1513de74d9b3cefee090ed0",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "fc48f148-3986-4dcd-8a88-b120901c2a7f",
