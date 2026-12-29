@@ -21,7 +21,7 @@
 
 후행 관문만 남았으면 코드 검토는 approved일 수 있으나 summary에 final verification pending을 적는다. 조정자는 통합/전체 관문 뒤 실제 PR 후보의 base/head·최종 증거를 독립 검토자에게 마감 확인시킨다. 같은 코드의 검증 증거 확인은 전체 검사를 다시 실행하는 절차가 아니다. 통합·sync로 관련 코드/계약이 달라졌으면 변경 범위를 다시 검토한다. 실패·미실행 관문이나 마감 확인 부재로 발행 준비 완료/자동 merge를 선언하지 않는다. draft PR은 그 공백을 명시할 수 있다.
 
-결과는 gusta-review-task의 verdict/summary/findings 형식을 재사용하고 세션·base/head·증거 링크를 보고서 checks에 함께 보존한다. 런타임 배정이 없으면 가짜 review ID나 review-finish 호출을 만들지 않는다. 수정 요청은 구체적인 재현과 요구 증거를 담는다. 작성자가 고치면 새 head 전체와 변경분을 같은 독립 검토자에게 재제출하되 횟수 상한을 지킨다. target·정책·검사 입력이 달라져 근거가 무효화되면 재검증/재검토한다.
+결과는 gusta-review-task의 verdict/summary/findings 형식을 재사용하고 세션 ID·base/head·증거 링크를 review notes에 함께 보존한다. 런타임 배정이 없으면 가짜 review ID나 review-finish 호출을 만들지 않는다. 수정 요청은 구체적인 재현과 요구 증거를 담는다. 작성자가 고치면 새 head 전체와 변경분을 같은 독립 검토자에게 재제출하되 횟수 상한을 지킨다. target·정책·검사 입력이 달라져 근거가 무효화되면 재검증/재검토한다.
 
 ## PR 발행과 사람 판단
 

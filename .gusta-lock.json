@@ -207,22 +207,22 @@
       "sha256": "be4b0a8c0c8345d0c087204d62d7d78023a03c3bd941e823e0eb243cf3b9b148"
     },
     ".agents/gusta/gusta-self-improve-remote/references/experiments.md": {
-      "sha256": "c97c2da899aa54f9705e44d4b9c14cc1eb2c80dd76ddffce4212efe19395a038"
+      "sha256": "ae31e1da3bf352dc7dd28ee7afd095ee7874c457baf4627882e0da0c39f44f61"
     },
     ".agents/gusta/gusta-self-improve-remote/references/measurement.md": {
-      "sha256": "23223ceedc4c20c851711b74199bed69c33a007f7ea7a88c59b3fa5dcb27146e"
+      "sha256": "00e909ffeac954531dd7ccea2534b4c4fcb4431f2808f505195ca6d945093e9d"
     },
     ".agents/gusta/gusta-self-improve-remote/references/operation.md": {
-      "sha256": "e8917aad60921e7c2924736b3ba190f0b4f30adfb73e82847b04ce479bdf38f3"
+      "sha256": "8583d3ce376b0a34990d82d37c544eca5f64614604e2e9d97233bfb4db056324"
     },
     ".agents/gusta/gusta-self-improve-remote/references/review.md": {
-      "sha256": "fa2f709058b1af0911d05deea6fe1cfb85e6ef8eba85350b7fcdede680c36105"
+      "sha256": "68f4eee8168105646580bc2e3a23065aa716c3f1623def5e5605acc749b44282"
     },
     ".agents/gusta/gusta-self-improve-remote/scripts/experiment.mjs": {
       "sha256": "e2a3a7df1f858fbf4280da84082c635b6c26695fc5adae75a389fa056b0fe425"
     },
     ".agents/gusta/gusta-self-improve-remote/SKILL.md": {
-      "sha256": "5028b42a35d8d20b4930c0c7fd8724936fc9312a5efc2708ccbb828ff5bb319b"
+      "sha256": "a18dab7c6373af48163c4ecf3e69371382427ac764005b0caf2e9c49632a824d"
     },
     ".agents/gusta/gusta-self-improve/agents/openai.yaml": {
       "sha256": "5d229fdae6606e6db891f6858c4481264600ed9e33efe263bdea440bfa152c95"
@@ -489,22 +489,22 @@
       "sha256": "be4b0a8c0c8345d0c087204d62d7d78023a03c3bd941e823e0eb243cf3b9b148"
     },
     ".claude/skills/gusta-self-improve-remote/references/experiments.md": {
-      "sha256": "c97c2da899aa54f9705e44d4b9c14cc1eb2c80dd76ddffce4212efe19395a038"
+      "sha256": "ae31e1da3bf352dc7dd28ee7afd095ee7874c457baf4627882e0da0c39f44f61"
     },
     ".claude/skills/gusta-self-improve-remote/references/measurement.md": {
-      "sha256": "23223ceedc4c20c851711b74199bed69c33a007f7ea7a88c59b3fa5dcb27146e"
+      "sha256": "00e909ffeac954531dd7ccea2534b4c4fcb4431f2808f505195ca6d945093e9d"
     },
     ".claude/skills/gusta-self-improve-remote/references/operation.md": {
-      "sha256": "e8917aad60921e7c2924736b3ba190f0b4f30adfb73e82847b04ce479bdf38f3"
+      "sha256": "8583d3ce376b0a34990d82d37c544eca5f64614604e2e9d97233bfb4db056324"
     },
     ".claude/skills/gusta-self-improve-remote/references/review.md": {
-      "sha256": "fa2f709058b1af0911d05deea6fe1cfb85e6ef8eba85350b7fcdede680c36105"
+      "sha256": "68f4eee8168105646580bc2e3a23065aa716c3f1623def5e5605acc749b44282"
     },
     ".claude/skills/gusta-self-improve-remote/scripts/experiment.mjs": {
       "sha256": "e2a3a7df1f858fbf4280da84082c635b6c26695fc5adae75a389fa056b0fe425"
     },
     ".claude/skills/gusta-self-improve-remote/SKILL.md": {
-      "sha256": "24535b0482f39eefb4d000ea9e124b92eea90264223a21023ef176d020b0a835"
+      "sha256": "50e94b419b43b51b3a2895a656bf8596f87bab4465d7321d5348d8eafba00f40"
     },
     ".claude/skills/gusta-self-improve/assets/scout-prompt.md": {
       "sha256": "f3e8c4e3f359fe411e7ee1875b3a305f91f4ff33bf69cc1c0688ebe97b0963f3"
