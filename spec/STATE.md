@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 90 | 90 | - | 0 |
+| ARCH | 91 | 91 | - | 0 |
 | WEB | 104 | 104 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -86,6 +86,7 @@ gusta-registered: true
 | T852 | A turn that goes on after a restart takes the waiting messages once it has answered | WEB ARCH | - | todo |
 | T853 | A turn that goes on after a restart shows the plan and the running work of the cut turn | ARCH WEB | T852 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
+| T862 | A code block in the chat has a copy button | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -153,3 +154,4 @@ gusta-registered: true
 - gusta-implement-task T798 (Yammy as a planning agent: T798 and T799 first, then T800, then T801 T802 T803; T811 then T814 last)
 - gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
 - gusta-implement-task T852 (a turn that goes on after a restart: T852 first, then T853)
+- gusta-implement-task T862
