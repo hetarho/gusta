@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T17:50:03.444Z",
-  "sourceCommit": "c0cf7267fc8876c018a2adaa44a9828159066cab",
+  "snapshotAt": "2026-12-29T17:59:16.674Z",
+  "sourceCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
   "group": {
     "id": "lanehold",
     "branch": "gusta-session-start-lanehold-8ede0841",
@@ -25,6 +25,32 @@
       "T850",
       "T851"
     ],
+    "runner": {
+      "id": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-29T17:50:59.232Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "39cbc197-c3b5-435f-9596-0446ee9bc927",
       "adapter": "builtin",
@@ -64,11 +90,11 @@
   },
   "summary": {
     "total": 10,
-    "completed": 5,
-    "remaining": 5,
+    "completed": 7,
+    "remaining": 3,
     "running": 0,
     "review": 0,
-    "blocked": 4,
+    "blocked": 2,
     "unassigned": 1
   },
   "tasks": [
@@ -88,29 +114,6 @@
         "T844"
       ],
       "lane": "hold-group",
-      "status": "blocked"
-    },
-    {
-      "id": "T848",
-      "title": "The server answers Progress with free tasks and reservations",
-      "dep": [
-        "T845",
-        "T808",
-        "T809",
-        "T813"
-      ],
-      "lane": "hold-web",
-      "status": "blocked"
-    },
-    {
-      "id": "T849",
-      "title": "The Progress tab shows only the work nobody has taken",
-      "dep": [
-        "T848",
-        "T808",
-        "T809"
-      ],
-      "lane": "hold-web",
       "status": "blocked"
     },
     {
@@ -984,28 +987,91 @@
         "T849"
       ],
       "lane": "hold-web",
-      "owner": "39cbc197-c3b5-435f-9596-0446ee9bc927/worker-1",
+      "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/worker-1",
       "contributors": [
         "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-2",
-        "39cbc197-c3b5-435f-9596-0446ee9bc927/worker-1"
+        "39cbc197-c3b5-435f-9596-0446ee9bc927/worker-1",
+        "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/worker-1"
       ],
-      "status": "blocked",
-      "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요.",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-29T17:19:55.243Z",
       "startCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+      "verifiedCommit": "6442667c11a3bac57525adb4fa446068d9984e50",
+      "submittedBase": "153277020f4b1a9f074429ae440078540e35d1e9",
+      "submissionId": "d3943ad9-17d8-4457-b489-efeba8e918b5",
+      "submittedAt": "2026-12-29T17:57:30.503Z",
+      "risk": null,
       "dispatch": {
-        "id": "9ca41dd8-9345-4fa5-9511-343c72b42a3c",
-        "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
-        "role": "worker",
-        "slot": 2,
-        "provider": "claude",
-        "model": "opus",
+        "id": "bbe6656f-a3ab-463b-b1d8-fc6fdfe60242",
+        "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
         "status": "finished",
-        "startedAt": "2026-12-29T17:23:12.260Z",
-        "finishedAt": "2026-12-29T17:25:11.517Z",
-        "error": "T849: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
-        "summary": "T849 구현을 마쳤습니다. 이제 Progress 탭에는 아무도 맡지 않은 태스크만 나옵니다. 웹 전체 검사(`npm --prefix web run check`)는 돌리지 않았고 최종 관문에 넘깁니다.\n\n**바뀐 화면**\n- 첫 줄에 아무도 안 맡은 태스크 수와 지금 시작할 수 있는 수가 나옵니다.\n- lane 카드는 이름과 두 수만 보여 주고, 진행 막대는 없앴습니다. 펼치면 태스크마다 상태가 글과 모양으로 나옵니다(시작 가능, 어느 세션의 파일을 기다림, 앞선 태스크를 기다림, 막힘).\n- 세션 행에 예약한 태스크 수와 끝난 수가 나옵니다.\n- 세션이 남은 태스크를 모두 맡고 있으면 두 수를 0으로 보여 주고, 그 아래에 모두 맡고 있다는 한 줄을 더합니다.\n- 새 필드가 없는 응답이면 그 부분을 뺍니다. 이전 버전 서버의 lane은 이미 맡은 태스크도 섞여 있어 통째로 뺍니다.\n\n**검증**\n- `vibe check --tier task`로 spec lint, 웹 타입 검사, 영향 테스트 6개 파일의 59개를 돌려 모두 통과했습니다.\n- 브라우저로 화면을 직접 보지는 않았습니다.\n\n**확인할 점**\n- 완료기준의 마지막 항목을 둘로 나눴습니다. 영향 테스트와 타입 검사는 `[v]`이고, 웹 전체 검사는 host가 맡는 integration 항목으로 열어 두었습니다. 이 세션은 전체 검사와 빌드를 돌리지 않게 되어 있기 때문입니다. 이 변경은 결정함에 올리지 않았습니다.\n- 한국어 문장 \"남은 태스크는 모두 세션이 맡고 있습니다.\"는 옆 문장들과 맞춰 마침표를 붙였습니다.\n- touches 밖에서 고친 파일은 `web/src/features/status/progress.spec.tsx`와 `web/src/features/live/record.spec.tsx`입니다."
+        "startedAt": "2026-12-29T17:57:31.730Z",
+        "finishedAt": "2026-12-29T17:59:15.534Z",
+        "error": null,
+        "summary": "T848·T849 제출 커밋 `6442667c11a3`을 승인합니다. 예약을 해제해도 조정 기록에만 있는 세션은 `session`으로 유지됩니다. Progress는 미배정 태스크와 시작 가능 건수를 표시하고, 이전 서버가 제공하지 않는 건수는 생략합니다. 작업자의 영향 테스트 109건, 웹 검사 1,331건, 제출 커밋의 lint 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동은 미검증이며 최종 검증은 코디네이터 호스트에 남깁니다."
       },
+      "review": {
+        "id": "afb87052-8b7f-47f7-b458-f029c3a423fd",
+        "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T848·T849 제출 커밋 `6442667c11a3`을 승인합니다. 예약을 해제해도 조정 기록에만 있는 세션은 `session`으로 유지됩니다. Progress는 미배정 태스크와 시작 가능 건수를 표시하고, 이전 서버가 제공하지 않는 건수는 생략합니다. 작업자의 영향 테스트 109건, 웹 검사 1,331건, 제출 커밋의 lint 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동은 미검증이며 최종 검증은 코디네이터 호스트에 남깁니다.",
+        "findings": [],
+        "commit": "6442667c11a3bac57525adb4fa446068d9984e50",
+        "baseCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
+        "submissionId": "d3943ad9-17d8-4457-b489-efeba8e918b5",
+        "createdAt": "2026-12-29T17:57:31.115Z",
+        "finishedAt": "2026-12-29T17:59:15.468Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "c9b88939-cf17-4b59-8c19-31d53c01e08a",
+          "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "`a3c5475766ac`에서 예약만 유지하는 원격 세션이 실행 중인 루프로 표시됩니다. 작업자의 API 검사와 웹 검사 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동은 미검증이며 최종 검증은 코디네이터 호스트에 남습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/web-progress.mjs:158",
+              "message": "T848. 다른 호스트에서 `autopilot` 모드로 태스크를 예약하고 루프나 워커를 시작하지 않으면, Progress API는 예약 건수와 함께 `kind: 'loop'`를 반환합니다. T848에서 정한 대로 예약만 확인된 행은 호스트와 관계없이 `session`으로 표시하고, 실행이 확인된 루프 행에 `loop`를 유지하세요. 기존 원격 예약 테스트도 이 조건을 검증하도록 수정하세요."
+            }
+          ],
+          "commit": "a3c5475766ace0b2d5669d2ba94c492ad72489bb",
+          "baseCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
+          "submissionId": "1b5c4b2b-1f0b-4129-9b0d-dafae398185d",
+          "createdAt": "2026-12-29T17:51:41.179Z",
+          "finishedAt": "2026-12-29T17:54:20.179Z",
+          "invalidatedAt": "2026-12-29T17:54:20.380Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "ebddceae-964c-4e5e-b5cd-095a32e1445b",
+          "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "`0b806fd5c11d`에서 예약만 보유한 원격 세션은 `session`으로 표시되지만, 예약을 해제하면 실행 상태가 그대로인데도 `loop`로 바뀝니다. 작업자의 API·웹 검사 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동과 최종 검증은 코디네이터 호스트에 남습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/web-progress.mjs:157",
+              "message": "T848. 실행 중인 루프나 워커가 없고 조정 기록에만 남아 있는 `autopilot` 세션에서 예약을 해제하면, API가 같은 행을 `session`에서 `loop`로 바꿉니다. `vibe claim --release`는 예약만 해제하므로 행의 종류도 그대로여야 합니다. 실행 근거가 없는 행은 예약 유무와 관계없이 `session`으로 표시하고, 기존 세션 분류 테스트에 예약 해제 전후를 포함하세요."
+            }
+          ],
+          "commit": "0b806fd5c11d1614894f343a2d8832cee5515f06",
+          "baseCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
+          "submissionId": "3fcf4ee6-ca1a-4b9f-b15d-5dcb80733e1f",
+          "createdAt": "2026-12-29T17:54:58.401Z",
+          "finishedAt": "2026-12-29T17:57:04.282Z",
+          "invalidatedAt": "2026-12-29T17:57:04.492Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
       "steps": [
         {
           "taskId": "T848",
@@ -1018,6 +1084,25 @@
               "finishedAt": "2026-12-29T17:23:11.603Z"
             }
           ]
+        },
+        {
+          "taskId": "T849",
+          "commit": "6442667c11a3bac57525adb4fa446068d9984e50",
+          "at": "2026-12-29T17:57:30.474Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T17:57:30.022Z",
+              "finishedAt": "2026-12-29T17:57:30.272Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-29T17:57:30.022Z",
+          "finishedAt": "2026-12-29T17:57:30.272Z"
         }
       ]
     }
@@ -10241,6 +10326,1188 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 1662,
+      "at": "2026-12-29T17:50:58.346Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1663,
+      "at": "2026-12-29T17:50:59.262Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T17:50:59.232Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1664,
+      "at": "2026-12-29T17:50:59.388Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/worker-1",
+        "contributors": [
+          "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-2",
+          "39cbc197-c3b5-435f-9596-0446ee9bc927/worker-1",
+          "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 1665,
+      "at": "2026-12-29T17:51:01.436Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "104f5d39-6af7-4356-ae0c-29f6e08346b8",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:51:01.436Z"
+        }
+      }
+    },
+    {
+      "sequence": 1666,
+      "at": "2026-12-29T17:51:01.510Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "104f5d39-6af7-4356-ae0c-29f6e08346b8",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T17:51:01.436Z"
+        }
+      }
+    },
+    {
+      "sequence": 1667,
+      "at": "2026-12-29T17:51:39.431Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1668,
+      "at": "2026-12-29T17:51:39.693Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1669,
+      "at": "2026-12-29T17:51:39.822Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1670,
+      "at": "2026-12-29T17:51:40.551Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "steps": [
+          {
+            "taskId": "T848",
+            "commit": "e9ab548aa993a70d42dfeb5e5f033fbea5c35add",
+            "at": "2026-12-29T17:23:11.804Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T17:23:11.358Z",
+                "finishedAt": "2026-12-29T17:23:11.603Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T849",
+            "commit": "a3c5475766ace0b2d5669d2ba94c492ad72489bb",
+            "at": "2026-12-29T17:51:40.508Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T17:51:40.049Z",
+                "finishedAt": "2026-12-29T17:51:40.317Z"
+              }
+            ]
+          }
+        ],
+        "verifiedCommit": "a3c5475766ace0b2d5669d2ba94c492ad72489bb",
+        "submittedBase": "153277020f4b1a9f074429ae440078540e35d1e9",
+        "submissionId": "1b5c4b2b-1f0b-4129-9b0d-dafae398185d",
+        "submittedAt": "2026-12-29T17:51:40.551Z",
+        "risk": null,
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T17:51:40.049Z",
+            "finishedAt": "2026-12-29T17:51:40.317Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1671,
+      "at": "2026-12-29T17:51:40.609Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "104f5d39-6af7-4356-ae0c-29f6e08346b8",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:51:01.436Z",
+          "finishedAt": "2026-12-29T17:51:40.609Z",
+          "error": null,
+          "summary": "T849의 남은 완료기준이던 웹 전체 검사(`npm --prefix web run check`)가 통과했습니다. 이로써 완료기준 6개가 모두 `[v]`입니다.\n\n**검증** (커밋 `3c531ae90`)\n- `npm --prefix web ci`로 설치한 뒤, 지정된 `env -u` 접두어를 붙여 `vibe check --tier task`로 돌렸습니다.\n- 타입 검사, 웹 테스트 62개 파일의 1331개, 빌드가 모두 통과했습니다.\n- `gusta lint`는 오류가 없습니다. 경고 3건은 이 태스크와 무관한 ARCH-12, T693, T857에 대한 것입니다.\n\n**이번에 바꾼 것**\n- 태스크 문서만 고쳤습니다. 마지막 완료기준을 체크하고 result의 `at`·`verified`·`limits`를 새 결과로 바꿨습니다. 완료기준 문구와 코드는 건드리지 않았습니다.\n\n**남은 것**\n- 커밋, done 처리, 제출은 이 세션에서 하지 않았고 host runner에 맡깁니다.\n- 루트 `npm run check`는 최종 관문에 남겼습니다.\n- 브라우저로 화면을 직접 보지는 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1672,
+      "at": "2026-12-29T17:51:41.179Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "c9b88939-cf17-4b59-8c19-31d53c01e08a",
+          "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/reviewer-1",
+          "status": "reviewing",
+          "commit": "a3c5475766ace0b2d5669d2ba94c492ad72489bb",
+          "baseCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
+          "submissionId": "1b5c4b2b-1f0b-4129-9b0d-dafae398185d",
+          "createdAt": "2026-12-29T17:51:41.179Z"
+        }
+      }
+    },
+    {
+      "sequence": 1673,
+      "at": "2026-12-29T17:51:41.802Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "4476e75e-ad82-42ff-8228-77c5d1e8e028",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:51:41.801Z"
+        }
+      }
+    },
+    {
+      "sequence": 1674,
+      "at": "2026-12-29T17:51:41.869Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "4476e75e-ad82-42ff-8228-77c5d1e8e028",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-29T17:51:41.801Z"
+        }
+      }
+    },
+    {
+      "sequence": 1675,
+      "at": "2026-12-29T17:54:20.179Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "`a3c5475766ac`에서 예약만 유지하는 원격 세션이 실행 중인 루프로 표시됩니다. 작업자의 API 검사와 웹 검사 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동은 미검증이며 최종 검증은 코디네이터 호스트에 남습니다.",
+        "review": {
+          "id": "c9b88939-cf17-4b59-8c19-31d53c01e08a",
+          "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "`a3c5475766ac`에서 예약만 유지하는 원격 세션이 실행 중인 루프로 표시됩니다. 작업자의 API 검사와 웹 검사 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동은 미검증이며 최종 검증은 코디네이터 호스트에 남습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/web-progress.mjs:158",
+              "message": "T848. 다른 호스트에서 `autopilot` 모드로 태스크를 예약하고 루프나 워커를 시작하지 않으면, Progress API는 예약 건수와 함께 `kind: 'loop'`를 반환합니다. T848에서 정한 대로 예약만 확인된 행은 호스트와 관계없이 `session`으로 표시하고, 실행이 확인된 루프 행에 `loop`를 유지하세요. 기존 원격 예약 테스트도 이 조건을 검증하도록 수정하세요."
+            }
+          ],
+          "commit": "a3c5475766ace0b2d5669d2ba94c492ad72489bb",
+          "baseCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
+          "submissionId": "1b5c4b2b-1f0b-4129-9b0d-dafae398185d",
+          "createdAt": "2026-12-29T17:51:41.179Z",
+          "finishedAt": "2026-12-29T17:54:20.179Z"
+        }
+      }
+    },
+    {
+      "sequence": 1676,
+      "at": "2026-12-29T17:54:20.240Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "4476e75e-ad82-42ff-8228-77c5d1e8e028",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:51:41.801Z",
+          "finishedAt": "2026-12-29T17:54:20.240Z",
+          "error": null,
+          "summary": "`a3c5475766ac`에서 예약만 유지하는 원격 세션이 실행 중인 루프로 표시됩니다. 작업자의 API 검사와 웹 검사 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동은 미검증이며 최종 검증은 코디네이터 호스트에 남습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1677,
+      "at": "2026-12-29T17:54:20.380Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "c9b88939-cf17-4b59-8c19-31d53c01e08a",
+            "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "`a3c5475766ac`에서 예약만 유지하는 원격 세션이 실행 중인 루프로 표시됩니다. 작업자의 API 검사와 웹 검사 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동은 미검증이며 최종 검증은 코디네이터 호스트에 남습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-progress.mjs:158",
+                "message": "T848. 다른 호스트에서 `autopilot` 모드로 태스크를 예약하고 루프나 워커를 시작하지 않으면, Progress API는 예약 건수와 함께 `kind: 'loop'`를 반환합니다. T848에서 정한 대로 예약만 확인된 행은 호스트와 관계없이 `session`으로 표시하고, 실행이 확인된 루프 행에 `loop`를 유지하세요. 기존 원격 예약 테스트도 이 조건을 검증하도록 수정하세요."
+              }
+            ],
+            "commit": "a3c5475766ace0b2d5669d2ba94c492ad72489bb",
+            "baseCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
+            "submissionId": "1b5c4b2b-1f0b-4129-9b0d-dafae398185d",
+            "createdAt": "2026-12-29T17:51:41.179Z",
+            "finishedAt": "2026-12-29T17:54:20.179Z",
+            "invalidatedAt": "2026-12-29T17:54:20.380Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1678,
+      "at": "2026-12-29T17:54:20.702Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e2761e4b-c67c-47ce-b8ab-4f7b2701d597",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:54:20.702Z"
+        }
+      }
+    },
+    {
+      "sequence": 1679,
+      "at": "2026-12-29T17:54:20.790Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e2761e4b-c67c-47ce-b8ab-4f7b2701d597",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T17:54:20.702Z"
+        }
+      }
+    },
+    {
+      "sequence": 1680,
+      "at": "2026-12-29T17:54:56.602Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1681,
+      "at": "2026-12-29T17:54:56.891Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1682,
+      "at": "2026-12-29T17:54:56.990Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1683,
+      "at": "2026-12-29T17:54:57.715Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "3fcf4ee6-ca1a-4b9f-b15d-5dcb80733e1f",
+        "submittedAt": "2026-12-29T17:54:57.715Z",
+        "steps": [
+          {
+            "taskId": "T848",
+            "commit": "e9ab548aa993a70d42dfeb5e5f033fbea5c35add",
+            "at": "2026-12-29T17:23:11.804Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T17:23:11.358Z",
+                "finishedAt": "2026-12-29T17:23:11.603Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T849",
+            "commit": "0b806fd5c11d1614894f343a2d8832cee5515f06",
+            "at": "2026-12-29T17:54:57.664Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T17:54:57.219Z",
+                "finishedAt": "2026-12-29T17:54:57.478Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T17:54:57.219Z",
+            "finishedAt": "2026-12-29T17:54:57.478Z"
+          }
+        ],
+        "verifiedCommit": "0b806fd5c11d1614894f343a2d8832cee5515f06"
+      }
+    },
+    {
+      "sequence": 1684,
+      "at": "2026-12-29T17:54:57.777Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "e2761e4b-c67c-47ce-b8ab-4f7b2701d597",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:54:20.702Z",
+          "finishedAt": "2026-12-29T17:54:57.777Z",
+          "error": null,
+          "summary": "리뷰 지적(P2, T848)을 고쳤습니다. 조정 기록에서 예약만 확인된 세션은 이제 어느 기기의 것이든 `session`으로 나옵니다.\n\n**바꾼 것**\n- `src/web-progress.mjs`: 이 기기인지에 따라 종류를 나누던 조건을 없앴습니다. `loop`는 이 기기에서 실행이 확인된 루프와, 예약 없이 autopilot으로 등록된 행에만 남습니다.\n- `src/web-contract.mjs`: `session`의 설명을 새 동작에 맞췄습니다.\n- `test/web-progress.test.mjs`: 원격 autopilot 예약의 기대값을 `loop`에서 `session`으로 바꿨습니다.\n- T848 result의 `at`과 `limits`를 갱신했습니다.\n\n**검증**\n- `vibe check --tier task`로 영향 테스트 109개를 돌려 모두 통과했습니다.\n- `gusta lint`는 오류가 없습니다.\n- 웹 클라이언트(T849) 코드는 바뀌지 않아 웹 검사는 다시 돌리지 않았습니다.\n\n**한계**\n- 다른 기기에서 실제로 돌고 있는 루프도 예약이 있으면 `session`(화면에서는 \"대화 세션\")으로 보입니다. 이 기기에서는 그 루프가 실행 중인지 확인할 수 없기 때문입니다. T846에서 루프가 시작할 때 범위를 예약하게 되면 이런 표시가 흔해질 수 있습니다.\n- 실제 work group 예약과의 연동은 아직 확인하지 않았습니다.\n- 전체 검사는 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1685,
+      "at": "2026-12-29T17:54:58.401Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "ebddceae-964c-4e5e-b5cd-095a32e1445b",
+          "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/reviewer-1",
+          "status": "reviewing",
+          "commit": "0b806fd5c11d1614894f343a2d8832cee5515f06",
+          "baseCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
+          "submissionId": "3fcf4ee6-ca1a-4b9f-b15d-5dcb80733e1f",
+          "createdAt": "2026-12-29T17:54:58.401Z"
+        }
+      }
+    },
+    {
+      "sequence": 1686,
+      "at": "2026-12-29T17:54:58.991Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "95092d04-79fe-40a2-b1ac-1d7dd535eac1",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:54:58.991Z"
+        }
+      }
+    },
+    {
+      "sequence": 1687,
+      "at": "2026-12-29T17:54:59.055Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "95092d04-79fe-40a2-b1ac-1d7dd535eac1",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-29T17:54:58.991Z"
+        }
+      }
+    },
+    {
+      "sequence": 1688,
+      "at": "2026-12-29T17:57:04.282Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "`0b806fd5c11d`에서 예약만 보유한 원격 세션은 `session`으로 표시되지만, 예약을 해제하면 실행 상태가 그대로인데도 `loop`로 바뀝니다. 작업자의 API·웹 검사 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동과 최종 검증은 코디네이터 호스트에 남습니다.",
+        "review": {
+          "id": "ebddceae-964c-4e5e-b5cd-095a32e1445b",
+          "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "`0b806fd5c11d`에서 예약만 보유한 원격 세션은 `session`으로 표시되지만, 예약을 해제하면 실행 상태가 그대로인데도 `loop`로 바뀝니다. 작업자의 API·웹 검사 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동과 최종 검증은 코디네이터 호스트에 남습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/web-progress.mjs:157",
+              "message": "T848. 실행 중인 루프나 워커가 없고 조정 기록에만 남아 있는 `autopilot` 세션에서 예약을 해제하면, API가 같은 행을 `session`에서 `loop`로 바꿉니다. `vibe claim --release`는 예약만 해제하므로 행의 종류도 그대로여야 합니다. 실행 근거가 없는 행은 예약 유무와 관계없이 `session`으로 표시하고, 기존 세션 분류 테스트에 예약 해제 전후를 포함하세요."
+            }
+          ],
+          "commit": "0b806fd5c11d1614894f343a2d8832cee5515f06",
+          "baseCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
+          "submissionId": "3fcf4ee6-ca1a-4b9f-b15d-5dcb80733e1f",
+          "createdAt": "2026-12-29T17:54:58.401Z",
+          "finishedAt": "2026-12-29T17:57:04.282Z"
+        }
+      }
+    },
+    {
+      "sequence": 1689,
+      "at": "2026-12-29T17:57:04.353Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "95092d04-79fe-40a2-b1ac-1d7dd535eac1",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:54:58.991Z",
+          "finishedAt": "2026-12-29T17:57:04.353Z",
+          "error": null,
+          "summary": "`0b806fd5c11d`에서 예약만 보유한 원격 세션은 `session`으로 표시되지만, 예약을 해제하면 실행 상태가 그대로인데도 `loop`로 바뀝니다. 작업자의 API·웹 검사 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동과 최종 검증은 코디네이터 호스트에 남습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1690,
+      "at": "2026-12-29T17:57:04.492Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "c9b88939-cf17-4b59-8c19-31d53c01e08a",
+            "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "`a3c5475766ac`에서 예약만 유지하는 원격 세션이 실행 중인 루프로 표시됩니다. 작업자의 API 검사와 웹 검사 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동은 미검증이며 최종 검증은 코디네이터 호스트에 남습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-progress.mjs:158",
+                "message": "T848. 다른 호스트에서 `autopilot` 모드로 태스크를 예약하고 루프나 워커를 시작하지 않으면, Progress API는 예약 건수와 함께 `kind: 'loop'`를 반환합니다. T848에서 정한 대로 예약만 확인된 행은 호스트와 관계없이 `session`으로 표시하고, 실행이 확인된 루프 행에 `loop`를 유지하세요. 기존 원격 예약 테스트도 이 조건을 검증하도록 수정하세요."
+              }
+            ],
+            "commit": "a3c5475766ace0b2d5669d2ba94c492ad72489bb",
+            "baseCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
+            "submissionId": "1b5c4b2b-1f0b-4129-9b0d-dafae398185d",
+            "createdAt": "2026-12-29T17:51:41.179Z",
+            "finishedAt": "2026-12-29T17:54:20.179Z",
+            "invalidatedAt": "2026-12-29T17:54:20.380Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "ebddceae-964c-4e5e-b5cd-095a32e1445b",
+            "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "`0b806fd5c11d`에서 예약만 보유한 원격 세션은 `session`으로 표시되지만, 예약을 해제하면 실행 상태가 그대로인데도 `loop`로 바뀝니다. 작업자의 API·웹 검사 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동과 최종 검증은 코디네이터 호스트에 남습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-progress.mjs:157",
+                "message": "T848. 실행 중인 루프나 워커가 없고 조정 기록에만 남아 있는 `autopilot` 세션에서 예약을 해제하면, API가 같은 행을 `session`에서 `loop`로 바꿉니다. `vibe claim --release`는 예약만 해제하므로 행의 종류도 그대로여야 합니다. 실행 근거가 없는 행은 예약 유무와 관계없이 `session`으로 표시하고, 기존 세션 분류 테스트에 예약 해제 전후를 포함하세요."
+              }
+            ],
+            "commit": "0b806fd5c11d1614894f343a2d8832cee5515f06",
+            "baseCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
+            "submissionId": "3fcf4ee6-ca1a-4b9f-b15d-5dcb80733e1f",
+            "createdAt": "2026-12-29T17:54:58.401Z",
+            "finishedAt": "2026-12-29T17:57:04.282Z",
+            "invalidatedAt": "2026-12-29T17:57:04.492Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1691,
+      "at": "2026-12-29T17:57:04.815Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "137bf413-cd0d-45ef-9518-e92396ac969c",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:57:04.815Z"
+        }
+      }
+    },
+    {
+      "sequence": 1692,
+      "at": "2026-12-29T17:57:04.891Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "137bf413-cd0d-45ef-9518-e92396ac969c",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T17:57:04.815Z"
+        }
+      }
+    },
+    {
+      "sequence": 1693,
+      "at": "2026-12-29T17:57:29.346Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1694,
+      "at": "2026-12-29T17:57:29.684Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1695,
+      "at": "2026-12-29T17:57:29.789Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1696,
+      "at": "2026-12-29T17:57:30.503Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "d3943ad9-17d8-4457-b489-efeba8e918b5",
+        "submittedAt": "2026-12-29T17:57:30.503Z",
+        "steps": [
+          {
+            "taskId": "T848",
+            "commit": "e9ab548aa993a70d42dfeb5e5f033fbea5c35add",
+            "at": "2026-12-29T17:23:11.804Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T17:23:11.358Z",
+                "finishedAt": "2026-12-29T17:23:11.603Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T849",
+            "commit": "6442667c11a3bac57525adb4fa446068d9984e50",
+            "at": "2026-12-29T17:57:30.474Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T17:57:30.022Z",
+                "finishedAt": "2026-12-29T17:57:30.272Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T17:57:30.022Z",
+            "finishedAt": "2026-12-29T17:57:30.272Z"
+          }
+        ],
+        "verifiedCommit": "6442667c11a3bac57525adb4fa446068d9984e50"
+      }
+    },
+    {
+      "sequence": 1697,
+      "at": "2026-12-29T17:57:30.553Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "137bf413-cd0d-45ef-9518-e92396ac969c",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:57:04.815Z",
+          "finishedAt": "2026-12-29T17:57:30.553Z",
+          "error": null,
+          "summary": "두 번째 리뷰 지적(P2, T848)을 고쳤습니다. 조정 기록에만 있는 세션은 예약이 있든 없든 항상 `session`으로 나오고, 예약을 해제해도 종류가 바뀌지 않습니다.\n\n**바꾼 것**\n- `src/web-progress.mjs`: 등록된 행의 `autopilot` 모드를 보고 `loop`로 표시하던 규칙을 없앴습니다. `loop`는 이 기기에서 실행이 확인된 루프에만 붙습니다.\n- `src/web-contract.mjs`: `session`의 설명을 새 동작에 맞췄습니다.\n- `test/web-progress.test.mjs`: 예약 해제 전후로 종류가 같은지를 분류 테스트와 실제 `vibe claim --release` 테스트에 넣었습니다. 예약 없는 autopilot 행의 기대값도 `loop`에서 `session`으로 바꿨습니다.\n- T848 result의 `at`과 `limits`를 갱신했습니다.\n\n**검증**\n- `vibe check --tier task`로 영향 테스트 109개를 돌려 모두 통과했습니다.\n- `gusta lint`는 오류가 없습니다.\n- 웹 클라이언트(T849) 코드는 바뀌지 않아 웹 검사는 다시 돌리지 않았습니다.\n\n**한계**\n- 다른 기기에서 실제로 돌고 있는 루프는 이제 예약이 없어도 `session`(화면에서는 \"대화 세션\")으로 보입니다. 이전에는 `loop`로 보이던 행입니다. 이 기기에서는 그 루프가 실행 중인지 확인할 수 없기 때문입니다.\n- 실제 work group 예약과의 연동은 아직 확인하지 않았습니다.\n- 전체 검사는 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1698,
+      "at": "2026-12-29T17:57:31.115Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "afb87052-8b7f-47f7-b458-f029c3a423fd",
+          "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/reviewer-1",
+          "status": "reviewing",
+          "commit": "6442667c11a3bac57525adb4fa446068d9984e50",
+          "baseCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
+          "submissionId": "d3943ad9-17d8-4457-b489-efeba8e918b5",
+          "createdAt": "2026-12-29T17:57:31.115Z"
+        }
+      }
+    },
+    {
+      "sequence": 1699,
+      "at": "2026-12-29T17:57:31.731Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "bbe6656f-a3ab-463b-b1d8-fc6fdfe60242",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:57:31.730Z"
+        }
+      }
+    },
+    {
+      "sequence": 1700,
+      "at": "2026-12-29T17:57:31.800Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "bbe6656f-a3ab-463b-b1d8-fc6fdfe60242",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-29T17:57:31.730Z"
+        }
+      }
+    },
+    {
+      "sequence": 1701,
+      "at": "2026-12-29T17:59:15.468Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "afb87052-8b7f-47f7-b458-f029c3a423fd",
+          "owner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T848·T849 제출 커밋 `6442667c11a3`을 승인합니다. 예약을 해제해도 조정 기록에만 있는 세션은 `session`으로 유지됩니다. Progress는 미배정 태스크와 시작 가능 건수를 표시하고, 이전 서버가 제공하지 않는 건수는 생략합니다. 작업자의 영향 테스트 109건, 웹 검사 1,331건, 제출 커밋의 lint 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동은 미검증이며 최종 검증은 코디네이터 호스트에 남깁니다.",
+          "findings": [],
+          "commit": "6442667c11a3bac57525adb4fa446068d9984e50",
+          "baseCommit": "153277020f4b1a9f074429ae440078540e35d1e9",
+          "submissionId": "d3943ad9-17d8-4457-b489-efeba8e918b5",
+          "createdAt": "2026-12-29T17:57:31.115Z",
+          "finishedAt": "2026-12-29T17:59:15.468Z"
+        }
+      }
+    },
+    {
+      "sequence": 1702,
+      "at": "2026-12-29T17:59:15.534Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "bbe6656f-a3ab-463b-b1d8-fc6fdfe60242",
+          "runner": "8075010d-d8c3-4ace-8b6c-11fbb6b09c23",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:57:31.730Z",
+          "finishedAt": "2026-12-29T17:59:15.534Z",
+          "error": null,
+          "summary": "T848·T849 제출 커밋 `6442667c11a3`을 승인합니다. 예약을 해제해도 조정 기록에만 있는 세션은 `session`으로 유지됩니다. Progress는 미배정 태스크와 시작 가능 건수를 표시하고, 이전 서버가 제공하지 않는 건수는 생략합니다. 작업자의 영향 테스트 109건, 웹 검사 1,331건, 제출 커밋의 lint 통과 기록을 확인했습니다. 실제 작업 그룹의 예약 연동은 미검증이며 최종 검증은 코디네이터 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1703,
+      "at": "2026-12-29T17:59:15.767Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]

@@ -311,29 +311,30 @@ import { ENV } from './env-names.mjs'
  * @property {() => Promise<void>} dispose
  *
  * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress`: what Progress shows of the room's project
- *   (WEB-54). A time is an ISO time or null. It carries no landing state and no inbox entry. `remaining`, `working`,
- *   `waiting` and `lanes` are what `vibe status --section progress` gives (ARCH-43), read without the remote. An external
- *   session gets none of these four that an older production server, asked by a development one, leaves out.
+ *   (WEB-54). A time is an ISO time or null. It carries no landing state and no inbox entry. `remaining`, `free`, `ready`
+ *   and `lanes` are what `vibe status --section progress` gives (ARCH-43), read without the remote. A count is null where
+ *   the core gives none. An external session gets none of these four that an older production server, asked by a
+ *   development one, leaves out.
  * @property {string} at when it was read
- * @property {number} remaining the tasks left
- * @property {number} working the lanes at work. The row without a lane is not counted here or in `waiting`.
- * @property {number} waiting the lanes that wait
- * @property {ProgressLane[]} lanes those with a task left. The row without a lane comes last.
+ * @property {number | null} remaining the tasks left
+ * @property {number | null} free those of them that no session holds (ARCH-53)
+ * @property {number | null} ready the free ones that can start now
+ * @property {ProgressLane[]} lanes those with a free task. The row without a lane comes last.
  * @property {{kind: 'yammy', id: string, title: string}[]} proposals the Yammy candidates without a choice. A sketch, a
  *   comparison without one or a branch's working screen is in RoomExhibits.
  * @property {{count: number, sessions: ProgressSession[]}} running
  *
  * @typedef {object} ProgressLane
  * @property {string | null} lane its name as written. null: the tasks without a lane.
- * @property {ProgressState} state
- * @property {number | null} done its finished tasks. null without a lane.
- * @property {number | null} total its finished and left tasks. null without a lane.
- * @property {number} left
- * @property {{id: string, title: string, state: ProgressState}[]} tasks those left. A title is cut at 120 characters.
- * @typedef {'working' | 'review' | 'waiting' | 'blocked'} ProgressState
+ * @property {number} free
+ * @property {number} ready
+ * @property {{id: string, title: string, state: ProgressState, tag?: string}[]} tasks the free ones. A title is cut at
+ *   120 characters. `tag`, in the state `files` alone, names the session whose files the task waits for.
+ * @typedef {'ready' | 'files' | 'waiting' | 'blocked'} ProgressState `waiting`: for another task.
  *
  * @typedef {object} ProgressSession
- * @property {string} kind one of CONTRACT.progressKinds. `session`: one that a person talks to.
+ * @property {string} kind one of CONTRACT.progressKinds. `session`: one that a person talks to, or one of
+ *   the coordination record while no loop or worker of it is seen running, as on another machine.
  * @property {string | null} tag the name of the session or of its work group
  * @property {string | null} task
  * @property {string | null} question what a scout was asked
@@ -342,6 +343,8 @@ import { ENV } from './env-names.mjs'
  * @property {string | null} account its label
  * @property {string | null} startedAt
  * @property {string | null} seenAt its last sign of life
+ * @property {number | null} reserved how many tasks it reserved. null without a reservation.
+ * @property {number | null} finished how many of those are finished. null without a reservation.
  *
  * A refused read answers 424 with `reason`, one of CONTRACT.progressRefusals.
  *

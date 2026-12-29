@@ -57,7 +57,7 @@ test('every route of the contract is named, and only the allowed ones open', () 
 test('progress answers expose named fields, those of lanes and their tasks, and nothing of landing or the inbox', () => {
   const extra = { secret: 'hidden' }
   const preview = { id: 'p', branch: 'feature', url: 'https://feature.example', openedAt: 'now' }, proposal = { kind: 'yammy', id: 'yammy:a', title: 'A' }
-  const session = { kind: 'worker', tag: 'group', task: 'T001', question: null, tool: 'codex', model: null, account: 'label', startedAt: 'then', seenAt: 'now' }
+  const session = { kind: 'worker', tag: 'group', task: 'T001', question: null, tool: 'codex', model: null, account: 'label', startedAt: 'then', seenAt: 'now', reserved: 3, finished: null }
   const progress = { at: 'now', ...extra, previews: [{ ...preview, port: 4000, ...extra }], proposals: [{ ...proposal, ...extra }, { ...proposal, kind: 'sketch' }],
     running: { count: 9, sessions: [{ ...session, accountId: 'hidden', ...extra }, { kind: 'loop', account: { id: 'hidden' } }], ...extra },
     holding: 9, inbox: { decided: 1, suggest: 2 }, waiting: { count: 1, questions: [], rights: [], parked: [{ id: 'p', text: 'held' }], entries: [] },
@@ -66,10 +66,10 @@ test('progress answers expose named fields, those of lanes and their tasks, and 
   assert.deepEqual(filterAnswer('roomProgress', progress, GRANT), {
     at: 'now', proposals: [proposal], running: { count: 2, sessions: [session, { kind: 'loop' }] },
   })
-  const task = { id: 'T001', title: 'Task', state: 'working' }, lane = { lane: null, state: 'working', done: null, total: null, left: 1 }
-  const read = { remaining: 1, working: 0, waiting: 0, lanes: [{ ...lane, ...extra, tasks: [{ ...task, ...extra }] }] }
-  assert.deepEqual(filterAnswer('roomProgress', { ...progress, ...read }, GRANT), {
-    at: 'now', remaining: 1, working: 0, waiting: 0, lanes: [{ ...lane, tasks: [task] }], proposals: [proposal], running: { count: 2, sessions: [session, { kind: 'loop' }] },
+  const task = { id: 'T001', title: 'Task', state: 'files', tag: 'night' }, lane = { lane: null, free: 1, ready: 0 }
+  const read = { remaining: 2, free: 1, ready: null, lanes: [{ ...lane, ...extra, tasks: [{ ...task, ...extra }] }] }
+  assert.deepEqual(filterAnswer('roomProgress', { ...progress, ...read, reservations: [extra] }, GRANT), {
+    at: 'now', remaining: 2, free: 1, ready: null, lanes: [{ ...lane, tasks: [task] }], proposals: [proposal], running: { count: 2, sessions: [session, { kind: 'loop' }] },
   })
   // An older production server, asked by a development one, answers without the proposals.
   assert.deepEqual(filterAnswer('roomProgress', { at: 'now', running: { count: 0, sessions: [] } }, GRANT), { at: 'now', proposals: [], running: { count: 0, sessions: [] } })

@@ -98,6 +98,21 @@ it('lists no branch screen and shows a session with its kind, task, tool, model 
   expect(app!.post).not.toHaveBeenCalled();
 });
 
+it('says how many tasks a session reserved and how many are finished, and nothing for one that gives no count', async () => {
+  const [session] = full().running.sessions;
+  const sessions = [{ reserved: 4, finished: 1 }, { reserved: 2, finished: null }, { reserved: null, finished: null }, {}, { reserved: 1, finished: 0 }]
+    .map((counts) => ({ ...session, ...counts }));
+  const told = () => rows().map((shown) => shown.querySelector('.tabular-nums')?.textContent);
+  await openLive({ [LIVE]: notSetUp, [RECORD]: { ...empty(), running: { sessions } } });
+  await unfold('Sessions at work');
+  expect(told()).toEqual(['4 tasks reserved, 1 finished', '2 tasks reserved', undefined, undefined, '1 tasks reserved, 0 finished']);
+  await app!.unmount();
+
+  await openLive({ [LIVE]: notSetUp, [RECORD]: { ...empty(), running: { sessions } } }, { language: 'ko' });
+  await unfold('실행 중인 세션');
+  expect(told().slice(0, 2)).toEqual(['태스크 4개 예약, 1개 끝남', '태스크 2개 예약']);
+});
+
 /** A room with one open conversation, on a server with several conversations per place. */
 async function withConversations(room: Record<string, unknown> = {}) {
   const server = conversationServer([lobbyStream, roomView.stream], { pageSize: 9 });
@@ -209,9 +224,10 @@ it('trusts no field of an answer and keeps older report rows over a new first pa
     running: { sessions: [{ kind: 'unheard', tag: 7, task: '', tool: 'claude' }, null] },
     tasks: { ready: [{ id: 'T001' }] }, inbox: { decided: 3 },
   })).toEqual({
-    remaining: null, working: null, waiting: null, lanes: [],
+    remaining: null, free: null, ready: null, lanes: [],
     proposals: [{ id: 'y', title: 'y' }],
-    sessions: [{ kind: 'session', tag: null, task: null, question: null, tool: 'claude', model: null, startedAt: null, seenAt: null }],
+    sessions: [{ kind: 'session', tag: null, task: null, question: null, tool: 'claude', model: null, startedAt: null, seenAt: null,
+      reserved: null, finished: null }],
   });
 
   expect(readReportPage({ reports: 'x' })).toBeUndefined();
