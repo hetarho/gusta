@@ -2262,8 +2262,8 @@
       "host": "srv2304254",
       "pid": 3995943
     },
-    "phase": "checking",
-    "signal": "2026-12-29T10:48:53.323Z",
+    "phase": "verified",
+    "signal": "2026-12-29T10:59:34.724Z",
     "cohort": [
       {
         "id": "6d00b3c2816ed79bdcf551a9",
@@ -2282,13 +2282,13 @@
       {
         "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
         "schemaVersion": 1,
-        "ok": false,
-        "exitCode": 1,
+        "ok": true,
+        "exitCode": 0,
         "cached": false,
         "timedOut": false,
         "cancelled": false,
         "stale": false,
-        "ms": 556839,
+        "ms": 638903,
         "scope": {
           "TIER": "batch",
           "DIFF_BASE": "e3b6d55b1c94c9083e3145e049aa4913b8a7c0e7",
@@ -2296,23 +2296,20 @@
           "TASKS": ""
         },
         "stage": "alpha",
-        "commit": "f56f204f400600760bec1b60ccb5a9b5b021cd8c",
-        "tree": "e96d27b4f5efe76e67b662c037308c33dfdb6118",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-0b210563-42f9-41f0-85be-a18ee3c69c98.log",
+        "commit": "6344027e4e25f98b37a79e41c4405f853729ac88",
+        "tree": "f9f80b61777f33e6b5907bd752bead19ffe8aed5",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-cd1a5ca2-a725-46b0-b55d-7c78b814c7a6.log",
         "tail": [
-          "ℹ todo 0",
-          "ℹ duration_ms 534487.781984",
+          "> node ./bin/gusta.mjs validate --allow-empty",
           "",
-          "✖ failing tests:",
+          "Validated 24 skills",
           "",
-          "test at test/web-e2e.test.mjs:146:1",
-          "✖ a paired device works in a room, a hand-over reaches it, and a restart brings everything back (20006.061971ms)",
-          "  'test timed out after 20000ms'"
+          "> @haeram/gusta@0.33.0 pack:check",
+          "> node ./scripts/assert-pack.mjs",
+          "",
+          "npm 패키지 검증 완료: 436개 파일, 9,918,813 bytes"
         ],
-        "failedTests": [
-          "✖ a paired device works in a room, a hand-over reaches it, and a restart brings everything back (20006.061971ms)"
-        ],
-        "failure": "assertion",
+        "failedTests": [],
         "cleanup": {
           "scope": "process-group",
           "signalled": false,
@@ -2414,6 +2411,49 @@
           }
         ],
         "at": "2026-12-29T10:44:05.589Z"
+      },
+      {
+        "candidate": "6344027e4e25f98b37a79e41c4405f853729ac88",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": true,
+            "exitCode": 0,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 638903,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "e3b6d55b1c94c9083e3145e049aa4913b8a7c0e7",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "6344027e4e25f98b37a79e41c4405f853729ac88",
+            "tree": "f9f80b61777f33e6b5907bd752bead19ffe8aed5",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-cd1a5ca2-a725-46b0-b55d-7c78b814c7a6.log",
+            "tail": [
+              "> node ./bin/gusta.mjs validate --allow-empty",
+              "",
+              "Validated 24 skills",
+              "",
+              "> @haeram/gusta@0.33.0 pack:check",
+              "> node ./scripts/assert-pack.mjs",
+              "",
+              "npm 패키지 검증 완료: 436개 파일, 9,918,813 bytes"
+            ],
+            "failedTests": [],
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-29T10:59:34.724Z"
       }
     ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-fc48f148-3986-4dcd-8a88-b120901c2a7f",
