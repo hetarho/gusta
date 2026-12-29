@@ -57,7 +57,7 @@ gusta-registered: true
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T846 | A run reserves its scope, passes over held tasks and waits without a model | ARCH | T844 | todo |
 | T847 | A work group reserves its tasks as one session | ARCH | T844 | todo |
-| T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
+| T851 | The guides state how a session reserves | ARCH | T811 T814 T845 T846 T847 T850 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 
 ## work
