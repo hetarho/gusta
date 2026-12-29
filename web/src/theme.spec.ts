@@ -530,7 +530,7 @@ it('gives every view, sheet and panel a target of 44 px, also under a button tha
   expect([shared('size-control'), shared('size-small')]).toEqual(['2.25rem', '1.875rem']);
   // Every rule that draws a button at one of the smaller sizes has the pressing area that reaches past it.
   const [, reaching] = /\n  ([^\n]*::before) \{\s*content: ""; @apply absolute;\s*inset: min\(0px, \(100% - var\(--size-touch\)\) \/ 2\);/.exec(rules)!;
-  for (const button of ['.chat-actions', '.home-actions', '.notice-next', '.primary', '.yammy-button', '.newest-button', '.toast-coin', '.toast-close', '.status-stop']) {
+  for (const button of ['.chat-actions', '.home-actions', '.notice-next', '.primary', '.yammy-button', '.newest-button', '.toast-coin', '.toast-close', '.status-stop', '.exhibit-step']) {
     expect(reaching).toContain(button);
   }
   expect(bodies('.status-open::before')).toContain('inset-block: calc((100% - var(--size-touch)) / 2);');

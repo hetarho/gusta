@@ -40,6 +40,16 @@ afterEach(async () => {
 });
 
 const press = (element: Element | null | undefined) => act(async () => (element as HTMLElement).click());
+const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+/** One finger that moves sideways by `x` and lets go. */
+async function swipe(target: Element, x: number) {
+  for (const [type, part, buttons] of [['pointerdown', 0, 1], ['pointermove', 0.5, 1], ['pointermove', 1, 1], ['pointerup', 1, 0]] as const) {
+    await act(async () => {
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, button: 0, buttons, clientX: 200 + x * part, clientY: 400 }));
+    });
+    await wait(60);
+  }
+}
 const host = () => app!.host;
 const box = () => host().querySelector<HTMLTextAreaElement>(BOX)!;
 const tabs = () => [...host().querySelectorAll<HTMLButtonElement>('.room-tabs button')];
@@ -131,6 +141,8 @@ it('frames an option on its own origin, and one that is not under an allowed sou
   expect(host().querySelector('iframe')).toBeNull();
   expect(host().querySelector('.exhibit-band')).toBeNull();
   expect(host().querySelector('.exhibit-words')!.textContent).toContain('Served elsewhere.');
+  // The owner can leave it by the buttons beside the marks.
+  expect(host().querySelectorAll('.exhibit-step')).toHaveLength(2);
   const link = host().querySelector<HTMLAnchorElement>('.exhibit-picks a')!;
   expect([link.href, link.target]).toEqual([outside.address, '_blank']);
   expect(host().querySelectorAll('.exhibit-picks button')).toHaveLength(0);
@@ -159,6 +171,49 @@ it('exhibits the newest waiting topic, one option in a frame of its address, wit
   expect(host().querySelector('.exhibit-unserved')!.textContent).toBe('This option is not served now. Ask in its conversation to open it again.');
   expect(host().querySelector('.exhibit-words')!.textContent).not.toContain('Recommended');
   expect(buttons()).not.toContain('Open');
+});
+
+it('goes to the neighbouring option by a button at each end of the marks, in both views, and not round', async () => {
+  const options = [...LIST.options, { name: 'c-grid', title: 'Grid', address: 'https://grid.example.test/c.html' }];
+  const topic = { waiting: [{ ...LIST, options }], past: [] };
+  await start({ sketch: topic, showcase: topic });
+  const step = (name: string) => host().querySelector<HTMLButtonElement>(`.exhibit button[aria-label="${name}"]`)!;
+  const at = () => [
+    host().querySelector('.exhibit-head span')!.textContent,
+    host().querySelector('.exhibit-words strong')!.textContent,
+    host().querySelector('.exhibit-marks [aria-pressed="true"]')!.getAttribute('aria-label'),
+  ];
+  const ends = () => [step('Previous option'), step('Next option')].map((button) => button.getAttribute('aria-disabled'));
+  const rows = ['1 / 3', 'a-rows · One line rows', 'a-rows · One line rows'];
+  const cards = ['2 / 3', 'b-cards · Cards', 'b-cards · Cards'];
+  const grid = ['3 / 3', 'c-grid · Grid', 'c-grid · Grid'];
+  for (const view of ['Sketch', 'Showcase']) {
+    await press(tab(view));
+    expect([...host().querySelector('.exhibit-turn')!.children].map((child) => child.getAttribute('aria-label')))
+      .toEqual(['Previous option', 'Options', 'Next option']);
+    expect([at(), ends()]).toEqual([rows, ['true', 'false']]);
+    step('Previous option').focus();
+    await press(step('Previous option'));
+    expect(at()).toEqual(rows);
+    expect(document.activeElement).toBe(step('Previous option'));
+    await press(step('Next option'));
+    expect([at(), ends()]).toEqual([cards, ['false', 'false']]);
+    step('Next option').focus();
+    await press(step('Next option'));
+    expect([at(), ends()]).toEqual([grid, ['false', 'true']]);
+    // The end was reached by this press: the button keeps the focus and is not disabled.
+    expect(document.activeElement).toBe(step('Next option'));
+    expect(step('Next option').disabled).toBe(false);
+    await press(step('Next option'));
+    expect(at()).toEqual(grid);
+    await press(step('Previous option'));
+    expect(at()).toEqual(cards);
+    // The swipe on the band goes on as before: to the left for the next one.
+    await swipe(host().querySelector('.exhibit-band')!, -120);
+    expect(at()).toEqual(grid);
+    await swipe(host().querySelector('.exhibit-band')!, 120);
+    expect(at()).toEqual(cards);
+  }
 });
 
 it('says in one line how many wait and switches the topic with it', async () => {
@@ -271,7 +326,8 @@ it('shows the notice above a waiting topic, which is exhibited and counted as be
   expect(above(notices()[0]!, host().querySelector('.exhibit-topic'))).toBe(true);
   expect(host().querySelector('.exhibit-several')).toBeNull();
   expect(host().querySelector('iframe.exhibit-frame')!.getAttribute('src')).toBe(LIST.options[0]!.address);
-  expect(buttons()).toEqual(['Open', 'To the conversation', '', '', 'Choose this one', 'Say what to change', 'Open']);
+  // The buttons without words are the two beside the marks and the marks between them.
+  expect(buttons()).toEqual(['Open', 'To the conversation', '', '', '', '', 'Choose this one', 'Say what to change', 'Open']);
 
   // The record was saved or the preview closed.
   tell({ sketch: { waiting: [LIST], past: [], unsaved: [] }, showcase: NONE });
@@ -373,6 +429,7 @@ it('shows a branch\'s working screen as a showcase of one option: its frame, Say
   expect(host().querySelector('iframe.exhibit-frame')!.getAttribute('src')).toBe(address);
   expect(host().querySelector('.exhibit-head')!.textContent).toBe('feature-list');
   expect(host().querySelector('.exhibit-marks')).toBeNull();
+  expect(host().querySelector('.exhibit-step')).toBeNull();
   expect(buttons()).toEqual(['Say what to change', 'Open']);
   expect(host().querySelector<HTMLAnchorElement>('.exhibit-picks a')!.href).toBe(address);
   await press(host().querySelector('.exhibit-picks button'));
@@ -386,7 +443,7 @@ it('does not say to ask for an option to be opened again where no option of the 
 });
 
 it('has every text of the views in both languages', () => {
-  for (const key of ['sketch', 'showcase', 'exhibitChoose', 'exhibitChange', 'exhibitStartSketch', 'exhibitStartShowcase',
+  for (const key of ['sketch', 'showcase', 'exhibitChoose', 'exhibitChange', 'exhibitPrevious', 'exhibitNext', 'exhibitStartSketch', 'exhibitStartShowcase',
     'exhibitNotServed', 'exhibitNotServedAsk', 'requestExhibitChoose', 'requestSketch',
     'exhibitPreviewOnly', 'exhibitUnsaved', 'exhibitToConversation', 'requestSketchSave'] as const) {
     expect(t('ko', key)).not.toBe(t('en', key));

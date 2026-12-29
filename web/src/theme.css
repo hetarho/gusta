@@ -798,8 +798,8 @@
     background-color: var(--fill-button);
   }
   /* A button is drawn lower than a finger is wide. What is pressed reaches past its edge to that size, which is half the gap to the next one. */
-  :is(.chat-actions, .home-actions, .notice-next) button, .chat-actions a, .chat-card > a, .primary, .yammy-button, .newest-button, .toast-coin, .toast-close, .status-stop { @apply relative; }
-  :is(.chat-actions, .home-actions, .notice-next) button::before, .chat-actions a::before, .chat-card > a::before, .primary::before, .yammy-button::before, .newest-button::before, .toast-coin::before, .toast-close::before, .status-stop::before {
+  :is(.chat-actions, .home-actions, .notice-next) button, .chat-actions a, .chat-card > a, .primary, .yammy-button, .newest-button, .toast-coin, .toast-close, .status-stop, .exhibit-step { @apply relative; }
+  :is(.chat-actions, .home-actions, .notice-next) button::before, .chat-actions a::before, .chat-card > a::before, .primary::before, .yammy-button::before, .newest-button::before, .toast-coin::before, .toast-close::before, .status-stop::before, .exhibit-step::before {
     content: ""; @apply absolute;
     inset: min(0px, (100% - var(--size-touch)) / 2);
   }
@@ -1162,7 +1162,15 @@
   .exhibit-band { @apply flex min-h-[45dvh] flex-1 flex-col px-3 py-2; touch-action: pan-y; }
   .exhibit-frame { @apply min-h-0 w-full flex-1 rounded-xl border bg-panel; border-color: var(--edge-gold); box-shadow: var(--shadow-lit); }
   .exhibit-unserved { @apply grid place-items-center p-6 text-center type-secondary; color: var(--tone-quiet); text-wrap: balance; }
-  .exhibit-marks { @apply flex justify-center; }
+  /* The row under the option: a button to each neighbour at its ends, the marks centred between them (WEB-53). Many marks wrap. */
+  .exhibit-turn { @apply flex items-center gap-2; }
+  .exhibit-step { @apply grid size-(--size-control) shrink-0 place-items-center rounded-full border text-accent; min-height: 0; border-color: var(--edge-gold); background-color: var(--fill-button); }
+  /* The down chevron, turned to the side it leads to. At an end only the sign is dimmed: the edge keeps its contrast. */
+  .exhibit-step .icon { rotate: -90deg; }
+  .exhibit-step[data-way="previous"] .icon { rotate: 90deg; }
+  .exhibit-step[aria-disabled="true"] { @apply cursor-default; }
+  .exhibit-step[aria-disabled="true"] .icon { @apply opacity-45; }
+  .exhibit-marks { @apply flex min-w-0 flex-1 flex-wrap justify-center; }
   .exhibit-marks button { @apply relative grid size-(--size-control) place-items-center -outline-offset-2; }
   .exhibit-marks button::after { content: ""; @apply size-2 rounded-full border border-muted; }
   .exhibit-marks button[aria-pressed="true"]::after { @apply border-accent bg-accent; }

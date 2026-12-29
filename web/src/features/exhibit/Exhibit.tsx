@@ -5,7 +5,7 @@ import { motion } from 'motion/react';
 import type {
   ExhibitFailure, ExhibitKind, ExhibitOption, ExhibitReads, Exhibits, ExhibitTopic, ExhibitView, PastExhibit, UnsavedSketch,
 } from '../../api/exhibits';
-import { OpenIcon } from '../../chat/icons';
+import { DownIcon, OpenIcon } from '../../chat/icons';
 import { safeLink } from '../../chat/Report';
 import { fill, t, type Language } from '../../i18n/strings';
 import { SWIPE_DISTANCE, SWIPE_SPEED } from '../notices/NoticeCard';
@@ -67,6 +67,14 @@ function Points({ label, rows }: { label: string; rows: string[] }) {
   );
 }
 
+/** The button to the neighbouring option. At an end it does nothing and stays focusable, so it keeps the focus. */
+function Step({ lang, way, end, onPress }: { lang: Language; way: 'previous' | 'next'; end: boolean; onPress: () => void }) {
+  return (
+    <button type="button" className="exhibit-step" data-way={way} aria-disabled={end} onClick={onPress}
+      aria-label={t(lang, way === 'previous' ? 'exhibitPrevious' : 'exhibitNext')}><DownIcon /></button>
+  );
+}
+
 function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind; topic: ExhibitTopic; picks: ExhibitPicks }) {
   const [at, setAt] = useState(0);
   const { options, single } = topic;
@@ -101,11 +109,15 @@ function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind
           : <p className="exhibit-frame exhibit-unserved">{t(lang, options.some((other) => other.address) ? 'exhibitNotServedAsk' : 'exhibitNotServed')}</p>}
       </motion.div>}
       {!single && options.length > 1 && (
-        <div className="exhibit-marks" role="group" aria-label={t(lang, 'exhibitOptions')}>
-          {options.map((other, place) => (
-            <button key={other.name} type="button" aria-pressed={place === index} aria-label={optionLabel(other)}
-              onClick={() => setAt(place)} />
-          ))}
+        <div className="exhibit-turn">
+          <Step lang={lang} way="previous" end={index === 0} onPress={() => move(-1)} />
+          <div className="exhibit-marks" role="group" aria-label={t(lang, 'exhibitOptions')}>
+            {options.map((other, place) => (
+              <button key={other.name} type="button" aria-pressed={place === index} aria-label={optionLabel(other)}
+                onClick={() => setAt(place)} />
+            ))}
+          </div>
+          <Step lang={lang} way="next" end={index === options.length - 1} onPress={() => move(1)} />
         </div>
       )}
       <div className="exhibit-words">

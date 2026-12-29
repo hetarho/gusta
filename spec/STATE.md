@@ -54,7 +54,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T765 | Sketch and Showcase have a previous and a next button | WEB | - | todo |
+| T765 | Sketch and Showcase have a previous and a next button | WEB | - | doing@261229.exacc |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
