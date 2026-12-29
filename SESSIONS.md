@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T11:35Z | T804 | gusta-session-start-yamrun1-bd521590 | 3b301509433a | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T11:38Z | - | gusta-session-start-yamrun1-bd521590 | 3b301509433a | b1a81a369dd0099ed371abba |
 | paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T11:38Z | - | gusta-session-start-paceorch-5e190400 | 8864544e03b3 | 52053a0c8e95b55ccb48deb4 |
 
 ## inbox
@@ -32,8 +32,10 @@ gusta-kind: sessions
 | T823 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 12d5c669a8ba | 2026-12-29T11:07Z |
 | T803 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b4bfcc4e96ff | 2026-12-29T11:27Z |
 | T824 | yamrun1 | gusta-session-start-yamrun1-bd521590 | f4907e142094 | 2026-12-29T11:33Z |
+| T804 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 3b301509433a | 2026-12-29T11:38Z |
 
 ## log
+- 261229 T804 done
 - 261229 예전 결정함 항목 833개를 소유자 요청으로 삭제(내용은 조정 브랜치 기록 da553cad6에 남음)
 - 261229 T824 done
 - 261229 T803 done
@@ -53,4 +55,3 @@ gusta-kind: sessions
 - 261229 T798 done
 - 261229 T787 T788 integrated
 - 261229 T812 integrated
-- 261229 T782 T783 integrated
