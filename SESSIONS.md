@@ -11,7 +11,6 @@ gusta-kind: sessions
 | paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T12:08Z | T833 | gusta-session-start-paceorch-5e190400 | 6f8be71fbd3c | 52053a0c8e95b55ccb48deb4 |
 
 ## inbox
-- 261229 parked T800: T800: review findings remain after 2 fix rounds (P2 src/yammy-run.mjs:227 (T821)); decide how to proceed
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
 - 261229 parked T801: T801: review findings remain after 2 fix rounds (P1 src/vibe-sketch-save.mjs:219 (T823), P2 src/choice-catalog.mjs:381 (T823)); decide how to proceed
 - 261229 decided ARCH-51: T803 기획 에이전트의 메시지와 소유자의 넘겨받기를 어떻게 처리할까 → (1) 기획 에이전트의 메시지는 기다리지 않고 부른 쪽에만 이유와 함께 거절한다(재시작 직전 포함, 실행 기록에 미전달로 남아 T805가 다시 보낸다). (2) 로비가 넘긴 요청도 소유자의 메시지로 보고 넘겨받는다. (3) 실행 기록을 읽지 못하면 그 프로젝트의 메시지를 모두 이유와 함께 거절한다. 대안: 대기 메시지로 두기, 로비 요청은 넘겨받지 않기, 읽지 못하면 실행이 없다고 보기. 이유: 대기로 두면 넘겨받은 뒤에 전달될 길이 생기고, 읽지 못한 실행은 계속 쓰고 있을 수 있다.
@@ -46,6 +45,7 @@ gusta-kind: sessions
 | T832 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 6bab8e789843 | 2026-12-29T12:09Z |
 
 ## log
+- 261229 T800 리뷰 잔여 P2 1건은 소유자 결정으로 메모만 남김: 유일한 계정의 로그인 확인이 실패하면(알 수 없음) 간격 실행이 시작될 수 있다 (src/yammy-run.mjs)
 - 261229 T799 리뷰 잔여 P2 2건은 소유자 결정으로 메모만 남김: Yammy 이전 버전으로 서버를 되돌리면 (1) 기획 에이전트의 메시지가 소유자 것처럼 보이고 (2) 두 작성자가 섞인 끊긴 턴은 소유자가 다시 보내야 한다 (src/web-turns.mjs)
 - 261229 T832 done
 - 261229 T828 done
@@ -65,4 +65,3 @@ gusta-kind: sessions
 - 261229 T822 done
 - 261229 T801 done
 - 261229 T821 done
-- 261229 T815: 남은 리뷰 지적 2건은 드물고 잃는 것이 없어 알려진 한계로 남김
