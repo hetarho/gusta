@@ -25,6 +25,7 @@ gusta-kind: sessions
 - 261229 parked T802: T802: review findings remain after 2 fix rounds (P1 T837 · src/agent-adapter.mjs:481-500,527-535, bin/gusta.mjs:499, P2 T837 · src/agent-adapter.mjs:494-495,547-552); decide how to proceed
 - 261229 suggest T808 T805: Yammy 요청문의 링크(/rooms/<방 id>?view=showcase&topic=<이름>)를 웹 클라이언트가 아직 쇼케이스 화면으로 열지 않고, 이 일을 맡은 태스크도 없습니다. 추천: T808에 함께 넣습니다(주소의 view·topic을 읽어 그 화면을 열기). 외부 세션이 시작 버튼을 쓰려면 T808에서 src/publish-external-listener.mjs도 고쳐야 합니다(표시가 붙는 요청을 모두 메시지로 넘기고 있어 startYammy는 따로 불러야 함). T808의 touches에는 이 파일이 없습니다.
 - 261229 decided T805: 조정자의 턴이 사용량 한도로 실패하면 다른 허용된 계정이나 도구가 남아 있는 동안 Yammy 실행을 이어 가고, 남지 않으면 한도를 이유로 멈춥니다. 서버가 재시작하면 이 서버에서 시작한 실행만 이어 가고, 명령으로 다른 곳에서 시작한 실행은 건드리지 않습니다.
+- 261229 decided T838: L4 record ¦ ARCH-51은 메시지의 작성자를 소유자와 기획 에이전트 둘로만 적고 있어, 서버의 지시를 누구의 것으로 저장할지 정해야 했다 ¦ Yammy 실행의 마지막 요청 지시가 기록과 화면에서 소유자의 말이 아니라 서버의 줄로 보인다 ¦ 질문: 서버 지시의 작성자. 고른 안: server를 새 작성자로 둔다. 다른 안: 기획 에이전트로 저장. 이유: 보낸 쪽이 틀리게 표시되지 않는다. 다음 기획에서 ARCH-51에 한 줄을 더하면 문서와 맞는다
 
 ## unlanded
 | id | tag | branch | commit | at |
