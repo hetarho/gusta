@@ -11,7 +11,6 @@ import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions, ClaimError } from '../src/coord-doc.mjs'
 import { upsertActive } from '../src/state-doc.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
-import { agentPrompt } from '../src/agent-adapter.mjs'
 import { said, saidText } from './helpers/inbox.mjs'
 
 // What a loop coordinates on: the session's row, its claims, the inbox and the finished tasks live
@@ -82,7 +81,8 @@ test('a refused claim skips that task for the run and goes on to the next; nothi
       if (++reads === 2) await vibeClaim({ targetRoot: root, tag: 'aaaa', task: 'T001' })
       return status
     },
-    claim: async (options) => { claims.push(options.task); return vibeClaim(options) },
+    // Its reservation is refused before its claim: a run without a scope takes the task it works on whole.
+    hold: async (options) => { if (options.tasks) claims.push(options.tasks.join(' ')); return vibeClaim(options) },
     execute: async (options, job) => { units.push(job.brief.taskId); assert.equal(await git(root, 'status', '--porcelain'), ''); return completeTask(root, job.brief.taskId) } })
   assert.equal(result.ok, true, result.error)
   assert.deepEqual([claims, units], [['T001', 'T002', 'T003'], ['T002', 'T003']])
@@ -136,17 +136,16 @@ async function besideLiveWork(t, declared, { next, resume, recorded } = {}) {
   // Two are at work on one file only past the check, as a repair is.
   await vibeClaim({ targetRoot: root, tag: 'aaaa', task: 'T001', ...(recorded ? { repairTask: true } : {}) })
   const jobs = []
-  const result = await vibeLoop({ ...opts(root), maxUnits: 1 }, { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
+  let waited = 0
+  const result = await vibeLoop({ ...opts(root), maxUnits: 1 }, { preflight: passed, now: () => Date.now() + waited, sleep: async () => { waited += 24 * 3600000 }, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
     execute: async (options, job) => { jobs.push(job); return completeTask(root, job.brief.taskId) } })
   assert.equal(result.ok, true, result.error)
-  return { root, job: jobs[0], prompt: jobs[0] && await agentPrompt(jobs[0]) }
+  return { root, job: jobs[0], result }
 }
 
 test('beside a live session on one file the loop takes the task on another, and status lists that session with its files', async (t) => {
-  const { root, job, prompt } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' })
+  const { root, job } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' })
   assert.equal(job.brief.taskId, 'T003')
-  assert.equal(job.overlap, undefined)
-  assert.doesNotMatch(prompt, /Live work on the same files|"overlap"/)
   const status = await vibeStatus({ targetRoot: root, tag: 't060', fetch: false })
   assert.deepEqual(status.others.map((row) => [row.tag, row.host, row.doing, row.files]), [['aaaa', 'other-device', 'T001', ['a.js']]])
 })
@@ -162,7 +161,6 @@ test('when a live session holds a file of every task left, the loop starts none 
 for (const next of ['T002 T003', 'T002']) test(`a next line of ${next} does not start its first task while a live session holds its file`, async (t) => {
   const { job } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' }, { next })
   assert.equal(job.brief.taskId, 'T003')
-  assert.equal(job.overlap, undefined)
 })
 
 test('the task next names goes first when all are free', async (t) => {
@@ -170,12 +168,9 @@ test('the task next names goes first when all are free', async (t) => {
   assert.equal(job.brief.taskId, 'T003')
 })
 
-test('a task this session resumes keeps its place although it overlaps, and its prompt names the live task, session and files', async (t) => {
-  const { job, prompt } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' }, { resume: 'T002', recorded: true })
+test('a task this session resumes keeps its place although a live session is on its file', async (t) => {
+  const { job } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' }, { resume: 'T002', recorded: true })
   assert.equal(job.brief.taskId, 'T002')
-  assert.deepEqual(job.overlap, [{ task: 'T001', tag: 'aaaa', host: 'other-device', files: ['a.js'] }])
-  assert.deepEqual(prompt.split('\n').filter((line) => line.startsWith('Live work on the same files')), ['Live work on the same files: T001 (session aaaa on other-device) shares a.js.'])
-  assert.doesNotMatch(prompt, /"overlap"/)
 })
 
 test('a doing st the record no longer holds does not resume past a live file', async (t) => {

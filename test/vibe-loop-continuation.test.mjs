@@ -38,6 +38,7 @@ const TABLE = [
   ['design', {}, 'user', /\/gusta design-mode/],
   ['parked-only', {}, 'user', /owner's decision in the inbox/],
   ['scope-blocked', { tasksLeft: ['T002'] }, 'user', /cannot start \(T002\)/],
+  ['held-by-others', { heldByOthers: [{ task: 'T002', owner: 'bbbb', reason: 'files', file: 'a.js' }, { task: 'T003', owner: 'cccc', reason: 'reserved', lane: 'alpha' }, { task: 'T004', owner: 'cccc', reason: 'claimed', dep: 'T003' }] }, 'user', /T002: session bbbb holds a\.js; T003: session cccc reserved it \(lane alpha\); T004 needs T003: session cccc is working on it/],
   ['external-wait', {}, 'user', /outside the session is still running/],
   ['land-conflict', { landConflict: { conflicts: ['src/a.js'] } }, 'user', /conflict with the session branch \(src\/a\.js\) and one merge unit did not resolve/],
   ['secret-leak', {}, 'user', /secret value/],

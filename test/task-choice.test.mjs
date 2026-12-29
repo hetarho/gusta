@@ -3,22 +3,17 @@ import assert from 'node:assert/strict'
 import { writeFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
-import { declaredTouches, liveFiles, overlapping, sharedFiles, usualOrder } from '../src/task-choice.mjs'
-
-const row = (tag, doing, files, more = {}) => ({ tag, host: 'host', doing, files, stale: false, ...more })
+import { declaredTouches, liveFiles, sharedFiles, usualOrder } from '../src/task-choice.mjs'
 
 test('the task next names leads the usual order only while it can run', () => {
   assert.deepEqual(usualOrder(['T001', 'T002', 'T003'], ['- gusta-implement-task T003 T002', '- gusta-implement-task T002']), ['T003', 'T001', 'T002'])
   for (const next of [undefined, ['- ask the owner', '- gusta-implement-task T002'], ['- gusta-implement-task T009']]) assert.deepEqual(usualOrder(['T001', 'T002'], next), ['T001', 'T002'])
 })
 
-test('a quiet session does not count, and the shared records never make work overlap', () => {
-  const quiet = [row('aaaa', 'T009', ['src/a.mjs'], { stale: true })]
-  assert.deepEqual(overlapping(['src/a.mjs'], quiet), [])
+test('the shared records never make work overlap', () => {
   assert.deepEqual(sharedFiles(['spec/STATE.md', 'spec/reports/', 'spec/reports/261201-a.md'], ['spec/STATE.md', 'spec/reports/', 'spec/']), [])
   // Of a directory and a file inside it, the file is named.
   assert.deepEqual(sharedFiles(['src/', 'docs/x.md'], ['src/a.mjs', 'docs/']), ['src/a.mjs', 'docs/x.md'])
-  assert.deepEqual(overlapping(['src/a.mjs'], [row('aaaa', 'T009', ['src/']), row('bbbb', 'T008', ['src/b.mjs'])]), [{ task: 'T009', tag: 'aaaa', host: 'host', files: ['src/a.mjs'] }])
 })
 
 test('a task declares its files in this checkout, else on the plan branch', async (t) => {
