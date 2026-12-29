@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T09:59Z | T799 | gusta-session-start-yamrun1-bd521590 | 32e916d48e53 | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T10:05Z | - | gusta-session-start-yamrun1-bd521590 | 32e916d48e53 | b1a81a369dd0099ed371abba |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -873,8 +873,10 @@ gusta-kind: sessions
 | T787 | work | gusta-session-start-sttabsw-69f5114e | cdc2f8a569b3 | 2026-12-29T09:52Z |
 | T788 | work | gusta-session-start-sttabsw-69f5114e | cdc2f8a569b3 | 2026-12-29T09:52Z |
 | T798 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 8f908db94c84 | 2026-12-29T09:58Z |
+| T799 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 32e916d48e53 | 2026-12-29T10:05Z |
 
 ## log
+- 261229 T799 done
 - 261229 T798 done
 - 261229 T787 T788 integrated
 - 261229 T812 integrated
@@ -894,4 +896,3 @@ gusta-kind: sessions
 - 261229 inbox 24eeb7c4 replaced: wrong counts of the gap reading (sttabs)
 - 261229 ideation yammy-proposals converted: ARCH r82, WEB r95, T798-T811
 - 261229 sketch yammy-proposals start
-- 261229 gusta-update-ssot ARCH WEB start (request: status tabs, inbox levels, no reports)
