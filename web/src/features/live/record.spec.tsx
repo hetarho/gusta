@@ -209,6 +209,7 @@ it('trusts no field of an answer and keeps older report rows over a new first pa
     running: { sessions: [{ kind: 'unheard', tag: 7, task: '', tool: 'claude' }, null] },
     tasks: { ready: [{ id: 'T001' }] }, inbox: { decided: 3 },
   })).toEqual({
+    remaining: null, working: null, waiting: null, lanes: [],
     proposals: [{ id: 'y', title: 'y' }],
     sessions: [{ kind: 'session', tag: null, task: null, question: null, tool: 'claude', model: null, startedAt: null, seenAt: null }],
   });

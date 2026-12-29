@@ -1,5 +1,5 @@
 import { HttpError, lobbyStream, roomStream, routes, systemStream, type Room, type ServerEvent, type Transport } from '../api/transport';
-import { hostZone, liveValues, notSetUp, releaseRecord } from './data';
+import { hostZone, inboxMock, liveValues, notSetUp, progressRecord, releaseRecord } from './data';
 import { roomStatus, type MockEngine } from './engine';
 import type { MockProduct, MockState, RoomStatus } from './types';
 
@@ -23,6 +23,8 @@ const previews = ({ rooms }: MockState, project: string) => (rooms[project]?.pre
   .filter(({ state }) => state === 'live')
   .map(({ id, name, kind, url }) => ({ id, project, name, kind, url }));
 
+const progressPath = /^\/api\/rooms\/([^/?]+)\/progress$/;
+const inboxRoute = /^\/api\/rooms\/([^/?]+)\/inbox(?:\/([^?]+))?(?:\?(.*))?$/;
 const releasesPath = /^\/api\/rooms\/([^/?]+)\/releases(?:\?(.*))?$/;
 const livePath = /^\/api\/rooms\/([^/]+)\/live(?:\/(.*))?$/;
 
@@ -95,6 +97,13 @@ function liveAnswer(engine: MockEngine, method: 'GET' | 'POST' | 'DELETE', path:
 export function createMockTransport(engine: MockEngine): Transport {
   let cursor = 0;
   const published = new Set<string>();
+  const inboxes = new Map<string, ReturnType<typeof inboxMock>>();
+  function inboxOf(id: string) {
+    const project = decodeURIComponent(id);
+    if (!engine.getState().rooms[project]) throw new HttpError(404, null);
+    if (!inboxes.has(project)) inboxes.set(project, inboxMock());
+    return inboxes.get(project)!;
+  }
   return {
     async get<T>(path: string) {
       const live = liveAnswer(engine, 'GET', path);
@@ -103,6 +112,16 @@ export function createMockTransport(engine: MockEngine): Transport {
       if (path === routes.rooms.path) return { rooms: rooms(engine.getState()) } as T;
       if (path === routes.notices.path) return [] as T;
       if (path === routes.accounts.path) return accounts(engine.getState()) as T;
+      const progressed = progressPath.exec(path);
+      if (progressed) {
+        if (!engine.getState().rooms[decodeURIComponent(progressed[1])]) throw new HttpError(404, null);
+        return progressRecord as T;
+      }
+      const inbox = inboxRoute.exec(path);
+      if (inbox && !inbox[2]) {
+        const query = new URLSearchParams(inbox[3]);
+        return inboxOf(inbox[1]).read(query.get('level') ?? undefined, query.get('before') ?? undefined) as T;
+      }
       const asked = releasesPath.exec(path);
       if (asked) {
         const project = decodeURIComponent(asked[1]);
@@ -119,6 +138,15 @@ export function createMockTransport(engine: MockEngine): Transport {
       const live = liveAnswer(engine, 'POST', path, body);
       if (live) return live.data as T;
       if (engine.getState().connection.state !== 'online') throw new HttpError(503, null);
+      const inbox = inboxRoute.exec(path);
+      if (inbox?.[2]) {
+        const { read: _, ...change } = inboxOf(inbox[1]);
+        const [to, level] = inbox[2].split('/');
+        const sent = body as { answer: 'approve' | 'reject'; answerId: string; ids?: string[] };
+        const answer = level ? change.approveLevel(level, sent.ids) : to === 'undo' ? change.undo(sent.answerId) : change.answer(to, sent.answer);
+        if (!answer) throw new HttpError(409, { error: 'There is no such answer.', reason: 'gone' });
+        return answer as T;
+      }
       const { type, text } = body as { type: string; text: string };
       const roomId = /^\/api\/rooms\/([^/]+)\/frame$/.exec(path)?.[1];
       if (path === routes.lobbyFrame.path && type === 'send') engine.sendLobby(text);

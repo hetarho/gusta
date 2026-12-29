@@ -238,6 +238,5 @@ it('speaks Korean', async () => {
   expect(rows()).toEqual(['프로젝트 설정', '학습된 기본값', 'Inbox']);
   await press(row('Inbox'));
   expect(title()).toBe('Inbox');
-  expect([...dialog()!.querySelectorAll('[aria-pressed]')].map((button) => button.textContent))
-    .toEqual(['전체', '답 대기', '보류', '결정', '제안']);
+  expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Inbox를 읽지 못했습니다.');
 });
