@@ -407,7 +407,7 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 | `conversation[]` | gusta를 여는 대화에 맞는 모델 특성 `{role, entry, fit, basis, why, models}` — `fit`은 `speed`·`balance`·`capability`이고 모델 이름을 적지 않는다. `models`는 읽어 낸 도구별로 그 특성에 해당하는 모델(`balance`=계열 순위 2, `speed`·`capability`=그 도구의 가장 작은·큰 순위, 해당 순위가 없으면 그 도구는 빠진다). `basis`는 `measured`(실측)·`survey`(다른 도구·문헌 조사). [대화의 모델](workflow.md#대화의-모델) |
 | `permission` | gusta를 여는 대화의 권한 모드 추천 `{why, modes}` — `modes`는 설치된 도구마다 그 도구를 `auto`(검토 모델이 승인)·`bypass`(확인 없음)로 여는 옵션이다. [대화의 권한 모드](workflow.md#대화의-권한-모드) |
 
-`vibe loop`·`work run`·`vibe preflight --probe`·`vibe ab run`(변형·scaffold)·`work scout`는 이 카탈로그로 헤드리스 세션의 도구·모델·에포트를 정합니다(모델 호출 없음, 실행 중인 모델이 고르지 않음). 맡김 세션은 기본으로 도구 자체 설정의 모델·에포트로 돌고, 도구마다 [`agents-models`](#맡김-세션의-모델)로 바꿉니다. 아래 순서와 조합은 난이도로 배정하는 도구(`<도구>:difficulty`)의 것입니다. 순서는 명시 지정(`--provider`·`--model`·`--effort`, `work run`의 `--providers`·`--reviewer-provider`) > [조정자의 선호](#조정자의-선호----prefer)(`--prefer`) > 태스크 `run:` > 기본값입니다. 태스크 `run:`을 지금 쓸 수 없으면(정책이 제외한 도구·로그인 안 됨·호환 안 되는 CLI·목록에 없는 모델·지원 안 하는 에포트) score가 가장 가까운 allowed 조합(같으면 싼 쪽, 그다음 정책 순서), `run:`이 없으면(변형·탐색 포함) 정책의 첫 도구를 아래 [맡김 세션의 난이도](#맡김-세션의-난이도) 조합으로 돌립니다(`source:'default'`). 회복·마감 수리 단위와 `work run`의 수정 요청·재시도는 그보다 낮추지 않고, 리뷰어는 [리뷰어의 계열과 에포트](#맡김-세션의-난이도)로 배정하되 정책의 도구가 둘 이상이면 다른 도구를 먼저, probe는 정책 첫 도구의 가장 싼 조합입니다. 사용량이 전환 비율 이상인 도구는 `run:`이나 리뷰어의 다른 도구 선호보다 뒤로 갑니다. 정책이 제외한 도구는 `run:`이나 명시 지정으로도 쓰지 않습니다. Claude는 `--model`·`--effort`(ultra는 max)와 자식 환경 `CLAUDE_CODE_EFFORT_LEVEL`, Codex는 `--model`(-m)·`-c model_reasoning_effort=<e>`(resume도 같음)로 받고, `--adapter`로 연결한 실행기는 job의 `route`로만 받습니다. `agents`는 미정이 없으므로 이 값 때문에 `vibe loop`·`work run`·`vibe preflight`가 멈추지 않습니다. 해석이 낡았으면 경고만 합니다.
+`vibe loop`·`work run`·`vibe preflight --probe`·`vibe ab run`(변형·scaffold)·`work scout`는 이 카탈로그로 헤드리스 세션의 도구·모델·에포트를 정합니다(모델 호출 없음, 실행 중인 모델이 고르지 않음). 맡김 세션은 기본으로 하는 일의 난이도에 맞는 모델·에포트로 돕니다. 도구마다 [`agents-models`](#맡김-세션의-모델)에서 난이도(기본값), 도구 자체 설정(`<도구>:own`), 모델 하나 중에서 고릅니다. 아래 순서와 조합은 난이도로 배정하는 도구의 것입니다. 순서는 명시 지정(`--provider`·`--model`·`--effort`, `work run`의 `--providers`·`--reviewer-provider`) > [조정자의 선호](#조정자의-선호----prefer)(`--prefer`) > 태스크 `run:` > 기본값입니다. 태스크 `run:`을 지금 쓸 수 없으면(정책이 제외한 도구·로그인 안 됨·호환 안 되는 CLI·목록에 없는 모델·지원 안 하는 에포트) score가 가장 가까운 allowed 조합(같으면 싼 쪽, 그다음 정책 순서), `run:`이 없으면(변형·탐색 포함) 정책의 첫 도구를 아래 [맡김 세션의 난이도](#맡김-세션의-난이도) 조합으로 돌립니다(`source:'default'`). 회복·마감 수리 단위와 `work run`의 수정 요청·재시도는 그보다 낮추지 않고, 리뷰어는 [리뷰어의 계열과 에포트](#맡김-세션의-난이도)로 배정하되 정책의 도구가 둘 이상이면 다른 도구를 먼저, probe는 정책 첫 도구의 가장 싼 조합입니다. 사용량이 전환 비율 이상인 도구는 `run:`이나 리뷰어의 다른 도구 선호보다 뒤로 갑니다. 정책이 제외한 도구는 `run:`이나 명시 지정으로도 쓰지 않습니다. Claude는 `--model`·`--effort`(ultra는 max)와 자식 환경 `CLAUDE_CODE_EFFORT_LEVEL`, Codex는 `--model`(-m)·`-c model_reasoning_effort=<e>`(resume도 같음)로 받고, `--adapter`로 연결한 실행기는 job의 `route`로만 받습니다. `agents`는 미정이 없으므로 이 값 때문에 `vibe loop`·`work run`·`vibe preflight`가 멈추지 않습니다. 해석이 낡았으면 경고만 합니다.
 
 #### 일을 맡기기 전에: 브리핑
 
@@ -463,7 +463,7 @@ gusta agents strengths restore    # 지난 갱신 전의 표로 되돌림
 
 #### 맡김 세션의 난이도
 
-`agents-models`에 `<도구>:difficulty`를 저장한 도구에서 `run:`이 없는 맡김 세션의 모델과 에포트는 하는 일의 난이도로 정합니다.
+난이도로 배정하는 도구([`agents-models`](#맡김-세션의-모델)의 기본값: `<도구>:difficulty`, `-`, 적지 않은 도구)에서 `run:`이 없는 맡김 세션의 모델과 에포트는 하는 일의 난이도로 정합니다.
 
 | 하는 일 | 모델 계열 | 에포트 |
 |---|---|---|
@@ -473,7 +473,7 @@ gusta agents strengths restore    # 지난 갱신 전의 표로 되돌림
 | loop 단위 | 균형보다 한 계열 위(순위 3) | high |
 | 리뷰어(`run:`이 있어도) | 워커 모델의 계열, 모르면 태스크 `run:`의 계열(둘 다 균형보다 작으면 균형), 둘 다 없으면 순위 3 | high |
 
-- 난이도 이름은 `simple`(가장 작은 계열@high)·`normal`(위 표)·`hard`(순위 3@high)입니다. `work scout --difficulty <이름>`으로 넘기며 `--providers`의 모든 슬롯에 적용합니다. 비교는 `vibe ab start`·`run`의 `--difficulty <이름>`으로 넘기며 첫 세션에만 적용합니다. 다른 값은 거절합니다. 도구 자체 설정으로 돌게 되는 `--difficulty`는 세션을 시작하기 전에 `<도구>:difficulty`를 저장하라는 말과 함께 거절합니다(선호의 모델로 도는 경우는 제외).
+- 난이도 이름은 `simple`(가장 작은 계열@high)·`normal`(위 표)·`hard`(순위 3@high)입니다. `work scout --difficulty <이름>`으로 넘기며 `--providers`의 모든 슬롯에 적용합니다. 비교는 `vibe ab start`·`run`의 `--difficulty <이름>`으로 넘기며 첫 세션에만 적용합니다. 다른 값은 거절합니다. 도구 자체 설정(`<도구>:own`)으로 돌게 되는 `--difficulty`는 세션을 시작하기 전에 `<도구>:difficulty`를 저장하라는 말과 함께 거절합니다(선호의 모델로 도는 경우는 제외).
 - 리뷰어는 그 계열이나 더 큰 계열의 모델로만 돕니다. 다른 도구에 그런 모델이 없으면 그런 모델이 있는 도구가, 어디에도 없으면 가장 가까운 계열이 리뷰합니다.
 - 리뷰어의 모델이 high를 받지 않으면 그 아래 가장 높은 에포트, 없으면 가장 낮은 에포트로 돕니다. `--reviewer-model`만 주면 그 모델도 high이고, 모델 목록에 그 모델이 없는 도구에는 배정하지 않습니다(남는 도구가 없으면 `model-unavailable`). 같은 계열의 다른 버전만 있는 도구도 제외합니다. Claude Code만 목록의 별칭(`opus` 등)이 그 계열의 전체 모델 ID를 대신합니다. `--reviewer-effort`·`--effort`와 `agents-efforts`의 `reviewer`는 high 대신 적용됩니다.
 - 그 도구에 정확한 조합이 없으면 score가 가장 가까운 조합입니다. 같으면 같은 계열, 그다음 싼 쪽입니다.
@@ -482,17 +482,17 @@ gusta agents strengths restore    # 지난 갱신 전의 표로 되돌림
 - `work scout --effort <level>`은 난이도의 에포트만 바꿉니다. 계열은 `--difficulty`(없으면 `normal`)의 것이고, 그 도구에 그 계열이 없으면 고정하지 않았을 때 고를 계열입니다. 그 계열이 에포트를 받지 않으면 가까운 조합으로 바꾸지 않고 넘어가거나 거절합니다([병렬 탐색](#병렬-탐색)).
 - `vibe loop --review`가 만든 수정 태스크는 고치는 태스크에 적힌 `run:`을 그대로 싣습니다. 그 태스크에 `run:`이 없으면 수정 태스크에도 없고, 위 표의 loop 단위 조합으로 돕니다.
 - 모델 목록을 읽을 수 없는 도구에는 모델·에포트를 넘기지 않습니다.
-- 기본 정책에서 `agents-models`와 추가 계정 없이 `vibe loop --provider`나 `work run`의 도구 고정을 쓰면, 카탈로그를 읽지 않고 그 도구 자체 설정으로 돌립니다. 고정한 도구는 카탈로그에 로그인 안 됨으로 나와도 그대로 돌립니다.
+- 기본 정책에서 `agents-models`에 고른 모델과 추가 계정 없이 `vibe loop --provider`나 `work run`의 도구 고정을 쓰면, 태스크 `run:`은 적힌 대로 넘깁니다. `run:`이 없는 단위와 리뷰어는 카탈로그를 읽어 난이도의 조합으로 돌립니다. 자체 설정(`<도구>:own`)인 도구는 자체 설정으로 돌립니다. 고정한 도구는 카탈로그에 로그인 안 됨으로 나와도 그대로 돌립니다.
 - Chat 조정자와 상시 서버의 로비에는 난이도를 적용하지 않습니다. 도구의 기본 설정으로 돕니다.
 
 #### 맡김 세션의 모델
 
-`agents-models`는 맡김 세션(loop 단위, `work run` 워커·리뷰어, `work scout`, `vibe ab run` 변형·scaffold)이 쓸 모델을 도구마다 고르는 설정입니다. 예: `gusta config --set agents-models=claude:opus,codex:difficulty`.
+`agents-models`는 맡김 세션(loop 단위, `work run` 워커·리뷰어, `work scout`, `vibe ab run` 변형·scaffold)이 쓸 모델을 도구마다 고르는 설정입니다. 예: `gusta config --set agents-models=claude:opus,codex:own`.
 
 | 값 | 그 도구의 맡김 세션 |
 |---|---|
-| `-`(기본값) 또는 적지 않은 도구 | 도구 자체 설정. 선호나 태스크 `run:`이 그 도구를 지목하면 그 모델·에포트를 받고, 그 밖의 세션은 난이도의 것도 받지 않는다(`source:'own'`, 아무것도 받지 않은 세션) |
-| `<도구>:difficulty` | 태스크 `run:`, 없으면 [난이도](#맡김-세션의-난이도)의 모델·에포트. 리뷰어는 `run:`이 있어도 난이도의 리뷰어 줄을 따른다 |
+| `<도구>:difficulty`(기본값. `-`와 적지 않은 도구도 같음) | 태스크 `run:`, 없으면 [난이도](#맡김-세션의-난이도)의 모델·에포트. 리뷰어는 `run:`이 있어도 난이도의 리뷰어 줄을 따른다 |
+| `<도구>:own` | 도구 자체 설정. 선호나 태스크 `run:`이 그 도구를 지목하면 그 모델·에포트를 받고, 그 밖의 세션은 난이도의 것도 받지 않는다(`source:'own'`, 아무것도 받지 않은 세션) |
 | `<도구>:<모델>` | 고른 모델 하나 |
 
 - 직접 넘긴 `--provider`·`--model`·`--effort`는 세 경우 모두 우선합니다.

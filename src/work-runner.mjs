@@ -212,8 +212,9 @@ async function runGroup(options, deps, taken) {
   // Every dispatch's tool·model·effort comes from agent-route: the task's run: within the resolved
   // agents policy, a pinned tool (--provider, --providers, --reviewer-provider) narrowed to that tool.
   // The catalog is read once. Under the default policy, a command adapter without a
-  // preference needs none while SETTINGS names no tool but at its own setting. With no model chosen there, a
-  // run with every tool pinned reads it for a task without a run: and for a reviewer (routeNamed).
+  // preference needs none while SETTINGS names no tool by difficulty or with a model. With no model chosen there, a
+  // run with every tool pinned reads it, for a tool not at its own setting, for a task without a run: and for a
+  // reviewer (routeNamed).
   const policy = policyFromSettings(read.settings)
   if (policy.warning) process.stderr.write(`[work run] ${policy.warning}\n`)
   let catalogRead = null

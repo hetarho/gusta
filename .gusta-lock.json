@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
-  "packageVersion": "0.31.0",
+  "packageVersion": "0.31.3",
   "agents": [
     "claude",
     "shared"
   ],
   "agentVersions": {
-    "claude": "0.31.0",
-    "shared": "0.31.0"
+    "claude": "0.31.3",
+    "shared": "0.31.3"
   },
   "files": {
     ".agents/gusta/gusta-config/agents/openai.yaml": {
@@ -21,7 +21,7 @@
       "sha256": "0e4499fbed6e5f9c2e440560a132cf9e0f63c506a5f5dbe005ae6e4e567bdaa2"
     },
     ".agents/gusta/gusta-create-architecture/assets/FORMAT.md": {
-      "sha256": "0f8c366e6319b68606af7172bfa29ae7f1e7f05cba09a5a2ae2224fa2671b65a"
+      "sha256": "ee5419b9ca4efc296011689988df6f9b56a3490d52f725ba6e1d27050d83cdc9"
     },
     ".agents/gusta/gusta-create-architecture/assets/STATE.md": {
       "sha256": "3fe27bd63418ec619becb74356bc2b330df4ead5cd1fc71e9ac240e6fe79100c"
@@ -342,7 +342,7 @@
       "sha256": "998bb7e8463a9537777b8f978acaf9e0e842caad51b9c69e6d58eca6fe7951d5"
     },
     ".claude/skills/gusta-create-architecture/assets/FORMAT.md": {
-      "sha256": "0f8c366e6319b68606af7172bfa29ae7f1e7f05cba09a5a2ae2224fa2671b65a"
+      "sha256": "ee5419b9ca4efc296011689988df6f9b56a3490d52f725ba6e1d27050d83cdc9"
     },
     ".claude/skills/gusta-create-architecture/assets/STATE.md": {
       "sha256": "3fe27bd63418ec619becb74356bc2b330df4ead5cd1fc71e9ac240e6fe79100c"

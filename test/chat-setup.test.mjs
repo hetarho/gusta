@@ -44,7 +44,7 @@ test('setup reads each tool with its selectable models and the saved choice, als
   const { tools } = await read()
   assert.deepEqual(tools.map(({ usageReason }) => usageReason), ['no-report-yet', 'tool-reports-none', 'tool-reports-none'])
   assert.deepEqual(tools.map(({ tool, models, model }) => [tool, models, model]),
-    [['claude', ['opus', 'sonnet'], 'sonnet'], ['codex', ['sol'], 'old'], ['agy', [], null]])
+    [['claude', ['opus', 'sonnet'], 'sonnet'], ['codex', ['sol'], 'old'], ['agy', [], 'difficulty']])
   assert.deepEqual(tools[1].names, { sol: 'sol', old: 'old' })
 })
 
@@ -104,24 +104,27 @@ test('a project that saves one choice keeps the inherited ones, the own setting 
   assert.deepEqual(await written(), ['- yammy-level: ux', '- agents-models: codex:own,claude:opus'])
 })
 
-test('setup reads a saved own setting as null, and a choice that already holds writes no line', async t => {
+test('setup shows by difficulty for a tool without a saved choice and saves the own setting by its word', async t => {
   const { root, file, written } = await project(t)
   const save = models => saveSetup({ root, yammyLevel: 'ux', models }, { catalog: () => assert.fail('no model to check') })
   const read = async () => (await readSetup({ root, env: {} }, { inspect, catalog })).tools.map(({ tool, model }) => [tool, model])
-  // Without a saved choice every tool has the default, which is its own setting.
-  assert.deepEqual(await read(), [['claude', null], ['codex', null], ['agy', null]])
-  await save({ claude: null, codex: null })
+  const before = await readFile(file, 'utf8')
+  assert.deepEqual(await read(), [['claude', 'difficulty'], ['codex', 'difficulty'], ['agy', 'difficulty']])
+  // Neither a read nor a save of another setting writes a choice.
+  assert.equal(await readFile(file, 'utf8'), before)
+  await save({ claude: 'difficulty' })
   assert.deepEqual(await written(), ['- yammy-level: ux'])
-  await writeFile(file, '# SETTINGS\n- agents-models: claude:own,codex:difficulty\n')
-  assert.deepEqual(await read(), [['claude', null], ['codex', 'difficulty'], ['agy', null]])
-  await save({ claude: null, codex: 'difficulty', agy: null })
-  assert.deepEqual(await written(), ['- agents-models: claude:own,codex:difficulty', '- yammy-level: ux'])
+  await save({ claude: null })
+  assert.deepEqual(await written(), ['- yammy-level: ux', '- agents-models: claude:own'])
+  assert.deepEqual(await read(), [['claude', null], ['codex', 'difficulty'], ['agy', 'difficulty']])
+  await save({ claude: null, codex: 'difficulty' })
+  assert.deepEqual(await written(), ['- yammy-level: ux', '- agents-models: claude:own'])
 })
 
 test('setup without a changed choice leaves the choices alone', async t => {
   const { root, written } = await project(t)
   const save = fields => saveSetup({ root, yammyLevel: 'ux', ...fields }, { catalog: () => assert.fail('no model to check') })
-  for (const fields of [{}, { models: {} }, { models: { claude: null } }]) await save(fields)
+  for (const fields of [{}, { models: {} }, { models: { claude: 'difficulty' } }]) await save(fields)
   assert.deepEqual(await written(), ['- yammy-level: ux'])
 })
 
@@ -197,7 +200,7 @@ test('the own setting is read by one command that calls no model, and a tool tha
 test('setup reads and saves by difficulty as a choice of its own, without asking for the models', async t => {
   const { root, written } = await project(t, '- agents-models: claude:difficulty,codex:sol\n')
   const read = await readSetup({ root, env: {} }, { inspect, catalog })
-  assert.deepEqual(read.tools.map(({ tool, model }) => [tool, model]), [['claude', 'difficulty'], ['codex', 'sol'], ['agy', null]])
+  assert.deepEqual(read.tools.map(({ tool, model }) => [tool, model]), [['claude', 'difficulty'], ['codex', 'sol'], ['agy', 'difficulty']])
   const save = models => saveSetup({ root, yammyLevel: 'ux', models }, { catalog: () => assert.fail('no model to check') })
   await save({ codex: 'difficulty' })
   assert.deepEqual(await written(), ['- agents-models: claude:difficulty,codex:difficulty', '- yammy-level: ux'])
