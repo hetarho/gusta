@@ -846,8 +846,11 @@ gusta-kind: sessions
 | T771 | work | gusta-session-start-sttabsw-69f5114e | ee2259ff3e3b | 2026-12-29T07:39Z |
 | T772 | work | gusta-session-start-sttabsw-69f5114e | ee2259ff3e3b | 2026-12-29T07:39Z |
 | T773 | work | gusta-session-start-sttabsw-69f5114e | ee2259ff3e3b | 2026-12-29T07:39Z |
+| T779 | work | gusta-session-start-sttabsw-69f5114e | 7ac4e72fd150 | 2026-12-29T07:40Z |
+| T780 | work | gusta-session-start-sttabsw-69f5114e | 7ac4e72fd150 | 2026-12-29T07:40Z |
 
 ## log
+- 261229 T779 T780 integrated
 - 261229 T771 T772 T773 integrated
 - 261229 T784 T785 T794 T786 integrated
 - 261229 T774 T775 integrated
@@ -867,4 +870,3 @@ gusta-kind: sessions
 - 261229 gusta-update-ssot WEB r93, gusta-create-task T768: two dots on the lobby row of home
 - 261229 T765 done
 - 261229 T763 done
-- 261229 T767 done
