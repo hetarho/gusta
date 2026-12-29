@@ -1272,3 +1272,30 @@ test('a passed message shows its mark without a withdraw button and counts towar
   view.enter()
   assert.deepEqual(view.requests(), ['more'])
 })
+
+test('saved messages keep their author, and a refused take-over gives the message back (ARCH-51)', async () => {
+  const c = controller()
+  await c.send('ready')
+  const engine = c.handlers[0], restored = () => c.states.filter(event => event.type === 'restore').map(({ text, images }) => ({ text, images }))
+  const conversation = '123e4567-e89b-42d3-a456-426614174000'
+  engine({ type: 'ready', provider: 'claude', history: true, conversation, waiting: true })
+  engine({ type: 'history', conversation, conversations: [], messages: [{ who: 'user', text: 'Planned', author: 'planner' }, { who: 'user', text: 'Asked', author: 'server' }, { who: 'user', text: 'Mine' }] })
+  assert.deepEqual(c.current().messages.map(({ author }) => author), ['planner', 'server', undefined])
+
+  const refused = () => engine({ type: 'answer', text: 'Not sent', error: true, failure: { kind: 'take-over' } })
+  await c.send('submit', { text: 'Stop there' })
+  engine({ type: 'start', text: 'Stop there', speaker: 'claude' })
+  refused()
+  assert.deepEqual(restored(), [{ text: 'Stop there', images: [] }])
+
+  // Waiting messages that start the next turn come back together.
+  const ids = ['223e4567-e89b-42d3-a456-426614174000', '323e4567-e89b-42d3-a456-426614174000']
+  for (const [index, id] of ids.entries()) engine({ type: 'waiting', id, text: 'Waited ' + index })
+  for (const id of ids) engine({ type: 'waiting', id, delivered: true })
+  engine({ type: 'start', text: 'Waited 0\n\nWaited 1', speaker: 'claude' })
+  refused()
+  assert.equal(restored().at(-1).text, 'Waited 0\n\nWaited 1')
+  engine({ type: 'start', text: '/approve', speaker: null })
+  engine({ type: 'answer', text: 'Failed', error: true })
+  assert.equal(restored().length, 2)
+})

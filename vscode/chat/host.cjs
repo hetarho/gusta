@@ -62,6 +62,9 @@ function runInfo({ state, status, summary, unreadable, stopFailed }) {
     held: list(summary?.held).length, unavailable: summary?.unavailable === true } }
 }
 
+// Who else than the owner wrote a saved message (ARCH-51). What is not known is the planning agent's.
+const authored = author => author === undefined || author === 'owner' ? {} : { author: author === 'server' ? author : 'planner' }
+
 function chatPage(webview, vscode) {
   const directory = path.join(__dirname, 'view')
   const nonce = randomBytes(20).toString('hex')
@@ -93,6 +96,9 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   // Neither is part of the state: every render would post them again.
   let sentKey = 0
   const sentImages = new Map(), waitingImages = new Map()
+  // What returns to the composer when the take-over of its turn fails (ARCH-51): the last message sent, the waiting ones
+  // that the next turn starts with, and those of the working turn.
+  let submitted = null, delivering = [], unsent = null
   function forgetImages() {
     sentImages.clear()
     waitingImages.clear()
@@ -185,7 +191,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         // start/answer and can contain transient reports and approvals.
         if (!event.updated && !state.messages.length && !state.active && Array.isArray(event.messages)) {
           state.messages = event.messages.filter(item => typeof item?.text === 'string' && typeof item.who === 'string')
-            .map(({ who, text, error, choices, several }) => ({ who, error: !!error, ...(who === 'user' ? { text } : question(text, choices, several)) }))
+            .map(({ who, text, author, error, choices, several }) => ({ who, error: !!error, ...(who === 'user' ? { text, ...authored(author) } : question(text, choices, several)) }))
           state.revision++
         }
         break
@@ -202,6 +208,9 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         post({ type: 'models', generation, models: event.models })
         return
       case 'start':
+        unsent = delivering.length ? { text: delivering.map(({ text }) => text).join('\n\n'), images: delivering.flatMap(({ images }) => images) } : submitted
+        submitted = null
+        delivering = []
         state.active = true
         state.error = ''
         state.speaker = event.speaker || 'GUSTA'
@@ -230,6 +239,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         if (withdrawn === true || delivered === true) {
           const taken = waitingImages.get(id)
           waitingImages.delete(id)
+          const entry = state.waiting.find(entry => entry.id === id)
+          if (delivered === true && entry) delivering.push(taken ?? { text: entry.text, images: [] })
           state.waiting = others
           if (taken && withdrawn === true) post({ type: 'restore', generation, ...taken })
         // The labels of its images stand behind the text.
@@ -295,6 +306,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         unmark()
         const { text, ...options } = question(event.text, event.choices, event.several)
         append(state.speaker, text, event.error, options)
+        if (event.failure?.kind === 'take-over' && unsent) post({ type: 'restore', generation, ...unsent })
         if (event.completed) {
           refresh()
           post({ type: 'completed', generation, action: event.completed.action, work: event.completed.work })
@@ -474,6 +486,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         sentImages.set(++sentKey, { text, images })
         sentImages.delete(sentKey - 4)
       }
+      submitted = { text, images }
       channel.send({ type: 'send', text, ...(images.length ? { images: images.length } : {}), ...(keeps ? { key: sentKey } : {}), ...(key ? { expectedDecision: key } : {}) })
     }
     if (message.type === 'decision' && state.approval && state.approval.id === message.id && typeof message.approve === 'boolean') {

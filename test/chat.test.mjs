@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { createChat, keptTurn } from '../src/chat.mjs'
+import { changeYammyRun, readYammyRun } from '../src/yammy-run.mjs'
 import { agentGuard } from '../src/secret-guard.mjs'
 import { terminalSession } from '../src/orchestrator.mjs'
 import { vibeSettings } from '../src/settings.mjs'
@@ -207,4 +208,57 @@ test('each answer of a turn is saved by itself with its time, also one that no m
   assert.deepEqual(keptTurn(['one', 'two'], [{ messages: 1, text: 'First.', at: first }, { messages: 1, text: 'Second.', at: second }], guard).parts,
     [{ messages: ['one'], text: 'First.', at: first }, { messages: ['two'], text: 'Second.', at: second }])
   assert.deepEqual(keptTurn(['one', 'two'], [{ messages: 2, text: 'Both.', at: first }], guard).parts, [{ messages: ['one', 'two'], text: 'Both.' }])
+})
+
+test('a message in a conversation of a Yammy run takes the run over before the coordinator gets it (ARCH-51)', async t => {
+  const { root } = await fixture(t)
+  const runtime = path.join(root, '.git/gusta/v1'), id = 'example-conversation'
+  const start = () => changeYammyRun(runtime, 'start', { conversation: id, hours: 1, level: 'product' }, { facts: { landTip: async () => null } })
+  const run = async () => { const { held, run } = await readYammyRun(runtime); return [held.includes(id), run.state] }
+  const open = options => {
+    const coordinator = scripted(['ok', 'ok', 'ok'])
+    const ask = coordinator.ask, seen = []
+    coordinator.ask = async (...given) => { seen.push(await run()); return ask(...given) }
+    return { coordinator, seen, chat: createChat({ root, env: process.env, provider: 'claude', coordinator, conversation: { id, context: async () => ({ history: [] }) }, ...options }) }
+  }
+  await start()
+  const one = open()
+  await one.chat.turn('/config')
+  assert.deepEqual(await run(), [true, 'working'], 'a local command takes nothing')
+  await one.chat.turn('Stop there')
+  assert.deepEqual(one.seen, [[false, 'taken']])
+  await one.chat.turn('Once more')
+  assert.equal(one.seen.length, 2, 'a second message is no failure')
+
+  // The web's server has taken over itself, and neither the planning agent nor the server writes as the owner.
+  await start()
+  await open({ whole: true }).chat.turn('In the web')
+  await open().chat.turn('Planned', undefined, undefined, [], undefined, undefined, { author: 'planner' })
+  assert.deepEqual(await run(), [true, 'working'])
+
+  // A message passed to the working turn, which can be the one that started the run.
+  await changeYammyRun(runtime, 'take', { conversation: id })
+  const turn = open()
+  let answer
+  turn.coordinator.ask = () => new Promise(resolve => { answer = resolve })
+  turn.coordinator.pass = () => true
+  let ready
+  const reached = new Promise(resolve => { ready = resolve })
+  const working = turn.chat.turn('Start Yammy', undefined, undefined, [], undefined, ready)
+  await reached
+  await start()
+  assert.equal(turn.chat.pass('I take it from here'), true)
+  for (let n = 0; (await run())[0]; n++) {
+    assert.ok(n < 500, 'the run was not taken over')
+    await delay(10)
+  }
+  answer('ok')
+  await working
+
+  // A failed take-over refuses the message and keeps the local result to share.
+  const broken = open()
+  await broken.chat.turn('/config')
+  await writeFile(path.join(runtime, 'yammy-run.json'), '{')
+  await assert.rejects(broken.chat.turn('/share this'), error => error.failure?.kind === 'take-over' && /Yammy/.test(error.message))
+  assert.deepEqual([broken.coordinator.requests, broken.chat.unanswered, broken.chat.history, broken.chat.canShare], [[], undefined, undefined, true])
 })

@@ -87,3 +87,16 @@ test('the waiting line names the activity and counts the turn time without annou
   assert.equal($('#waiting .activity').textContent, 'Working…')
   assert.equal($('#waiting .elapsed').textContent, ' · 0s')
 })
+
+test('the planning agent stands on the owner\'s side with its name and answers no question (ARCH-51)', () => {
+  const { $, render } = composer()
+  const rows = () => $('#thread').children.map(row => [row.className, row.children.filter(child => child.tag === 'strong').map(child => child.textContent)])
+  const question = { who: 'claude', text: 'Which?', choices: ['A', 'B'] }
+  const buttons = () => $('#thread').children[0].children.find(child => child.className === 'options').children
+  render({ revision: 1, messages: [question, { who: 'user', text: 'A', author: 'planner' }, { who: 'user', text: 'Ask the owner', author: 'server' }] })
+  assert.deepEqual(rows().slice(1), [['mine', ['planning agent']], [undefined, ['GUSTA']]])
+  assert.deepEqual(buttons().map(button => [button.textContent, button.disabled]), [['A', false], ['B', false]])
+  render({ revision: 2, messages: [question, { who: 'user', text: 'B' }] })
+  assert.deepEqual(rows()[1], ['mine', []])
+  assert.deepEqual(buttons().map(button => button.textContent), ['A', '✓ B'])
+})

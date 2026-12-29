@@ -10,8 +10,10 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
   const welcome = () => t(
     'Describe what to build, or ask a question. Your coordinator picks the GUSTA skill and runs agents.\n\nTab     Show chat actions\nCtrl+G  Track work and answer agent questions\nCtrl+P  Choose coordinator',
     '만들고 싶은 것을 설명하거나 질문하세요. 조정자가 GUSTA 스킬을 골라 에이전트와 진행합니다.\n\nTab     대화 메뉴\nCtrl+G  진행 확인과 에이전트 질문 답변\nCtrl+P  조정자 선택')
-  const author = name => name === 'user' ? t('› You   ', '› 나   ') : '● ' + (toolLabel(name) ?? 'GUSTA') + '\n'
-  let history = snapshot.messages.map(item => author(item.who) + (item.who === 'user' ? item.text : showChoices(item.text).text) + '\n\n').join('')
+  // `by`: who else than the owner wrote a message (ARCH-51). The planning agent stands on the owner's side with its name.
+  const author = (name, by) => by === 'planner' ? t('› planning agent   ', '› 기획 에이전트   ')
+    : name === 'user' && !by ? t('› You   ', '› 나   ') : '● ' + (toolLabel(name) ?? 'GUSTA') + '\n'
+  let history = snapshot.messages.map(item => author(item.who, item.author) + (item.who === 'user' ? item.text : showChoices(item.text).text) + '\n\n').join('')
   const page = {
     kind: 'chat', team, restore, toggle: actions, ...controls, get title() { return t('Chat', '대화') }, provider, back, open, submit, text: '', index: 0, items: [], offset: Infinity,
     content: history || welcome(), subtitle: model ?? undefined,
@@ -142,7 +144,8 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
       }
     } catch (error) {
       page.content = prefix + (controller.signal.aborted ? t('Request interrupted.', '요청을 중단했습니다.') : t('Error  ', '오류  ') + error.message)
-      if (!controller.signal.aborted && !line.startsWith('/')) {
+      // A message that the take-over refused was not sent, also when it was a command such as /share.
+      if (!controller.signal.aborted && (!line.startsWith('/') || error.failure?.kind === 'take-over')) {
         page.text = line
         page.cursor = [...line].length
       }
