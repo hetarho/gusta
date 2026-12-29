@@ -55,7 +55,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T758 | The server updates each project's older GUSTA by itself after its start | WEB | - | doing@261229.autoupd |
 | T759 | A turn that a restart cut goes on also when its project could not be updated | WEB | T758 | todo |
 | T760 | The client drops the button to move now and tells the update of a project by itself | WEB | T757 T758 | todo |
 
@@ -73,7 +72,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
-- gusta-implement-task T758
+- gusta-implement-task T759 T760
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
