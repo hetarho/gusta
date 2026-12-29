@@ -971,6 +971,33 @@ else {
   await assert.rejects(turn(), /No account is available/)
 })
 
+test('a turn of a fixed-tool chat takes the account to use by the figures of now, also with an older catalog', async t => {
+  const { root } = await lobby(t)
+  const backup = await addAccount('claude', 'backup')
+  const directory = path.join(root, 'limits'), bin = path.join(root, 'bin')
+  await mkdir(bin)
+  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_CONFIG_DIR: '/fixture/owner' }
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+if (process.argv[2] === 'auth') console.log(JSON.stringify({ loggedIn: true }))
+else console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'fixture',
+  result: process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)} ? 'backup' : 'default' }))
+`, { mode: 0o755 })
+  const chat = embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: directory })
+  const day = 86_400_000, resetAt = new Date(Date.now() + 2 * day).toISOString(), soon = new Date(Date.now() + 3_600_000).toISOString()
+  const figure = (account, percent, fiveHour = 0) => recordUsage(directory, { tool: 'claude', account, percent, resetAt,
+    windows: [{ spanMs: 7 * day, percent, resetAt }, { spanMs: 5 * 3_600_000, percent: fiveHour, resetAt: soon }] })
+  const turn = () => chat.turn('Go', new AbortController().signal)
+  // No figures: the order of registration. The catalog is read here.
+  assert.equal(await turn(), 'default')
+  await figure('default', 60)
+  await figure('backup', 20)
+  assert.equal(await turn(), 'backup')
+  await figure('backup', 80)
+  assert.equal(await turn(), 'default')
+  await figure('backup', 20, 90)
+  assert.equal(await turn(), 'default')
+})
+
 test('a fixed chat is refused with the reset when the group of its selected model is full, and goes on with the other group', async t => {
   const { root } = await lobby(t)
   await addAccount('agy', 'backup')

@@ -4,6 +4,7 @@ import { EFFORTS, parseRun } from './spec-format.mjs'
 import { capability, costOrder, familyTier, modelFamily, modelName, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
 import { BY_DIFFICULTY, OWN, modelChoice } from './agent-policy.mjs'
 import { AGENT_TOOLS } from './settings.mjs'
+import { ORCHESTRATOR_PACE } from './orchestrator-tool.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // Which tool·model·effort a headless session runs on. The CLI decides it from the task's `run:`
@@ -98,6 +99,9 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // in place of the figure of its account. Missing = what usage carries (routingUsage).
 // pace: { tool or tool/account: number or null } (routingPace), read with usage. It orders the accounts of one tool
 // under the switch, highest first, and never the tools. Missing = the pace on the catalog's account row.
+// fiveHour: { tool or tool/account: percent or null } (routingFiveHour). When it is handed in, an account whose share is
+// ORCHESTRATOR_PACE.fiveHourFull or more comes after the others, before the pace, under the switch and past it (ARCH-52).
+// Only callers that start a conversation's coordinator pass it.
 // models: { tool: model, BY_DIFFICULTY or OWN } the owner chose for delegated sessions (modelsFromSettings). A tool
 // not named runs by difficulty. At OWN a session gets no model and no effort but those of a pin, of a preference or
 // of a worker's run: on the tool it names. It decides the model a tool runs, never which tool runs. Only callers that
@@ -116,7 +120,7 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // preference, in the answer when there was one: { asked, passed: [{ option, reason }] }, passed being each one up to the
 // chosen that does not run as named. The chosen one is there too when the owner's settings or its model change it.
 // candidates: every usable option nearest first (chosen first) — the fallback order.
-export function routeAgent({ role = 'worker', difficulty = null, recommended = null, preferred = [], recovery = false, policy = null, usage = {}, groups = usage.groups ?? {}, pace = {}, agents = null, catalog = null, models = {}, efforts = {}, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
+export function routeAgent({ role = 'worker', difficulty = null, recommended = null, preferred = [], recovery = false, policy = null, usage = {}, groups = usage.groups ?? {}, pace = {}, fiveHour = null, agents = null, catalog = null, models = {}, efforts = {}, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
   if (!ROUTE_ROLES.includes(role)) throw new Error(`unknown route role: ${role}`)
   const roleStart = startOf(role, difficulty), reviewing = role === 'reviewer'
   const pin = { tool: explicit.tool ?? null, model: explicit.model ?? null, effort: explicit.effort ?? null }
@@ -186,13 +190,20 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     const value = given !== undefined ? given : observed
     return Number.isFinite(value) ? value : null
   }
+  const fiveHourFull = (tool, { label }) => {
+    const key = accountKey(tool, label), share = fiveHour[key] !== undefined ? fiveHour[key] : label === DEFAULT_ACCOUNT ? fiveHour[tool] : null
+    return (share ?? 0) >= ORCHESTRATOR_PACE.fiveHourFull
+  }
   const blockOn = (route, account, blocks = blocked) => blocks.find(pattern => (!pattern.account || pattern.account === account.label) && limitHolds(pattern, route))
   // The account a settled route runs on. undefined: none can take it.
   const accountFor = (route, blocks) => {
     const eligible = choices(route.tool).filter(account => !blockOn(route, account, blocks))
-    // Under the switch the highest pace first; an account without one keeps its place after them (a stable sort).
+    // The highest pace first; an account without one keeps its place after them (a stable sort). With the five-hour
+    // shares a full one goes behind, and accounts past the switch are ordered the same way.
     const rank = account => paceOf(route.tool, account) ?? -Infinity
-    return eligible.filter(account => !atSwitch(route, account)).sort((a, b) => rank(b) - rank(a) || 0)[0] ?? eligible[0]
+    const full = account => Number(Boolean(fiveHour) && fiveHourFull(route.tool, account))
+    const ordered = list => [...list].sort((a, b) => full(a) - full(b) || rank(b) - rank(a) || 0)[0]
+    return ordered(eligible.filter(account => !atSwitch(route, account))) ?? (fiveHour ? ordered(eligible) : eligible[0])
   }
   const pick = option => accountFor(settle(option))
   // Whether a settled route takes the pinned effort as far as the list tells: its model does, or without one any model of
