@@ -50,9 +50,8 @@ const STATES = ['idle', 'running', 'waiting', 'moving', 'done', 'failed']
 function publicState(record) {
   if (!STATES.includes(record?.state)) return { state: 'idle', from: null, to: null, step: null }
   const { state, from = null, to = null, step = null } = record
-  // `waits: 'answer'`: the move starts when the open answers end (WEB-20). It means nothing in another state.
   // `unremoved`: the older version folders that could not be removed after the move (WEB-21).
-  const extra = ['reason', 'report', 'address', ...(state === 'moving' ? ['waits'] : []), ...(state === 'done' ? ['unremoved'] : [])].filter(key => record[key] !== undefined).map(key => [key, record[key]])
+  const extra = ['reason', 'report', 'address', ...(state === 'done' ? ['unremoved'] : [])].filter(key => record[key] !== undefined).map(key => [key, record[key]])
   return { state, from, to, step, ...Object.fromEntries(extra) }
 }
 
@@ -100,8 +99,7 @@ export async function reportMove({ tell, env, files = fs, from, to, report, addr
     if (await readIfPresent(files, transactionFile(env)) === null) await tell({ state: 'waiting', from, to, report, address, reason: 'The move to prod could not start.' })
     throw error
   }
-  if (result.state === 'held') await tell({ state: 'moving', from, to, report, waits: 'answer' })
-  else await tell(result.state === 'kept' ? { state: 'done', from, to, report } : { state: 'failed', from, to, report, reason: returnedReason({ from, to }) })
+  await tell(result.state === 'kept' ? { state: 'done', from, to, report } : { state: 'failed', from, to, report, reason: returnedReason({ from, to }) })
   return result
 }
 
@@ -341,7 +339,7 @@ export async function create(context) {
     if (text !== shown) { shown = text; journal.append('system', 'upgrade', next) }
     return next
   }
-  // The move ended this process's predecessor, or waited for an answer: the server it started removes the older folders.
+  // The move ended this process's predecessor: the server it started removes the older folders.
   let cleared = context.instance === 'dev'
   async function clearOlder(done) {
     try {
@@ -535,7 +533,7 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
       const result = await reportMove({ tell, env, files, from: current, to: version, report, address: dev.address },
         () => (deps.keepVersion ?? keepVersion)({ candidate, owner, env, files, deps }))
       const moved = result.state === 'kept'
-      output(`${result.message}\n${moved || result.state === 'held' ? '' : `${waits}\n`}`)
+      output(`${result.message}\n${moved ? '' : `${waits}\n`}`)
       if (moved) {
         // Never a failure of the upgrade: prod already runs the new version.
         const unremoved = await removeOlderVersions({ env, files, home: deps.home, alive: deps.alive }).catch(error => {

@@ -1358,7 +1358,6 @@ export function create(context) {
       // A turn that ended meanwhile has added its removal.
       await frames.ended(STOP_MS)
     },
-    // For a move that restarts the server (WEB-20).
     // `decided`: with those where an answer to an open proposal waits for the agent tools. The proposal would end with the server.
     answering(decided = true) {
       const waits = new Set(decided ? held.keys(heldDecision) : [])

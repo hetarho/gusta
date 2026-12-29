@@ -68,7 +68,7 @@ import { ENV } from './env-names.mjs'
  *
  * `POST /api/rooms/:id/kit` does it and answers the KitChange when it is done. A second one meanwhile starts
  * nothing and gets the same answer. A refusal carries `reason` and `files`: 424 for `failed`, else 409. `not-held`,
- * `working` and `tool` are refused before anything starts and leave the KitChange as it was.
+ * `working`, `tool` and `moving`, while the server moves to another version, are refused before anything starts and leave the KitChange as it was.
  * With the body `{tool}` in a room that is not held it installs GUSTA for that tool beside what the project has. The tool
  * is one that the room's ModelState lists as able to run, else `tool`. A project with a newer GUSTA than the server's gets
  * nothing: `newer`. A project that has it already answers `done` without `commit` and `publish`. A held room ignores `tool`, and
@@ -91,18 +91,14 @@ import { ENV } from './env-names.mjs'
  *
  * @typedef {object} MoveState a move that restarts prod, an upgrade as well as a move back (WEB-20): `GET /api/move`, and
  *   a `move` event on the `system` stream when it changes
- * @property {string} state one of CONTRACT.moveStates. `idle`, without another field: none. `waiting`: it starts when
- *   `conversations` have answered. `starting`: nothing holds it any more, and the server restarts within seconds. No turn
- *   starts from then on: what is sent waits, and is delivered after the restart. After the restart it is `idle`, also when a
- *   move stopped without one.
+ * @property {string} state one of CONTRACT.moveStates. `idle`, without another field: none. `starting`: the server restarts
+ *   as soon as no install or update of a project's GUSTA works. No turn and no such change starts from then on: what is
+ *   sent waits, and is delivered after the restart. After the restart it is `idle`, also when a move stopped without one.
  * @property {string | null} from the version prod runs
  * @property {string | null} to
  * @property {boolean} undo it goes back
- * @property {{project: {id: string, name: string} | null, conversation: {id: string | null, title: string}}[]} conversations
- *   the ones that answer a message now. `project` is null for the lobby. An empty `title` is not known yet.
  *
- * `POST /api/move` takes no body: a waiting move starts now and cuts the answers of `conversations`. It answers the MoveState,
- * or 409 with it when none waits. An external session reaches neither route and gets no event (WEB-32).
+ * An external session does not reach the route and gets no event (WEB-32).
  *
  * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the
  *   one used last without it. An id of no conversation of the room is refused with 404 where a client sends it.
@@ -621,5 +617,9 @@ export const ownerDir = (env = process.env) => path.join(webDir(env.XDG_DATA_HOM
 // control is what server.address() returned after listen: an IP literal, never the web-bind setting.
 // callLocal sends the token there and nowhere else.
 export const serverFile = (env = process.env) => path.join(webStateDir(env), 'server.json')
+
+// A move of prod to another version (src/host-promote.mjs): its record while it works, and how the last one ended.
+export const transactionFile = env => path.join(webStateDir(env), 'owner-transaction.json')
+export const resultFile = env => path.join(webStateDir(env), 'owner-transaction-result.json')
 
 export const projectId = root => createHash('sha256').update(realpathSync(root)).digest('hex').slice(0, 12)

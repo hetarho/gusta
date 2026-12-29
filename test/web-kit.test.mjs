@@ -99,7 +99,7 @@ async function room(t, { old = true, commit = true, settings } = {}) {
   const rooms = context.services.rooms = roomsModule.create(context)
   // The tool of the coordinator, whatever is installed on this machine.
   rooms.model = async () => ({ tool: 'claude', tools: [{ tool: 'claude', available: true, reason: null }, { tool: 'codex', available: true, reason: null }, { tool: 'agy', available: false, reason: 'not-installed' }] })
-  const kit = create(context), [read, change] = routes(context, kit)
+  const kit = context.services.kit = create(context), [read, change] = routes(context, kit)
   t.after(async () => { for (const service of [kit, rooms, conversations]) await service.dispose() })
   assert.deepEqual([read, change].map(({ method, path }) => ({ method, path })), [CONTRACT.routes.roomKit, CONTRACT.routes.changeRoomKit])
   const params = { id }
@@ -178,6 +178,26 @@ test('a project without a spec and without GUSTA gets it for the coordinator of 
     assert.deepEqual([await run('log', '-1', '--format=%s'), await run('status', '--porcelain')], [`Install GUSTA ${SERVER_VERSION}`, commit ? '?? .gitignore' : '?? .gitignore\n?? app.txt'])
     assert.deepEqual([await state(), (await send()).state], ['current', 'working'])
   }
+})
+
+test('while the server moves to another version no change begins, and one that began before it ends and gets its answer', { timeout: 30_000 }, async t => {
+  const { context, change, read, folder, state } = await room(t), before = await folder(), { projectAccess } = context.deps
+  let moving = true, open, entered
+  const gate = new Promise(resolve => { open = resolve })
+  context.services.owner = { moving: () => moving }
+  await assert.rejects(change(), refused('moving', { words: /moving to another version/ }))
+  assert.deepEqual([await folder(), await read(), context.services.kit.changing()], [before, { state: 'idle' }, false])
+  moving = false
+  const works = new Promise(resolve => { entered = resolve })
+  context.deps.projectAccess = async options => { entered(); await gate; return projectAccess(options) }
+  const first = change()
+  await works
+  moving = true
+  assert.equal(context.services.kit.changing(), true, 'the move waits for it')
+  const second = change()
+  await new Promise(resolve => setImmediate(resolve))
+  open()
+  assert.deepEqual([(await first).state, await second, context.services.kit.changing(), await state()], ['done', await first, false, 'current'])
 })
 
 test('GUSTA that was installed and never committed is updated and committed', async t => {

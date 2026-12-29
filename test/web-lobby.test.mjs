@@ -724,7 +724,7 @@ test('a cut turn keeps the text of each part: that told with a read and the last
   const messages = [['one'], ['two', 'three']]
   const kept = [{ written: 'First.\n\nThen ha', parts: [{ messages: messages[0], text: 'First.' }, { messages: messages[1], text: 'Then ha' }] },
     { parts: [{ messages: messages[0], text: 'First.' }, { messages: messages[1] }] }]
-  const cut = ids.map(id => frames.filter(({ conversation, data }) => conversation === id && data.cut).map(({ data: { type, error, cut, text, ...rest } }) => rest))
+  const cut = ids.map(id => frames.filter(({ conversation, data }) => conversation === id && data.cut).map(({ data: { type, error, cut, goesOn, text, ...rest } }) => rest))
   assert.deepEqual(cut, kept.map(rest => [rest]))
   await second.service.dispose()
   const turns = await Promise.all(ids.map(async id => (await (await openConversation(root, id)).read(id)).turns.map(({ id, at, ...turn }) => turn)))

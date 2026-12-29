@@ -342,6 +342,7 @@ function refusalText(t, { refused, files = [], detail, tool, installed, server }
   return {
     'not-held': () => t('The GUSTA of this project needs no install and no update.', '이 프로젝트의 GUSTA는 설치하거나 업데이트할 필요가 없습니다.'),
     working: () => t('A turn or a run works in this room. Try again when it has ended.', '이 방에서 작업이 진행 중입니다. 끝난 뒤 다시 누르세요.'),
+    moving: () => t('Nothing was changed. The server is moving to another version. Try again when it has ended.', '아무것도 바꾸지 않았습니다. 서버가 다른 버전으로 옮기는 중입니다. 끝난 뒤 다시 누르세요.'),
     tool: () => t(`Nothing was installed. The tool ${tool} cannot run in this room now.`, `아무것도 설치하지 않았습니다. 도구 ${tool}는 지금 이 방에서 쓸 수 없습니다.`),
     newer: () => t(`Nothing was installed. This project's GUSTA ${installed} is newer than the server's ${server}. Update the server first.`,
       `아무것도 설치하지 않았습니다. 이 프로젝트의 GUSTA ${installed}이 서버의 ${server}보다 새 버전입니다. 먼저 서버를 업데이트하세요.`),
@@ -438,9 +439,14 @@ export function create({ env, services, journal, clock = Date.now, deps = {} }) 
      * @returns {Promise<KitChange>} */
     async change(id, tool) {
       const project = await projectOf(id)
+      const words = translator(await readUiLanguage())
+      // From here to the mark in one step: the move is told of every change that began before it (WEB-20).
+      if (!working.has(project.id) && services.owner?.moving?.()) throw refuse(409, refusalText(words, { refused: 'moving' }), { reason: 'moving', files: [] })
       if (!working.has(project.id)) working.set(project.id, press(project, tool).finally(() => working.delete(project.id)))
       return working.get(project.id)
     },
+    // Whether an install or update works. A move to another version waits for its end.
+    changing: () => working.size > 0,
     // A stop of the server would cut the install between two files.
     dispose: async () => { await Promise.allSettled(working.values()) },
   }

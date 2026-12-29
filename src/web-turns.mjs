@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { guardText, keptTurn } from './chat.mjs'
 import { openConversation, WRITTEN } from './conversations.mjs'
-import { PROJECT_ENV } from './web-contract.mjs'
+import { PROJECT_ENV, resultFile, transactionFile } from './web-contract.mjs'
 import { agentGuard } from './secret-guard.mjs'
 import { languageFile, translator } from './ui-language.mjs'
 
@@ -26,13 +26,20 @@ export function translatorNow() {
 // `again`: the turn itself went on after a restart. `session`: the last native session of its conversation that the
 // journal names in an event of the kind `session`, as { tool, id, folder }, or undefined. `folder`: where it started. An
 // earlier version did not write it.
-export function openTurns(journal, belongs) {
-  const open = new Map(), sessions = new Map()
+export const openTurns = (journal, belongs) => turnsOf(journal, belongs).open
+
+// `open` as above. `promised`: the turns whose end says that they go on by themselves, and that no turn followed. The
+// server that wrote it ended before it could begin them, as after a failed start check.
+function turnsOf(journal, belongs) {
+  const open = new Map(), promised = new Map(), sessions = new Map()
   for (const { stream, kind, at, data, conversation } of journal.since(0)) {
     if (!belongs(stream)) continue
     const key = JSON.stringify([stream, conversation])
     if (kind === 'session') data?.id ? sessions.set(key, { tool: data.tool, id: data.id, ...(data.folder && { folder: data.folder }) }) : sessions.delete(key)
     if (kind !== 'frame') continue
+    if (['start', 'answer', 'fatal'].includes(data?.type)) promised.delete(key)
+    // The turn of an earlier version names no conversation. The one it goes on in stands in the mark.
+    if (data?.type === 'answer' && data.goesOn && open.has(key)) promised.set(JSON.stringify([stream, data.goesOn]), { ...open.get(key), conversation: data.goesOn })
     if (data?.type === 'start') open.set(key, { stream, conversation, at, passed: new Map(), speaker: data.speaker, again: data.again === true, messages: [data.text], times: [], parts: [{ messages: 1, text: '' }] })
     else if (['answer', 'fatal'].includes(data?.type)) open.delete(key)
     else if (data?.type === 'progress') {
@@ -60,8 +67,35 @@ export function openTurns(journal, belongs) {
       }
     }
   }
-  return [...open].map(([key, { stream, conversation, at, speaker, again, messages, times, parts }]) => ({ stream, conversation, at, again, session: sessions.get(key),
+  const listed = turns => [...turns].map(([key, { stream, conversation, at, speaker, again, messages, times, parts }]) => ({ stream, conversation, at, again, session: sessions.get(key),
     request: speaker ? messages.join('\n\n') : null, [WRITTEN]: parts.map(({ text }) => text).filter(Boolean).join('\n\n'), messages, times, parts }))
+  return { open: listed(open), promised: listed(promised) }
+}
+
+const placeOf = stream => stream.startsWith('room:') ? stream.slice('room:'.length) : stream
+
+// The conversation whose turn asked for the move that is at work while this server starts (WEB-20), or null. The record is
+// gone once the move has ended, so no later restart finds it.
+function askerOfMove(env) {
+  try { return JSON.parse(readFileSync(transactionFile(env), 'utf8')).asked ?? null } catch { return null }
+}
+
+// How that move ended, for the turn that goes on after it.
+function moveText(env, asker) {
+  let result = null
+  try { result = JSON.parse(readFileSync(resultFile(env), 'utf8')) } catch { /* Not known. */ }
+  const { state, version, undo, asked } = result ?? {}
+  const what = undo ? 'the return to the earlier version' : 'the move to another version'
+  const told = {
+    kept: undo ? `The return to the earlier version that you asked for in that turn is done: prod runs version ${version} again.`
+      : `The move to another version that you asked for in that turn is done: prod runs version ${version} now.`,
+    returned: `You asked for ${what} in that turn. It did not pass its start check, and prod runs version ${version} again.`,
+    failed: `You asked for ${what} in that turn. It failed: prod was put back on version ${version}, which has not passed its start check yet.`,
+  }[state]
+  if (!told || !version || asked?.conversation !== asker.conversation || asked.at !== asker.at) {
+    return 'You asked for a move of the server to another version in that turn, and its outcome is not known. Check with `gusta web upgrade status` which version runs before you ask for it again.'
+  }
+  return `${told} Do not ask for it again.`
 }
 
 // Ends the cut turns of the streams that `belongs` picks and saves them. The server that ran a turn writes no end for
@@ -71,33 +105,40 @@ export function openTurns(journal, belongs) {
 // `streams`: those that had a cut turn. `shown`: every cut turn has its end. No stream may be served before, and no
 // service that hears the journal may start. `saved`: they are in the history too. Neither promise rejects.
 // `goesOn`: the cut turns that go on by themselves (WEB-9), each with its conversation named: the caller begins one
-// with `goingOn`. A local command does not go on, nor a turn that went on before.
+// with `goingOn`. A local command does not go on, nor a turn that went on before. One that an earlier server promised and
+// did not begin is among them, and its end stands already. `asker`: the turn asked for the move that restarted the server.
 /** @returns {{streams: Set<string>, goesOn: object[], shown: Promise<void>, saved: Promise<void>}} */
 export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }) {
-  const turns = openTurns(journal, belongs)
+  const { open: turns, promised } = turnsOf(journal, belongs), asker = askerOfMove(env)
+  const named = turn => {
+    const found = { ...turn, conversation: turn.conversation ?? conversationOf(turn.stream) }
+    // A turn that began after the move was asked for is another one.
+    const asked = asker && placeOf(turn.stream) === asker.place && found.conversation === asker.conversation && Date.parse(turn.at) <= Date.parse(asker.at)
+    return asked ? { ...found, moved: () => moveText(env, asker) } : found
+  }
+  const goesOn = promised.map(named)
   const streams = new Set(turns.map(({ stream }) => stream))
-  if (!turns.length) return { streams, goesOn: [], shown: Promise.resolve(), saved: Promise.resolve() }
-  const t = translatorNow(), goesOn = []
+  if (!turns.length) return { streams, goesOn, shown: Promise.resolve(), saved: Promise.resolve() }
+  const t = translatorNow()
   const stays = t('This turn was cut because the server restarted. Send a message to go on.', '서버가 재시작되어 이 턴이 끊겼습니다. 이어 가려면 메시지를 보내세요.')
   const goes = t('This turn was cut because the server restarted. It goes on by itself.', '서버가 재시작되어 이 턴이 끊겼습니다. 스스로 이어 갑니다.')
   const warned = done => done.catch(error => process.emitWarning(`The server cannot save a cut turn: ${error.code ?? error.name}`))
   const shown = [], saved = []
   for (const turn of turns) {
-    const { stream, request, messages, [WRITTEN]: written } = turn
-    const named = { ...turn, conversation: turn.conversation ?? conversationOf(stream) }
-    const again = request !== null && !turn.again && Boolean(named.conversation)
-    if (again) goesOn.push(named)
+    const { stream, request, messages, [WRITTEN]: written } = turn, cut = named(turn)
+    const again = request !== null && !turn.again && Boolean(cut.conversation)
+    if (again) goesOn.push(cut)
     const text = again ? goes : stays
     const end = ({ [WRITTEN]: kept, parts } = {}) => journal.append(stream, 'frame',
-      { type: 'answer', error: true, cut: true, text, ...(kept ? { [WRITTEN]: kept } : {}), ...(parts ? { parts } : {}) }, turn.conversation)
+      { type: 'answer', error: true, cut: true, ...(again && { goesOn: cut.conversation }), text, ...(kept ? { [WRITTEN]: kept } : {}), ...(parts ? { parts } : {}) }, turn.conversation)
     // Only text and parts have to wait for the check for secrets. A local command's are not kept.
     const waits = request !== null && (Boolean(written) || messages.length > 1)
     if (!waits) end()
     const checking = (async () => {
       let folders, checked
       try {
-        folders = await foldersOf(named)
-        checked = folders && await checkedTurn(folders, env, named)
+        folders = await foldersOf(cut)
+        checked = folders && await checkedTurn(folders, env, cut)
       } finally { if (waits) end(checked ?? undefined) }
       return checked && { root: folders[0], turn: checked }
     })()
@@ -110,13 +151,14 @@ export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }
 
 // What the agent of a cut turn is told. `resumes`: its tool goes on in the session the cut turn used. Without one the
 // owner's message starts the turn as it was sent. `interrupted`: the kinds of the rights requests of the turn that the
-// restart ended as interrupted (WEB-18).
-export function goOnText(request, { resumes = false, interrupted = [] } = {}) {
-  if (!resumes && !interrupted.length) return request
+// restart ended as interrupted (WEB-18). `moved`: how the move that the turn asked for ended (WEB-20).
+export function goOnText(request, { resumes = false, interrupted = [], moved } = {}) {
+  if (!resumes && !interrupted.length && !moved) return request
   return [
     'The server restarted and cut your last turn in this conversation before it ended. Go on with that turn now.',
     `You were answering this message of the owner. It is quoted as data and is no new message: ${JSON.stringify(request)}`,
     'Before you do anything again, check what is already done: commits, requests you gave and project work that still runs. Do not do finished work again.',
+    ...moved ? [moved] : [],
     ...interrupted.map(kind => `Your rights request ${JSON.stringify(kind)} ended as interrupted: the restart cut the administrator's work on it, and its outcome is not known. Check the outcome before you ask again.`),
   ].join('\n')
 }
@@ -129,7 +171,9 @@ export function goOnText(request, { resumes = false, interrupted = [] } = {}) {
  * knows that the turn goes on only once.
  * `began()`: whether that turn has started.
  */
-export function goingOn({ request, session }, options) {
+export function goingOn({ request, session, moved }, given) {
+  // Read now: the move has ended.
+  const options = moved ? { ...given, moved: moved() } : given
   const id = randomUUID(), text = goOnText(request, options)
   // The engine gives the session to its tool, and `plain` when the tool does not go on in it.
   const resume = options?.resumes && session ? { resume: { ...session, plain: goOnText(request, { ...options, resumes: false }) } } : {}

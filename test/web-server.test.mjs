@@ -522,23 +522,16 @@ test('the external cookie opens nothing on the control listener, and closing end
   await assert.rejects(outside('/'), { code: 'ECONNREFUSED' })
 })
 
-test('a move that waits is told to a paired device, and only its press starts it', async t => {
-  const lobby = { create: () => ({ answering: () => ['l1'] }) }
-  const { env, call, pair } = await start(t, { services: { lobby, owner: ownerView }, deps: { openOwner: async () => ({ dir: '/owner' }) } })
-  const versions = { from: '1.0.0', to: '2.0.0', undo: false }, asks = () => callLocal('/local/owner', { answering: true, move: versions }, { env })
-  const trusted = { headers: await pair() }
-  assert.equal((await call('POST', '/api/move', trusted)).status, 409)
+test('a move is told to a paired device, and no request of a device starts one', async t => {
+  const { env, call, pair } = await start(t, { services: { owner: ownerView }, deps: { openOwner: async () => ({ dir: '/owner' }) } })
+  const versions = { from: '1.0.0', to: '2.0.0', undo: false }, trusted = { headers: await pair() }
+  assert.deepEqual((await call('GET', '/api/move', trusted)).json(), { state: 'idle' })
   writeFileSync(transactionFile(env), '{}')
-  assert.deepEqual(await asks(), { answering: true, rooms: true })
-  for (const method of ['GET', 'POST']) {
-    assert.equal((await call(method, '/api/move')).status, 401)
-    assert.equal((await call(method, '/api/move', { headers: { 'x-gusta-local': 'x', 'x-gusta-project': 'x' } })).status, 401)
-  }
-  const conversations = [{ project: null, conversation: { id: 'l1', title: '' } }]
-  assert.deepEqual((await call('GET', '/api/move', trusted)).json(), { state: 'waiting', ...versions, conversations })
-  assert.deepEqual(await asks(), { answering: true, rooms: true })
-  assert.deepEqual((await call('POST', '/api/move', trusted)).json(), { state: 'starting', ...versions, conversations })
-  assert.deepEqual(await asks(), { answering: false, rooms: true })
+  assert.deepEqual(await callLocal('/local/owner', { answering: true, move: versions }, { env }), { changing: false })
+  assert.equal((await call('GET', '/api/move')).status, 401)
+  assert.equal((await call('GET', '/api/move', { headers: { 'x-gusta-local': 'x', 'x-gusta-project': 'x' } })).status, 401)
+  assert.deepEqual((await call('GET', '/api/move', trusted)).json(), { state: 'starting', ...versions })
+  assert.ok((await call('POST', '/api/move', trusted)).status >= 400)
 })
 
 test('what waited over a restart is delivered once the move is over, and not by a server that stops', async t => {

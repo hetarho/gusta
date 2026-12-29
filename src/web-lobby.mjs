@@ -528,8 +528,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     },
     // {id} while a turn the owner started is open in this conversation, else null.
     turn: conversation => talks.get(conversation)?.turn ?? null,
-    // The conversations where a turn runs or a message for one is on its way: a move that restarts the server waits for
-    // them (WEB-20).
+    // The conversations where a turn runs or a message for one is on its way: an update of the agent tools waits for them
+    // (WEB-51).
     // `decided`: with those where an answer to an open proposal waits for the agent tools. The proposal would end with the server.
     answering: (decided = true) => [...new Set([...[...arriving, ...[...talks.values()].filter(({ working, owned, began }) => working || owned || began)].map(({ id }) => id),
       ...decided ? held.keys(heldDecision).filter(id => talks.get(id)?.approval) : []])],

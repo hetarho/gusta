@@ -158,7 +158,7 @@ test('the hold of the agent tools and the hold of a move are released apart, and
   const idle = new Promise(resolve => {
     const off = journal.subscribe(({ kind, data }) => { if (kind === 'move' && data.state === 'idle') { off(); resolve() } })
   })
-  assert.deepEqual(await service.answering({ from: '1.0.0', to: '2.0.0' }), { answering: false, rooms: true })
+  assert.deepEqual(service.restarting({ from: '1.0.0', to: '2.0.0' }), { changing: false })
   await idle
   assert.equal(service.move().state, 'idle')
   assert.deepEqual([service.paused(), delivered], [true, []])
@@ -210,4 +210,35 @@ test('one question names every turn, stored run and sign-in that works on the se
     return true
   })
   assert.equal(service.holding(view.TOOLS_HOLD), false)
+})
+
+test('from the first question of a move on nothing begins, what is sent is delivered when the move is over, and the wait for a change does not end the hold', async t => {
+  const made = await folder(t), delivered = [], { transactionFile } = await import('../src/host-promote.mjs')
+  await mkdir(path.dirname(transactionFile(made.env)), { recursive: true })
+  let clock = 0, changes = true
+  const services = { lobby: { deliverKept: async () => delivered.push('lobby') }, rooms: { deliverKept: async () => delivered.push('rooms') }, kit: { changing: () => changes } }
+  const journal = createJournal({ dir: path.join(webStateDir(made.env), 'events-prod') })
+  let over
+  const idle = new Promise(resolve => { over = resolve })
+  const context = { env: made.env, instance: 'prod', journal, services }
+  const asks = () => view.routes(context, service).find(route => route.path === CONTRACT.localRoutes.owner).handler({ body: { answering: true, move: { from: '1.0.0', to: '2.0.0', undo: false } } })
+  context.deps = { sleep: async ms => {
+    clock += ms
+    // The watcher asks on while the change works, longer than the limit of a stuck move. Then it stops without a restart.
+    if (clock <= 500_000) assert.deepEqual([await asks(), service.paused(), delivered], [{ changing: true }, true, []])
+  } }
+  const service = await view.create(context)
+  journal.subscribe(({ kind, data }) => { if (kind === 'move' && data.state === 'idle') over() })
+  let told = false
+  service.pausing().then(() => { told = true })
+  assert.deepEqual([service.paused(), service.moving()], [false, false])
+  await writeFile(transactionFile(made.env), '{}')
+  assert.deepEqual(await asks(), { changing: true })
+  assert.deepEqual([service.paused(), service.moving()], [true, true])
+  await idle
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual([clock, told, service.paused(), service.moving(), delivered.sort()], [500_000 + 119_000, true, false, false, ['lobby', 'rooms']])
+  // Without a move in it the question holds nothing.
+  await view.routes(context, service).find(route => route.path === CONTRACT.localRoutes.owner).handler({ body: { answering: true } })
+  assert.equal(service.paused(), false)
 })
