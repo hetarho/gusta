@@ -340,6 +340,25 @@ test('a check of a delegated session names its task, and a check of the coordina
     { tier: 'task', index: 1, total: 1, bytes: 0, elapsed: 5, quiet: 0, task: 'T004' })
 })
 
+test('a loop or work run below a delegated session tells the turn nothing', async t => {
+  const { root } = await fixture(t)
+  const tracker = await watch(t, root)
+  const env = { ...tracker.env, GUSTA_CHAT_TASK: 'T004' }
+  const loop = delegatedReporter('loop', env)
+  loop.tell('T001', 'implementation', ['T001', 'T002'])
+  assert.equal(turnReporter('work', env), undefined)
+  await reportIntegrated('T001', env)
+  await reportWorkRun('sample', env)
+  await reportYammy('run01', env)
+  assert.deepEqual(await readdir(tracker.directory), [])
+  loop.close()
+  // Its checks still do.
+  const check = checkProgress({ ...env, GUSTA_TIER: 'task' })
+  await tracker.refresh()
+  assert.equal(tracker.events.at(-1).check.task, 'T004')
+  check.close()
+})
+
 // Every ID the turn's kept files hold: a reader takes their union.
 async function integrated(directory) {
   const names = (await readdir(directory)).filter(name => /^integrated-[a-f0-9-]{36}\.json$/.test(name))
