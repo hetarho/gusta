@@ -20,7 +20,6 @@ gusta-kind: sessions
 - 261229 suggest WEB-64 T808: 첫 메시지가 오기 전의 Yammy 탭을 웹 클라이언트가 빈 대화로 본다: web/src/app/store.ts의 isEmpty가 mark를 보지 않아, 그 사이 새 대화 단추를 누르면 빈 대화 대신 Yammy 대화가 앞에 나올 수 있다(T807 touches 밖). 추천: 같은 파일을 고치는 T808에서 mark가 있는 대화를 빈 대화로 보지 않게 하고 테스트를 더한다
 - 261229 decided T834: T832의 웹 빌드 미실행 지적: 단위에서 빌드를 돌릴지, 마감 관문에 맡길지 → 마감 관문에 맡김. 단위 지시가 빌드를 마감으로 미루고, 마감의 npm run check가 vite build를 포함함. 빌드는 아직 실행되지 않음
 - 261229 decided T802: run-next이 complete·empty·ask와 반복·형식 오류·사용량 한도에서 실행을 직접 끝낼까, 부른 쪽이 run-finish·run-stop을 부르게 할까 → run-next이 끝낸다. 대안: 결과만 돌려주고 부른 쪽이 끝내기. 이유: 실행 수명 주기를 한 곳에 두면 서버와 /gusta-yammy가 같은 규칙을 따른다. 조정자의 답은 --file로 받고 그 답이 직전 메시지의 전달 확인을 겸한다. 대화는 실행 기록 run.talk에 남긴다.
-- 261229 suggest T811: run-next은 기획 에이전트의 임시 선택(pick)을 돌려주기만 하고 기록하지 않는다. 서버에서는 T805가 옵션을 확인해 기록하지만, 서버 없는 /gusta-yammy에는 기록할 코드가 없다. T811 전에 CLI 경로(예: run-next이 옵션을 확인해 기록)를 정해야 한다.
 - 261229 parked T836: T836(T802 리뷰 P1): Yammy 기획 에이전트(planner)는 Codex에서 read-only 샌드박스로 실행되는데, ARCH-31은 읽기 전용 역할 전부를 샌드박스 없이 실행하라고 한다. 보안 정책이라 정하지 않고 지금의 더 엄격한 상태(샌드박스 유지)를 그대로 두었다. 추천안: ARCH-31에 planner 예외를 적는다(소유자 자리에 앉는 세션이라 쓰기를 프롬프트만으로 막지 않는다. user namespace를 막은 호스트에서는 Codex planner가 시작하지 못하므로 다른 도구로 넘어간다). 대안: 예외 없이 ARCH-31대로 샌드박스를 끄고 호스트가 세션 뒤 checkout을 검사한다. 결정되면 /gusta sketch로 ARCH-31을 고친다.
 - 261229 decided T836: T836: 기획 에이전트 세션의 GUSTA 명령 금지를 프롬프트가 아니라 CLI가 강제하게 했다. 세션 환경에 GUSTA_ROLE=planner를 싣고 bin/gusta.mjs가 그 표시가 있으면 모든 명령을 거절한다(대안: Codex 셸 도구 자체를 끄기 — 프로젝트와 Git을 읽지 못하게 되어 버렸다). Codex는 MCP 서버·웹 검색·앱·플러그인·하위 에이전트를 끄고, 끌 수 없는 서버가 남으면 그 도구에서 기획 에이전트를 실행하지 않는다. 모델 목록을 못 읽은 도구는 coordinator 경로 전체(로비·방 포함)에서 자체 설정으로 마지막 순서에 실행된다(ARCH-15).
 - 261229 decided T837: T837: Codex 기획 세션의 경계를 무엇으로 둘지 — 환경변수 표시 대신 Codex 샌드박스가 실제로 시작되고 쓰기를 거절하는지 세션 전에 확인하고, 확인되지 않으면 그 도구를 건너뛰도록 정했습니다. 대안은 셸 제거(읽기 불가)였습니다. 샌드박스가 시작되지 않는 호스트(이 서버 포함)에서는 Codex가 기획 에이전트로 쓰이지 않습니다.
@@ -81,6 +80,7 @@ gusta-kind: sessions
 | T861 | yamrun1 | gusta-session-start-yamrun1-bd521590 | ce8990d3e366 | 2026-12-29T14:45Z |
 
 ## log
+- 261229 T811: run-next --file이 옵션을 확인해 임시 선택을 기록
 - 261229 gusta-update-ssot ARCH start
 - 261229 T861 done
 - 261229 T860 done
@@ -100,4 +100,3 @@ gusta-kind: sessions
 - 261229 T810 done
 - 261229 ideation lane-reservation converted: ARCH-53 ARCH-54 WEB-54, T842-T851
 - 261229 gusta-update-ssot ARCH WEB start
-- 261229 T806 done
