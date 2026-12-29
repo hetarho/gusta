@@ -346,6 +346,8 @@ import { ENV } from './env-names.mjs'
  * @property {ReleaseName | null} newest the newest release of the release branch. null before the first release.
  * @property {ReleaseName | null} published the release the hosted product is at, when that is not the newest. null when
  *   the room hosts nothing, or what it hosts is the newest.
+ * @property {string | null} publishedAt when the hosted version that `published` was read for was published: `commit.publishedAt`
+ *   of the same version in the Live answer. null when the room hosts nothing. An external session does not get it.
  * @property {ReleaseEntry[]} waiting what the land branch holds for the next release
  * @property {Array<ReleaseName & {entries: ReleaseEntry[]}>} releases newest first: the first page, or with
  *   `?before=<name>` the releases after that one

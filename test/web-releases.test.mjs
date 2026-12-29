@@ -37,7 +37,7 @@ async function project(t, { releases = 3 } = {}) {
 }
 
 function setup({ root = '/srv/a', published = null, projectAccess = async () => null, ...deps } = {}) {
-  const liveStore = { read: project => ({ versions: published && project === 'a' ? [{ id: 'old', commit: 'stale' }, { id: 'now', commit: published }] : [], published: published ? 'now' : null }) }
+  const liveStore = { read: project => ({ versions: published && project === 'a' ? [{ id: 'old', commit: 'stale' }, { id: 'now', commit: published, publishedAt: '2026-01-05T03:00:00.000Z' }] : [], published: published ? 'now' : null }) }
   const context = { env: {}, services: { projects: { find: async id => id === 'a' ? { id, name: 'app', root } : undefined } }, deps: { liveStore, projectAccess, ...deps } }
   const [route] = routes(context, create(context))
   assert.deepEqual([route.method, route.path], ['GET', CONTRACT.routes.roomReleases.path])
@@ -51,7 +51,7 @@ test('the answer holds the newest release, what waits on the land branch and the
   const { get } = setup({ root, pageSize: 2 })
   const first = await get('a')
   assert.deepEqual(first, {
-    record: true, newest: { name: '1.3.0', date: '260103' }, published: null,
+    record: true, newest: { name: '1.3.0', date: '260103' }, published: null, publishedAt: null,
     waiting: [entry('T010', 'waits first'), entry(null, 'waits without a task')],
     releases: [release('1.3.0', '260103', entry('T003', 'change 3')), release('1.2.0', '260102', entry('T002', 'change 2'))],
     next: '1.2.0',
@@ -67,7 +67,9 @@ test('the answer holds the newest release, what waits on the land branch and the
 test('a hosted product published at an earlier release is named, and one at the newest is not', async t => {
   const { root, commits } = await project(t)
   assert.deepEqual((await setup({ root, published: commits['1.1.0'] }).get('a')).published, { name: '1.1.0', date: '260101' })
-  assert.equal((await setup({ root, published: commits['1.3.0'] }).get('a')).published, null)
+  const newest = await setup({ root, published: commits['1.3.0'] }).get('a')
+  // The time names the version the answer was read for, also where no other release is named.
+  assert.deepEqual([newest.published, newest.publishedAt], [null, '2026-01-05T03:00:00.000Z'])
   // A published commit the server no longer has, or a Live record that cannot be read, names none.
   assert.equal((await setup({ root, published: '0'.repeat(40) }).get('a')).published, null)
   assert.equal((await setup({ root, liveStore: { read: () => { throw new Error('broken') } } }).get('a')).newest.name, '1.3.0')
@@ -75,7 +77,7 @@ test('a hosted product published at an earlier release is named, and one at the 
 
 test('a project without the record answers that there is none', async t => {
   const { root } = await project(t, { releases: 0 })
-  assert.deepEqual(await setup({ root }).get('a'), { record: false, newest: null, published: null, waiting: [], releases: [], next: null })
+  assert.deepEqual(await setup({ root }).get('a'), { record: false, newest: null, published: null, publishedAt: null, waiting: [], releases: [], next: null })
   // A record without a release yet has a line of what waits alone.
   assert.deepEqual(releaseView({ land: record([entry('T001', 'waits')], []), release: null }),
     { record: true, newest: null, published: null, waiting: [entry('T001', 'waits')], releases: [], next: null })

@@ -25,9 +25,9 @@ export function Status({ lang, roomId, roomState, online, source, product, reads
   const [chosen, setChosen] = useState(saved);
   const shown: StatusTab[] = product ? ['progress', 'live', 'changelog'] : ['progress', 'changelog'];
   const tab = shown.find((name) => name === chosen) ?? 'progress';
-  const commit = useSyncExternalStore(source.subscribe,
-    useCallback(() => source.room(roomId)?.shown?.commit?.id, [source, roomId]));
-  const releases = useReleases(reads, roomId, roomState, commit, online);
+  const publishedAt = useSyncExternalStore(source.subscribe,
+    useCallback(() => source.room(roomId)?.shown?.commit?.publishedAt, [source, roomId]));
+  const releases = useReleases(reads, roomId, roomState, publishedAt, online);
   const place = useRef(0);
   return (
     <>

@@ -495,7 +495,7 @@ export function runReport(id: string, at: number, room: Room, steps: string[], c
 
 const releaseNames = ['0.4.0', '0.3.1', '0.3.0', '0.2.0', '0.1.0'];
 /** The answer of the release read (WEB-55), two releases a page. A project without a product has no published release. */
-export function releaseRecord(hosted: boolean, before?: string) {
+export function releaseRecord(publishedAt: string | null, before?: string) {
   const all = releaseNames.map((name, index) => ({
     name, date: `2601${String(14 - index * 3).padStart(2, '0')}`,
     entries: [{ task: `T0${40 - index}`, text: `${name}에 들어간 변경` }, { task: null, text: '작은 수정' }],
@@ -503,7 +503,7 @@ export function releaseRecord(hosted: boolean, before?: string) {
   const from = before === undefined ? 0 : all.findIndex(({ name }) => name === before) + 1 || all.length;
   const releases = all.slice(from, from + 2);
   return {
-    record: true, newest: { name: all[0].name, date: all[0].date }, published: hosted ? { name: all[1].name, date: all[1].date } : null,
+    record: true, newest: { name: all[0].name, date: all[0].date }, published: publishedAt ? { name: all[1].name, date: all[1].date } : null, publishedAt,
     waiting: [{ task: 'T041', text: '장바구니 수량 바꾸기' }], releases,
     next: from + releases.length < all.length ? releases.at(-1)!.name : null,
   };

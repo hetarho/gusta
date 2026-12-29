@@ -21,15 +21,15 @@ export function releaseDay(lang: Language, date: string) {
 export const named = (lang: Language, { name, date }: ReleaseName) => [name, releaseDay(lang, date)].filter(Boolean).join(' · ');
 
 type Read = {
-  record?: ReleaseRecord;
-  /** The published commit this page knew when it asked for `record`. */
-  commit?: string;
-  settled?: boolean; failure?: { detail: string }; more?: 'loading' | { detail: string };
+  record?: ReleaseRecord; settled?: boolean; failure?: { detail: string }; more?: 'loading' | { detail: string };
 };
 export type Releases = Read & { read(): void; loadMore(): void };
 
-/** The record of one room, read again when `roomState` or the published `commit` changes and every `refreshMs` while Status is open. */
-export function useReleases(reads: ReleaseReads, roomId: string, roomState: string | undefined, commit: string | undefined,
+/**
+ * The record of one room, read again when `roomState` changes and every `refreshMs` while Status is open. Also when it was
+ * read for another version than the one that Live says was published at `publishedAt`.
+ */
+export function useReleases(reads: ReleaseReads, roomId: string, roomState: string | undefined, publishedAt: string | undefined,
   online: boolean): Releases {
   const [read, setRead] = useState<Read>({});
   // Reads are numbered: an older answer never replaces a newer one.
@@ -42,10 +42,10 @@ export function useReleases(reads: ReleaseReads, roomId: string, roomState: stri
       if (request !== asked.current) return;
       // What was read stays over a read that failed.
       setRead((before) => 'failure' in answer ? { ...before, settled: true, failure: answer.failure }
-        : 'record' in answer ? { more: before.more, settled: true, commit, record: refreshReleases(before.record, answer.record) }
+        : 'record' in answer ? { more: before.more, settled: true, record: refreshReleases(before.record, answer.record) }
           : { settled: true });
     });
-  }, [reads, roomId, commit]);
+  }, [reads, roomId]);
 
   useEffect(() => {
     if (!online) return;
@@ -53,6 +53,11 @@ export function useReleases(reads: ReleaseReads, roomId: string, roomState: stri
     const timer = setInterval(first, RECORD_VIEW.refreshMs);
     return () => clearInterval(timer);
   }, [online, first, roomState]);
+
+  const readFor = read.record?.publishedAt;
+  useEffect(() => {
+    if (online && publishedAt && readFor !== undefined && readFor !== publishedAt) first();
+  }, [online, first, publishedAt, readFor]);
 
   const next = read.record?.next;
   const loadMore = useCallback(() => {
@@ -109,14 +114,15 @@ export function ChangeLog({ lang, online, releases: { record, settled, failure, 
   // A page that does not fill the view brings no scroll event. A failed page waits for its button.
   useEffect(() => { if (online && next && !more && near()) loadMore(); }, [online, next, more, near, loadMore]);
   const empty = record ? !record.waiting.length && !record.releases.length : settled && !failure;
-  return (
+  return <>
+    {/* Over what was read before and outside what scrolls: the owner sees it wherever they are in the log. */}
+    <ReadFailed lang={lang} online={online} failure={failure} read={read} />
     <div ref={box} className="chat-scroll" onScroll={({ currentTarget }) => {
       place.current = currentTarget.scrollTop;
       if (online && !more && near()) loadMore();
     }}>
       {!online && <p className="chat-card" role="status">{t(lang, 'recordLost')}</p>}
       {!settled && online && <p className="mx-3 mt-3 type-secondary text-muted" role="status">{t(lang, 'loading')}</p>}
-      {!record && <ReadFailed lang={lang} online={online} failure={failure} read={read} />}
       {empty && <p className="mx-3 mt-3 type-secondary text-muted">{t(lang, 'changeLogEmpty')}</p>}
       {record && (
         <section className="release-record mx-3 max-w-(--measure)" aria-label={t(lang, 'releaseRecord')}>
@@ -143,5 +149,5 @@ export function ChangeLog({ lang, online, releases: { record, settled, failure, 
         </section>
       )}
     </div>
-  );
+  </>;
 }

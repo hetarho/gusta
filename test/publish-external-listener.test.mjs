@@ -65,7 +65,7 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
           showcase: { waiting: [{ slug: 'feature', title: 'feature', day: null, single: true, port: SECRET, options: [{ name: 'feature', address: 'https://feature.example' }] }], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false, secret: SECRET }] }, secret: SECRET,
         }) },
         { ...roomReleases, handler: ({ query }) => ({
-          record: true, newest: { name: '1.1.0', date: '260102', commit: SECRET }, published: { name: '1.0.0', date: '260101', branch: SECRET }, secret: SECRET,
+          record: true, newest: { name: '1.1.0', date: '260102', commit: SECRET }, published: { name: '1.0.0', date: '260101', branch: SECRET }, publishedAt: SECRET, secret: SECRET,
           waiting: [{ task: 'T002', text: 'waits', commit: SECRET }], next: query.get('before'),
           releases: [{ name: '1.1.0', date: '260102', commit: SECRET, entries: [{ task: null, text: 'held', secret: SECRET }] }],
         }) },

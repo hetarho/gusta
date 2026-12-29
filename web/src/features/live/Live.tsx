@@ -43,16 +43,16 @@ function Problem({ lang, live: { state, lastBuild, running, keepsEnding } }: { l
 }
 
 /** The release that runs, and the newest one when that is another. Without a published commit the newest one alone. */
-function Version({ lang, releases: { record, commit }, runs }: {
+function Version({ lang, releases: { record }, runs }: {
   lang: Language; releases: Releases;
-  /** The published commit of a hosted product. */
+  /** Of a hosted product: when its version was published. */
   runs?: string;
 }) {
-  const { newest, published } = record ?? {};
+  const { newest, published, publishedAt } = record ?? {};
   if (!newest) return null;
   if (!runs) return <p>{named(lang, newest)}</p>;
-  // A record that was asked for before this commit was published names the release of the one before it.
-  if (commit !== runs) return null;
+  // Live and the record are two reads: around a publish or a return one of them can be of the version before.
+  if (publishedAt !== runs) return null;
   return <>
     <p>{fill(t(lang, 'releasePublished'), { name: named(lang, published ?? newest) })}</p>
     {published && <p className="text-muted">{fill(t(lang, 'releaseNewer'), { name: named(lang, newest) })}</p>}
@@ -66,7 +66,7 @@ function Product({ lang, live, href, releases }: { lang: Language; live: LiveSta
     <section className="chat-card shadow-(--shadow-lit)" aria-label={t(lang, 'liveProduct')}>
       <div role="status" className="space-y-1">
         <p>{t(lang, none ? 'liveNoProduct' : stateNames[state])}{state === 'publishing' && step && ` · ${t(lang, stepNames[step])}`}</p>
-        <Version lang={lang} releases={releases} runs={hosting ? commit?.id : undefined} />
+        <Version lang={lang} releases={releases} runs={hosting ? commit?.publishedAt : undefined} />
         {href && <p><strong className="type-heading-3">{new URL(href).host}</strong></p>}
         {commit && <>
           {!href && <p className="text-muted">{t(lang, 'liveNoAddress')}</p>}

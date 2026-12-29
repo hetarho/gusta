@@ -107,7 +107,7 @@ export function createMockTransport(engine: MockEngine): Transport {
       if (asked) {
         const project = decodeURIComponent(asked[1]);
         if (!engine.getState().rooms[project]) throw new HttpError(404, null);
-        return releaseRecord(Boolean(engine.getState().live[project]), new URLSearchParams(asked[2]).get('before') ?? undefined) as T;
+        return releaseRecord(engine.getState().live[project]?.live.commit?.publishedAt ?? null, new URLSearchParams(asked[2]).get('before') ?? undefined) as T;
       }
       if (path.startsWith(`${routes.previews.path}?`)) {
         const id = new URL(path, 'http://mock').searchParams.get('project') ?? '';

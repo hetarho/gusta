@@ -23,7 +23,7 @@ const running = {
 };
 const release = (name: string, date: string) => ({ name, date, entries: [{ task: 'T001', text: `Change of ${name}` }, { task: null, text: 'A small fix' }] });
 const answer = (over: object = {}) => ({
-  record: true, newest: { name: '0.3.0', date: '260105' }, published: null,
+  record: true, newest: { name: '0.3.0', date: '260105' }, published: null, publishedAt: running.commit.publishedAt,
   waiting: [{ task: 'T009', text: 'A list that waits' }, { task: null, text: 'Another one' }],
   releases: [release('0.3.0', '260105'), release('0.2.0', '260103')], next: null, ...over,
 });
@@ -125,24 +125,75 @@ it('says on Live that the release record could not be read, reads it again and k
   expect(card()).toContain('Published: 0.3.0');
 });
 
-it('reads the release again when another commit is published, and names none until that answer', async () => {
+/** Live open on version one, and what the server answers once it went back to an earlier version. */
+async function returned() {
   const answers: Record<string, unknown> = { [LIVE]: running, [RELEASES]: answer() };
   app = await mount({ answers });
   await app.open(roomView);
   await app.click('Status');
   await app.click('Live');
   expect(card()).toContain('Published: 0.3.0');
-  // A return to an earlier version, in a room whose state does not change.
+  expect(asked()).toHaveLength(1);
+  const publishedAt = '2026-01-06T03:00:00.000Z';
+  return {
+    answers, live: { ...running, commit: { ...running.commit, id: '9b8c7d6e5f40', publishedAt } },
+    record: answer({ published: { name: '0.2.0', date: '260103' }, publishedAt }),
+    // In a room whose state does not change.
+    tell: () => app!.emit({ stream: roomView.stream, kind: 'live' as never, data: { change: 'published' } }),
+  };
+}
+const held = () => {
   let settle!: (value: unknown) => void;
-  answers[LIVE] = { ...running, commit: { ...running.commit, id: '9b8c7d6e5f40' } };
-  answers[RELEASES] = new Promise((resolve) => { settle = resolve; });
-  const before = asked().length;
-  await app.emit({ stream: roomView.stream, kind: 'live' as never, data: { change: 'published' } });
+  const value = new Promise((resolve) => { settle = resolve; });
+  return { value, settle: (answered: unknown) => act(async () => settle(answered)) };
+};
+
+it('reads the release again when Live shows another version first, and names none until that answer', async () => {
+  const { answers, live, record, tell } = await returned();
+  const waits = held();
+  Object.assign(answers, { [LIVE]: live, [RELEASES]: waits.value });
+  await tell();
   expect(card()).toContain('9b8c7d6');
-  expect(asked()).toHaveLength(before + 1);
+  expect(asked()).toHaveLength(2);
   expect(card()).not.toContain('Published:');
-  await act(async () => settle(answer({ published: { name: '0.2.0', date: '260103' } })));
+  await waits.settle(record);
   expect(card()).toContain('Published: 0.2.0 · January 3, 2026Newer release: 0.3.0');
+  expect(asked()).toHaveLength(2);
+});
+
+it('names no release beside the version before when the release record answers first', async () => {
+  const { answers, live, record, tell } = await returned();
+  const waits = held();
+  Object.assign(answers, { [LIVE]: waits.value, [RELEASES]: record });
+  await tell();
+  // The room's state changes meanwhile, which reads the record.
+  answers['/api/rooms'] = [{ ...project, state: 'working', status: '' }];
+  await app!.emit({ stream: 'system', kind: 'rooms', data: null });
+  expect(card()).toContain('3f2a91c');
+  expect(card()).not.toContain('Published:');
+  await waits.settle(live);
+  expect(card()).toContain('9b8c7d6');
+  expect(card()).toContain('Published: 0.2.0 · January 3, 2026Newer release: 0.3.0');
+});
+
+it('keeps the Change Log over a refresh that failed, and says so with a retry', async () => {
+  const answers: Record<string, unknown> = { [RELEASES]: answer() };
+  await openStatus(answers);
+  await app!.click('Change Log');
+  expect(cards()).toHaveLength(3);
+  const alert = () => app!.host.querySelector('[role="tabpanel"] [role="alert"]')?.textContent;
+  app!.get.mockImplementation(async (path: string) => {
+    if (path === RELEASES) throw new HttpError(424, {});
+    if (path === '/api/rooms') return [{ ...project, state: 'working', status: '' }];
+    throw new HttpError(404, null);
+  });
+  await app!.emit({ stream: 'system', kind: 'rooms', data: null });
+  expect(alert()).toBe('Could not read the release record.');
+  expect(cards()).toHaveLength(3);
+  app!.get.mockImplementation(async () => answer({ waiting: [] }));
+  await app!.click('Try again');
+  expect(alert()).toBeUndefined();
+  expect(cards()).toHaveLength(2);
 });
 
 it('shows on Change Log the waiting entries with their count, then each release newest first', async () => {
@@ -214,10 +265,10 @@ it('has the texts in Korean', async () => {
 
 it('trusts no field of another type and keeps loaded releases over a newly read first page', () => {
   expect(readReleases({ record: true, newest: { name: 7 }, waiting: [{ text: '' }, { task: 3, text: 'kept' }], releases: [{ date: '260101' }] }))
-    .toEqual({ newest: null, published: null, waiting: [{ task: null, text: 'kept' }], releases: [], next: null });
+    .toEqual({ newest: null, published: null, publishedAt: null, waiting: [{ task: null, text: 'kept' }], releases: [], next: null });
   expect(readReleases({ releases: [] })).toBeUndefined();
   expect(releasesPath('a b', '0.2.0')).toBe('/api/rooms/a%20b/releases?before=0.2.0');
-  const page = (names: string[], next: string | null) => ({ newest: null, published: null, waiting: [], releases: names.map((name) => ({ name, date: '', entries: [] })), next });
+  const page = (names: string[], next: string | null) => ({ newest: null, published: null, publishedAt: null, waiting: [], releases: names.map((name) => ({ name, date: '', entries: [] })), next });
   const names = (record: { releases: { name: string }[] }) => record.releases.map(({ name }) => name);
   const shown = page(['3', '2', '1'], '1');
   expect(names(refreshReleases(shown, page(['4', '3'], '3')))).toEqual(['4', '3', '2', '1']);
@@ -234,6 +285,6 @@ it('answers the read in the mock a page at a time, without a published release w
   expect(second !== 'none' && second?.releases[0].name).not.toBe(first.releases[1].name);
   const projects = Object.keys(createEngine('default').getState().rooms);
   const unhosted = projects.find((project) => !createEngine('default').getState().live[project]);
-  if (unhosted) expect(readReleases(await transport.get(releasesPath(unhosted)))).toMatchObject({ published: null, newest: { name: '0.4.0' } });
+  if (unhosted) expect(readReleases(await transport.get(releasesPath(unhosted)))).toMatchObject({ published: null, publishedAt: null, newest: { name: '0.4.0' } });
   await expect(transport.get(releasesPath('no-such-project'))).rejects.toMatchObject({ status: 404 });
 });
