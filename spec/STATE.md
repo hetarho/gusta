@@ -62,7 +62,6 @@ gusta-registered: true
 | T742 | Repair a check that failed before T739 | ARCH | - | todo |
 | T744 | Repair a check that failed before T743 | ARCH | - | todo |
 | T746 | The plan sheet and the pill of the web client show the share of the work that is done | WEB | T745 | todo |
-| T745 | The coordinator gives a turn's plan by a command and the CLI finishes its steps | ARCH | T747 | todo |
 | T750 | Repair a check that failed before T747 | ARCH | - | todo |
 | T748 | Repair a check that failed before T736 | ARCH | - | todo |
 
