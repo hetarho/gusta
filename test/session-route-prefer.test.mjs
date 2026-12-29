@@ -89,7 +89,7 @@ test('with one sign-in a full window holds a tool that the caller names until it
   const run = (options, role = 'scout') => route({ provider: 'agy', ...options }, role, { runtime, inspect, probes: { agy }, now: () => now })
   const full = (own, group) => recordUsage(runtime, { tool: 'agy', percent: own, resetAt: hours(2), groups: [{ id: '3p', percent: group, resetAt: hours(1) }] })
   const held = (options, role, family, count) => assert.rejects(run(options, role), (error) => error.message.startsWith(`agy가 사용량 한도라 지금 실행할 수 없습니다 — ${limitTimes([{ tool: 'agy', account: 'default', family, resetAt: hours(count) }], now)}에`))
-  const group = 'haiku+sonnet+opus+fable', other = 'claude-opus-5-5'
+  const group = 'haiku+sonnet+opus+fable+gpt', other = 'claude-opus-5-5'
   for (const models of ['agy:difficulty', OWNED]) {
     await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: claude,agy\n- agents-models: ${models}\n`)
     for (const [role, more] of [['scout', {}], ['scout', { effort: 'high' }], ['variant', {}], ['reviewer', { effort: 'high' }]]) {
@@ -116,7 +116,7 @@ test('a named tool routed by difficulty never runs without a model in place of t
   const { root, route } = await setup(t)
   await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: agy:difficulty\n')
   const runtime = runtimeRoot({ git: { commonDir: path.join(root, '.git') } }), now = Date.now(), resetAt = new Date(now + 3600000).toISOString()
-  const model = (name, efforts, priority) => ({ model: name, efforts, context: null, priority }), opus = model('claude-opus-5-5', ['high'], 1), family = 'haiku+sonnet+opus+fable'
+  const model = (name, efforts, priority) => ({ model: name, efforts, context: null, priority }), opus = model('claude-opus-5-5', ['high'], 1), family = 'haiku+sonnet+opus+fable+gpt'
   const run = (options, role, models, more) => route({ provider: 'agy', ...options }, role, { runtime, now: () => now, inspect: async () => ({ providers: [{ provider: 'agy', compatible: true }] }),
     catalog: async () => buildCatalog({ agy: { installed: true, loggedIn: true, models, ...more } }, ['agy']) })
   const figures = (percent) => recordUsage(runtime, { tool: 'agy', percent: 10, resetAt, groups: [{ id: '3p', percent, resetAt }] })
@@ -176,7 +176,7 @@ test('a pinned effort is read on the models that can run now, and so is the rese
     // Both full: the first reset after which a model that takes the effort can run.
     for (const [models, resets, hours] of [[both, [4, 1], 1], [both, [1, 4], 1], [split, [4, 1], 1]]) {
       await figures(100, 100, resets)
-      const first = hours === resets[0] ? {} : { family: 'haiku+sonnet+opus+fable' }
+      const first = hours === resets[0] ? {} : { family: 'haiku+sonnet+opus+fable+gpt' }
       await assert.rejects(run(named, role, models), (error) => error.message.includes(`— ${limitTimes([{ tool: 'agy', account: 'default', ...first, resetAt: at(hours) }], now)}에`), `${role} ${resets}`)
     }
   }
