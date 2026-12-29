@@ -44,6 +44,8 @@ import { ENV } from './env-names.mjs'
  *
  * @typedef {object} KitChange the install or update of a project's GUSTA (WEB-46): `GET /api/rooms/:id/kit`, and a `kit`
  *   event with the project's `id` beside it on the `system` stream when it starts and ends. The server forgets it when it stops.
+ *   The server starts the update of an older GUSTA by itself too: after each start of prod, and after the end of a turn or
+ *   a run in the room. It is told the same way. One that waits for work in the room is not told.
  * @property {string} state one of CONTRACT.kitChanges. `idle`, without another field: none ran since the server's start
  * @property {'install' | 'update'} action
  * @property {string} [tool] an install of GUSTA for this tool beside what the project has, in a room that is not held
@@ -137,9 +139,10 @@ import { ENV } from './env-names.mjs'
  * @property {() => {project: {id: string, name: string}, conversation: string}[]} answering the conversations that answer a
  *   message or are about to. A run is not one. The lobby's gives ids alone.
  *   Also those where an answer to an open proposal waits for the agent tools, unless called with false.
- * @property {() => Promise<void>} deliverKept starts the turns of the messages that waited when the server stopped. The lobby
- *   has it too. The server calls it once no move is at work. Until then `paused()` of the owner service is true, and no
- *   turn starts in the lobby or a room.
+ * @property {(tries?: Map<string, Promise<void>>) => Promise<void>} deliverKept starts the turns of the messages that waited
+ *   when the server stopped. The lobby has it too. `tries`: project id → the end of the first try to update its older GUSTA,
+ *   from the kit service at the start of prod. The server calls it once no move is at work. Until then `paused()` of the
+ *   owner service is true, and no turn starts in the lobby or a room.
  * @property {() => Promise<void>} resume reads every project's GUSTA and opens every conversation with a stored run.
  *   The server calls it once, after every service is created.
  * @property {(id: string) => Promise<void>} close

@@ -55,7 +55,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T758 | The server updates each project's older GUSTA by itself after its start | WEB | - | todo |
+| T758 | The server updates each project's older GUSTA by itself after its start | WEB | - | doing@261229.autoupd |
 | T759 | A turn that a restart cut goes on also when its project could not be updated | WEB | T758 | todo |
 | T760 | The client drops the button to move now and tells the update of a project by itself | WEB | T757 T758 | todo |
 

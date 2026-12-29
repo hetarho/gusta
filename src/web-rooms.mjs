@@ -518,6 +518,7 @@ export function create(context) {
         break
       case 'answer':
         talk.turn = false
+        workEnded(room, talk)
         // It looks later: what starts at once keeps the folder.
         sweepAfter(room, talk)
         // Not now: the engine first starts the turn of what waits in it.
@@ -545,6 +546,8 @@ export function create(context) {
         talk.seen = false
         break
       case 'run':
+        // An engine can tell the end of the same run again.
+        if (frame.state !== 'working' && [undefined, 'working'].includes(session.run)) workEnded(room, talk)
         session.run = frame.state
         talk.locked = frame.state === 'working'
         talk.status = runLine(frame)
@@ -556,7 +559,10 @@ export function create(context) {
         session.notice = frame.text
         break
       case 'fatal':
-        if (talk.turn) sweepAfter(room, talk)
+        if (talk.turn) {
+          sweepAfter(room, talk)
+          workEnded(room, talk)
+        }
         drop(talk)
         talk.stopped = true
         break
@@ -1160,6 +1166,15 @@ export function create(context) {
     })())
   }
 
+  // A turn or a run of the conversation ends here: an update of the project's GUSTA can have waited for it (WEB-46).
+  function workEnded(room, talk) {
+    const turns = [...talk.session?.turns ?? []], end = talk.end = {}
+    // As in `sweepAfter`. A later end of the conversation stands for this one.
+    Promise.all([...turns, new Promise(resolve => setImmediate(resolve))]).then(() => {
+      if (talk.end === end && alive(room)) context.services.kit?.workEnded?.(room.project.id)
+    })
+  }
+
   // A proposal whose engine stands in a workspace that went has ended (WEB-41): the next message starts in the project's
   // folder.
   async function proposalStands(room, talk) {
@@ -1221,8 +1236,8 @@ export function create(context) {
   async function runsOf({ id, root }) {
     const { conversations: all } = await conversations.list(placeOf(id), { limit: Infinity })
     const store = await (deps.openConversation ?? openConversation)(root), talks = rooms.get(id)?.talks, found = []
-    // A run that ended stays stored until the coordinator has heard of it.
-    for (const { id: conversation } of all) if (talks?.get(conversation)?.session?.run !== 'ended' && await store.runs(conversation)) found.push(conversation)
+    // A run that ended stays stored until the coordinator has heard of it, and one that was closed for a moment.
+    for (const { id: conversation } of all) if (!['ended', 'dismissed'].includes(talks?.get(conversation)?.session?.run) && await store.runs(conversation)) found.push(conversation)
     return found
   }
   // Whether a turn or a run works in any conversation of the room.

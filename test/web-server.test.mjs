@@ -545,8 +545,46 @@ test('what waited over a restart is delivered once the move is over, and not by 
     if (stops) await server.close()
     over()
     await new Promise(resolve => setImmediate(resolve))
-    assert.deepEqual(steps, ['rooms resumes', ...(stops ? [] : ['rooms delivers', 'lobby delivers'])])
+    // Neither waits for the other.
+    assert.deepEqual(steps.toSorted(), [...(stops ? [] : ['lobby delivers', 'rooms delivers']), 'rooms resumes'])
   }
+})
+
+test('prod updates the projects once the move is over, before the rooms deliver, and only where its caller asks for it', async t => {
+  const tries = new Map([['a', new Promise(() => {})]])
+  for (const [deps, instance, stops, expected] of [
+    [{ updateProjects: true }, 'prod', false, ['lobby delivers', 'rooms deliver', 'updates']],
+    [{ updateProjects: true }, 'prod', true, []],
+    [{}, 'prod', false, ['lobby delivers', 'rooms deliver']],
+    [{ updateProjects: true }, 'dev', false, []],
+  ]) {
+    const steps = [], given = []
+    let over
+    const services = {
+      rooms: { create: () => ({ answering: () => [], deliverKept: async found => { steps.push('rooms deliver'); given.push(found) } }) },
+      lobby: { create: () => ({ answering: () => [], deliverKept: async () => { steps.push('lobby delivers') } }) },
+      kit: { create: () => ({ updateOlder: async () => { steps.push('updates'); return tries } }) },
+      owner: { create: () => ({ moveOver: () => new Promise(resolve => { over = resolve }) }) },
+    }
+    const createDevOwner = async () => ({ moveOver: () => new Promise(resolve => { over = resolve }) })
+    const { server } = await start(t, { services, instance, deps: { createDevOwner, ...deps }, settings: { 'host-dev-port': '0' } })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(steps, [], 'the start check can still fail')
+    if (stops) await server.close()
+    over()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(steps.toSorted(), expected)
+    if (steps.includes('updates')) assert.ok(steps.indexOf('updates') < steps.indexOf('rooms deliver') && given[0] === tries)
+  }
+})
+
+test('a start where the projects cannot be updated still delivers what waited', async t => {
+  const steps = []
+  const rooms = { create: () => ({ answering: () => [], deliverKept: async tries => { steps.push(tries) } }) }
+  const { logs } = await start(t, { services: { rooms, kit: { create: () => ({ updateOlder: async () => { throw new Error('no list') } }) } }, deps: { updateProjects: true } })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(steps, [undefined])
+  assert.match(logs.join(''), /GUSTA of the projects is not updated: Error/)
 })
 
 test('the control plane frames the preview channel alone, and its header follows the connected domain', async t => {

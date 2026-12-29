@@ -373,8 +373,12 @@ const layoutOf = tool => SHARED_CLIENTS[tool] || PROVIDERS[tool]?.layout === 'sh
 export function create({ env, services, journal, clock = Date.now, deps = {} }) {
   /** @type {Map<string, KitChange>} Project id → the change that runs, or the last one of this server. */
   const changes = new Map()
-  // Project id → the press that works.
+  // Project id → the press that works, of the owner or of the server itself.
   const working = new Map()
+  // Whether the server updates by itself (WEB-46): from `updateOlder` on, which the start of prod alone calls.
+  let automatic = false, disposed = false
+  // Project id → whether work of its room ended during the server's own try that is under way.
+  const trying = new Map()
 
   async function projectOf(id) {
     const entry = await services.projects.find(id)
@@ -431,6 +435,46 @@ export function create({ env, services, journal, clock = Date.now, deps = {} }) 
     return changes.get(project.id)
   }
 
+  // A press while one works starts nothing and gets its answer.
+  function begin(project, tool) {
+    if (!working.has(project.id)) working.set(project.id, press(project, tool).finally(() => working.delete(project.id)))
+    return working.get(project.id)
+  }
+
+  // The project when its GUSTA is older, else null. A press would install a missing one too.
+  async function olderOne(id) {
+    try {
+      const project = await services.projects.find(id)
+      return project && (await services.rooms.kit(project.id))?.state === 'older' ? project : null
+    } catch { return null /* The room says what is wrong when it opens. */ }
+  }
+
+  // The server's own try. A refusal is no error here: the card shows it, and `working` only puts the update off.
+  async function update(project) {
+    // In one step with the mark, as in `change`.
+    if (disposed || services.owner?.moving?.()) return
+    await begin(project).catch(error => {
+      if (!error.statusCode) process.emitWarning(`The GUSTA of a project was not updated: ${error.code ?? error.name}`)
+    })
+  }
+
+  // Returns `first`, a try of the project. However much work of the room ended during it, one more follows.
+  function attempt(id, first) {
+    trying.set(id, false)
+    first.then(() => {
+      const again = trying.get(id)
+      trying.delete(id)
+      if (again) workEnded(id)
+    })
+    return first
+  }
+
+  function workEnded(id) {
+    if (!automatic || disposed) return
+    if (trying.has(id)) trying.set(id, true)
+    else attempt(id, olderOne(id).then(project => project && update(project)))
+  }
+
   return {
     /** @returns {Promise<KitChange>} */
     read: async id => changes.get((await projectOf(id)).id) ?? { state: 'idle' },
@@ -442,13 +486,30 @@ export function create({ env, services, journal, clock = Date.now, deps = {} }) 
       const words = translator(await readUiLanguage())
       // From here to the mark in one step: the move is told of every change that began before it (WEB-20).
       if (!working.has(project.id) && services.owner?.moving?.()) throw refuse(409, refusalText(words, { refused: 'moving' }), { reason: 'moving', files: [] })
-      if (!working.has(project.id)) working.set(project.id, press(project, tool).finally(() => working.delete(project.id)))
-      return working.get(project.id)
+      return begin(project, tool)
     },
+    /** Updates every project whose GUSTA is older, side by side and as the button does. The start of prod calls it once no
+     * move is at work. It answers before the updates end: project id → a promise that settles, and never rejects, when the
+     * first try of that project has ended, was refused or was put off. Only the projects that are older now are in it.
+     * @returns {Promise<Map<string, Promise<void>>>} */
+    async updateOlder() {
+      const projects = await services.projects.list(), tries = new Map()
+      automatic = true
+      await Promise.all(projects.map(async ({ id }) => {
+        const project = await olderOne(id)
+        if (project) tries.set(id, attempt(id, update(project)))
+      }))
+      return tries
+    },
+    // The rooms call it after the end of each turn and run: what was put off or failed is tried again.
+    workEnded,
     // Whether an install or update works. A move to another version waits for its end.
     changing: () => working.size > 0,
     // A stop of the server would cut the install between two files.
-    dispose: async () => { await Promise.allSettled(working.values()) },
+    dispose: async () => {
+      disposed = true
+      await Promise.allSettled(working.values())
+    },
   }
 }
 

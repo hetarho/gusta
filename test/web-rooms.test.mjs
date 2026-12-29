@@ -208,6 +208,31 @@ test('the state follows the frames and each change is one rooms event', async t 
   assert.deepEqual(states(), expected)
 })
 
+test('each end of a turn or a run is told to the update of the project\'s GUSTA once, after its state is set', async t => {
+  const { id, rooms, emit, context } = setup(t), ends = []
+  context.services.kit = { workEnded: project => ends.push([project, rooms.state(id)]) }
+  await rooms.receive(id, { type: 'runStatus' })
+  const ended = { type: 'run', state: 'ended', summary: { saved: [], held: [] } }
+  const steps = [
+    [{ type: 'start' }, []],
+    [{ type: 'answer', approval: null }, ['idle']],
+    [{ type: 'run', state: 'working', status: { step: '#2', saved: 1, held: 0 } }, []],
+    [ended, ['idle']],
+    // The engine tells the same end again, and the owner closes it.
+    [ended, []],
+    [{ type: 'run', state: 'dismissed' }, []],
+    [{ type: 'progress', text: 'x' }, []],
+    [{ type: 'start' }, []],
+    [{ type: 'fatal', text: 'gone' }, ['stopped']],
+  ]
+  for (const [frame, states] of steps) {
+    emit(frame)
+    assert.deepEqual(ends, [], 'not before the state is set')
+    await new Promise(resolve => setTimeout(resolve, 5))
+    assert.deepEqual(ends.splice(0), states.map(state => [id, state]), JSON.stringify(frame))
+  }
+})
+
 test('a turn that starts empties the status of the turn before it, but keeps that of a run that works', async t => {
   const { id, rooms, emit } = setup(t)
   await rooms.receive(id, { type: 'runStatus' })

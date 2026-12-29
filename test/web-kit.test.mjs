@@ -200,6 +200,118 @@ test('while the server moves to another version no change begins, and one that b
   assert.deepEqual([(await first).state, await second, context.services.kit.changing(), await state()], ['done', await first, false, 'current'])
 })
 
+// The server's own update (WEB-46). `until` waits for what a promise of no caller does.
+const until = async holds => { for (let left = 1000; !await holds(); left--) { assert.ok(left, 'it did not happen'); await new Promise(resolve => setTimeout(resolve, 5)) } }
+
+test('the server updates an older GUSTA by itself at each start, and leaves a missing, a newer and a current one as they are', async t => {
+  const { id, context, read, run, state, send, told } = await room(t), head = await run('rev-parse', 'main')
+  const tries = await context.services.kit.updateOlder()
+  assert.deepEqual([...tries.keys()], [id])
+  await tries.get(id)
+  const { action, from, to, commit } = await read()
+  assert.deepEqual([action, from, to, commit, await run('rev-parse', 'main^')], ['update', OLD, SERVER_VERSION, await run('rev-parse', 'main'), head])
+  assert.deepEqual([told().map(change => change.state), await state(), (await send()).state], [['running', 'done'], 'current', 'working'])
+  context.emit({ type: 'answer', text: 'done' })
+
+  for (const [name, version] of [['missing', null], ['newer', '999.0.0'], ['current', SERVER_VERSION]]) {
+    const made = await room(t, { old: false })
+    if (version) lockKit(made.root, version)
+    const before = await made.folder()
+    assert.equal(await made.state(), name)
+    assert.equal((await made.context.services.kit.updateOlder()).size, 0)
+    assert.deepEqual([await made.folder(), made.told(), await made.read()], [before, [], { state: 'idle' }], name)
+  }
+})
+
+test('an update that never ends and one that fails hold back no other project', { timeout: 30_000 }, async t => {
+  const [stuck, failing, fine] = [await room(t), await room(t), await room(t)], { services, deps } = stuck.context
+  const entries = [stuck, failing, fine].map(({ id, root }) => ({ id, name: 'app', root }))
+  services.projects = { list: async () => entries, find: async key => entries.find(({ id }) => id === key) }
+  await failing.put(SKILL, 'mine\n')
+  let open
+  const gate = new Promise(resolve => { open = resolve })
+  deps.projectAccess = async () => ({ invoke: async (module, name, root, ...args) => {
+    if (name === 'installedVersion') return installedVersion(root)
+    if (root === stuck.root) await gate
+    return changeKit(root, ...args)
+  } })
+  const tries = await services.kit.updateOlder()
+  assert.equal(tries.size, 3)
+  await Promise.all([failing, fine].map(({ id }) => tries.get(id)))
+  assert.deepEqual(await Promise.all([stuck, failing, fine].map(async ({ id }) => (await services.kit.read(id)).state)), ['running', 'failed', 'done'])
+  assert.deepEqual([await installedVersion(fine.root), await installedVersion(stuck.root)], [SERVER_VERSION, OLD])
+  open()
+  await tries.get(stuck.id)
+  assert.equal(await installedVersion(stuck.root), SERVER_VERSION)
+})
+
+test('with a turn or a run at work the update is put off without a word, and runs right after the last one has ended', async t => {
+  const { id, root, put, at, context, read, send, told, state } = await room(t), old = await readFile(at(LOCK), 'utf8')
+  const { kit } = context.services, emit = frame => context.emit(frame)
+  lockKit(root)
+  await send()
+  await put(LOCK, old)
+  const tries = await kit.updateOlder()
+  await tries.get(id)
+  assert.deepEqual([await read(), told()], [{ state: 'idle' }, []])
+  emit({ type: 'run', state: 'working', status: { step: '#1', saved: 0, held: 0 } })
+  emit({ type: 'answer', text: 'done' })
+  await new Promise(resolve => setTimeout(resolve, 100))
+  assert.deepEqual([await read(), told(), await state()], [{ state: 'idle' }, [], 'older'], 'the run works on')
+  emit({ type: 'run', state: 'ended', summary: { saved: [], held: [] } })
+  await until(async () => (await read()).state === 'done')
+  assert.equal(await state(), 'current')
+})
+
+test('a server that does not update by itself does nothing after the end of a turn', async t => {
+  const { root, put, at, context, read, send, state } = await room(t), old = await readFile(at(LOCK), 'utf8')
+  lockKit(root)
+  await send()
+  await put(LOCK, old)
+  context.emit({ type: 'answer', text: 'done' })
+  await new Promise(resolve => setTimeout(resolve, 100))
+  assert.deepEqual([await read(), await state()], [{ state: 'idle' }, 'older'])
+})
+
+test('an uncommitted change fails the update with its file, and it is tried again only after the end of work and at the next start', async t => {
+  const made = await room(t), { id, context, put, run, change, read, told, folder, state } = made, { kit } = context.services
+  await put(SKILL, 'mine\n')
+  const before = await folder()
+  await (await kit.updateOlder()).get(id)
+  const { state: ended, reason, files } = await read()
+  assert.deepEqual([ended, reason, files, await folder(), await state()], ['failed', 'uncommitted', [SKILL], before, 'older'])
+  // Reading the room is no reason to try, and the button still works.
+  await assert.rejects(change(), refused('uncommitted', { files: [SKILL] }))
+  assert.equal(told().length, 4)
+  // Each end is one try. However many come during one, a single one more follows.
+  kit.workEnded(id)
+  await until(async () => told().length === 6 && !kit.changing())
+  for (let end = 0; end < 4; end++) kit.workEnded(id)
+  await until(async () => told().length === 10 && !kit.changing())
+  await new Promise(resolve => setTimeout(resolve, 100))
+  assert.equal(told().length, 10)
+  await run('checkout', '--', SKILL)
+  assert.equal(await state(), 'older')
+  await (await kit.updateOlder()).get(id)
+  assert.deepEqual([(await read()).state, await state()], ['done', 'current'])
+})
+
+test('a press while the server updates by itself starts nothing and gets its answer, and no try begins during a move or after a stop', { timeout: 30_000 }, async t => {
+  const { id, context, change, read, told } = await room(t), { kit } = context.services
+  context.services.owner = { moving: () => true }
+  await (await kit.updateOlder()).get(id)
+  assert.deepEqual([await read(), told()], [{ state: 'idle' }, []])
+  delete context.services.owner
+  const own = (await kit.updateOlder()).get(id), pressed = await change()
+  await own
+  assert.deepEqual([pressed.state, await read(), told().length], ['done', pressed, 2])
+
+  const stopped = await room(t)
+  await stopped.context.services.kit.dispose()
+  await (await stopped.context.services.kit.updateOlder()).get(stopped.id)
+  assert.deepEqual(stopped.told(), [])
+})
+
 test('GUSTA that was installed and never committed is updated and committed', async t => {
   const { change, run, state } = await room(t, { commit: false })
   await run('add', 'app.txt')

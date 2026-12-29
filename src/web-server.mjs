@@ -287,8 +287,9 @@ function record(file, server, fs, t) {
  * Starts the control server and returns once it accepts requests and its server file is written.
  * `settings` maps each setting key to its value.
  * Of `deps` the server itself reads: fs, clock, randomBytes, lookup, createServer, loadModule, clientDist, uptime, alive, log,
- * renewRuntime, which prod awaits before it creates a service, dailyUsageRead, which starts the accounts' daily read, and
- * keepStrengths, which starts the renewal and the sharing of the table of model strengths.
+ * renewRuntime, which prod awaits before it creates a service, dailyUsageRead, which starts the accounts' daily read,
+ * keepStrengths, which starts the renewal and the sharing of the table of model strengths, and updateProjects, which lets
+ * prod update the projects with an older GUSTA.
  */
 export async function createWebServer({ env = process.env, root, settings, instance = readEnv(env, INSTANCE_ENV) ?? 'prod', deps = {} }) {
   const {
@@ -472,7 +473,7 @@ export async function createWebServer({ env = process.env, root, settings, insta
       pid: process.pid, root, control, protocol: PROTOCOL, ...(instance === 'prod' ? { preview: { port: Number(settings['publish-preview-port']) }, localToken } : { instance, serverId: identity }),
       startedAt: new Date(clock()).toISOString(),
     }, fs, t)
-    const { rooms, lobby, owner, accounts } = context.services
+    const { rooms, lobby, owner, accounts, kit } = context.services
     const told = what => error => log(`${what}: ${error?.name} ${error?.code ?? ''}\n`)
     rooms?.resume?.().catch(told('The rooms with a working run did not open'))
     // The server starts the daily read of every account's usage (ARCH-16) and never waits for it. `gusta vps serve`
@@ -482,9 +483,16 @@ export async function createWebServer({ env = process.env, root, settings, insta
     if (deps.dailyUsageRead) Promise.resolve().then(() => accounts?.shareHeld?.()).catch(told('The usage figures did not reach the projects'))
     // The table of model strengths (ARCH-45): a due renewal starts and the project user gets the table.
     if (deps.keepStrengths) Promise.resolve().then(() => accounts?.keepStrengths?.()).catch(told('The model strengths are not kept up to date'))
-    // They start turns, which a move that still can go back would cut (WEB-20).
-    Promise.resolve(owner?.moveOver?.()).then(() => closing || Promise.all([rooms?.deliverKept?.(), lobby?.deliverKept?.()]))
-      .catch(told('What waited over the restart is not delivered yet'))
+    // The projects with an older GUSTA are updated first (WEB-46). `gusta vps serve` asks for it, and dev has no part in it.
+    const updating = async () => {
+      if (instance !== 'prod' || !deps.updateProjects) return undefined
+      try { return await kit?.updateOlder?.() } catch (error) { told('The GUSTA of the projects is not updated')(error) }
+    }
+    // Both start work that a move that still can go back would cut (WEB-20).
+    Promise.resolve(owner?.moveOver?.()).then(() => closing || Promise.all([
+      updating().then(tries => closing || rooms?.deliverKept?.(tries)),
+      lobby?.deliverKept?.(),
+    ])).catch(told('What waited over the restart is not delivered yet'))
     return { context, control, close }
   } catch (error) {
     await close()
@@ -500,7 +508,7 @@ export async function serveCLI(command, args, deps = {}) {
   if (errors.length) throw new SkillPackageError(t(`${globalSettingsFile()} has invalid values.`, `${globalSettingsFile()} 값이 잘못됐습니다.`), errors)
   const env = deps.env ?? process.env
   // A declared development run, such as one that a test starts, renews no table and asks no ranking. It has no second user.
-  const serverDeps = { dailyUsageRead: true, keepStrengths: readEnv(env, ENV.dev) !== '1', ...deps, renewRuntime: deps.renewRuntime ?? (() => renewRuntime({ env })), beforeDevRecord: async ({ port }) => {
+  const serverDeps = { dailyUsageRead: true, updateProjects: true, keepStrengths: readEnv(env, ENV.dev) !== '1', ...deps, renewRuntime: deps.renewRuntime ?? (() => renewRuntime({ env })), beforeDevRecord: async ({ port }) => {
     const result = await (deps.serveHttps ?? serveHttps)({ port, httpsPort: port })
     if (result.state !== 'serving') throw new SkillPackageError(`Private HTTPS could not start: ${result.message ?? result.state}`)
   } }
