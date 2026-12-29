@@ -568,6 +568,7 @@ test('a tool that refuses the session takes back the progress of the cut turn th
   const again = next()
   turn.end(1)
   const fresh = await again
+  await tick()
   assert.deepEqual(shown.slice(1), [{ plan: null, work: null, check: null, setting: null, delegated: [] }], 'before the new attempt works')
   await fresh.result('anew', { session_id: 'fresh' })
   fresh.end(0)
