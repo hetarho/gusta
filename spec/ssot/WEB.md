@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r102 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r103 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -110,6 +110,8 @@ gusta-first: [1, 2, 5]
     - The turn goes on in the same session of its tool, told that a restart cut it and which message it was answering. Work done before the cut is not done again. ← the same message sent as a new one repeats what was already done
     - A turn cut before its session existed starts with the owner's message as it was sent.
     - It begins after the start check of a move is over →=WEB-20 and after its project's own update has ended or could not run →=WEB-46, before the messages that waited in its conversation →=ARCH-13.
+    - The messages that waited are passed to its session in the order sent once it has answered and waits for work it started in the background. When it ends without such a wait, they start the next turn.
+    - It shows the progress of the cut turn again: the plan with its finished steps and the delegated work that still runs →=ARCH-8.
     - Until it begins it is shown as cut with that reason, never as working. When it begins the conversation says that the answer goes on after a restart.
     - A turn goes on once. One that a stop or a restart ends again stays cut, and the owner's next message there is taken as usual. ← a turn that brings the server down must not start again and again
     - A turn the owner stopped and a turn that failed do not go on.
@@ -1054,6 +1056,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r103 261229 WEB-9✎ The messages that waited came after the whole turn that goes on → once it has answered and waits for background work. That turn also shows the progress of the cut one.
 - r102 261229 WEB-65+ WEB-38✎ The model control showed a word only → also the time left of the prompt cache, in up to two fifths of the box.
 - r101 261229 WEB-54✎ Progress listed every task left with the share each lane has done → only the tasks no session holds, with what can start now. A session's row says how many tasks it reserved and finished.
 - r100 261229 WEB-3✎ WEB-38✎ Automatic moved between tools by the policy's switch rule alone → also by the pace of the accounts →~ARCH-52.
