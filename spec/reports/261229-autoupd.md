@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261229-autoupd
-> mode:autopilot | host:srv2304254 | from:2026-12-29T02:51:27.392Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-29T02:51:27.392Z | to:2026-12-29T03:32:40.921Z | push:develop
 
 ## done
 - task T757: completed · claude[claude2]/opus@high (831650eee387)
@@ -643,6 +643,10 @@ gusta-kind: report
 - review T758 (unit 2): approved by agy
 - review T759 (unit 3): approved by agy
 - review T760 (unit 4): approved by agy
+- time: 41m — implementation 26m/4 (model 24m, task checks 2m), gate 0m, CI 0m, host 15m; slowest T757 13m; input 9.5M tokens, cache read 93%
+- task checks: 10 runs, 2m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-autoupd-e394d1df at 48f614884c13bfa163b5a678286fee4a63e5c4fa
