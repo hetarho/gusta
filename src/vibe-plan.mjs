@@ -12,6 +12,7 @@ import { SkillPackageError } from './errors.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { refuseCommitSecrets } from './secret-guard.mjs'
 import { publishSessionBranch, runRemote } from './session-publish.mjs'
+import { refuseHeldRecord } from './yammy-run.mjs'
 
 // Planning documents have one home: the SETTINGS plan branch (unset: land, else the repository
 // default branch). Every checkout merges
@@ -141,6 +142,14 @@ const backupNote = ({ pushed, remote, branch, head, reason }) => pushed
   ? `거절된 기획 커밋의 spec/ 사본: ${remote}/${branch} (${head.slice(0, 12)}) — 다른 기기는 여기서 받고, 원인을 고친 뒤 plan-push를 다시 실행하세요.`
   : `기획 사본을 올리지 못했습니다(${reason}) — 이 기획 커밋은 이 기기에만 있습니다.`
 
+// In a conversation the planning agent of a Yammy run holds, no planning record that settles its topic reaches the planning
+// branch (ARCH-51): the server start and prune read that branch without the conversation and would store its choice. Asked
+// of what the branch would hold (next), so a commit and its correction go up together.
+async function refuseHeldRecords({ root, runtime }, tip, next, env) {
+  const files = (await git(root, ['diff', '--name-only', '--no-renames', '--diff-filter=d', tip, next, '--', 'spec/ideation'])).split('\n')
+  for (const file of files.filter((name) => /^spec\/ideation\/(done\/)?[^/]+\.md$/.test(name))) await refuseHeldRecord(runtime, await git(root, ['show', `${next}:${file}`]), env)
+}
+
 // After a planning commit: replay spec-only commits onto the plan branch (push when it lives
 // on the remote, fast-forward the local branch otherwise), then merge the result back.
 export async function vibePlanPush(options = {}) {
@@ -164,7 +173,7 @@ export async function vibePlanPush(options = {}) {
   // A refusal past this point (no plan branch, an ID collision, a conflict, a local plan branch that
   // cannot move) leaves a checked planning commit off the plan branch: its spec/ is kept first, and
   // the refusal says where.
-  try { return await publishPlan(context, commits) } catch (error) {
+  try { return await publishPlan(context, commits, options.env) } catch (error) {
     const { planBackup } = await preservePlan(context, commits.at(-1).commit, {}).catch(() => ({}))
     if (planBackup && error instanceof SkillPackageError) error.details = [...error.details, backupNote(planBackup)]
     throw error
@@ -182,7 +191,7 @@ async function publishable(context, { commit, parent }, tip) {
   return { commit: await commitTree(root, tree, [parent], 'gusta: planning part'), closed }
 }
 
-async function publishPlan(context, commits) {
+async function publishPlan(context, commits, env) {
   const { root, plan } = context
   // A plan branch distinct from land retains its independent canonical numbering flow.
   // When they resolve to the same branch, planning must share the integration CAS fence.
@@ -223,6 +232,7 @@ async function publishPlan(context, commits) {
       applied += 1
     }
     if (!applied) return unchanged()
+    await refuseHeldRecords(context, tip.commit, current, env)
     const duplicates = await duplicateTasks(root, current)
     if (duplicates.length) collision(duplicates)
     let local

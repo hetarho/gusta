@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, readFile, writeFile, access } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile, access } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
@@ -8,6 +8,7 @@ import { vibeSettings } from '../src/settings.mjs'
 import { abKeep, abStart, abStop } from '../src/vibe-ab.mjs'
 import { choices, settleByRecord } from '../src/choices.mjs'
 import { sketchSave } from '../src/vibe-sketch-save.mjs'
+import { vibePlanPush } from '../src/vibe-plan.mjs'
 import { learnedCLI } from '../src/taste-cli.mjs'
 import { vibePrune } from '../src/prune.mjs'
 import { changeYammyRun, readYammyRun, vibeYammyRun } from '../src/yammy-run.mjs'
@@ -131,6 +132,44 @@ test('a held planning record is saved with every draft and nothing in it settles
   await git(root, 'commit', '-qam', 'by hand')
   assert.deepEqual(await settleByRecord({ targetRoot: root, env: held.env }), [])
   assert.deepEqual((await settleByRecord({ targetRoot: root })).map(({ slug, selected }) => [slug, selected]), [['sample', ['a']]])
+})
+
+test('a settled record committed by hand in a held conversation does not reach the planning branch, so nothing is settled or removed', async (t) => {
+  const { root, held, yammy, untouched, variants } = await project(t)
+  const talk = path.join(path.dirname(root), `${path.basename(root)}-talk`), file = path.join(talk, 'spec/ideation/sample.md')
+  await git(root, 'worktree', 'add', '-q', '-b', 'talk', talk)
+  t.after(() => rm(talk, { recursive: true, force: true }))
+  const push = (options = {}) => vibePlanPush({ targetRoot: talk, env: held.env, ...options })
+  const commit = async (fields) => {
+    await writeFile(file, record(fields).replace('260101', '991231'))
+    await git(talk, 'commit', '-qam', 'by hand')
+    return git(talk, 'rev-parse', 'HEAD')
+  }
+  const before = await git(root, 'rev-parse', 'main'), commits = []
+  for (const fields of [{ stage: 3 }, { st: 'ready@260101' }, { views: '- [o] grid: cards → sample/grid.html' }, { prototype: '- [o] a: calm' }]) {
+    commits.push(await commit(fields))
+    await assert.rejects(push({ commit: commits }), /its planning record settles nothing/)
+  }
+  // The archive of a record is one too.
+  await mkdir(path.join(talk, 'spec/ideation/done'), { recursive: true })
+  await git(talk, 'mv', 'spec/ideation/sample.md', 'spec/ideation/done/sample.md')
+  await git(talk, 'commit', '-qm', 'archive')
+  await assert.rejects(push({ commit: [...commits, 'HEAD'] }), /its planning record settles nothing/)
+  await git(talk, 'reset', '-q', '--hard', 'HEAD~1')
+  assert.equal(await git(root, 'rev-parse', 'main'), before)
+  // The correction goes up with the commits it corrects.
+  commits.push(await commit({ views: '- grid and rows are drawn' }))
+  assert.equal((await push({ commit: commits })).ok, true)
+  assert.notEqual(await git(root, 'rev-parse', 'main'), before)
+  assert.deepEqual(await settleByRecord({ targetRoot: root }), [])
+  await vibePrune({ targetRoot: root, comparisons: true })
+  await untouched()
+  // The owner took over: the same record goes up and settles the topic.
+  await yammy('take')
+  await commit({ stage: 3, prototype: '- [o] a: calm' })
+  assert.equal((await push()).ok, true)
+  await vibePrune({ targetRoot: root, comparisons: true })
+  assert.equal(await exists(variants[1].path), false)
 })
 
 test('after the owner took over the same commands work, and the choice settles the topic and takes the pick away', async (t) => {

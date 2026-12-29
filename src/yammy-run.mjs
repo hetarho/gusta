@@ -10,6 +10,7 @@ import { CONVERSATION_ID, conversationIn } from './learned-defaults.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { activeLimits, limitBlocks, readLimits } from './provider-limits.mjs'
 import { SETTINGS, YAMMY_LEVELS, yammyIntervalMs } from './settings.mjs'
+import { quoteFields, quoteLine, sections } from './spec-format.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { git } from './workspace.mjs'
@@ -73,6 +74,16 @@ export async function refuseHeld(runtime, env = process.env) {
   if (!await heldHere(runtime, env)) return
   fail(translator(await readUiLanguage())('The planning agent of a Yammy run holds this conversation, so no choice, taste or default is recorded here. Go on without it: the owner chooses after the run.',
     '이 대화는 Yammy 실행의 기획 에이전트가 진행하고 있어 선택·취향·기본값을 기록하지 않습니다. 기록하지 말고 계속 진행하세요. 소유자가 실행이 끝난 뒤 고릅니다.'))
+}
+// Refuses a planning record that settles its topic for the catalog of choices: by its status, its stage or a decided line of
+// its views or its prototype. Asked by every command that brings a record to the planning branch.
+export async function refuseHeldRecord(runtime, text, env = process.env) {
+  if (!await heldHere(runtime, env)) return
+  const fields = quoteFields(quoteLine(text) ?? ''), st = fields.get('st') ?? '', stage = fields.get('stage') ?? ''
+  const found = [...(/^(ready|converted)@/.test(st) ? [`st:${st}`] : []), ...(/^[01]?$/.test(stage) ? [] : [`stage:${stage}`]),
+    ...['views', 'prototype'].flatMap((name) => (sections(text).get(name) ?? []).filter((line) => /^\s*-\s+\[[ox]\]/.test(line)).map((line) => `## ${name}: ${line.trim()}`))]
+  if (found.length) fail(translator(await readUiLanguage())('The planning agent of a Yammy run holds this conversation, so its planning record settles nothing. Keep it at st:open and stage:1 without [o] or [x] lines in ## views and ## prototype, and save it again. If it is committed already, commit the correction and send both: vibe plan-push --commit <that commit> --commit <correction>. The owner chooses after the run.',
+    '이 대화는 Yammy 실행의 기획 에이전트가 진행하고 있어 기획 기록이 아무것도 확정하지 않습니다. st:open, stage:1로 두고 ## views와 ## prototype의 [o]·[x] 줄을 뺀 뒤 다시 저장하세요. 이미 커밋했으면 고친 커밋을 만들어 둘을 함께 올리세요: vibe plan-push --commit <그 커밋> --commit <고친 커밋>. 소유자가 실행이 끝난 뒤 고릅니다.'), found)
 }
 
 const REFUSED = {
