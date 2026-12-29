@@ -850,14 +850,10 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T798 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 8f908db94c84 | 2026-12-29T09:58Z |
 | T799 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 32e916d48e53 | 2026-12-29T10:05Z |
 | T816 | yamrun1 | gusta-session-start-yamrun1-bd521590 | e94bfe20f687 | 2026-12-29T10:12Z |
 | T817 | yamrun1 | gusta-session-start-yamrun1-bd521590 | d70869ba39a4 | 2026-12-29T10:18Z |
-| T815 | qcoord | gusta-session-start-qcoord-f6edf71b | d6f4baa479ca | 2026-12-29T10:19Z |
-| T818 | qcoord | gusta-session-start-qcoord-f6edf71b | 343ebbbaf947 | 2026-12-29T10:23Z |
 | T800 | yamrun1 | gusta-session-start-yamrun1-bd521590 | afc1d9df649a | 2026-12-29T10:26Z |
-| T819 | qcoord | gusta-session-start-qcoord-f6edf71b | f5248de7ed7f | 2026-12-29T10:29Z |
 | T820 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 601dc35388d5 | 2026-12-29T10:31Z |
 | T821 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 4ad943f85736 | 2026-12-29T10:37Z |
 | T801 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 8d4e15155822 | 2026-12-29T10:46Z |
