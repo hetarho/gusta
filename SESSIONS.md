@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| autoupd | srv2304254 | autopilot | 2026-12-29T02:51Z | 2026-12-29T03:27Z | T760 | gusta-session-start-autoupd-e394d1df | 1bba8ce44a1f | 19a1b296b02edef28b8872c2 |
+| autoupd | srv2304254 | autopilot | 2026-12-29T02:51Z | 2026-12-29T03:29Z | - | gusta-session-start-autoupd-e394d1df | 8f8a06c89a9e | 19a1b296b02edef28b8872c2 |
 | exacc | srv2304254 | autopilot | 2026-12-29T03:20Z | 2026-12-29T03:27Z | T764 | gusta-session-start-exacc-bb9162b7 | 27dbdd30cb2e | 4ef6319ac49e55843fe7c396 |
 
 ## inbox
@@ -824,8 +824,10 @@ gusta-kind: sessions
 | T758 | autoupd | gusta-session-start-autoupd-e394d1df | d76689ac5172 | 2026-12-29T03:14Z |
 | T759 | autoupd | gusta-session-start-autoupd-e394d1df | db9e05f579c6 | 2026-12-29T03:23Z |
 | T761 | exacc | gusta-session-start-exacc-bb9162b7 | 490492ca5046 | 2026-12-29T03:24Z |
+| T760 | autoupd | gusta-session-start-autoupd-e394d1df | 8f8a06c89a9e | 2026-12-29T03:29Z |
 
 ## log
+- 261229 T760 done
 - 261229 T761 done
 - 261229 T759 done
 - 261229 ideation exhibit-next-button converted; T765 created
@@ -845,4 +847,3 @@ gusta-kind: sessions
 - 261229 T755 done
 - 261229 T754 done
 - 261229 gusta-create-task ARCH r78 -> T754 T755 T756
-- 261229 gusta-update-ssot ARCH start
