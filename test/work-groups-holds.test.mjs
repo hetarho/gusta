@@ -121,8 +121,8 @@ test('a reservation gives a sign of life in time, takes what the group adds and 
     const joined = applyEvent(kept, { type: 'beat', tag: 'other', now, host: 'box', mode: 'pair' }).text
     return applyEvent(joined, { type: 'reserve', tag: 'other', lanes: [], tasks: ['T001'], now }).text
   })
-  assert.deepEqual([...(await reservation.holds([])).values()].map(({ id, tag, reason }) => [id, tag, reason]), [['T001', 'other', 'reserved']])
-  const claimed = await claimNextWork({ ...setup, work: group.id, owner: 'w', holds: () => reservation.holds([]) })
+  assert.deepEqual([...(await reservation.holds()).values()].map(({ id, tag, reason }) => [id, tag, reason]), [['T001', 'other', 'reserved']])
+  const claimed = await claimNextWork({ ...setup, work: group.id, owner: 'w', holds: reservation.holds })
   assert.deepEqual(claimed.tasks, ['T002', 'T003'])
   await reservation.end()
   await reservation.tick()
@@ -151,13 +151,14 @@ async function twoDevices(setup) {
   await git(setup.root, 'push', '-q', 'origin', 'trunk')
   await git(setup.root, 'clone', '-q', bare, clone)
   for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.com']]) await git(clone, 'config', key, value)
+  const write = async (...events) => {
+    const coord = await openCoord({ cwd: clone })
+    await coord.sync()
+    await coord.update((text, { now }) => events.reduce((next, event) => applyEvent(next, { tag: 'other', now, ...event }).text, applyEvent(text, { type: 'beat', tag: 'other', now, host: 'box', mode: 'pair' }).text))
+    assert.equal((await coord.publish()).pushed, true)
+  }
   return { shared: async () => readSessions((await git(bare, 'show', 'gusta:SESSIONS.md')).stdout),
-    async reserve(task) {
-      const coord = await openCoord({ cwd: clone })
-      await coord.sync()
-      await coord.update((text, { now }) => applyEvent(applyEvent(text, { type: 'beat', tag: 'other', now, host: 'box', mode: 'pair' }).text, { type: 'reserve', tag: 'other', lanes: [], tasks: [task], now }).text)
-      assert.equal((await coord.publish()).pushed, true)
-    } }
+    reserve: (task) => write({ type: 'reserve', lanes: [], tasks: [task] }), write }
 }
 
 // The workers of laneAdapter finish once the file `gate` is there.
@@ -280,4 +281,56 @@ process.stdout.write(JSON.stringify(result))
   assert.equal(JSON.parse(out).outcome, 'interrupted', out)
   assert.deepEqual([(await shared()).reserved, (await shared()).active, await workersOf(log)], [[], [], []])
   assert.equal((await readRuntime(runtime(setup))).groups[group.id].runner, undefined)
+})
+
+// T002 and T003 share a file. The group's reservation is the earlier one: of two made in one minute the smaller tag counts.
+async function sharedFile(t, name, options) {
+  const setup = await laneFixture(t, [['T001', '-', '-'], ['T002', '-', '-'], ['T003', '-', '-']])
+  for (const id of ['T002', 'T003']) await writeFile(path.join(setup.root, `spec/tasks/${id}.lane.md`), laneTask(id, '-', '-').replace('touches:-', 'touches:src/shared.mjs'))
+  await commit(setup.root, 'touches')
+  const group = await startWork({ ...setup, name, ...options })
+  return { setup, group, device: await twoDevices(setup) }
+}
+
+test('a unit another group has at work holds its files although that group reserved later, and what this run has at work is on the record', async (t) => {
+  const { setup, group, device } = await sharedFile(t, 'at-work', { tasks: 'T001', workers: 2 })
+  const log = path.join(setup.temporary, 'dispatch.log'), gate = path.join(setup.temporary, 'gate'), adapter = await laneAdapter(setup, log)
+  await gated(setup, gate)
+  const running = runWork({ ...setup, work: group.id, ...adapter, verify }, { holdPollMs: 200 })
+  await until(async () => (await workersOf(log)).length)
+  const mine = async () => (await device.shared()).reserved.find(({ tag }) => tag === group.integrationTag)
+  assert.deepEqual((await mine()).working, ['T001'])
+  await device.write({ type: 'reserve', lanes: [], tasks: ['T003'] }, { type: 'at-work', tasks: ['T003'] })
+  await configureWork({ ...setup, work: group.id, tasks: 'T001 T002' })
+  await writeFile(gate, '')
+  const wait = await until(async () => (await readRuntime(runtime(setup))).groups[group.id].runner?.holdWait)
+  assert.deepEqual(wait.tasks.map(({ id, tag, with: task, file }) => [id, tag, task, file]), [['T002', 'other', 'T003', 'src/shared.mjs']])
+  assert.deepEqual(await workersOf(log), ['T001'])
+  await device.write({ type: 'at-work', tasks: [] })
+  const result = await running
+  assert.equal(result.outcome, 'completed', JSON.stringify(result))
+  assert.deepEqual(await workersOf(log), ['T001', 'T002'])
+})
+
+test('of two groups that begin units on one file at once, the one the remote took second lets go', async (t) => {
+  const { setup, group, device } = await sharedFile(t, 'at-once')
+  let first = null
+  const remote = async (cwd, args) => {
+    if (args[0] === 'push' && first) { const run = first; first = null; await run() }
+    return (await git(cwd, ...args)).stdout
+  }
+  const reservation = openReservation(group, { working: async (begun) => begun.has('x') ? ['T002'] : [], injected: { coord: { remote } } })
+  const mine = async () => (await device.shared()).reserved.find(({ tag }) => tag === group.integrationTag)
+  await reservation.start()
+  // The other's push arrives between this group's look at the record and its own push.
+  first = () => device.write({ type: 'at-work', tasks: ['T003'] })
+  assert.deepEqual((await reservation.begin('x', ['T002'])).map(({ id, tag, reason, file }) => [id, tag, reason, file]), [['T002', 'other', 'files', 'src/shared.mjs']])
+  assert.equal(first, null)
+  assert.equal((await mine()).working, undefined)
+  await device.write({ type: 'at-work', tasks: [] })
+  assert.deepEqual(await reservation.begin('x', ['T002']), [])
+  assert.deepEqual((await mine()).working, ['T002'])
+  // From now on it is the other that waits, and a heartbeat keeps the record as it is.
+  await reservation.tick()
+  assert.deepEqual([(await mine()).working, reservation.error], [['T002'], null])
 })

@@ -198,7 +198,7 @@ export async function heldTasks(context, { tag = null, doc, sessions = doc.activ
   const rows = openRows(context), listed = new Set(rows.map(({ id }) => id))
   const tasks = rows.map((row) => ({ ...row, ...([starting].flat().includes(row.id) ? { st: 'todo', dep: [] } : {}), lane: fields.get(row.id)?.get('lane'), files: declaredFiles(fields.get(row.id)?.get('touches')) }))
   // A task another session holds and this checkout does not list still holds its files.
-  const elsewhere = [...new Set([...sessions.map((row) => row.doing), ...doc.reserved.flatMap((row) => row.tasks)])].filter((id) => TASK_ID.test(id) && !listed.has(id) && !done.has(id))
+  const elsewhere = [...new Set([...sessions.map((row) => row.doing), ...doc.reserved.flatMap((row) => [...row.tasks, ...row.working ?? []])])].filter((id) => TASK_ID.test(id) && !listed.has(id) && !done.has(id))
   tasks.push(...await readInOrder(elsewhere, async (id) => ({ id, dep: [], files: await declaredTouches(context, id).catch(() => null) }), 4))
   const mine = new Set([...sessions.filter((row) => row.tag === tag).map((row) => row.doing), ...doc.unlanded.filter((row) => row.tag === tag).map(({ id }) => id)])
   return taskHolds({ tag, sessions, reservations: doc.reserved, unlanded: doc.unlanded, tasks, done, landed, parked, now, ...(live ? { live } : {}) }).flatMap((hold) => {

@@ -33,7 +33,9 @@ export const unitHold = (holds, ids) => {
 function ownView(doc, group) {
   const tag = tagOf(group), owner = group.ownerSession?.tag
   const own = (row) => (owner && row.tag === owner) || (row.tag === GROUP_TAG && row.branch === group.branch) ? { ...row, tag } : row
-  return { ...doc, active: doc.active.map(own), reserved: doc.reserved.map(own), unlanded: doc.unlanded.map(own) }
+  // What the group has at work is the caller's to say: the record can lag behind it.
+  const reserved = doc.reserved.map((row) => row.tag === tag ? { ...row, working: [] } : own(row))
+  return { ...doc, active: doc.active.map(own), reserved, unlanded: doc.unlanded.map(own) }
 }
 
 // Whether a session lives, as every claim judges it: its row, or a snapshot it left since.
@@ -107,12 +109,16 @@ export async function endReservation(group, root, injected = {}) {
 }
 
 // group: the record at the start, with its integrationTag. live(): the record now, whose approved tasks can change.
+// working(begun): the tasks at work of the attempts whose IDs `begun` holds.
 // start() throws only when another session holds a part. Every other call reports its failure in `error`.
-export function openReservation(group, { live = async () => group, now = Date.now, injected = {} } = {}) {
-  const tag = tagOf(group), added = new Set()
+export function openReservation(group, { live = async () => group, working = async () => [], now = Date.now, injected = {} } = {}) {
+  const tag = tagOf(group), added = new Set(), begun = new Set()
   let error = null, session = null, ended = false, queue = Promise.resolve()
   // What the last write saw: the commit and scope it read, its tasks and when. unsent: the remote did not take it.
   let stamp = null, known = new Set(), lost = [], wroteAt = 0, unsent = false
+  // The tasks at work that the last write put on the record, and what kept the unit it was to begin from starting.
+  let marked = '[]', refused = []
+  const atWork = async () => [...new Set(await working(begun))].sort()
   // Tries in a row that failed, and when the next one is.
   let failed = 0, retryAt = 0
   const report = (message) => { if (message) error = message }
@@ -133,21 +139,28 @@ export function openReservation(group, { live = async () => group, now = Date.no
   // clone leaves it alone after a failure (REMOTE_BACKOFF_MINUTES): the others cannot see the new reservation yet.
   const publish = async () => published((await coordWrite(session, (text) => ({ text, changed: false }), { tag, publish: 'always', flush: failed === 1, injected })).coordination)
 
-  async function write({ first = false } = {}) {
+  // starting: the tasks of a unit that is about to begin. They go on the record as at work, or `refused` says why not.
+  async function write({ first = false, starting = [] } = {}) {
     unsent = false
     const { current, key } = await look()
     session = await vibeSession({ targetRoot: group.path })
     await assertCoordinator(session, 'work')
     const tasks = await openTasks(session, current, added), ids = tasks.map(({ id }) => id)
+    const busy = (await atWork()).filter((id) => !starting.includes(id)), asked = [...new Set([...ids, ...starting])]
     const coord = await coordFor(session, injected)
     // What the remote has is known before the group asks for anything.
     report((await coord.store.sync()).error)
     const lives = await liveness(session, readSessions((await coord.store.read()).text), tag), landed = await landedOf(session)
+    const heldIn = (doc, at) => judge(session, group, doc, { ids: asked, atWork: busy, now: at, live: lives(at), landed })
+    const stops = (held) => held.filter(({ id }) => starting.includes(id))
+    let marks = []
     const written = await coordWrite(session, async (text, { now }) => {
       // A start makes the reservation anew: one a dead runner left does not keep its time.
       const base = first ? applyEvent(text, { type: 'unreserve', tag }).text : text
       const doc = readSessions(base), alive = lives(now)
-      const held = (await judge(session, group, doc, { ids, now, live: alive, landed })).filter(({ reason }) => reason !== 'files')
+      const judged = await heldIn(doc, now), held = judged.filter(({ reason }) => reason !== 'files')
+      refused = stops(judged)
+      marks = [...busy, ...(refused.length ? [] : starting)].sort()
       if (first && held.length) {
         throw Object.assign(new SkillPackageError(`다른 세션이 쥔 태스크가 있어 묶음 ${group.id}의 실행을 시작하지 않았습니다. ${held.map(holdText).join(', ')}.`, held.map(({ id, tag: owner }) => `${id} ${owner}`)), { held })
       }
@@ -160,9 +173,13 @@ export function openReservation(group, { live = async () => group, now = Date.no
       const lanes = [...new Set(free.map(({ lane }) => lane).filter(Boolean))].filter((lane) => !tasks.some((task) => task.lane === lane && taken.has(task.id)))
       let next = applyEvent(base, { type: 'beat', tag, now, host: hostName(), mode: 'autopilot', doing: '-', branch: group.branch, commit: session.workspace.git.head.slice(0, 12) })
       const { released = [], text: reserved } = free.length ? applyEvent(next.text, { type: 'reserve', tag, lanes, tasks: free.map(({ id }) => id), now, live: alive }) : next
-      return { text: reserved, changed: reserved !== text, released }
+      const marking = applyEvent(reserved, { type: 'at-work', tag, tasks: marks.filter((id) => !taken.has(id)), now }).text
+      return { text: marking, changed: marking !== text, released }
     }, { tag, message: `gusta ${tag}: work group ${group.id}`, publish: 'always', injected, coord })
-    known = new Set(ids); stamp = key; wroteAt = now(); failed = 0
+    known = new Set(ids); stamp = key; marked = JSON.stringify(marks); wroteAt = now(); failed = 0
+    // Another device can have begun a unit on the same files in between. The remote takes one push after the other, so
+    // the later of the two finds the other's here.
+    if (starting.length && !refused.length) refused = stops(await heldIn(readSessions((await coord.store.read()).text), isoMinute()))
     published(written.coordination)
   }
   // What failed is tried again at the next heartbeat, then ever less often.
@@ -174,9 +191,9 @@ export function openReservation(group, { live = async () => group, now = Date.no
       failed += 1
     }
   }
-  // Whether the record lacks a task of the group or a sign of life.
+  // Whether the record lacks a task of the group, what it has at work or a sign of life.
   async function due() {
-    if (now() - wroteAt >= REFRESH_MS) return true
+    if (now() - wroteAt >= REFRESH_MS || JSON.stringify(await atWork()) !== marked) return true
     const { current, key } = await look()
     if (key === stamp) return false
     if ((await openTasks(await vibeSession({ targetRoot: group.path }), current, added)).some(({ id }) => !known.has(id))) return true
@@ -198,9 +215,20 @@ export function openReservation(group, { live = async () => group, now = Date.no
       if (writes) await attempt(write)
       else if (unsent && now() >= retryAt) await attempt(publish)
     }),
+    // Called before every dispatch of a worker: its unit stands as at work on the record of every device until it is
+    // integrated or released (ARCH-53). → the holds that keep it from starting; none when the record cannot be used.
+    begin: (attemptId, tasks) => serial(async () => {
+      if (ended || begun.has(attemptId)) return []
+      refused = []
+      await attempt(() => write({ starting: tasks }))
+      const stopped = refused
+      if (!stopped.length) begun.add(attemptId)
+      else if (tasks.some((id) => JSON.parse(marked).includes(id))) await attempt(write)
+      return stopped
+    }),
     // What keeps the group's tasks, and `ids` whatever its scope, from starting now, with the remote's record taken in.
-    async holds(atWork, ids) {
-      const read = await groupHolds(await live().catch(() => null) ?? group, { atWork, ids, fetch: true, added }, injected)
+    async holds(ids) {
+      const read = await groupHolds(await live().catch(() => null) ?? group, { atWork: await atWork().catch(() => []), ids, fetch: true, added }, injected)
       report(read.error)
       // A task the other session let go of is reserved at the next heartbeat.
       if (!read.error && lost.some((id) => [undefined, 'files'].includes(read.holds.get(id)?.reason))) { stamp = null; known = new Set(); lost = [] }

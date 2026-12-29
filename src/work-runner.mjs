@@ -297,7 +297,8 @@ async function runGroup(options, deps, taken) {
     group.integrationTag = groupTag(group)
     return structuredClone(group)
   })
-  const reservation = openReservation(tagged, { live: async () => (await readRuntime(context.root)).groups[tagged.id], injected: deps.coordination })
+  const reservation = openReservation(tagged, { live: async () => (await readRuntime(context.root)).groups[tagged.id], injected: deps.coordination,
+    working: async (begun) => Object.values((await readRuntime(context.root)).attempts).filter((entry) => entry.group === tagged.id && activeAttempt(entry) && begun.has(entry.id)).flatMap(unitTasks) })
   // From before the reservation is written a stop goes through its end: the run then starts and stops at once.
   const starting = new AbortController(), cancel = () => starting.abort()
   process.on('SIGINT', cancel); process.on('SIGTERM', cancel)
@@ -339,10 +340,7 @@ async function runGroup(options, deps, taken) {
   let holds = new Map(), holdEnded = false, heldByOthers = []
   const startedHere = (entry) => Boolean(entry.owner?.startsWith(`${run.id}/`))
   // Read anew for every claim: the scope can grow and another device can reserve between two of them.
-  const readHolds = async (ids) => {
-    const atWork = Object.values((await readRuntime(context.root)).attempts).filter((entry) => entry.group === group.id && activeAttempt(entry) && startedHere(entry)).flatMap(unitTasks)
-    return holds = await reservation.holds(atWork, ids)
-  }
+  const readHolds = async (ids) => holds = await reservation.holds(ids)
   const board = () => workBoard({ ...options, holds: async () => holds })
   let integrationStalled = false
   // The run's checkout (the group's planning or adopted session worktree) disappeared under it.
@@ -845,7 +843,8 @@ async function runGroup(options, deps, taken) {
     await report()
   }
   // The attempts to dispatch again whose tasks another session has by now, or its files. They wait like a unit that has
-  // not started. An attempt this run started is at work and waits for no file, but a task of it can be lost to another device.
+  // not started. An attempt this run gave to a worker is at work and waits for no file, but a task of it can be lost to
+  // another device.
   const waitingAttempts = async (attempts) => {
     const next = attempts.filter((entry) => ![...jobs.values()].some((job) => job.attempt === entry.id) &&
       (entry.status === 'changes_requested' || (entry.status === 'doing' && (startedHere(entry) || orphaned(entry)))))
@@ -929,6 +928,13 @@ async function runGroup(options, deps, taken) {
           if ((counts.get(`worker:${attempt.id}:${attempt.taskId}`) ?? 0) >= config.maxTaskRuns) {
             await transaction(context.root, (live) => { Object.assign(attemptOf(live, attempt.id), { status: 'blocked', reason: 'worker retry limit; inspect review findings' }) })
             failures.push({ attempt: attempt.id, error: 'worker retry limit' }); continue
+          }
+          // On the record of every device before its worker starts: another device can have begun a unit on its files since.
+          const stopped = await reservation.begin(attempt.id, unitTasks(attempt))
+          if (stopped.length) {
+            waiting.set(attempt.id, stopped)
+            for (const { id } of stopped) passedOver.add(id)
+            watching = true; continue
           }
           await launch('worker', attempt, slot)
         }

@@ -728,7 +728,7 @@ async function progressSection(workspace, context, root, text, injected) {
   const landed = land ? await landedTasks(root, land).catch(() => new Set()) : new Set()
   // A task another session holds and this checkout does not list still holds its files.
   const listed = new Set(tableRows(sections(text).get('tasks')).map(([id]) => id))
-  const unlisted = [...new Set([...sessions.map((row) => row.doing), ...doc.reserved.flatMap((row) => row.tasks)])].filter((id) => TASK_ID.test(id) && !listed.has(id) && !done.has(id))
+  const unlisted = [...new Set([...sessions.map((row) => row.doing), ...doc.reserved.flatMap((row) => [...row.tasks, ...row.working ?? []])])].filter((id) => TASK_ID.test(id) && !listed.has(id) && !done.has(id))
   const elsewhere = await readInOrder(unlisted, async (id) => ({ id, files: await declaredTouches(context, id).catch(() => null) }), 4)
   return projectProgress({ state: text, quotes, done, landed, parked: heldEntries(doc).flatMap((entry) => entry.refs), sessions,
     reservations: doc.reserved, unlanded: doc.unlanded, elsewhere, now })

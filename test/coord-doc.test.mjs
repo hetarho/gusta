@@ -418,3 +418,22 @@ test('mergeSessions: 한 분 안에 해제·예약·해제를 거듭해도 마�
   for (const { text } of [mergeSessions(base, ended, beat), mergeSessions(base, beat, ended)]) assert.deepEqual(reservations(text), [])
 })
 
+test('at-work: 워커가 여럿인 세션의 작업 중 태스크는 예약 줄에 실리고, 병합은 바꾼 쪽을 따르며 잃은 태스크는 빠진다', () => {
+  const working = (text, tag = 'aaaa') => readSessions(text).reserved.find((row) => row.tag === tag)?.working
+  const mark = (tasks, tag = 'aaaa') => ({ type: 'at-work', tag, tasks, now: at(1) })
+  const base = apply(PAIR, reserve('aaaa', ['T001', 'T002', 'T003']), mark(['T002', 'T001']))
+  assert.ok(base.includes(`| tag | at | lanes | tasks | working |\n|---|---|---|---|---|\n| aaaa | ${NOW} | - | T001 T002 T003 | T001 T002 |\n`))
+  assert.equal(applyEvent(base, mark(['T001', 'T002'])).changed, false)
+  // 더 예약해도 남고, 비우면 열도 사라진다. 예약 없이 작업 중인 태스크만으로도 줄이 선다.
+  assert.deepEqual(working(apply(base, reserve('aaaa', ['T004']))), ['T001', 'T002'])
+  assert.equal(apply(base, mark([])), apply(PAIR, reserve('aaaa', ['T001', 'T002', 'T003'])))
+  assert.deepEqual([working(apply(PAIR, mark(['T009']))), reservations(apply(PAIR, mark(['T009']), mark([])))], [['T009'], []])
+  assert.throws(() => applyEvent(PAIR, mark(['T001'], 'cccc')), /cccc의 행/)
+  // 한쪽만 바꾸면 그쪽, 둘 다 바꾸면 끝낸 것은 빠지고 시작한 것은 더해진다.
+  const ours = apply(base, mark(['T002', 'T003'])), theirs = apply(base, session('aaaa', { now: at(2) }), reserve('aaaa', ['T004']))
+  for (const [left, right] of [[ours, theirs], [theirs, ours]]) assert.deepEqual(working(mergeSessions(base, left, right).text), ['T002', 'T003'])
+  // 다른 기기가 먼저 가진 태스크는 예약과 함께 작업 중에서도 빠진다.
+  const won = mergeSessions(PAIR, base, apply(PAIR, reserve('bbbb', ['T002'])))
+  assert.deepEqual([reservations(won.text), working(won.text)], [['aaaa::T001 T003', 'bbbb::T002'], ['T001']])
+  assert.deepEqual(working(applyEvent(base, { type: 'reserved-keep', tag: 'aaaa', lanes: [], tasks: ['T002', 'T003'] }).text), ['T002'])
+})

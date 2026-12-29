@@ -36,6 +36,10 @@ test('a task at work holds its files before a reserved one, then the earlier res
   const working = [session('aaaa', 'T001'), session('bbbb')]
   assert.deepEqual(asked('bbbb', working, [reserved('aaaa', ['T001']), early]), ['T001 held aaaa claimed', 'T002 files aaaa T001 src/a.mjs'])
   assert.deepEqual(asked('aaaa', working, [reserved('aaaa', ['T001']), early]), ['T001 ready', 'T002 held bbbb reserved'])
+  // So does a task at work of a session with several workers, which stands on its reservation.
+  const several = [{ ...reserved('aaaa', ['T001']), working: ['T001'] }, early]
+  assert.deepEqual(asked('bbbb', both, several), ['T001 held aaaa claimed', 'T002 files aaaa T001 src/a.mjs'])
+  assert.deepEqual(asked('bbbb', [session('aaaa', '-', OLD), session('bbbb')], several), ['T001 ready', 'T002 ready'])
   // Equal times, and two tasks at work: the smaller tag.
   for (const [sessions, reservations] of [[both, [reserved('bbbb', ['T002']), reserved('aaaa', ['T001'])]], [[session('bbbb', 'T002'), session('aaaa', 'T001')], []]]) {
     assert.match(asked('aaaa', sessions, reservations)[0], /T001 ready/)
