@@ -2527,7 +2527,65 @@ test('a cut turn that goes on after a restart is a turn of its own before what w
   assert.deepEqual(events.filter(event => event.type === 'start').map(event => event.text), ['go on', 'later'])
 })
 
-test('what waited behind a cut turn that goes on is not passed into it: photos and texts start the next turn in the order sent', async t => {
+// A Claude that answers its first line while a background task starts, then answers each line that reaches it.
+// The task ends after `count` more lines.
+async function waitingBin(root, count) {
+  const bin = path.join(root, '../waiting-bin')
+  await mkdir(bin)
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
+const send = event => console.log(JSON.stringify(event))
+const tasks = (...ids) => send({ type: 'system', subtype: 'background_tasks_changed', tasks: ids.map(task_id => ({ task_id })) })
+const answer = text => {
+  send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } })
+  send({ type: 'result', subtype: 'success', session_id: 'example-session', result: text })
+}
+let lines = 0
+require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+  const { message } = JSON.parse(line), text = message.content[0].text.split('User: ').at(-1)
+  if (!lines) send({ type: 'result', subtype: 'success', session_id: 'example-session', result: '', num_turns: 0, origin: { kind: 'task-notification' } })
+  send({ type: 'system', subtype: 'init', model: 'test' })
+  send({ type: 'user', isReplay: true, message })
+  // The first answer takes a while, so that a message can come during it.
+  if (!lines++) {
+    if (text === 'go on') tasks('a')
+    return setTimeout(answer, 300, 'About ' + text + '.')
+  }
+  if (lines > ${count}) tasks()
+  answer('About ' + text + '.')
+})
+`, { mode: 0o755 })
+  return { ...process.env, PATH: bin + path.delimiter + process.env.PATH, GUSTA_ORCHESTRATOR: '', GUSTA_ROLE: '', GUSTA_VIBE_UNIT: '' }
+}
+
+test('what waited behind a cut turn that goes on is passed in the order sent once that turn has answered and waits (WEB-9)', async t => {
+  const { root, events, open, until } = await reportingChat(t)
+  const session = await open('new', { ...PASSING, whole: true, env: await waitingBin(root, 3) })
+  const turn = session.carry({ entries: [{ id: 'g', text: 'go on', images: [], again: true }, { id: 'one', text: 'one', images: [] }, { id: 'two', text: 'two', images: [] }] })
+  await until(() => events.some(event => event.type === 'start'))
+  // It comes behind those that wait.
+  await session.send('three')
+  assert.deepEqual(events.filter(event => event.type === 'passed'), [])
+  await turn
+  assert.deepEqual(events.filter(event => event.type === 'start').map(event => event.text), ['go on'])
+  assert.deepEqual(events.filter(event => event.type === 'passed' && event.text).map(event => event.text), ['one', 'two', 'three'])
+  const first = events.findIndex(event => event.type === 'passed')
+  const answered = events.findIndex(event => event.type === 'answered'), waits = events.findIndex(event => event.type === 'progress' && event.activity === 'waiting')
+  assert.equal(events[answered].text, 'About go on.')
+  assert.ok(answered < waits && waits < first)
+  assert.deepEqual(events.findLast(event => event.type === 'answer').parts.map(({ messages, text }) => [messages, text]),
+    [[['go on'], 'About go on.'], [['one'], 'About one.'], [['two'], 'About two.'], [['three'], 'About three.']])
+})
+
+test('a message with photos behind a cut turn that goes on waits for the next turn and holds no other one', async t => {
+  const { root, events, open } = await reportingChat(t)
+  const session = await open('new', { ...PASSING, env: await waitingBin(root, 1) })
+  await session.carry({ entries: [{ id: 'g', text: 'go on', images: [], again: true }, { id: 'p', text: 'look', images: [{ mediaType: 'image/png', bytes: png(1) }] }, { id: 'w', text: 'after', images: [] }] })
+  assert.deepEqual(events.filter(event => event.type === 'passed' && event.text).map(event => event.text), ['after'])
+  assert.deepEqual(events.filter(event => event.type === 'start').map(event => event.text), ['go on', 'look\n[Image 1]'])
+})
+
+test('what waited behind a cut turn that goes on and never waits is not passed into it: photos and texts start the next turn in the order sent', async t => {
   const { events, open, prompts, pictures } = await reportingChat(t)
   const session = await open('new', PASSING)
   const photo = { mediaType: 'image/png', bytes: png(1) }

@@ -191,7 +191,12 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     const rest = PROGRESS_MS - (clock.now() - painted)
     if (activity !== shown || rest <= 0) {
       dropHeld()
-      return paint(text, activity, open)
+      paint(text, activity, open)
+      if (activity === 'waiting' && holding) {
+        holding = false
+        passWaiting()
+      }
+      return
     }
     held = [text, activity, open]
     if (trailing) return
@@ -416,6 +421,8 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   let waiting = []
   // The working turn is a cut one that goes on after a restart.
   let goingOn = false
+  // That turn has not answered and waited for background work yet: what waits stays behind its first answer (WEB-9).
+  let holding = false
   const fits = entries => entries.map(entry => entry.text).join('\n\n').length <= MESSAGE_LIMIT
   const tooMuch = () => t('Waiting messages can contain up to 24,000 characters in total.', '대기 중인 메시지는 모두 합쳐 24,000자까지 보낼 수 있습니다.')
   // The working turn's own message and those passed to its session, in the order sent.
@@ -472,10 +479,10 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     waiting = waiting.filter(other => other !== entry)
     send({ type: 'waiting', id: entry.id, withdrawn: true })
   }
-  // Called whenever the session may take what waits: once it is ready, and when a message in front was withdrawn.
-  // A cut turn that goes on takes none of it: what waited then starts the next turn, in the order sent (WEB-9).
+  // Called whenever the session may take what waits: once it is ready, when a message in front was withdrawn, and when a
+  // cut turn that goes on first waits for background work. If that turn never does, what waits starts the next one.
   function passWaiting() {
-    if (goingOn) return
+    if (holding) return
     for (const entry of passable()) if (!pass(entry, () => leave(entry))) return
   }
   // Ends the exchange of the turn: what its session has not read waits, in the order sent.
@@ -619,7 +626,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     reported = null
     interrupted = false
     sent = [{ text: line, read: true }]
-    goingOn = delivered[0]?.again === true
+    goingOn = holding = delivered[0]?.again === true
     const { signal } = active, at = new Date().toISOString()
     // The turn keeps the choices it starts with, whatever it waits for before its tool runs (WEB-38).
     turnModels = fromCoordinator ? modelChoice?.() : undefined

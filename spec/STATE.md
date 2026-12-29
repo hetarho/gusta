@@ -73,9 +73,9 @@ gusta-registered: true
 | T850 | Planning puts tasks on the same files into one lane and makes one stage at a time | ARCH | - | todo |
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
 | T854 | Repair a check that failed before T810 | ARCH | - | todo |
-| T852 | A turn that goes on after a restart takes the waiting messages once it has answered | WEB ARCH | - | todo |
 | T853 | A turn that goes on after a restart shows the plan and the running work of the cut turn | ARCH WEB | T852 | todo |
 | T858 | Fix review findings of T841 | ARCH | - | todo |
+| T857 | Repair a check that failed before T856 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
