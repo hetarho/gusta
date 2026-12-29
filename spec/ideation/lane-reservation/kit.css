@@ -1,0 +1,14 @@
+:root{--canvas:#070504;--panel:#24170e;--raised:#36251a;--edge:rgb(220 198 152/.2);--ink:#ece3d3;--muted:#b0a591;--accent:#dcc698;--on:#1f1912}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.6 "Pretendard Variable","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:430px;margin:auto;padding:12px}
+.c-ViewSwitch,.c-Tabs{display:flex;gap:4px;border-bottom:1px solid var(--edge);margin-bottom:12px}
+.c-ViewSwitch span,.c-Tabs span{flex:1;text-align:center;padding:8px 0;color:var(--muted)}
+.c-ViewSwitch .on,.c-Tabs .on{color:var(--accent);border-bottom:2px solid var(--accent)}
+.c-Card{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px;margin:8px 0}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.c-TaskRow{padding:8px 0;border-top:1px solid var(--edge)}.c-TaskRow:first-child{border:0}
+.id{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--accent);margin-right:6px}
+.sub{color:var(--muted);font-size:13px}h1{font-size:20px;margin:8px 0 2px;font-weight:600}h2{font-size:16px;margin:0;font-weight:600}
+.c-ProgressBar{height:6px;border-radius:3px;background:var(--raised);margin:8px 0;overflow:hidden}.c-ProgressBar i{display:block;height:100%;background:var(--accent)}
+.c-MenuRow{display:flex;align-items:center;gap:8px;padding:12px 4px;border-top:1px solid var(--edge);margin-top:16px}.c-MenuRow b{flex:1;font-weight:400}
+.c-Chevron{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;flex:none}
