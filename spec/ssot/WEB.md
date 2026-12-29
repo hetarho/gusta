@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r94 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r95 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -544,7 +544,7 @@ gusta-first: [1, 2, 5]
 - WEB-44 [o] The owner reads and changes every GUSTA setting in the web client, for one project in its room and for every project in the lobby.
   - Project settings is a tall sheet over the conversation, opened from the room's menu →~WEB-43. The lobby's Settings has a GUSTA settings part with the values that hold for every project.
   - Both show every key of the settings registry (`src/settings.mjs`), grouped by purpose, each with its name, its key and a description.
-  - The description says what the value is and what changes when it is changed, in at most three lines. One line is enough where it says both, and a key with a fixed set of values says what each value does. ← a name and one line did not tell what a change would do
+  - The description says what the value is and what changes when it is changed, in at most three lines. One line is enough where it says both. A key with up to four fixed values says what each does, and one with more says what the set chooses and what its two ends do. ← a name and one line did not tell what a change would do
   - The description is the registry's own text in the client's two languages →~WEB-11, and `vibe settings` shows the same one →=ARCH-43. The client holds no description of its own.
   - A key with a fixed set of values is a group of buttons with the current one marked as chosen →~WEB-15. An on or off key is a switch. Any other key is a field with a Save button.
   - A change is saved at the press and the row shows that it was saved. A refused value leaves the old one and shows the reason →=WEB-35.
@@ -787,8 +787,8 @@ gusta-first: [1, 2, 5]
   - Every tab is read as the Sketch view is →=WEB-53: without a model call and starting nothing. Only Live's own buttons change something →=WEB-48.
   - Progress says how much work is left and who works on it.
     - First the number of tasks left, with how many lanes are at work and how many wait.
-    - One card for each lane that has a task left: its name, its state (at work, in review, waiting or blocked), a bar of its finished share, and `<done> / <all>` with the number left. Tasks without a lane share one card.
-    - A press on a card unfolds the lane's tasks, each with its ID, its title and its state.
+    - One card for each lane that has a task left: its name, its state (at work, in review, waiting or blocked), a bar of its finished share, and `<done> / <all>` with the number left. Tasks without a lane share one card, which shows the number left alone.
+    - A press on a card unfolds the lane's tasks, each with its ID, its title and its state in the words of a lane's state.
     - What Progress shows of tasks and lanes is what `vibe status --section progress` gives →=ARCH-43.
     - Sessions at work: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. Stop stays in the conversation →=ARCH-13.
     - Yammy candidates without a choice: one folded line with its count, not shown without one. Each leads to a new conversation →=WEB-27 with a request to show it and choose in the input box. Nothing is sent until the owner sends it.
@@ -807,7 +807,7 @@ gusta-first: [1, 2, 5]
   - Live: the card of the hosted product →~WEB-48 shows its state, the name and the date of the release that is published, and its address. The release is read from the record of the published commit. Where a newer release exists the card names it too.
   - In a room that hosts no product Live shows the newest release of the record with its date.
   - The tabs start no release and publish nothing. A release stays a request in a conversation, and publishing stays the owner's press →=WEB-48.
-  - No branch and no commit is shown, and no state of CI or of a package registry. ← reading them needs a service outside the project
+  - Change Log shows no branch and no commit, and no tab shows a state of CI or of a package registry. ← reading them needs a service outside the project
   - An external session reads Change Log of a room in its scope →=WEB-32.
 
 - WEB-56 [o] A room asks about a candidate with one card in the conversation, and lists the learned defaults and the candidates in a sheet of the menu. →=ARCH-39
@@ -1011,6 +1011,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r95 261229 WEB-44✎ WEB-54✎ WEB-55✎ Every fixed value described → up to four, else the set and its two ends. The card of tasks without a lane: bar and count → the number left alone. No commit on any tab → none on Change Log.
 - r94 261229 WEB-3✎ WEB-4✎ WEB-8✎ WEB-10✎ WEB-15✎ WEB-27✎ WEB-29✎ WEB-32✎ WEB-40✎ WEB-41✎ WEB-43✎ WEB-44✎ WEB-45✎ WEB-46✎ WEB-48✎ WEB-54✎ WEB-55✎ WEB-63+ The view Live → Status with the tabs Progress, Live and Change Log. Reports and their links → none. The inbox as a list by kind with Confirm → one entry at a time by level with Approve, Reject and Detail in Chat. Six menu rows → three. One line for a setting → a description of up to three lines. The text signs `›` and `⌄` → one drawn chevron.
 - r93 261229 WEB-10✎ WEB-29✎ The dot on the lobby's row stood for an unread notice → it stands for an unread result of a lobby conversation, and an unread notice has a second dot in the positive tone. The unread dot in the list of all notices: accent → the notice dot.
 - r92 261229 WEB-10✎ The lobby's row on home showed the summary of the newest project notice → it shows the title and the time of the lobby's last conversation, and a dot while a notice is unread.

@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r81 | Development and verification rules for the GUSTA kit.
+> r82 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -731,12 +731,12 @@ gusta-first: [1, 3, 5]
   - `vibe status` names a session that did not finish from the run record of this machine and from the coordination record. No file in the working tree marks one.
   - An inbox line that the owner settled is kept by the Git history of the coordination branch alone. The log keeps its newest 20 lines, and no file collects settled lines. ← a decision that holds is in the SSOT or in its task, and the settled line is only the owner's answer to it
   - `gusta migrate` removes the tracked report files of a project that still has `spec/reports/`, in one migration. Git history keeps them.
-    - A report that is untracked, that has an uncommitted change or that is still open (`to:-`) stays and is named. ← history holds neither of the first two, and a session of an older version still writes the third
+    - A report that is untracked, that has an uncommitted change, or that is open (`to:-`) while a session of its tag is registered in the coordination record, stays and is named. ← history holds neither of the first two, and a session of an older version still writes the third
   - A branch made before this rule may differ from the land branch in `spec/reports/` alone. It has landed →=ARCH-33, and a change of that folder alone, the removal included, is no release →~ARCH-37.
   - Lint neither checks nor refuses a file under `spec/reports/`. ← a session of an older version may still write one beside a newer one
 - ARCH-48 [o] An inbox line says its level, why it needs a choice, what the product becomes and the detail. ← the owner could not judge a line that began with its detail
   - Three parts of text, each in the owner's language →=ARCH-35:
-    - why: one sentence on why this needs the owner's choice.
+    - why: one sentence on why this needs the owner's choice. The CLI refuses one that is longer than its limit, and a result likewise.
     - result: one sentence on what the product becomes when the entry is approved.
     - detail: the question, the option taken, the alternatives and the reason, and for parked work what it needs.
   - A level from 1 to 4 says who must judge:
@@ -767,16 +767,18 @@ gusta-first: [1, 3, 5]
     | decided | keeps what was decided: the line leaves the inbox | a request to change it to another option, which says whether it is built already |
     | suggest | a request for a task | drops it: the line leaves the inbox |
     | parked, waiting | a request to go on with the recommended option | a request to settle it another way |
+  - A reject on a decided line counts it as built when the task it names is done and landed.
   - A line that leaves the inbox without a request leaves one line in the log.
   - A request is the entry with the owner's answer, kept in the coordination record. It starts nothing by itself. `vibe status` counts the waiting requests, and the next planning that the owner starts takes them as its request.
   - An approved level 1 entry is the owner's decision for that entry alone. It approves no other entry and no later case.
-  - A line that only waits for its `until` command is settled by that command and takes no answer.
+  - A line of the kind waiting that has an `until` clause is settled by that command and takes no answer.
   - Approve for a whole level answers every entry of that level with approve. Never level 1, and never a line without a level →=ARCH-48.
     - Before it acts the CLI tells how many entries stay as they are and how many become requests.
   - An answer can be taken back, for one entry or for a level: its lines return to the inbox as they were and its requests go. Not once a planning has taken one of its requests.
   - One answer is one coordination event. A line that changed or was settled since it was read is skipped and reported, and the other lines are still answered.
 
 ## chg
+- r82 261229 ARCH-47✎ ARCH-48✎ ARCH-49✎ An open report stayed → only while its session is registered. Added: a limit on the length of why and result, what built means for a reject, and that only a line of the kind waiting with an `until` clause takes no answer.
 - r81 261229 ARCH-47✎ Agent checks in the run record → a task's own in its result, the final gate's in the run record. The summary named the checks that did not run → also those that did not pass. Added: a change of `spec/reports/` alone is no release.
 - r80 261229 ARCH-18✎ ARCH-21✎ ARCH-35✎ ARCH-41✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ ARCH-47+ ARCH-48+ ARCH-49+ One report for each autopilot run → none, each fact in one place. An inbox line of free text → a subject with a derived level, why, result and detail. Confirm alone → approve and reject carried out by the core. Added to the core: progress by lane and the description of a setting.
 - r79 261229 ARCH-33✎ ARCH-34✎ A landed worktree was removed while a sketch server showed wireframes from it → it stays until that server ends.
