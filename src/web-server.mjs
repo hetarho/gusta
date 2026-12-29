@@ -325,6 +325,7 @@ export async function createWebServer({ env = process.env, root, settings, insta
   let server
   let loopback
   let closing
+  let interval // The interval of Yammy as a timer, where the talk of its runs is served.
 
   async function answer(req, res) {
     const { method, headers } = req
@@ -449,6 +450,9 @@ export async function createWebServer({ env = process.env, root, settings, insta
       if (yammy) {
         started.push(context.services.yammy = await yammy.create(context))
         addRoutes(routes, yammy.routes(context, context.services.yammy))
+        // After the talk, which starts its runs, so that it ends before it (ARCH-50).
+        const timed = await load('./host-yammy.mjs')
+        if (timed) started.push(interval = await timed.create({ ...context, log }))
       }
       // After every service: a pass sweeps the rooms' workspaces and tells the rooms (ARCH-33).
       const sweep = context.services.projects && context.services.rooms && await load('./host-sweep.mjs')
@@ -483,7 +487,7 @@ export async function createWebServer({ env = process.env, root, settings, insta
     const told = what => error => log(`${what}: ${error?.name} ${error?.code ?? ''}\n`)
     rooms?.resume?.().catch(told('The rooms with a working run did not open'))
     // A Yammy run that the last stop interrupted goes on. It waits for the start check of a move by itself.
-    yammy?.resume().catch(told('The Yammy runs of the projects do not go on'))
+    const resumed = yammy?.resume().catch(told('The Yammy runs of the projects do not go on'))
     // The server starts the daily read of every account's usage (ARCH-16) and never waits for it. `gusta vps serve`
     // asks for it: a server that a test creates asks no tool of the machine.
     if (deps.dailyUsageRead) Promise.resolve().then(() => accounts?.readDaily?.()).catch(told('The daily usage read did not start'))
@@ -498,7 +502,12 @@ export async function createWebServer({ env = process.env, root, settings, insta
     }
     // Both start work that a move that still can go back would cut (WEB-20).
     Promise.resolve(owner?.moveOver?.()).then(() => closing || Promise.all([
-      updating().then(tries => closing || rooms?.deliverKept?.(tries)),
+      updating().then(tries => {
+        if (closing) return undefined
+        // A run that is due starts once the runs of before go on, or one would be followed twice. It is not waited for here.
+        Promise.resolve(resumed).then(() => interval?.begin(tries)).catch(told('The interval of Yammy did not start'))
+        return rooms?.deliverKept?.(tries)
+      }),
       lobby?.deliverKept?.(),
     ])).catch(told('What waited over the restart is not delivered yet'))
     return { context, control, close }

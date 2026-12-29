@@ -6,6 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { openConversation, PLANNER, SERVER } from '../src/conversations.mjs'
+import { create as createTimer } from '../src/host-yammy.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
 import { CONTRACT, projectId } from '../src/web-contract.mjs'
 import { createJournal } from '../src/web-journal.mjs'
@@ -434,6 +435,23 @@ test('a held room starts no run, and one that is held between two turns waits', 
   assert.equal(updated, 'updated')
   assert.equal(room.frames('start')[1].text, 'Go on.')
   assert.deepEqual(await states(), ['working', 'working', 'working'])
+})
+
+test('a run at the interval that the room refuses leaves no conversation, line or notice', async t => {
+  const room = setup(t), { rooms } = await room.start(), logs = []
+  const timer = createTimer({ env: {}, log: text => logs.push(text), services: room.services,
+    deps: { yammyTimer: { due: async () => ({ due: true }), timers: { set() {}, clear() {} } } } })
+  lockKit(room.root, '0.0.1')
+  await timer.begin()
+  timer.dispose()
+  lockKit(room.root)
+  rooms.startable = async () => null
+  const next = createTimer({ env: {}, log: text => logs.push(text), services: room.services,
+    deps: { yammyTimer: { due: async () => ({ due: true }), timers: { set() {}, clear() {} } } } })
+  await next.begin()
+  next.dispose()
+  assert.deepEqual(logs, ['held', 'quota'].map(reason => `The Yammy run at the interval is put off in project ${room.id}: ${reason}.\n`))
+  assert.deepEqual([(await room.state()).run, (await room.services.conversations.list(room.place, { limit: Infinity })).conversations, room.notices(), room.frames('notice')], [null, [], [], []])
 })
 
 test('a start is refused with its reason', async t => {
