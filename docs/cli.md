@@ -298,7 +298,7 @@ npx @haeram/gusta vibe status --tag k3f9        # 다른 세션·기기(브랜�
 npx @haeram/gusta vibe status --tag k3f9 --compact --json   # 시작 대화용 태스크 표
 npx @haeram/gusta vibe loop --tag k3f9 --dry-run --compact --json  # 같은 배정이 이어지면 한 번만 표시
 npx @haeram/gusta vibe status --section route   # 스킬을 고를 때 볼 것만: route·settings.unset·attention·counts.inbox (진입 스킬 gusta가 씀)
-npx @haeram/gusta vibe status --section progress   # 남은 태스크 수(remaining)·lane마다의 상태(lanes)·working·waiting만
+npx @haeram/gusta vibe status --section progress   # 아무 세션도 쥐지 않은 태스크와 세션별 예약 수만 ([예약](#예약))
 npx @haeram/gusta vibe brief T012                # 태스크가 기대는 결정 블록·전역 규칙·flow·constraints·stale base 이후 chg
 npx @haeram/gusta vibe sketch serve tag-filter  # gusta-sketch 와이어프레임(.tmp/sketch/tag-filter/)을 127.0.0.1 포트 하나로 — 살아 있으면 재사용, 기본 8시간 뒤 종료
 npx @haeram/gusta vibe sketch status            # 기록된 스케치 서버와 alive
@@ -314,11 +314,13 @@ npx @haeram/gusta vibe push                     # 끝난 작업을 병합하고,
 npx @haeram/gusta vibe deploy                   # '배포해줘': deploy 브랜치를 land로 fast-forward
                                                 # 둘 다 결과에 version을 싣는다: SETTINGS version이 auto면 운영 브랜치가 전진할 때 올린 {from,to,level}, 아니면 {skipped: 이유}
 npx @haeram/gusta vibe beat --tag k3f9 --mode autopilot  # 조정 브랜치에 이 세션 행 쓰기·갱신 (--doing T012|-, --end로 삭제하고 통합 참여도 닫음) — 커밋할 것 없음
-npx @haeram/gusta vibe task reserve --tag k3f9 --count 2  # 다음 태스크 번호 예약: 기획 브랜치·이 clone의 worktree·다른 기기 예약보다 큰 번호를 한 번만
+npx @haeram/gusta vibe task reserve --tag k3f9 --count 2  # 다음 태스크 번호 받기: 기획 브랜치·이 clone의 worktree·다른 기기 예약보다 큰 번호를 한 번만 (작업 예약은 vibe claim --lanes)
 npx @haeram/gusta vibe task start T012 --tag k3f9  # 단독 선점: 조정 브랜치에서 먼저 잡고 태스크·STATE 행을 doing으로 (todo·dep 완료만, 남이 잡았으면 거절, /gusta start의 시작 대화가 부르면 거절하고 vibe loop를 안내)
 npx @haeram/gusta vibe task done T012 --tag k3f9   # done@날짜·tasks/done 이동·STATE 행·next, 조정 브랜치에 log·unlanded (미체크·빈 result면 거절, 커밋은 호출자)
 npx @haeram/gusta vibe task gaps T012 T013       # 빈틈 읽기: 태스크마다 읽기 전용 세션 하나가 남은 결정(open)과 충돌(conflicts)을 돌려줌 ([옵션](#빈틈-읽기), --dry-run은 배정만)
-npx @haeram/gusta vibe claim --tag a1b2 --task T001 # 조정 브랜치에서 선점만 (push 대상·깨끗한 트리 불필요). 거절이면 exit 1과 claim.owner·reason(claimed|unlanded)
+npx @haeram/gusta vibe claim --tag a1b2 --task T001 # 조정 브랜치에서 선점만 (push 대상·깨끗한 트리 불필요). 거절이면 exit 1과 claim.owner·reason(claimed|reserved|files|unlanded)
+npx @haeram/gusta vibe claim --tag a1b2 --lanes 'cart search' --tasks 'T004 T007'  # 작업 예약: lane의 열린 태스크와 태스크를 통째로 (--lanes·--tasks 하나만도 가능)
+npx @haeram/gusta vibe claim --tag a1b2 --release   # 예약만 끝냄 (세션은 계속)
 npx @haeram/gusta vibe inbox add --kind decided --ref T012 --about experience --why '<owner가 골라야 하는 이유>' --result '<승인하면 제품이 어떻게 되는지>' --detail '<질문·고른 안·다른 안·이유>'  # 결정함 한 줄 (날짜·단계는 CLI). --tag <tag> 가능
 npx @haeram/gusta vibe inbox add --kind waiting --ref T012 --about quality --file <path> --until '<command>'  # 따옴표가 섞이면 파일에 why:·result:·detail: 세 줄. --until은 parked|waiting의 원인이 사라졌는지 확인하는 명령
 npx @haeram/gusta vibe inbox add --line '<완성된 줄>'  # 이미 완성된 한 줄 (--kind·--ref 없이)
@@ -391,10 +393,40 @@ batch/group 검사(`vibe check --tier batch|group`)이 실패하면 결과의 `n
 | `others[]` | 다른 세션의 행 — `branch`·`commit`과 `pushed`(그 커밋이 원격에 있는지, `false`면 아직 push 안 됨)·`stale` |
 | `planAhead` | 현재 HEAD에 없는 STATE·태스크 변경이 있는 기획 브랜치. 전용 작업 공간에서 `plan-sync` 후 다시 확인 |
 | `unlanded[]` | 끝났지만 아직 land에 들어가지 않은 태스크와 그것을 가진 브랜치·커밋 |
-| `held[]` | `runnable`에서 뺀 태스크와 이유 — `claimed`(다른 세션이 진행 중)·`unlanded`·`landed`(land에는 이미 끝나 있음: 먼저 sync) |
+| `held[]` | `runnable`에서 뺀 태스크와 이유 — `claimed`(다른 세션이 진행 중)·`reserved`(예약함, lane으로면 `lane`)·`files`(이 태스크가 적은 파일 `file`을 다른 세션이 쥠)·`unlanded`·`landed`(land에는 이미 끝나 있음: 먼저 sync) |
 | `taskChecks` | 이 clone의 태스크 검사(`vibe check --tier task`, 명령마다 최근 10회 실측·캐시 적중 제외) — `runs`·`ms` 합계와 `slow`(평균 60초 초과·2회 이상인 `{command, runs, avgMs}`: 마감의 전체 검사로 옮길 후보, 정하는 것은 사람). ARCH batch에만 있는 명령은 빠지고, 기록이 없으면 키가 없다 |
 | `coordination` | `legacy`(이관 전 STATE에 남은 옛 섹션)·`lost`(다른 기기가 먼저 올려 풀린 선점)·`contested`·`push`(원격 반영 상태, 원격 실패 뒤 쉬는 중이면 `backoff`의 이유·다시 시도할 시각)·`error`(조정 브랜치를 쓸 수 없는 이유) |
 | `remaining[].run` | 태스크 인용줄의 실행 추천 `<tool>/<model>@<effort>` — 적힌 태스크에만 있다(`board --json`의 `tasks[].run`은 없으면 `null`) |
+
+### 예약
+
+세션은 받은 일을 한 번에 예약합니다. 다른 세션은 예약된 태스크와 같은 파일의 태스크를 시작하지 않습니다. 예약은 조정 브랜치에 있어 모든 기기에서 보입니다. 태스크 번호를 받는 `vibe task reserve`와는 다른 일입니다.
+
+| 누가 | 무엇을 |
+|---|---|
+| `--tasks`나 요청을 받은 `vibe loop` | 시작할 때 그 범위 전부 |
+| 범위 없는 `vibe loop` | 다음에 할 lane 하나나 lane 없는 태스크 하나. 끝나면 놓음 |
+| 작업 묶음(`work run`) | 묶음의 태스크 전부를 세션 하나로. 실행기가 끝나면 놓음 |
+| 사람이 모는 세션 | `vibe claim --lanes`·`--tasks`로 할 일 전부 |
+
+- 예약은 통째로 됩니다. 다른 세션이 일부를 쥐었으면 아무것도 예약하지 않고 태스크와 보유 세션을 알립니다(`claim.task`·`owner`·`reason`, lane이면 `lane`).
+- 성공하면 `reserved`(`tag`·`at`·`lanes`·`tasks`), 오래된 세션에서 넘겨받았으면 `released`, 다른 기기가 먼저 가져간 태스크는 `lost`를 돌려줍니다. `lost`가 아닌 나머지는 예약된 채입니다.
+- 예약한 lane에 더해진 태스크도 함께 쥡니다.
+- 같은 파일을 적은 태스크는 그 파일이 풀릴 때까지 기다립니다. 작업 중인 태스크가 예약보다, 앞선 예약이 뒤 예약보다 먼저입니다.
+- 끝난 태스크는 파일을 쥐지 않습니다. 파일을 적지 않은 태스크는 기다리지도 붙잡지도 않습니다.
+- 예약은 세션이 끝나거나, `--release`하거나, 90분 넘게 신호가 없으면 끝납니다.
+
+`held-by-others`는 남은 일을 다른 세션이 쥐고 있어 끝났다는 뜻입니다(`vibe loop`의 `reason`, `work run`의 결과). 실행은 다른 태스크를 먼저 하고, 기다리는 것만 남으면 마감 시간 안에서 모델을 부르지 않고 기다립니다. 시작할 때 범위의 일부를 다른 세션이 쥐고 있으면 `vibe loop`는 기다리지 않고 바로 끝납니다. 결과가 태스크·보유 세션·파일을 알려 주며, 그 세션이 끝나거나 놓은 뒤 다시 실행합니다.
+
+`vibe status --section progress`는 원격에 묻지 않고 다음을 돌려줍니다.
+
+| 키 | 뜻 |
+|---|---|
+| `remaining` | 열린 태스크 수 |
+| `free`·`ready` | 아무 세션도 쥐지 않은 태스크 수, 그중 지금 시작할 수 있는 수 |
+| `lanes[]` | 쥐지 않은 태스크를 lane별로 — `lane`(없으면 `null`)·`free`·`ready`·`tasks[]` |
+| `lanes[].tasks[]` | `id`·`title`·`state`: `ready`(시작 가능)·`files`(`tag` 세션의 파일을 기다림)·`waiting`(다른 태스크를 기다림)·`blocked` |
+| `reservations[]` | 살아 있는 세션마다 `tag`·`reserved`(예약한 태스크 수)·`finished`(그중 끝난 수) |
 
 ### agents 정책
 

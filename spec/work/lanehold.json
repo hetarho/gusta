@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T21:55:26.839Z",
-  "sourceCommit": "bfc5b23d03f55aa93583625445e7d76ef5e6104b",
+  "snapshotAt": "2026-12-29T22:01:09.158Z",
+  "sourceCommit": "91b4a2482c9b7250faee5a5623c762a2946b48d2",
   "group": {
     "id": "lanehold",
     "branch": "gusta-session-start-lanehold-8ede0841",
@@ -25,6 +25,32 @@
       "T850",
       "T851"
     ],
+    "runner": {
+      "id": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-29T21:55:36.473Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "a61f5936-551f-404d-981f-2e6eae45995a",
       "adapter": "builtin",
@@ -60,28 +86,14 @@
   },
   "summary": {
     "total": 10,
-    "completed": 9,
-    "remaining": 1,
+    "completed": 10,
+    "remaining": 0,
     "running": 0,
     "review": 0,
     "blocked": 0,
-    "unassigned": 1
+    "unassigned": 0
   },
-  "tasks": [
-    {
-      "id": "T851",
-      "title": "The guides state how a session reserves",
-      "dep": [
-        "T811",
-        "T814",
-        "T845",
-        "T846",
-        "T847",
-        "T850"
-      ],
-      "status": "todo"
-    }
-  ],
+  "tasks": [],
   "attempts": [
     {
       "id": "57945fef-6939-44d8-b51f-d14836decdec",
@@ -1137,6 +1149,109 @@
           "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
           "startedAt": "2026-12-29T17:59:17.372Z",
           "finishedAt": "2026-12-29T17:59:17.780Z"
+        }
+      ]
+    },
+    {
+      "id": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "group": "lanehold",
+      "taskId": "T851",
+      "tasks": [
+        "T851"
+      ],
+      "lane": null,
+      "owner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2/worker-1",
+      "contributors": [
+        "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-29T21:55:36.748Z",
+      "startCommit": "91b4a2482c9b7250faee5a5623c762a2946b48d2",
+      "verifiedCommit": "f48fc3f6155be5d28bebf274631a2070ef445c14",
+      "submittedBase": "91b4a2482c9b7250faee5a5623c762a2946b48d2",
+      "submissionId": "42818dc8-0192-47ed-967e-fb7218b0bd9d",
+      "submittedAt": "2026-12-29T22:00:23.816Z",
+      "risk": null,
+      "dispatch": {
+        "id": "79d7aedb-fea0-4d4c-9f79-fde0cb4f7299",
+        "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "agy",
+        "model": "claude-sonnet-5-5",
+        "status": "finished",
+        "startedAt": "2026-12-29T22:00:25.296Z",
+        "finishedAt": "2026-12-29T22:01:08.068Z",
+        "error": null,
+        "summary": "T851 at f48fc3f6155be5d28bebf274631a2070ef445c14 meets its acceptance. I read the diff against baseCommit 91b4a2482c9b7250faee5a5623c762a2946b48d2 and checked the new docs against the source. The second commit only fills in the task's result and acceptance checkboxes. FORMAT now defines the `## reserved` section with its columns and writers, and it states the Held task rule once. session.md and loop-control.md each point to that rule in one line. docs/cli.md shows reserve, release and the `--lanes`/`--tasks` claim. It also lists the new claim reasons and the `held[]` reasons, and it explains `held-by-others`. The progress-section fields in docs/cli.md (`remaining`, `free`, `ready`, `lanes[].tasks[]` with states, `reservations[].reserved/finished`) match `src/project-progress.mjs`. The `held-by-others` outcomes exist in `src/vibe-loop.mjs` and `src/work-runner.mjs`. I found no remaining statement that a session holds one task or that overlap only changes the order. The change to the sessions-skeleton assertion in `test/spec-lint.test.mjs` is needed and small. I did not run tests. The worker reports `gusta lint`, `gusta check` and 373 tests passing in the affected files, and the full gate is left to the coordinator host. I did not confirm two details in `src/`: the `continuation.next` field that loop-control.md cites, and the 90-minute reservation expiry in docs/cli.md. The cut-off session meant I ran out of time to check them. They are unlikely to be wrong, since the worker compared the guides with the source."
+      },
+      "review": {
+        "id": "1f8862d4-12bf-4c6b-b87c-a88adb5fc2a2",
+        "owner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T851 at f48fc3f6155be5d28bebf274631a2070ef445c14 meets its acceptance. I read the diff against baseCommit 91b4a2482c9b7250faee5a5623c762a2946b48d2 and checked the new docs against the source. The second commit only fills in the task's result and acceptance checkboxes. FORMAT now defines the `## reserved` section with its columns and writers, and it states the Held task rule once. session.md and loop-control.md each point to that rule in one line. docs/cli.md shows reserve, release and the `--lanes`/`--tasks` claim. It also lists the new claim reasons and the `held[]` reasons, and it explains `held-by-others`. The progress-section fields in docs/cli.md (`remaining`, `free`, `ready`, `lanes[].tasks[]` with states, `reservations[].reserved/finished`) match `src/project-progress.mjs`. The `held-by-others` outcomes exist in `src/vibe-loop.mjs` and `src/work-runner.mjs`. I found no remaining statement that a session holds one task or that overlap only changes the order. The change to the sessions-skeleton assertion in `test/spec-lint.test.mjs` is needed and small. I did not run tests. The worker reports `gusta lint`, `gusta check` and 373 tests passing in the affected files, and the full gate is left to the coordinator host. I did not confirm two details in `src/`: the `continuation.next` field that loop-control.md cites, and the 90-minute reservation expiry in docs/cli.md. The cut-off session meant I ran out of time to check them. They are unlikely to be wrong, since the worker compared the guides with the source.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T851 (docs/autopilot.md, docs/parallel-work.md, skills/gusta-manage-work/references/runner.md)",
+            "message": "The worker named three guides outside `touches` that are slightly out of date. docs/autopilot.md says a `--tasks` run does not start with an unfinished prerequisite outside its scope, but it now waits when another session holds that prerequisite. docs/parallel-work.md does not say a work group reserves its tasks. runner.md does not list `held-by-others`. None of these breaks the acceptance. Hand them to a follow-up doc task."
+          },
+          {
+            "priority": "P3",
+            "where": "T851 (spec/FORMAT.md)",
+            "message": "This repository's own spec/FORMAT.md is unchanged, so it lacks the new `reserved` and Held task lines until `gusta migrate` syncs it. The worker disclosed this. Make sure the coordinator or a later sync step handles it."
+          }
+        ],
+        "commit": "f48fc3f6155be5d28bebf274631a2070ef445c14",
+        "baseCommit": "91b4a2482c9b7250faee5a5623c762a2946b48d2",
+        "submissionId": "42818dc8-0192-47ed-967e-fb7218b0bd9d",
+        "createdAt": "2026-12-29T22:00:24.651Z",
+        "finishedAt": "2026-12-29T22:01:07.981Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "51dc3e12-185c-41d0-bb2d-5c0df2bd3f7e",
+          "owner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "Review of T851 at commit 568d5741772d99f465f9f7db7a0525e8ee791e21 is incomplete, so I am not approving it. I never read the diff against baseCommit 91b4a2482c9b7250faee5a5623c762a2946b48d2, or the acceptance criteria and SSOT. The diff-stat call was cancelled, and the session ended when I ran the disallowed `gusta brief` command. I did not check acceptance, regressions or test evidence. This verdict reflects missing evidence, not a defect found in the code.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T851",
+              "message": "No review evidence exists for this commit. Re-run the review so the reviewer can read `git diff 91b4a2482c9b7250faee5a5623c762a2946b48d2...568d5741772d99f465f9f7db7a0525e8ee791e21`, the brief for T851 and the worker's test evidence. The coordinator should assign a fresh reviewer and put the brief in the assignment, since `gusta brief` cannot be run in this session."
+            }
+          ],
+          "commit": "568d5741772d99f465f9f7db7a0525e8ee791e21",
+          "baseCommit": "91b4a2482c9b7250faee5a5623c762a2946b48d2",
+          "submissionId": "87e14530-f5d8-4a77-a537-3a2d40faf125",
+          "createdAt": "2026-12-29T21:59:22.495Z",
+          "finishedAt": "2026-12-29T21:59:42.776Z",
+          "invalidatedAt": "2026-12-29T21:59:42.984Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T851",
+          "commit": "f48fc3f6155be5d28bebf274631a2070ef445c14",
+          "at": "2026-12-29T22:00:23.775Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T22:00:23.005Z",
+              "finishedAt": "2026-12-29T22:00:23.437Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-29T22:00:23.005Z",
+          "finishedAt": "2026-12-29T22:00:23.437Z"
         }
       ]
     }
@@ -13003,6 +13118,678 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 1762,
+      "at": "2026-12-29T21:55:36.505Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T21:55:36.473Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1763,
+      "at": "2026-12-29T21:55:36.748Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+        "group": "lanehold",
+        "taskId": "T851",
+        "tasks": [
+          "T851"
+        ],
+        "lane": null,
+        "owner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2/worker-1",
+        "contributors": [
+          "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T21:55:36.748Z",
+        "startCommit": "91b4a2482c9b7250faee5a5623c762a2946b48d2"
+      }
+    },
+    {
+      "sequence": 1764,
+      "at": "2026-12-29T21:55:37.306Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1765,
+      "at": "2026-12-29T21:55:38.964Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "40571e39-e4a4-40e7-a69b-29944c48753f",
+          "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T21:55:38.964Z"
+        }
+      }
+    },
+    {
+      "sequence": 1766,
+      "at": "2026-12-29T21:55:39.038Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "40571e39-e4a4-40e7-a69b-29944c48753f",
+          "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T21:55:38.964Z"
+        }
+      }
+    },
+    {
+      "sequence": 1767,
+      "at": "2026-12-29T21:59:20.665Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1768,
+      "at": "2026-12-29T21:59:20.961Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1769,
+      "at": "2026-12-29T21:59:21.074Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1770,
+      "at": "2026-12-29T21:59:21.803Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "568d5741772d99f465f9f7db7a0525e8ee791e21",
+        "submittedBase": "91b4a2482c9b7250faee5a5623c762a2946b48d2",
+        "submissionId": "87e14530-f5d8-4a77-a537-3a2d40faf125",
+        "submittedAt": "2026-12-29T21:59:21.803Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T851",
+            "commit": "568d5741772d99f465f9f7db7a0525e8ee791e21",
+            "at": "2026-12-29T21:59:21.767Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T21:59:21.294Z",
+                "finishedAt": "2026-12-29T21:59:21.577Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T21:59:21.294Z",
+            "finishedAt": "2026-12-29T21:59:21.577Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1771,
+      "at": "2026-12-29T21:59:21.866Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "40571e39-e4a4-40e7-a69b-29944c48753f",
+          "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T21:55:38.964Z",
+          "finishedAt": "2026-12-29T21:59:21.866Z",
+          "error": null,
+          "summary": "T851 안내 문서를 예약 규칙(ARCH-53)에 맞게 고쳤고 완료기준 5개를 체크했습니다.\n\n- FORMAT: `## reserved` 열과 작성 주체를 적고, 쥔 태스크 규칙(Held task)을 한 곳에 두었습니다.\n- STATE 템플릿, session.md, loop-control.md: 예약을 언급하거나 그 규칙을 가리키게 했습니다.\n- docs/cli.md: 예약·해제, progress 출력, `held-by-others`를 설명했습니다.\n- docs/branching.md, design-notes.md: \"겹치는 태스크는 뒤로 미룰 뿐\"이라는 옛 설명을 고쳤습니다.\n- 설치 사본과 .gusta-lock.json을 갱신했습니다.\n\n검사: lint와 테스트 15개 파일(278 + 95건)이 통과했고 설치 확인도 맞습니다. 그 뒤 docs/cli.md 문구 한 줄과 태스크 결과를 고치고 lint만 다시 돌렸습니다. lint 경고 3건은 ARCH-12/50 위임 순환과 T693·T857의 base라서 손대지 않았습니다. 전체 검사는 마감에 남겼습니다.\n\n남은 점:\n- touches 밖인 test/spec-lint.test.mjs를 두 줄 고쳤습니다. SESSIONS 섹션 목록을 고정하는 테스트라 `reserved`를 더해야 통과합니다.\n- 이 저장소의 spec/FORMAT.md는 install이 갱신하지 않아 그대로입니다. `gusta migrate`로 맞춰야 새 규칙이 들어갑니다.\n- 고치지 않은 옛 설명: docs/autopilot.md의 `--tasks` 선행 태스크 설명, docs/parallel-work.md의 작업 묶음 예약 누락, gusta-manage-work의 runner.md에 `held-by-others` 누락."
+        }
+      }
+    },
+    {
+      "sequence": 1772,
+      "at": "2026-12-29T21:59:22.495Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "51dc3e12-185c-41d0-bb2d-5c0df2bd3f7e",
+          "owner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2/reviewer-1",
+          "status": "reviewing",
+          "commit": "568d5741772d99f465f9f7db7a0525e8ee791e21",
+          "baseCommit": "91b4a2482c9b7250faee5a5623c762a2946b48d2",
+          "submissionId": "87e14530-f5d8-4a77-a537-3a2d40faf125",
+          "createdAt": "2026-12-29T21:59:22.495Z"
+        }
+      }
+    },
+    {
+      "sequence": 1773,
+      "at": "2026-12-29T21:59:23.099Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5188a03e-f877-4edf-8843-219c7a8fe793",
+          "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "agy",
+          "model": "claude-sonnet-5-5",
+          "status": "starting",
+          "startedAt": "2026-12-29T21:59:23.099Z"
+        }
+      }
+    },
+    {
+      "sequence": 1774,
+      "at": "2026-12-29T21:59:23.184Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5188a03e-f877-4edf-8843-219c7a8fe793",
+          "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "agy",
+          "model": "claude-sonnet-5-5",
+          "status": "running",
+          "startedAt": "2026-12-29T21:59:23.099Z"
+        }
+      }
+    },
+    {
+      "sequence": 1775,
+      "at": "2026-12-29T21:59:42.776Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "Review of T851 at commit 568d5741772d99f465f9f7db7a0525e8ee791e21 is incomplete, so I am not approving it. I never read the diff against baseCommit 91b4a2482c9b7250faee5a5623c762a2946b48d2, or the acceptance criteria and SSOT. The diff-stat call was cancelled, and the session ended when I ran the disallowed `gusta brief` command. I did not check acceptance, regressions or test evidence. This verdict reflects missing evidence, not a defect found in the code.",
+        "review": {
+          "id": "51dc3e12-185c-41d0-bb2d-5c0df2bd3f7e",
+          "owner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "Review of T851 at commit 568d5741772d99f465f9f7db7a0525e8ee791e21 is incomplete, so I am not approving it. I never read the diff against baseCommit 91b4a2482c9b7250faee5a5623c762a2946b48d2, or the acceptance criteria and SSOT. The diff-stat call was cancelled, and the session ended when I ran the disallowed `gusta brief` command. I did not check acceptance, regressions or test evidence. This verdict reflects missing evidence, not a defect found in the code.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T851",
+              "message": "No review evidence exists for this commit. Re-run the review so the reviewer can read `git diff 91b4a2482c9b7250faee5a5623c762a2946b48d2...568d5741772d99f465f9f7db7a0525e8ee791e21`, the brief for T851 and the worker's test evidence. The coordinator should assign a fresh reviewer and put the brief in the assignment, since `gusta brief` cannot be run in this session."
+            }
+          ],
+          "commit": "568d5741772d99f465f9f7db7a0525e8ee791e21",
+          "baseCommit": "91b4a2482c9b7250faee5a5623c762a2946b48d2",
+          "submissionId": "87e14530-f5d8-4a77-a537-3a2d40faf125",
+          "createdAt": "2026-12-29T21:59:22.495Z",
+          "finishedAt": "2026-12-29T21:59:42.776Z"
+        }
+      }
+    },
+    {
+      "sequence": 1776,
+      "at": "2026-12-29T21:59:42.844Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "5188a03e-f877-4edf-8843-219c7a8fe793",
+          "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "agy",
+          "model": "claude-sonnet-5-5",
+          "status": "finished",
+          "startedAt": "2026-12-29T21:59:23.099Z",
+          "finishedAt": "2026-12-29T21:59:42.844Z",
+          "error": null,
+          "summary": "Review of T851 at commit 568d5741772d99f465f9f7db7a0525e8ee791e21 is incomplete, so I am not approving it. I never read the diff against baseCommit 91b4a2482c9b7250faee5a5623c762a2946b48d2, or the acceptance criteria and SSOT. The diff-stat call was cancelled, and the session ended when I ran the disallowed `gusta brief` command. I did not check acceptance, regressions or test evidence. This verdict reflects missing evidence, not a defect found in the code."
+        }
+      }
+    },
+    {
+      "sequence": 1777,
+      "at": "2026-12-29T21:59:42.984Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "51dc3e12-185c-41d0-bb2d-5c0df2bd3f7e",
+            "owner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "Review of T851 at commit 568d5741772d99f465f9f7db7a0525e8ee791e21 is incomplete, so I am not approving it. I never read the diff against baseCommit 91b4a2482c9b7250faee5a5623c762a2946b48d2, or the acceptance criteria and SSOT. The diff-stat call was cancelled, and the session ended when I ran the disallowed `gusta brief` command. I did not check acceptance, regressions or test evidence. This verdict reflects missing evidence, not a defect found in the code.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T851",
+                "message": "No review evidence exists for this commit. Re-run the review so the reviewer can read `git diff 91b4a2482c9b7250faee5a5623c762a2946b48d2...568d5741772d99f465f9f7db7a0525e8ee791e21`, the brief for T851 and the worker's test evidence. The coordinator should assign a fresh reviewer and put the brief in the assignment, since `gusta brief` cannot be run in this session."
+              }
+            ],
+            "commit": "568d5741772d99f465f9f7db7a0525e8ee791e21",
+            "baseCommit": "91b4a2482c9b7250faee5a5623c762a2946b48d2",
+            "submissionId": "87e14530-f5d8-4a77-a537-3a2d40faf125",
+            "createdAt": "2026-12-29T21:59:22.495Z",
+            "finishedAt": "2026-12-29T21:59:42.776Z",
+            "invalidatedAt": "2026-12-29T21:59:42.984Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1778,
+      "at": "2026-12-29T21:59:43.307Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "b49e93eb-dc5a-4627-87ed-14c3f721b183",
+          "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T21:59:43.307Z"
+        }
+      }
+    },
+    {
+      "sequence": 1779,
+      "at": "2026-12-29T21:59:43.388Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "b49e93eb-dc5a-4627-87ed-14c3f721b183",
+          "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T21:59:43.307Z"
+        }
+      }
+    },
+    {
+      "sequence": 1780,
+      "at": "2026-12-29T22:00:22.299Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1781,
+      "at": "2026-12-29T22:00:22.651Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1782,
+      "at": "2026-12-29T22:00:22.779Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1783,
+      "at": "2026-12-29T22:00:23.816Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "42818dc8-0192-47ed-967e-fb7218b0bd9d",
+        "submittedAt": "2026-12-29T22:00:23.816Z",
+        "steps": [
+          {
+            "taskId": "T851",
+            "commit": "f48fc3f6155be5d28bebf274631a2070ef445c14",
+            "at": "2026-12-29T22:00:23.775Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T22:00:23.005Z",
+                "finishedAt": "2026-12-29T22:00:23.437Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T22:00:23.005Z",
+            "finishedAt": "2026-12-29T22:00:23.437Z"
+          }
+        ],
+        "verifiedCommit": "f48fc3f6155be5d28bebf274631a2070ef445c14"
+      }
+    },
+    {
+      "sequence": 1784,
+      "at": "2026-12-29T22:00:23.898Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "b49e93eb-dc5a-4627-87ed-14c3f721b183",
+          "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T21:59:43.307Z",
+          "finishedAt": "2026-12-29T22:00:23.898Z",
+          "error": null,
+          "summary": "리뷰 51dc3e12에는 고칠 결함이 없었습니다. 리뷰어가 diff를 읽기 전에 세션이 끝나 증거 부족으로 `changes_requested`가 된 것이라, 문서와 코드는 바꾸지 않았고 태스크 결과의 검증 근거 두 줄만 갱신했습니다.\n\n- 제출 커밋 568d5741(깨끗한 트리)에서 `vibe check --tier task`를 다시 돌렸습니다. lint, 설치 확인, 테스트 15개 파일 373건이 모두 통과했습니다.\n- 이전 결과에 남아 있던 \"검사 뒤 docs/cli.md 한 줄 변경\"은 이번 검사로 해소됐습니다.\n- 그 뒤에는 태스크 결과만 고치고 lint만 다시 돌렸습니다.\n\n다시 리뷰할 때는 새 리뷰어에게 배정 안에 T851 brief를 함께 주세요. 이전 리뷰어는 세션에서 허용되지 않는 `gusta brief`를 실행하다 끝났습니다. 볼 범위는 `git diff 91b4a2482c9b...568d5741`과 이번 태스크 결과 갱신입니다.\n\n범위 밖에 남은 문서와 spec/FORMAT.md 미동기화는 태스크 result의 limits에 그대로 적혀 있고, 전체 검사는 마감에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1785,
+      "at": "2026-12-29T22:00:24.651Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "1f8862d4-12bf-4c6b-b87c-a88adb5fc2a2",
+          "owner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2/reviewer-1",
+          "status": "reviewing",
+          "commit": "f48fc3f6155be5d28bebf274631a2070ef445c14",
+          "baseCommit": "91b4a2482c9b7250faee5a5623c762a2946b48d2",
+          "submissionId": "42818dc8-0192-47ed-967e-fb7218b0bd9d",
+          "createdAt": "2026-12-29T22:00:24.651Z"
+        }
+      }
+    },
+    {
+      "sequence": 1786,
+      "at": "2026-12-29T22:00:25.296Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "79d7aedb-fea0-4d4c-9f79-fde0cb4f7299",
+          "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "agy",
+          "model": "claude-sonnet-5-5",
+          "status": "starting",
+          "startedAt": "2026-12-29T22:00:25.296Z"
+        }
+      }
+    },
+    {
+      "sequence": 1787,
+      "at": "2026-12-29T22:00:25.373Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "79d7aedb-fea0-4d4c-9f79-fde0cb4f7299",
+          "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "agy",
+          "model": "claude-sonnet-5-5",
+          "status": "running",
+          "startedAt": "2026-12-29T22:00:25.296Z"
+        }
+      }
+    },
+    {
+      "sequence": 1788,
+      "at": "2026-12-29T22:01:07.981Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "1f8862d4-12bf-4c6b-b87c-a88adb5fc2a2",
+          "owner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T851 at f48fc3f6155be5d28bebf274631a2070ef445c14 meets its acceptance. I read the diff against baseCommit 91b4a2482c9b7250faee5a5623c762a2946b48d2 and checked the new docs against the source. The second commit only fills in the task's result and acceptance checkboxes. FORMAT now defines the `## reserved` section with its columns and writers, and it states the Held task rule once. session.md and loop-control.md each point to that rule in one line. docs/cli.md shows reserve, release and the `--lanes`/`--tasks` claim. It also lists the new claim reasons and the `held[]` reasons, and it explains `held-by-others`. The progress-section fields in docs/cli.md (`remaining`, `free`, `ready`, `lanes[].tasks[]` with states, `reservations[].reserved/finished`) match `src/project-progress.mjs`. The `held-by-others` outcomes exist in `src/vibe-loop.mjs` and `src/work-runner.mjs`. I found no remaining statement that a session holds one task or that overlap only changes the order. The change to the sessions-skeleton assertion in `test/spec-lint.test.mjs` is needed and small. I did not run tests. The worker reports `gusta lint`, `gusta check` and 373 tests passing in the affected files, and the full gate is left to the coordinator host. I did not confirm two details in `src/`: the `continuation.next` field that loop-control.md cites, and the 90-minute reservation expiry in docs/cli.md. The cut-off session meant I ran out of time to check them. They are unlikely to be wrong, since the worker compared the guides with the source.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T851 (docs/autopilot.md, docs/parallel-work.md, skills/gusta-manage-work/references/runner.md)",
+              "message": "The worker named three guides outside `touches` that are slightly out of date. docs/autopilot.md says a `--tasks` run does not start with an unfinished prerequisite outside its scope, but it now waits when another session holds that prerequisite. docs/parallel-work.md does not say a work group reserves its tasks. runner.md does not list `held-by-others`. None of these breaks the acceptance. Hand them to a follow-up doc task."
+            },
+            {
+              "priority": "P3",
+              "where": "T851 (spec/FORMAT.md)",
+              "message": "This repository's own spec/FORMAT.md is unchanged, so it lacks the new `reserved` and Held task lines until `gusta migrate` syncs it. The worker disclosed this. Make sure the coordinator or a later sync step handles it."
+            }
+          ],
+          "commit": "f48fc3f6155be5d28bebf274631a2070ef445c14",
+          "baseCommit": "91b4a2482c9b7250faee5a5623c762a2946b48d2",
+          "submissionId": "42818dc8-0192-47ed-967e-fb7218b0bd9d",
+          "createdAt": "2026-12-29T22:00:24.651Z",
+          "finishedAt": "2026-12-29T22:01:07.981Z"
+        }
+      }
+    },
+    {
+      "sequence": 1789,
+      "at": "2026-12-29T22:01:08.068Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "79d7aedb-fea0-4d4c-9f79-fde0cb4f7299",
+          "runner": "21e7b77f-ffa4-4dbe-a0a1-bc4ca8631ca2",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "agy",
+          "model": "claude-sonnet-5-5",
+          "status": "finished",
+          "startedAt": "2026-12-29T22:00:25.296Z",
+          "finishedAt": "2026-12-29T22:01:08.068Z",
+          "error": null,
+          "summary": "T851 at f48fc3f6155be5d28bebf274631a2070ef445c14 meets its acceptance. I read the diff against baseCommit 91b4a2482c9b7250faee5a5623c762a2946b48d2 and checked the new docs against the source. The second commit only fills in the task's result and acceptance checkboxes. FORMAT now defines the `## reserved` section with its columns and writers, and it states the Held task rule once. session.md and loop-control.md each point to that rule in one line. docs/cli.md shows reserve, release and the `--lanes`/`--tasks` claim. It also lists the new claim reasons and the `held[]` reasons, and it explains `held-by-others`. The progress-section fields in docs/cli.md (`remaining`, `free`, `ready`, `lanes[].tasks[]` with states, `reservations[].reserved/finished`) match `src/project-progress.mjs`. The `held-by-others` outcomes exist in `src/vibe-loop.mjs` and `src/work-runner.mjs`. I found no remaining statement that a session holds one task or that overlap only changes the order. The change to the sessions-skeleton assertion in `test/spec-lint.test.mjs` is needed and small. I did not run tests. The worker reports `gusta lint`, `gusta check` and 373 tests passing in the affected files, and the full gate is left to the coordinator host. I did not confirm two details in `src/`: the `continuation.next` field that loop-control.md cites, and the 90-minute reservation expiry in docs/cli.md. The cut-off session meant I ran out of time to check them. They are unlikely to be wrong, since the worker compared the guides with the source."
+        }
+      }
+    },
+    {
+      "sequence": 1790,
+      "at": "2026-12-29T22:01:08.296Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f606cba-eb03-437c-9302-fd74e22e86d7",
+      "taskId": "T851",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]

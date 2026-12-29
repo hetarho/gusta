@@ -32,6 +32,7 @@ gusta vibe loop --tag <tag> --status --json
 
 - 끝난 호스트의 메타데이터가 덜 정리됐으면(`metadata-error`) `vibe loop --tag <tag> --recover-metadata --json`. 세션 선점만 풀고 작업 사본을 원격에 올릴 뿐(결과 `sessionBranch`) 모델·코드 복구·land 반영·STOP 제거·예산 초기화는 없고, 성공해도 원래 실행·검증 실패가 해결된 것은 아니다. `.arbiter` 파일 때문에 거절되면 기록의 PID·host가 실제로 끝났는지 확인한 뒤 그 파일만 정리하고 다시 한다.
 - `claim-lost`: 다른 기기가 먼저 가져간 태스크다. 그 결과를 정본으로 따른다.
+- `held-by-others`: `continuation.next`의 보유 세션·태스크·파일을 보고한다. owner가 요청하거나 보유 세션이 끝나면 같은 tag로 다시 시작하고, 폴링하지 않는다. 규칙은 FORMAT의 Held task다.
 - 다른 기기에서 멈춘 세션은 같은 tag로 `vibe session open`·`vibe loop`를 실행해 잇는다. 결과에 `continued`가 있어야 이어받은 것이다.
 - 시작 전 미커밋 변경은 `vibe checkpoint --tag <tag>`로 보존하고 이어갈 것만 커밋한 뒤 시작한다.
 - spec 관문 거절은 수리 단위가 한 번 돌고, 다시 어기면 parked다. 거절 항목은 끝 요약의 주차다. 시작 대화는 그 문서를 고치거나 완료 보고를 새로 꾸미지 않는다.
