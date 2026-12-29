@@ -2400,10 +2400,11 @@
       "branch": "gusta-chat-a1f6d7f3-6",
       "head": "f530b059f79a3262cd97a29fbd235c1162777748",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T23:06:37.291Z",
+      "status": "paused",
+      "at": "2026-12-29T23:06:39.222Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": null,
