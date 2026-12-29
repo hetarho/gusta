@@ -61,7 +61,6 @@ gusta-registered: true
 | T750 | Repair a check that failed before T747 | ARCH | - | todo |
 | T748 | Repair a check that failed before T736 | ARCH | - | todo |
 | T751 | Repair a check that failed before T746 | ARCH | - | todo |
-| T752 | Fix final gate failure | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -77,7 +76,6 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
-- gusta-implement-task T752
 - gusta-implement-task T742
 - gusta-implement-task T740
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
