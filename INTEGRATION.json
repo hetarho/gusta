@@ -2167,13 +2167,61 @@
       "branch": "gusta-session-start-sttabs-63f70ebc",
       "head": "b6019ae85c15e44db94ed44448ef3b51d29f849e",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T06:20:49.306Z",
+      "status": "paused",
+      "at": "2026-12-29T06:20:51.092Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "b6421cdc-5786-4aef-a43e-de8a7dc94c37",
+    "owner": "sttabs",
+    "ownerId": "ba10fb6b0731bc19ae7dff54",
+    "via": "merge",
+    "land": "develop",
+    "base": "0b38348b390c9c3a3734e89dd316b21275c5bf82",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "b6019ae85c15e44db94ed44448ef3b51d29f849e"
+    },
+    "at": "2026-12-29T06:20:51.092Z",
+    "deadline": "2026-12-29T13:38:57.619Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 172016
+    },
+    "phase": "preparing",
+    "signal": "2026-12-29T06:20:51.092Z",
+    "cohort": [
+      {
+        "id": "a20f6ab43faae4e0fb59d427",
+        "tag": "lobbydot",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-lobbydot-f1608445",
+        "head": "8fcf5526ccc6866f4116a3179428f053a1a9d2fb",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "ba10fb6b0731bc19ae7dff54",
+        "tag": "sttabs",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-sttabs-63f70ebc",
+        "head": "b6019ae85c15e44db94ed44448ef3b51d29f849e",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "77e1b6da-cbcd-4164-a1cd-293ceff3c8cf",
