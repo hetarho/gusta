@@ -26,7 +26,7 @@ import { filterEvent } from '../src/publish-external-allow.mjs'
 import { renderIntake } from '../src/toolkit-doc.mjs'
 import { writeKitSecrets } from '../src/toolkit-secrets.mjs'
 import { accounts } from '../src/accounts.mjs'
-import { limitsRuntime, recordLimit, recordUsage } from '../src/provider-limits.mjs'
+import { limitsRuntime, projectLimits, recordLimit, recordUsage } from '../src/provider-limits.mjs'
 import { CURRENT_KIT, lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
 import { runningPlan } from './helpers/running-plan.mjs'
@@ -994,6 +994,7 @@ function projectUser(t, answers = {}, own = []) {
     invoke: async (module, name, ...args) => {
       if (module === './web-workspaces.mjs') return plainFolders[name](...args)
       if (name === 'toolKits') return toolKits(...args)
+      if (name === 'projectLimits') return JSON.parse(JSON.stringify(await (answers.projectLimits ?? projectLimits)(...args)))
       invoked.push([module, name, ...args])
       return name === 'installedVersion' ? SERVER_VERSION : answers[name]
     },
@@ -2508,10 +2509,10 @@ async function pacedTools(t, options) {
   const runtime = await limitsRuntime(room.root)
   return { ...room, asked, providers: () => room.opened().map(({ provider }) => provider),
     turn: async text => { await room.say(text); room.emit({ type: 'answer', text: 'done' }) },
-    record: async paces => {
+    record: async (paces, { directory = runtime, at } = {}) => {
       const resetAt = new Date(Date.now() + 5 * day).toISOString()
       for (const [tool, pace] of Object.entries(paces)) for (const account of labelsOf(tool)) {
-        await recordUsage(runtime, { tool, account, percent: 100 - pace * 5, resetAt, windows: [{ spanMs: 7 * day, percent: 100 - pace * 5, resetAt }] })
+        await recordUsage(directory, { tool, account, at, percent: 100 - pace * 5, resetAt, windows: [{ spanMs: 7 * day, percent: 100 - pace * 5, resetAt }] })
       }
     } }
 }
@@ -2536,6 +2537,31 @@ test('automatic leaves a default tool under 7% a day for one with twice its pace
   await turn('six')
   assert.equal(providers().length, 3, 'it returned')
   assert.equal(new Set(opened().map(({ conversation }) => conversation)).size, 1)
+})
+
+test('with the two users automatic goes by the later of the figures of the server and of the project', { skip: process.platform === 'win32' }, async t => {
+  let readable = true
+  const { options } = projectUser(t, { projectLimits: async root => { if (!readable) throw new Error('no answer'); return projectLimits(root) } })
+  const { opened, providers, turn, record } = await pacedTools(t, options)
+  const at = minutes => new Date(Date.now() - minutes * 60000).toISOString()
+  await record({ claude: 8, codex: 14 }, { at: at(50) })
+  await turn('one')
+  const directory = opened()[0].limitsDirectory
+  await record({ claude: 8, codex: 14 }, { directory, at: at(40) })
+  // A delegated session writes the project's record alone.
+  await record({ claude: 5 }, { at: at(30) })
+  await turn('two')
+  assert.deepEqual(providers(), ['claude', 'codex'])
+  await record({ claude: 10 }, { directory, at: at(20) })
+  await turn('three')
+  assert.deepEqual(providers(), ['claude', 'codex', 'claude'], 'the older figure of the project does not count')
+  await record({ claude: 5 }, { at: at(10) })
+  readable = false
+  await turn('four')
+  assert.equal(providers().length, 3, 'the figures of the server stand without an answer of the project')
+  readable = true
+  await turn('five')
+  assert.equal(providers().at(-1), 'codex')
 })
 
 test('a conversation stays on the tool it moved to after a stop and after its engine ended, until the owner sets it to automatic again', async t => {

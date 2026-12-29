@@ -9,6 +9,7 @@ import { ENV, envNames } from '../src/env-names.mjs'
 import { CONTRACT, projectId } from '../src/web-contract.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
 import { createJournal } from '../src/web-journal.mjs'
+import * as limitsModule from '../src/provider-limits.mjs'
 import * as kitModule from '../src/web-kit.mjs'
 import * as roomsModule from '../src/web-rooms.mjs'
 import * as workspacesModule from '../src/web-workspaces.mjs'
@@ -206,7 +207,7 @@ test('with the two users the project user reads and moves the workspace, and not
     admin: async () => ({ code: 0 }), as: async () => ({ code: 0 }),
     async invoke(module, name, ...args) {
       invoked.push([module, name, ...args])
-      return JSON.parse(JSON.stringify(await { './web-workspaces.mjs': workspacesModule, './web-kit.mjs': kitModule }[module][name](...args)))
+      return JSON.parse(JSON.stringify(await { './web-workspaces.mjs': workspacesModule, './web-kit.mjs': kitModule, './provider-limits.mjs': limitsModule }[module][name](...args)))
     },
   }
   const fail = () => assert.fail('the server does nothing itself')
@@ -225,7 +226,7 @@ test('with the two users the project user reads and moves the workspace, and not
   // The sweep a message causes runs beside it.
   assert.deepEqual(invoked.filter(([, name]) => name === 'sweepWorkspaces').map(([module, , { root: swept }]) => [module, swept]), [['./web-workspaces.mjs', root]])
   assert.deepEqual(invoked.filter(([, name]) => name !== 'sweepWorkspaces'), [
-    ['./web-kit.mjs', 'installedVersion', root], ['./web-kit.mjs', 'installedVersion', place],
+    ['./web-kit.mjs', 'installedVersion', root], ['./provider-limits.mjs', 'projectLimits', root], ['./web-kit.mjs', 'installedVersion', place],
     ['./web-workspaces.mjs', 'followLand', root, b], ['./web-workspaces.mjs', 'takeKit', root, b],
     ['./web-kit.mjs', 'installedVersion', place],
   ])

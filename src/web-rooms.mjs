@@ -27,7 +27,7 @@ import { coordinatorSkill } from './orchestrator.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { registeredProjects } from './project-registry.mjs'
 import { orchestratorTool } from './orchestrator-tool.mjs'
-import { accountKey, accountPace, activeLimits, fiveHourShare, limitHolds, limitsRuntime, limitTimes, readLimits, routingUsage } from './provider-limits.mjs'
+import { accountKey, accountPace, activeLimits, fiveHourShare, latestLimits, limitHolds, limitStore, limitTimes, projectLimits, readLimits, routingUsage } from './provider-limits.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { readSettings, vibeSettings } from './settings.mjs'
 import { RESUMES_ANYWHERE } from './tui-coordinator.mjs'
@@ -129,8 +129,16 @@ export function create(context) {
   let digests = new Map(Object.entries(loadTokens()))
   // Outside every project, as the launcher's `outside`: a tool that ran in one would read the project's settings.
   const outside = webStateDir(env)
-  // Where the limits of project sessions are kept on a server with the two users: it cannot write in a project.
+  // Where the limits of the rooms' coordinators are kept on a server with the two users: it cannot write in a project.
   const limitsDirectory = path.join(outside, 'lobby')
+  // The limits a room chooses its tool by, null without a record. With the two users the sessions that a coordinator
+  // starts write the project's record, so the later of both counts (ARCH-16).
+  async function limitsOf(root, users) {
+    if (!users) return projectLimits(root).catch(() => null)
+    const [own, project] = await Promise.all([readLimits(limitsDirectory), users.invoke('./provider-limits.mjs', 'projectLimits', root).catch(() => null)])
+    // The answer is project data: `limitStore` drops what is no figure and no limit.
+    return latestLimits([own, limitStore(JSON.stringify(project))])
+  }
   const signIn = (tool, label) => (deps.accountSignIn ?? accountSignIn)(tool, label, { env, cwd: outside })
   const toolbox = toolCatalog({ clock, signIn, read: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: outside, env }, { limits: () => null }) })
   const policyOf = async root => policyFromSettings((await readSettings({ root })).settings)
@@ -584,9 +592,10 @@ export function create(context) {
   // The tool automatic goes on with (ARCH-52): `base`, or a tool of the policy that is signed in and has GUSTA in the
   // project.
   async function openTool(root, { base, current, policy, users, entries }) {
-    const directory = users ? limitsDirectory : await limitsRuntime(root).catch(() => null), now = clock()
-    if (!directory || !base) return base
-    const limits = await readLimits(directory), usage = routingUsage(limits, policy.tools, now)
+    if (!base) return base
+    const limits = await limitsOf(root, users), now = clock()
+    if (!limits) return base
+    const usage = routingUsage(limits, policy.tools, now)
     // A limit of one model family is left to the tool, as in `checkChosen`.
     const held = activeLimits(limits, now).filter(limit => limit.families ? limitHolds(limit, { tool: limit.tool }) : !limit.family)
     const tools = policy.tools.map(tool => ({ tool, accounts: allowedLabels(policy, tool, entries).map(label => ({
@@ -658,8 +667,8 @@ export function create(context) {
     const labels = allowedLabels(policy, chosen, accounts())
     if (!policy.tools.includes(chosen) || !labels.length) refuseFor('not-allowed')
     const asks = signInOf(chosen, users)
-    const directory = users ? limitsDirectory : await limitsRuntime(root), now = clock()
-    const limits = (directory ? activeLimits(await readLimits(directory), now) : [])
+    const stored = await limitsOf(root, users), now = clock()
+    const limits = (stored ? activeLimits(stored, now) : [])
       .filter(({ tool, account = DEFAULT_ACCOUNT }) => tool === chosen && labels.includes(account))
     // A limit of one model family is left to the tool. One of a group of models counts when the model of the turn is in it.
     const model = limits.some(({ families }) => families) ? (await ownerModels.turn(talk.key))?.[chosen] : null
