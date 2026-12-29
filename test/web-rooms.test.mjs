@@ -25,7 +25,8 @@ import { refusedGit } from './helpers/project-user.mjs'
 import { filterEvent } from '../src/publish-external-allow.mjs'
 import { renderIntake } from '../src/toolkit-doc.mjs'
 import { writeKitSecrets } from '../src/toolkit-secrets.mjs'
-import { accounts } from '../src/accounts.mjs'
+import { accounts, addAccount } from '../src/accounts.mjs'
+import { embeddedChat } from '../src/embedded-chat.mjs'
 import { limitsRuntime, projectLimits, recordLimit, recordUsage } from '../src/provider-limits.mjs'
 import { CURRENT_KIT, lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
@@ -2562,6 +2563,38 @@ test('with the two users automatic goes by the later of the figures of the serve
   readable = true
   await turn('five')
   assert.equal(providers().at(-1), 'codex')
+})
+
+test('with the two users the engine takes the account that the room moved for, by the same figures', { skip: process.platform === 'win32' }, async t => {
+  const config = mkdtempSync(path.join(os.tmpdir(), 'gusta-config-')), before = process.env.XDG_CONFIG_HOME
+  t.after(() => {
+    before === undefined ? delete process.env.XDG_CONFIG_HOME : process.env.XDG_CONFIG_HOME = before
+    rmSync(config, { recursive: true, force: true })
+  })
+  process.env.XDG_CONFIG_HOME = config
+  await addAccount('agy', 'team', { place: null })
+  const { root, opened, providers, turn, record } = await pacedTools(t, projectUser(t, {}, ['agy']).options)
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude,agy\n')
+  const at = minutes => new Date(Date.now() - minutes * 60000).toISOString()
+  await record({ claude: 8 }, { at: at(50) })
+  await turn('one')
+  const directory = opened()[0].limitsDirectory, resetAt = new Date(Date.now() + 5 * 86400000).toISOString()
+  const figure = (place, account, percent, minutes) => recordUsage(place, { tool: 'agy', account, percent, resetAt, at: at(minutes),
+    windows: [{ spanMs: 7 * 86400000, percent, resetAt }] })
+  // By the server's record the default account comes first. The project's says that it is full now.
+  await record({ claude: 8 }, { directory, at: at(40) })
+  await figure(directory, 'default', 10, 40)
+  await figure(directory, 'team', 30, 40)
+  const runtime = await limitsRuntime(root)
+  await record({ claude: 5 }, { at: at(30) })
+  await figure(runtime, 'default', 100, 30)
+  await turn('two')
+  assert.deepEqual(providers(), ['claude', 'agy'])
+  const { provider, targetRoot, env, limitsDirectory, storedLimits, launcher } = opened().at(-1), started = []
+  const chat = embeddedChat({ root: targetRoot, project: root, env, orchestrator: provider, limitsDirectory, storedLimits, effortChoice: async () => null,
+    launcher: { ...launcher, prepare: async ({ tool, account }) => { started.push([tool, account]); throw new Error('no process in this test') } } })
+  await assert.rejects(chat.turn('Go', new AbortController().signal), /no process/)
+  assert.deepEqual(started, [['agy', 'team']])
 })
 
 test('a conversation stays on the tool it moved to after a stop and after its engine ended, until the owner sets it to automatic again', async t => {

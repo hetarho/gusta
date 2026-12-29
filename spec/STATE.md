@@ -70,7 +70,7 @@ gusta-registered: true
 | T813 | The reads of a comparison name the planning agent's pick | ARCH WEB | T801 T804 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
 | T829 | The server reads the usage every 30 minutes where no model is called | ARCH | - | todo |
-| T835 | Fix review findings of T833 | ARCH | - | todo |
+| T835 | Fix review findings of T833 | ARCH | - | doing@261229.paceorch |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

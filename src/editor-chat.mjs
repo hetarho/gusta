@@ -72,7 +72,7 @@ export async function checkChatFolder(requested, cwd) {
 // `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
 // `model`: the model a turn ran, in its `answer` frame when it is known (WEB-38).
 // `runs`: the client places the questions of work runs itself (WEB-39): the `questions` frame has `runs`.
-// `modelChoice()`: see src/embedded-chat.mjs.
+// `modelChoice()` and `storedLimits()`: see src/embedded-chat.mjs.
 // `mayDeliver()`: asked before a turn starts with the messages that waited. Unless it resolves to true, none starts.
 // The caller then withdraws them, or leaves them waiting: the next message or the end of the next turn asks again.
 // `paused()`: whether no turn may start now, because the server is about to stop (WEB-20). What is sent then waits, also
@@ -94,7 +94,7 @@ export async function checkChatFolder(requested, cwd) {
 // session read several messages has their `parts` (src/conversations.mjs), and `history` has these messages one by one.
 // Each answer of a turn is one of these parts, with `at`, the time it was written. An answer that ends while the turn goes on
 // is told at once with the frame `answered` { text, at }, and later `progress` frames have only the text after it.
-export async function editorChat({ targetRoot, project, guarded, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, onSession, language = 'en', learned, conversation: requested, keepId, accepts = [], deps = {} }) {
+export async function editorChat({ targetRoot, project, guarded, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, storedLimits, launcher, access, instructions, onSession, language = 'en', learned, conversation: requested, keepId, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const inspect = async folder => instructions ? { targetRoot: await realpath(folder), git: null } : inspectWorkspace({ targetRoot: folder })
@@ -219,7 +219,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     suggestion = snapshot.setting ?? null
     send({ type: 'plan', snapshot })
   }
-  const chat = embeddedChat({ root, project: home, guarded, whole, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
+  const chat = embeddedChat({ root, project: home, guarded, whole, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, storedLimits, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
     onModel: name => { ranModel = name }, onSession: whole ? onSession : undefined, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
   const initial = await history()
   const stored = await conversation.runs(conversation.id)

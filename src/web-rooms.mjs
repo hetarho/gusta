@@ -131,8 +131,8 @@ export function create(context) {
   const outside = webStateDir(env)
   // Where the limits of the rooms' coordinators are kept on a server with the two users: it cannot write in a project.
   const limitsDirectory = path.join(outside, 'lobby')
-  // The limits a room chooses its tool by, null without a record. With the two users the sessions that a coordinator
-  // starts write the project's record, so the later of both counts (ARCH-16).
+  // The limits a room chooses its tool and account by, null without a record. With the two users the sessions that a
+  // coordinator starts write the project's record, so the later of both counts (ARCH-16).
   async function limitsOf(root, users) {
     if (!users) return projectLimits(root).catch(() => null)
     const [own, project] = await Promise.all([readLimits(limitsDirectory), users.invoke('./provider-limits.mjs', 'projectLimits', root).catch(() => null)])
@@ -1035,6 +1035,8 @@ export function create(context) {
         launcher,
         deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary'), saveSettings },
         limitsDirectory,
+        // The account is chosen by the figures that the tool was chosen by (ARCH-52).
+        storedLimits: () => limitsOf(root, users),
       }),
     })
     // The room was closed meanwhile.
