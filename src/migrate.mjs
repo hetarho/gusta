@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, readdir, rmdir } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
@@ -11,7 +11,7 @@ import { getPackageInfo } from './package-info.mjs'
 import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { SESSIONS_FILE, EMPTY_SESSIONS, readSessions, splitState, mergeSessions, applyEvent } from './coord-doc.mjs'
-import { INBOX_LINE, yymmdd } from './spec-format.mjs'
+import { INBOX_LINE, ISO_UTC, quoteFields, quoteLine, yymmdd } from './spec-format.mjs'
 import { INPUT_REFUSED } from './adapter-input.mjs'
 import { COORD_BRANCH, openCoord } from './coord-branch.mjs'
 
@@ -262,9 +262,52 @@ async function readOptional(file) {
   }
 }
 
+const REPORTS = 'spec/reports'
+const REPORTS_REMOVED = { id: 'reports-removed', summary: 'spec/reports/ session reports removed: Git history keeps them' }
+
+// Which session reports of an older version go and which stay, with the reason. One goes when Git
+// history holds it as it is on disk and its run is over: closed, or open with no session of its tag
+// in `sessions` (SESSIONS.md). unsynced: why the remote's sessions could not be read — another clone's
+// session may then run unseen, so every open report stays. Reads only.
+async function planReports(root, { tracked, sessions, unsynced }) {
+  const names = await readdir(path.join(root, REPORTS)).catch((error) => { if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return []; throw error })
+  const files = names.filter((name) => name.endsWith('.md')).sort().map((name) => `${REPORTS}/${name}`)
+  const plan = { removed: [], kept: [] }
+  if (!files.length) return plan
+  const list = async (...args) => tracked ? (await git(root, args)).split('\0').filter(Boolean) : []
+  const known = new Set(await list('ls-files', '-z', '--', REPORTS))
+  // `XY <path>`: a change in the index counts like one in the file.
+  const changed = new Set((await list('status', '--porcelain', '-z', '--no-renames', '--untracked-files=no', '--', REPORTS)).map((entry) => entry.slice(3)))
+  const running = new Set(readSessions(sessions ?? '').active.map((row) => row.tag))
+  const reasonToKeep = async (file) => {
+    if (!known.has(file)) return 'untracked'
+    if (changed.has(file)) return 'uncommitted change'
+    const to = quoteFields(quoteLine(await readFile(path.join(root, file), 'utf8')) ?? '').get('to')
+    if (ISO_UTC.test(to ?? '')) return null
+    if (to !== '-') return 'no readable to: field, so it may still be open'
+    const tag = path.basename(file).match(/^\d{6}-([A-Za-z0-9]{2,8})\.md$/)?.[1]
+    if (!tag) return 'open (to:-) and its name holds no session tag'
+    if (running.has(tag)) return `open (to:-) and session ${tag} is registered`
+    return unsynced ? `open (to:-) and the remote's sessions could not be read (${unsynced})` : null
+  }
+  for (const file of files) {
+    const reason = await reasonToKeep(file)
+    if (reason) plan.kept.push({ file, reason })
+    else plan.removed.push(file)
+  }
+  return plan
+}
+
+// Through Git, so the caller commits the removal with the rest. Only an empty folder goes.
+async function removeReports(root, files) {
+  if (files.length) await git(root, ['--literal-pathspecs', 'rm', '--quiet', '--', ...files])
+  await rmdir(path.join(root, REPORTS)).catch((error) => { if (!['ENOENT', 'ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(error.code)) throw error })
+}
+
 const counted = (entry) => `${entry.section} ${entry.rows ?? entry.lines}${entry.rows === undefined ? '줄' : '행'}`
 
-// gusta migrate [--dry-run]: apply every pending migration and the FORMAT sync (syncFormat over
+// gusta migrate [--dry-run]: apply every pending migration, the removal of saved session reports
+// (planReports; result `reports` names what stays and why) and the FORMAT sync (syncFormat over
 // deps.previousFormat(root), default previousTemplate), then report the FORMAT drift left, unset
 // settings and lint. The caller reviews and commits (spec/ only). deps.coord opens the
 // coordination branch (openCoord's signature); deps.history(store) → { existed, lines } is what
@@ -291,7 +334,9 @@ export async function migrateSpec(options = {}, deps = {}) {
     : await (deps.coord ?? openCoord)({ cwd: root, branch: chosen('coord', COORD_BRANCH), push: chosen('coord-push', true) !== false })
   // Migrations over the coordination document read what the remote holds. A sync that cannot reach
   // the remote, or cannot take it in, leaves the branch as last fetched.
-  if (coord?.sync && !options.dryRun) await coord.sync().catch(() => null)
+  const taken = coord?.sync && !options.dryRun ? await coord.sync().catch(() => ({ reason: 'sync-failed' })) : null
+  // Without a remote, or a branch on it, no other clone shares its sessions: what is here is all.
+  const unsynced = taken?.reason && !['disabled', 'no-remote', 'remote-branch-missing'].includes(taken.reason) ? taken.reason : null
   const held = coord ? await coord.read() : { commit: null, text: null }
   const historyOf = async () => deps.history ? deps.history(coord) : coord.history ? coord.history() : { existed: held.commit !== null, lines: [] }
   const history = coord ? await historyOf() : undefined
@@ -309,6 +354,8 @@ export async function migrateSpec(options = {}, deps = {}) {
     : await (deps.previousFormat ?? (async (at) => previousTemplate(at, (await getPackageInfo()).version)))(root)
   const synced = ok && prior?.text ? syncFormat(prior.text, projectFormat, packaged) : projectFormat
   if (synced !== projectFormat) applied.push({ id: 'format-template', summary: 'spec/FORMAT.md lines as the previous template had them → the bundled template', files: ['spec/FORMAT.md'] })
+  const reports = ok ? await planReports(root, { tracked: Boolean(workspace.git), sessions: current.sessions, unsynced }) : null
+  if (reports?.removed.length) applied.push({ ...REPORTS_REMOVED, files: reports.removed })
   const found = ok ? sessionSections(disk.state, history) : { carries: false, sections: [], dropped: [] }
   let commit = held.commit, published = null
   if (!options.dryRun && ok) {
@@ -329,6 +376,7 @@ export async function migrateSpec(options = {}, deps = {}) {
       published = { pushed: sent.pushed, reason: sent.reason ?? null, error: sent.error ?? null, lost: sent.lost ?? [] }
       if (sent.commit) commit = sent.commit
     }
+    await removeReports(root, reports.removed)
   }
   const dropped = coord ? found.dropped : []
   const sessions = !ok ? null : {
@@ -341,7 +389,7 @@ export async function migrateSpec(options = {}, deps = {}) {
   const { text: _text, ...previous } = prior ?? {}
   const format = projectFormat === null ? { missing: [], extra: [], absent: true } : { previous, ...formatDrift(packaged, synced, prior.text ?? null) }
   const lint = options.dryRun || !ok ? null : await lintSpec({ targetRoot: root })
-  return { schemaVersion: 1, ok, dryRun: Boolean(options.dryRun), applied, sessions, format, unset: settings.unset, settingsErrors: settings.errors,
+  return { schemaVersion: 1, ok, dryRun: Boolean(options.dryRun), applied, sessions, reports, format, unset: settings.unset, settingsErrors: settings.errors,
     lint: lint && { ok: lint.ok, errors: lint.errors, warnings: lint.warnings } }
 }
 

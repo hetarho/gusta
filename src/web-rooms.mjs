@@ -47,7 +47,6 @@ const URGENCY = ['question', 'stopped', 'locked', 'working', 'idle']
 const STATUS_CHARS = 200
 // How long a stop waits for the coordinators of open turns to end. Each is a systemd unit that is told to stop.
 const STOP_MS = 10_000
-export const REPORT = { maxBytes: 1024 * 1024 }
 
 const placeOf = id => `room:${id}`
 const digest = value => createHash('sha256').update(value).digest()
@@ -62,50 +61,6 @@ function progressLine(text) {
 function runLine({ status, summary }) {
   if (summary) return [`saved ${summary.saved?.length ?? 0}`, `held ${summary.held?.length ?? 0}`, summary.limit && `usage limit until ${summary.limit}`].filter(Boolean).join(' · ')
   return status ? [status.step, `saved ${status.saved ?? 0}`, `held ${status.held ?? 0}`].filter(Boolean).join(' · ') : ''
-}
-
-// Open one Markdown file directly in the project's own reports folder, links resolved.
-export async function openReport(root, name, fs = nodeFs.promises) {
-  const missing = () => refuse(404, 'There is no such report.')
-  const folder = path.join(root, 'spec', 'reports')
-  let handle
-  try {
-    const file = await fs.realpath(path.join(folder, name))
-    // `root` is a real path, so a linked `spec` or `reports` fails here too.
-    if (path.dirname(file) !== folder || !file.endsWith('.md')) throw refuse(400, 'The report is outside the reports folder.')
-    // Neither a link put there meanwhile nor a pipe is followed or waited for.
-    handle = await fs.open(file, nodeFs.constants.O_RDONLY | (nodeFs.constants.O_NOFOLLOW ?? 0) | (nodeFs.constants.O_NONBLOCK ?? 0))
-    const stat = await handle.stat()
-    if (!stat.isFile()) throw missing()
-    return { handle, stat }
-  } catch (error) {
-    await handle?.close()
-    if (['ENOENT', 'ENOTDIR', 'ELOOP', 'ENAMETOOLONG'].includes(error.code)) throw missing()
-    throw error
-  }
-}
-
-export async function readReport(root, name, fs = nodeFs.promises) {
-  const { handle, stat } = await openReport(root, name, fs)
-  try {
-    if (stat.size > REPORT.maxBytes) throw refuse(413, 'The report is too large to show.')
-    return await handle.readFile('utf8')
-  } finally { await handle.close() }
-}
-
-// The text of the first of these folders that has the report, or null. `skipped`: the refusals that pass on to the next one.
-export async function readFirstReport(folders, name, skipped, fs = nodeFs.promises) {
-  for (const folder of folders) {
-    try { return await readReport(folder, name, fs) } catch (error) { if (!skipped.includes(error.statusCode)) throw error }
-  }
-  return null
-}
-
-// The conversations of a room in the order their workspaces are searched for reports: the one used last, then the newest.
-// The list of reports and a report opened without a conversation share it, so that a row opens the copy it was read from.
-export async function reportConversations(conversations, place) {
-  const { conversations: all, last } = await conversations.list(place, { limit: Infinity })
-  return [...new Set([last, ...all.map(({ id }) => id)])].filter(Boolean)
 }
 
 export function create(context) {
@@ -1508,28 +1463,6 @@ export function create(context) {
       }
     },
     tell,
-    // Looked up in the workspace of the named conversation first (WEB-41), or without a name in every workspace of the
-    // room as its list of reports does (WEB-42). The project's folder comes last.
-    async report(id, name, conversation) {
-      if (!/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) throw refuse(400, 'The report name is not valid.')
-      const { root } = await projectOf(id)
-      const place = placeOf(id), named = conversation !== undefined
-      const missing = error => { if (error.statusCode !== 404) throw error; return [] }
-      const ids = named ? await conversations.resolve(place, conversation).then(found => [found], missing) : await reportConversations(conversations, place)
-      const folders = (await Promise.all(ids.map(entry => workspaces.findWorkspace(root, entry)))).map(found => found?.folder).filter(Boolean)
-      if (folders.length) {
-        // Git of the project named these folders, so the server's own rights do not open them.
-        const users = await access(), skipped = named ? [404] : [400, 404]
-        const text = await (users ? users.invoke('./web-rooms.mjs', 'readFirstReport', folders, name, skipped) : readFirstReport(folders, name, skipped, fs.promises))
-        if (text !== null) return { name, text }
-      }
-      const text = await readReport(root, name, fs.promises).catch(async error => {
-        const users = error.code === 'EACCES' ? await access() : null
-        if (!users) throw error
-        return users.invoke('./web-rooms.mjs', 'readReport', root, name)
-      })
-      return { name, text }
-    },
     // An engine watches a run it finds stored, so its end is noticed without a visit. No model is called.
     // It stores the run while the turn still works. The frames show a run only after the turn.
     async resume() {
@@ -1608,7 +1541,7 @@ export function create(context) {
 }
 
 export function routes(context, service) {
-  const { rooms, roomFrame, newRoomConversation, roomWaiting, roomModel, chooseRoomModel, report, roomWorkspaces, removeRoomWorkspace } = CONTRACT.routes
+  const { rooms, roomFrame, newRoomConversation, roomWaiting, roomModel, chooseRoomModel, roomWorkspaces, removeRoomWorkspace } = CONTRACT.routes
   return [
     { ...rooms, handler: () => service.list() },
     { ...roomFrame, handler: ({ params, body }) => service.receive(params.id, body) },
@@ -1618,6 +1551,5 @@ export function routes(context, service) {
     { ...chooseRoomModel, handler: ({ params, body }) => service.chooseModel(params.id, body) },
     { ...roomWorkspaces, handler: ({ params }) => service.workspaces(params.id) },
     { ...removeRoomWorkspace, handler: ({ params }) => service.removeWorkspace(params.id, params.conversation) },
-    { ...report, handler: ({ params, query }) => service.report(params.id, params.name, query?.get('conversation') ?? undefined) },
   ]
 }

@@ -51,12 +51,11 @@ test('verify installs the kit into a copy of its sample and runs the real unatte
   assert.deepEqual(result.commands.map(({ ok, code }) => ({ ok, code })), [{ ok: true, code: 0 }])
   assert.deepEqual(result.loop, { reason: 'scope-done', units: 3 })
 
-  // --out: the outputs and the run report.
+  // --out: the outputs, and no report of the run.
   assert.equal(result.out, out)
   // The answers came from verify.answers; the host handed each unit the secret of the temporary config home in its environment.
   assert.equal(await readFile(path.join(out, 'outputs/out/report.txt'), 'utf8'), 'verify T001 key:in-env\nverify T002 key:in-env\nverify T003 key:in-env\n')
-  assert.equal(path.dirname(result.report), path.join(out, 'reports'))
-  assert.match(await readFile(result.report, 'utf8'), new RegExp(`^---\ngusta-kind: report\n---\n# REPORT \\d{6}-${VERIFY_TAG}\\n[\\s\\S]*- task T001: completed[\\s\\S]*- task T003: completed`))
+  assert.equal('report' in result, false); assert.equal(await present(path.join(out, 'reports')), false)
 
   // --keep: the copy is a repository of its own that cannot push anywhere.
   assert.equal(path.dirname(result.project), (await readdir(work)).map((name) => path.join(work, name))[0])
@@ -117,6 +116,13 @@ test('verify judges from what is on disk: undone tasks, a missing output or a fa
   assert.deepEqual(failed.commands.map(({ ok, code }) => ({ ok, code })), [{ ok: true, code: 0 }, { ok: false, code: 4 }]); assert.deepEqual(failed.commands[1].tail, ['size over budget'])
   assert.deepEqual(await readdir(work), [])
 
+  // A kit whose output is all of spec/: --out gets it without the session report the run left there.
+  const whole = await kitCopy(temporary, 'whole', (m) => { m.outputs.push({ id: 'spec', path: 'spec', kind: 'folder' }) }), out = path.join(temporary, 'whole-out')
+  const exported = await run(async (options) => { await finishAll()(options); await mkdir(path.join(options.targetRoot, 'spec/reports'), { recursive: true }); await writeFile(path.join(options.targetRoot, 'spec/reports/261013-kitv.md'), '# REPORT 261013-kitv\n') }, { path: whole, out })
+  assert.equal(exported.ok, true, JSON.stringify(exported))
+  assert.equal(await present(path.join(out, 'outputs/spec/reports')), false)
+  assert.deepEqual(await Promise.all(['spec/STATE.md', 'spec/ssot/ARCH.md', 'out/report.txt'].map((file) => present(path.join(out, 'outputs', file)))), [true, true, true])
+
   // A loop that throws still leaves nothing behind.
   await assert.rejects(run(async () => { throw new Error('loop broke') }), /loop broke/)
   assert.deepEqual(await readdir(work), [])
@@ -134,10 +140,12 @@ test('verify takes --sample over the manifest, and refuses what it cannot run', 
   const sample = path.join(temporary, 'own-sample')
   await mkdir(sample)
   for (const file of ['spec/STATE.md', 'spec/ssot/ARCH.md', 'spec/FORMAT.md']) { await mkdir(path.dirname(path.join(sample, file)), { recursive: true }); await writeFile(path.join(sample, file), await readFile(path.join(KIT, 'sample', file))) }
+  // An older version left a session report in it: the copy goes without.
+  await mkdir(path.join(sample, 'spec/reports')); await writeFile(path.join(sample, 'spec/reports/261013-k3f9.md'), '# REPORT 261013-k3f9\n')
   await git(sample, 'init', '-q', '-b', 'trunk'); await git(sample, 'remote', 'add', 'origin', 'https://example.invalid/never-pushed.git')
-  let remotes = null, branch = null
-  const seen = await toolkitVerify({ path: bare, ...options, sample }, { ...deps, loop: stubLoop(async (loop) => { remotes = await git(loop.targetRoot, 'remote'); branch = await git(loop.targetRoot, 'branch', '--show-current'); await finishAll()(loop) }) })
-  assert.equal(seen.ok, true); assert.equal(remotes, ''); assert.equal(branch, 'main')
+  let remotes = null, branch = null, reports = null
+  const seen = await toolkitVerify({ path: bare, ...options, sample }, { ...deps, loop: stubLoop(async (loop) => { remotes = await git(loop.targetRoot, 'remote'); branch = await git(loop.targetRoot, 'branch', '--show-current'); reports = await present(path.join(loop.targetRoot, 'spec/reports')); await finishAll()(loop) }) })
+  assert.equal(seen.ok, true); assert.equal(remotes, ''); assert.equal(branch, 'main'); assert.equal(reports, false)
   // Without an adapter the sample needs no agents: the default policy runs it, with the tools probed.
   let asked = null
   const bySetting = await toolkitVerify({ path: KIT, secret: options.secret }, { ...deps, loop: stubLoop(async (loop) => { asked = loop; await finishAll()(loop) }) })
