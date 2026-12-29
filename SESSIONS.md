@@ -823,6 +823,7 @@ gusta-kind: sessions
 | T758 | autoupd | gusta-session-start-autoupd-e394d1df | d76689ac5172 | 2026-12-29T03:14Z |
 
 ## log
+- 261229 ideation exhibit-next-button converted; T765 created
 - 261229 T758 done
 - 261229 sketch exhibit-next-button start
 - 261229 ideation external-access-flow converted; T761-T764 created
@@ -842,4 +843,3 @@ gusta-kind: sessions
 - 261229 gusta-update-ssot ARCH start
 - 261229 T753 done
 - 261229 ARCH r77, T753 planned; T740 T742 T744 T748 T750 T751 closed as not needed
-- 261229 T751 done
