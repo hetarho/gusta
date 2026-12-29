@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261229-paceorch
-> mode:autopilot | host:srv2304254 | from:2026-12-29T11:37:52.235Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-29T11:37:52.235Z | to:2026-12-29T12:20:57.530Z | push:develop
 
 ## done
 - planning T825 T826 T827 T828 T829: completed · claude[claude2]/opus@high (d395ab0da3f1)
@@ -12,6 +12,7 @@ gusta-kind: report
 - task T828: completed · claude[claude2]/opus@medium (9096e2530777)
 - task T833: completed · claude[claude2]/opus@medium (c419666f57b2)
 - task T835: completed · claude[claude2]/opus@medium (8127b0d51e90)
+- task T829: completed · claude[claude2]/sonnet@high (f0251792c44b)
 
 ## decided
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -33,6 +34,13 @@ gusta-kind: report
 - review T828 (unit 5): changes_requested by codex/gpt-6.2-sol@high, 2 findings → T833
 - review T833 (unit 6): changes_requested by codex/gpt-6.2-sol@high, 1 findings → T835
 - review T835 (unit 7): approved by codex/gpt-6.2-sol@high
+- review T829 (unit 8): approved by codex/gpt-6.1-terra@high
+- shared integration: merged into develop-next at ace3e6664bfd2f4f158c6394338d04110c179245; no full check here: The work is on develop-next. yamrun1@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
+- time: 43m — planning 8m/1, implementation 21m/7 (model 15m, task checks 6m), gate 0m, CI 0m, host 15m; slowest T825 T826 T827 T828 T829 8m; input 9.0M tokens, cache read 91%
+- task checks: 18 runs, 6m
+- usage: Usage (complete, CLI adapter only): 8 sessions / 8/8 invocations; processed input 8986229, output 127846, cache read 8134051, cache creation 851970; cache read / processed input 90.5%; USD 7.0748042 (8/8 reported). Models: claude/claude-opus-5-6 5, claude/claude-sonnet-5-6 3. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/6ac53094-332a-4d2f-b115-69c14e2075de/report.md>)
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-paceorch-5e190400 at ace3e6664bfd2f4f158c6394338d04110c179245

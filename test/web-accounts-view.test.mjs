@@ -16,7 +16,7 @@ import { projectId } from '../src/web-contract.mjs'
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { create, DAY_CHECK_MS, routes } from '../src/web-accounts-view.mjs'
+import { create, DAY_CHECK_MS, routes, USAGE_READ_MS } from '../src/web-accounts-view.mjs'
 import { localDay } from '../src/usage-read.mjs'
 
 const posix = { skip: process.platform === 'win32' && 'the stand-in tools and the terminal wrapper need POSIX' }
@@ -209,17 +209,17 @@ test('the server reads once per local day: at start when the stored day is not t
   }
   const { world, timer, marked, tick } = await daily(false)
   assert.equal(await world.service.readDaily(), true)
-  assert.deepEqual([world.asked, marked, timer.ticks.map(([, ms]) => ms)], [['default'], [['lobby', localDay(world.now)]], [DAY_CHECK_MS]])
+  assert.deepEqual([world.asked, marked, timer.ticks.map(([, ms]) => ms)], [['default'], [['lobby', localDay(world.now)]], [DAY_CHECK_MS, USAGE_READ_MS]])
   // A second start adds no timer, and a look on the same day reads nothing.
   await world.service.readDaily()
   world.now += 3600000
   assert.equal(await tick(), false)
-  assert.deepEqual([world.asked, timer.ticks.length], [['default'], 1])
+  assert.deepEqual([world.asked, timer.ticks.length], [['default'], 2])
   world.now += DAY
   assert.equal(await tick(), true)
   assert.deepEqual([world.asked, marked.length], [['default', 'default'], 2])
   await world.service.dispose()
-  assert.equal(timer.cleared, 1)
+  assert.equal(timer.cleared, 2)
 
   // The stored day is today: nothing is read at start.
   const kept = await daily(true)
@@ -233,7 +233,7 @@ test('the server reads once per local day: at start when the stored day is not t
   let broken = true
   const catalog = async () => { if (broken) throw new Error('no catalog'); return { tools: [{ tool: 'claude', installed: true, accounts: [{ label: 'default', loggedIn: true }] }] } }
   const next = await usageView(t, { rows: [], agentCatalog: catalog, report: async () => ({ percent: 40, resetAt: null }),
-    usageRead: { timers: { set: tick => { next.tick = tick; return {} }, clear() {} }, mark: async () => true } })
+    usageRead: { timers: { set: (tick, ms) => { if (ms === DAY_CHECK_MS) next.tick = tick; return {} }, clear() {} }, mark: async () => true } })
   const warnings = []
   const warned = warning => warnings.push(warning.message)
   process.on('warning', warned)
@@ -245,6 +245,113 @@ test('the server reads once per local day: at start when the stored day is not t
   next.now += DAY
   assert.equal(await next.tick(), true)
   assert.deepEqual(next.asked, ['default'])
+})
+
+// Timers that the test fires by hand, by their interval, and that note what a stop clears.
+function handTimers() {
+  const ticks = new Map(), cleared = []
+  return { ticks, cleared, timers: { set: (tick, ms) => { ticks.set(ms, tick); return ms }, clear: ms => { cleared.push(ms) } } }
+}
+
+test('every 30 minutes the server asks each signed-in account by the tool command, records it for the lobby and every project, and never starts a session', async t => {
+  const { ticks, cleared, timers } = handTimers(), sessions = [], shared = []
+  const rows = [{ label: 'default', loggedIn: true }, { label: 'backup', loggedIn: true }, { label: 'out', loggedIn: false }]
+  const projects = [{ name: 'one', root: '/one' }, { name: 'two', root: '/two' }]
+  let percent = 40, stored = null
+  const world = await usageView(t, { rows, projects,
+    agentCatalog: async () => ({ tools: [{ tool: 'claude', installed: true, accounts: rows }, { tool: 'agy', installed: true, accounts: [{ label: 'default', loggedIn: true }] }] }),
+    report: async () => ({ percent, resetAt: null }),
+    shareUsage: async ({ name }, figures) => { shared.push([name, figures.map(({ tool, account, percent }) => `${tool}/${account}:${percent}`)]) },
+    usageRead: { timers, asks: tool => tool !== 'agy', sessions: { agy: async (tool, label) => { sessions.push(`${tool}/${label}`); return { percent: 7, resetAt: null } } },
+      mark: async (directory, day) => stored === day ? false : Boolean(stored = day) } })
+  const both = figures => projects.map(({ name }) => [name, figures])
+  // The day is marked already: nothing is read at start, and both timers run.
+  stored = localDay(world.now)
+  assert.equal(await world.service.readDaily(), false)
+  assert.deepEqual([[...ticks.keys()], world.asked, USAGE_READ_MS], [[DAY_CHECK_MS, USAGE_READ_MS], [], 30 * 60_000])
+  world.now += USAGE_READ_MS
+  await ticks.get(USAGE_READ_MS)()
+  assert.deepEqual([world.asked, sessions], [['default', 'backup'], []])
+  assert.deepEqual(world.recorded.map(([directory, { tool, account, percent }]) => [directory, tool, account, percent]),
+    [['lobby', 'claude', 'default', 40], ['lobby', 'claude', 'backup', 40]])
+  assert.deepEqual(shared.splice(0), both(['claude/default:40', 'claude/backup:40']))
+  // The next day's daily read reads the tool that only a session can read, once.
+  percent = 55
+  world.now += 86400000
+  assert.equal(await ticks.get(DAY_CHECK_MS)(), true)
+  assert.deepEqual(sessions, ['agy/default'])
+  await ticks.get(DAY_CHECK_MS)()
+  await ticks.get(USAGE_READ_MS)()
+  assert.deepEqual(sessions, ['agy/default'])
+  assert.deepEqual(shared.slice(-2), both(['claude/default:55', 'claude/backup:55']))
+  await world.service.dispose()
+  assert.deepEqual(cleared.sort((a, b) => a - b), [DAY_CHECK_MS, USAGE_READ_MS])
+})
+
+test('the read every 30 minutes starts no second read, is waited for by the other reads, and a failed one keeps the figures', async t => {
+  const { ticks, cleared, timers } = handTimers(), sessions = [], rows = [{ label: 'default', loggedIn: true }]
+  let gate = null, broken = false, reads = 0, due = false
+  const hold = () => { let release; gate = new Promise(resolve => { release = resolve }); return () => { gate = null; release() } }
+  const world = await usageView(t, { rows,
+    agentCatalog: async () => {
+      reads++
+      if (broken) throw new Error('no catalog')
+      await gate
+      return { tools: [{ tool: 'claude', installed: true, accounts: rows }, { tool: 'agy', installed: true, accounts: rows }] }
+    },
+    report: async () => ({ percent: 40, resetAt: null }),
+    usageRead: { timers, asks: tool => tool !== 'agy', sessions: { agy: async () => { sessions.push('agy'); return { percent: 7, resetAt: null } } },
+      mark: async () => due } })
+  await world.service.readDaily()
+  const tick = ticks.get(USAGE_READ_MS)
+  // While a tick runs: a second tick is dropped, and two refreshes wait for it and share one read with the sessions.
+  let release = hold()
+  const running = tick(), first = world.service.refresh(), second = world.service.refresh()
+  await tick()
+  await settle()
+  assert.deepEqual([reads, sessions], [1, []])
+  release()
+  await running
+  const answer = await first
+  assert.equal(await second, answer)
+  assert.deepEqual([reads, sessions, world.asked], [2, ['agy'], ['default', 'default']])
+  assert.deepEqual(answer.map(({ tool, usage }) => [tool, usage]), [['claude', 40], ['agy', 7]])
+  // While a refresh runs, a tick starts nothing, and it is not made up for.
+  release = hold()
+  const refreshing = world.service.refresh()
+  await tick()
+  release()
+  await refreshing
+  assert.equal(reads, 3)
+  // The same while the daily read runs.
+  due = true
+  world.now += 86400000
+  release = hold()
+  const daily = ticks.get(DAY_CHECK_MS)()
+  await settle()
+  await tick()
+  release()
+  assert.equal(await daily, true)
+  assert.equal(reads, 4)
+  // A tick that throws warns once and keeps the earlier figures, and the next one runs.
+  const warnings = [], recorded = world.recorded.length
+  const warned = warning => warnings.push(warning.message)
+  process.on('warning', warned)
+  t.after(() => process.off('warning', warned))
+  broken = true
+  await tick()
+  await settle()
+  assert.deepEqual([warnings, world.recorded.length], [['The usage read every 30 minutes did not finish: no catalog'], recorded])
+  broken = false
+  await tick()
+  assert.deepEqual([reads, world.asked.length], [6, 5])
+  // A stop ends the timers and does not wait for a read that runs.
+  release = hold()
+  const last = tick()
+  await world.service.dispose()
+  assert.equal(cleared.includes(USAGE_READ_MS), true)
+  release()
+  await last
 })
 
 test('the figures of the daily read, of a refresh and of the opened view reach the record of every project', async t => {

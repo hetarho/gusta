@@ -62,7 +62,6 @@ gusta-registered: true
 | T810 | The editor and the terminal chat name the planning agent | ARCH | T805 T803 | todo |
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
-| T829 | The server reads the usage every 30 minutes where no model is called | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -128,4 +127,3 @@ gusta-registered: true
 - gusta-implement-task T768 (the two dots of the lobby's row on home; independent)
 - gusta-implement-task T798 (Yammy as a planning agent: T798 and T799 first, then T800, then T801 T802 T803; T811 then T814 last)
 - gusta-implement-task T825 (the orchestrator changes its tool by the stored usage: T825 first, then T826, then T827 and T828; T829 is independent)
-- gusta-implement-task T829

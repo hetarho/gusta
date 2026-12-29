@@ -19,6 +19,8 @@ import { localDay, readAllUsage } from './usage-read.mjs'
 
 // How often the server looks whether the local day has changed, to start the daily usage read (ARCH-16).
 export const DAY_CHECK_MS = 10 * 60_000
+// How often the server reads the accounts whose tool has a command that calls no model (ARCH-16).
+export const USAGE_READ_MS = 30 * 60_000
 // How often the server looks whether the file of the strengths table changed. A look is one stat.
 const TABLE_WATCH_MS = 5000
 
@@ -124,10 +126,12 @@ export function create(context) {
         ...usageStatement(seen ? { usage: { [key]: seen } } : limits, tool, { account: label, now, since }), ...(failed && { usageReadFailed: true }) }
     })))
   }
-  // One read of every account at a time (ARCH-16), recorded for the lobby as the list records. Here alone a tool
-  // without a command that calls no model is read by a session.
-  let reading = null, daily = null, strengths = null
-  const readAll = () => reading ??= (async () => {
+  // One read of the accounts at a time (ARCH-16), recorded for the lobby as the list records. `reading` is the read
+  // of every account, `ticking` the one every 30 minutes. Only the former reads a tool without a command that calls
+  // no model, by a session.
+  let reading = null, ticking = null, daily = null, strengths = null
+  // Asks the accounts and brings the figures to the records. sessions: absent = those of readAllUsage.
+  async function readFigures(sessions) {
     const [found, limits] = await Promise.all([catalog({ targetRoot: root, env }), accountUsage(context)])
     const states = signIns(context.journal), fresh = new Map(), options = { env, cwd: root }
     // A rejected account is not asked, as in the list.
@@ -135,12 +139,25 @@ export function create(context) {
     const read = await readAllUsage({ catalog: { tools }, limits, policy: found.policy, deps: {
       report: (tool, label) => usageReport(tool, label, options), now: clock,
       record: seen => { fresh.set(accountKey(seen.tool, seen.account), seen); return keep(seen) },
-      ...(deps.usageRead?.asks && { asks: deps.usageRead.asks }), ...(deps.usageRead?.sessions && { sessions: deps.usageRead.sessions }) } })
-    const failed = new Set(read.filter(({ state }) => state === 'failed').map(({ tool, label }) => accountKey(tool, label)))
-    // Awaited: the new figure is in each project's record when the refresh answers.
+      ...(deps.usageRead?.asks && { asks: deps.usageRead.asks }), ...(sessions && { sessions }) } })
+    // Awaited: the new figure is in each project's record when the read ends.
     if (fresh.size) await share([...fresh.values()])
+    return { found, limits, read, fresh }
+  }
+  // All that ask while it has not ended share it. A read every 30 minutes leaves out the session reads, so its end is
+  // waited for and it is never joined.
+  const readAll = () => reading ??= (async () => {
+    if (ticking) await ticking.catch(() => {})
+    const { found, limits, read, fresh } = await readFigures(deps.usageRead?.sessions)
+    const failed = new Set(read.filter(({ state }) => state === 'failed').map(({ tool, label }) => accountKey(tool, label)))
     return rowsOf(found.tools, limits, ({ tool, label }) => { const key = accountKey(tool, label); return { seen: fresh.get(key), failed: failed.has(key) } })
   })().finally(() => { reading = null })
+  // Dropped while a read runs.
+  async function readByCommand() {
+    if (reading || ticking) return
+    ticking = readFigures({}).finally(() => { ticking = null })
+    await ticking.catch(error => process.emitWarning(`The usage read every 30 minutes did not finish: ${error.message}`))
+  }
   return {
     async add({ tool, label } = {}) {
       await addAccount(tool, label).catch(refused)
@@ -249,8 +266,9 @@ export function create(context) {
     refresh: () => readAll(),
     // What the server holds, for the records of the projects: at its start, whether or not the day is marked.
     shareHeld: () => share(),
-    // The server's daily read: at start when the stored day is not today, then when the local day changes.
-    // Returns what the start decided, for a caller that waits for it.
+    // The server's daily read: at start when the stored day is not today, then when the local day changes. With it
+    // starts the read every 30 minutes, whose first one comes that long after the start.
+    // Returns what the start decided of the daily read, for a caller that waits for it.
     readDaily() {
       if (daily) return daily.started
       const { timers: given, mark = markReadDay } = deps.usageRead ?? {}
@@ -270,9 +288,9 @@ export function create(context) {
           return false
         }
       }
-      const started = check(), timer = timers.set(check, DAY_CHECK_MS)
-      timer?.unref?.()
-      daily = { started, stop: () => timers.clear(timer) }
+      const started = check(), ticks = [timers.set(check, DAY_CHECK_MS), timers.set(readByCommand, USAGE_READ_MS)]
+      for (const timer of ticks) timer?.unref?.()
+      daily = { started, stop: () => ticks.forEach(timer => timers.clear(timer)) }
       return started
     },
     // The server's part in the table of model strengths (ARCH-45). A due renewal starts in a process of its own, at the
