@@ -834,6 +834,7 @@ gusta-kind: sessions
 - 261229 decided T786: Status의 마지막 탭을 기억하는 새 브라우저 키 이름은 → `gusta:status-tab`. 이전 버전에 없던 키라 옛 이름을 함께 쓰지 않는다 (alt: `hyper:status-tab`으로 바꿔 옛 목록에 넣는다)
 
 ## log
+- 261229 fix test: web-kit retries the removal of its temporary project
 - 261229 gusta-update-ssot WEB r98, T815 planned: starts after work group sttabs
 - 261229 ideation status-tabs-inbox-levels converted; gusta-create-task ARCH WEB: T771-T797 (ARCH r83, WEB r96), plan pushed
 - 261229 inbox 24eeb7c4 replaced: wrong counts of the gap reading (sttabs)
@@ -853,4 +854,3 @@ gusta-kind: sessions
 - 261229 gusta-create-task WEB r92 → T766
 - 261229 T762 done
 - 261229 gusta-update-ssot WEB start
-- 261229 T764 done
