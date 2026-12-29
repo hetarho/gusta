@@ -31,15 +31,15 @@ gusta-registered: true
 | chat-surfaces-freeze | open@261228 |
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
-| lane-reservation | open@261229 |
+| split-shared-files | open@261229 |
 | chat-cache-clock | open@261229 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 87 | 87 | - | 0 |
-| WEB | 100 | 100 | - | 0 |
+| ARCH | 88 | 88 | - | 0 |
+| WEB | 101 | 101 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -60,6 +60,16 @@ gusta-registered: true
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
 | T854 | Repair a check that failed before T810 | ARCH | - | todo |
+| T842 | The coordination record keeps the reservations of a session | ARCH | - | todo |
+| T843 | One rule says which tasks are free and what the others wait for | ARCH | T842 | todo |
+| T844 | `vibe claim` reserves lanes and tasks, and no session starts what another holds | ARCH | T843 | todo |
+| T845 | `vibe status --section progress` lists the tasks no session holds | ARCH | T844 | todo |
+| T846 | A run reserves its scope, passes over held tasks and waits without a model | ARCH | T844 | todo |
+| T847 | A work group reserves its tasks as one session | ARCH | T844 | todo |
+| T848 | The server answers Progress with free tasks and reservations | WEB ARCH | T845 T808 T809 T813 | todo |
+| T849 | The Progress tab shows only the work nobody has taken | WEB | T848 T808 T809 | todo |
+| T850 | Planning puts tasks on the same files into one lane and makes one stage at a time | ARCH | - | todo |
+| T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -124,3 +134,4 @@ gusta-registered: true
 - gusta-implement-task T768 (the two dots of the lobby's row on home; independent)
 - gusta-implement-task T798 (Yammy as a planning agent: T798 and T799 first, then T800, then T801 T802 T803; T811 then T814 last)
 - gusta-implement-task T825 (the orchestrator changes its tool by the stored usage: T825 first, then T826, then T827 and T828; T829 is independent)
+- gusta-implement-task T842 (reservations: T842 to T845 in order, T850 beside them; T846 and T847 after T844; the web tasks T848 T849 and the guides T851 after the Yammy tasks)
