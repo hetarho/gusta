@@ -641,10 +641,13 @@ gusta-kind: report
 - review T754 (unit 2): approved by agy
 - review T755 (unit 3): approved by agy
 - review T756 (unit 4): approved by agy
-- time: 57m — planning 13m/1, implementation 35m/3 (model 18m, task checks 17m), gate 0m, CI 0m, host 9m; slowest T756 17m; input 9.0M tokens, cache read 95%
+- shared integration: integration-checking (682e217b4d570861d65bfee7bb1a4a2bf91e173d); full verification is not repeated automatically.
+- time: 58m — planning 13m/1, implementation 35m/3 (model 18m, task checks 17m), gate 0m, CI 0m, host 10m; slowest T756 17m; input 9.0M tokens, cache read 95%
 - task checks: 16 runs, 17m; avg over 60s: `env -u CLAUDE_CODE_EFFORT_LEVEL -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS node --test test/agent-route.test.mjs test/settings.test.mjs test/agent-briefing.test.mjs test/chat-setup.test.mjs test/session-route-prefer.test.mjs test/tui-coordinator.test.mjs test/vibe-loop-route.test.mjs test/editor-chat.test.mjs test/work-autopilot.test.mjs test/skill-rules.test.mjs` avg 180s ×2, `node --test test/chat-setup.test.mjs test/vscode-setup.test.mjs test/editor-chat.test.mjs test/vscode-chat.test.mjs test/web-lobby.test.mjs test/web-rooms.test.mjs` avg 75s ×3, `node --test '--test-skip-pattern=^맡김' test/work-autopilot.test.mjs` avg 73s ×2 — suggested for the batch gate (inbox)
+- usage: Usage (complete, CLI adapter only): 4 sessions / 4/4 invocations; processed input 8989121, output 75645, cache read 8543071, cache creation 445898; cache read / processed input 95.0%; USD 6.818310500000001 (4/4 reported). Models: claude/claude-sonnet-5-6 2, claude/claude-opus-5-6 2. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/181e795a-e9f7-42e7-96cd-0887b6c2e581/report.md>)
 
 ## next
-- loop stopped: scope-done
+- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-diffdef-4c774364 at fac7940f0a6d75bbe736f15c4a28cf6eb7d64458
+- landing waits: integration-checking (gate f5225a3c-7c1c-4fd4-8836-de22fb6b455b) — Inspect the owning process; absence or elapsed time never authorizes replay.
+- session branch on origin: gusta-session-start-diffdef-4c774364 at ac4ba2922803a8c68b298af590e3f08553fc8865
