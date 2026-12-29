@@ -64,7 +64,7 @@ for (const [name, owner, repair] of [
 })
 
 test('an unavailable spec repair leaves another task runnable without an unscoped planning unit', async (t) => {
-  const { root } = await fixture(t, 2)
+  const { root } = await fixture(t, 2, { apart: true })
   await setOwner(root, { row: 'doing@261112.aaaa', active: 'aaaa' })
   const jobs = []
   const result = await vibeLoop(options(root), { ...deps, execute: async (_config, job) => {

@@ -1,29 +1,38 @@
-import { quoteFields, sections, tableRows } from './spec-format.mjs'
+import { quoteFields, sections, tableRows, TASK_ID } from './spec-format.mjs'
+import { declaredFiles, usualOrder } from './task-choice.mjs'
 import { laneValue } from './task-graph.mjs'
-import { unitTasks, workerBusy } from './work-policy.mjs'
+import { taskHolds } from './task-holds.mjs'
 
-// What is left of a project and the state of each lane (ARCH-43, WEB-54), from texts the caller read. It reads nothing itself.
-// state: STATE.md. quotes: the quote line of each open task file by ID. done: the same of tasks/done.
-// claims: the tasks live sessions hold. attempts: the work-group attempts of this machine, the busy ones with a live worker only.
-// The states of a lane and of its tasks are the same four. A `doing` row alone is not work: its session may be gone.
-export function projectProgress({ state, quotes = new Map(), done = new Map(), claims = [], attempts = [] }) {
-  const laneOf = (quote) => laneValue(quoteFields(quote ?? '').get('lane'))
-  const open = tableRows(sections(state).get('tasks')).map(([id, title, , , st]) => ({ id, title, st, lane: laneOf(quotes.get(id)) }))
-  const isOpen = new Set(open.map(({ id }) => id)), lanes = new Map()
-  for (const task of open) lanes.set(task.lane, [...(lanes.get(task.lane) ?? []), task])
-  const finished = new Map()
-  for (const [id, quote] of done) if (!isOpen.has(id)) finished.set(laneOf(quote), (finished.get(laneOf(quote)) ?? 0) + 1)
-  // An attempt belongs to the lane it was made for: a reused task ID or lane name of another plan does not match both.
-  const held = (task, ids, wanted) => attempts.some((attempt) => wanted(attempt) && (attempt.lane ?? null) === task.lane && ids(attempt).includes(task.id))
-  const claimed = new Set(claims)
-  const stateOf = (task) => task.st?.startsWith('blocked') ? 'blocked' : held(task, unitTasks, (attempt) => ['ready', 'reviewing'].includes(attempt.status)) ? 'review'
-    : claimed.has(task.id) || held(task, (attempt) => [attempt.taskId], workerBusy) ? 'working' : 'waiting'
-  const rows = [...lanes].map(([lane, own]) => {
-    const tasks = own.map((task) => ({ id: task.id, title: task.title.slice(0, 120), state: stateOf(task) }))
-    const count = lane === null ? null : finished.get(lane) ?? 0
-    return { lane, state: ['blocked', 'review', 'working'].find((name) => tasks.some((task) => task.state === name)) ?? 'waiting',
-      done: count, total: lane === null ? null : count + tasks.length, left: tasks.length, tasks }
-  }).sort((a, b) => (a.lane === null) - (b.lane === null))
-  const counted = (name) => rows.filter((row) => row.lane !== null && row.state === name).length
-  return { remaining: open.length, lanes: rows, working: counted('working'), waiting: counted('waiting') }
+// What is left of a project that no session holds, and what each session reserved (ARCH-43, ARCH-53, WEB-54), from
+// what the caller read. It reads nothing itself.
+// state: STATE.md. quotes: the quote line of each open task file by ID. done, landed, parked: as taskHolds takes them.
+// sessions: the live session rows, a work-group attempt of this machine among them as a session at work (one row a task,
+// `lane` of the attempt). reservations, unlanded: the rows of the coordination record. elsewhere: { id, files } of the
+// held tasks this checkout does not list. now: ISO UTC.
+export function projectProgress({ state, quotes = new Map(), done = new Set(), landed = [], parked = [], sessions = [], reservations = [], unlanded = [], elsewhere = [], now }) {
+  const fields = (id) => quoteFields(quotes.get(id) ?? '')
+  const map = sections(state)
+  const rows = new Map(tableRows(map.get('tasks')).map(([id, title, , dep, st]) => [id, { id, title, st,
+    dep: (dep ?? '').split(/[\s,]+/).filter((entry) => TASK_ID.test(entry)), lane: laneValue(fields(id).get('lane')), files: declaredFiles(fields(id).get('touches')) }]))
+  const next = (map.get('next') ?? []).filter((line) => line.startsWith('- '))
+  const tasks = usualOrder([...rows.keys()], next).map((id) => rows.get(id))
+  // An attempt belongs to the lane it was made for: a reused task ID of another plan does not match it.
+  const atWork = sessions.filter((row) => row.lane === undefined || !rows.has(row.doing) || rows.get(row.doing).lane === row.lane)
+  const holds = taskHolds({ sessions: atWork, reservations, unlanded, tasks: [...tasks, ...elsewhere.map((entry) => ({ dep: [], ...entry }))], done, landed, parked, now, live: () => true })
+  const lanes = new Map()
+  for (const hold of holds) {
+    const task = rows.get(hold.id)
+    if (!task || hold.state === 'held') continue
+    const listed = { id: task.id, title: task.title.slice(0, 120), state: hold.state === 'dep' ? 'waiting' : hold.state, ...(hold.state === 'files' ? { tag: hold.files[0].tag } : {}) }
+    lanes.set(task.lane, [...(lanes.get(task.lane) ?? []), listed])
+  }
+  const ready = (list) => list.filter((task) => task.state === 'ready').length
+  const listed = [...lanes].map(([lane, own]) => ({ lane, free: own.length, ready: ready(own), tasks: own })).sort((a, b) => (a.lane === null) - (b.lane === null))
+  const archived = new Set(done), finished = new Set(unlanded.map((row) => row.id))
+  const alive = new Set(atWork.map((row) => row.tag))
+  return { remaining: rows.size, free: listed.reduce((sum, lane) => sum + lane.free, 0), ready: listed.reduce((sum, lane) => sum + lane.ready, 0), lanes: listed,
+    reservations: reservations.filter((row) => alive.has(row.tag)).map((row) => {
+      const reserved = [...new Set([...row.tasks, ...tasks.filter((task) => task.lane && row.lanes.includes(task.lane)).map((task) => task.id)])]
+      return { tag: row.tag, reserved: reserved.length, finished: reserved.filter((id) => finished.has(id) || archived.has(id) && !rows.has(id)).length }
+    }) }
 }
