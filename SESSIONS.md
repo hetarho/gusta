@@ -819,6 +819,7 @@ gusta-kind: sessions
 | T755 | diffdef | gusta-session-start-diffdef-4c774364 | 8daf291d30f9 | 2026-12-29T02:22Z |
 
 ## log
+- 261229 ideation project-kit-auto-update converted
 - 261229 sketch project-kit-auto-update start
 - 261229 fix web attach: a browser step without an answer no longer leaves an image preparing for ever
 - 261229 fix web composer: a pasted screenshot attaches like a chosen photo
@@ -838,4 +839,3 @@ gusta-kind: sessions
 - 261229 T752 done
 - 261229 T746 done
 - 261229 T741 done
-- 261229 T738 done
