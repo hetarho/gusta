@@ -11,7 +11,7 @@ import { writeSettings, readSettings } from './settings.mjs'
 import { vibeLoop } from './vibe-loop.mjs'
 import { loadToolkit } from './toolkit-manifest.mjs'
 import { toolkitAdd } from './toolkit.mjs'
-import { STATE, runShell, taskIndex, taskSt, listFiles } from './toolkit-project.mjs'
+import { STATE, runShell, taskIndex, taskSt } from './toolkit-project.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 export const VERIFY_TAG = 'kitv'
@@ -60,17 +60,15 @@ export async function toolkitVerify(options = {}, injected = {}) {
       const run = await deps.shell(command, { cwd: session, env })
       commands.push({ command, code: run.code, ok: run.code === 0, ...(run.code === 0 ? {} : { tail: run.tail }) })
     }
-    const report = loop.report && await present(path.join(session, loop.report)) ? loop.report : null
     // A run refused at its preflight says which checks failed (the loop keeps them next to its manifest).
     const refused = loop.error && loop.manifest ? await readFile(path.join(path.dirname(loop.manifest), 'preflight.json'), 'utf8').then((text) => JSON.parse(text).checks.filter((check) => !check.ok).map((check) => `${check.name}: ${check.detail}`), () => []) : []
     let out = null
     if (options.out) {
       out = path.resolve(options.out)
       for (const output of outputs.filter((entry) => entry.present)) await copyInto(path.join(session, output.path), path.join(out, 'outputs', output.path))
-      for (const file of await listFiles(path.join(session, 'spec/reports'))) await copyInto(path.join(session, 'spec/reports', file), path.join(out, 'reports', file))
     }
     const ok = tasks.every((task) => task.st.startsWith('done')) && outputs.every((output) => output.present) && commands.every((command) => command.ok)
-    return { schemaVersion: 1, ok, kit: { name: manifest.name, version: manifest.version }, tasks, outputs, commands, report: report && out ? path.join(out, 'reports', path.basename(report)) : report,
+    return { schemaVersion: 1, ok, kit: { name: manifest.name, version: manifest.version }, tasks, outputs, commands,
       loop: { reason: loop.reason ?? null, units: loop.units ?? 0, ...(loop.error ? { error: loop.error } : {}), ...(refused.length ? { details: refused } : {}) }, ...(out ? { out } : {}), ...(options.keep ? { project, session } : {}) }
   } finally {
     // Secret values never outlive the run, kept project or not.
