@@ -813,6 +813,7 @@ gusta-kind: sessions
 - 261229 decided ARCH-9 T755: ARCH-9: 모델 선택 시트는? → 선택: 저장한 선택이 없으면 난이도를 고른 상태로 보이고, 선택지의 순서와 문구는 그대로 둔다. 난이도인 도구의 모델 목록이 없으면 컨트롤을 끄고 난이도 안내를 숨긴다. 화면과 CLI가 주고받는 값은 그대로다(null=자체 설정). 이유: 따로 업데이트되는 편집기 확장과 CLI가 서로 맞는다. 대안: 난이도를 맨 위로 옮기거나 own을 그대로 주고받기.
 
 ## log
+- 261229 gusta-create-task ARCH r78 -> T754 T755 T756
 - 261229 gusta-update-ssot ARCH start
 - 261229 T753 done
 - 261229 ARCH r77, T753 planned; T740 T742 T744 T748 T750 T751 closed as not needed
@@ -832,4 +833,3 @@ gusta-kind: sessions
 - 261229 T749 done
 - 261229 T747 done
 - 261228 T736 done
-- 261228 sketch plan-amount-steps converted: ARCH r76 WEB r88, T747 T745 T746
