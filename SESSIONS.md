@@ -11,7 +11,6 @@ gusta-kind: sessions
 | paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T12:08Z | T833 | gusta-session-start-paceorch-5e190400 | 6f8be71fbd3c | 52053a0c8e95b55ccb48deb4 |
 
 ## inbox
-- 261229 parked T799: T799: review findings remain after 2 fix rounds (P2 src/web-turns.mjs:279, P2 src/web-turns.mjs:183); decide how to proceed
 - 261229 parked T800: T800: review findings remain after 2 fix rounds (P2 src/yammy-run.mjs:227 (T821)); decide how to proceed
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
 - 261229 parked T801: T801: review findings remain after 2 fix rounds (P1 src/vibe-sketch-save.mjs:219 (T823), P2 src/choice-catalog.mjs:381 (T823)); decide how to proceed
@@ -47,6 +46,7 @@ gusta-kind: sessions
 | T832 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 6bab8e789843 | 2026-12-29T12:09Z |
 
 ## log
+- 261229 T799 리뷰 잔여 P2 2건은 소유자 결정으로 메모만 남김: Yammy 이전 버전으로 서버를 되돌리면 (1) 기획 에이전트의 메시지가 소유자 것처럼 보이고 (2) 두 작성자가 섞인 끊긴 턴은 소유자가 다시 보내야 한다 (src/web-turns.mjs)
 - 261229 T832 done
 - 261229 T828 done
 - 261229 T807 done
@@ -66,4 +66,3 @@ gusta-kind: sessions
 - 261229 T801 done
 - 261229 T821 done
 - 261229 T815: 남은 리뷰 지적 2건은 드물고 잃는 것이 없어 알려진 한계로 남김
-- 261229 T820 done
