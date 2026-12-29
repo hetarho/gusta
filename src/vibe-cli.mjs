@@ -136,6 +136,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 트리·커밋이 필요 없고 작업 트리는 그대로다. 원격이 있고 coord-push가 켜져 있으면
                                                 바로 올린다 — 다른 기기가 먼저 올렸으면 실패(lost), 원격에 닿지 못하면 로컬 선점은
                                                 유지하고 unpublished:true. --task 없으면 세션 등록만
+  vibe claim --tag <tag> (--lanes '<lane> ..' | --tasks 'T001 T002' | 둘 다) | --release
+                                                lane의 열린 태스크와 태스크를 통째로 예약(하나라도 남의 것이면 거절). --release는 예약만 끝낸다
   vibe push [--tag <tag>] [--wait-ci] [--diff-base <sha>] [--verified-commit <sha>]
                                                 끝난 작업을 spec/SETTINGS.md land로 반영: push true면 sync 후 원격 push,
                                                 false면 로컬 land 브랜치 병합, land-via pr이면 이 브랜치 push+PR. 할 일 없으면 none.
@@ -301,14 +303,14 @@ const allowed = {
   loop: ['tag', 'provider', 'model', 'effort', 'prefer', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
-  claim: ['tag', 'task', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms'], inbox: ['tag', 'kind', 'ref', 'about', 'why', 'result', 'detail', 'level', 'text', 'file', 'line', 'id', 'log', 'until', 'ids', 'answer', 'remote'], log: ['tag', 'text', 'file', 'remote'],
+  claim: ['tag', 'task', 'lanes', 'tasks', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms'], inbox: ['tag', 'kind', 'ref', 'about', 'why', 'result', 'detail', 'level', 'text', 'file', 'line', 'id', 'log', 'until', 'ids', 'answer', 'remote'], log: ['tag', 'text', 'file', 'remote'],
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
   awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms', 'remote'],
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'prefer', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
   'turn-plan': ['step', 'finish'],
   sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
-const flags = { yammy: ['interval'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { yammy: ['interval'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], claim: ['release'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // A preference that cannot be read, or that stands beside a pin of the user, is refused before the command starts.
 const checkPreference = async (options) => { if (options.prefer !== undefined) (await import('./agent-policy.mjs')).preferencesOf(options) }
 // Keep unrelated providers, servers and orchestration code off short command paths.
@@ -506,8 +508,8 @@ export async function runVibeCLI(args, { check } = {}) {
     if (result.ok === false || (action === 'brief' && (result.view ? result.sourceComplete === false : result.complete === false))) process.exitCode = 1
   } catch (error) {
     if (!(error instanceof SkillPackageError)) throw error
-    // A refused claim says who holds the task and how (claimed|unlanded; lost: the remote had it first).
-    const claim = error.name === 'ClaimError' ? { claim: { task: error.task, owner: error.owner, reason: error.reason, lost: error.lost } } : {}
+    // A refused claim says who holds the task and how (claimed|unlanded|reserved|files; lost: the remote had it first).
+    const claim = error.name === 'ClaimError' ? { claim: { task: error.task, owner: error.owner, reason: error.reason, lost: error.lost, ...(error.lane ? { lane: error.lane } : {}), ...(error.file ? { file: error.file } : {}) } } : {}
     printJSON({ schemaVersion: 1, ok: false, error: error.message, details: error.details ?? [], ...claim })
     process.exitCode = 1
   }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T16:08:07.555Z",
-  "sourceCommit": "e9798c6d56185da3bce2ce5111ccbb5daab1883f",
+  "snapshotAt": "2026-12-29T16:33:06.165Z",
+  "sourceCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
   "group": {
     "id": "lanehold",
     "branch": "gusta-session-start-lanehold-8ede0841",
@@ -22,6 +22,32 @@
       "T847",
       "T850"
     ],
+    "runner": {
+      "id": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-29T16:09:03.406Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "2468fcca-a1dc-456e-95e7-4cfc3819d576",
       "adapter": "builtin",
@@ -55,48 +81,14 @@
   },
   "summary": {
     "total": 7,
-    "completed": 1,
-    "remaining": 6,
-    "running": 4,
+    "completed": 5,
+    "remaining": 2,
+    "running": 0,
     "review": 0,
     "blocked": 0,
     "unassigned": 2
   },
   "tasks": [
-    {
-      "id": "T842",
-      "title": "The coordination record keeps the reservations of a session",
-      "dep": [],
-      "lane": "hold-core",
-      "status": "doing"
-    },
-    {
-      "id": "T843",
-      "title": "One rule says which tasks are free and what the others wait for",
-      "dep": [
-        "T842"
-      ],
-      "lane": "hold-core",
-      "status": "doing"
-    },
-    {
-      "id": "T844",
-      "title": "`vibe claim` reserves lanes and tasks, and no session starts what another holds",
-      "dep": [
-        "T843"
-      ],
-      "lane": "hold-core",
-      "status": "doing"
-    },
-    {
-      "id": "T845",
-      "title": "`vibe status --section progress` lists the tasks no session holds",
-      "dep": [
-        "T844"
-      ],
-      "lane": "hold-core",
-      "status": "doing"
-    },
     {
       "id": "T846",
       "title": "A run reserves its scope, passes over held tasks and waits without a model",
@@ -414,10 +406,174 @@
       "contributors": [
         "lanehold"
       ],
-      "status": "doing",
-      "reason": null,
+      "status": "released",
+      "reason": "상위 브랜치에 포함되지 않은 커밋이 있습니다. 작업 공간을 보존합니다.",
       "createdAt": "2026-12-29T16:00:56.255Z",
-      "startCommit": "61c5a79cec06397990436344bb5dbe3583ad8cac"
+      "startCommit": "61c5a79cec06397990436344bb5dbe3583ad8cac",
+      "releasedAt": "2026-12-29T16:08:58.799Z"
+    },
+    {
+      "id": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "group": "lanehold",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "lane": "hold-core",
+      "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/worker-1",
+      "contributors": [
+        "2468fcca-a1dc-456e-95e7-4cfc3819d576/worker-1",
+        "fa6578bf-be5d-4216-87d4-e03552988d0c/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-29T16:09:01.720Z",
+      "startCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+      "verifiedCommit": "e6857943ed27d1181acf20cb3de4421454acb9d7",
+      "submittedBase": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+      "submissionId": "b8781bc7-9aa3-435b-9682-8aa3c30fc067",
+      "submittedAt": "2026-12-29T16:32:20.027Z",
+      "risk": null,
+      "dispatch": {
+        "id": "0ab6e441-9931-4321-b5dc-e78308707f4e",
+        "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "status": "finished",
+        "startedAt": "2026-12-29T16:32:21.115Z",
+        "finishedAt": "2026-12-29T16:33:05.102Z",
+        "error": null,
+        "summary": "커밋 e6857943ed27d1181acf20cb3de4421454acb9d7의 T842–T845 변경을 acceptance와 SSOT에 따라 검토했습니다. 이전 리뷰에서 지적한 반복 해제 조건의 수정과 작업자 테스트 근거를 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다."
+      },
+      "review": {
+        "id": "d6cb08a5-8197-4076-bf85-6a37ea1b2b3b",
+        "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "커밋 e6857943ed27d1181acf20cb3de4421454acb9d7의 T842–T845 변경을 acceptance와 SSOT에 따라 검토했습니다. 이전 리뷰에서 지적한 반복 해제 조건의 수정과 작업자 테스트 근거를 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+        "findings": [],
+        "commit": "e6857943ed27d1181acf20cb3de4421454acb9d7",
+        "baseCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+        "submissionId": "b8781bc7-9aa3-435b-9682-8aa3c30fc067",
+        "createdAt": "2026-12-29T16:32:20.577Z",
+        "finishedAt": "2026-12-29T16:33:05.046Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "7b91c90f-1f1a-4e0e-af62-0dc63a0fb5a6",
+          "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "71a0df91에서 원격 lane 예약과 충돌하는 작업을 시작할 수 있고, 파일 충돌로 잃은 선점도 다시 가져갈 수 있습니다. 제출 커밋의 lint와 동일한 소스의 영향 테스트 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/vibe-coord.mjs:236",
+              "message": "T842·T843·T844. A가 lane을 원격에 예약한 뒤 새 태스크가 그 lane에 추가됐다고 가정합니다. 예약을 아직 받지 못한 B가 그 태스크를 시작하거나 예약하면, 병합은 원격의 명시적 태스크 ID만 비교하고 후속 검사는 `files`만 처리합니다. B의 선점이나 예약이 남고 `lost`도 비어 있습니다. 원격 병합에서 lane으로 상속된 예약도 확인해 원격 소유자를 보존하고 잃은 태스크를 보고해야 합니다."
+            },
+            {
+              "priority": "P1",
+              "where": "src/vibe-coord.mjs:203",
+              "message": "T844. 두 기기가 오프라인에서 같은 파일의 서로 다른 태스크를 시작하면, 원격 병합은 뒤늦은 선점을 풀지만 패자의 STATE에는 `doing@….<tag>`가 남습니다. 패자가 `vibe task start`나 `vibe claim --task`를 재시도하면 이 STATE 행만으로 파일 검사를 건너뛰어, 승자가 파일을 계속 쥐고 있는 동안 선점을 되살릴 수 있습니다. 현재 조정 레코드에서 실제로 유지 중인 작업과 명시적인 리뷰 수리에만 재개 예외를 적용해야 합니다."
+            },
+            {
+              "priority": "P2",
+              "where": "src/vibe-coord.mjs:332",
+              "message": "T842·T844. 다른 기기에서 만든 예약을 아직 가져오지 않은 상태로 `vibe claim --release`를 실행하면, 로컬 해제는 변경 없이 끝나고 이후 publish가 원격 예약을 가져옵니다. 명령은 예약이 남은 채 `ok: true`를 반환합니다. 또한 `mergeReserved`는 명시적 해제와 heartbeat가 엇갈리면 예약을 되살립니다. 최신 원격 상태에 해제를 적용하고, 명시적 해제를 stale 정리와 구분해 병합 뒤에도 예약이 끝나고 `doing`은 유지되도록 해야 합니다."
+            }
+          ],
+          "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+          "baseCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+          "submissionId": "e07ed98e-9d6b-4bb4-94d5-de520fb54c40",
+          "createdAt": "2026-12-29T16:10:52.406Z",
+          "finishedAt": "2026-12-29T16:13:23.569Z",
+          "invalidatedAt": "2026-12-29T16:13:23.795Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "37a73fee-9902-4f0a-b4bf-f074eee72619",
+          "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 6f711cbf에서 예약을 빠르게 해제하고 다시 사용하는 경우 해제된 예약이 병합 중 되살아날 수 있습니다. 제출된 lint와 영향 테스트 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/coord-doc.mjs:164",
+              "message": "T842·T844. 같은 세션이 한 분 안에 예약을 해제하고 새로 예약한 뒤 다시 해제하는 동안 다른 기기가 heartbeat를 기록하면, 두 해제 로그의 시각과 내용이 같아 endedSince가 두 번째 해제를 감지하지 못합니다. 병합 결과 새 예약이 되살아나 다른 세션의 작업을 막습니다. 각 해제 사건을 구별해 병합 뒤에도 명시적 해제가 유지되도록 수정하고 이 조건을 검증해야 합니다."
+            }
+          ],
+          "commit": "6f711cbf4d75c5ba52e60dc4100c14df797a3ba6",
+          "baseCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+          "submissionId": "25399c0a-7537-4595-b5e7-6cba5568dd2d",
+          "createdAt": "2026-12-29T16:29:22.374Z",
+          "finishedAt": "2026-12-29T16:30:38.965Z",
+          "invalidatedAt": "2026-12-29T16:30:39.137Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T842",
+          "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+          "at": "2026-12-29T16:10:51.863Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T16:10:51.444Z",
+              "finishedAt": "2026-12-29T16:10:51.681Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T843",
+          "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+          "at": "2026-12-29T16:10:51.863Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T16:10:51.444Z",
+              "finishedAt": "2026-12-29T16:10:51.681Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T844",
+          "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+          "at": "2026-12-29T16:10:51.863Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T16:10:51.444Z",
+              "finishedAt": "2026-12-29T16:10:51.681Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T845",
+          "commit": "e6857943ed27d1181acf20cb3de4421454acb9d7",
+          "at": "2026-12-29T16:32:20.001Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T16:32:19.580Z",
+              "finishedAt": "2026-12-29T16:32:19.836Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-29T16:32:19.580Z",
+          "finishedAt": "2026-12-29T16:32:19.836Z"
+        }
+      ]
     }
   ],
   "history": [
@@ -3437,6 +3593,1523 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 1447,
+      "at": "2026-12-29T16:08:58.799Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "688d66a5-95d6-41da-b313-2dd9b9ea9907",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "released",
+      "changes": {
+        "status": "released",
+        "reason": "handed to the runner",
+        "releasedAt": "2026-12-29T16:08:58.799Z"
+      }
+    },
+    {
+      "sequence": 1448,
+      "at": "2026-12-29T16:09:01.720Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+        "group": "lanehold",
+        "taskId": "T842",
+        "tasks": [
+          "T842",
+          "T843",
+          "T844",
+          "T845"
+        ],
+        "lane": "hold-core",
+        "owner": "2468fcca-a1dc-456e-95e7-4cfc3819d576/worker-1",
+        "contributors": [
+          "2468fcca-a1dc-456e-95e7-4cfc3819d576/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T16:09:01.720Z",
+        "startCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb"
+      }
+    },
+    {
+      "sequence": 1449,
+      "at": "2026-12-29T16:09:02.273Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1450,
+      "at": "2026-12-29T16:09:02.581Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1451,
+      "at": "2026-12-29T16:09:03.431Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T16:09:03.406Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1452,
+      "at": "2026-12-29T16:09:03.515Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/worker-1",
+        "contributors": [
+          "2468fcca-a1dc-456e-95e7-4cfc3819d576/worker-1",
+          "fa6578bf-be5d-4216-87d4-e03552988d0c/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 1453,
+      "at": "2026-12-29T16:09:05.223Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "01e84b0c-6af5-462b-b51a-fce6fb238423",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T16:09:05.223Z"
+        }
+      }
+    },
+    {
+      "sequence": 1454,
+      "at": "2026-12-29T16:09:05.284Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "01e84b0c-6af5-462b-b51a-fce6fb238423",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T16:09:05.223Z"
+        }
+      }
+    },
+    {
+      "sequence": 1455,
+      "at": "2026-12-29T16:10:50.931Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1456,
+      "at": "2026-12-29T16:10:51.170Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1457,
+      "at": "2026-12-29T16:10:51.266Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1458,
+      "at": "2026-12-29T16:10:51.896Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "taskId": "T845",
+        "status": "ready",
+        "verifiedCommit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+        "submittedBase": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+        "submissionId": "e07ed98e-9d6b-4bb4-94d5-de520fb54c40",
+        "submittedAt": "2026-12-29T16:10:51.896Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T842",
+            "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+            "at": "2026-12-29T16:10:51.863Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T16:10:51.444Z",
+                "finishedAt": "2026-12-29T16:10:51.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T843",
+            "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+            "at": "2026-12-29T16:10:51.863Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T16:10:51.444Z",
+                "finishedAt": "2026-12-29T16:10:51.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T844",
+            "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+            "at": "2026-12-29T16:10:51.863Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T16:10:51.444Z",
+                "finishedAt": "2026-12-29T16:10:51.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T845",
+            "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+            "at": "2026-12-29T16:10:51.863Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T16:10:51.444Z",
+                "finishedAt": "2026-12-29T16:10:51.681Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T16:10:51.444Z",
+            "finishedAt": "2026-12-29T16:10:51.681Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1459,
+      "at": "2026-12-29T16:10:51.938Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "01e84b0c-6af5-462b-b51a-fce6fb238423",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T16:09:05.223Z",
+          "finishedAt": "2026-12-29T16:10:51.938Z",
+          "error": null,
+          "summary": "T842~T845의 구현은 이미 이 브랜치에 있어 코드는 고치지 않았습니다. 네 태스크의 result를 실제 코드와 대조했고, 틀린 내용은 찾지 못했습니다. 완료기준은 모두 [v]입니다.\n\nef397a2fc에서 세션 변수를 뺀 환경으로 태스크마다 `vibe check --tier task`를 한 번씩 돌렸고 모두 통과했습니다.\n- T842: lint와 테스트 54개\n- T843: 테스트 8개\n- T844: 테스트 98개\n- T845: 테스트 19개\n\n이 결과를 네 태스크 문서의 verified 줄에 덧붙였고, 이번 변경은 이 네 줄뿐입니다. 문서를 고친 뒤 lint도 다시 돌렸습니다. 오류는 없고 경고 3건은 이번에 고치지 않은 문서의 것입니다(ARCH-12↔ARCH-50 위임 순환, T693·T857의 오래된 base).\n\n남은 한계:\n- T848·T849가 끝나기 전에는 배포하면 안 됩니다. Progress 탭이 새 상태 `ready`·`files`를 아직 몰라서, 그런 태스크가 있는 lane 카드를 펼치면 실패합니다.\n- 전체 검사와 `web/` 검사는 돌리지 않았고 공동 최종 관문에 넘깁니다.\n\n커밋과 제출은 호스트가 합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1460,
+      "at": "2026-12-29T16:10:52.406Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "7b91c90f-1f1a-4e0e-af62-0dc63a0fb5a6",
+          "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+          "status": "reviewing",
+          "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+          "baseCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+          "submissionId": "e07ed98e-9d6b-4bb4-94d5-de520fb54c40",
+          "createdAt": "2026-12-29T16:10:52.406Z"
+        }
+      }
+    },
+    {
+      "sequence": 1461,
+      "at": "2026-12-29T16:10:52.975Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "24f7da74-6a2b-429e-939c-5566ce2e6854",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-29T16:10:52.975Z"
+        }
+      }
+    },
+    {
+      "sequence": 1462,
+      "at": "2026-12-29T16:10:53.032Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "24f7da74-6a2b-429e-939c-5566ce2e6854",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-29T16:10:52.975Z"
+        }
+      }
+    },
+    {
+      "sequence": 1463,
+      "at": "2026-12-29T16:13:23.569Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "71a0df91에서 원격 lane 예약과 충돌하는 작업을 시작할 수 있고, 파일 충돌로 잃은 선점도 다시 가져갈 수 있습니다. 제출 커밋의 lint와 동일한 소스의 영향 테스트 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+        "review": {
+          "id": "7b91c90f-1f1a-4e0e-af62-0dc63a0fb5a6",
+          "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "71a0df91에서 원격 lane 예약과 충돌하는 작업을 시작할 수 있고, 파일 충돌로 잃은 선점도 다시 가져갈 수 있습니다. 제출 커밋의 lint와 동일한 소스의 영향 테스트 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/vibe-coord.mjs:236",
+              "message": "T842·T843·T844. A가 lane을 원격에 예약한 뒤 새 태스크가 그 lane에 추가됐다고 가정합니다. 예약을 아직 받지 못한 B가 그 태스크를 시작하거나 예약하면, 병합은 원격의 명시적 태스크 ID만 비교하고 후속 검사는 `files`만 처리합니다. B의 선점이나 예약이 남고 `lost`도 비어 있습니다. 원격 병합에서 lane으로 상속된 예약도 확인해 원격 소유자를 보존하고 잃은 태스크를 보고해야 합니다."
+            },
+            {
+              "priority": "P1",
+              "where": "src/vibe-coord.mjs:203",
+              "message": "T844. 두 기기가 오프라인에서 같은 파일의 서로 다른 태스크를 시작하면, 원격 병합은 뒤늦은 선점을 풀지만 패자의 STATE에는 `doing@….<tag>`가 남습니다. 패자가 `vibe task start`나 `vibe claim --task`를 재시도하면 이 STATE 행만으로 파일 검사를 건너뛰어, 승자가 파일을 계속 쥐고 있는 동안 선점을 되살릴 수 있습니다. 현재 조정 레코드에서 실제로 유지 중인 작업과 명시적인 리뷰 수리에만 재개 예외를 적용해야 합니다."
+            },
+            {
+              "priority": "P2",
+              "where": "src/vibe-coord.mjs:332",
+              "message": "T842·T844. 다른 기기에서 만든 예약을 아직 가져오지 않은 상태로 `vibe claim --release`를 실행하면, 로컬 해제는 변경 없이 끝나고 이후 publish가 원격 예약을 가져옵니다. 명령은 예약이 남은 채 `ok: true`를 반환합니다. 또한 `mergeReserved`는 명시적 해제와 heartbeat가 엇갈리면 예약을 되살립니다. 최신 원격 상태에 해제를 적용하고, 명시적 해제를 stale 정리와 구분해 병합 뒤에도 예약이 끝나고 `doing`은 유지되도록 해야 합니다."
+            }
+          ],
+          "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+          "baseCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+          "submissionId": "e07ed98e-9d6b-4bb4-94d5-de520fb54c40",
+          "createdAt": "2026-12-29T16:10:52.406Z",
+          "finishedAt": "2026-12-29T16:13:23.569Z"
+        }
+      }
+    },
+    {
+      "sequence": 1464,
+      "at": "2026-12-29T16:13:23.622Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "24f7da74-6a2b-429e-939c-5566ce2e6854",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-29T16:10:52.975Z",
+          "finishedAt": "2026-12-29T16:13:23.622Z",
+          "error": null,
+          "summary": "71a0df91에서 원격 lane 예약과 충돌하는 작업을 시작할 수 있고, 파일 충돌로 잃은 선점도 다시 가져갈 수 있습니다. 제출 커밋의 lint와 동일한 소스의 영향 테스트 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1465,
+      "at": "2026-12-29T16:13:23.795Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "7b91c90f-1f1a-4e0e-af62-0dc63a0fb5a6",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "71a0df91에서 원격 lane 예약과 충돌하는 작업을 시작할 수 있고, 파일 충돌로 잃은 선점도 다시 가져갈 수 있습니다. 제출 커밋의 lint와 동일한 소스의 영향 테스트 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/vibe-coord.mjs:236",
+                "message": "T842·T843·T844. A가 lane을 원격에 예약한 뒤 새 태스크가 그 lane에 추가됐다고 가정합니다. 예약을 아직 받지 못한 B가 그 태스크를 시작하거나 예약하면, 병합은 원격의 명시적 태스크 ID만 비교하고 후속 검사는 `files`만 처리합니다. B의 선점이나 예약이 남고 `lost`도 비어 있습니다. 원격 병합에서 lane으로 상속된 예약도 확인해 원격 소유자를 보존하고 잃은 태스크를 보고해야 합니다."
+              },
+              {
+                "priority": "P1",
+                "where": "src/vibe-coord.mjs:203",
+                "message": "T844. 두 기기가 오프라인에서 같은 파일의 서로 다른 태스크를 시작하면, 원격 병합은 뒤늦은 선점을 풀지만 패자의 STATE에는 `doing@….<tag>`가 남습니다. 패자가 `vibe task start`나 `vibe claim --task`를 재시도하면 이 STATE 행만으로 파일 검사를 건너뛰어, 승자가 파일을 계속 쥐고 있는 동안 선점을 되살릴 수 있습니다. 현재 조정 레코드에서 실제로 유지 중인 작업과 명시적인 리뷰 수리에만 재개 예외를 적용해야 합니다."
+              },
+              {
+                "priority": "P2",
+                "where": "src/vibe-coord.mjs:332",
+                "message": "T842·T844. 다른 기기에서 만든 예약을 아직 가져오지 않은 상태로 `vibe claim --release`를 실행하면, 로컬 해제는 변경 없이 끝나고 이후 publish가 원격 예약을 가져옵니다. 명령은 예약이 남은 채 `ok: true`를 반환합니다. 또한 `mergeReserved`는 명시적 해제와 heartbeat가 엇갈리면 예약을 되살립니다. 최신 원격 상태에 해제를 적용하고, 명시적 해제를 stale 정리와 구분해 병합 뒤에도 예약이 끝나고 `doing`은 유지되도록 해야 합니다."
+              }
+            ],
+            "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+            "baseCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+            "submissionId": "e07ed98e-9d6b-4bb4-94d5-de520fb54c40",
+            "createdAt": "2026-12-29T16:10:52.406Z",
+            "finishedAt": "2026-12-29T16:13:23.569Z",
+            "invalidatedAt": "2026-12-29T16:13:23.795Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1466,
+      "at": "2026-12-29T16:13:24.084Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1e812901-c9c5-43ec-8c8e-9b80dbfc00a2",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T16:13:24.084Z"
+        }
+      }
+    },
+    {
+      "sequence": 1467,
+      "at": "2026-12-29T16:13:24.154Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "1e812901-c9c5-43ec-8c8e-9b80dbfc00a2",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T16:13:24.084Z"
+        }
+      }
+    },
+    {
+      "sequence": 1468,
+      "at": "2026-12-29T16:29:20.784Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1469,
+      "at": "2026-12-29T16:29:21.056Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1470,
+      "at": "2026-12-29T16:29:21.158Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1471,
+      "at": "2026-12-29T16:29:21.830Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "25399c0a-7537-4595-b5e7-6cba5568dd2d",
+        "submittedAt": "2026-12-29T16:29:21.830Z",
+        "steps": [
+          {
+            "taskId": "T842",
+            "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+            "at": "2026-12-29T16:10:51.863Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T16:10:51.444Z",
+                "finishedAt": "2026-12-29T16:10:51.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T843",
+            "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+            "at": "2026-12-29T16:10:51.863Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T16:10:51.444Z",
+                "finishedAt": "2026-12-29T16:10:51.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T844",
+            "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+            "at": "2026-12-29T16:10:51.863Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T16:10:51.444Z",
+                "finishedAt": "2026-12-29T16:10:51.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T845",
+            "commit": "6f711cbf4d75c5ba52e60dc4100c14df797a3ba6",
+            "at": "2026-12-29T16:29:21.795Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T16:29:21.356Z",
+                "finishedAt": "2026-12-29T16:29:21.619Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T16:29:21.356Z",
+            "finishedAt": "2026-12-29T16:29:21.619Z"
+          }
+        ],
+        "verifiedCommit": "6f711cbf4d75c5ba52e60dc4100c14df797a3ba6"
+      }
+    },
+    {
+      "sequence": 1472,
+      "at": "2026-12-29T16:29:21.884Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "1e812901-c9c5-43ec-8c8e-9b80dbfc00a2",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T16:13:24.084Z",
+          "finishedAt": "2026-12-29T16:29:21.884Z",
+          "error": null,
+          "summary": "리뷰 7b91c90f의 지적 3건을 모두 고치고 회귀 테스트를 더했습니다.\n\n1. **lane 예약 (P1)**: 원격 병합이 lane 예약을 물려받은 태스크도 판정합니다. 늦게 온 시작이나 예약은 풀고 `lost`(`reserved`)로 알리며, 그 lane 이름도 늦은 쪽 예약에서 뺍니다.\n2. **오프라인 재시작 (P1)**: checkout의 `doing@` 상태만으로는 파일 검사를 건너뛰지 않습니다. 조정 레코드에 남은 작업과 리뷰 수리만 예외입니다. 그래서 `tag`가 같아도 레코드가 놓은 태스크는, 다른 세션이 그 파일을 쥐고 있으면 기다립니다. 기존 loop 재개 테스트는 레코드가 태스크를 쥔 상황으로 바꿨습니다.\n3. **예약 해제 (P2)**: `claim --release`는 원격을 먼저 받고 해제 기록을 남깁니다. 오프라인 해제도 다음 병합에서 적용되고, heartbeat와 엇갈려도 예약이 되살아나지 않으며 `doing`은 유지됩니다.\n\n검사는 71a0df91a에 이번 수정을 얹고 `vibe check --tier task`를 두 묶음으로 나눠 동시에 돌렸습니다. lint와 48개 파일의 테스트 853개가 모두 통과했습니다. 문서를 고친 뒤 lint도 다시 통과했습니다.\n\n남은 한계:\n- lane 판정은 병합하는 checkout의 태스크 파일을 읽으므로, 그 태스크가 없는 다른 worktree가 병합하면 판정하지 못합니다.\n- 해제를 모른 채 다른 기기에서 같은 `tag`로 늘린 예약은 함께 끝납니다.\n- 예약을 받지 않은 기기에서 세션을 끝내면 예약 행이 남고, 누군가 그 태스크를 잡을 때 정리됩니다.\n- T848·T849 전에는 배포하면 안 됩니다. 전체 검사와 `web/` 검사는 최종 관문에 남깁니다.\n\nT842·T844 태스크 result에 수정 내용을 적었고, T844의 사실과 달라진 한계 두 문장도 고쳤습니다. 커밋과 제출은 호스트가 합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1473,
+      "at": "2026-12-29T16:29:22.374Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "37a73fee-9902-4f0a-b4bf-f074eee72619",
+          "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+          "status": "reviewing",
+          "commit": "6f711cbf4d75c5ba52e60dc4100c14df797a3ba6",
+          "baseCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+          "submissionId": "25399c0a-7537-4595-b5e7-6cba5568dd2d",
+          "createdAt": "2026-12-29T16:29:22.374Z"
+        }
+      }
+    },
+    {
+      "sequence": 1474,
+      "at": "2026-12-29T16:29:22.973Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "483256ce-bd63-4754-bcc3-846a9009b2bd",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-29T16:29:22.973Z"
+        }
+      }
+    },
+    {
+      "sequence": 1475,
+      "at": "2026-12-29T16:29:23.042Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "483256ce-bd63-4754-bcc3-846a9009b2bd",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-29T16:29:22.973Z"
+        }
+      }
+    },
+    {
+      "sequence": 1476,
+      "at": "2026-12-29T16:30:38.965Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "커밋 6f711cbf에서 예약을 빠르게 해제하고 다시 사용하는 경우 해제된 예약이 병합 중 되살아날 수 있습니다. 제출된 lint와 영향 테스트 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+        "review": {
+          "id": "37a73fee-9902-4f0a-b4bf-f074eee72619",
+          "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 6f711cbf에서 예약을 빠르게 해제하고 다시 사용하는 경우 해제된 예약이 병합 중 되살아날 수 있습니다. 제출된 lint와 영향 테스트 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/coord-doc.mjs:164",
+              "message": "T842·T844. 같은 세션이 한 분 안에 예약을 해제하고 새로 예약한 뒤 다시 해제하는 동안 다른 기기가 heartbeat를 기록하면, 두 해제 로그의 시각과 내용이 같아 endedSince가 두 번째 해제를 감지하지 못합니다. 병합 결과 새 예약이 되살아나 다른 세션의 작업을 막습니다. 각 해제 사건을 구별해 병합 뒤에도 명시적 해제가 유지되도록 수정하고 이 조건을 검증해야 합니다."
+            }
+          ],
+          "commit": "6f711cbf4d75c5ba52e60dc4100c14df797a3ba6",
+          "baseCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+          "submissionId": "25399c0a-7537-4595-b5e7-6cba5568dd2d",
+          "createdAt": "2026-12-29T16:29:22.374Z",
+          "finishedAt": "2026-12-29T16:30:38.965Z"
+        }
+      }
+    },
+    {
+      "sequence": 1477,
+      "at": "2026-12-29T16:30:39.016Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "483256ce-bd63-4754-bcc3-846a9009b2bd",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-29T16:29:22.973Z",
+          "finishedAt": "2026-12-29T16:30:39.016Z",
+          "error": null,
+          "summary": "커밋 6f711cbf에서 예약을 빠르게 해제하고 다시 사용하는 경우 해제된 예약이 병합 중 되살아날 수 있습니다. 제출된 lint와 영향 테스트 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1478,
+      "at": "2026-12-29T16:30:39.137Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "7b91c90f-1f1a-4e0e-af62-0dc63a0fb5a6",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "71a0df91에서 원격 lane 예약과 충돌하는 작업을 시작할 수 있고, 파일 충돌로 잃은 선점도 다시 가져갈 수 있습니다. 제출 커밋의 lint와 동일한 소스의 영향 테스트 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/vibe-coord.mjs:236",
+                "message": "T842·T843·T844. A가 lane을 원격에 예약한 뒤 새 태스크가 그 lane에 추가됐다고 가정합니다. 예약을 아직 받지 못한 B가 그 태스크를 시작하거나 예약하면, 병합은 원격의 명시적 태스크 ID만 비교하고 후속 검사는 `files`만 처리합니다. B의 선점이나 예약이 남고 `lost`도 비어 있습니다. 원격 병합에서 lane으로 상속된 예약도 확인해 원격 소유자를 보존하고 잃은 태스크를 보고해야 합니다."
+              },
+              {
+                "priority": "P1",
+                "where": "src/vibe-coord.mjs:203",
+                "message": "T844. 두 기기가 오프라인에서 같은 파일의 서로 다른 태스크를 시작하면, 원격 병합은 뒤늦은 선점을 풀지만 패자의 STATE에는 `doing@….<tag>`가 남습니다. 패자가 `vibe task start`나 `vibe claim --task`를 재시도하면 이 STATE 행만으로 파일 검사를 건너뛰어, 승자가 파일을 계속 쥐고 있는 동안 선점을 되살릴 수 있습니다. 현재 조정 레코드에서 실제로 유지 중인 작업과 명시적인 리뷰 수리에만 재개 예외를 적용해야 합니다."
+              },
+              {
+                "priority": "P2",
+                "where": "src/vibe-coord.mjs:332",
+                "message": "T842·T844. 다른 기기에서 만든 예약을 아직 가져오지 않은 상태로 `vibe claim --release`를 실행하면, 로컬 해제는 변경 없이 끝나고 이후 publish가 원격 예약을 가져옵니다. 명령은 예약이 남은 채 `ok: true`를 반환합니다. 또한 `mergeReserved`는 명시적 해제와 heartbeat가 엇갈리면 예약을 되살립니다. 최신 원격 상태에 해제를 적용하고, 명시적 해제를 stale 정리와 구분해 병합 뒤에도 예약이 끝나고 `doing`은 유지되도록 해야 합니다."
+              }
+            ],
+            "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+            "baseCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+            "submissionId": "e07ed98e-9d6b-4bb4-94d5-de520fb54c40",
+            "createdAt": "2026-12-29T16:10:52.406Z",
+            "finishedAt": "2026-12-29T16:13:23.569Z",
+            "invalidatedAt": "2026-12-29T16:13:23.795Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "37a73fee-9902-4f0a-b4bf-f074eee72619",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 6f711cbf에서 예약을 빠르게 해제하고 다시 사용하는 경우 해제된 예약이 병합 중 되살아날 수 있습니다. 제출된 lint와 영향 테스트 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/coord-doc.mjs:164",
+                "message": "T842·T844. 같은 세션이 한 분 안에 예약을 해제하고 새로 예약한 뒤 다시 해제하는 동안 다른 기기가 heartbeat를 기록하면, 두 해제 로그의 시각과 내용이 같아 endedSince가 두 번째 해제를 감지하지 못합니다. 병합 결과 새 예약이 되살아나 다른 세션의 작업을 막습니다. 각 해제 사건을 구별해 병합 뒤에도 명시적 해제가 유지되도록 수정하고 이 조건을 검증해야 합니다."
+              }
+            ],
+            "commit": "6f711cbf4d75c5ba52e60dc4100c14df797a3ba6",
+            "baseCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+            "submissionId": "25399c0a-7537-4595-b5e7-6cba5568dd2d",
+            "createdAt": "2026-12-29T16:29:22.374Z",
+            "finishedAt": "2026-12-29T16:30:38.965Z",
+            "invalidatedAt": "2026-12-29T16:30:39.137Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1479,
+      "at": "2026-12-29T16:30:39.442Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d9377eeb-14b2-4adb-bc17-d031c7481b02",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T16:30:39.442Z"
+        }
+      }
+    },
+    {
+      "sequence": 1480,
+      "at": "2026-12-29T16:30:39.505Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d9377eeb-14b2-4adb-bc17-d031c7481b02",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T16:30:39.442Z"
+        }
+      }
+    },
+    {
+      "sequence": 1481,
+      "at": "2026-12-29T16:32:12.644Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "released",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1482,
+      "at": "2026-12-29T16:32:12.748Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "cleaning",
+      "status": "released",
+      "changes": {
+        "status": "released"
+      }
+    },
+    {
+      "sequence": 1483,
+      "at": "2026-12-29T16:32:12.818Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "688d66a5-95d6-41da-b313-2dd9b9ea9907",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "released",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1484,
+      "at": "2026-12-29T16:32:12.927Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "688d66a5-95d6-41da-b313-2dd9b9ea9907",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "cleaning",
+      "status": "released",
+      "changes": {
+        "status": "released",
+        "reason": "상위 브랜치에 포함되지 않은 커밋이 있습니다. 작업 공간을 보존합니다."
+      }
+    },
+    {
+      "sequence": 1485,
+      "at": "2026-12-29T16:32:19.033Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1486,
+      "at": "2026-12-29T16:32:19.294Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1487,
+      "at": "2026-12-29T16:32:19.401Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1488,
+      "at": "2026-12-29T16:32:20.028Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "b8781bc7-9aa3-435b-9682-8aa3c30fc067",
+        "submittedAt": "2026-12-29T16:32:20.027Z",
+        "steps": [
+          {
+            "taskId": "T842",
+            "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+            "at": "2026-12-29T16:10:51.863Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T16:10:51.444Z",
+                "finishedAt": "2026-12-29T16:10:51.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T843",
+            "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+            "at": "2026-12-29T16:10:51.863Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T16:10:51.444Z",
+                "finishedAt": "2026-12-29T16:10:51.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T844",
+            "commit": "71a0df91a6aad8804fbdaaab46545bcb44dcfccc",
+            "at": "2026-12-29T16:10:51.863Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T16:10:51.444Z",
+                "finishedAt": "2026-12-29T16:10:51.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T845",
+            "commit": "e6857943ed27d1181acf20cb3de4421454acb9d7",
+            "at": "2026-12-29T16:32:20.001Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T16:32:19.580Z",
+                "finishedAt": "2026-12-29T16:32:19.836Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T16:32:19.580Z",
+            "finishedAt": "2026-12-29T16:32:19.836Z"
+          }
+        ],
+        "verifiedCommit": "e6857943ed27d1181acf20cb3de4421454acb9d7"
+      }
+    },
+    {
+      "sequence": 1489,
+      "at": "2026-12-29T16:32:20.073Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "d9377eeb-14b2-4adb-bc17-d031c7481b02",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T16:30:39.442Z",
+          "finishedAt": "2026-12-29T16:32:20.073Z",
+          "error": null,
+          "summary": "리뷰 37a73fee의 지적을 고쳤습니다. 같은 분에 예약을 두 번 해제하면 로그 줄이 똑같아, 병합이 두 번째 해제를 놓치고 예약을 되살렸습니다. 이제 두 번째 해제부터 로그 줄에 번호가 붙습니다.\n\n지적한 순서를 `test/coord-doc.test.mjs`에 더했고, 수정 전에는 실패하고(예약이 되살아남) 수정 후에는 통과하는 것을 확인했습니다. 6f711cbf4에 이번 수정을 얹은 `vibe check --tier task`에서 lint와 영향 테스트 94개(coord-doc·vibe-coord·coord-branch·migrate)가 모두 통과했고, 문서를 적은 뒤 lint도 통과했습니다.\n\n직전 수정에서 적은 한계는 그대로이며, 전체 검사와 `web/` 검사는 최종 관문에 남깁니다. T842 result에 수정 내용을 적었고, 커밋과 제출은 호스트가 합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1490,
+      "at": "2026-12-29T16:32:20.577Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "d6cb08a5-8197-4076-bf85-6a37ea1b2b3b",
+          "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+          "status": "reviewing",
+          "commit": "e6857943ed27d1181acf20cb3de4421454acb9d7",
+          "baseCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+          "submissionId": "b8781bc7-9aa3-435b-9682-8aa3c30fc067",
+          "createdAt": "2026-12-29T16:32:20.577Z"
+        }
+      }
+    },
+    {
+      "sequence": 1491,
+      "at": "2026-12-29T16:32:21.115Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "0ab6e441-9931-4321-b5dc-e78308707f4e",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-29T16:32:21.115Z"
+        }
+      }
+    },
+    {
+      "sequence": 1492,
+      "at": "2026-12-29T16:32:21.187Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "0ab6e441-9931-4321-b5dc-e78308707f4e",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-29T16:32:21.115Z"
+        }
+      }
+    },
+    {
+      "sequence": 1493,
+      "at": "2026-12-29T16:33:05.046Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "d6cb08a5-8197-4076-bf85-6a37ea1b2b3b",
+          "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "커밋 e6857943ed27d1181acf20cb3de4421454acb9d7의 T842–T845 변경을 acceptance와 SSOT에 따라 검토했습니다. 이전 리뷰에서 지적한 반복 해제 조건의 수정과 작업자 테스트 근거를 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [],
+          "commit": "e6857943ed27d1181acf20cb3de4421454acb9d7",
+          "baseCommit": "eb2ded5895dfc6c4b3f3dab1c67152cecb218bfb",
+          "submissionId": "b8781bc7-9aa3-435b-9682-8aa3c30fc067",
+          "createdAt": "2026-12-29T16:32:20.577Z",
+          "finishedAt": "2026-12-29T16:33:05.046Z"
+        }
+      }
+    },
+    {
+      "sequence": 1494,
+      "at": "2026-12-29T16:33:05.102Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "0ab6e441-9931-4321-b5dc-e78308707f4e",
+          "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-29T16:32:21.115Z",
+          "finishedAt": "2026-12-29T16:33:05.102Z",
+          "error": null,
+          "summary": "커밋 e6857943ed27d1181acf20cb3de4421454acb9d7의 T842–T845 변경을 acceptance와 SSOT에 따라 검토했습니다. 이전 리뷰에서 지적한 반복 해제 조건의 수정과 작업자 테스트 근거를 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1495,
+      "at": "2026-12-29T16:33:05.295Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "2f2067d1-a626-4fcd-a545-7daf80b50d74",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]

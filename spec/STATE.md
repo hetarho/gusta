@@ -55,10 +55,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T842 | The coordination record keeps the reservations of a session | ARCH | - | todo |
-| T843 | One rule says which tasks are free and what the others wait for | ARCH | T842 | todo |
-| T844 | `vibe claim` reserves lanes and tasks, and no session starts what another holds | ARCH | T843 | todo |
-| T845 | `vibe status --section progress` lists the tasks no session holds | ARCH | T844 | todo |
 | T846 | A run reserves its scope, passes over held tasks and waits without a model | ARCH | T844 | todo |
 | T847 | A work group reserves its tasks as one session | ARCH | T844 | todo |
 | T848 | The server answers Progress with free tasks and reservations | WEB ARCH | T845 T808 T809 T813 | todo |
@@ -79,10 +75,9 @@ gusta-registered: true
 | onebrand | 4 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-12-28T16:29:26.210Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
-| lanehold | 2 | 7 | 1 | 6 | 4 | 0 | 0 | 2026-12-29T16:08:07.555Z | [history](work/lanehold.json) |
+| lanehold | 2 | 7 | 5 | 2 | 0 | 0 | 0 | 2026-12-29T16:33:06.165Z | [history](work/lanehold.json) |
 
 ## next
-- gusta-implement-task T842
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)

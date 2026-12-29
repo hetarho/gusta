@@ -1,6 +1,6 @@
-// Which task a session takes first when others are at work: one whose declared files none of the
-// live sessions' tasks declare (ARCH-27). Only the order changes; nothing waits and nothing is held
-// back. Ordering and overlap are pure; declaredTouches and liveFiles read the task files.
+// The files tasks declare, where two declarations meet, and the usual order of tasks. What another
+// session holds back is task-holds.mjs. Order and overlap are pure; declaredTouches and liveFiles
+// read the task files.
 import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { git } from './workspace.mjs'
@@ -56,19 +56,8 @@ export const overlapping = (files, rows) => rows.flatMap((row) => {
   return shared.length ? [{ task: row.doing, tag: row.tag, host: row.host, files: shared }] : []
 })
 
-// The usual order: the task STATE's next names first, then the rest as they stand. Closing a task
-// writes that line from the table, so the name ranks a task but does not outrank the overlap.
+// The usual order: the task STATE's next names first, then the rest as they stand.
 export function usualOrder(runnable, next = []) {
   const named = next[0]?.match(/^- gusta-implement-task (T\d+)\b/)?.[1]
   return runnable.includes(named) ? [named, ...runnable.filter((id) => id !== named)] : [...runnable]
-}
-
-// runnable: task IDs in the usual order; files: ID → declared files or null. Tasks known to share
-// nothing with a live session go first. A task that declares nothing is never known to be free, so
-// with none known free the usual order stands.
-export function orderTasks(runnable, { live = [], files = new Map() } = {}) {
-  const busy = live.filter((row) => !row.stale).flatMap((row) => ownWork(row.files ?? []))
-  if (!busy.length) return [...runnable]
-  const free = new Set(runnable.filter((id) => files.get(id) && !sharedFiles(files.get(id), busy).length))
-  return [...free, ...runnable.filter((id) => !free.has(id))]
 }

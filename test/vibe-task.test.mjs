@@ -282,7 +282,7 @@ test('vibe task CLI prints JSON and errors as JSON', async (t) => {
 
 // The conversation that opened a start session delegates; it does not start a task.
 test('start is refused for the start conversation in its session worktree, and only there', async (t) => {
-  const source = await fixture(t)
+  const source = await fixture(t, 3, { apart: true })
   const { root } = await prepareSessionWorkspace({ targetRoot: source.root, kind: 'start', tag: 'ab12' })
   const start = (target, tag, env, task = 'T001') => vibeTask({ targetRoot: target, step: 'start', task, tag }, { ...clock, env })
   const before = await read(root, 'spec/STATE.md')
@@ -324,8 +324,8 @@ test('start is refused for the start conversation in its session worktree, and o
 // whose work mode is not single. A work group adopted in the session worktree keeps it in mode
 // `group`, and what that group leaves to its owner session (work next `main-session`) starts there.
 test('start is allowed for the start conversation while a work group is adopted in its session worktree', async (t) => {
-  const source = await fixture(t)
-  await edit(source.root, 'spec/tasks/T003.example.md', (text) => text.replace('touches:src/', 'touches:src/ | explore:1h')
+  const source = await fixture(t, 3, { apart: true })
+  await edit(source.root, 'spec/tasks/T003.example.md', (text) => text.replace('touches:src/T003.js', 'touches:src/T003.js | explore:1h')
     .replace('- [ ] Works with a regression test.', '- [ ] Works with a regression test.\n- [ ] exit: record the measured values'))
   await git(source.root, 'commit', '-qam', 'explore task')
   const { root } = await prepareSessionWorkspace({ targetRoot: source.root, kind: 'start', tag: 'ab12' })
