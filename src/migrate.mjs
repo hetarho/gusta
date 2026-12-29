@@ -267,8 +267,9 @@ const REPORTS_REMOVED = { id: 'reports-removed', summary: 'spec/reports/ session
 
 // Which session reports of an older version go and which stay, with the reason. One goes when Git
 // history holds it as it is on disk and its run is over: closed, or open with no session of its tag
-// in `sessions` (SESSIONS.md). Reads only.
-async function planReports(root, tracked, sessions) {
+// in `sessions` (SESSIONS.md). unsynced: why the remote's sessions could not be read — another clone's
+// session may then run unseen, so every open report stays. Reads only.
+async function planReports(root, { tracked, sessions, unsynced }) {
   const names = await readdir(path.join(root, REPORTS)).catch((error) => { if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return []; throw error })
   const files = names.filter((name) => name.endsWith('.md')).sort().map((name) => `${REPORTS}/${name}`)
   const plan = { removed: [], kept: [] }
@@ -286,7 +287,8 @@ async function planReports(root, tracked, sessions) {
     if (to !== '-') return 'no readable to: field, so it may still be open'
     const tag = path.basename(file).match(/^\d{6}-([A-Za-z0-9]{2,8})\.md$/)?.[1]
     if (!tag) return 'open (to:-) and its name holds no session tag'
-    return running.has(tag) ? `open (to:-) and session ${tag} is registered` : null
+    if (running.has(tag)) return `open (to:-) and session ${tag} is registered`
+    return unsynced ? `open (to:-) and the remote's sessions could not be read (${unsynced})` : null
   }
   for (const file of files) {
     const reason = await reasonToKeep(file)
@@ -332,7 +334,9 @@ export async function migrateSpec(options = {}, deps = {}) {
     : await (deps.coord ?? openCoord)({ cwd: root, branch: chosen('coord', COORD_BRANCH), push: chosen('coord-push', true) !== false })
   // Migrations over the coordination document read what the remote holds. A sync that cannot reach
   // the remote, or cannot take it in, leaves the branch as last fetched.
-  if (coord?.sync && !options.dryRun) await coord.sync().catch(() => null)
+  const taken = coord?.sync && !options.dryRun ? await coord.sync().catch(() => ({ reason: 'sync-failed' })) : null
+  // Without a remote, or a branch on it, no other clone shares its sessions: what is here is all.
+  const unsynced = taken?.reason && !['disabled', 'no-remote', 'remote-branch-missing'].includes(taken.reason) ? taken.reason : null
   const held = coord ? await coord.read() : { commit: null, text: null }
   const historyOf = async () => deps.history ? deps.history(coord) : coord.history ? coord.history() : { existed: held.commit !== null, lines: [] }
   const history = coord ? await historyOf() : undefined
@@ -350,7 +354,7 @@ export async function migrateSpec(options = {}, deps = {}) {
     : await (deps.previousFormat ?? (async (at) => previousTemplate(at, (await getPackageInfo()).version)))(root)
   const synced = ok && prior?.text ? syncFormat(prior.text, projectFormat, packaged) : projectFormat
   if (synced !== projectFormat) applied.push({ id: 'format-template', summary: 'spec/FORMAT.md lines as the previous template had them → the bundled template', files: ['spec/FORMAT.md'] })
-  const reports = ok ? await planReports(root, Boolean(workspace.git), current.sessions) : null
+  const reports = ok ? await planReports(root, { tracked: Boolean(workspace.git), sessions: current.sessions, unsynced }) : null
   if (reports?.removed.length) applied.push({ ...REPORTS_REMOVED, files: reports.removed })
   const found = ok ? sessionSections(disk.state, history) : { carries: false, sections: [], dropped: [] }
   let commit = held.commit, published = null

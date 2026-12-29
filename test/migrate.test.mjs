@@ -159,12 +159,12 @@ test('adapter-cap-notes: entries that worked around the old adapter input cap ge
 })
 
 // A coordination branch that lives in memory: what migrateSpec asks of deps.coord.
-function fakeCoord({ text = EMPTY_SESSIONS, onUpdate, dieAfterUpdate = false } = {}) {
+function fakeCoord({ text = EMPTY_SESSIONS, sync, onUpdate, dieAfterUpdate = false } = {}) {
   const store = { text, commit: text === EMPTY_SESSIONS ? null : 'c0', calls: [], die: dieAfterUpdate }
   store.open = async (context) => {
     store.calls.push(`open ${context.branch} push:${context.push}`)
     return {
-      branch: context.branch,
+      branch: context.branch, ...(sync ? { sync } : {}),
       read: async () => { store.calls.push('read'); return { commit: store.commit, text: store.text } },
       update: async (mutate, options) => {
         const next = await mutate(store.text, { now: '2026-10-13T07:44Z', commit: store.commit })
@@ -272,6 +272,20 @@ test('migrateSpec removes the tracked session reports through Git and names what
   // Before the caller commits, a second run changes nothing and still names what stays.
   const after = await git(root, 'status', '--porcelain'), again = await run()
   assert.deepEqual([again.applied, again.reports, await git(root, 'status', '--porcelain')], [[], { removed: [], kept }, after])
+})
+
+test('migrateSpec keeps an open report while the remote\'s sessions cannot be read', async (t) => {
+  const { root } = await fixture(t, 1)
+  const open = 'spec/reports/261013-k3f9.md', closed = 'spec/reports/261013-aa11.md'
+  await mkdir(path.join(root, 'spec/reports'), { recursive: true })
+  await writeFile(path.join(root, open), '# REPORT 261013-k3f9\n> to:-\n'); await writeFile(path.join(root, closed), '# REPORT 261013-aa11\n> to:2026-10-13T02:10Z\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'reports')
+  const run = async (sync) => (await migrateSpec({ targetRoot: root }, { coord: fakeCoord({ sync }).open })).reports
+  const kept = (why) => [{ file: open, reason: `open (to:-) and the remote's sessions could not be read (${why})` }]
+  assert.deepEqual(await run(async () => ({ action: 'none', reason: 'backoff', lost: [] })), { removed: [closed], kept: kept('backoff') })
+  assert.deepEqual(await run(async () => { throw new Error('moved') }), { removed: [], kept: kept('sync-failed') })
+  // No remote: this clone's sessions are all there are.
+  assert.deepEqual(await run(async () => ({ action: 'none', reason: 'no-remote', lost: [] })), { removed: [open], kept: [] })
 })
 
 test('migrateSpec removes the reports folder once nothing is left in it', async (t) => {

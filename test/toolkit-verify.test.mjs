@@ -133,10 +133,12 @@ test('verify takes --sample over the manifest, and refuses what it cannot run', 
   const sample = path.join(temporary, 'own-sample')
   await mkdir(sample)
   for (const file of ['spec/STATE.md', 'spec/ssot/ARCH.md', 'spec/FORMAT.md']) { await mkdir(path.dirname(path.join(sample, file)), { recursive: true }); await writeFile(path.join(sample, file), await readFile(path.join(KIT, 'sample', file))) }
+  // An older version left a session report in it: the copy goes without.
+  await mkdir(path.join(sample, 'spec/reports')); await writeFile(path.join(sample, 'spec/reports/261013-k3f9.md'), '# REPORT 261013-k3f9\n')
   await git(sample, 'init', '-q', '-b', 'trunk'); await git(sample, 'remote', 'add', 'origin', 'https://example.invalid/never-pushed.git')
-  let remotes = null, branch = null
-  const seen = await toolkitVerify({ path: bare, ...options, sample }, { ...deps, loop: stubLoop(async (loop) => { remotes = await git(loop.targetRoot, 'remote'); branch = await git(loop.targetRoot, 'branch', '--show-current'); await finishAll()(loop) }) })
-  assert.equal(seen.ok, true); assert.equal(remotes, ''); assert.equal(branch, 'main')
+  let remotes = null, branch = null, reports = null
+  const seen = await toolkitVerify({ path: bare, ...options, sample }, { ...deps, loop: stubLoop(async (loop) => { remotes = await git(loop.targetRoot, 'remote'); branch = await git(loop.targetRoot, 'branch', '--show-current'); reports = await present(path.join(loop.targetRoot, 'spec/reports')); await finishAll()(loop) }) })
+  assert.equal(seen.ok, true); assert.equal(remotes, ''); assert.equal(branch, 'main'); assert.equal(reports, false)
   // Without an adapter the sample needs no agents: the default policy runs it, with the tools probed.
   let asked = null
   const bySetting = await toolkitVerify({ path: KIT, secret: options.secret }, { ...deps, loop: stubLoop(async (loop) => { asked = loop; await finishAll()(loop) }) })

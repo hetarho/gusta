@@ -34,8 +34,10 @@ export async function toolkitVerify(options = {}, injected = {}) {
   const temporary = await mkdtemp(path.join(deps.tmpdir ?? os.tmpdir(), 'gusta-toolkit-verify-'))
   const project = path.join(temporary, 'project'), secretsHome = path.join(temporary, 'secrets'), env = { ...deps.env, GUSTA_SECRETS_HOME: secretsHome }
   try {
-    // A copy without the sample's Git history: no remote to push to, no runtime state of another run.
-    await cp(sample, project, { recursive: true, filter: (source) => path.basename(source) !== '.git' })
+    // A copy without the sample's Git history: no remote to push to, no runtime state of another run,
+    // and none of the session reports an older version left in it.
+    const reports = path.join(sample, 'spec/reports')
+    await cp(sample, project, { recursive: true, filter: (source) => path.basename(source) !== '.git' && source !== reports })
     await git(project, ['init', '--quiet', '-b', 'main'])
     await mkdir(path.join(temporary, 'no-hooks'))
     for (const [key, value] of [['user.name', 'gusta toolkit verify'], ['user.email', 'toolkit-verify@localhost'], ['commit.gpgsign', 'false'], ['core.hooksPath', path.join(temporary, 'no-hooks')]]) await git(project, ['config', key, value])
