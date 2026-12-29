@@ -5,9 +5,9 @@ import { randomUUID, createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import os from 'node:os'
 import path from 'node:path'
-import { vibeStatus, vibeSession, vibePreflight, vibePush, vibeAwake, vibeCheckpoint, vibeSync, syncLand, vibeClaim, vibeBeat, specCloseIssues, summarizeState } from './vibe.mjs'
+import { vibeStatus, vibeSession, vibePreflight, vibePush, vibeAwake, vibeCheckpoint, vibeSync, syncLand, vibeClaim, vibeBeat, specCloseIssues, summarizeState, cfgOf } from './vibe.mjs'
 import { vibeInbox } from './vibe-inbox.mjs'
-import { CLI_LINES, plainPart } from './inbox-level.mjs'
+import { cliLine, inLang, plainPart } from './inbox-level.mjs'
 import { coordView, hostName } from './vibe-coord.mjs'
 import { inboxEntries, ClaimError, REFRESH_MINUTES, STALE_MINUTES, isStale } from './coord-doc.mjs'
 import { vibePrune, closeLandedGroup } from './prune.mjs'
@@ -506,8 +506,9 @@ export async function vibeLoop(options = {}, injected = {}) {
   // lines, plus the section a STATE that has not moved it still carries. Nothing here is in the tree.
   const coordNow = async () => deps.view({ ...context, state: await readFile(stateFile, 'utf8').catch(() => null) }, { fetch: false })
   const inboxNow = async () => inboxEntries((await coordNow()).doc.inbox)
-  // A line this host writes by itself: `line` of CLI_LINES gives its subject, why and result.
-  const addLine = (line, kind, ref, detail, extra = {}) => deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind, ...(ref.length ? { ref } : {}), ...CLI_LINES[line], detail: plainPart(detail), ...extra })
+  // A line this host writes by itself, in the owner's language: `line` names its subject, why and result (cliLine).
+  const ownerLang = async () => cfgOf(await readFile(stateFile, 'utf8').catch(() => '')).get('lang')
+  const addLine = async (line, kind, ref, detail, extra = {}) => deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind, ...(ref.length ? { ref } : {}), ...cliLine(line, await ownerLang(), detail), ...extra })
   const here = hostName()
   // Whether this run goes on with what the last run of its tag left open: the same request before it is planned, or
   // a task that this run can come to. It cannot come to one that another session holds, that the owner has to free,
@@ -893,7 +894,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       const named = (await inboxNow()).map((entry) => entry.text)
       for (const { command, runs, avgMs } of slow.filter(({ command }) => !named.some((text) => text.includes(plainPart(`\`${command}\``))))) {
         await addLine('slowCheck', 'suggest', verify.decision ? [verify.decision] : [],
-          `move task check \`${command}\` to the final gate (ARCH batch): it averaged ${Math.round(avgMs / 1000)}s over ${runs} runs`)
+          [`move task check \`${command}\` to the final gate (ARCH batch): it averaged ${Math.round(avgMs / 1000)}s over ${runs} runs`,
+            `태스크 검사 \`${command}\`를 최종 관문(ARCH batch)으로 옮긴다: ${runs}번 도는 동안 평균 ${Math.round(avgMs / 1000)}초 걸렸다`])
       }
     } catch (caught) { await event('suggest-error', { error: caught.message }) }
   }
@@ -1221,7 +1223,8 @@ export async function vibeLoop(options = {}, injected = {}) {
     secretLeaks.push(record)
     await event('secret-leak', record)
     if (task) {
-      await parkTask(task, null, `a unit wrote the value of secret ${record.secrets.join(', ')} into the repository (${where.slice(0, 3).join(', ') || 'a commit message'}${where.length > 3 ? ` and ${where.length - 3} more` : ''}); its work was set aside on this device at ${ref} and nothing was published. Check how the task uses the secret, then resolve this line to run it again.`, 'secretLeak')
+      await parkTask(task, null, [`a unit wrote the value of secret ${record.secrets.join(', ')} into the repository (${where.slice(0, 3).join(', ') || 'a commit message'}${where.length > 3 ? ` and ${where.length - 3} more` : ''}); its work was set aside on this device at ${ref} and nothing was published. Check how the task uses the secret, then resolve this line to run it again.`,
+        `단위 세션이 secret ${record.secrets.join(', ')}의 값을 저장소에 썼다(${where.slice(0, 3).join(', ') || '커밋 메시지'}${where.length > 3 ? ` 외 ${where.length - 3}개` : ''}). 그 작업은 이 기기의 ${ref}에 따로 두었고 아무것도 내보내지 않았다. 태스크가 secret을 어떻게 쓰는지 확인한 뒤 이 줄을 해소하면 다시 실행한다.`], 'secretLeak')
       record.parked = true
     }
     return record
@@ -1294,11 +1297,13 @@ export async function vibeLoop(options = {}, injected = {}) {
   // why replaces that reason for other repeated failures (a spec close that failed its repair), whose line is then named too.
   const parkTask = async (id, snapshot, why = null, line = 'unitsEnded') => {
     const remains = brokenCheck(id), older = remains ? await brokenLines(id) : []
-    const text = (why ?? `units kept ending before finishing it, after a continuation and a split${snapshot ? `; last attempt kept at ${snapshot.ref}` : ''}. Needs a smaller split or a longer --timeout-ms.`).concat(remains ? ` ${remains}` : '').replace(/\s+/g, ' ').trim()
+    const said = why ?? [`units kept ending before finishing it, after a continuation and a split${snapshot ? `; last attempt kept at ${snapshot.ref}` : ''}. Needs a smaller split or a longer --timeout-ms.`,
+      `이어서 하기와 나누기 뒤에도 단위 세션이 끝내지 못하고 멈췄다${snapshot ? `(마지막 시도는 ${snapshot.ref}에 있다)` : ''}. 더 작게 나누거나 --timeout-ms를 늘려야 한다.`]
+    const text = `${inLang(said, await ownerLang())}${remains ? ` ${remains}` : ''}`.replace(/\s+/g, ' ').trim()
     // One line in the owner's inbox on the coordination branch: no file changes, nothing to commit.
     await addLine(line, 'parked', [id], text)
     await settleBroken(older, `${id} parked: its line names the task check it broke`)
-    await event('task-parked', { task: id, snapshot: snapshot?.ref ?? null, ...(why ? { why } : {}) })
+    await event('task-parked', { task: id, snapshot: snapshot?.ref ?? null, ...(why ? { why: inLang(why) } : {}) })
     await releaseTask(id)
   }
   // A parked task is nobody's: its doing claim (task file, STATE row, this session's row) is given
@@ -1364,7 +1369,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       const held = await heldRefs(), open = tasks.filter((id) => !held.has(id))
       await event('spend-cap', { kit: entry.kit, secret: entry.id, spent: entry.spent, cap: entry.cap, tasks: open })
       if (open.length) await addLine('spendCap', 'parked', open,
-        `toolkit ${entry.kit} reached the spend cap of secret ${entry.id} (${entry.spent ?? 'meter unreadable'} of ${entry.cap.amount} ${entry.cap.currency}, ${entry.meter}): its tasks start again after the owner raises the cap or resets the meter and resolves this line`)
+        [`toolkit ${entry.kit} reached the spend cap of secret ${entry.id} (${entry.spent ?? 'meter unreadable'} of ${entry.cap.amount} ${entry.cap.currency}, ${entry.meter}): its tasks start again after the owner raises the cap or resets the meter and resolves this line`,
+          `툴킷 ${entry.kit}: secret ${entry.id}의 지출 한도에 닿았다(${entry.cap.amount} ${entry.cap.currency} 중 ${entry.spent ?? '계측값을 읽지 못함'}, ${entry.meter}). 한도를 올리거나 계측기를 초기화하고 이 줄을 해소하면 태스크가 다시 시작된다`])
     }
   }
   // A unit left its task waiting on work outside the session (blocker.until): the wait goes to the
@@ -1501,7 +1507,8 @@ export async function vibeLoop(options = {}, injected = {}) {
     finishedTasks.delete(id)
     await event('spec-gate', { task: id, violations, next: repaired ? 'parked' : 'spec-gate' })
     if (repaired) {
-      await parkTask(id, null, `reported completed, but its spec close still failed after a repair unit (${violations[0]}). Close it with gusta-implement-task (vibe task done) and run lint.`, 'closeFailed')
+      await parkTask(id, null, [`reported completed, but its spec close still failed after a repair unit (${violations[0]}). Close it with gusta-implement-task (vibe task done) and run lint.`,
+        `완료로 보고됐지만 수리 단위 뒤에도 spec 마감이 실패한다(${violations[0]}). gusta-implement-task로 닫고(vibe task done) lint를 돌린다.`], 'closeFailed')
       if (priorityTask === id) priorityTask = null
       return null
     }
@@ -1551,7 +1558,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     await git(root, ['add', '-A', '--', ...files])
     await git(root, ['commit', '--quiet', '--only', '-m', `vibe ${options.tag}: reopen ${id} (${failures ? 'a task check it broke' : 'a failed task check not compared'})`, '--', ...files])
     if (!repair) {
-      await parkTask(id, null, failures ? 'closed again after a repair unit, but not repaired:' : 'closed, but not merged:', 'brokenCheck')
+      await parkTask(id, null, failures ? ['closed again after a repair unit, but not repaired:', '수리 단위 뒤에 다시 닫혔지만 고쳐지지 않았다:'] : ['closed, but not merged:', '닫혔지만 합쳐지지 않았다:'], 'brokenCheck')
       if (priorityTask === id) priorityTask = null
       return { held: true, parked: true, recovery: null, notes }
     }
@@ -1859,7 +1866,8 @@ export async function vibeLoop(options = {}, injected = {}) {
         if (priorityTask === lost.task) priorityTask = null
         if (recovery?.taskId === lost.task) recovery = null
         await event('claim-lost', { task: lost.task, owner: lost.owner ?? null })
-        await addLine('taskTaken', 'decided', [lost.task], `${lost.task} was taken by ${lost.owner ?? 'another session'} while this session was away: stopped here, following that result (this attempt stays in this branch history or wip/${options.tag})`)
+        await addLine('taskTaken', 'decided', [lost.task], [`${lost.task} was taken by ${lost.owner ?? 'another session'} while this session was away: stopped here, following that result (this attempt stays in this branch history or wip/${options.tag})`,
+          `이 세션이 자리를 비운 사이 다른 세션${lost.owner ? `(${lost.owner})` : ''}이 태스크 ${lost.task} 작업을 가져갔다. 여기서는 멈추고 그 결과를 따른다(이 시도는 이 브랜치 기록이나 wip/${options.tag}에 남는다)`])
           .catch((caught) => event('inbox-error', { error: caught.message }))
       }
       if (priorityTask && status.remaining && !status.remaining.some((task) => task.id === priorityTask)) priorityTask = null
@@ -1987,7 +1995,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (from && escalations.get(selected) !== `${from} → ${runLabel(route)}`) {
         escalations.set(selected, `${from} → ${runLabel(route)}`)
         await event('route-escalated', { unit: count + 1, task: selected, from, to: runLabel(route) })
-        await addLine('routeChanged', 'decided', [selected], `${selected} runs on ${runLabel(route)} instead of ${from}: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)`)
+        await addLine('routeChanged', 'decided', [selected], [`${selected} runs on ${runLabel(route)} instead of ${from}: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)`,
+          `${selected} 배정을 ${from}에서 ${runLabel(route)}(으)로 바꿨다: 앞 배정의 마지막 단위가 커밋도 새로 체크한 acceptance도 없이 끝내지 못했다 (대안: 같은 배정으로 다시)`])
           .catch((caught) => event('inbox-error', { error: caught.message }))
       }
       const inboxLines = async () => (await inboxNow()).map((entry) => entry.line)
@@ -2055,7 +2064,8 @@ export async function vibeLoop(options = {}, injected = {}) {
         const loginTarget = limitTarget({ tool: failure.tool, account: failure.account })
         if (failure.kind === 'auth' && !loginParked.has(loginTarget)) {
           loginParked.add(loginTarget)
-          await addLine('login', 'parked', [], `${loginTarget} needs a login: a headless unit failed sign-in (${String(failure.message ?? '').replace(/[\r\n|]+/g, ' ').slice(0, 120)}). Sign in, check with gusta agents, then rerun.`)
+          await addLine('login', 'parked', [], [`${loginTarget} needs a login: a headless unit failed sign-in (${String(failure.message ?? '').replace(/[\r\n|]+/g, ' ').slice(0, 120)}). Sign in, check with gusta agents, then rerun.`,
+            `${loginTarget} 로그인이 필요하다: 헤드리스 단위의 로그인이 실패했다(${String(failure.message ?? '').replace(/[\r\n|]+/g, ' ').slice(0, 120)}). 로그인하고 gusta agents로 확인한 뒤 다시 실행한다.`])
             .catch((caught) => event('inbox-error', { error: caught.message }))
         }
         if (leftover) {

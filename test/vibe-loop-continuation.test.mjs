@@ -181,7 +181,7 @@ test('a run that finishes its queue and closes cleanly ends done; one that leave
   const late = await vibeLoop({ targetRoot: root, tag: 'rc01', run: result.runId, waitEvent: 'finished', waitMs: 0 })
   assert.deepEqual([late.ended, late.objectiveComplete, late.continuation], [true, true, result.continuation])
   const waited = await vibeLoop({ targetRoot: root, tag: 'rc01', run: result.runId, after: 0, waitEvent: 'finished', waitMs: 0 })
-  assert.deepEqual([waited.event.type, waited.objectiveComplete, waited.continuation], ['stopped', true, result.continuation])
+  assert.deepEqual([waited.event.type, waited.objectiveComplete, waited.continuation], ['finished', true, result.continuation])
 })
 
 test('a unit that parks its task leaves the run for the owner, never done', async (t) => {

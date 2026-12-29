@@ -359,7 +359,7 @@ test('a task another device took while this session was away is stopped here and
     execute: async (options, job) => { units.push(job.brief.taskId); return completeTask(root, job.brief.taskId) } })
   assert.equal(units.includes('T001'), false, JSON.stringify(units))
   assert.ok((await events(result)).some((event) => event.type === 'claim-lost' && event.task === 'T001'))
-  assert.match((await sessions(root)).inbox.join('\n'), /decided T001: L4 record ¦ [^\n]* ¦ T001 was taken by bbbb while this session was away/)
+  assert.match((await sessions(root)).inbox.join('\n'), /decided T001: L4 record ¦ [^\n]* ¦ 이 세션이 자리를 비운 사이 다른 세션\(bbbb\)이 태스크 T001 작업을 가져갔다/)
 })
 
 test('--request-file: the first unit plans the request, then only the tasks it made and their unfinished deps run', async (t) => {
@@ -408,7 +408,7 @@ test('--wait-event counts only the current run (or --run): an earlier run of the
   const unit = await vibeLoop({ ...opts(root), waitEvent: 'unit-finished', after: '0', waitMs: '0' })
   assert.deepEqual([unit.runId, unit.event.task], [later.runId, 'T002'])
   const stop = await vibeLoop({ ...opts(root), waitEvent: 'finished', after: '0', waitMs: '0' })
-  assert.deepEqual([stop.runId, stop.event.type, stop.event.reason], [later.runId, 'stopped', 'max-units'])
+  assert.deepEqual([stop.runId, stop.event.type, stop.event.reason], [later.runId, 'finished', 'max-units'])
   const pinned = await vibeLoop({ ...opts(root), waitEvent: 'unit-finished', after: '0', run: earlier.runId, waitMs: '0' })
   assert.deepEqual([pinned.runId, pinned.event.task, pinned.running], [earlier.runId, 'T001', false])
   // Pinned to that run once it has nothing left: ended. A run not started yet is waited for, not ended.

@@ -14,7 +14,7 @@ import { vibeStatus } from '../src/vibe.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { said } from './helpers/inbox.mjs'
-import { CLI_LINES, gradedText } from '../src/inbox-level.mjs'
+import { cliLine, gradedText } from '../src/inbox-level.mjs'
 
 // Task-tier checks are timed per command so a check too slow for every task can be moved to the
 // final gate — by a person: the CLI only reports it (status, loop report) and suggests it once.
@@ -97,7 +97,7 @@ test('a loop records its task checks and suggests each slow one for the batch ga
   const inbox = readSessions(await git(root, 'show', 'gusta:SESSIONS.md')).inbox.filter((line) => / suggest /.test(line))
   assert.equal(inbox.filter((line) => line.includes('`pnpm run build`')).length, 1, 'already suggested: not added again')
   assert.deepEqual(inbox.filter((line) => line.includes('`pnpm run typecheck`')).map((line) => line.replace(/^- \d{6} /, '')),
-    [`suggest ARCH-2: ${gradedText('speed', { ...CLI_LINES.slowCheck, detail: 'move task check `pnpm run typecheck` to the final gate (ARCH batch): it averaged 80s over 2 runs' })}`])
+    [`suggest ARCH-2: ${gradedText('speed', cliLine('slowCheck', 'ko', '태스크 검사 `pnpm run typecheck`를 최종 관문(ARCH batch)으로 옮긴다: 2번 도는 동안 평균 80초 걸렸다'))}`])
   assert.ok(!inbox.some((line) => line.includes('test/a.test.mjs')), 'a fast check is never suggested')
 })
 

@@ -112,7 +112,7 @@ test('units get the kit secret in their environment only; a unit that commits it
   assert.match(await readFile(await taskFile(session, kit.prepare), 'utf8'), /^> st:todo \|/m)
   const parked = (await inboxOf(session)).filter((entry) => entry.kind === 'parked')
   assert.equal(parked.length, 1); assert.deepEqual(parked[0].refs, [kit.prepare])
-  assert.match(parked[0].line, new RegExp(`wrote the value of secret api into the repository \\(out/request\\.json\\); its work was set aside on this device at ${leak.ref}`))
+  assert.match(parked[0].line, new RegExp(`secret api의 값을 저장소에 썼다\\(out/request\\.json\\)\\. 그 작업은 이 기기의 ${leak.ref}에 따로 두었고`))
 
   // The other task landed and was pushed; the kit tasks behind the parked one did not start.
   assert.equal(result.integration.ok, true, JSON.stringify(result.integration))
@@ -161,7 +161,7 @@ test('a kit that reached a secret\'s spend cap starts no more of its tasks; the 
   assert.deepEqual([...ran].sort(), ['T001', kit.prepare].sort())
   const session = result.sessionWorkspace.root, parked = (await inboxOf(session)).filter((entry) => entry.kind === 'parked')
   assert.equal(parked.length, 1); assert.deepEqual(parked[0].refs, [kit.build, kit.tune])
-  assert.match(parked[0].line, /toolkit sample-kit reached the spend cap of secret api \(5\.25 of 5 USD, out\/meter\.json\)/)
+  assert.match(parked[0].line, /툴킷 sample-kit: secret api의 지출 한도에 닿았다\(5 USD 중 5\.25, out\/meter\.json\)/)
   assert.deepEqual((await events(result)).filter((entry) => entry.type === 'spend-cap').map((entry) => [entry.kit, entry.secret, entry.spent, entry.tasks]), [['sample-kit', 'api', 5.25, [kit.build, kit.tune]]])
   assert.equal(result.integration.ok, true, JSON.stringify(result.integration))
 })

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
-import { CLI_LINES, INBOX_PART, INBOX_SUBJECTS, gradedText, levelOf, partProblems, plainPart, readGraded } from '../src/inbox-level.mjs'
+import { CLI_LINE_NAMES, INBOX_PART, INBOX_SUBJECTS, cliLine, gradedText, levelOf, partProblems, readGraded } from '../src/inbox-level.mjs'
 import { EMPTY_SESSIONS, applyEvent, inboxEntries, mergeSessions, readSessions } from '../src/coord-doc.mjs'
 import { waitOf } from '../src/external-wait.mjs'
 import { vibeStatus } from '../src/vibe.mjs'
@@ -30,12 +30,15 @@ test('an entry keeps the whole text; the detail leaves the until clause out, and
   assert.deepEqual([plain.text, plain.level, plain.subject, plain.why, plain.result, plain.detail], ['old (alt: new)', null, null, null, null, null])
 })
 
-test('every line the CLI writes by itself can be written, whatever its detail holds', () => {
-  for (const [name, { about, ...own }] of Object.entries(CLI_LINES)) {
-    const line = { ...own, detail: plainPart('failed ¦ at\r\n line 2') }
-    assert.deepEqual([levelOf(about) !== null, line.detail, partProblems(line)], [true, 'failed at line 2', { missing: [], wrong: [] }], name)
+test('every line the CLI writes by itself can be written in the owner\'s language, whatever its detail holds', () => {
+  for (const name of CLI_LINE_NAMES) {
+    const [en, ko, other, unset] = ['en', 'ko', 'fr', undefined].map((lang) => cliLine(name, lang, ['failed ¦ at\r\n line 2', '실패 ¦ 2행']))
+    for (const { about, ...parts } of [en, ko]) assert.deepEqual([levelOf(about) !== null, partProblems(parts)], [true, { missing: [], wrong: [] }], name)
+    assert.deepEqual([en.detail, ko.detail, other, unset], ['failed at line 2', '실패 2행', en, en])
+    assert.deepEqual([en, ko].map(({ why, result }) => [why, result].map((text) => /[가-힣]/.test(text))), [[false, false], [true, true]], name)
   }
-  assert.deepEqual([CLI_LINES.spendCap.about, CLI_LINES.secretLeak.about, CLI_LINES.taskTaken.about, CLI_LINES.routeChanged.about], ['cost', 'security', 'record', 'record'])
+  assert.deepEqual(['spendCap', 'secretLeak', 'taskTaken', 'routeChanged'].map((name) => cliLine(name, 'ko', 'x').about), ['cost', 'security', 'record', 'record'])
+  assert.equal(cliLine('login', 'ko', 'one text').detail, 'one text')
 })
 
 test('a line without a level is kept as it is by a read, by the merge of two devices and by the settling of another line', () => {

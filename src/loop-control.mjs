@@ -607,7 +607,7 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
         })
         if (index >= 0) {
           cursor = Math.max(cursor, index + 1)
-          return finishedView(state, run, parse(current[index]))
+          return { ...finishedView(state, run, parse(current[index])), ended: true }
         }
       }
       if (!types.has('finished') || !settling) return view(state, run, { event: null, ended: true })
