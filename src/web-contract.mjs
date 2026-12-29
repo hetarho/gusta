@@ -128,14 +128,14 @@ import { ENV } from './env-names.mjs'
  *   keeps it, and the session of the conversation gets it with its next message. No model is called for it.
  * @property {(id: string, account: string, conversation?: string) => void} routed the engine runs on another account now
  * @property {(id: string, name: string, conversation?: string) => Promise<{name: string, text: string}>} report one `spec/reports/*.md`
- *   of the workspace of `conversation`, without it of the first workspace that has it as in `roomReports`, else of the project
+ *   of the work folder of `conversation`, without it of the first work folder that has it as in `roomReports`, else of the project
  * @property {(id: string) => Promise<{conversation: string, bytes: number | null, age: number | null, commits: number, dirty: number | null}[]>} workspaces
- *   `GET /api/rooms/:id/workspaces`: the workspaces that hold work not landed (WEB-41). `bytes` on disk, `age` in
+ *   `GET /api/rooms/:id/workspaces`: the work folders that hold work not landed (WEB-41). `bytes` on disk, `age` in
  *   milliseconds, `commits` not landed, `dirty` changed and untracked files; null: not known. It measures at each call.
  * @property {(id: string, conversation: string) => Promise<{removed: true}>} removeWorkspace
- *   `DELETE /api/rooms/:id/workspaces/:conversation`: removes that workspace with the work it holds and its branch here and
+ *   `DELETE /api/rooms/:id/workspaces/:conversation`: removes that work folder with the work it holds and its branch here and
  *   on the remote, after the owner's yes in the client. 409 while the conversation works or waits for an answer, 404
- *   without a workspace, 424 when Git refused; the `error` is for the owner. An external session reaches neither (WEB-32).
+ *   without a work folder, 424 when Git refused; the `error` is for the owner. An external session reaches neither (WEB-32).
  * @property {Promise<void>} cutShown the turns the last stop cut have their ends. The lobby has it too. The server waits for
  *   it before it creates the next service.
  * @property {() => {project: {id: string, name: string}, conversation: string}[]} answering the conversations that answer a

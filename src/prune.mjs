@@ -356,7 +356,8 @@ export const pruneSummary = ({ removed, stopped = 0, records = 0, freedBytes, ke
 // work land lacks, a path held elsewhere (an active work group, a path this sweep kept), a live session, loop,
 // closing or run, and a Yammy candidate or a comparison variant the owner has not decided on. A comparison the
 // owner chose from or discarded loses the variants not chosen (abClose), landed or not and whatever land is.
-// The other kinds wait for a land branch to compare with.
+// The other kinds wait for a land branch to compare with. A session branch whose only difference from land is its
+// records (`recordsOnly`, landed.mjs) has landed too; every other kind reads that as work land lacks.
 // Returns { pruned, kept, tags, removed: {kind: count}, freedBytes }. A kept entry with `unlanded` holds work not landed.
 async function pruneCreated(context, held, { activity, gate, now = Date.now }, measure = folderBytes) {
   const { root, remote } = context
@@ -406,7 +407,7 @@ async function pruneCreated(context, held, { activity, gate, now = Date.now }, m
     if (!landKnown) continue
     const state = await landedIn(tree.branch, type.kind === 'candidate' && context.branches.integration
       ? [landRef, ...(remote ? [`refs/remotes/${remote}/${context.branches.integration}`] : []), `refs/heads/${context.branches.integration}`] : [landRef])
-    if (state.state !== 'landed') { keep(tree, type.kind === 'candidate' ? `${land}와 통합 브랜치에 없는 커밋이 있습니다.` : `${land}에 없는 커밋이 있습니다.`, true); continue }
+    if (state.state !== 'landed' && !(type.kind === 'session' && state.recordsOnly)) { keep(tree, type.kind === 'candidate' ? `${land}와 통합 브랜치에 없는 커밋이 있습니다.` : `${land}에 없는 커밋이 있습니다.`, true); continue }
     if (type.kind === 'yammy' && state.empty) {
       // The candidate an open run works on holds nothing to choose from yet. A merged one looks the same to Git.
       const [, yammyTag, item] = tree.branch.split('/')

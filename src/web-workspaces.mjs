@@ -14,9 +14,6 @@ import { git, inspectWorkspace } from './workspace.mjs'
 // Made and found by the core (ARCH-43). The server calls them here, as the project user when there is one.
 export { findWorkspace, followLand, hasStart, openWorkspace, takeKit, workFolderHome } from './work-folder.mjs'
 
-// A conversation without a message for this long between two turns gives up a workspace whose work has landed (WEB-41).
-export const WORKSPACE_QUIET_MS = 60 * 60 * 1000
-
 // Where the project's work lands: the land `branch` and its `commits` here and on the remote. Work that either holds has
 // landed. Without a land setting and a remote default, only a branch checked out outside `home` counts: a branch GUSTA
 // made for a piece of work is no proof that work has landed (ARCH-33). No branch: nothing can be said to have landed.
@@ -33,16 +30,17 @@ const folderBytes = async folder => Number((await run('du', ['-sk', folder])).st
 
 // Removes the workspaces of a room whose work has landed, each with its branch here and, when the remote's copy is at
 // the same commit, there (WEB-41, ARCH-33). The server calls it as the project user when there is one.
-// `conversations`: [{ id, busy, at }] of the room. `busy`: a turn or a run works in it, or it waits for an answer.
-// `at`: the time of its last message. `remove: false` only lists. `sizes: false` leaves `bytes` null: measuring is slow.
+// `conversations`: [{ id, busy }] of the room. `busy`: a turn or a run works in it, or a message is on its way or waits
+// to start a turn. A waiting answer keeps nothing. `only`: a conversation's id: no other folder is looked at.
+// `remove: false` only lists. `sizes: false` leaves `bytes` null: measuring is slow.
 // Answers { removed, freed, kept: [{ conversation, path, bytes, age, commits, dirty, own, why }] }. `freed`: the bytes of
 // the removed ones. `age`: milliseconds since the workspace was made. `dirty`: its changed and untracked files.
 // `own`: the folder is on the branch made for its conversation.
-// `why` it stays: off (SETTINGS prune-branches), unknown (no conversation is known, or Git cannot say), busy, recent,
+// `why` it stays: off (SETTINGS prune-branches), unknown (no conversation is known, or Git cannot say), busy,
 // ahead (commits not landed), dirty, failed (Git refused the removal). A folder that is not on the conversation's own
 // branch, or whose branch is where work lands, is unknown: only the branch GUSTA made goes, and never as its own proof.
 // `deps.git(cwd, args)` rejects when Git fails. `deps.now` and `deps.size(folder)` replace the clock and the measuring.
-export async function sweepWorkspaces({ root, conversations = [], remove = true, sizes = true }, deps = {}) {
+export async function sweepWorkspaces({ root, conversations = [], only, remove = true, sizes = true }, deps = {}) {
   const run = deps.git ?? git, now = deps.now ?? Date.now, size = deps.size ?? folderBytes
   const workspace = await inspectWorkspace({ targetRoot: root }, run)
   const result = { removed: 0, freed: 0, kept: [] }
@@ -56,6 +54,7 @@ export async function sweepWorkspaces({ root, conversations = [], remove = true,
     const short = path.basename(tree.path).slice(PLACE.length)
     // Only what `openWorkspace` made: under the home of GUSTA's worktrees, under its name and on its branch.
     if (path.dirname(tree.path) !== home || !path.basename(tree.path).startsWith(PLACE) || tree.prunable) continue
+    if (only && shortOf(only) !== short) continue
     const talks = conversations.filter(({ id }) => shortOf(id) === short)
     // The branch `openWorkspace` made last for the conversation, by name: another one there is the owner's.
     const round = Number((await run(root, ['config', '--get', roundKey(short)]).catch(() => ''))?.trim()) || 0
@@ -65,8 +64,7 @@ export async function sweepWorkspaces({ root, conversations = [], remove = true,
     const state = states.find(({ state }) => state === 'landed') ?? states.find(({ state }) => state === 'ahead') ?? { state: 'unknown', commits: 0 }
     const clean = await worktreeClean({ cwd: tree.path, git: status })
     let why = !prune ? 'off' : !talks.length ? 'unknown' : talks.some(({ busy }) => busy) ? 'busy'
-      : !talks.every(({ at }) => now() - new Date(at).getTime() >= WORKSPACE_QUIET_MS) ? 'recent'
-        : state.state !== 'landed' ? state.state : !clean ? 'dirty' : null
+      : state.state !== 'landed' ? state.state : !clean ? 'dirty' : null
     if (!why && remove) {
       const tip = await commitOf(root, `refs/heads/${own}`), bytes = await measure(tree.path)
       try {

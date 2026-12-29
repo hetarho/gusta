@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { gateHolds, vibePrune, CLOSED_COMPARISON_KEEP_MS } from '../src/prune.mjs'
@@ -10,6 +10,8 @@ import { yymmdd } from '../src/spec-format.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
+import { vibeBeat } from '../src/vibe.mjs'
+import { sweepWorkspaces } from '../src/web-workspaces.mjs'
 import { vibeLoop } from './helpers/unit-policy.mjs'
 import { execute, fixture, git, machines } from './helpers/vibe-fixture.mjs'
 
@@ -274,4 +276,103 @@ test('a loop that ended with an error still calls the removal, and keeps its own
   assert.ok(result.error)
   assert.equal(calls.length, 1)
   assert.equal(calls[0].tag, undefined)
+})
+
+// A landed branch in a worktree, with one commit made after its landing: the closing report of a run.
+async function reportAfterLanding({ root, add }, name, branch, { files = ['spec/reports/run.md', 'spec/STATE.md'], push = true, at } = {}) {
+  const tree = await add(name, branch, { land: true, ...(at ? { at } : {}) })
+  for (const file of files) {
+    await mkdir(path.join(tree, path.dirname(file)), { recursive: true })
+    await appendFile(path.join(tree, file), `${name}\n`)
+  }
+  await git(tree, 'add', '-A'); await git(tree, 'commit', '-q', '-m', `${name} report`)
+  if (push) await git(root, 'push', '-q', 'origin', branch)
+  return tree
+}
+
+test('a session worktree that differs from land in its report and STATE alone goes with its branch here and on the remote', async (t) => {
+  const setup = await project(t)
+  const { heads, remoteHeads, prune } = setup
+  const both = await reportAfterLanding(setup, 'start-both-1', 'gusta-session-start-both-1')
+  const report = await reportAfterLanding(setup, 'start-report-1', 'gusta-session-start-report-1', { files: ['spec/reports/later.md'] })
+  const result = await prune({ measure: async () => 3 * 2 ** 20 })
+  assert.deepEqual([existsSync(both), existsSync(report)], [false, false], JSON.stringify(result))
+  assert.deepEqual([await heads(), await remoteHeads()], [[], []])
+  assert.ok(result.pruned.includes('origin/gusta-session-start-both-1'))
+  assert.deepEqual([result.removed.session, result.freedBytes, result.keptUnlanded], [2, 6 * 2 ** 20, 0])
+  assert.equal(result.summary, '정리: 세션 2 · 통합 후보 0 · Yammy 후보 0 · 비교 변형 0 · 6.0 MB 확보 · 반영 전이라 보존 0')
+})
+
+test('a session with a report commit stays while it is changed or worked in, and its remote branch stays once it moved', async (t) => {
+  const setup = await project(t)
+  const { root, workspace, heads, remoteHeads, prune } = setup
+  const session = (name, options) => reportAfterLanding(setup, name, `gusta-session-${name}`, options)
+  const changed = await session('start-changed-1')
+  await appendFile(path.join(changed, 'spec/STATE.md'), 'more\n')
+  const untracked = await session('start-untracked-1')
+  await writeFile(path.join(untracked, 'untracked.txt'), 'work\n')
+  const live = await session('start-live-1')
+  await writeFile(path.join(await git(live, 'rev-parse', '--absolute-git-dir'), 'gusta-session.json'), JSON.stringify({ schemaVersion: 1, kind: 'start', tag: 'live', branch: 'gusta-session-start-live-1', root: live, sourceRoot: root }))
+  await mkdir(path.join(workspace.git.commonDir, 'gusta', 'v1', 'loops', 'live'), { recursive: true })
+  await writeFile(path.join(workspace.git.commonDir, 'gusta', 'v1', 'loops', 'live', 'loop.json'), JSON.stringify({ running: true }))
+  const working = await session('start-working-1')
+  await vibeBeat({ targetRoot: working, tag: 'busy', mode: 'pair' })
+  // Somebody pushed to the remote branch after GUSTA did: the local one goes, the remote one stays.
+  const moved = await session('start-moved-1')
+  await git(root, 'push', '-qf', 'origin', `${await git(root, 'rev-parse', 'main~1')}:refs/heads/gusta-session-start-moved-1`)
+
+  const result = await prune()
+  assert.deepEqual([changed, untracked, live, working, moved].map((tree) => existsSync(tree)), [true, true, true, true, false], JSON.stringify(result))
+  for (const name of ['changed', 'untracked']) assert.match(reasonOf(result, `gusta-session-start-${name}-1`), /미커밋 변경/)
+  assert.match(reasonOf(result, 'gusta-session-start-live-1'), /loop가 실행 중/)
+  assert.match(reasonOf(result, 'gusta-session-start-working-1'), /공동 통합 참여자\(working\)/)
+  assert.match(reasonOf(result, 'origin/gusta-session-start-moved-1'), /원격 브랜치/)
+  const stayed = ['changed', 'live', 'untracked', 'working'].map((name) => `gusta-session-start-${name}-1`)
+  // The live session row made the coordination and integration branches beside the sessions' own.
+  const sessions = async () => [await heads(), await remoteHeads()].map((names) => names.filter((name) => name.startsWith('gusta-session-')))
+  assert.deepEqual(await sessions(), [stayed, [...stayed, 'gusta-session-start-moved-1'].sort()])
+
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: main\n- prune-branches: false\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'keep everything')
+  const kept = await session('start-kept-1')
+  assert.equal((await prune()).skipped, 'prune-branches: false')
+  assert.equal(existsSync(kept), true)
+  assert.ok((await heads()).includes('gusta-session-start-kept-1'))
+})
+
+test('a session that differs from land in a product file or in another spec file stays and is counted as kept', async (t) => {
+  const setup = await project(t)
+  const { heads, remoteHeads, prune } = setup
+  const session = (name, files) => reportAfterLanding(setup, name, `gusta-session-${name}`, { files })
+  const trees = [await session('start-product-1', ['spec/reports/run.md', 'src.txt']), await session('start-spec-1', ['spec/STATE.md', 'spec/ssot/ARCH.md'])]
+  const result = await prune()
+  assert.deepEqual(trees.map((tree) => existsSync(tree)), [true, true], JSON.stringify(result))
+  const branches = ['gusta-session-start-product-1', 'gusta-session-start-spec-1']
+  assert.deepEqual([await heads(), await remoteHeads()], [branches, branches])
+  for (const branch of branches) assert.match(reasonOf(result, branch), /없는 커밋/)
+  assert.deepEqual([result.removed.session, result.keptUnlanded], [0, 2])
+})
+
+test('every other kind reads a branch that differs from land in records alone as ahead', async (t) => {
+  const setup = await project(t)
+  const { root, workspace, home, heads, remoteHeads, prune } = setup
+  // A conversation's work folder is the server's to remove (sweepWorkspaces): this removal leaves it.
+  const chat = await reportAfterLanding(setup, 'chat-ab12', 'gusta-chat-ab12')
+  const candidate = await reportAfterLanding(setup, 'integration-tok1', 'integration/tok1')
+  const yammy = await reportAfterLanding(setup, 'self-improve-ab12-1', 'yammy/ab12/1')
+  const variant = await reportAfterLanding(setup, 'ab-cart-a', 'ab/cart/a')
+  await mkdir(path.join(runtimeRoot(workspace), 'ab'), { recursive: true })
+  await writeFile(path.join(runtimeRoot(workspace), 'ab', 'cart.json'), JSON.stringify({ slug: 'cart', variants: { a: { branch: 'ab/cart/a', path: variant, runs: [] } } }))
+
+  const result = await prune()
+  assert.deepEqual([chat, candidate, yammy, variant].map((tree) => existsSync(tree)), [true, true, true, true], JSON.stringify(result))
+  const branches = ['ab/cart/a', 'gusta-chat-ab12', 'integration/tok1', 'yammy/ab12/1']
+  assert.deepEqual([await heads(), await remoteHeads()], [branches, branches])
+  for (const branch of ['integration/tok1', 'yammy/ab12/1']) assert.match(reasonOf(result, branch), /없는 커밋/)
+  assert.match(reasonOf(result, 'ab/cart/a'), /고르지 않은 비교/)
+  assert.equal(await recordedChoice(root, 'showcase', 'cart'), null)
+  // The server's own removal of that folder, with a conversation that is not busy.
+  const swept = await sweepWorkspaces({ root, conversations: [{ id: 'ab12', busy: false }], sizes: false })
+  assert.equal(path.dirname(chat), home)
+  assert.deepEqual([swept.removed, swept.kept.map((entry) => entry.why), existsSync(chat)], [0, ['ahead'], true], JSON.stringify(swept))
 })
