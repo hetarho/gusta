@@ -2372,6 +2372,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "55cd48cc9c7d7ab89bd88853f66ee65e27c3b8b8"
+    },
+    "3c0ae813611059cfa4c16383": {
+      "id": "3c0ae813611059cfa4c16383",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "pscore",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-pscore-ce658d1b",
+      "head": "6c42547f18dfbda3510d7e8c9cac528f3aba5c39",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-29T22:34:24.650Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
