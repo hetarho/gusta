@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -485,6 +485,63 @@ test('the session to resume belongs to one turn: after a turn that stops before 
   await turn.result('done')
   turn.end(0)
   assert.equal(await answer, 'done')
+})
+
+test('the turn after `resume` alone takes over the progress of the cut turn, and only an aborted turn leaves it (WEB-9)', { skip: process.platform === 'win32' }, async t => {
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-tmp-')), previous = process.env.TMPDIR
+  process.env.TMPDIR = folder
+  t.after(async () => {
+    if (previous === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = previous
+    await rm(folder, { recursive: true, force: true })
+  })
+  const left = async () => (await readdir(folder)).filter(name => name.startsWith('gusta-turn-'))
+  const options = { access: 'bypass', onPlan() {}, env: { GUSTA_WEB_CONVERSATION: 'c1' } }
+  // Each engine is that of a server that starts anew.
+  const cut = async () => {
+    const { start } = await played(t, options), stop = new AbortController()
+    const { answer } = await start('one', stop.signal)
+    stop.abort()
+    await assert.rejects(answer)
+    return left()
+  }
+  const first = await cut()
+  assert.equal(first.length, 1)
+  assert.match(first[0], /^gusta-turn-c1-/)
+  const { chat, store, start } = await played(t, options)
+  chat.resume({ tool: 'claude', id: 'earlier', plain: 'one' })
+  const { turn, answer } = await start('Go on.')
+  assert.deepEqual(await left(), first)
+  await turn.result('went on', { session_id: 'earlier' })
+  turn.end(0)
+  await answer
+  assert.deepEqual(await left(), [], 'it ended by itself')
+  store.last = chat.history.id
+  // The next turn of that engine is an ordinary one, and so is one whose session its tool refuses.
+  const stop = new AbortController(), second = await start('two', stop.signal)
+  stop.abort()
+  await assert.rejects(second.answer)
+  const [kept] = await left()
+  const third = await start('three')
+  assert.equal((await left()).length, 1)
+  assert.notEqual((await left())[0], kept)
+  await third.turn.result('more', { session_id: 'earlier' })
+  third.turn.end(0)
+  await third.answer
+  const [refused] = await cut(), other = await played(t, options)
+  other.chat.resume({ tool: 'claude', id: 'gone', plain: 'one' })
+  const going = await other.start('Go on.')
+  assert.deepEqual(await left(), [refused])
+  const again = other.next()
+  going.turn.end(1)
+  const fresh = await again
+  await tick()
+  assert.equal((await left()).length, 1)
+  assert.notEqual((await left())[0], refused)
+  await fresh.result('anew', { session_id: 'fresh' })
+  fresh.end(0)
+  await going.answer
+  assert.deepEqual(await left(), [])
 })
 
 test('a session of another tool is not resumed: the owner\'s message starts the turn as it was sent', async t => {

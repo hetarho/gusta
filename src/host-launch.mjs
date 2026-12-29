@@ -88,6 +88,8 @@ export function projectLauncher({ users, env, shared, command = asProjectUser })
   const signedIn = async (tool, label) => (await status(tool, label)).code === 0
   return {
     signedIn, status,
+    // Whose the folders are that `give` handed over.
+    projectUid: users.project?.uid,
     // The command of the tool's own sign-in for that account, which the relay starts in its terminal. Everything
     // travels in the arguments: no file of the service user is read by the project user.
     async signInCommand(tool, label = DEFAULT_ACCOUNT) {

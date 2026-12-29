@@ -24,7 +24,11 @@ async function turnFolder(t) {
 }
 async function entries(folder) {
   const names = (await readdir(folder).catch(() => [])).filter((name) => /^loop-[a-f0-9-]{36}\.json$/.test(name))
-  return Promise.all(names.map(async (name) => JSON.parse(await readFile(path.join(folder, name), 'utf8'))))
+  return Promise.all(names.map(async (name) => {
+    const { pid, space, ...entry } = JSON.parse(await readFile(path.join(folder, name), 'utf8'))
+    assert.equal(pid, process.pid)
+    return entry
+  }))
 }
 // The loop with a host that records what the turn folder holds while each session and the gate run.
 async function run(t, root, folder, { before = async () => {}, extra = {} } = {}) {

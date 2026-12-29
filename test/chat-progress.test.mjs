@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { access, chmod, mkdir, readFile, readdir, rm, stat, symlink, unlink, writeFile } from 'node:fs/promises'
+import { access, chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, unlink, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fixture } from './helpers/work-fixture.mjs'
 import { fixture as vibeFixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { vibeLoop } from '../src/vibe-loop.mjs'
@@ -85,6 +86,147 @@ test('a turn of the project user gets the folder for itself, and it is gone when
   users.as = async () => ({ code: 1 })
   await assert.rejects(watchTurn({ ...options, launcher: projectLauncher({ users, env: {} }) }), /install failed: refused/)
   await assert.rejects(access(commands[0].at(-1)), { code: 'ENOENT' })
+})
+
+// Turns of server conversations in a temporary folder of their own.
+async function turns(t) {
+  const { root, temporary } = await fixture(t), previous = process.env.TMPDIR
+  const folder = process.env.TMPDIR = await mkdtemp(path.join(temporary, 'tmp-'))
+  t.after(() => { if (previous === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = previous })
+  return { root, folder, names: async () => (await readdir(folder)).sort(), async open(conversation, options) {
+    const events = []
+    const tracker = await watchTurn({ root, env: { OPENAI_API_KEY: 'test-private-credential-123' }, signal: new AbortController().signal, notify: event => events.push(event), interval: 60000, conversation, ...options })
+    t.after(() => tracker.close())
+    return { ...tracker, events, env: { GUSTA_CHAT_PROGRESS: tracker.directory } }
+  } }
+}
+const posix = { skip: process.platform === 'win32' }
+
+test('the turn that goes on takes the folder of the cut one over, with all it holds (WEB-9)', posix, async t => {
+  const { root, names, open } = await turns(t)
+  const cut = await open('c-1')
+  assert.match(path.basename(cut.directory), /^gusta-turn-c-1-[A-Za-z0-9]{6}$/)
+  await vibeTurnPlan({ step: ['Look', 'Build=T001,T002', 'Report'], targetRoot: root }, cut.env)
+  await vibeTurnPlan({ finish: '1' }, cut.env)
+  const loop = delegatedReporter('loop', cut.env)
+  loop.tell('T001', 'integration', ['T001', 'T002'])
+  await reportIntegrated('T001', cut.env)
+  await reportYammy('run01', cut.env)
+  await cut.close({ keep: true })
+
+  const next = await open('c-1', { takeOver: true })
+  assert.equal(next.directory, cut.directory)
+  await next.refresh()
+  const plan = { steps: ['Look', 'Build', 'Report'], completed: 1, tasks: [0, 2, 0], done: 1 }
+  assert.deepEqual(next.events, [{ plan, work: null, check: null, setting: null, delegated: [{ task: 'T001', phase: 'integration', completed: 0, total: 2 }], yammy: { tag: 'run01', works: [] } }])
+  // The command that was running before the cut goes on writing.
+  loop.finish('T001')
+  loop.tell('T002', 'review')
+  await reportIntegrated('T002', cut.env)
+  await next.refresh()
+  assert.deepEqual(next.events.at(-1).delegated, [{ task: 'T002', phase: 'review', completed: 1, total: 2 }])
+  assert.deepEqual(next.events.at(-1).plan, { ...plan, completed: 2, done: 0 })
+  // It ends by itself.
+  await next.close()
+  assert.deepEqual(await names(), [])
+  // The place that is gone is not made again.
+  loop.tell('T002', 'integration')
+  await reportIntegrated('T003', cut.env)
+  const last = await open('c-1', { takeOver: true })
+  assert.notEqual(last.directory, cut.directory)
+  await last.refresh()
+  assert.deepEqual(last.events, [])
+  assert.deepEqual(await names(), [path.basename(last.directory)])
+})
+
+test('only a turn that goes on takes a folder over, the newest, and each turn removes the others of its conversation alone', posix, async t => {
+  const { folder, names, open } = await turns(t)
+  const left = async (name, mode = 0o700) => { await mkdir(path.join(folder, name)); await chmod(path.join(folder, name), mode); return name }
+  const old = await left('gusta-turn-c1-aaaaaa')
+  await utimes(path.join(folder, old), 1, 1)
+  const newest = await left('gusta-turn-c1-bbbbbb')
+  // Another conversation, one whose ID begins alike, a turn without a conversation, an open folder, a file and a link.
+  const others = [await left('gusta-turn-c2-aaaaaa'), await left('gusta-turn-c1-x-aaaaaa'), await left('gusta-turn-aaaaaa'), await left('gusta-turn-c1-opened', 0o707)]
+  await writeFile(path.join(folder, 'gusta-turn-c1-afile1'), '')
+  await symlink(path.join(folder, others[0]), path.join(folder, 'gusta-turn-c1-alink1'))
+  others.push('gusta-turn-c1-afile1', 'gusta-turn-c1-alink1')
+  const taken = await open('c1', { takeOver: true })
+  assert.equal(path.basename(taken.directory), newest)
+  assert.deepEqual(await names(), [...others, newest].sort())
+  await taken.close({ keep: true })
+  // An ordinary turn: an empty folder, and the one that was left is gone.
+  const plain = await open('c1')
+  assert.deepEqual(await names(), [...others, path.basename(plain.directory)].sort())
+  assert.deepEqual(await readdir(plain.directory), [])
+  await plain.close({ keep: true })
+  // A folder of another user is neither taken over nor removed.
+  const foreign = t.mock.method(process, 'getuid', () => 4242)
+  const fresh = await open('c1', { takeOver: true })
+  assert.notEqual(fresh.directory, plain.directory)
+  assert.ok((await names()).includes(path.basename(plain.directory)))
+  foreign.mock.restore()
+  await fresh.close()
+  // Inside a turn the ID is that turn's, whose folder is in use. An ID that is no name part counts as none.
+  for (const [id, options] of [['c1', { env: { GUSTA_CHAT_PROGRESS: plain.directory } }], ['../c1', {}], ['a'.repeat(81), {}], [undefined, {}]]) {
+    const none = await open(id, { takeOver: true, ...options })
+    assert.match(path.basename(none.directory), /^gusta-turn-[A-Za-z0-9]{6}$/)
+    await none.close({ keep: true })
+    await assert.rejects(access(none.directory), { code: 'ENOENT' }, 'no later turn could find it')
+  }
+  assert.ok((await names()).includes(path.basename(plain.directory)))
+})
+
+test('under a launcher the folder taken over keeps what it was given, and plan titles still pass the guard', posix, async t => {
+  const { open } = await turns(t), commands = []
+  const users = {
+    project: { uid: process.getuid() },
+    admin: async argv => { commands.push(argv[0]); await chmod(argv.at(-1), 0o2770); return { code: 0 } },
+    as: async argv => { commands.push(argv[0]); await rm(argv.at(-1), { recursive: true, force: true }); return { code: 0 } },
+  }
+  const launcher = projectLauncher({ users, env: {} })
+  const cut = await open('c1', { launcher }), before = await stat(cut.directory)
+  const plan = { steps: ['Look', 'test-private-credential-123'], tasks: [[], []], finished: [], integrated: [] }
+  await writeFile(path.join(cut.directory, 'turn-plan.json'), JSON.stringify(plan))
+  await cut.close({ keep: true })
+  const next = await open('c1', { launcher, takeOver: true }), after = await stat(next.directory)
+  assert.equal(next.directory, cut.directory)
+  assert.deepEqual([after.uid, after.gid, after.mode], [before.uid, before.gid, before.mode])
+  assert.deepEqual(commands, ['install'], 'handed over once')
+  await next.refresh()
+  assert.deepEqual(next.events, [])
+  await writeFile(path.join(cut.directory, 'turn-plan.json'), JSON.stringify({ ...plan, steps: ['Look', 'Build'] }))
+  await next.refresh()
+  assert.deepEqual(next.events.at(-1).plan.steps, ['Look', 'Build'])
+  await next.close({ keep: true })
+  // One that the server had not handed over yet is closed to the project user: it is removed.
+  const other = await open('c1', { launcher: { give: launcher.give, take: launcher.take, projectUid: 4242 }, takeOver: true })
+  assert.notEqual(other.directory, cut.directory)
+  await assert.rejects(access(cut.directory), { code: 'ENOENT' })
+})
+
+test('an entry whose process has ended is not shown, and no process ID reaches the snapshot', async t => {
+  const { root } = await fixture(t)
+  const tracker = await watch(t, root)
+  const module = JSON.stringify(new URL('../src/chat-progress.mjs', import.meta.url).href)
+  // Killed work: it leaves its entries.
+  await promisify(execFile)(process.execPath, ['--input-type=module', '--eval', `import { turnReporter } from ${module}
+turnReporter('loop').update({ task: 'T001', phase: 'review', completed: 0, total: 1 })
+turnReporter('work').update({ total: 1, completed: 0, running: 1, review: 0, blocked: 0, delegated: [{ task: 'T002', phase: 'review', completed: 0, total: 1 }] })
+turnReporter('check').update({ tier: 'task', index: 1, total: 1, bytes: 0, elapsed: 5, quiet: 0 })
+process.exit(0)`], { env: { ...process.env, ...tracker.env } })
+  assert.equal((await readdir(tracker.directory)).length, 3)
+  await tracker.refresh()
+  assert.deepEqual(tracker.events, [])
+  // One that runs, one of an earlier version and one from a sandbox that counts its processes by itself.
+  const running = turnReporter('loop', tracker.env)
+  running.update({ task: 'T003', phase: 'review', completed: 0, total: 1 })
+  const file = async (data) => writeFile(path.join(tracker.directory, `loop-${randomUUID()}.json`), JSON.stringify({ phase: 'review', completed: 0, total: 1, ...data }))
+  await file({ task: 'T004' })
+  await file({ task: 'T005', pid: 2 ** 22 + 1, space: 'pid:[1]' })
+  await tracker.refresh()
+  assert.deepEqual(tracker.events.at(-1).delegated, ['T003', 'T004', 'T005'].map(task => ({ task, phase: 'review', completed: 0, total: 1 })))
+  assert.doesNotMatch(JSON.stringify(tracker.events), /pid/)
+  running.close()
 })
 
 test('the setting instruction suggests a different policy or a wider scope and leaves changes to the user', () => {
