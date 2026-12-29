@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { AttachButton, imageIssueText, Thumbnails } from '../features/attach/Attachments';
 import type { Attachment, ImageIssue } from '../features/attach/image';
 import { t, type Language } from '../i18n/strings';
@@ -39,6 +39,14 @@ export function Composer({ lang, draft, disabled, error, edit, send,
     event.preventDefault();
     submit();
   };
+  const onPaste = (event: ClipboardEvent) => {
+    const { clipboardData } = event;
+    const pictures = [...clipboardData.files].filter(({ type }) => type.startsWith('image/'));
+    // An office program copies its text with a picture of it. The text is what is meant.
+    if (!pictures.length || clipboardData.getData('text/plain').trim()) return;
+    event.preventDefault();
+    addImages(pictures);
+  };
   return (
     <form className="composer" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       {error && <p className="error" role="alert">{typeof error === 'string' ? error : t(lang, 'sendError')}</p>}
@@ -49,7 +57,7 @@ export function Composer({ lang, draft, disabled, error, edit, send,
       <div className="tool-row">
         <AttachButton lang={lang} add={addImages} />
         <textarea ref={field} id="draft" rows={1} value={draft} placeholder={t(lang, 'draft')} aria-label={t(lang, 'draft')}
-          onChange={(event) => edit(event.target.value)} onKeyDown={onKeyDown} />
+          onChange={(event) => edit(event.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} />
         {model}
         {tools}
         <button className="tool tool-send" aria-label={t(lang, 'send')} disabled={blocked}><SendIcon /></button>

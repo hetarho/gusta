@@ -1,8 +1,8 @@
 import { act } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../api/transport';
 import { mount, roomView } from '../../test/harness';
-import { DEFAULT_IMAGE_LIMIT, IMAGE_MAX_EDGE, prepareImage, type ImageCodec, type ImagePreparer } from './image';
+import { DEFAULT_IMAGE_LIMIT, IMAGE_MAX_EDGE, prepareImage, STEP_MS, type ImageCodec, type ImagePreparer } from './image';
 
 /** An encoder whose output size depends only on what it is asked to draw. */
 function codec(width: number, height: number, size: (width: number, height: number, quality: number) => number) {
@@ -45,6 +45,43 @@ it('refuses what cannot fit, is no image or cannot be read', async () => {
   expect(await prepareImage(file('notes.txt', 5, 'text/plain'), limit, codec(1, 1, () => 1).fake)).toEqual({ refused: 'type' });
   const broken: ImageCodec = { decode: async () => { throw new Error('broken'); }, base64: async () => '' };
   expect(await prepareImage(file('broken.jpg'), limit, broken)).toEqual({ refused: 'type' });
+});
+
+describe('a browser that leaves a step without an answer', () => {
+  const silent = () => new Promise<never>(() => {});
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.stubGlobal('createImageBitmap', silent);
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: () => 'blob:picture', revokeObjectURL: vi.fn() }));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ fillRect() {}, drawImage() {} } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(() => {});
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation((type) => `data:${type};base64,${btoa('drawn')}`);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const picture = (answers: boolean) => vi.stubGlobal('Image', class {
+    naturalWidth = 4000; naturalHeight = 3000; onload?: () => void;
+    set src(_: string) { if (answers) queueMicrotask(() => this.onload?.()); }
+  });
+
+  it('reads and draws the image another way', async () => {
+    picture(true);
+    const result = prepareImage(file('large.jpg', 5000), DEFAULT_IMAGE_LIMIT);
+    await vi.advanceTimersByTimeAsync(STEP_MS * 2);
+    vi.useRealTimers();
+    expect(await result).toEqual({ image: { mediaType: 'image/jpeg', data: btoa('drawn') } });
+    expect(URL.revokeObjectURL).toHaveBeenCalledOnce();
+  });
+
+  it('refuses the image when no way answers, so the next one is not held', async () => {
+    picture(false);
+    const result = prepareImage(file('large.jpg', 5000), DEFAULT_IMAGE_LIMIT);
+    await vi.advanceTimersByTimeAsync(STEP_MS * 2);
+    expect(await result).toEqual({ refused: 'type' });
+  });
 });
 
 // The app flow runs the real fitting rules on a fake encoder. A file named huge never fits.
@@ -137,5 +174,33 @@ it('keeps photos with a command and drops staged images before trying a refused 
     { type: 'attach', index: 0, mediaType: 'image/jpeg', data: 'image/jpeg:20' },
     { type: 'send', text: 'Look at this', images: 1 },
   ]);
+  expect(thumbnails()).toEqual([]);
+});
+
+async function paste(files: File[], text = '') {
+  const event = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData: { files, getData: () => text } });
+  await act(async () => {
+    app.host.querySelector('#draft')!.dispatchEvent(event);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  return event.defaultPrevented;
+}
+
+it('attaches a pasted screenshot like a chosen photo and sends it', async () => {
+  await start();
+  expect(await paste([file('image.png', 30, 'image/png')])).toBe(true);
+  expect(thumbnails().map((image) => image.getAttribute('src'))).toEqual(['data:image/png;base64,image/png:30']);
+  await app.click('Send');
+  expect(app.frames()).toEqual([
+    { type: 'attach', index: 0, mediaType: 'image/png', data: 'image/png:30' },
+    { type: 'send', text: '', images: 1 },
+  ]);
+});
+
+it('leaves pasted text to the field, also when a picture of it comes along', async () => {
+  await start();
+  expect(await paste([], 'words')).toBe(false);
+  expect(await paste([file('cells.png', 30, 'image/png')], 'a\tb')).toBe(false);
+  expect(await paste([file('notes.txt', 5, 'text/plain')])).toBe(false);
   expect(thumbnails()).toEqual([]);
 });
