@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r83 | Development and verification rules for the GUSTA kit.
+> r84 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -653,7 +653,7 @@ gusta-first: [1, 3, 5]
   - Without a host the core alone gives:
     - the removal at the end of a planning conversation →=ARCH-33
     - the open plans with the stage each has reached, in the full output of `vibe status` and in its summary section. The entry skill called with no request names them and their next stage when a plan is open and no task remains, instead of starting execution.
-    - the waiting comparisons with what each option says, from `gusta choices`: one reading, which the web backend uses too →~WEB-53. `gusta choices list` keeps the groups and the fields it gives.
+    - the waiting comparisons with what each option says and the provisional pick of a planning agent →=ARCH-51, from `gusta choices`: one reading, which the web backend uses too →~WEB-53. `gusta choices list` keeps the groups and the fields it gives.
     - one branch served as a showcase on this machine, with an end →=ARCH-34. Its public address stays with publishing →~WEB-6.
     - the progress of a project: the tasks left and, for each lane, its state and how many of its tasks are done, in `vibe status --section progress` →~WEB-54.
     - the inbox by level and its two answers, from `vibe inbox` →=ARCH-48 →=ARCH-49 →~WEB-45.
@@ -787,26 +787,26 @@ gusta-first: [1, 3, 5]
   - A run ends in one of these ways:
     - complete: the owner is asked, and the proposal waits
     - nothing worth proposing: the last message says so, and no result is made up
-    - stopped: by the owner, by the time limit, by a usage limit, by an error or by talk that repeats itself. The last message gives the reason and what exists so far.
+    - stopped: by the owner, by the time limit, by a usage limit, by an error, by talk that repeats itself or grows too long, or by a question that only the owner can answer. The last message gives the reason and what exists so far.
   - The time limit is `yammy-hours` from the start. A run never starts a second one.
   - A run starts in one of two ways, and both are the same run:
     - at once, by the owner: Yammy now
     - at the interval of `yammy-interval`: `off`, or a whole number of hours or days such as `6h` or `3d`. The default is `off`.
   - Setting an interval is the owner's go-ahead for the provider quota of every run it starts, each within the time limit. Yammy now is the go-ahead for one run.
   - The interval counts from the start of the last run, or from the moment it was set. Runs missed while the server was off become one run, never several.
-  - A run at the interval is left out while a run works, while a proposal waits, while nothing in the project changed since a run that found nothing, or while no allowed account has quota. ← proposals that pile up are no longer read
+  - A run at the interval is left out while a run works, while a proposal waits, while the land branch stands where the last run that found nothing left it, or while no allowed account has quota. ← proposals that pile up are no longer read
   - Yammy now starts also while a proposal waits. A project has one working run at a time.
   - A proposal waits until the owner writes in its conversation or closes its tab.
   - The core CLI keeps the run: its start, conversation, deadline, state and the planning agent's next message. The interval as a timer is the always-on host's →=ARCH-43.
   - Without a host, `/gusta-yammy` is Yammy now in the conversation it is typed in: that session is the coordinator and takes each message of the planning agent from the CLI.
   - Candidates saved by earlier improvement runs stay and are chosen as before →~ARCH-4. No new run makes such candidates.
 - ARCH-51 [o] What the planning agent of a Yammy run writes never counts as the owner's word.
-  - Every message keeps its author: the owner or the planning agent. The author stands in the saved history, in the text a session continues from and after a restart. A message without an author, saved by an earlier version, is the owner's.
+  - Every message keeps its author: the owner or the planning agent. The author stands in the saved history, in the text a session continues from and after a restart. A message saved without an author is the owner's.
   - The server alone sets the author. A client, a project's file or a session's text cannot name one.
   - The planning agent's pick of a wireframe or a variant is provisional. It is kept apart from the owner's choices.
-    - It settles nothing →=ARCH-38: every wireframe and variant stays until the owner chooses.
+    - It settles nothing →=ARCH-38: every wireframe and variant stays until the owner chooses, and the planning record does not pass the stage that a choice ends.
     - It is no taste, no learned default and no recent choice of the owner.
-    - The CLI refuses to record a choice or a taste in a turn that the planning agent started. ← an instruction in a prompt alone does not hold this
+    - The CLI refuses to record a choice, a taste or a learned default in the run's conversation until the owner has taken it over. ← an instruction in a prompt alone does not hold this
   - Its go-ahead is enough for one thing: the showcase of its own run, which uses provider quota.
   - It never approves a proposal, a rights request, a publishing, a setting, a landing, a deploy, paid use beyond the run, the deletion of data, or a matter of personal data or security. Where the coordinator needs one of these, the run goes on without it or ends with the question to the owner.
   - Before the owner adopts the result, a run writes the planning record, its wireframes and the branches of its own variants, and nothing else: no decision, no task and no code on the land branch.
@@ -817,6 +817,7 @@ gusta-first: [1, 3, 5]
   - Reading the conversation, its sketch or its showcase takes nothing over.
 
 ## chg
+- r84 261229 ARCH-43✎ ARCH-50✎ ARCH-51✎ A choice was refused in a turn the planning agent started → in the run's conversation until the owner takes it over. Unchanged project → the land branch where the last empty run left it. Added: two reasons a run stops, the planning record's stage during a run.
 - r83 261229 ARCH-47✎ ARCH-48✎ ARCH-49✎ An open report stayed → only while its session is registered. Added: a limit on the length of why and result, what built means for a reject, and that only a line of the kind waiting with an `until` clause takes no answer.
 - r82 261229 ARCH-12✎ ARCH-13✎ ARCH-36✎ ARCH-38✎ ARCH-43✎ ARCH-50+ ARCH-51+ A Yammy run improved the project and saved candidate branches → a planning agent holds a conversation in the owner's place up to a showcase and asks the owner. Added: the `yammy-interval` setting, the author of a message, a provisional pick. The default of `yammy-level`: performance → product. A showcase never started by itself → it does in a Yammy run.
 - r81 261229 ARCH-47✎ Agent checks in the run record → a task's own in its result, the final gate's in the run record. The summary named the checks that did not run → also those that did not pass. Added: a change of `spec/reports/` alone is no release.

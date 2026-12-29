@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r96 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r97 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -950,20 +950,20 @@ gusta-first: [1, 2, 5]
   - No text sign stands for it anywhere in the client, the content signs of the theme's style sheet included.
   - A screen reader passes over it: the row or the button carries the name and whether it is open.
 - WEB-64 [o] A Yammy run →=ARCH-50 is held in a conversation of its own, whose tab has another colour until the owner first writes in it.
-  - The server opens a new conversation for each run and never uses an empty one that is open. Its tab →=WEB-39 opens when the agents begin to talk, on every paired device.
+  - The server opens a new conversation for each run and never uses an empty one that is open. Its tab →=WEB-39 opens when the run starts, on every paired device. Until the first message it says that Yammy is looking for something to propose.
   - The tab stands last in the line. A tab opened by the interval does not come to the front, and nothing the owner sees or writes moves. ← the owner may be in the middle of a sentence
   - The tab has a colour of its own from the theme and the word Yammy beside its title. The colour is never the only sign, and a screen reader reads the word.
   - It keeps both through the talk, the request and a closed or reopened tab. They leave on every device at the owner's first message there and do not return. Reading, scrolling and opening the sketch or the showcase do not end them.
   - The state of the conversation →=WEB-39 is shown on the tab as on any other: it works while the agents talk and needs an answer once the owner is asked.
   - The conversation shows the whole talk as it happens and keeps it as every other →=WEB-40. A message of the planning agent stands on the owner's side with a mark that names it as the planning agent's →=ARCH-51.
   - Sketches and showcases of the run stand in the room's Sketch and Showcase views →=WEB-53. The chat shows no screen of them: it says what was made and leads to the view.
-  - The request to the owner is the coordinator's last message: a showcase was made, please check it. It carries a link to the Showcase view.
-  - The request counts as a question of the room for the notice →=WEB-4 and the notification →=WEB-34. No talk between the agents does, and neither does a run that found nothing.
+  - The request to the owner is the coordinator's last message: a showcase was made, please check it. It carries a link to that topic in the Showcase view. For an improvement without a screen it names the branch and the measurement instead.
+  - The request counts as a question of the room for the notice →=WEB-4 and the notification →=WEB-34. It is the only notice of a complete run. The talk between the agents gives none, nor does a run that found nothing or one the owner stopped. Any other stopped run gives the one of a run that ends.
   - The input box is there all the time. The owner's message takes the conversation over →=ARCH-51.
   - An owner who picks in the Showcase view sends the pick as a message →=WEB-53, and that message is the first one.
   - Closing the tab before the request stops nothing →=WEB-39. Closing it after the request ends the wait →=ARCH-50, and the conversation stays among the past ones.
   - The tab of a run that found nothing closes by itself unless the owner wrote in it. The conversation stays among the past ones.
-  - The interval →=ARCH-50 runs in prod alone →~WEB-20. A held room →=WEB-46 starts no run, and the run that was due starts once the room is free.
+  - The interval →=ARCH-50 runs in prod alone →~WEB-20. A held room →=WEB-46 starts no run, and the run that was due starts at the first check after the room is free. A run whose room becomes held between two turns waits, its time limit goes on, and the update does not wait for it. ← each would wait for the other
   - A restart of the server continues a run that has time left, without sending a message twice.
   - An external session with the room in its scope reads the conversation, starts a run and takes one over as the owner does →=WEB-32.
 
@@ -1030,6 +1030,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r97 261229 WEB-64✎ The tab opened when the agents begin to talk → when the run starts. Added: the request for an improvement without a screen, one notice for each run, a room held between two turns.
 - r96 261229 WEB-44✎ WEB-54✎ WEB-55✎ Every fixed value described → up to four, else the set and its two ends. The card of tasks without a lane: bar and count → the number left alone. No commit on any tab → none on Change Log.
 - r95 261229 WEB-28✎ WEB-44✎ WEB-53✎ WEB-64+ The button Yammy sent a message into the shown conversation → Yammy now opens a conversation of its own for the run, and the interval opens the same. Added: the marked tab, the mark on a planning agent's message and pick, the interval in project settings.
 - r94 261229 WEB-3✎ WEB-4✎ WEB-8✎ WEB-10✎ WEB-15✎ WEB-27✎ WEB-29✎ WEB-32✎ WEB-40✎ WEB-41✎ WEB-43✎ WEB-44✎ WEB-45✎ WEB-46✎ WEB-48✎ WEB-54✎ WEB-55✎ WEB-63+ The view Live → Status with the tabs Progress, Live and Change Log. Reports and their links → none. The inbox as a list by kind with Confirm → one entry at a time by level with Approve, Reject and Detail in Chat. Six menu rows → three. One line for a setting → a description of up to three lines. The text signs `›` and `⌄` → one drawn chevron.

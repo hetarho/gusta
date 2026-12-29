@@ -36,8 +36,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 83 | 83 | - | 0 |
-| WEB | 96 | 96 | - | 0 |
+| ARCH | 84 | 84 | - | 0 |
+| WEB | 97 | 97 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -67,6 +67,7 @@ gusta-registered: true
 | T781 | The web backend serves no report and a notice links none | ARCH WEB | - | todo |
 | T782 | The room's progress read gives the tasks left and the lanes | WEB ARCH | T773 T781 | todo |
 | T783 | The room's inbox read is by level and its answers go to the core | WEB ARCH | T777 T782 | todo |
+| T812 | A `vibe loop` run started from a conversation leaves a notice with its summary | ARCH | T771 T781 T783 | todo |
 | T784 | One drawn chevron replaces the text signs `›` and `⌄` | WEB | - | todo |
 | T785 | The room menu lists project settings, learned defaults and the inbox only | WEB | T784 | todo |
 | T794 | The web client shows no report and follows no link to one | WEB ARCH | T785 | todo |
@@ -87,14 +88,16 @@ gusta-registered: true
 | T801 | A pick in a Yammy run settles nothing and teaches nothing | ARCH | T800 | todo |
 | T802 | A planning agent session writes the next message | ARCH | T800 T789 | todo |
 | T803 | The server writes a message of the planning agent into a conversation | ARCH | T799 T800 | todo |
-| T804 | A conversation is opened for a run and marked until the owner writes | WEB | T803 T783 | todo |
+| T804 | A conversation is opened for a run and marked until the owner writes | WEB | T803 T783 T800 | todo |
 | T805 | The server holds the talk of a Yammy run | ARCH WEB | T802 T803 T804 T801 | todo |
 | T806 | The server starts a due Yammy run | ARCH WEB | T805 | todo |
-| T807 | The web client marks the planning agent and its tab | WEB ARCH | T804 T784 | todo |
+| T807 | The web client marks the planning agent and its tab | WEB ARCH | T804 T784 T799 T803 | todo |
 | T808 | Yammy now opens the conversation of the run | WEB | T805 T807 | todo |
-| T809 | Project settings set the interval, and a view marks the planning agent's pick | WEB ARCH | T798 T804 T780 | todo |
-| T810 | The editor and the terminal chat name the planning agent | ARCH | T805 | todo |
+| T809 | Project settings set the interval, and a view marks the planning agent's pick | WEB ARCH | T798 T804 T780 T813 | todo |
+| T810 | The editor and the terminal chat name the planning agent | ARCH | T805 T803 | todo |
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
+| T813 | The reads of a comparison name the planning agent's pick | ARCH WEB | T801 T804 | todo |
+| T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -108,6 +111,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 | onebrand | 4 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-12-28T16:29:26.210Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
+| sttabs | 4 | 28 | 0 | 28 | 0 | 0 | 10 | 2026-12-29T07:03:22.440Z | [history](work/sttabs.json) |
 
 ## next
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
@@ -155,4 +159,4 @@ gusta-registered: true
 - gusta-implement-task T761 (external access in a sheet: T761 first, then T762, T763 last; T764 is independent: a sketch that vanished with its worktree)
 - gusta-implement-task T765 (previous and next button of a sketch and a showcase; independent)
 - gusta-implement-task T768 (the two dots of the lobby's row on home; independent)
-- gusta-implement-task T798 (Yammy as a planning agent: T798 and T799 first, then T800, then T801 T802 T803; T811 last)
+- gusta-implement-task T798 (Yammy as a planning agent: T798 and T799 first, then T800, then T801 T802 T803; T811 then T814 last)
