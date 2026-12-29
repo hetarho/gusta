@@ -809,6 +809,7 @@ gusta-kind: sessions
 - 261229 suggest ARCH-5: move task check `node --test test/vibe-loop.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-task-check-publish.test.mjs test/work-groups-runner.test.mjs test/work-groups-lane-runner.test.mjs test/host-launch.test.mjs test/editor-chat.test.mjs` to the final gate (ARCH batch): it averaged 84s over 2 runs
 - 261229 decided ARCH-41 T753: 태스크 검사에 테스트용 깨끗한 환경을 어디서 줄까 → 검사를 실행하는 쪽: 명령 안의 `node --test` 호출에 package `test` 스크립트의 preload 옵션을 붙이고, 태스크 이전 커밋과의 비교도 같은 규칙으로 실행. 기록되는 명령은 쓴 그대로이고 다른 프로젝트의 명령은 preload가 없으면 바뀌지 않음 (alt: 세션 안내 문장만 고침, 빠뜨리면 또 실패 | 실행 쪽에서 `GUSTA_` 값만 지움, 공유 로그인 폴더를 못 막고 `GUSTA_DIFF_BASE`를 쓰는 명령이 깨짐 | `NODE_OPTIONS`로 전달, 테스트가 띄운 자식 프로세스까지 바뀜)
 - 261229 decided ARCH-15 T754: ARCH-15: 난이도가 기본이 된 뒤 agents-models의 표기는? → 선택: 도구 자체 설정은 모델 자리에 own(`<도구>:own`), `-`와 적지 않은 도구는 난이도. 이유: difficulty와 같은 모양이고, 이전 CLI가 읽어도 멈추지 않는다. 대안: 빈 모델이나 별도 설정 키.
+- 261229 decided ARCH-15 T756: ARCH-15: agents-models 줄이 없는 프로젝트는? → 선택: 업데이트와 함께 새 기본값(난이도)을 따른다. 줄을 써 넣는 이관은 없고 릴리스 기록이 되돌리는 방법(`<도구>:own`)을 알린다. 이유: 고른 적 없는 값을 고른 것처럼 남기지 않는다. 대안: 기존 프로젝트에 `<도구>:own`을 써서 지금 동작을 유지.
 
 ## log
 - 261229 gusta-update-ssot ARCH start
