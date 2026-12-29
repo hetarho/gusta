@@ -1,9 +1,16 @@
 import { readAsked, type AskedDefault } from '../api/asked.ts';
 import type { Attachment, ImageLimit } from '../features/attach/image';
 
+type Planner = 'planner';
+/** The author of a message as the server names it: absent for the owner, and whatever is not the owner is the planning agent. */
+export const authorOf = (author: unknown): { author?: Planner } => author === undefined || author === 'owner' ? {} : { author: 'planner' };
+
 /** `choices` are the options of a coordinator's question, `several` says that it takes more than one of them (ARCH-23). */
 export type Message = {
-  who: string; text: string; choices?: string[]; several?: boolean;
+  who: string; text: string;
+  /** Written by the planning agent of a Yammy run (ARCH-51): `who` is `user`, and it is never the owner's word. */
+  author?: Planner;
+  choices?: string[]; several?: boolean;
   /** When an answer was written, where a turn has several (ARCH-13). */
   at?: string;
   /** Passed to the working turn (ARCH-13). Marked until that turn ends. */
@@ -18,8 +25,8 @@ export type Message = {
 /** A line the server told in the conversation, live or saved. */
 export const serverLine = (text: string): Message => ({ who: 'assistant', text, server: true });
 /** Whether the question at `index` still takes a press (ARCH-23): no message of the owner and no answer of the
- * coordinator follows it. `messages` has all that follows, those waiting or still to be sent too. */
-export const questionOpen = (messages: Message[], index: number) => messages.slice(index + 1).every(({ server }) => server);
+ * coordinator follows it. What the planning agent writes answers nothing (ARCH-51). `messages` has all that follows, those waiting or still to be sent too. */
+export const questionOpen = (messages: Message[], index: number) => messages.slice(index + 1).every(({ server, author }) => server || author);
 /** The lines of an answer, each of which may equal an option of a question that takes several (ARCH-23). */
 export const answerLines = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean);
 /** The options of `question` that `text` answers, in the order of the question. Empty when it is no answer by its buttons. */
@@ -31,8 +38,9 @@ export function answeredOptions({ choices = [], several }: Message, text: string
 export type SavedMessage = Message & { written?: string };
 /** Of a turn whose session read several messages or answered several times (ARCH-13): those read together, what it wrote
  * after reading them and when. An answer that followed the end of background work has no message.
+ * `authors`: one for each message, absent where all are the owner's (ARCH-51).
  * `told`: the lines the server told in between, in a saved turn only. */
-export type TurnPart = { messages: string[]; text?: string; at?: string; told?: string[] };
+export type TurnPart = { messages: string[]; authors?: ('owner' | Planner)[]; text?: string; at?: string; told?: string[] };
 export type Plan = {
   /** `tasks`: how many each step covers. `done`: how many of the current step's are integrated (ARCH-8). */
   plan?: { steps: string[]; completed: number; tasks?: number[]; done?: number };
@@ -44,7 +52,7 @@ export type Plan = {
 export type RunStatus = { deadline?: string | number | null; step?: string; saved?: number; held?: number };
 export type Run = { status?: RunStatus | null; unreadable?: { reason: string }; stopFailed?: boolean; stopReason?: string };
 /** `images`: how many it carries. `photos`: those, once this page has them. Its text then names none. */
-export type Waiting = { id: string; text: string; images?: number; photos?: Attachment[] };
+export type Waiting = { id: string; text: string; author?: Planner; images?: number; photos?: Attachment[] };
 export type RunSummary = { saved?: { title: string }[]; held?: { item: number; reason?: string }[]; unavailable?: boolean; limit?: string };
 type Options = { text: string; options: { label: string; text?: string }[] };
 type Approval = { id: string; action?: string; work?: string; preview?: string };
@@ -91,14 +99,15 @@ export type Conversation = {
 export type ChatFrame =
   | { type: 'ready'; images?: ImageLimit; waiting?: boolean }
   /** With `text` a message starts to wait; then it is `withdrawn` or `delivered`. */
-  | { type: 'waiting'; id: string; text?: string; images?: number; withdrawn?: boolean; delivered?: boolean }
+  | { type: 'waiting'; id: string; text?: string; author?: string; images?: number; withdrawn?: boolean; delivered?: boolean }
   /**
    * With `text` a message is passed to the working turn; then it is `read` or `returned` to wait under its id.
    * `written`: the text since the read before it. Later `progress` has only what follows.
    */
-  | { type: 'passed'; id: string; text?: string; read?: boolean; written?: string; returned?: boolean }
+  | { type: 'passed'; id: string; text?: string; author?: string; read?: boolean; written?: string; returned?: boolean }
   | { type: 'history'; messages: SavedMessage[]; updated?: boolean }
-  | { type: 'start'; text: string; speaker?: string | null }
+  /** `author`, here and on the two above, stands only on a message that is not the owner's. */
+  | { type: 'start'; text: string; author?: string; speaker?: string | null }
   | { type: 'notice' | 'fatal'; text: string }
   | { type: 'progress'; text: string; activity?: string }
   /** An answer that ended while the turn goes on (ARCH-13). Later `progress` has only what follows. */
@@ -195,21 +204,24 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       const last = state.messages.at(-1);
       if (frame.updated && !(state.active && last?.who === 'user' && last.text === '/clear')) return state;
       // An empty conversation has no run or model of its own: an earlier one's card and last model leave.
-      return { ...state, messages: frame.messages.flatMap(withKeptText), partial: '', ran: frame.messages.length ? state.ran : undefined,
+      return { ...state, messages: frame.messages.flatMap(({ author, ...message }) => withKeptText({ ...message, ...authorOf(author) })), partial: '', ran: frame.messages.length ? state.ran : undefined,
         showRunSummary: frame.messages.length > 0 && state.showRunSummary };
     }
-    case 'start':
-      return { ...state, messages: [...state.messages, { who: 'user', text: frame.text }],
+    case 'start': {
+      const by = authorOf(frame.author);
+      return { ...state, messages: [...state.messages, { who: 'user', text: frame.text, ...by }],
         active: true, turn: { started: at, updated: at }, partial: '', approval: null,
         plan: undefined, error: undefined, showRunSummary: false,
-        asked: frame.speaker ? frame.text : undefined, speaker: frame.speaker ?? state.speaker, suggestion: undefined };
+        // Sent again as the owner's when a setting is saved, so it is never the planning agent's.
+        asked: frame.speaker && !by.author ? frame.text : undefined, speaker: frame.speaker ?? state.speaker, suggestion: undefined };
+    }
     case 'waiting': {
       const others = (state.waiting ?? []).filter(({ id }) => id !== frame.id);
       // A delivered message leaves the list: the `start` that follows shows it as a normal one.
       if (frame.text === undefined) return { ...state, waiting: others };
       const at = state.returned?.includes(frame.id)
         ? others.filter(({ id }) => state.returned?.includes(id)).length : others.length;
-      return { ...state, waiting: others.toSpliced(at, 0, { id: frame.id, text: frame.text, ...(frame.images ? { images: frame.images } : {}) }) };
+      return { ...state, waiting: others.toSpliced(at, 0, { id: frame.id, text: frame.text, ...authorOf(frame.author), ...(frame.images ? { images: frame.images } : {}) }) };
     }
     case 'passed':
       if (frame.returned) {
@@ -217,7 +229,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
           returned: [...state.returned ?? [], frame.id] };
       }
       if (frame.text !== undefined) {
-        return { ...state, messages: [...state.messages, { who: 'user', text: frame.text, passed: { id: frame.id } }] };
+        return { ...state, messages: [...state.messages, { who: 'user', text: frame.text, ...authorOf(frame.author), passed: { id: frame.id } }] };
       }
       if (frame.read) {
         const message = state.messages.find(({ passed }) => passed?.id === frame.id);

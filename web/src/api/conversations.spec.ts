@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
 import { conversationOfPage, readConversationPage, turnMessages } from './conversations';
-import { emptyConversation, questionOpen, reduceConversation } from '../chat/reduce';
+import { emptyConversation, questionOpen, reduceConversation, type ChatFrame, type Message } from '../chat/reduce';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const read = (turns: unknown[], standing: unknown[] = []) => {
@@ -131,4 +131,55 @@ it('shows a line told while a turn worked between its messages and the text afte
   expect(texts([{ ...ended, parts: [{ messages: ['First'], text: 'Half', told: ['Published'] }, { messages: ['Second'], text: 'Rest', told: ['Stopped'] }] }]))
     .toEqual(['First', 'Published', 'Half', 'Second', 'Stopped', 'Rest cut']);
   expect(texts([{ ...ended, request: 'First', parts: [{ messages: ['First'], told: ['Published'] }] }])).toEqual(['First cut', 'Published']);
+});
+
+it('names the planning agent of a Yammy run the same live, replayed and read from the saved pages (ARCH-51)', () => {
+  const live: ChatFrame[] = [
+    { type: 'start', text: 'Look at the list', author: 'planner', speaker: 'claude' },
+    { type: 'answer', text: 'Which one?', choices: ['A', 'B'], parts: [{ messages: ['Look at the list'], authors: ['planner'], text: 'Which one?' }] },
+    { type: 'start', text: 'A', author: 'planner', speaker: 'claude' },
+    { type: 'passed', id: 'w', text: 'Stop there' },
+    { type: 'passed', id: 'w', read: true, written: 'Drawing' },
+    { type: 'answer', text: 'Drawing\n\nStopped', parts: [
+      { messages: ['A'], authors: ['planner'], text: 'Drawing' }, { messages: ['Stop there'], text: 'Stopped' }] },
+  ];
+  const shown = live.reduce(reduceConversation, emptyConversation).messages;
+  expect(shown.map(({ who, author, text }) => [who, author, text])).toEqual([
+    ['user', 'planner', 'Look at the list'], ['assistant', undefined, 'Which one?'],
+    ['user', 'planner', 'A'], ['assistant', undefined, 'Drawing'], ['user', undefined, 'Stop there'], ['assistant', undefined, 'Stopped'],
+  ]);
+  const marks = (messages: Message[]) => messages.filter(({ who }) => who === 'user').map(({ text, author }) => [text, author]);
+  const turns = [
+    { id: 'a', request: 'Look at the list', provider: 'claude', answer: 'Which one?',
+      parts: [{ messages: ['Look at the list'], authors: ['planner'], text: 'Which one?' }] },
+    { id: 'b', request: 'A\n\nStop there', provider: 'claude', answer: 'Drawing\n\nStopped',
+      parts: [{ messages: ['A'], authors: ['planner'], text: 'Drawing' }, { messages: ['Stop there'], text: 'Stopped' }] },
+  ];
+  expect(marks(read(turns))).toEqual(marks(shown));
+  // The answer of the last turn once more, whether or not its frame names the authors.
+  expect(marks(read(turns, [{ id: 8, data: live[5] }]))).toEqual(marks(shown));
+  expect(marks(read(turns.slice(0, 1), [{ id: 8, data: { type: 'answer', text: 'Which one?', choices: ['A', 'B'] } }])))
+    .toEqual([['Look at the list', 'planner']]);
+  expect(marks(reduceConversation(emptyConversation, { type: 'history', messages: shown }).messages)).toEqual(marks(shown));
+  const page = readConversationPage({ conversation: { id }, turns: [], next: null, at: 9, standing: [],
+    frames: live.map((data, index) => ({ id: index + 1, data })) })!;
+  expect(conversationOfPage(page.turns, page).messages).toEqual(shown);
+});
+
+it('takes nothing of the planning agent as the owner\'s word (ARCH-51)', () => {
+  const setting = { key: 'agents' as const, value: 'claude', why: '', current: '' };
+  const ask = (author?: string) => [
+    { type: 'start', text: 'Go on', speaker: 'claude', ...(author ? { author } : {}) },
+    { type: 'answer', text: 'Which?', choices: ['A', 'B'], setting },
+  ].reduce((state, frame) => reduceConversation(state, frame as ChatFrame), emptyConversation);
+  // Saving a proposed setting sends the request again as the owner's.
+  expect(ask().suggestion?.request).toBe('Go on');
+  expect(ask('planner').suggestion).toBeUndefined();
+  const read = readConversationPage({ conversation: { id }, next: null, at: 9, frames: [],
+    turns: [{ id: 'a', request: 'Go on', answer: 'Which?', parts: [{ messages: ['Go on'], authors: ['planner'], text: 'Which?' }] }],
+    standing: [{ id: 8, data: { type: 'answer', text: 'Which?', setting } }] })!;
+  expect(conversationOfPage(read.turns, read).suggestion).toBeUndefined();
+  const asked = ask('planner').messages;
+  expect(questionOpen([...asked, { who: 'user', text: 'A', author: 'planner' }], 1)).toBe(true);
+  expect(questionOpen([...asked, { who: 'user', text: 'A' }], 1)).toBe(false);
 });

@@ -25,6 +25,7 @@ import { refusedGit } from './helpers/project-user.mjs'
 import { filterEvent } from '../src/publish-external-allow.mjs'
 import { renderIntake } from '../src/toolkit-doc.mjs'
 import { writeKitSecrets } from '../src/toolkit-secrets.mjs'
+import { accounts } from '../src/accounts.mjs'
 import { limitsRuntime, recordLimit, recordUsage } from '../src/provider-limits.mjs'
 import { CURRENT_KIT, lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
@@ -717,11 +718,11 @@ test('a project folder that a turn moved to an older GUSTA takes no next message
 
 // Runs `act` once for the next message: right after its check of the project, or right before the engine gets it.
 function during(context, place, act) {
-  const { conversations } = context.services, { used } = conversations
+  const { conversations } = context.services, { coming } = conversations
   let marks = 0
-  conversations.used = (...args) => {
-    conversations.used = used
-    used(...args)
+  conversations.coming = (...args) => {
+    conversations.coming = coming
+    coming(...args)
     if (place === 'after the check') act()
   }
   context.services.rights = { remark: () => { if (++marks === 2 && place === 'before the delivery') act() } }
@@ -1480,6 +1481,24 @@ test('beside a conversation that cannot open a new one starts, and the stopped o
   assert.deepEqual([engines.at(-1).conversation, rooms.state(id)], [last(), 'stopped'])
   await rooms.receive(id, { type: 'models', conversation: first })
   assert.equal(rooms.state(id), 'working')
+})
+
+test('on a server with a project user the Yammy run is read and taken over as that user', async t => {
+  const run = { id: 'r1', state: 'taken', startedAt: '2030-01-02T03:04:05.000Z' }
+  const answers = { limitsRuntime: '/srv/app/.git/gusta/v1', changeYammyRun: { ok: true, taken: true, run } }
+  const { invoked, options } = projectUser(t, answers)
+  const { id, rooms, received, frames } = setup(t, options)
+  const { id: conversation } = await rooms.newConversation(id)
+  const yammy = () => invoked.filter(([module, name]) => module === './yammy-run.mjs' || name === 'limitsRuntime').map(([, ...call]) => call)
+  answers.readYammyRun = { held: [] }
+  await rooms.receive(id, { type: 'send', text: 'first', conversation })
+  assert.deepEqual(yammy().slice(1), [['readYammyRun', '/srv/app/.git/gusta/v1']])
+  answers.readYammyRun = { held: [conversation] }
+  await rooms.receive(id, { type: 'send', text: 'second', conversation })
+  // The folder of the run is asked once.
+  assert.deepEqual(yammy().slice(2), [['readYammyRun', '/srv/app/.git/gusta/v1'], ['changeYammyRun', '/srv/app/.git/gusta/v1', 'take', { conversation }]])
+  assert.deepEqual(received.map(({ text }) => text), ['first', 'second'])
+  assert.match(frames(conversation).findLast(({ type }) => type === 'notice').text, /Yammy run \(2030-01-02 03:04 UTC\) has ended/)
 })
 
 // The real engine keeps its conversations under this process's state folder. Each message is one CLI process that answers `hi`.
@@ -2463,6 +2482,47 @@ test('a chosen tool at its limit or signed out refuses the message with the reas
   await choose(null)
   await say('again')
   assert.equal(engines.length, 2, 'automatic goes on with the tool of the setting')
+})
+
+const labelsOf = tool => ['default', ...accounts().filter(entry => entry.tool === tool).map(({ label }) => label)]
+
+test('automatic leaves a tool whose accounts are all at their limit, returns after the reset, and stays where no other tool can run', async t => {
+  const { id, root, rooms, received, engines, signedIn, emit, opened, say } = twoTools(t)
+  execFileSync('git', ['init', '-q', root])
+  const runtime = await limitsRuntime(root), providers = () => opened().map(({ provider }) => provider)
+  // Every account that the machine of the test has.
+  const full = async (percent, tool = 'claude') => {
+    for (const account of labelsOf(tool)) await recordUsage(runtime, { tool, account, percent, resetAt: new Date(Date.now() + 3600000).toISOString() })
+  }
+  const turn = async text => { await say(text); emit({ type: 'answer', text: 'done' }) }
+  await turn('one')
+  await full(100)
+  signedIn.delete('codex')
+  await turn('two')
+  assert.deepEqual(providers(), ['claude'], 'a signed-out tool is no way on')
+  signedIn.add('codex')
+  await turn('three')
+  await turn('four')
+  assert.deepEqual([providers(), (await rooms.model(id)).tool], [['claude', 'codex'], 'codex'])
+  assert.equal(new Set(opened().map(({ conversation }) => conversation)).size, 1)
+  assert.deepEqual(engines.map(({ disposed }) => disposed), [true, false])
+  await full(10)
+  await turn('five')
+  assert.deepEqual(providers(), ['claude', 'codex', 'claude'])
+  await full(100)
+  await full(100, 'codex')
+  await turn('six')
+  assert.deepEqual([providers().length, received.at(-1).text], [3, 'six'], 'the tool itself says when its limit ends')
+})
+
+test('automatic passes over a tool that the project has no GUSTA for', async t => {
+  const { root, opened, emit, say } = twoTools(t)
+  execFileSync('git', ['init', '-q', root])
+  rmSync(path.join(root, '.agents'), { recursive: true })
+  for (const account of labelsOf('claude')) await recordLimit(await limitsRuntime(root), { kind: 'usage-limit', tool: 'claude', account })
+  await say('one')
+  emit({ type: 'answer', text: 'done' })
+  assert.deepEqual(opened().map(({ provider }) => provider), ['claude'])
 })
 
 test('a full group of models refuses the message of a chosen tool only when the model of the turn is in that group', async t => {

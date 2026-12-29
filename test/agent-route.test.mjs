@@ -427,6 +427,33 @@ test('among a tool\'s accounts under the switch rule the highest pace runs, and 
   }
 })
 
+test('with fiveHour, an account at 90 or more comes after one of its tool below it, whatever the pace', () => {
+  const labels = ['default', 'backup', 'spare'], accounts = labels.map(label => ({ label, loggedIn: true }))
+  const base = { role: 'coordinator', policy: policy(BOTH), catalog: catalog(BOTH, { claude: { ...CLAUDE, accounts } }) }
+  const pace = { claude: 1, 'claude/backup': 99, 'claude/spare': 2 }
+  const chosen = extra => routeAgent({ ...base, pace, ...extra }).chosen
+  assert.equal(chosen({ fiveHour: { 'claude/backup': 90 } }).account, 'spare')
+  assert.equal(chosen({ fiveHour: { 'claude/backup': 89.9 } }).account, 'backup')
+  // Without a share an account counts as below 90, and the default one is also keyed by its tool.
+  assert.equal(chosen({ fiveHour: { 'claude/backup': 100, 'claude/spare': null } }).account, 'spare')
+  assert.equal(chosen({ fiveHour: { claude: 95 }, pace: { claude: 99, 'claude/backup': 1 } }).account, 'backup')
+  // Every account at 90 or more: the pace again, and the tool stays.
+  const all = { claude: 95, 'claude/backup': 95, 'claude/spare': 95 }
+  assert.deepEqual([chosen({ fiveHour: all }).tool, chosen({ fiveHour: all }).account], ['claude', 'backup'])
+  // The switch rule, a limit, an exclusion and the sign-in come first.
+  const full = { 'claude/backup': 95 }
+  assert.equal(chosen({ fiveHour: full, usage: { claude: 90, 'claude/spare': 90 } }).account, 'backup')
+  assert.equal(chosen({ fiveHour: full, blocked: [{ tool: 'claude', account: 'default' }, { tool: 'claude', account: 'spare' }] }).account, 'backup')
+  assert.equal(chosen({ fiveHour: full, policy: { ...base.policy, excludedAccounts: ['claude/default', 'claude/spare'] } }).account, 'backup')
+  const signedOut = accounts.map(account => ({ ...account, loggedIn: account.label === 'backup' }))
+  assert.equal(chosen({ fiveHour: full, catalog: catalog(BOTH, { claude: { ...CLAUDE, accounts: signedOut } }) }).account, 'backup')
+  // Past the switch on every account, the shares order them too. Without fiveHour the first one runs, as before.
+  const past = { 'claude/default': 95, 'claude/backup': 95, 'claude/spare': 95 }, only = { policy: policy(['claude']), usage: past }
+  assert.equal(chosen({ ...only, fiveHour: full }).account, 'spare')
+  assert.equal(chosen(only).account, 'default')
+  assert.equal(chosen({}).account, 'backup')
+})
+
 test('the catalog carries each account\'s pace, and the caller\'s fresher pace comes first', () => {
   const now = Date.parse('2026-01-05T00:00:00Z'), day = 86_400_000, iso = ms => new Date(ms).toISOString()
   const seen = (percent, days) => ({ percent, resetAt: iso(now + days * day), at: iso(now - 1000), windows: [{ spanMs: 7 * day, percent, resetAt: iso(now + days * day) }] })

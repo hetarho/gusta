@@ -17,6 +17,15 @@ it.each<ChatFrame>([
   expect(reconcile([queued], frame)).toBeUndefined();
 });
 
+it.each<ChatFrame>([
+  { type: 'start', text: 'Hello', author: 'planner' },
+  { type: 'waiting', id: 'w', text: 'Hello', author: 'planner' },
+  { type: 'passed', id: 'p', text: 'Hello', author: 'planner' },
+])('confirms no message of the owner by a $type frame of the planning agent (ARCH-51)', (frame) => {
+  expect(reconcile([first, { ...first, id: 2, state: 'taken' }], frame)).toBeUndefined();
+  expect(reconcile([first], { ...frame, author: 'owner' } as ChatFrame)).toBe(first);
+});
+
 it('matches the actual transcript text of photo messages, including photo-only messages', () => {
   const photos = [{ mediaType: 'image/jpeg', data: 'abcd' }];
   const attached = { ...first, photos };

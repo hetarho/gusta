@@ -63,12 +63,12 @@ function project(t) {
 
 // The services of a server with the two users. `invoke` answers for the project user, and refuses what no test names.
 function serve(t) {
-  const place = project(t), { base, root, settings, lock, services } = place
+  const place = project(t), { base, root, runtime, settings, lock, services } = place
   const id = projectId(root), entry = { id, name: 'app', root }, invoked = [], calls = [], warnings = []
   t.mock.method(process, 'emitWarning', warning => { warnings.push(String(warning?.message ?? warning)) })
   const branch = { state: { landed: false } }
   const answers = {
-    installedVersion: () => SERVER_VERSION, identityEnvironment: () => ({}), preferencePrompt: () => '',
+    installedVersion: () => SERVER_VERSION, limitsRuntime: () => runtime, readYammyRun: () => ({ held: [] }), identityEnvironment: () => ({}), preferencePrompt: () => '',
     readSessions: () => [], readProposals: () => [], readLanes: () => ({ remaining: 0, working: 0, waiting: 0, lanes: [] }),
     syncInbox: () => null, readInbox: () => ({ counts: {}, entries: [], next: null }), answerEntry: () => ({ answerId: null, already: true }),
     branchState: () => branch.state, removeTree: () => null, removeOrphans: () => 0,
@@ -114,6 +114,8 @@ test('a room runs its first turn, and its settings sheet opens and saves', { ski
   const answer = await until(() => frames().find(({ type }) => type === 'answer'), 'the answer')
   assert.deepEqual([answer.text, answer.error], ['hi', false])
   assert.ok(invoked.includes('preferencePrompt'))
+  // Whether the planning agent of a Yammy run holds the conversation.
+  assert.ok(invoked.includes('readYammyRun'))
   const sheet = async frame => {
     await rooms.receive(id, frame)
     return until(() => frames().find(({ type, request }) => type === 'setup' && request === frame.request), 'the sheet')

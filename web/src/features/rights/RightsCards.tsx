@@ -16,7 +16,7 @@ const unfinished = ({ state }: RightsRequest) => state === 'waiting' || state ==
 // The room hears an end as `Rights request <id> (<kind>): <state>` (src/host-request-cli.mjs). Only the id is read.
 const END = /^Rights request (\S+) \(/;
 
-const rightsEnd = ({ who, text }: Message) => who === 'user' ? END.exec(text)?.[1] : undefined;
+const rightsEnd = ({ who, author, text }: Message) => who === 'user' && !author ? END.exec(text)?.[1] : undefined;
 
 /** The finished requests whose end a shown message tells, by the place of the first message that tells it. `endOf`: the id
  * of the request whose end a message tells. */

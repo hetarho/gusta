@@ -153,6 +153,8 @@ import { ENV } from './env-names.mjs'
  * @property {boolean} open whether it is a tab
  * @property {string} at ISO time of the last message, or of the opening while there is none
  * @property {number | null} result the journal id of its last ended turn or run, for the read marks of a device
+ * @property {'yammy' | null} mark the conversation of a Yammy run until the owner's first message there (WEB-64). Closing and
+ *   reading it leave the mark.
  * @property {true} [removed] its project was removed
  *
  * @typedef {object} ConversationTurn a saved turn. It has `provider` and `answer`, or `ended`.
@@ -268,9 +270,14 @@ import { ENV } from './env-names.mjs'
  * @property {(place: string, id: string, page?: {before?: string}) => Promise<ConversationPage>} read
  * @property {(place: string, id: string, open: boolean) => Promise<ConversationRecord>} setOpen
  * @property {(place: string, options?: {passOver?: (id: string) => boolean}) => Promise<ConversationRecord>} create answers
- *   the open empty conversation when there is one. An open empty one that `passOver` names is closed instead.
+ *   the open empty conversation when there is one. An open empty one that `passOver` names is closed instead. A marked one is
+ *   never answered and stays open.
+ * @property {(place: string) => Promise<ConversationRecord>} startRun always a new conversation with the mark `yammy`, whose tab
+ *   is the last. It is not the one used last and does not take the project folder.
+ * @property {(place: string, id: string) => void} unmark the owner wrote there: the mark ends for good
  * @property {(place: string, id?: string) => Promise<string | null>} resolve checks an id from outside. Without one: `last`.
- * @property {(place: string, id: string) => void} used a message goes into it: it becomes a tab and the one used last
+ * @property {(place: string, id: string, options?: {fromServer?: boolean}) => void} used a message goes into it: it becomes a tab
+ *   and the one used last. With `fromServer` it is the server's own message, which only keeps it from counting as empty.
  * @property {(place: string, id: string, now: {state: RoomState, status?: string}) => void} setState
  *   not stored. A new status alone announces nothing.
  * @property {() => {place: string, id: string}[]} asking the conversations whose last answer has option buttons and that no

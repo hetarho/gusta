@@ -6,7 +6,7 @@ import { accountSignIn, agentCatalog, chatAccountCache } from './agent-catalog.m
 import { coordinatorEffort, fitCoordinatorEffort } from './orchestrator.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { routeAgent } from './agent-route.mjs'
-import { activeLimits, limitBlocks, limitHolds, limitsRuntime, limitTimes, readLimits, recordLimit, recordUsage, routingUsage } from './provider-limits.mjs'
+import { activeLimits, limitBlocks, limitHolds, limitsRuntime, limitTimes, readLimits, recordLimit, recordUsage, routingLimits } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { announceAccountSwitch } from './loop-control.mjs'
@@ -82,10 +82,11 @@ export function embeddedChat({ root, project = root, guarded, whole, orchestrato
     if (launcher && !sharedSignIn(provider)) chooseAccount.outdate()
     const scopedPolicy = { tools: [provider], switchAt: policy.switchAt, excludedAccounts: exclusions }
     const active = activeLimits(limits, now).filter(limit => limit.tool === provider)
-    const usage = routingUsage(limits, scopedPolicy.tools, now), held = limitBlocks(active)
+    // Read for this turn: the catalog can be older than the figures (ARCH-52).
+    const { usage, pace, fiveHour } = routingLimits(limits, scopedPolicy.tools, now), held = limitBlocks(active)
     const toolLimits = held.filter(wide)
     const picked = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
-      const route = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, explicit: { model: selected },
+      const route = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, pace, fiveHour, explicit: { model: selected },
         blocked: [...blocks, ...signedOut] }).chosen
       // A fixed chat has no alternate model to select. Let the CLI handle a
       // family limit if it is the only obstacle to an eligible account. A group

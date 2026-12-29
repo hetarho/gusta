@@ -1858,6 +1858,51 @@ it('asks again for a new conversation after a lost connection and sends its mess
   expect(page.tabs()).toHaveLength(2);
 });
 
+it('keeps a draft in the temporary conversation when the tab of a Yammy run opens, and begins no conversation there (WEB-64)', async () => {
+  const page = await conversing();
+  const { server, store, state } = page;
+  await page.open();
+  store.editDraft('lobby', 'In the middle of');
+  const temporary = page.shown();
+  const run = server.add('lobby');
+  server.change('lobby', run, { mark: 'yammy' });
+  server.tell('lobby', 'conversations', server.record('lobby', run));
+  await settled();
+  expect(page.tabs()).toEqual([run, temporary]);
+  expect(page.shown()).toBe(temporary);
+  expect(state().drafts).toEqual({ [`lobby/${temporary}`]: 'In the middle of' });
+  // Looking at the run's tab moves nothing either.
+  store.showConversation('lobby', run);
+  server.tell('lobby', 'conversations', server.record('lobby', run));
+  await settled();
+  expect(state().drafts).toEqual({ [`lobby/${temporary}`]: 'In the middle of' });
+  expect(await store.newLobbyConversation()).toBe(true);
+  const fresh = conversationId(2);
+  expect(page.shown()).toBe(fresh);
+  expect(state().drafts).toEqual({ [`lobby/${fresh}`]: 'In the middle of' });
+});
+
+it.each(['live', 'page'])('gives a refused message back though the planning agent wrote the same, told %s (ARCH-51)', async (source) => {
+  let id = '';
+  const page = await conversing({}, (server) => { id = server.add('lobby', [['Q', 'A']]); });
+  const { server, state } = page;
+  await page.open();
+  page.hold(isFrame);
+  const sent = page.type('Go on');
+  await settled();
+  if (source === 'page') server.connect('lost');
+  server.say('lobby', id, { type: 'start', text: 'Go on', author: 'planner', speaker: 'claude' });
+  if (source === 'page') {
+    server.say('lobby', id, { type: 'answer', text: 'Done' });
+    server.connect('online', true);
+  }
+  await settled();
+  expect(state().outbox[`lobby/${id}`]).toHaveLength(1);
+  page.held[0]!.settle(new HttpError(409, { error: 'Not now.' }));
+  expect(await sent).toBe(false);
+  expect(state()).toMatchObject({ drafts: { [`lobby/${id}`]: 'Go on' }, messageErrors: { [`lobby/${id}`]: 'Not now.' } });
+});
+
 it('goes to the open empty conversation without a request', async () => {
   let empty = '', used = '';
   const page = await conversing({}, (server) => { empty = server.add('lobby'); used = server.add('lobby', [['Q', 'A']]); });

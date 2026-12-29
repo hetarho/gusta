@@ -971,6 +971,33 @@ else {
   await assert.rejects(turn(), /No account is available/)
 })
 
+test('a turn of a fixed-tool chat takes the account to use by the figures of now, also with an older catalog', async t => {
+  const { root } = await lobby(t)
+  const backup = await addAccount('claude', 'backup')
+  const directory = path.join(root, 'limits'), bin = path.join(root, 'bin')
+  await mkdir(bin)
+  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_CONFIG_DIR: '/fixture/owner' }
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+if (process.argv[2] === 'auth') console.log(JSON.stringify({ loggedIn: true }))
+else console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'fixture',
+  result: process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)} ? 'backup' : 'default' }))
+`, { mode: 0o755 })
+  const chat = embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: directory })
+  const day = 86_400_000, resetAt = new Date(Date.now() + 2 * day).toISOString(), soon = new Date(Date.now() + 3_600_000).toISOString()
+  const figure = (account, percent, fiveHour = 0) => recordUsage(directory, { tool: 'claude', account, percent, resetAt,
+    windows: [{ spanMs: 7 * day, percent, resetAt }, { spanMs: 5 * 3_600_000, percent: fiveHour, resetAt: soon }] })
+  const turn = () => chat.turn('Go', new AbortController().signal)
+  // No figures: the order of registration. The catalog is read here.
+  assert.equal(await turn(), 'default')
+  await figure('default', 60)
+  await figure('backup', 20)
+  assert.equal(await turn(), 'backup')
+  await figure('backup', 80)
+  assert.equal(await turn(), 'default')
+  await figure('backup', 20, 90)
+  assert.equal(await turn(), 'default')
+})
+
 test('a fixed chat is refused with the reset when the group of its selected model is full, and goes on with the other group', async t => {
   const { root } = await lobby(t)
   await addAccount('agy', 'backup')
@@ -1505,6 +1532,101 @@ for (const backup of [false, true]) {
     assert.equal((await service.model()).tool, 'claude')
   })
 }
+
+// Records the pace of accounts in percent a day, by a weekly window that resets in five days.
+function paces(directory) {
+  const day = 86_400_000
+  return async figures => {
+    const resetAt = new Date(Date.now() + 5 * day).toISOString(), soon = new Date(Date.now() + 3_600_000).toISOString()
+    for (const [key, [pace, fiveHour = 0]] of Object.entries(figures)) {
+      const [tool, account = 'default'] = key.split('/'), percent = 100 - pace * 5
+      await recordUsage(directory, { tool, account, percent, resetAt, windows: [{ spanMs: 7 * day, percent, resetAt }, { spanMs: 5 * 3_600_000, percent: fiveHour, resetAt: soon }] })
+    }
+  }
+}
+
+for (const backup of [false, true]) {
+  const named = `with ${backup ? 'several accounts' : 'one sign-in for each tool'}`
+  // The pace of the default tool, on its best account.
+  const claude = pace => ({ claude: [pace], ...backup && { 'claude/backup': [pace - 1] } })
+
+  test(`${named} an automatic conversation leaves a short default tool for one with twice its pace and returns at 10`, async t => {
+    const { service, turn, directory } = await twoTools(t, { backup }), record = paces(directory)
+    await record({ ...claude(8), codex: [18] })
+    assert.equal((await turn('first words')).tool, 'claude')
+    await record({ ...claude(5), codex: [9] })
+    assert.equal((await turn()).tool, 'claude', 'less than twice its pace')
+    await record({ codex: [12] })
+    const moved = await turn()
+    assert.equal(moved.tool, 'codex')
+    assert.match(moved.prompt, /Prior conversation.*first words/)
+    await record(claude(8))
+    assert.equal((await service.model()).tool, 'codex')
+    const stayed = await turn()
+    assert.deepEqual([stayed.tool, stayed.args.includes('resume')], ['codex', true])
+    await record(claude(10))
+    assert.equal((await service.model()).tool, 'codex', 'the tool of the last turn')
+    assert.equal((await turn()).tool, 'claude')
+    await record(claude(8))
+    assert.equal((await turn()).tool, 'claude', 'it returned')
+  })
+
+  test(`${named} reading the state remembers no tool`, async t => {
+    const { service, turn, directory } = await twoTools(t, { backup }), record = paces(directory)
+    await record({ ...claude(5), codex: [12] })
+    assert.equal((await service.model()).tool, 'codex')
+    await record(claude(8))
+    assert.equal((await turn()).tool, 'claude')
+  })
+
+  test(`${named} a chosen tool stays at any pace, and automatic starts from the default tool again`, async t => {
+    const { choose, turn, directory } = await twoTools(t, { backup }), record = paces(directory)
+    await record({ ...claude(5), codex: [12] })
+    await choose('claude')
+    assert.equal((await turn()).tool, 'claude')
+    await choose(null)
+    assert.equal((await turn()).tool, 'codex')
+    await record(claude(8))
+    assert.equal((await turn()).tool, 'codex')
+    await choose(null)
+    assert.equal((await turn()).tool, 'claude')
+  })
+
+  test(`${named} a refused turn leaves the tool that the conversation moved to`, async t => {
+    const { frames, post, turn, directory } = await twoTools(t, { backup }), record = paces(directory)
+    await record({ ...claude(5), codex: [12] })
+    assert.equal((await turn()).tool, 'codex')
+    const resetAt = new Date(Date.now() + 3_600_000).toISOString()
+    for (const [tool, account] of [['claude', 'default'], ['claude', 'backup'], ['codex', 'default']]) await recordLimit(directory, { kind: 'usage-limit', tool, account, resetAt })
+    await assert.rejects(ask(frames, post, 'Go on'), /Every allowed account|허용된 모든 계정/)
+    await rm(limitsFile(directory))
+    await record({ ...claude(8), codex: [12] })
+    assert.equal((await turn()).tool, 'codex')
+  })
+}
+
+test('an automatic conversation counts a new default tool as the default, and a chosen tool takes its account by the figures of now', async t => {
+  const engine = fakeEngine(), { deps } = signIns('claude', 'codex')
+  const { start } = await lobby(t, { ...deps, editorChat: engine.editorChat })
+  await addAccount('claude', 'backup')
+  const record = paces(path.join(webStateDir(process.env), 'lobby'))
+  const orchestrator = async tool => {
+    await mkdir(path.dirname(globalSettingsFile()), { recursive: true })
+    await writeFile(globalSettingsFile(), `# SETTINGS\n\n- agents: claude,codex\n- orchestrator: ${tool}\n`)
+  }
+  await orchestrator('claude')
+  await record({ claude: [8], 'claude/backup': [7], codex: [8] })
+  const { service, post } = start()
+  await post({ type: 'send', text: 'hi' })
+  const route = async () => engine.opened[0].selectRoute(undefined, await engine.opened[0].modelChoice())
+  assert.deepEqual((({ tool, account }) => [tool, account])(await route()), ['claude', 'default'])
+  await orchestrator('codex')
+  assert.equal((await route()).tool, 'codex')
+  engine.answer()
+  await service.chooseModel({ choice: { tool: 'claude' } })
+  await record({ claude: [8, 95] })
+  assert.deepEqual((({ tool, account }) => [tool, account])(await route()), ['claude', 'backup'])
+})
 
 test('a chosen tool counts for the first turn of a conversation, and after a restart', async t => {
   const engine = fakeEngine()

@@ -1567,12 +1567,18 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     else present(stream);
   }
 
-  // A temporary conversation that was not asked of the server gives way to a tab.
+  /** Whether the owner typed, attached or sent something that is still in the conversation. */
+  const holdsWords = (key: string) => Boolean(state.drafts[key] || state.heldDrafts[key] || state.attachments[key]?.length
+    || state.preparing[key] || state.outbox[key]?.length || state.yammy[key]);
+
+  // A temporary conversation that was not asked of the server gives way to a tab. The tab of a Yammy run opens by itself
+  // (WEB-64): it takes the place only when this device showed it last, and never what the owner typed.
   function settleTemporary(stream: string) {
     const place = state.places[stream];
     if (!place?.temporary || creations.has(stream)) return;
     const { temporary } = place;
-    const id = tabToShow({ ...place, temporary: undefined }, savedTab(stream));
+    const saved = savedTab(stream), typed = holdsWords(conversationKey(stream, temporary));
+    const id = tabToShow({ ...place, temporary: undefined }, saved, (record) => !record.mark || (!typed && record.id === saved));
     if (id) replaceTemporary(stream, id);
     else if (state.outbox[conversationKey(stream, temporary)]?.length) void create(stream);
   }
@@ -1680,9 +1686,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     for (const event of events) {
       const { id, at, data } = event;
       // The answer of the last turn can be there without the start of that turn.
-      const request = data.type === 'answer' && !started && id > seen && standing.some((entry) => entry.id === id)
-        ? turns.at(-1)?.request : undefined;
-      if (request) settle({ id, at, data: { type: 'start', text: request } });
+      const turn = data.type === 'answer' && !started && id > seen && standing.some((entry) => entry.id === id)
+        ? turns.at(-1) : undefined;
+      if (turn?.request) settle({ id, at, data: { type: 'start', text: turn.request, author: turn.parts?.[0]?.authors?.[0] } });
       if (data.type === 'start' || data.type === 'answer') started = data.type === 'start';
       if (kept.has(id)) showFrame(key, page, event);
       else settle(event);
@@ -1948,9 +1954,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     else if (state.view?.stream === stream) restoreDraft(keyOf(stream), text);
   }
 
-  function isEmpty(stream: string, { id, title, state: work, result }: ConversationRecord) {
+  // The conversation of a Yammy run is never one to begin in, also before its first message (WEB-64).
+  function isEmpty(stream: string, { id, title, state: work, result, mark }: ConversationRecord) {
     const key = conversationKey(stream, id);
-    return !title && work === 'idle' && result === null && !state.outbox[key]?.length && !state.conversations[key]?.messages.length;
+    return !mark && !title && work === 'idle' && result === null && !state.outbox[key]?.length && !state.conversations[key]?.messages.length;
   }
 
   /** Takes a tab out of the line. It stops nothing (WEB-39). */
@@ -2134,7 +2141,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       // A message alone asked for the conversation: then the reason stands at the input box.
       if (first) failMessages(key, first, creation.back ? false : reason);
       const tabs = placeTabs(state.places[stream]).filter(({ id }) => id !== temporary);
-      const back = tabs.find(({ id }) => id === creation.back) ?? tabs.at(-1);
+      const back = tabs.find(({ id }) => id === creation.back) ?? tabs.findLast(({ mark }) => !mark);
       if (back) replaceTemporary(stream, back.id);
     }
     if (creation.back) set({ conversationErrors: { ...state.conversationErrors, [stream]: reason } });

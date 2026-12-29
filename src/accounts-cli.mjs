@@ -4,9 +4,9 @@ import { accounts, addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount, signIn
 import { accountIdentity, accountSignIn } from './agent-catalog.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { limitsRuntime, readLimits, resetLabel, usageFigure, usageStatement } from './provider-limits.mjs'
+import { limitsRuntime, readLimits, resetLabel, usageFigure } from './provider-limits.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
-import { refreshUsage, shareUsage } from './usage-read.mjs'
+import { accountStatement, refreshUsage, shareUsage } from './usage-read.mjs'
 
 const USAGE = 'Usage: gusta accounts [list] | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label> | refresh [--json]'
 
@@ -83,6 +83,10 @@ export function usageColumns({ usage, usageResetAt, usageReason, state }, now = 
   return [known ? `${usage}%` : '-', note ? known ? `${figure}, ${note}` : note : figure]
 }
 
+// A line for each group of models with windows of its own, under the line of its account.
+const groupLines = ({ tool, label, groups = [] }) => groups.map(({ families, ...figure }) =>
+  [tool, label, `only its ${families.join(', ')} models`, ...usageColumns(figure)].join('\t'))
+
 async function run(args, { write, probe, identity, signIn, confirm, place, rooms, usage, refresh, input, share }) {
   const [action = 'list', tool, label] = args
   async function enter(name) {
@@ -91,17 +95,18 @@ async function run(args, { write, probe, identity, signIn, confirm, place, rooms
   }
   if (action === 'list' && args.length <= 1) {
     const [states, limits] = await Promise.all([accountStates({ entries: accounts(), probe, identity }), usage().catch(() => null)])
+    const statement = (tool, label) => accountStatement(limits, tool, label, Date.now())
     const line = ({ tool, label, signedIn, identifier }, side) =>
-      [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown', identifier ?? '', ...usageColumns(usageStatement(limits, tool, { account: label })), ...side].join('\t')
+      [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown', identifier ?? '', ...usageColumns(statement(tool, label)), ...side].join('\t')
     // The service user sees both sign-ins of such an account. Any other user sees its own.
     const lines = await Promise.all(states.map(async state => place?.role === 'service' && ownSignIn(state.tool, place)
-      ? [line(state, ['lobby']), line({ ...state, ...await rooms(state.tool, state.label, { identity }) }, ['project sessions'])] : [line(state, [])]))
+      ? [line(state, ['lobby']), line({ ...state, ...await rooms(state.tool, state.label, { identity }) }, ['project sessions'])] : [line(state, []), ...groupLines({ ...state, ...statement(state.tool, state.label) })]))
     write(lines.flat().join('\n') + '\n')
     return
   }
   if (action === 'refresh' && (args.length === 1 || (args.length === 2 && args[1] === '--json'))) {
     const rows = await refresh()
-    write(args.length === 2 ? `${JSON.stringify(rows, null, 2)}\n` : rows.map(row => [row.tool, row.label, ...usageColumns(row)].join('\t') + '\n').join(''))
+    write(args.length === 2 ? `${JSON.stringify(rows, null, 2)}\n` : rows.flatMap(row => [[row.tool, row.label, ...usageColumns(row)].join('\t'), ...groupLines(row)]).map(line => line + '\n').join(''))
     return
   }
   if (action === 'record' && args.length === 1) {

@@ -54,9 +54,9 @@ export function conversationRoom(state: Places, room: Room | undefined, key: str
   return room && record ? { ...room, state: record.state, status: record.status } : room;
 }
 
-/** The tab to show on entering: the one this device showed last, else the one used last. */
-export function tabToShow(place: Place, saved: string | null) {
-  const ids = placeTabs(place).map(({ id }) => id);
+/** The tab to show on entering: the one this device showed last, else the one used last. `takes` leaves some out. */
+export function tabToShow(place: Place, saved: string | null, takes: (record: ConversationRecord) => boolean = () => true) {
+  const ids = placeTabs(place).filter(takes).map(({ id }) => id);
   return [saved, place.last].find((id) => id !== null && ids.includes(id)) ?? ids.at(-1);
 }
 

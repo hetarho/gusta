@@ -55,7 +55,10 @@ export function conversationServer(streams: string[], { pageSize = 2, older = fa
     if (data.type === 'start') Object.assign(saved.record, { title: saved.record.title || data.text, state: 'working' });
     if (data.type === 'answer') {
       const start = saved.tail.findLast((entry) => entry.data.type === 'start');
-      if (start?.data.type === 'start') saved.turns.push({ id: `turn-${event.id}`, request: start.data.text, provider: 'claude', answer: data.text });
+      if (start?.data.type === 'start') saved.turns.push({
+        id: `turn-${event.id}`, request: start.data.text, provider: 'claude', answer: data.text,
+        ...(start.data.author === 'planner' ? { parts: [{ messages: [start.data.text], authors: ['planner' as const], text: data.text }] } : {}),
+      });
       Object.assign(saved, { answer: event, tail: [] });
       Object.assign(saved.record, { state: 'idle', result: event.id });
     }
@@ -105,7 +108,7 @@ export function conversationServer(streams: string[], { pageSize = 2, older = fa
     if (!asked) return undefined;
     const { stream, place, rest, conversation } = asked;
     if (rest === 'conversation') {
-      const empty = place.tabs.find((id) => !place.all.get(id)!.record.title);
+      const empty = place.tabs.find((id) => !place.all.get(id)!.record.title && !place.all.get(id)!.record.mark);
       const id = empty ?? add(stream);
       place.last = id;
       announce(stream, id);
