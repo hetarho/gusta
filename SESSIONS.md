@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T10:18Z | - | gusta-session-start-yamrun1-bd521590 | d70869ba39a4 | b1a81a369dd0099ed371abba |
-| qcoord | srv2304254 | autopilot | 2026-12-29T10:15Z | 2026-12-29T10:15Z | T815 | gusta-session-start-qcoord-f6edf71b | 7d043e937622 | 6d00b3c2816ed79bdcf551a9 |
+| qcoord | srv2304254 | autopilot | 2026-12-29T10:15Z | 2026-12-29T10:19Z | - | gusta-session-start-qcoord-f6edf71b | d6f4baa479ca | 6d00b3c2816ed79bdcf551a9 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -851,8 +851,10 @@ gusta-kind: sessions
 | T799 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 32e916d48e53 | 2026-12-29T10:05Z |
 | T816 | yamrun1 | gusta-session-start-yamrun1-bd521590 | e94bfe20f687 | 2026-12-29T10:12Z |
 | T817 | yamrun1 | gusta-session-start-yamrun1-bd521590 | d70869ba39a4 | 2026-12-29T10:18Z |
+| T815 | qcoord | gusta-session-start-qcoord-f6edf71b | d6f4baa479ca | 2026-12-29T10:19Z |
 
 ## log
+- 261229 T815 done
 - 261229 T817 done
 - 261229 T816 done
 - 261229 T799 done
@@ -872,4 +874,3 @@ gusta-kind: sessions
 - 261229 fix test: web-kit retries the removal of its temporary project
 - 261229 gusta-update-ssot WEB r98, T815 planned: starts after work group sttabs
 - 261229 ideation status-tabs-inbox-levels converted; gusta-create-task ARCH WEB: T771-T797 (ARCH r83, WEB r96), plan pushed
-- 261229 inbox 24eeb7c4 replaced: wrong counts of the gap reading (sttabs)
