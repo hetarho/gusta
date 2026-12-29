@@ -2,38 +2,44 @@
 gusta-kind: ideation
 ---
 # IDEATION yammy-proposals
-> st:open@261229 | stage:1 | Yammy plans, builds a working MVP and proposes it in a tab of its own, at an interval or at once
+> st:open@261229 | stage:2 | A planning agent holds an ordinary conversation in the owner's place, up to a showcase, and then asks the owner to look
 
 ## vision
-The owner said on 261229: until now every plan starts with the owner. An agent should propose plans at an interval, like a pull request: a tab opens by itself in another colour and says "I tried this, what do you think?". What the owner and an agent do together (chat, sketch, showcase) is done by two agents. All of it carries one name, Yammy. The Yammy settings hold the interval. The Start Yammy button becomes "Yammy now" and runs at once, outside the interval.
+The owner said on 261229: until now every plan starts with the owner. An agent should propose plans at an interval, like a pull request: a tab opens by itself in another colour and asks what the owner thinks. All of it carries one name, Yammy. The Yammy settings hold the interval. The Start Yammy button becomes "Yammy now" and runs at once, outside the interval.
+The owner corrected the first drafts on 261229: the planning agent goes through the same process as the owner does today. It opens a conversation, plans in it, looks at the sketches and the showcase, and asks the owner once it finds the result complete. The only interface added is the proposal to the owner. The screen is not shown inside the chat: a real showcase is served, and the chat says that it was made and asks to check it. The whole talk between the agents is kept.
 
 ## explored
 - [o] One name and one feature, Yammy, for the run at an interval and the run at once ← the owner's decision on 261229
-- [o] A run goes through chat, sketch and showcase between two agents and ends with a working MVP ← the owner's decision on 261229; a proposal is judged by using it
-- [o] The proposal opens a tab by itself in another colour, and the tab becomes an ordinary one when the owner first writes ← the owner's decision on 261229
+- [o] The planning agent takes the owner's seat in an ordinary conversation of the room; the coordinator answers it as it answers the owner ← the owner's decision on 261229
+- [o] Sketches and showcases of that conversation stand in the room's existing Sketch and Showcase views ← the owner's decision on 261229
+- [o] The planning agent decides when the result is complete, and then the owner is asked ← the owner's decision on 261229
+- [o] The whole talk between the agents is kept and can be read as any conversation ← the owner's decision on 261229
+- [o] The proposal's tab has another colour and becomes an ordinary one when the owner first writes ← the owner's decision on 261229
 - [o] On or off, and the interval in hours or days, are settings ← the owner's decision on 261229
-- [x] An automatic run stops at the sketch and builds a showcase only on request ← the owner chose the working MVP on 261229
+- [x] An automatic run stops at the sketch and builds a showcase only on request ← the owner chose to go up to the showcase on 261229
 - [x] A separate feature named auto-plan next to Yammy ← the owner merged the two on 261229
-- [?] What the proposal tab shows first: the talk or the working screen
+- [x] A proposal screen of its own, with the built screen inside the chat or in place of it ← the owner on 261229: the existing views already show it
+- [?] The tab opens only with the request to the owner, or as soon as the agents begin to talk
 
 ## shape
-- flow: interval or Yammy now → planner agent finds one worthwhile want → maker agent sketches → planner picks → maker builds one MVP → independent review → proposal tab → owner(adopt | talk | later | refuse)
-- Recommended, not yet confirmed: off by default; one proposal per run; an interval run rests while a proposal waits, while nothing changed or when usage is short; a run may end without a proposal; Yammy now runs even while a proposal waits.
-- Recommended, not yet confirmed: turning the interval on is the owner's standing go-ahead for the quota of its runs, each held by the time limit of `yammy-hours`.
-- Recommended, not yet confirmed: the pick of the planner agent is never recorded as a choice or a taste of the owner. Nothing lands before the owner adopts. Adopting leads to spec, tasks and implementation with the MVP as reference.
-- Recommended, not yet confirmed: the scope setting stays. Its default becomes product. An improvement without a screen is proposed in the same tab with its measurement before and after.
-- v1: the interval on the always-on server, Yammy now, the proposal tab, the settings / not: an interval without the server, proposals across projects
+- flow: interval or Yammy now → new conversation → planning agent writes in the owner's place ↔ coordinator → sketch → the planning agent picks → showcase → the planning agent looks and asks for changes → complete → request to the owner in the same conversation → owner(pick in Showcase | write | leave)
+- Recommended, not yet confirmed: the messages of the planning agent are marked as an agent's. They are never the owner's approval, choice or taste.
+- Recommended, not yet confirmed: nothing lands before the owner picks. The planning agent cannot approve paid, irreversible or security matters.
+- Recommended, not yet confirmed: off by default; turning the interval on is the owner's go-ahead for the quota of its runs, each held by `yammy-hours`; an interval run rests while a proposal waits; a run may end without a proposal; Yammy now runs even while a proposal waits.
+- Recommended, not yet confirmed: the owner may write while the agents talk. The planning agent then leaves and the owner goes on.
+- v1: the interval on the always-on server, Yammy now, the planning agent's conversation, the request to the owner, the settings / not: an interval without the server, proposals across projects
 
 ## views
-- -
+- [x] a-talk: the proposal tab opens on a talk with the built screen inside the chat ← the showcase belongs in the Showcase view
+- [x] b-screen: the proposal tab opens on the built screen ← no new screen is wanted; the existing views show it
 
 ## prototype
 - -
 
 ## domains
-- [?] ARCH: a Yammy run is planning by two agents up to a working MVP; the interval, its limits and when it rests
-- [?] ARCH: the exception for Yammy to the rule that a showcase never starts by itself (ARCH-36), and the settings sheet (ARCH-9)
-- [?] WEB: the proposal tab (WEB-39), and Yammy now in place of the Yammy button (WEB-28)
+- [?] ARCH: a Yammy run is a conversation between a planning agent and the coordinator up to a showcase; the interval, its limits and when it rests
+- [?] ARCH: the planning agent's go-ahead for a showcase in a Yammy run (ARCH-36), what its messages can never approve (ARCH-12), and the settings sheet (ARCH-9)
+- [?] WEB: the tab and the request of a proposal (WEB-39), the mark on an agent's message, and Yammy now in place of the Yammy button (WEB-28)
 
 ## open
-- Does the proposal tab open on the talk with the screen in it, or on the working screen with the reason folded?
+- Does the tab open only with the request to the owner, or as soon as the agents begin to talk?
