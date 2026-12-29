@@ -2038,10 +2038,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-chat-5045240a",
-      "head": "a7b964d93dc3915873f16827ee1296e041c06ecc",
+      "head": "099acd53215cecd42db406f9aac35c3f57acac95",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-29T02:30:33.073Z",
+      "status": "working",
+      "at": "2026-12-29T02:33:59.603Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
