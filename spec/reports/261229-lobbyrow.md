@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - planning T766: completed · claude[claude2]/opus@high (b688a57c935b)
+- task T766: completed · claude/sonnet@high → claude[claude2]/opus@high (880fd8b17101)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -638,6 +639,7 @@ gusta-kind: report
 - 261228 parked T736: T736 반영 뒤 소유자 확인: 실제 서버의 방에서 (1) 묻기만 하는 새 대화에 작업 폴더가 생기지 않는지, (2) 파일 변경을 부탁하면 작업 폴더가 생기고 거기서만 바뀌는지, (3) 편집만 허용한 접근에서 codex와 agy가 작업 폴더에 쓰는지 본다. 이 세션에서는 codex의 샌드박스가 시작되지 않았고 agy는 로그인이 없어 관찰하지 못했다.
 
 ## checks
+- review T766 (unit 2): approved by agy
 
 ## next
 - continue remaining work
