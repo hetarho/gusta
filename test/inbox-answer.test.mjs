@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict'
+import { readFile, rename, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import test from 'node:test'
+import { answerPlan } from '../src/inbox-answer.mjs'
+import { EMPTY_SESSIONS, applyEvent, inboxEntries, mergeSessions, readSessions } from '../src/coord-doc.mjs'
+import { vibeInbox } from '../src/vibe-inbox.mjs'
+import { vibeStatus } from '../src/vibe.mjs'
+import { fixture, git, machines } from './helpers/vibe-fixture.mjs'
+import { saidText } from './helpers/inbox.mjs'
+
+const clock = { coord: { now: () => new Date('2026-10-13T07:44:00Z') } }
+const line = (kind, refs, detail, about = 'upkeep') => `- 261012 ${kind} ${refs}: ${saidText(detail, about)}`
+const until = ' — until@host: `true`'
+const inboxOf = async (root) => readSessions(await git(root, 'show', 'gusta:SESSIONS.md'))
+const cli = (root) => (step, own = {}) => vibeInbox({ targetRoot: root, step, ...own }, clock)
+const seed = async (run, lines) => { for (const entry of lines) await run('add', { line: entry }); return (await run('list')).inbox.map(({ id }) => id) }
+
+test('an answer does what the table says for each kind, and a wait that only its command ends takes none', () => {
+  const entries = inboxEntries([line('decided', 'T001', 'a'), line('suggest', '-', 'b'), line('parked', 'T002', 'c'), line('waiting', 'T003', 'd'), `${line('waiting', 'T003', 'e')}${until}`, `${line('parked', 'T003', 'f')}${until}`])
+  const outcomes = (answer) => answerPlan(entries, answer).map(({ outcome }) => outcome)
+  assert.deepEqual(outcomes('approve'), ['leave', 'request', 'request', 'request', 'refused', 'request'])
+  assert.deepEqual(outcomes('reject'), ['request', 'leave', 'request', 'request', 'refused', 'request'])
+  assert.deepEqual([answerPlan(entries, 'approve')[0].log, answerPlan(entries, 'approve')[4].reason], ['inbox approve: decided T001 a', 'until-command'])
+  const [cost, plain, ungraded] = inboxEntries([line('parked', 'T002', 'c', 'cost'), line('parked', 'T002', 'c'), '- 261012 parked T002: old text'])
+  const text = (entry, answer = 'approve', extra = {}) => answerPlan([entry], answer, extra)[0].text
+  assert.match(text(cost), /covers this entry alone[\s\S]*L1 cost/)
+  assert.match(text(cost, 'approve', { lang: 'ko' }), /이 줄에만 해당/)
+  assert.doesNotMatch(text(plain) + text(cost, 'reject'), /entry alone/)
+  assert.ok(text(ungraded).endsWith('\n- 261012 parked T002: old text'))
+  const rejected = answerPlan(entries, 'reject', { built: () => 'built' })
+  assert.deepEqual([rejected[0].built, /built and landed already/.test(rejected[0].text), rejected[2].built], ['built', true, undefined])
+})
+
+test('the answer module reaches no adapter, no session and no loop', async () => {
+  const seen = new Set(), visit = async (file) => {
+    if (seen.has(file)) return
+    seen.add(file)
+    for (const [, next] of (await readFile(new URL(`../src/${file}`, import.meta.url), 'utf8')).matchAll(/(?:from|import\()\s*'\.\/([^']+)'/g)) await visit(next)
+  }
+  await visit('inbox-answer.mjs')
+  assert.deepEqual([...seen], ['inbox-answer.mjs', 'inbox-level.mjs'])
+})
+
+test('requests of two devices are both kept, and one that a planning took on either stays gone', () => {
+  const lines = [line('parked', 'T001', 'a'), line('parked', 'T002', 'b')]
+  const base = lines.reduce((text, entry) => applyEvent(text, { type: 'inbox-add', line: entry }).text, EMPTY_SESSIONS)
+  const answered = (text, id, entry) => applyEvent(text, { type: 'inbox-answer', id, answer: 'approve', now: '2026-10-13T07:44Z', lines: [entry], requests: [{ line: entry }] }).text
+  const [ours, theirs] = [answered(base, 'aaaaaaaa', lines[0]), answered(base, 'bbbbbbbb', lines[1])]
+  const merged = readSessions(mergeSessions(base, ours, theirs).text)
+  assert.deepEqual([merged.inbox, merged.requests], [[], [`- 261013 approve aaaaaaaa: ${lines[0]}`, `- 261013 approve bbbbbbbb: ${lines[1]}`]])
+  const other = applyEvent(ours, { type: 'log', text: 'x', now: '2026-10-13T07:44Z' }).text
+  assert.deepEqual(readSessions(mergeSessions(ours, other, applyEvent(ours, { type: 'requests-take' }).text).text).requests, [])
+})
+
+test('approve and reject by id are one event each; undo puts the lines back where they stood', async (t) => {
+  const { root } = await fixture(t), run = cli(root)
+  await rename(path.join(root, 'spec/tasks/T003.example.md'), path.join(root, 'spec/tasks/done/T003.example.md'))
+  const lines = [line('decided', 'T001', 'first'), line('parked', 'T002', 'second', 'cost'), line('suggest', '-', 'third'), line('decided', 'T003 ARCH-1', 'fourth'), '- 261012 decided ARCH-1: fifth, saved without a level']
+  const ids = await seed(run, lines.slice(0, 4))
+  // A line of before the levels gets in as another version left it.
+  const store = await import('../src/vibe-coord.mjs'), { vibeSession } = await import('../src/vibe.mjs')
+  await store.coordWrite(await vibeSession({ targetRoot: root }), (text) => applyEvent(text, { type: 'inbox-add', line: lines[4] }))
+  ids.push((await run('list')).inbox[4].id)
+  const before = await git(root, 'rev-list', '--count', 'gusta')
+  const approved = await run('approve', { id: [ids[0], ids[1], 'deadbeef', ids[4]] })
+  assert.deepEqual([approved.ok, approved.leave, approved.requests, approved.skipped, approved.entries.at(-1)], [true, 2, 1, 1, { id: 'deadbeef', reason: 'missing', outcome: 'skipped' }])
+  assert.equal(Number(await git(root, 'rev-list', '--count', 'gusta')) - Number(before), 1)
+  let doc = await inboxOf(root)
+  assert.deepEqual([doc.inbox, doc.requests, doc.log.length], [[lines[2], lines[3]], [`- 261013 approve ${approved.answerId}: ${lines[1]}`], 2])
+  // The request keeps its task from starting, as the parked line did.
+  assert.deepEqual((await vibeStatus({ targetRoot: root })).runnable, ['T001', 'T003'])
+  // built: the one task that is done here and landed.
+  const rejected = await run('reject', { id: [ids[3]] })
+  assert.deepEqual([rejected.entries[0].built, (await run('requests')).requests.map(({ answer, built }) => [answer, built])], ['built', [['approve', undefined], ['reject', 'built']]])
+  const again = await run('approve', { id: [ids[0]] })
+  assert.deepEqual([again.ok, again.applied, again.answerId, again.entries[0].reason], [false, false, null, 'missing'])
+
+  const undone = await run('undo', { answer: approved.answerId })
+  assert.deepEqual([undone.restored.map(({ line: text }) => text), undone.requestsRemoved, undone.logRemoved, /20줄/.test(undone.note)], [[lines[0], lines[1], lines[4]], 1, 2, true])
+  doc = await inboxOf(root)
+  assert.deepEqual([doc.inbox, doc.requests.length, doc.log], [[lines[0], lines[1], lines[2], lines[4]], 1, []])
+  await assert.rejects(run('undo', { answer: approved.answerId }), /이미 되돌린/)
+  await assert.rejects(run('undo', { answer: 'deadbeef' }), /그 답이 없습니다/)
+  const taken = await run('requests', { take: true })
+  assert.match(taken.text, /^1\. 소유자가 이 결정을 거절했다\..*반영됐다[\s\S]*fourth$/)
+  assert.deepEqual([taken.taken, (await inboxOf(root)).requests, (await run('requests', { take: true })).taken], [1, [], 0])
+  await assert.rejects(run('undo', { answer: rejected.answerId }), /기획이 이미 가져가/)
+})
+
+test('a level is answered only after its counts, never level 1 or a line without a level', async (t) => {
+  const { root } = await fixture(t), run = cli(root)
+  const lines = [line('decided', 'T001', 'a'), line('parked', 'T002', 'b'), `${line('waiting', 'T003', 'c')}${until}`, line('decided', '-', 'd', 'cost'), line('decided', '-', 'e', 'experience')]
+  const ids = await seed(run, lines), tip = await git(root, 'rev-parse', 'gusta')
+  for (const own of [{ dryRun: true }, {}]) {
+    const plan = await run('approve', { level: '3', ...own })
+    assert.deepEqual([plan.applied, plan.stay, plan.leave, plan.requests, plan.skipped], [false, 1, 1, 1, null])
+  }
+  for (const own of [{ level: '1', yes: true }, { level: 'none', yes: true }, {}, { id: [ids[0]], level: '3' }, { id: [ids[0]], yes: true }]) await assert.rejects(run('approve', own), /단계|--level/)
+  await assert.rejects(run('reject', { level: '3', yes: true }), /하나씩|한 줄씩/)
+  assert.equal(await git(root, 'rev-parse', 'gusta'), tip)
+  const pinned = await run('approve', { level: '3', ids: `${ids[0]},${ids[4]}` })
+  assert.deepEqual([pinned.leave, pinned.skipped, pinned.entries[1].reason, (await inboxOf(root)).inbox.length], [1, 1, 'level', 4])
+  const whole = await run('approve', { level: '3', yes: true })
+  assert.deepEqual([whole.applied, whole.stay, whole.requests, (await inboxOf(root)).inbox], [true, 1, 1, [lines[2], lines[3], lines[4]]])
+})
+
+test('a request reaches the other device, and what it took there cannot be taken back here', async (t) => {
+  const { a, b } = await machines(t)
+  const here = cli(a), there = cli(b)
+  const [id] = await seed(here, [line('parked', 'T001', 'a')])
+  const { answerId } = await there('approve', { id: [id] })
+  assert.deepEqual([(await here('approve', { id: [id] })).entries[0].reason, (await here('requests', { take: true })).taken], ['missing', 1])
+  await assert.rejects(there('undo', { answer: answerId }), /기획이 이미 가져가/)
+})

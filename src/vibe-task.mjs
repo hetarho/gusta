@@ -12,7 +12,7 @@ import { inspectWorkspace, git } from './workspace.mjs'
 import { sections, openChecks, resultLines, yymmdd, SESSION_TAG, TASK_ID } from './spec-format.mjs'
 import { activeRows, upsertActive, taskRow, setTaskSt, closeTasks, updateTaskNext } from './state-doc.mjs'
 import { withSt, withResultLine, archiveTaskFile } from './task-doc.mjs'
-import { inboxEntries, readSessions, ClaimError } from './coord-doc.mjs'
+import { heldEntries, readSessions, ClaimError } from './coord-doc.mjs'
 import { vibeSession } from './vibe.mjs'
 import { claimSession, recordTaskDone, coordView, isDelegated, assertSessionTag } from './vibe-coord.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -149,8 +149,8 @@ async function done({ options, board, root, state, id, date, injected, coordinat
   if (problems.length) fail('acceptance를 모두 체크하고 result를 채운 뒤 다시 실행하세요.', problems)
   const { session } = coordination
   // The inbox as this clone has it (nothing is fetched): the branch's, with STATE's old section merged in.
-  const inbox = session ? (await reported(coordView(session, { fetch: false, injected }))).doc?.inbox : null
-  const parked = new Set(inboxEntries(inbox ?? readSessions(state).inbox).filter((entry) => entry.kind === 'parked').flatMap((entry) => entry.refs))
+  const doc = session ? (await reported(coordView(session, { fetch: false, injected }))).doc : null
+  const parked = new Set(heldEntries(doc ?? readSessions(state)).flatMap((entry) => entry.refs))
   const at = options.at === undefined ? undefined : await commitOf(root, options.at)
   if (at !== undefined) content = withResultLine(content, 'at', at)
   const archived = await archiveTaskFile(root, task.file, withSt(content, `done@${date}`))

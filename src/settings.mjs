@@ -251,7 +251,7 @@ export const lineWarning = ({ file, key, stored, read }, t = english => english)
   : t(`${file}: the line ${key} is not read. The line ${stored} beside it is the one every version reads. Save the setting with gusta config and only that line stays.`,
     `${file}: ${key} 줄은 읽지 않습니다. 모든 버전이 읽는 ${stored} 줄을 씁니다. gusta config로 설정을 저장하면 ${stored} 줄만 남습니다.`)
 
-function stateCfg(stateText) {
+export function stateCfg(stateText) {
   const cfg = new Map()
   for (const line of stateText ? sections(stateText).get('cfg') ?? [] : []) {
     const match = line.match(/^-\s+([\w-]+):\s*([^#]*)/)

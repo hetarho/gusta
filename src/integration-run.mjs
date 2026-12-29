@@ -27,7 +27,7 @@ import { mergeCheckout } from './git-merge.mjs'
 import { commitTree } from './commit-tree.mjs'
 import { heldSecrets, leakedCommits } from './secret-guard.mjs'
 import { prepareWorkspace, runCheckCommand } from './workspace-prepare.mjs'
-import { STALE_MINUTES, REFRESH_MINUTES, inboxEntries } from './coord-doc.mjs'
+import { STALE_MINUTES, REFRESH_MINUTES, inboxEntries, requestEntries } from './coord-doc.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 
 const execute = promisify(execFile)
@@ -763,7 +763,9 @@ export async function mergeIntegration(options = {}, injected = {}) {
   if (!options.ends) await settleBefore(context, injected)
   let observations = null
   const hold = async (range) => {
-    const parked = inboxEntries((await (injected.view ?? coordView)(context, { fetch: false })).doc?.inbox ?? [])
+    // An entry answered with a request holds as it did: the owner's answer is not carried out yet.
+    const { inbox = [], requests = [] } = (await (injected.view ?? coordView)(context, { fetch: false })).doc ?? {}
+    const parked = [...inboxEntries(inbox), ...requestEntries(requests).map(({ entry }) => entry)]
     const unfinished = await unfinishedWork(root, { ...range, tag: options.tag, parked })
     if (unfinished) return unfinished
     observations ??= await openObservations(await openIntegration(context, injected.store), options.tag, validateAgentAcceptance(options.agentChecks ?? []))

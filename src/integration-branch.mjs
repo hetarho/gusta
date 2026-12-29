@@ -128,11 +128,18 @@ export async function outsideIntegration({ workspace, branches, branch, yammy })
 // inbox line once the repair rounds are used up. unfinishedWork reads both, so a restarted run, another
 // device and a session outside a loop see the same hold.
 export const reviewRepair = (task) => `review-${task.toLowerCase()}`
-export const REVIEW_REMAINS = 'review findings remain after'
+// The literals the inbox lines below are found by. They stand in a line written in any language, and a translation
+// keeps a literal (ARCH-35). The English words beside each are those of lines saved before.
+export const reviewRemains = (task) => `review-findings@${task}`
+const REVIEW_REMAINS = /review-findings@T\d{3,}|review findings remain after/
 // How a check failure a task added is written down once the session gives the task's claim back (ARCH-41).
 // The commit is the one of its session that holds the failure, so the line holds only a branch that carries it.
-export const checkRemains = (commit) => `a task check it broke still fails at ${commit}`
-const CHECK_REMAINS = new RegExp(checkRemains('([0-9a-f]{40,64})'))
+export const checkRemains = (commit) => `task-check@${commit}`
+const CHECK_REMAINS = /(?:task-check@|a task check it broke still fails at )([0-9a-f]{40,64})/
+// The session that such a line holds back.
+export const mergeHold = (tag) => `merge-hold@${tag}`
+// The commit that the line `text` holds against session `tag`, or null.
+export const heldCommit = (text, tag) => new RegExp(`merge-hold@${tag}(?![0-9A-Za-z])|Nothing of session ${tag} merges`).test(text) ? text.match(CHECK_REMAINS)?.[1] ?? null : null
 const REPAIR_FILE = /^(T\d+)\.review-(t\d+)\.md$/
 
 // What on this branch is not finished, or null: a task the session is doing, a check failure on record
@@ -161,7 +168,7 @@ export async function unfinishedWork(root, { head, tip, land = null, tag, parked
     return !shared.some(({ open, done }) => open.includes(name) && (has(done, reviewed) || !has(own.done, reviewed)))
   })
   if (repair) return { reason: 'review-repair', task: repair[1] }
-  const reviewed = parked.filter(({ kind, line }) => kind === 'parked' && line.includes(REVIEW_REMAINS)).flatMap(({ refs }) => refs).find((id) => has(own.done, id) && !shared.some(({ done }) => has(done, id)))
+  const reviewed = parked.filter(({ kind, line }) => kind === 'parked' && REVIEW_REMAINS.test(line)).flatMap(({ refs }) => refs).find((id) => has(own.done, id) && !shared.some(({ done }) => has(done, id)))
   return reviewed ? { reason: 'review-findings', task: reviewed } : null
 }
 

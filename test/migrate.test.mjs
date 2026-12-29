@@ -5,7 +5,8 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { MIGRATIONS, CAP_NOTE, runMigrations, sessionSections, migrateSpec, syncFormat, formatDrift, previousTemplate } from '../src/migrate.mjs'
+import { cliLine, gradedText } from '../src/inbox-level.mjs'
+import { MIGRATIONS, CAP_NOTE, CAP_NOTE_KO, runMigrations, sessionSections, migrateSpec, syncFormat, formatDrift, previousTemplate } from '../src/migrate.mjs'
 import { getPackageInfo } from '../src/package-info.mjs'
 import { EMPTY_SESSIONS, SESSIONS_FILE, applyEvent, readSessions } from '../src/coord-doc.mjs'
 import { COORD_BRANCH } from '../src/coord-branch.mjs'
@@ -36,7 +37,7 @@ test('sessions-branch: STATE의 active·inbox·log를 조정 문서로 옮기고
   assert.equal(once.state, HEAD + REST)
   assert.equal(once.settings, null)
   assert.ok(once.sessions.startsWith(EMPTY_SESSIONS) && once.sessions.includes(SESSION_ACTIVE_HEADER.join('\n')))
-  assert.deepEqual(readSessions(once.sessions), { active: [K3F9], unlanded: [],
+  assert.deepEqual(readSessions(once.sessions), { active: [K3F9], unlanded: [], requests: [],
     inbox: ['- 261013 decided ARCH-1 T002: runtime unknown → node (alt: bun | deno)', '- 261013 parked T001: needs a force push'],
     log: ['- 261013 T001 done', '- 261012 gusta-create-task ARCH'] })
   // 멱등: 이관된 입력은 그 객체 그대로 돌아온다.
@@ -142,9 +143,13 @@ test('adapter-cap-notes: entries that worked around the old adapter input cap ge
   const capNotes = MIGRATIONS.find((entry) => entry.id === 'adapter-cap-notes')
   const held = apply(EMPTY_SESSIONS, ...[UNCAPPED[0], ...CAPPED, UNCAPPED[1]].map((line) => ({ type: 'inbox-add', line })))
   const once = capNotes.run({ state: null, settings: null, sessions: held, today: '261222' })
-  const note = `- 261222 suggest T020 T021 T030: ${CAP_NOTE}`
+  const note = `- 261222 suggest T020 T021 T030: ${gradedText('upkeep', cliLine('oldCapNotes', 'en', CAP_NOTE))}`
   assert.deepEqual(readSessions(once.sessions).inbox, [...readSessions(held).inbox, note])
   assert.equal(capNotes.run(once), once)
+  // The note is one in either language: a change of cfg.lang adds no second one.
+  const korean = capNotes.run({ state: '# STATE\n\n## cfg\n- lang: ko\n', settings: null, sessions: held, today: '261222' })
+  assert.ok(readSessions(korean.sessions).inbox.at(-1).endsWith(CAP_NOTE_KO))
+  for (const state of [null, korean.state]) for (const { sessions } of [once, korean]) assert.equal(capNotes.run({ state, settings: null, sessions }).sessions, sessions)
   // Resolved since: the branch held the note once, so it does not come back.
   const resolved = { state: null, settings: null, sessions: held, today: '261230', history: { existed: true, lines: [note] } }
   assert.equal(capNotes.run(resolved), resolved)
@@ -156,6 +161,10 @@ test('adapter-cap-notes: entries that worked around the old adapter input cap ge
   const parked = { state: null, settings: null, sessions: apply(EMPTY_SESSIONS, { type: 'inbox-add', line: `- 261221 parked T040: ${error}` }), today: '261222' }
   assert.match(error, /adapter input for T040 is \d+ chars, over the 1048576-char limit/)
   assert.equal(capNotes.run(parked), parked)
+  // Nor does the Korean refusal of a project whose cfg.lang is ko.
+  const { refusal } = adapterInput({ taskId: 'T040', brief: null, pad: 'x'.repeat(1024 * 1024) })
+  const korean2 = { ...parked, sessions: apply(EMPTY_SESSIONS, { type: 'inbox-add', line: `- 261221 parked T040: ${refusal[1]}` }) }
+  assert.equal(capNotes.run(korean2), korean2)
 })
 
 // A coordination branch that lives in memory: what migrateSpec asks of deps.coord.
@@ -236,7 +245,7 @@ test('migrateSpec: a note added to the coordination branch alone is written and 
   const report = await migrateSpec({ targetRoot: root }, { coord: coord.open, now: () => Date.parse('2026-12-22T09:00:00Z') })
   assert.deepEqual(report.applied, [{ id: 'adapter-cap-notes', summary: MIGRATIONS.at(-1).summary, files: [`${COORD_BRANCH}:${SESSIONS_FILE}`] }])
   assert.deepEqual(coord.calls, [`open ${COORD_BRANCH} push:true`, 'read', 'update gusta: migrate adapter-cap-notes', 'publish'])
-  assert.equal(readSessions(coord.text).inbox.at(-1), `- 261222 suggest T020 T021 T030: ${CAP_NOTE}`)
+  assert.equal(readSessions(coord.text).inbox.at(-1), `- 261222 suggest T020 T021 T030: ${gradedText('upkeep', cliLine('oldCapNotes', 'ko', CAP_NOTE_KO))}`)
   assert.equal(await git(root, 'status', '--porcelain'), '')
 })
 

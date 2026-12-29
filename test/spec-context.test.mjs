@@ -11,6 +11,7 @@ import { decisionBlocks, parseSsot, references } from '../src/spec-format.mjs'
 import { vibeBrief } from '../src/vibe-brief.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
+import { said, saidText } from './helpers/inbox.mjs'
 
 const execute = promisify(execFile)
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -351,14 +352,14 @@ test('inbox: the coordination branch as it is now, named as its own origin; a li
   // vibe brief adds the coordination branch. Before anything was written there it has no commit.
   const empty = await vibeBrief({ targetRoot: root, roots: ['T001', 'T002'] })
   assert.deepEqual([empty.inbox, empty.source.inbox], [[inState], { branch: 'gusta', commit: null, state: 1 }])
-  await vibeInbox({ targetRoot: root, step: 'add', kind: 'parked', ref: ['T001'], text: 'needs the owner' })
-  await vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['PAY-6'], text: 'not about these tasks' })
+  await vibeInbox({ targetRoot: root, step: 'add', kind: 'parked', ref: ['T001'], ...said('needs the owner') })
+  await vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['PAY-6'], ...said('not about these tasks') })
   const tip = await git(root, 'rev-parse', 'gusta')
   const now = await vibeBrief({ targetRoot: root, roots: ['T001', 'T002'] })
   // Lines about this brief only, the branch's first; the rules stay on the one source (the working tree).
-  assert.deepEqual(now.inbox.map((line) => line.replace(/^- \d{6} /, '')), ['parked T001: needs the owner', inState.slice(9)])
+  assert.deepEqual(now.inbox.map((line) => line.replace(/^- \d{6} /, '')), [`parked T001: ${saidText('needs the owner')}`, inState.slice(9)])
   assert.deepEqual(now.source, { kind: 'worktree', commit: null, head, dirty: [], inbox: { branch: 'gusta', commit: tip, state: 1 } })
-  assert.match(renderBrief(now), new RegExp(`\\n## inbox · gusta@${tip.slice(0, 12)} \\+ STATE 1\\n- \\d{6} parked T001: needs the owner\\n${inState.slice(0, 30)}`))
+  assert.match(renderBrief(now), new RegExp(`\\n## inbox · gusta@${tip.slice(0, 12)} \\+ STATE 1\\n- \\d{6} parked T001: L3 upkeep ¦ .* ¦ needs the owner\\n${inState.slice(0, 30)}`))
   assert.equal(await git(root, 'status', '--porcelain'), '')
   // --ref: tasks and rules as of that commit, whatever the tree says now — and the inbox still the
   // coordination branch's of now (it has no past at a code commit), which the header says.

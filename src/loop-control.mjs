@@ -9,6 +9,7 @@ import { ENV, readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { git } from './workspace.mjs'
 import { sections, tableRows, INBOX_LINE, TASK_ID } from './spec-format.mjs'
+import { readGraded } from './inbox-level.mjs'
 
 // `body(project)` is what the accounts route of the always-on server takes. The server resolves the registered project identity.
 // A project session uses its project channel, where its token names the project (ARCH-18).
@@ -325,7 +326,9 @@ export function judgmentItems(before = {}, after = {}, result = null, { foreign 
   const seen = new Set(inbox(before).map(([line]) => line))
   const others = (refs) => refs.some((ref) => TASK_ID.test(ref)) && refs.filter((ref) => TASK_ID.test(ref)).every((ref) => foreign.has(ref))
   const items = inbox(after).filter(([line, , , refs]) => !seen.has(line) && !others(refs.split(/\s+/)))
-    .map(([, , kind, refs, text]) => ({ kind, refs: refs.split(/\s+/), text: text.length > 80 ? `${text.slice(0, 79)}…` : text }))
+    // A short notice says what the line is about: the detail of a line that has one.
+    .map(([, , kind, refs, stored]) => ({ kind, refs: refs.split(/\s+/), text: readGraded(stored).detail ?? stored }))
+    .map(({ text, ...item }) => ({ ...item, text: text.length > 80 ? `${text.slice(0, 79)}…` : text }))
   const open = (view) => new Map(tableRows(sections(view?.state ?? '').get('ssot')).map(([id, , , , count]) => [id, Number(count) || 0]))
   const was = open(before)
   for (const [id, count] of open(after)) if (count > (was.get(id) ?? 0)) items.push({ kind: 'open', refs: [id], count: count - (was.get(id) ?? 0) })
@@ -604,7 +607,7 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
         })
         if (index >= 0) {
           cursor = Math.max(cursor, index + 1)
-          return finishedView(state, run, parse(current[index]))
+          return { ...finishedView(state, run, parse(current[index])), ended: true }
         }
       }
       if (!types.has('finished') || !settling) return view(state, run, { event: null, ended: true })

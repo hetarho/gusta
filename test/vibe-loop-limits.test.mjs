@@ -187,7 +187,7 @@ test('로그인 실패는 그 도구를 이번 실행에서 빼고 다음 후보
   assert.deepEqual((await readLimits(runtime)).entries, [])
   const { summary } = await runEnd(result)
   assert.deepEqual([summary.inbox.parked, summary.parked], [1, 1])
-  assert.match(summary.leftParked[0], /^claude needs a login: a headless unit failed sign-in \(Invalid API key/)
+  assert.match(summary.leftParked[0], /^claude 로그인이 필요하다: 헤드리스 단위의 로그인이 실패했다\(Invalid API key/)
 })
 
 test('내장 어댑터 단위의 한도 실패는 종료 코드 75와 failure로 receipt에 실린다', async (t) => {

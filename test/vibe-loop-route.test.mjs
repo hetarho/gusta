@@ -12,6 +12,7 @@ import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { limitStore } from '../src/provider-limits.mjs'
 import { runLabel } from '../src/agent-route.mjs'
+import { said } from './helpers/inbox.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const passed = async () => ({ ok: true, checks: [] })
@@ -216,7 +217,7 @@ test('a task left unfinished with no commit or newly checked acceptance runs its
   assert.deepEqual(events.map(({ from, to }) => [from, to]), [['codex/terra@high', 'claude/sonnet@high'], ['codex/terra@high, claude/sonnet@high', 'claude/sonnet@xhigh']])
   const { summary } = await runEnd(result)
   assert.equal(summary.inbox.decided, 2)
-  assert.match(summary.judgment.items[0].text, /^T001 runs on claude\/sonnet@high instead of codex\/terra@high: the last unit/)
+  assert.match(summary.judgment.items[0].text, /^T001 배정을 codex\/terra@high에서 claude\/sonnet@high\(으\)로 바꿨다: /)
   // A person's --provider pin is never moved.
   const pinned = (await import('../src/agent-route.mjs')).routeAgent({ recommended: 'codex/terra@high', recovery: true, agents: ['claude', 'codex'], catalog: catalog(['claude', 'codex'])(), explicit: { tool: 'codex' }, avoid: [{ tool: 'codex', model: 'terra', effort: 'high' }] })
   assert.deepEqual([pinned.chosen.tool, pinned.source], ['codex', 'explicit'])
@@ -371,7 +372,7 @@ test('--prefer: a stalled task goes to the next preference, recorded as decided'
   } })
   assert.equal(result.ok, true, result.error)
   assert.deepEqual(seen.map(shown), ['codex/terra@high preference', 'claude/opus@high preference'])
-  assert.match((await runEnd(result)).summary.judgment.items[0].text, /^T001 runs on claude\/opus@high instead of codex\/terra@high/)
+  assert.match((await runEnd(result)).summary.judgment.items[0].text, /^T001 배정을 codex\/terra@high에서 claude\/opus@high\(으\)로 바꿨다/)
 })
 
 test('--prefer with --provider or --model is refused before a unit, and a command adapter gets the preferred route', async (t) => {
@@ -477,7 +478,7 @@ test('--prefer stays with a task that waited on outside work or for the owner, o
     ({ exitCode: 0, result: { kind: 'task', id: 'T001', outcome: 'blocked', pushed: false, next: '', blocker: { dependency: 'a long job', resume: 'take its output', until: `test -f ${artifact}` } } }) })
   assert.equal(waits.reason, 'external-wait', waits.error)
   // A line that only the owner frees holds the task: what is planned beside it is new work.
-  await inbox('add', { kind: 'parked', ref: ['T001'], text: 'which output counts' })
+  await inbox('add', { kind: 'parked', ref: ['T001'], ...said('which output counts') })
   await addTask(root, 'T002', 'claude/sonnet@high')
   assert.equal(await kept(), undefined)
   const parked = (await inbox('list')).inbox.find(({ kind }) => kind === 'parked')

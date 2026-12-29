@@ -11,6 +11,7 @@ import { vibePrune } from '../src/prune.mjs'
 import { loopCommand } from '../src/loop-control.mjs'
 import { vibeSession } from '../src/vibe.mjs'
 import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, dropLoopCopy } from '../src/loop-remote.mjs'
+import { said } from './helpers/inbox.mjs'
 
 // Whenever a loop session stops, what another device needs to go on is on the remote: the work branch
 // after every unit, the uncommitted work of unfinished units and the ladder beside it — never land.
@@ -126,7 +127,7 @@ test('a session cut on one device goes on from that point on another: branch, ke
   const b = path.join(temporary, 'device-b')
   await execute('git', ['clone', '-q', '-b', 'feature-work', remote, b]); await configure(b, temporary)
   // A session that still shows life on another host is not taken over, and the refusal says where it runs.
-  const alive = async () => ({ doc: { active: [{ tag, host: 'other-device', at: new Date().toISOString(), doing: 'T001' }], inbox: [], log: [], unlanded: [] } })
+  const alive = async () => ({ doc: { active: [{ tag, host: 'other-device', at: new Date().toISOString(), doing: 'T001' }], inbox: [], requests: [], log: [], unlanded: [] } })
   await assert.rejects(vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1 }, { ...base, view: alive, execute: () => assert.fail('no unit') }), /other-device에서 실행 중입니다/)
   const jobs = []
   const second = await vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: async (options, job) => {
@@ -293,7 +294,7 @@ test('prune removes a landed session\'s snapshots and record here and on the rem
   assert.match(kept, new RegExp(`^refs/gusta/units/${tag}/`))
   // The session's commits are in land on the remote: its checkout and branch can go.
   await git(root, 'push', '-q', 'origin', `${await git(session, 'rev-parse', 'HEAD')}:refs/heads/delivery`)
-  await vibeInbox({ targetRoot: root, step: 'add', tag, kind: 'parked', ref: ['T001'], text: `last attempt kept at ${kept}` })
+  await vibeInbox({ targetRoot: root, step: 'add', tag, kind: 'parked', ref: ['T001'], ...said(`last attempt kept at ${kept}`) })
   const held = await vibePrune({ targetRoot: root })
   assert.ok(held.pruned.includes(branch), JSON.stringify(held))
   assert.ok(held.kept.some((entry) => entry.ref === kept), JSON.stringify(held.kept))

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T08:37:55.563Z",
-  "sourceCommit": "e9c9c1dcd00d7d8b73f2f41c1614a3fdc998b804",
+  "snapshotAt": "2026-12-29T08:39:40.096Z",
+  "sourceCommit": "1eab64aa933b62279cf368bb4e9bafaa632db1f6",
   "group": {
     "id": "sttabs",
     "branch": "gusta-session-start-sttabsw-69f5114e",
@@ -43,6 +43,32 @@
       "T797",
       "T812"
     ],
+    "runner": {
+      "id": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-29T08:38:41.866Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "9b7677f1-33fe-4646-9a1b-98199b81bff5",
       "adapter": "builtin",
@@ -81,39 +107,14 @@
   },
   "summary": {
     "total": 28,
-    "completed": 12,
-    "remaining": 16,
+    "completed": 15,
+    "remaining": 13,
     "running": 0,
     "review": 0,
-    "blocked": 3,
+    "blocked": 0,
     "unassigned": 13
   },
   "tasks": [
-    {
-      "id": "T776",
-      "title": "An inbox line carries a subject, a level the CLI derives, why, result and detail",
-      "dep": [],
-      "lane": "inbox-core",
-      "status": "blocked"
-    },
-    {
-      "id": "T777",
-      "title": "Approve and reject settle an inbox entry in the core, and requests wait in the coordination record",
-      "dep": [
-        "T776"
-      ],
-      "lane": "inbox-core",
-      "status": "blocked"
-    },
-    {
-      "id": "T778",
-      "title": "Saved inbox lines are graded by one command a session feeds",
-      "dep": [
-        "T777"
-      ],
-      "lane": "inbox-core",
-      "status": "blocked"
-    },
     {
       "id": "T782",
       "title": "The room's progress read gives the tasks left and the lanes",
@@ -1156,31 +1157,46 @@
         "T778"
       ],
       "lane": "inbox-core",
-      "owner": "9b7677f1-33fe-4646-9a1b-98199b81bff5/worker-1",
+      "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/worker-1",
       "contributors": [
         "9341041f-cd38-4c1e-98d3-4110204f63f2/worker-1",
-        "9b7677f1-33fe-4646-9a1b-98199b81bff5/worker-1"
+        "9b7677f1-33fe-4646-9a1b-98199b81bff5/worker-1",
+        "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/worker-1"
       ],
-      "status": "blocked",
-      "reason": "worker retry limit; inspect review findings",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-29T08:02:03.997Z",
       "startCommit": "e9c9c1dcd00d7d8b73f2f41c1614a3fdc998b804",
-      "submittedBase": "e9c9c1dcd00d7d8b73f2f41c1614a3fdc998b804",
-      "submissionId": "72d9f327-d17f-457b-8829-004bb936ac8d",
-      "submittedAt": "2026-12-29T08:37:25.056Z",
+      "verifiedCommit": "77a8ed83160d1a02a843b13c9b1ccad9ad17de50",
+      "submittedBase": "1eab64aa933b62279cf368bb4e9bafaa632db1f6",
+      "submissionId": "ea68fd64-17bd-4877-9ab9-690a9473f5f6",
+      "submittedAt": "2026-12-29T08:38:59.412Z",
       "risk": null,
       "dispatch": {
-        "id": "4872911c-cfa5-4b9e-b90b-707b1346bf61",
-        "runner": "9b7677f1-33fe-4646-9a1b-98199b81bff5",
+        "id": "6ef4c292-e33f-4bb9-89f1-ddd0036f321b",
+        "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
         "role": "reviewer",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.1-terra",
         "status": "finished",
-        "startedAt": "2026-12-29T08:37:26.185Z",
-        "finishedAt": "2026-12-29T08:37:54.013Z",
+        "startedAt": "2026-12-29T08:39:00.763Z",
+        "finishedAt": "2026-12-29T08:39:38.914Z",
         "error": null,
-        "summary": "커밋 f95c152의 어댑터 입력 초과 안내는 한국어로 수정됐지만, 다른 소유자 언어에서는 CLI가 작성하는 inbox 내용이 여전히 영어로 저장됩니다. 워커의 영향 범위 테스트 근거를 확인했으며 최종 검증은 coordinator host에 남겨 둡니다."
+        "summary": "커밋 77a8ed8의 inbox 등급, 승인·거절, 기존 줄 변환을 배정된 태스크와 현재 SSOT에 비춰 검토했습니다. 수정이 필요한 결함은 발견하지 못했습니다. 워커의 영향 범위 검사 근거를 확인했으며 최종 검증은 coordinator host에 남깁니다."
+      },
+      "review": {
+        "id": "66e6ecab-44c9-42e5-abd1-74c7902ab41a",
+        "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "커밋 77a8ed8의 inbox 등급, 승인·거절, 기존 줄 변환을 배정된 태스크와 현재 SSOT에 비춰 검토했습니다. 수정이 필요한 결함은 발견하지 못했습니다. 워커의 영향 범위 검사 근거를 확인했으며 최종 검증은 coordinator host에 남깁니다.",
+        "findings": [],
+        "commit": "77a8ed83160d1a02a843b13c9b1ccad9ad17de50",
+        "baseCommit": "1eab64aa933b62279cf368bb4e9bafaa632db1f6",
+        "submissionId": "ea68fd64-17bd-4877-9ab9-690a9473f5f6",
+        "createdAt": "2026-12-29T08:39:00.056Z",
+        "finishedAt": "2026-12-29T08:39:38.879Z"
       },
       "reviewHistory": [
         {
@@ -1304,13 +1320,13 @@
         },
         {
           "taskId": "T778",
-          "commit": "f95c1525e700b56a99326765d800deb58968d3ed",
-          "at": "2026-12-29T08:37:25.036Z",
+          "commit": "77a8ed83160d1a02a843b13c9b1ccad9ad17de50",
+          "at": "2026-12-29T08:38:59.391Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-29T08:37:24.605Z",
-              "finishedAt": "2026-12-29T08:37:24.844Z"
+              "startedAt": "2026-12-29T08:38:58.958Z",
+              "finishedAt": "2026-12-29T08:38:59.202Z"
             }
           ]
         }
@@ -1318,8 +1334,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-29T08:37:24.605Z",
-          "finishedAt": "2026-12-29T08:37:24.844Z"
+          "startedAt": "2026-12-29T08:38:58.958Z",
+          "finishedAt": "2026-12-29T08:38:59.202Z"
         }
       ]
     }
@@ -14469,6 +14485,449 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 926,
+      "at": "2026-12-29T08:38:29.209Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 927,
+      "at": "2026-12-29T08:38:41.893Z",
+      "type": "group",
+      "group": "sttabs",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T08:38:41.866Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 928,
+      "at": "2026-12-29T08:38:41.957Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/worker-1",
+        "contributors": [
+          "9341041f-cd38-4c1e-98d3-4110204f63f2/worker-1",
+          "9b7677f1-33fe-4646-9a1b-98199b81bff5/worker-1",
+          "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 929,
+      "at": "2026-12-29T08:38:43.810Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "2a9ad3ea-0de8-4d12-b0b5-ee51b46b4682",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T08:38:43.810Z"
+        }
+      }
+    },
+    {
+      "sequence": 930,
+      "at": "2026-12-29T08:38:43.862Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "2a9ad3ea-0de8-4d12-b0b5-ee51b46b4682",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T08:38:43.810Z"
+        }
+      }
+    },
+    {
+      "sequence": 931,
+      "at": "2026-12-29T08:38:58.499Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 932,
+      "at": "2026-12-29T08:38:58.747Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 933,
+      "at": "2026-12-29T08:38:58.806Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 934,
+      "at": "2026-12-29T08:38:59.412Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "1eab64aa933b62279cf368bb4e9bafaa632db1f6",
+        "submissionId": "ea68fd64-17bd-4877-9ab9-690a9473f5f6",
+        "submittedAt": "2026-12-29T08:38:59.412Z",
+        "steps": [
+          {
+            "taskId": "T776",
+            "commit": "d969a06abf3bf13b7855a73b9adea839e2a7c395",
+            "at": "2026-12-29T08:05:22.667Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T08:05:22.281Z",
+                "finishedAt": "2026-12-29T08:05:22.503Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T777",
+            "commit": "f084b225fce1c295bbd8512e5067301eb943b3b0",
+            "at": "2026-12-29T08:24:40.403Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T08:24:39.986Z",
+                "finishedAt": "2026-12-29T08:24:40.233Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T778",
+            "commit": "77a8ed83160d1a02a843b13c9b1ccad9ad17de50",
+            "at": "2026-12-29T08:38:59.391Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T08:38:58.958Z",
+                "finishedAt": "2026-12-29T08:38:59.202Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T08:38:58.958Z",
+            "finishedAt": "2026-12-29T08:38:59.202Z"
+          }
+        ],
+        "verifiedCommit": "77a8ed83160d1a02a843b13c9b1ccad9ad17de50"
+      }
+    },
+    {
+      "sequence": 935,
+      "at": "2026-12-29T08:38:59.446Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "2a9ad3ea-0de8-4d12-b0b5-ee51b46b4682",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T08:38:43.810Z",
+          "finishedAt": "2026-12-29T08:38:59.446Z",
+          "error": null,
+          "summary": "지시대로 코드는 바꾸지 않았고, T776 result의 limits에 기획 담당자의 결정과 ARCH-35 r85를 적었다. r85는 CLI가 직접 쓰는 문장을 한국어와 영어로 두고, 그 밖의 cfg.lang에는 영어를 쓰며 번역은 요청할 수 있게 한다. 지금 코드의 동작과 같고 `fr` 테스트가 있다. r85는 origin/develop에 있어 그룹 브랜치에는 마감 때 들어온다.\n\n리뷰어가 알아둘 남은 틈이 하나 있다. 실패한 검사를 태스크 전 커밋과 비교하지 못한 이유 중 CLI가 직접 쓰는 고정 문구(`src/task-check-compare.mjs`)는 영어뿐이라, cfg.lang이 ko여도 영어로 남는다. r85 기준으로는 한국어도 있어야 하지만 이번 지시에 따라 고치지 않았다. limits에는 \"Still in English\"로 적혀 있다.\n\n검사는 문서 한 줄 변경에 대해 `vibe check --tier task`로 `lint`만 돌렸고 통과했다. 테스트는 다시 돌리지 않았고, 전체 스위트는 최종 관문에 남겼다."
+        }
+      }
+    },
+    {
+      "sequence": 936,
+      "at": "2026-12-29T08:39:00.056Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "66e6ecab-44c9-42e5-abd1-74c7902ab41a",
+          "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+          "status": "reviewing",
+          "commit": "77a8ed83160d1a02a843b13c9b1ccad9ad17de50",
+          "baseCommit": "1eab64aa933b62279cf368bb4e9bafaa632db1f6",
+          "submissionId": "ea68fd64-17bd-4877-9ab9-690a9473f5f6",
+          "createdAt": "2026-12-29T08:39:00.056Z"
+        }
+      }
+    },
+    {
+      "sequence": 937,
+      "at": "2026-12-29T08:39:00.763Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "6ef4c292-e33f-4bb9-89f1-ddd0036f321b",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-29T08:39:00.763Z"
+        }
+      }
+    },
+    {
+      "sequence": 938,
+      "at": "2026-12-29T08:39:00.811Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "6ef4c292-e33f-4bb9-89f1-ddd0036f321b",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-29T08:39:00.763Z"
+        }
+      }
+    },
+    {
+      "sequence": 939,
+      "at": "2026-12-29T08:39:38.879Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "66e6ecab-44c9-42e5-abd1-74c7902ab41a",
+          "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "커밋 77a8ed8의 inbox 등급, 승인·거절, 기존 줄 변환을 배정된 태스크와 현재 SSOT에 비춰 검토했습니다. 수정이 필요한 결함은 발견하지 못했습니다. 워커의 영향 범위 검사 근거를 확인했으며 최종 검증은 coordinator host에 남깁니다.",
+          "findings": [],
+          "commit": "77a8ed83160d1a02a843b13c9b1ccad9ad17de50",
+          "baseCommit": "1eab64aa933b62279cf368bb4e9bafaa632db1f6",
+          "submissionId": "ea68fd64-17bd-4877-9ab9-690a9473f5f6",
+          "createdAt": "2026-12-29T08:39:00.056Z",
+          "finishedAt": "2026-12-29T08:39:38.879Z"
+        }
+      }
+    },
+    {
+      "sequence": 940,
+      "at": "2026-12-29T08:39:38.914Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "6ef4c292-e33f-4bb9-89f1-ddd0036f321b",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-29T08:39:00.763Z",
+          "finishedAt": "2026-12-29T08:39:38.914Z",
+          "error": null,
+          "summary": "커밋 77a8ed8의 inbox 등급, 승인·거절, 기존 줄 변환을 배정된 태스크와 현재 SSOT에 비춰 검토했습니다. 수정이 필요한 결함은 발견하지 못했습니다. 워커의 영향 범위 검사 근거를 확인했으며 최종 검증은 coordinator host에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 941,
+      "at": "2026-12-29T08:39:39.097Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "947db67a-5130-41f1-8ed4-87088cdaac41",
+      "taskId": "T778",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]

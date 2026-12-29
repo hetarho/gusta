@@ -298,7 +298,7 @@ const TABLES = new Set(['active', 'ideation', 'ssot', 'review', 'tasks', 'work',
 
 function mergeSection(name, base, ours, theirs, prefer) {
   if (name === 'log') return mergeLog(base, ours, theirs)
-  if (name === 'inbox' || name === 'next') return unionLines(base, ours, theirs)
+  if (['inbox', 'requests', 'next'].includes(name)) return unionLines(base, ours, theirs)
   if (name === 'cfg') return mergeCfg(base, ours, theirs)
   if (TABLES.has(name)) return mergeTable(name, base, ours, theirs, prefer)
   return null

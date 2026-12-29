@@ -16,6 +16,7 @@ import { vibeCheckpoint } from '../src/vibe.mjs'
 import { leakedCommits, leakedFiles, openSecretGuard } from '../src/secret-guard.mjs'
 import { secretForms } from '../src/toolkit-secrets.mjs'
 import { agentPrompt } from '../src/agent-adapter.mjs'
+import { said } from './helpers/inbox.mjs'
 
 const BASE64 = Buffer.from(SECRET).toString('base64')
 // A project that publishes (land `delivery` on a bare remote, push true) with the sample kit installed:
@@ -111,7 +112,7 @@ test('units get the kit secret in their environment only; a unit that commits it
   assert.match(await readFile(await taskFile(session, kit.prepare), 'utf8'), /^> st:todo \|/m)
   const parked = (await inboxOf(session)).filter((entry) => entry.kind === 'parked')
   assert.equal(parked.length, 1); assert.deepEqual(parked[0].refs, [kit.prepare])
-  assert.match(parked[0].line, new RegExp(`wrote the value of secret api into the repository \\(out/request\\.json\\); its work was set aside on this device at ${leak.ref}`))
+  assert.match(parked[0].line, new RegExp(`secret api의 값을 저장소에 썼다\\(out/request\\.json\\)\\. 그 작업은 이 기기의 ${leak.ref}에 따로 두었고`))
 
   // The other task landed and was pushed; the kit tasks behind the parked one did not start.
   assert.equal(result.integration.ok, true, JSON.stringify(result.integration))
@@ -160,7 +161,7 @@ test('a kit that reached a secret\'s spend cap starts no more of its tasks; the 
   assert.deepEqual([...ran].sort(), ['T001', kit.prepare].sort())
   const session = result.sessionWorkspace.root, parked = (await inboxOf(session)).filter((entry) => entry.kind === 'parked')
   assert.equal(parked.length, 1); assert.deepEqual(parked[0].refs, [kit.build, kit.tune])
-  assert.match(parked[0].line, /toolkit sample-kit reached the spend cap of secret api \(5\.25 of 5 USD, out\/meter\.json\)/)
+  assert.match(parked[0].line, /툴킷 sample-kit: secret api의 지출 한도에 닿았다\(5 USD 중 5\.25, out\/meter\.json\)/)
   assert.deepEqual((await events(result)).filter((entry) => entry.type === 'spend-cap').map((entry) => [entry.kit, entry.secret, entry.spent, entry.tasks]), [['sample-kit', 'api', 5.25, [kit.build, kit.tune]]])
   assert.equal(result.integration.ok, true, JSON.stringify(result.integration))
 })
@@ -205,11 +206,11 @@ test('plan-push refuses secrets in renamed paths without echoing the path or upd
 test('a value is refused wherever a session could send it out: inbox and log lines, a planning commit, a working-tree snapshot', async (t) => {
   const { root, remote } = await project(t)
   const refused = (what) => (error) => { assert.match(error.message, new RegExp(`${what}에 secret 값이 들어 있어 내보내지 않았습니다`)); assert.deepEqual(error.details, ['secret api']); assert.ok(!carries(JSON.stringify([error.message, error.details]))); return true }
-  await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', tag: 'coord001', kind: 'suggest', text: `the service answers 401 with ${SECRET}` }), refused('inbox 줄'))
+  await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', tag: 'coord001', kind: 'suggest', ...said(`the service answers 401 with ${SECRET}`) }), refused('inbox 줄'))
   await assert.rejects(vibeLog({ targetRoot: root, tag: 'coord001', text: `tried ${BASE64}` }), refused('log 줄'))
   assert.deepEqual(await inboxOf(root), [])
   // The same words with the variable's name go through.
-  await vibeInbox({ targetRoot: root, step: 'add', tag: 'coord001', kind: 'suggest', text: 'the service answers 401 with SAMPLE_KIT_API_KEY' })
+  await vibeInbox({ targetRoot: root, step: 'add', tag: 'coord001', kind: 'suggest', ...said('the service answers 401 with SAMPLE_KIT_API_KEY') })
   assert.equal((await inboxOf(root)).length, 1)
 
   await writeFile(path.join(root, 'spec/STATE.md'), `${await readFile(path.join(root, 'spec/STATE.md'), 'utf8')}\n<!-- ${SECRET} -->\n`)

@@ -21,6 +21,7 @@ import { vibeStatus, vibeClaim } from '../src/vibe.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { execute, git, commit, always, fixture, implement, approve } from './helpers/landing-fixture.mjs'
+import { said, saidText } from './helpers/inbox.mjs'
 
 test('explore 태스크와 그 후속은 배정하지 않고, 묶음은 그 둘을 남긴 채 main-session으로 끝난다', async (t) => {
   const setup = await fixture(t, [{ id: 'T001', title: 'first' }, { id: 'T002', title: 'calibrate', explore: '2h', acceptance: '- [ ] bands measured\n- [ ] exit: record the table and finish' }, { id: 'T003', title: 'after', dep: 'T002' }])
@@ -182,11 +183,11 @@ test('통합된 단위의 태스크는 다른 checkout에서 unlanded로 잡혀 
   assert.deepEqual((await doc()).log.map((line) => line.replace(/^- \d{6} /, '')), ['T001 integrated'])
   // Workers and reviewers never write the coordination branch; the record came from the planning checkout.
   const second = await claimWork({ ...setup, work: group.id, task: 'T002' })
-  await assert.rejects(vibeInbox({ targetRoot: second.workspace, step: 'add', kind: 'parked', ref: ['T002'], text: 'from a worker' }), /워커·리뷰어 checkout/)
+  await assert.rejects(vibeInbox({ targetRoot: second.workspace, step: 'add', kind: 'parked', ref: ['T002'], ...said('from a worker') }), /워커·리뷰어 checkout/)
   // What the coordinator leaves in the inbox about a unit reaches its brief, with the branch named as the origin.
-  await vibeInbox({ targetRoot: group.path, step: 'add', kind: 'decided', ref: ['T002'], text: 'keep the old name (alt: rename)' })
+  await vibeInbox({ targetRoot: group.path, step: 'add', kind: 'decided', ref: ['T002'], ...said('keep the old name (alt: rename)') })
   const brief = await workBrief({ ...setup, attempt: second.id })
-  assert.deepEqual([brief.inbox.map((line) => line.replace(/^- \d{6} /, '')), brief.source.kind, brief.source.inbox.branch, brief.source.inbox.commit], [['decided T002: keep the old name (alt: rename)'], 'commit', 'gusta', (await git(setup.root, 'rev-parse', 'gusta')).stdout.trim()])
+  assert.deepEqual([brief.inbox.map((line) => line.replace(/^- \d{6} /, '')), brief.source.kind, brief.source.inbox.branch, brief.source.inbox.commit], [[`decided T002: ${saidText('keep the old name (alt: rename)')}`], 'commit', 'gusta', (await git(setup.root, 'rev-parse', 'gusta')).stdout.trim()])
   await implement(second, { 'two.txt': 'T002\n' })
   await submitWork({ ...setup, attempt: second.id })
   await approve(setup, second)

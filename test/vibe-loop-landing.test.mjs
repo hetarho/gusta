@@ -13,6 +13,7 @@ import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { holdIntegration, UNREACHABLE_LIMIT_MS } from '../src/loop-integration.mjs'
 import { publishSessionBranch, retrySessionPush } from '../src/session-publish.mjs'
 import { recoveryText } from '../src/agent-adapter.mjs'
+import { said } from './helpers/inbox.mjs'
 
 // A project that publishes: land `delivery` on a bare remote, push true.
 async function project(t, count = 1) {
@@ -73,7 +74,7 @@ test('a task a unit parks is given back: its doing claim does not keep the sessi
       await vibeTask({ targetRoot: source, tag: options.tag, task: id, step: 'start' })
       await writeFile(path.join(source, 'partial.txt'), 'partial work\n')
       await git(source, 'add', '.'); await git(source, 'commit', '-qm', `${id} partial`)
-      await vibeInbox({ targetRoot: source, step: 'add', tag: options.tag, kind: 'parked', ref: [id], text: 'needs a credential only the owner has' })
+      await vibeInbox({ targetRoot: source, step: 'add', tag: options.tag, kind: 'parked', ref: [id], ...said('needs a credential only the owner has') })
       return { exitCode: 0, result: { kind: 'task', id, outcome: 'parked', pushed: false, next: '' } }
     } })
   assert.equal(result.integration?.ok, true, JSON.stringify({ reason: result.reason, integration: result.integration }))
@@ -180,7 +181,7 @@ test('the last session closes the work of others also when it did nothing itself
   await writeFile(path.join(peer.root, 'peer.txt'), 'peer'); await git(peer.root, 'add', '.'); await git(peer.root, 'commit', '-qm', 'peer work')
   assert.equal((await vibeIntegration({ targetRoot: peer.root, step: 'finish', tag: 'peer0003' })).reason, 'merged')
   const result = await vibeLoop({ targetRoot: root, tag: 'idle0001', provider: 'codex', maxUnits: 1, tasks: ['T001'] }, { ...base, execute: async (options, job) => {
-    await vibeInbox({ targetRoot: options.targetRoot, step: 'add', tag: options.tag, kind: 'parked', ref: [job.brief.taskId], text: 'needs the owner' })
+    await vibeInbox({ targetRoot: options.targetRoot, step: 'add', tag: options.tag, kind: 'parked', ref: [job.brief.taskId], ...said('needs the owner') })
     return { exitCode: 0, result: { kind: 'task', id: job.brief.taskId, outcome: 'parked', pushed: false, next: '' } }
   } })
   assert.equal(result.sessionWorkspace.root, idle.root)

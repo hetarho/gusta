@@ -13,6 +13,8 @@ import { vibeStatus } from '../src/vibe.mjs'
 
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
+import { said } from './helpers/inbox.mjs'
+import { cliLine, gradedText } from '../src/inbox-level.mjs'
 
 // Task-tier checks are timed per command so a check too slow for every task can be moved to the
 // final gate — by a person: the CLI only reports it (status, loop report) and suggests it once.
@@ -74,7 +76,7 @@ test('vibe status shows recent task checks and leaves out a command ARCH moved t
 test('a loop records its task checks and suggests each slow one for the batch gate once', async (t) => {
   const { root } = await fixture(t, 2)
   // The owner already has a suggestion naming one of them: it is not added again.
-  await vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', text: 'move task check `pnpm run build` to the final gate (ARCH batch): earlier run' })
+  await vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', ...said('move task check `pnpm run build` to the final gate (ARCH batch): earlier run') })
   let units = 0
   const result = await vibeLoop({ targetRoot: root, tag: 'tc01', provider: 'codex', maxUnits: 2 }, {
     preflight: async () => ({ ok: true, checks: [] }),
@@ -95,7 +97,7 @@ test('a loop records its task checks and suggests each slow one for the batch ga
   const inbox = readSessions(await git(root, 'show', 'gusta:SESSIONS.md')).inbox.filter((line) => / suggest /.test(line))
   assert.equal(inbox.filter((line) => line.includes('`pnpm run build`')).length, 1, 'already suggested: not added again')
   assert.deepEqual(inbox.filter((line) => line.includes('`pnpm run typecheck`')).map((line) => line.replace(/^- \d{6} /, '')),
-    ['suggest ARCH-2: move task check `pnpm run typecheck` to the final gate (ARCH batch): it averaged 80s over 2 runs'])
+    [`suggest ARCH-2: ${gradedText('speed', cliLine('slowCheck', 'ko', '태스크 검사 `pnpm run typecheck`를 최종 관문(ARCH batch)으로 옮긴다: 2번 도는 동안 평균 80초 걸렸다'))}`])
   assert.ok(!inbox.some((line) => line.includes('test/a.test.mjs')), 'a fast check is never suggested')
 })
 

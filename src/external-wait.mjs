@@ -4,8 +4,8 @@
 // checked — and the loop host checks it without a model and gives the task back to the queue.
 import { runCheckCommand } from './workspace-prepare.mjs'
 import { hostName } from './vibe-coord.mjs'
+import { UNTIL_CLAUSE } from './inbox-level.mjs'
 
-const UNTIL = / — until@([^\s:`]+): `(.+)`$/
 export const WAIT_CHECK_MS = 60000
 export const WAIT_POLL_MS = 60000
 const oneLine = (text) => String(text ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim()
@@ -13,7 +13,7 @@ const oneLine = (text) => String(text ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim
 // The inbox text of a wait: what runs (and what it leaves), then the command and its machine.
 export const waitText = (what, command, host = hostName()) => `${oneLine(what)} — until@${host}: \`${oneLine(command)}\``
 export function waitOf(entry) {
-  const match = entry?.text?.match(UNTIL)
+  const match = entry?.text?.match(UNTIL_CLAUSE)
   return match ? { id: entry.id, line: entry.line, kind: entry.kind, refs: entry.refs, what: entry.text.slice(0, match.index), host: match[1], command: match[2] } : null
 }
 // The waits this machine can check.

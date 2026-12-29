@@ -10,7 +10,7 @@ import { headerReader } from './document-headers.mjs'
 import { inspectWorkspace, git, gitInput, batchShow } from './workspace.mjs'
 import { yymmdd, sections, tableRows, quoteLine, quoteFields, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
 import { activeRows, upsertActive, mergeState } from './state-doc.mjs'
-import { inboxEntries, isStale, GROUP_TAG } from './coord-doc.mjs'
+import { inboxEntries, heldEntries, readSessions, isStale, GROUP_TAG } from './coord-doc.mjs'
 import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, assertCoordinator, assertSessionTag, isDelegated, sessionActivity, hostName } from './vibe-coord.mjs'
 import { designOf } from './interactive-state.mjs'
 import { workingTree, checkKey, cachedPass, recordPass, withHeavyLock, readTimings, taskTimingRows, taskCheckSummary } from './check-cache.mjs'
@@ -841,8 +841,7 @@ export async function vibeStatus(options = {}, injected = {}) {
   const sketch = { pending: local.pending, reviews: local.reviews, ideation: await openPlans(root, local.ideation) }
   const untasked = sketch.pending.length + sketch.reviews.length + sketch.ideation.length > 0
   const inbox = view ? inboxEntries(view.doc.inbox) : local.inbox
-  // parked for the owner, or waiting on work outside any session: neither is started.
-  const parked = new Set(inbox.filter((entry) => ['parked', 'waiting'].includes(entry.kind)).flatMap((entry) => entry.refs))
+  const parked = new Set(heldEntries(view ? view.doc : readSessions(text)).flatMap((entry) => entry.refs))
   const doneFiles = await readdir(path.join(root, 'spec/tasks/done')).catch(() => [])
   const done = new Set(doneFiles.map((file) => file.split('.')[0]))
   const own = result.self && { ...result.self, stale: isStale(result.self, new Date().toISOString()) }
@@ -883,7 +882,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     // settled: nothing to execute and nothing to repair (untasked sketch input may remain).
     // parkedOnly: nothing runnable, nothing to sketch, only parked or blocked work left.
     issues, settled: !executable && !issues.length, parkedOnly: !runnable.length && !untasked && (parked.size > 0 || implementation.blocked.length > 0),
-    ...await comparisonsField(workspace), implementation, sketch, inbox: inbox.slice(0, 3).map(({ id, date, kind, refs, text }) => ({ id, date, kind, refs, text: text.slice(0, 220) })), inboxMore: inbox.length > 3, unfinished,
+    ...await comparisonsField(workspace), implementation, sketch, inbox: inbox.slice(0, 3).map(({ id, date, kind, refs, level, subject, text }) => ({ id, date, kind, refs, level, subject, text: text.slice(0, 220) })), inboxMore: inbox.length > 3, unfinished,
     design, route }
 }
 

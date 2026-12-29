@@ -4,13 +4,14 @@ import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import path from 'node:path'
 import { inspectWorkspace, git, showMany } from './workspace.mjs'
-import { moveLegacyCfg, parseSettings, applySettings, effectiveSettings, readGlobalSettings, SETTINGS, SETTINGS_FILE } from './settings.mjs'
+import { moveLegacyCfg, parseSettings, stateCfg, applySettings, effectiveSettings, readGlobalSettings, SETTINGS, SETTINGS_FILE } from './settings.mjs'
 import { metadata, withMetadata } from './frontmatter.mjs'
 import { lintSpec } from './spec-lint.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { SESSIONS_FILE, EMPTY_SESSIONS, readSessions, splitState, mergeSessions, applyEvent } from './coord-doc.mjs'
+import { cliLine, gradedText } from './inbox-level.mjs'
 import { INBOX_LINE, ISO_UTC, quoteFields, quoteLine, yymmdd } from './spec-format.mjs'
 import { INPUT_REFUSED } from './adapter-input.mjs'
 import { COORD_BRANCH, openCoord } from './coord-branch.mjs'
@@ -23,6 +24,7 @@ const CHANGELOG = new URL('../CHANGELOG.md', import.meta.url)
 // paged a large brief, and the one line that answers all of them.
 const OLD_CAP = /\b(?:1 ?MiB|1048576-char|input)(?: input)? (?:cap|limit)\b/i
 export const CAP_NOTE = 'GUSTA now pages a brief over the adapter input cap inside the built-in adapter, so the workarounds these entries chose for that cap no longer apply: run vibe loop or work run without a command adapter, which keeps task run: routing, usage-limit waits, sign-in checks and reviewer routing. Resolve the entries once read.'
+export const CAP_NOTE_KO = 'GUSTA의 내장 어댑터가 이제 입력 한도를 넘는 brief를 나눠 읽으므로, 이 줄들이 그 한도 때문에 고른 우회 방법은 더 필요하지 않다. 명령 어댑터 없이 vibe loop나 work run을 실행하면 태스크 run: 배정, 사용량 한도 대기, 로그인 확인, 리뷰어 배정이 유지된다. 읽은 뒤 이 줄들을 해소한다.'
 
 // Structural changes between versions, applied in order to the texts a project keeps: spec/STATE.md
 // (`state`), spec/SETTINGS.md (`settings`) and SESSIONS.md on the coordination branch (`sessions`;
@@ -89,13 +91,14 @@ export const MIGRATIONS = [
     run(input) {
       const { sessions } = input
       if (!sessions) return input
-      const note = (line) => INBOX_LINE.exec(line.trim())?.[4] === CAP_NOTE
+      const note = (line) => { const text = INBOX_LINE.exec(line.trim())?.[4]; return Boolean(text) && [CAP_NOTE, CAP_NOTE_KO].some((said) => text.endsWith(said)) }
       const inbox = readSessions(sessions).inbox
       if (inbox.some(note) || input.history?.lines?.some(note)) return input
       const old = inbox.filter((line) => /\badapter\b/i.test(line) && OLD_CAP.test(line) && !line.includes(INPUT_REFUSED))
       if (!old.length) return input
       const refs = [...new Set(old.flatMap((line) => INBOX_LINE.exec(line.trim())?.[3].split(/\s+/) ?? []))].filter((ref) => ref !== '-')
-      const line = `- ${input.today ?? yymmdd()} suggest ${refs.join(' ') || '-'}: ${CAP_NOTE}`
+      const { about, ...parts } = cliLine('oldCapNotes', stateCfg(input.state ?? '').get('lang'), [CAP_NOTE, CAP_NOTE_KO])
+      const line = `- ${input.today ?? yymmdd()} suggest ${refs.join(' ') || '-'}: ${gradedText(about, parts)}`
       return { ...input, sessions: applyEvent(sessions, { type: 'inbox-add', line }).text }
     },
   },
