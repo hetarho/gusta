@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r89 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r90 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -517,6 +517,7 @@ gusta-first: [1, 2, 5]
   - The server removes a work folder, and its branch here and on the remote, once all of these hold →=ARCH-33:
     - its work has landed and it holds no changed and no untracked file
     - no turn or run works in it
+    - no running sketch server shows wireframes from it →=ARCH-33
   - It is checked at the end of every turn of its conversation, besides the times of ARCH-33, and goes without a time of waiting. ← the land branch holds everything the folder held
   - The conversation itself stays →=WEB-25. Its next change of files makes a new work folder from the land branch.
   - The server never removes a work folder that holds work not landed, whether or not its branch is on the remote. ← only the owner knows whether that work is still wanted, and work that goes on would be fetched again at once
@@ -895,11 +896,25 @@ gusta-first: [1, 2, 5]
     |---|---|
     | Screen | language, theme, device notifications, add to home screen, voice mode |
     | GUSTA | GUSTA settings →=WEB-44, agent tools |
-    | Connection | pair another device, preview domain, external access |
+    | Connection | external access, add a device, preview domain |
   - Settings opens on Screen. A link that leads to one part opens Settings on the tab of that part.
   - Only the place of a part changes. What a part shows and does stays its own decision's.
   - The tab line stays in place while the parts under it scroll.
   - A tab none of whose parts is shown to this session is not drawn.
+- WEB-62 [o] The Connection tab →=WEB-61 shows the state of external access and of adding a device. Each choice, code and approval stands in a sheet →=WEB-37 that a button opens.
+  - The external access card holds, in this order: how many sessions are active, one line on what external access is for, the button Allow external access, the waiting requests, the active sessions, the line of devices that may reconnect and the line of the external address.
+  - Without a connected external host name →=WEB-30 the card says that external access is off and offers only to connect one. The steps of a connection or a disconnection, the reason of a failed one with what it offers, and the words of a name set by hand stay on the card.
+  - Allow external access opens one sheet that goes through three states. ← a code or a request that appears between other controls is not noticed
+    - Scope: the choices of WEB-31 and the button Make a code. It cannot be pressed before a project is chosen. Every opening starts with the choices WEB-31 names as the first ones.
+    - Code: the code, the time it has left, the external address to open, the chosen scope and idle time, and Cancel the code. An expired code says so and offers a new one with the same choices.
+    - Approval: when the code it shows was entered, the same sheet shows what WEB-31 lists to compare and the lobby reading, with Refuse and Approve. The sheet closes once the server took the answer, and shows the reason when it did not.
+  - Closing the sheet cancels no code. While the page still holds the digits, the card has one line that opens the code again. ← a push down by mistake must not cost a new code
+  - A request that waits while its sheet is not open, a reconnect request →=WEB-52 included, is one line on the card that opens the approval. The sheet never opens by itself over something else. ← an approval must not appear under a finger that was about to press another thing
+  - A request that ended while its approval is shown says so in the sheet, and Refuse and Approve are gone.
+  - An active session is one compact card with the device's label, its scope and lobby reading, its start and idle time →=WEB-31, and End. End all stands with the sessions when there are two or more.
+  - The devices that may reconnect are one line with their number. It opens a sheet that lists them as WEB-52 says. Without such a device there is no line.
+  - The address of a connected host name is one line that opens a sheet with the host name and Disconnect.
+  - Adding a device of the owner →=WEB-5 has a card of its own, named for the owner's own device. It says that the device is registered for lasting use on the private network, unlike external access. Its button opens a sheet that shows the pairing code and the time it has left. Closing that sheet drops the digits, and the next opening makes a new code. ← a button that only said Get a code did not tell which of the two codes it gives
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta vps`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -925,7 +940,7 @@ gusta-first: [1, 2, 5]
 - tabs: owner(changes the tab ⇒ others go on | closes it ⇒ among the past ones, work goes on) → server keeps the open tabs → every paired device
 - past conversations: owner(button at the end of the tab line) → sheet(newest first) → conversation(its tab opens with the press, read, no session) → message ⇒ continued from its native session or the saved history
 - external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
-- external session: trusted device(scope | lobby's conversation | idle time → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(idle time since the last use | log-out | ended from a trusted device | host name disconnected | restart)
+- external session: trusted device(Allow external access → sheet: scope | lobby's conversation | idle time → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(idle time since the last use | log-out | ended from a trusted device | host name disconnected | restart)
 - external reconnect: session ends by its idle time → external page(Reconnect) → trusted device(notification → confirmation number) → owner(approve ⇒ new session with the same scope | refuse ⇒ code again | no answer ⇒ asks again, 3 in a row ⇒ code again)
 - external rights: external session commands a room ⇒ room marked → project asks → card(always allow not applied) → trusted device answers → trusted device closes the marked conversations and starts a new one ⇒ mark ends
 - orchestrator choice: owner(model control in the input box) → sheet(tool: automatic | one that can run · model: automatic | one of the tool) → kept on the server → next turn(model ⇒ same native session | tool ⇒ new session from the saved history)
@@ -963,6 +978,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r90 261229 WEB-41✎ WEB-61✎ WEB-62+ External access and pairing laid every choice, code and session out on the tab → a card for each with its state, and a sheet for choices, code and approval. Connection tab in the order pair another device, preview domain, external access → external access, add a device, preview domain. A landed work folder was removed while a sketch was shown from it → stays until the sketch server ends.
 - r89 261229 WEB-9✎ WEB-20✎ WEB-21✎ WEB-46✎ A move waits without a limit for every open answer, with a button to move now → waits for none, cuts the open turns and lets them go on. A project's older GUSTA updated only by the owner's press in each room → by the server itself after its start, with the button left for one that failed. A cut turn in a held room waits for the update → goes on after the try, also when the update could not run.
 - r88 261228 WEB-36✎ The plan's bar and the pill counted finished steps of all steps → the bar has one part for each step as wide as its amount, and both show the share done as a percentage.
 - r87 261228 WEB-6✎ A difference in the reports and STATE alone counted as none for a preview alone → for a preview as for a session.

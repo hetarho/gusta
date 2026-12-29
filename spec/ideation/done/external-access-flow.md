@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION external-access-flow
-> st:open@261229 | stage:2 | External access in Settings works like an ordinary product: one button, a sheet that asks the scope and then shows the code, and active sessions as tidy cards
+> st:converted@261229 | stage:2 | External access in Settings works like an ordinary product: one button, a sheet that asks the scope and then shows the code, and active sessions as tidy cards
 
 ## vision
 The Connection tab of Settings shows every choice of external access at once (scope, lobby reading, idle time), and a code or a request appears as a block that was not there before. The active sessions are a tall list of plain text lines. The first card, Pair another device with its button Get a code, does not say what the code is for.
@@ -26,7 +26,7 @@ Owner's request (261229): find out what Get a code at the top of Connection is; 
 - -
 
 ## domains
-- [o] WEB: how the external access section issues, approves and lists sessions
+- [o] WEB: how the external access section issues, approves and lists sessions →WEB
 
 ## open
 - -
