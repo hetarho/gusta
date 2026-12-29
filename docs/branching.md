@@ -30,7 +30,7 @@
 
 **Yammy 후보.** `vibe yammy open`과 `next`는 같은 기준에 별도 작업 공간과 `yammy/<tag>/<번호>`를 만듭니다. 선택 전에는 일반 기획·통합·배포 흐름에 들어가지 않습니다. 원격의 `yammy/<tag>/<번호>` 브랜치는 검토를 마친 후보뿐입니다. 멈춘 실행의 기록과 미검토 커밋은 `session-push`에 따라 브랜치 밖 `refs/gusta/yammy/<tag>/`에 올라가 다른 기기가 이어 갑니다. `pick`은 고른 변경만 새 작업 공간으로 옮기고, 이후 단독 검수와 반영은 프로젝트 설정을 따릅니다. [선택과 배포](self-improve.md)
 
-**작업 브랜치 보존.** 원격이 있으면 세션이 끝날 때 작업 브랜치를 올립니다. loop 종료 보고서로 커밋이 바뀌면 그 커밋도 올립니다. 원격 land는 `push`와 `land-via`를 따릅니다. `push: false`여도 작업 브랜치 push에 반응하는 CI나 미리보기는 실행될 수 있습니다. 영수증의 `sessionBranch`에서 실제 브랜치와 SHA, 실패 시 이유를 확인합니다.
+**작업 브랜치 보존.** 원격이 있으면 세션이 끝날 때 작업 브랜치를 올립니다. 원격 land는 `push`와 `land-via`를 따릅니다. `push: false`여도 작업 브랜치 push에 반응하는 CI나 미리보기는 실행될 수 있습니다. 영수증의 `sessionBranch`에서 실제 브랜치와 SHA, 실패 시 이유를 확인합니다.
 
 기존 프로젝트에도 설정을 따로 적지 않았다면 기본값이 적용됩니다. 작업 브랜치를 자동으로 올리지 않으려면 `land-via: merge`, `push: false`, `session-push: false`를 함께 쓰세요. `push: true`이거나 PR 방식이면 반영에 필요한 브랜치를 계속 올립니다. 취소·실패·충돌로 멈춰도 커밋된 작업은 종료 시점에 작업 브랜치로 올립니다. 비밀값 격리에 실패한 커밋만 올리지 않습니다.
 
@@ -114,7 +114,7 @@ on:
 
 | 멈춘 이유 | 할 일 |
 | --- | --- |
-| 수리를 두 번 이어 해도 실패가 줄지 않음 | 보고서가 적은 실패를 고친 뒤 `vibe integration finish` |
+| 수리를 두 번 이어 해도 실패가 줄지 않음 | 수리 태스크와 실행 요약이 적은 실패를 고친 뒤 `vibe integration finish` |
 | 환경 실패(`prepare:` 실패, 명령·스크립트 없음) | 환경을 고친 뒤 `vibe integration finish` |
 | 마감 시각·예산 소진, 취소, 수리 주차 | 새 시간이나 결정을 주고 `vibe integration finish` |
 | land와 병합한 작업이 충돌 | 세션 브랜치에 land를 병합해 풀고 다시 병합 |
@@ -180,7 +180,7 @@ npx @haeram/gusta vibe integration finish --tag <tag> --no-push
 
 ## 검증과 push
 
-- **태스크마다**: 변경 영향 단위 테스트와 1분 안에 끝나는 빠른 검사만, 커밋 직전에 한 번 돌립니다(같은 트리는 캐시). 테스트는 스크립트 이름이 아니라 격리 범위·의존성으로 분류하고, 실행하지 않은 통합 테스트는 result limits에 남겨 마감의 전체 검사에 넘깁니다. E2E 명령은 태스크 단계에서 실행하지 않습니다(아래 [E2E](#e2e)). `vibe check --tier task`는 ARCH batch 단계에만 있는 명령(전체 스위트)을 거절하고, 5분 넘는 태스크 검사에는 `slow`·`hint`를 붙입니다(사용자가 별도 실행을 명시하면 `--allow-final`). 명령별 시간은 runtime `timings.json`에 남아, 평균 60초가 넘는 명령은 `vibe status`의 `taskChecks.slow`와 loop 보고서에 나오고 loop가 끝날 때 batch로 옮기자는 inbox `suggest`가 한 번 남습니다 — 옮길지는 사람이 정합니다.
+- **태스크마다**: 변경 영향 단위 테스트와 1분 안에 끝나는 빠른 검사만, 커밋 직전에 한 번 돌립니다(같은 트리는 캐시). 테스트는 스크립트 이름이 아니라 격리 범위·의존성으로 분류하고, 실행하지 않은 통합 테스트는 result limits에 남겨 마감의 전체 검사에 넘깁니다. E2E 명령은 태스크 단계에서 실행하지 않습니다(아래 [E2E](#e2e)). `vibe check --tier task`는 ARCH batch 단계에만 있는 명령(전체 스위트)을 거절하고, 5분 넘는 태스크 검사에는 `slow`·`hint`를 붙입니다(사용자가 별도 실행을 명시하면 `--allow-final`). 명령별 시간은 runtime `timings.json`에 남아, 평균 60초가 넘는 명령은 `vibe status`의 `taskChecks.slow`와 실행 요약에 나오고 loop가 끝날 때 batch로 옮기자는 inbox `suggest`가 한 번 남습니다 — 옮길지는 사람이 정합니다.
 - **전체 검사**: [마감](#마감)에서 고정한 후보에 한 번 실행합니다. 실패 뒤에는 실패·영향·미실행을 확인하고 유효한 성공은 재사용합니다. 같은 후보의 CI는 한 번 기다리고, 조회할 수 없으면 unchecked와 확인할 SHA/URL을 남깁니다.
 - 단계는 ARCH의 task/batch/CI와 실제 의존성으로 정합니다. task는 작은 영향 검사, batch는 마감 후보의 전체 검사, 선언한 지원 호환 검사는 CI입니다. 자동 E2E는 어느 로컬 단계에도 두지 않습니다(아래 [E2E](#e2e)). `/gusta update`는 실제 테스트·스크립트·설정·시간과 중복 비용을 필수 감사합니다. 세부 절차는 [공유 검증 계약](../skills/gusta-start/references/verification.md)에 있습니다.
 

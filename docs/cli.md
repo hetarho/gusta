@@ -298,6 +298,7 @@ npx @haeram/gusta vibe status --tag k3f9        # 다른 세션·기기(브랜�
 npx @haeram/gusta vibe status --tag k3f9 --compact --json   # 시작 대화용 태스크 표
 npx @haeram/gusta vibe loop --tag k3f9 --dry-run --compact --json  # 같은 배정이 이어지면 한 번만 표시
 npx @haeram/gusta vibe status --section route   # 스킬을 고를 때 볼 것만: route·settings.unset·attention·counts.inbox (진입 스킬 gusta가 씀)
+npx @haeram/gusta vibe status --section progress   # 남은 태스크 수(remaining)·lane마다의 상태(lanes)·working·waiting만
 npx @haeram/gusta vibe brief T012                # 태스크가 기대는 결정 블록·전역 규칙·flow·constraints·stale base 이후 chg
 npx @haeram/gusta vibe sketch serve tag-filter  # gusta-sketch 와이어프레임(.tmp/sketch/tag-filter/)을 127.0.0.1 포트 하나로 — 살아 있으면 재사용, 기본 8시간 뒤 종료
 npx @haeram/gusta vibe sketch status            # 기록된 스케치 서버와 alive
@@ -318,10 +319,17 @@ npx @haeram/gusta vibe task start T012 --tag k3f9  # 단독 선점: 조정 브�
 npx @haeram/gusta vibe task done T012 --tag k3f9   # done@날짜·tasks/done 이동·STATE 행·next, 조정 브랜치에 log·unlanded (미체크·빈 result면 거절, 커밋은 호출자)
 npx @haeram/gusta vibe task gaps T012 T013       # 빈틈 읽기: 태스크마다 읽기 전용 세션 하나가 남은 결정(open)과 충돌(conflicts)을 돌려줌 ([옵션](#빈틈-읽기), --dry-run은 배정만)
 npx @haeram/gusta vibe claim --tag a1b2 --task T001 # 조정 브랜치에서 선점만 (push 대상·깨끗한 트리 불필요). 거절이면 exit 1과 claim.owner·reason(claimed|unlanded)
-npx @haeram/gusta vibe inbox add --kind decided --ref T012 --text '<question> → <choice> (alt: <a>)'  # 결정함 한 줄 (날짜는 CLI, 따옴표·|가 섞이면 --file <path>)
-npx @haeram/gusta vibe inbox list --kind parked     # 결정함 보기 (--ref로 좁힘) — 줄마다 id
-npx @haeram/gusta vibe inbox resolve --id <id> --log 'confirmed T012'  # owner가 확인한 줄 삭제 + log 한 줄 (--line·--file도)
-npx @haeram/gusta vibe inbox rewrite --file <path>  # 저장된 줄의 본문만 한 번에 교체: 파일 한 줄에 `<id> <새 본문>` (날짜·kind·refs·until 유지, 결과에 id→newId와 건너뛴 id·이유). inbox 번역 요청은 `/gusta start`가 이 명령 한 번으로 합니다
+npx @haeram/gusta vibe inbox add --kind decided --ref T012 --about experience --why '<owner가 골라야 하는 이유>' --result '<승인하면 제품이 어떻게 되는지>' --detail '<질문·고른 안·다른 안·이유>'  # 결정함 한 줄 (날짜·단계는 CLI). --tag <tag> 가능
+npx @haeram/gusta vibe inbox add --kind waiting --ref T012 --about quality --file <path> --until '<command>'  # 따옴표가 섞이면 파일에 why:·result:·detail: 세 줄. --until은 parked|waiting의 원인이 사라졌는지 확인하는 명령
+npx @haeram/gusta vibe inbox add --line '<완성된 줄>'  # 이미 완성된 한 줄 (--kind·--ref 없이)
+npx @haeram/gusta vibe inbox list --kind parked --ref T012 --level 1  # 결정함 보기 — 줄마다 id, --level 1|2|3|4|none, --no-fetch 가능
+npx @haeram/gusta vibe inbox approve --id <id>      # owner의 승인 (--id 여러 번, --tag 가능)
+npx @haeram/gusta vibe inbox reject --id <id>       # owner의 거절
+npx @haeram/gusta vibe inbox approve --level 3 --dry-run  # 단계 전체(2|3|4) 승인: --dry-run은 수만 보여 주고 --yes로 실행, --ids <id,...>는 그 줄만
+npx @haeram/gusta vibe inbox undo --answer <answer-id>   # 그 답을 되돌림
+npx @haeram/gusta vibe inbox requests               # 기다리는 요청 목록, --take는 요청문 하나로 가져감
+npx @haeram/gusta vibe inbox resolve --id <id> --log 'confirmed T012'  # owner가 확인한 줄 삭제 + log 한 줄 (--line·--file·--tag도)
+npx @haeram/gusta vibe inbox rewrite --file <path> --tag <tag>  # 저장된 줄의 본문만 한 번에 교체(번역·등급 매기기). 파일 한 줄에 `<id> <새 본문>` 또는 {"id","about","why","result","detail"} JSON. inbox 번역 요청은 `/gusta start`가 이 명령 한 번으로 합니다
 npx @haeram/gusta vibe log --text 'fix settings: typo'  # 활동 기록 한 줄 (최신 20줄 유지, 본문 없으면 목록)
 npx @haeram/gusta vibe checkpoint --tag k3f9    # 작업 트리 스냅샷을 wip/k3f9로 (현재 브랜치는 그대로)
 npx @haeram/gusta vibe checkpoint --tag k3f9 --handoff --next 'continue pending verification' --json
@@ -371,6 +379,10 @@ batch/group 검사(`vibe check --tier batch|group`)이 실패하면 결과의 `n
 원격에서 이어갈 현재 상태만 요청하면 `checkpoint --handoff`를 씁니다. 최종 검증·병합·수정 없이 WIP 브랜치를 원격에 보존하고, land 반영용 SETTINGS push가 꺼져 있어도 인계 push를 시도합니다. 결과의 원격 브랜치·커밋·`verification.status: unverified`·다음 작업을 함께 전달합니다.
 
 통합 브랜치 이름은 SETTINGS `integration`(기본 `auto`=`<land>-next`)입니다. 병합이 멈추는 이유, 마감의 순서와 멈췄을 때 할 일은 [통합 브랜치](branching.md#통합-브랜치)에 있습니다.
+
+결정함 줄에는 누가 판단해야 하는지를 나타내는 1~4단계가 붙습니다. `--about`의 주제로 CLI가 정하며(1단계는 제품 방향·비용·데이터 삭제·개인정보·보안), 단계 없이 저장된 옛 줄은 `none`이고 단계 전체 승인에 들지 않습니다. 주제별 단계는 `vibe inbox --help`를 보세요.
+
+`approve`·`reject`는 모델을 부르지 않고 아무것도 시작하지 않습니다. `decided` 승인과 `suggest` 거절은 줄을 지우고 log를 남기며, 나머지 답은 요청으로 남아 기획이 가져갈 때까지 `undo`할 수 있습니다. 답을 받지 않는 줄 같은 세부는 `vibe inbox --help`를 보세요.
 
 세션 기록(`beat`·`claim`·`inbox`·`log`와 `task`의 선점·완료)은 `spec/STATE.md`가 아니라 [조정 브랜치](branching.md#조정-브랜치)(SETTINGS `coord`, 기본 `gusta`)의 `SESSIONS.md`에 쓰입니다. 이 기록은 커밋할 것이 없고(`task`가 고친 태스크 파일·STATE의 커밋만 호출자 몫), 원격이 있으면 CLI가 그 브랜치만 올립니다(SETTINGS `coord-push`, 기본 true — 실패해도 작업을 막지 않고 결과에 `unpublished`). 작업 묶음의 워커·리뷰어 checkout에서는 거절합니다. `vibe status`는 조정 브랜치를 원격과 맞춘 뒤 다음을 함께 돌려줍니다.
 
@@ -511,7 +523,7 @@ gusta agents strengths restore    # 지난 갱신 전의 표로 되돌림
 | `launch` (`vibe loop --dry-run`) | `{command, wait}` — `command`는 이번 실행을 시작할 정확한 loop 명령 줄, `wait`는 기다리는 방법 한 문장(하네스에 완료 알림을 주는 백그라운드 도구가 있으면 그것으로, 없으면 blocking 호출 한 번. sleep하며 반복 조회하지 않음) |
 | `objectiveComplete` (`vibe loop` 결과·종료 알림·`loop.json`) | 요청한 범위가 막힘 없이 끝났을 때만 `true`인 계산 값. 판단할 수 없으면 `false` |
 | `continuation` (같은 곳) | `kind`(`done`·`run`·`user`)·`next`(영어 지시 한 줄)·`command`(`kind`가 `run`일 때만: 다음에 실행할 정확한 한 줄). `done`은 보고만, `run`은 `command`를 실행하고 기다림, `user`는 `next`("report to the user:"로 시작)를 사용자에게 보고. 조건은 [종료 영수증](autopilot.md#종료-영수증과-이어가기) |
-| `route` | 실제 dispatch의 `{tool, model, effort, source, recommended}` — loop의 manifest `dispatches[]`·`unit-route` 이벤트·단위 job, `work run`의 attempt `dispatch.route`·`workerRoute`·어댑터 payload. 보고서 done 줄은 `추천 → 실제`(같으면 실제만), 한도로 옮겼으면 뒤에 `(← claude limit, resets 15:45)` |
+| `route` | 실제 dispatch의 `{tool, model, effort, source, recommended}` — loop의 manifest `dispatches[]`·`unit-route` 이벤트·단위 job, `work run`의 attempt `dispatch.route`·`workerRoute`·어댑터 payload. |
 
 **사용량 한도 폴백.** 내장 어댑터(`bin/gusta-agent-adapter.mjs`)는 실패를 분류합니다: `usage-limit`(범위 `tool` 또는 `family` — Claude session·weekly는 도구 전체, Opus·Sonnet은 계열)·`rate-limit`·`overloaded`·`auth`이면 stdout에 `{"failure":{kind, scope, tool, family?, model?, resetAt?, message}}` 한 줄을 쓰고 종료 코드 75로 끝납니다(그 밖은 1). 리셋은 Claude `resetsAt`, 없으면 "resets 3:45pm"(로컬, 지난 시각이면 다음 날), Codex "Try again at …"이고, 모르면 30분에서 같은 대상이 반복될 때마다 두 배(최대 5시간)입니다. `usage-limit`·`rate-limit`은 clone 공용 `<git common dir>/gusta/v1/limits.json`(`{tool, family?, reason, resetAt, since, source, hits}`)에 남아 모든 worktree의 `vibe loop`·`work run`·`vibe ab run`·`work scout`·preflight probe가 피하고, 리셋이 지나면 풀립니다. 그런 실패는 `vibe loop`의 단위·사다리·연속 실패와 `work run`의 `max-task-runs`에 세지 않고 같은 태스크를 정책의 도구 안 다음 조합으로 다시 띄웁니다(`overloaded`는 같은 조합 1회 재시도 뒤, `auth`는 그 도구를 이번 실행에서 빼고 결정함에 parked). 모두 막히면 `vibe loop`은 첫 리셋이 작업 시간 안이면 모델 호출 없이 기다리고(이벤트 `limit-wait`, manifest `limitWait`), 아니면 `reason:'usage-limit'`·`hint`("<도구> <시각>까지 사용량 한도 — 그 뒤 다시 실행하세요", 알림 attention)로 멈춥니다. `work run`은 `--limit-wait-ms`(기본 5시간) 안의 리셋만 기다리고 아니면 `outcome:'usage-limit'`·`limit`·`hint`로 끝나며, 이후 `work next`는 `action:'usage-limit'`으로 결정함에 남기고 마감하라고 안내합니다. 기록은 loop manifest·결과 `usageLimits[]`, `work run` 결과 `limitHits[]`, 이벤트 `limit-hit`·`route-fallback`·`limit-stop`입니다.
 
@@ -611,5 +623,5 @@ npx @haeram/gusta vibe yammy journal --file <name.jsonl> --json
 
 1. `gusta outdated`로 설치 버전·최신 버전·그 사이 변경(`changes`)을 봅니다. 그다음 `gusta install --dry-run` → `install` → `check`. 설치는 `.claude/skills`·`.codex/skills`·`.codex/gusta`·`.agents/skills`·`.agents/gusta` 중 선택한 경로와 잠금 파일을 갱신하고, 로컬에서 고친 스킬 파일은 충돌로 보고하며 `--force` 없이 덮어쓰지 않습니다. STATE가 있으면 등록 표시도 갱신합니다. SETTINGS `agent-block`이 true인 프로젝트는 `install` 뒤 `agent-block`으로 지침 파일의 gusta 블록도 갱신해야 `check`가 통과합니다.
 2. `lint`로 기존 문서를 검사합니다. 새 검사는 기존 문서를 오류로 만들지 않고 경고·검토 후보로 알립니다.
-3. `gusta migrate --dry-run` → `migrate`로 구조 변경을 이관합니다(예: STATE cfg push·plan → `spec/SETTINGS.md`, STATE의 `active`·`inbox`·`log` → 조정 브랜치의 `SESSIONS.md` — 결과 `sessions`에 옮긴 섹션과 커밋). 여러 번, 여러 checkout에서 실행해도 결과가 같습니다 — 조정 브랜치 히스토리에 한 번이라도 있던 inbox·log 줄은 다시 옮기지 않고(그 뒤 해소된 줄이 되살아나지 않게), 조정 브랜치가 이미 있으면 옛 active 행은 버립니다(세션이 다시 등록합니다. 결과 `sessions.dropped`). `coord` 이름(기본 `gusta`)의 코드 브랜치가 이미 있으면 거절하므로 `vibe settings --set coord=<다른 이름>` 뒤 다시 실행합니다. 옛 버전 CLI와 새 버전은 서로의 선점을 보지 못하니 한 프로젝트의 모든 기기를 함께 올립니다. `spec/FORMAT.md`는 이전에 설치된 템플릿(커밋된 lock·설치 사본, Git에서 읽음)과 줄 단위로 대조해, 이전 템플릿 그대로인 줄만 새 템플릿으로 바꾸고 프로젝트가 쓰거나 고친 줄은 그대로 남깁니다(결과 `applied`의 `format-template`). 남은 차이는 `format.missing`(새 패키지 줄)과 `format.extra`(줄마다 `provenance`: `previousTemplate`·`projectOwned`·`unknown`)로 보고하며, 이전 템플릿을 알 수 없으면(`unknown`) 아무것도 바꾸지 않습니다. 새 줄은 옮기고 프로젝트가 고친 규칙은 남깁니다. `unset`이 있으면 `/gusta init`으로 정합니다. FORMAT에 옮기기 전까지 스킬은 프로젝트 FORMAT에 없는 표기(예: `→!`·`→=`·`→~`)를 쓰지 않습니다.
+3. `gusta migrate --dry-run` → `migrate`로 구조 변경을 이관합니다(예: STATE cfg push·plan → `spec/SETTINGS.md`, STATE의 `active`·`inbox`·`log` → 조정 브랜치의 `SESSIONS.md` — 결과 `sessions`에 옮긴 섹션과 커밋). 여러 번, 여러 checkout에서 실행해도 결과가 같습니다 — 조정 브랜치 히스토리에 한 번이라도 있던 inbox·log 줄은 다시 옮기지 않고(그 뒤 해소된 줄이 되살아나지 않게), 조정 브랜치가 이미 있으면 옛 active 행은 버립니다(세션이 다시 등록합니다. 결과 `sessions.dropped`). `coord` 이름(기본 `gusta`)의 코드 브랜치가 이미 있으면 거절하므로 `vibe settings --set coord=<다른 이름>` 뒤 다시 실행합니다. 옛 버전 CLI와 새 버전은 서로의 선점을 보지 못하니 한 프로젝트의 모든 기기를 함께 올립니다. `spec/FORMAT.md`는 이전에 설치된 템플릿(커밋된 lock·설치 사본, Git에서 읽음)과 줄 단위로 대조해, 이전 템플릿 그대로인 줄만 새 템플릿으로 바꾸고 프로젝트가 쓰거나 고친 줄은 그대로 남깁니다(결과 `applied`의 `format-template`). 남은 차이는 `format.missing`(새 패키지 줄)과 `format.extra`(줄마다 `provenance`: `previousTemplate`·`projectOwned`·`unknown`)로 보고하며, 이전 템플릿을 알 수 없으면(`unknown`) 아무것도 바꾸지 않습니다. 새 줄은 옮기고 프로젝트가 고친 규칙은 남깁니다. `spec/reports/`가 남은 프로젝트에서는 `migrate`가 추적 중인 보고서를 지우며 내용은 Git 이력에 남습니다(결과 `applied`의 `reports-removed`). 추적되지 않았거나, 커밋하지 않은 변경이 있거나, 그 tag의 세션이 조정 기록에 등록된 채 열려 있는(`to:-`) 보고서는 남기고 이름을 알립니다(`reports.kept`). `unset`이 있으면 `/gusta init`으로 정합니다. FORMAT에 옮기기 전까지 스킬은 프로젝트 FORMAT에 없는 표기(예: `→!`·`→=`·`→~`)를 쓰지 않습니다.
 4. 버전별 이관 항목은 [CHANGELOG](../CHANGELOG.md)에 있습니다.
