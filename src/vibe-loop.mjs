@@ -693,9 +693,9 @@ export async function vibeLoop(options = {}, injected = {}) {
   const limitHits = [], limitNotes = new Map(), loginParked = new Set()
   let limitWait = null, limitStop = null
   // heldByOthers: what this run needs and other sessions hold, as the last boundary saw it (sessionHolds). heldWait: the
-  // wait for it in progress. unit: what a run without a scope works on and reserved, { lane, ids }. pausedAt: the beat
-  // after which a wait last paused this session at the shared gate.
-  let heldByOthers = [], heldWait = null, unit = null, scopeReserved = false, pausedAt = null
+  // wait for it in progress. unit: what a run without a scope works on and reserved, { lane, ids }. paused:
+  // whether that wait has this session paused at the shared gate since its last claim.
+  let heldByOthers = [], heldWait = null, unit = null, scopeReserved = false, paused = false
   // heldSeen: every task the run found held elsewhere, also when it was freed since. unpublished: why the remote lacks
   // what this session holds, { reason, error?, tries }. unsent: it lacks a reservation or its end. unreleased:
   // what the remote still has of this session after its end.
@@ -790,7 +790,12 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (!rowOpen || beating || deps.now() - beatAt < REFRESH_MINUTES * 60000) return
     beatAt = deps.now()
     beating = Promise.resolve().then(() => deps.beat({ targetRoot: root, tag: options.tag }))
-      .catch((caught) => event('coord-beat-error', { error: caught.message })).finally(() => { beating = null })
+      .catch((caught) => event('coord-beat-error', { error: caught.message }))
+      // A beat registers this session at the shared gate again: a wait stays paused there until it ends.
+      .then(() => { if (externalWait || heldWait) return pauseForWait() }).finally(() => { beating = null })
+  }
+  const pauseForWait = async () => {
+    if (deps.integration) await deps.pauseIntegration(context, options.tag, externalWait ? 'external-wait' : 'held-wait').catch((caught) => event('integration-pause-error', { error: caught.message }))
   }
   // What the host writes down or sends holds no value of a toolkit secret.
   const redacted = (value) => secretGuard?.names.length ? JSON.parse(secretGuard.redact(JSON.stringify(value))) : value
@@ -1444,11 +1449,12 @@ export async function vibeLoop(options = {}, injected = {}) {
     await save()
     await copyOut('wait')
     await event('external-wait-idle', externalWait)
-    if (deps.integration) await deps.pauseIntegration(context, options.tag).catch((caught) => event('integration-pause-error', { error: caught.message }))
+    await pauseForWait()
     try {
       while (deps.now() < until) {
         await deps.sleep(Math.min(Number(options.waitPollMs ?? WAIT_POLL_MS), until - deps.now()), controller.signal)
         refreshRow()
+        if (beating) await beating
         if (stopped) return false
         if (await present(stopFile)) { if ((await readFile(stopFile, 'utf8')).trim() !== 'stop-after-unit') stop('stop-file'); return false }
         await applyRequests()
@@ -1456,7 +1462,11 @@ export async function vibeLoop(options = {}, injected = {}) {
         if (await recheckWaits()) return true
       }
       return false
-    } finally { externalWait = null }
+    } finally {
+      // A renewal under way pauses before the wait is over, never after the next claim.
+      if (beating) await beating
+      externalWait = null
+    }
   }
   // The reservation of this run (ARCH-53). A task held elsewhere is named once in an event for each holder.
   const reservedHere = new Set()
@@ -1491,7 +1501,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       let result
       // The claim registers this session at the shared gate again: a wait pauses it anew.
-      pausedAt = null
+      paused = false
       try { result = await deps.hold({ ...options, targetRoot: root, task: undefined, lanes: plan.lanes, tasks: plan.tasks, mode: 'autopilot' }) }
       catch (caught) {
         if (!(caught instanceof ClaimError) || !caught.task || caught.task === needed || barred.has(caught.task)) throw caught
@@ -1575,14 +1585,10 @@ export async function vibeLoop(options = {}, injected = {}) {
     heldWait = { until: new Date(until).toISOString(), waits }
     phase = 'held-wait'
     if (changed) { await save(); await event('held-wait', heldWait) }
-    if (entering) { pausedAt = null; await copyOut('wait') }
+    if (entering) { paused = false; await copyOut('wait') }
     refreshRow()
     if (beating) await beating
-    // A beat registers this session at the shared gate again.
-    if (deps.integration && pausedAt !== beatAt) {
-      pausedAt = beatAt
-      await deps.pauseIntegration(context, options.tag, 'held-wait').catch((caught) => event('integration-pause-error', { error: caught.message }))
-    }
+    if (!paused) { paused = true; await pauseForWait() }
     await deps.sleep(Math.min(HOLD_WAIT.pollMs, until - deps.now()), controller.signal)
     return true
   }
@@ -2061,7 +2067,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       // A reservation or its end that the remote lacks is sent again, also while the run only waits.
       if (unsent) {
-        pausedAt = null
+        paused = false
         const sent = await deps.hold({ ...options, targetRoot: root, task: undefined, tasks: undefined, lanes: undefined, mode: 'autopilot' }).catch(() => ({ unpublished: true }))
         unsent = notSent(sent)
         for (const lost of sent?.lost ?? []) await nameHeld(lost)
@@ -2138,6 +2144,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         reason = finished === 'parked-only' && (await inboxNow()).some((entry) => entry.kind === 'waiting') && !(await heldNow()).some((entry) => entry.kind !== 'waiting' && entry.refs.some((ref) => TASK_ID.test(ref) && inScope(ref))) ? 'external-wait' : finished
         break
       }
+      if (heldWait && beating) await beating
       heldWait = null
       // A unit ends inside the work window. An explore unit needs its whole timebox, so it starts
       // only when the timebox still fits; any other task fits and is cut at the window if need be.

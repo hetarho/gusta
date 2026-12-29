@@ -112,6 +112,26 @@ for (const tasks of ['T002,T003', undefined]) test(`a run left with waiting task
   assert.equal(await reserved(root), undefined)
 })
 
+test('a wait for outside work that passes the first renewal keeps the row alive and the session paused at the shared gate until it ends', async (t) => {
+  const root = await project(t, 1), over = path.join(path.dirname(root), 'job.done')
+  // As the shared gate has it: a beat or a claim joins as working, the wait pauses.
+  let gate = null, launched = false
+  const beats = [], seen = []
+  const { result, units, sleeps } = await run(root, { tasks: 'T001' }, { step: 20 * MINUTE,
+    integration: async () => ({ ok: true, verified: true, landed: null, pushed: null }), pauseIntegration: async (context, tag, reason) => { gate = `paused ${reason}` },
+    beat: async (options) => { beats.push(options.end ? 'end' : options.mode ?? 'refresh'); const row = await vibeBeat(options); gate = 'working'; return row },
+    claim: async (options) => { const taken = await vibeClaim(options); gate = 'working'; return taken },
+    waited: async () => { seen.push(gate); if (seen.length === 4) await writeFile(over, 'done') },
+    unit: async (id) => {
+      if (launched) { assert.equal(gate, 'working'); return }
+      launched = true
+      return { exitCode: 0, result: { kind: 'task', id, outcome: 'blocked', pushed: false, next: '', blocker: { dependency: 'the build job', resume: 'collect its output', until: `test -f ${over}` } } }
+    } })
+  assert.deepEqual([result.reason, units.length, sleeps.length], ['scope-done', 2, 4], result.error)
+  assert.ok(beats.includes('refresh'), beats.join())
+  assert.deepEqual(seen, Array(4).fill('paused external-wait'))
+})
+
 test('the model probe waits for the first unit while other sessions hold everything, the other checks do not', async (t) => {
   for (const [tasks, claim, expected, reason] of [
     ['T002', { task: 'T001' }, ['checks', 'sleep', 'probe', 'unit T002'], 'scope-done'],
