@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T10:15Z | T817 | gusta-session-start-yamrun1-bd521590 | d70869ba39a4 | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T10:18Z | - | gusta-session-start-yamrun1-bd521590 | d70869ba39a4 | b1a81a369dd0099ed371abba |
 | qcoord | srv2304254 | autopilot | 2026-12-29T10:15Z | 2026-12-29T10:15Z | T815 | gusta-session-start-qcoord-f6edf71b | 7d043e937622 | 6d00b3c2816ed79bdcf551a9 |
 
 ## inbox
@@ -850,8 +850,10 @@ gusta-kind: sessions
 | T798 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 8f908db94c84 | 2026-12-29T09:58Z |
 | T799 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 32e916d48e53 | 2026-12-29T10:05Z |
 | T816 | yamrun1 | gusta-session-start-yamrun1-bd521590 | e94bfe20f687 | 2026-12-29T10:12Z |
+| T817 | yamrun1 | gusta-session-start-yamrun1-bd521590 | d70869ba39a4 | 2026-12-29T10:18Z |
 
 ## log
+- 261229 T817 done
 - 261229 T816 done
 - 261229 T799 done
 - 261229 T798 done
@@ -871,4 +873,3 @@ gusta-kind: sessions
 - 261229 gusta-update-ssot WEB r98, T815 planned: starts after work group sttabs
 - 261229 ideation status-tabs-inbox-levels converted; gusta-create-task ARCH WEB: T771-T797 (ARCH r83, WEB r96), plan pushed
 - 261229 inbox 24eeb7c4 replaced: wrong counts of the gap reading (sttabs)
-- 261229 ideation yammy-proposals converted: ARCH r82, WEB r95, T798-T811
