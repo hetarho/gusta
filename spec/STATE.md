@@ -68,7 +68,6 @@ gusta-registered: true
 | T849 | The Progress tab shows only the work nobody has taken | WEB | T848 T808 T809 | todo |
 | T850 | Planning puts tasks on the same files into one lane and makes one stage at a time | ARCH | - | todo |
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
-| T841 | The model control shows the time left of the prompt cache | WEB ARCH | T840 | todo |
 | T853 | A turn that goes on after a restart shows the plan and the running work of the cut turn | ARCH WEB | T852 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 | T859 | Fix review findings of T808 | ARCH | - | todo |
@@ -141,4 +140,4 @@ gusta-registered: true
 - gusta-implement-task T842 (reservations: T842 to T845 in order, T850 beside them; T846 and T847 after T844; the web tasks T848 T849 and the guides T851 after the Yammy tasks)
 - gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
 - gusta-implement-task T852 (a turn that goes on after a restart: T852 first, then T853)
-- gusta-implement-task T841 T842
+- gusta-implement-task T850

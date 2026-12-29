@@ -703,7 +703,8 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     else if (passed) run = null
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
-    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel, ...(ranCache ? { cache: ranCache } : {}) } : {}), ...(setting ? { setting } : {}), ...(card ? { learned: card } : {}),
+    // `tool` is the one that answered: the lobby's route can leave the one this engine started with.
+    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel, tool: chat.provider, ...(ranCache ? { cache: ranCache } : {}) } : {}), ...(setting ? { setting } : {}), ...(card ? { learned: card } : {}),
       // Why the tool failed, for a client that acts on it. The message of the tool stays out.
       ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })

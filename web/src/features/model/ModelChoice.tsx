@@ -4,8 +4,10 @@ import { createPortal } from 'react-dom';
 import type { Connection } from '../../api/transport';
 import type { Conversation } from '../../chat/reduce';
 import { fill, t, type Language } from '../../i18n/strings';
+import { useNow } from '../../chat/turn';
 import { DownIcon } from '../../chat/icons';
 import { Sheet } from '../accounts/Sheet';
+import { CACHE_READ_MS, CacheClock, CacheFacts, cacheLeft, cacheName } from './CacheClock';
 import type { ModelChoice, SavedModel } from './choice';
 
 const TOOL_REASONS = {
@@ -48,6 +50,17 @@ function modelLabel({ names, ran }: SavedModel, model: string) {
   return ran?.model === model ? ran.name : names?.[model] ?? model;
 }
 
+/** Whether the next turn runs the tool and the model that wrote the cache. What cannot be compared does not. */
+function readsCache({ saved, pending }: ModelChoice, { tool, model }: NonNullable<Conversation['cache']>) {
+  if (!saved || !tool || saved.tool !== tool) return false;
+  const toolPending = pending && pending.model === undefined;
+  // Which tool automatic means is known only with the server's answer.
+  if (toolPending && pending.tool !== tool) return false;
+  const chosen = pending && !toolPending ? pending.model : saved.model;
+  // A chosen name can be an alias of the model that ran.
+  return !chosen || chosen === model || (saved.ran?.model === model && modelLabel(saved, chosen) === saved.ran.name);
+}
+
 export function ModelControl({ lang, status, choice, conversation, working, connection, load, choose, dismiss }: {
   lang: Language;
   /** The room's status or the lobby's version. */
@@ -58,9 +71,12 @@ export function ModelControl({ lang, status, choice, conversation, working, conn
   const [pressed, setPressed] = useState(false);
   const control = useRef<HTMLButtonElement>(null);
   const { labels, word } = choiceWords(lang, choice, conversation);
-  // What the sheet says at its top. The control's name has the same words.
+  // What the sheet says at its top. The control's name has the same words, then the time left of the prompt cache.
   const text = [...labels, status].filter(Boolean).join(' · ');
-  const name = [...labels.length ? labels : [word], status].filter(Boolean).join(' · ');
+  const now = useNow(CACHE_READ_MS);
+  const cache = !conversation?.active && conversation?.cache && choice && readsCache(choice, conversation.cache) ? conversation.cache : undefined;
+  const left = cache ? cacheLeft(cache, now) : null;
+  const name = [...labels.length ? labels : [word], status, cache && left && cacheName(lang, cache, left)].filter(Boolean).join(' · ');
   const { saved, pending, error } = choice ?? {};
   // A choice that was taken back shows its reason where the choice was made.
   const open = pressed || error !== undefined;
@@ -115,18 +131,20 @@ export function ModelControl({ lang, status, choice, conversation, working, conn
 
   return (
     <>
-      <button ref={control} type="button" className="model-control" aria-label={name} aria-haspopup="dialog"
+      <button ref={control} type="button" className="model-control" data-cache={left ? '' : undefined} aria-label={name} aria-haspopup="dialog"
         onClick={() => {
           setPressed(true);
           if (!saved) load();
         }}>
-        <span>{word}</span>
+        <span className="model-word">{word}</span>
+        <CacheClock lang={lang} cache={cache} left={left} />
         <DownIcon />
       </button>
       {/* Outside the input box, whose rules for its buttons and lines would restyle the sheet. */}
       {open && createPortal(
         <Sheet title={t(lang, tools && !reason ? 'toolAndModel' : 'model')} close={close} dismissable>
           <p className="type-secondary text-muted">{text}</p>
+          {cache && left && <CacheFacts lang={lang} cache={cache} left={left} />}
           {error !== undefined && <p className="error" role="alert">{error || t(lang, 'modelError')}</p>}
           {reason ? <p>{reason}</p> : (
             <>
