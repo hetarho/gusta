@@ -119,7 +119,9 @@ export type ChatFrame =
   | { type: 'plan'; snapshot: Plan }
   /** A turn without a whole answer: `written` is its kept text. `stopped` comes from a room, `cut` from a restart. */
   | { type: 'answer'; text: string; choices?: string[]; several?: boolean; error?: boolean; written?: string; stopped?: boolean; cut?: boolean;
-    parts?: TurnPart[]; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; learned?: unknown; model?: string; cache?: PromptCache }
+    parts?: TurnPart[]; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; learned?: unknown; model?: string;
+    /** The tool that ran `model`. The `start` frame of a lobby can name an earlier one. */
+    tool?: string; cache?: PromptCache }
   | ({ type: 'setup' } & SetupReply)
   | { type: 'questions'; questions: Conversation['questions'] }
   | ({ type: 'run'; state: string; summary?: RunSummary } & Run);
@@ -275,10 +277,12 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       messages = unmarked([...messages, ...state.messages.slice(unread)], 'keep');
       // What voice mode reads: the options follow the text as a list.
       const spoken = choices ? `${frame.text}\n\n${choices.map((option) => `- ${option}`).join('\n')}` : frame.text;
+      // An answer of an earlier server names no tool.
+      const ran = frame.model ? { model: frame.model, tool: frame.tool ?? state.speaker } : undefined;
       return { ...state, partial: '', active: false, turn: undefined, approval: frame.approval,
         error: frame.error ? frame.text : undefined, suggestion: suggestionOf(frame.setting, state.asked), learned: learnedOf(frame.learned) ?? state.learned,
-        messages, returned: undefined, ran: frame.model ? { model: frame.model, tool: state.speaker } : state.ran,
-        cache: frame.cache && frame.model ? { ...frame.cache, model: frame.model, tool: state.speaker } : undefined,
+        messages, returned: undefined, ran: ran ?? state.ran,
+        cache: frame.cache && ran ? { ...frame.cache, ...ran } : undefined,
         finished, reply: shown ? { turn: finished, text: spoken } : state.reply };
     }
     case 'questions':

@@ -74,7 +74,7 @@ gusta-registered: true
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
 | T854 | Repair a check that failed before T810 | ARCH | - | todo |
 | T853 | A turn that goes on after a restart shows the plan and the running work of the cut turn | ARCH WEB | T852 | todo |
-| T858 | Fix review findings of T841 | ARCH | - | todo |
+| T858 | Fix review findings of T841 | ARCH | - | doing@261229.cacheclk |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 
 ## work

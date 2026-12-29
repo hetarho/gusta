@@ -159,6 +159,26 @@ it('shows nothing when the tool that ran is not known', async () => {
   expect(time()).toBeNull();
 });
 
+it('belongs to the tool that answered, not to the one the lobby started with, live and from the page', async () => {
+  const frames: ChatFrame[] = [{ type: 'start', text: 'Go', speaker: 'claude' },
+    { type: 'answer', text: 'Done.', model: 'large', tool: 'codex', cache: { ...aged(6, 30), least: true } }];
+  const lobby = async (answers: Record<string, unknown>) => {
+    app = await mount({ answers });
+    await app.open({ stream: lobbyStream });
+  };
+  await lobby({ '/api/lobby/model': saved({ tool: 'codex' }) });
+  for (const frame of frames) await app.frame(frame, lobbyStream);
+  expect(time()).toBe('~24m');
+  expect(name()).toContain('Automatic (large)');
+  await app.unmount();
+
+  const server = conversationServer([lobbyStream]), id = server.add(lobbyStream);
+  for (const frame of frames) server.say(lobbyStream, id, frame);
+  await lobby({ [`/api/lobby/model?conversation=${id}`]: saved({ tool: 'codex' }),
+    ...Object.fromEntries(['/api/lobby/conversations?open=1', `/api/lobby/conversations/${id}`].map((path) => [path, server.get(path)])) });
+  expect(time()).toBe('~24m');
+});
+
 it('comes back from the page of the conversation, and work in another conversation of the room does not hide it', async () => {
   const server = conversationServer([lobbyStream, roomView.stream]);
   const frames: ChatFrame[] = [{ type: 'start', text: 'Go', speaker: 'claude' }, { type: 'answer', text: 'Done.', model: 'large', cache: aged(18) }];
