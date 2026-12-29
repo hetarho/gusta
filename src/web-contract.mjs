@@ -273,6 +273,8 @@ import { ENV } from './env-names.mjs'
  * @property {(place: string, id: string) => void} used a message goes into it: it becomes a tab and the one used last
  * @property {(place: string, id: string, now: {state: RoomState, status?: string}) => void} setState
  *   not stored. A new status alone announces nothing.
+ * @property {() => {place: string, id: string}[]} asking the conversations whose last answer has option buttons and that no
+ *   turn followed, as the journal tells it
  * @property {(place: string) => string | null} last the conversation used last
  * @property {(place: string) => Promise<string | null>} lastChat ISO time of the newest message of the place, closed
  *   conversations included. null without one: an empty or a cleared conversation has none.

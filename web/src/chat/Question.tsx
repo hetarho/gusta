@@ -5,6 +5,8 @@ import { PendingButton } from '../ui/PendingButton';
 import { choiceLayout } from './Messages';
 
 type Approval = NonNullable<Conversation['approval']>;
+/** Open questions of work runs. `count`: those for the owner. `handled`: the runs whose coordinator answers (WEB-39), unnamed by an older server. */
+type RunQuestions = { count: number; work?: string; handled?: string[] };
 
 function ApprovalActions({ lang, approval, disabled, decide }: {
   lang: Language; approval: Approval; disabled: boolean; decide: (id: string, approve: boolean) => Promise<boolean>;
@@ -25,7 +27,7 @@ function ApprovalActions({ lang, approval, disabled, decide }: {
 }
 
 export function Question({ lang, approval, questions, disabled, decide, fill }: {
-  lang: Language; approval: Conversation['approval']; questions: Conversation['questions'];
+  lang: Language; approval: Conversation['approval']; questions: Exclude<Conversation['questions'], { count: number }> | RunQuestions;
   disabled: boolean; decide: (id: string, approve: boolean) => Promise<boolean>; fill: (text: string) => void;
 }) {
   return (
@@ -43,7 +45,10 @@ export function Question({ lang, approval, questions, disabled, decide, fill }: 
             {options.map((option, i) => <button key={i} onClick={() => fill(option.text ?? option.label)}>{option.label}</button>)}
           </div>
         </section>
-      )) : Boolean(questions?.count) && <p className="chat-card" role="status">{[t(lang, 'question'), questions?.count, questions?.work].filter(Boolean).join(' · ')}</p>}
+      )) : <>
+        {Boolean(questions?.count) && <p className="chat-card" role="status">{[t(lang, 'question'), questions?.count, questions?.work].filter(Boolean).join(' · ')}</p>}
+        {questions?.handled?.map((work) => <p className="chat-card" role="status" key={work}>{t(lang, 'coordinatorHandles')} · {work}</p>)}
+      </>}
     </>
   );
 }

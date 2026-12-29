@@ -93,6 +93,15 @@ export function create(context) {
   const paused = () => Boolean(context.services.owner?.paused?.())
   // What waited when the server stopped, by the `key` of a conversation, until an engine has delivered it.
   const kept = keptMessages({ env, name: 'rooms', fs })
+  // Project id → its conversations whose option buttons waited for the owner when the server stopped (WEB-39), until the
+  // room is made and its conversations hold that themselves. A kept message is the answer already.
+  const asking = new Map()
+  for (const { place, id } of conversations.asking()) {
+    const project = place.startsWith('room:') && place.slice(5)
+    if (!project || kept.keys().includes(`${project}/${id}`)) continue
+    asking.set(project, [...asking.get(project) ?? [], id])
+    conversations.setState(place, id, { state: 'question' })
+  }
   // What is about to start something in a conversation: { room, talk, text }. `talk` is null while it is not known.
   // `text`: of messages that left their engine for another one.
   const onWay = new Set()
@@ -154,7 +163,7 @@ export function create(context) {
 
   function closeCut() {
     if (!cut.streams.size) return
-    showRoomsIdle(journal, cut.streams)
+    showRoomsIdle(journal, cut.streams, id => asking.has(id))
     return Promise.all([
       // A server that was killed stopped no unit. Stopping one ends its coordinator only: detached project work goes on.
       // The names are those src/host-launch.mjs gives.
@@ -232,6 +241,8 @@ export function create(context) {
     // `unknown`: run of an unknown conversation → the conversation its question was put in.
     const room = { project, place: placeOf(id), state: 'idle', talks: new Map(), unknown: new Map(), ready: { type: 'ready' }, finding: Promise.resolve(), swept: Promise.resolve(), sweptAt: -Infinity, sweeping: null }
     rooms.set(id, room)
+    for (const conversation of asking.get(id) ?? []) talkOf(room, conversation).choices = true
+    asking.delete(id)
     settle(room)
     return room
   }
@@ -243,7 +254,7 @@ export function create(context) {
   function talkOf(room, id) {
     if (!room.talks.has(id)) room.talks.set(id, {
       id, key: `${room.project.id}/${id}`, status: '', session: null,
-      turn: false, locked: false, approval: false, questions: false, seen: false, stopped: false, interrupted: false,
+      turn: false, locked: false, approval: false, choices: false, questions: false, seen: false, stopped: false, interrupted: false,
       // The number of turns that began since the room was opened.
       began: 0,
     })
@@ -281,7 +292,7 @@ export function create(context) {
     }
     if (talk.stopped) return 'stopped'
     if (talk.locked) return 'locked'
-    if ((talk.approval || talk.questions) && !talk.seen) return 'question'
+    if ((talk.approval || talk.choices || talk.questions) && !talk.seen) return 'question'
     return talk.turn ? 'working' : 'idle'
   }
 
@@ -292,7 +303,7 @@ export function create(context) {
   function roomView(id) {
     const room = rooms.get(id), last = conversations.last(placeOf(id))
     const views = [...room?.talks.values() ?? []].sort((a, b) => Number(b.id === last) - Number(a.id === last)).map(talk => view(room, talk))
-    const state = flagged(id) ? 'question' : URGENCY.find(state => views.some(view => view.state === state)) ?? 'idle'
+    const state = flagged(id) || asking.has(id) ? 'question' : URGENCY.find(state => views.some(view => view.state === state)) ?? 'idle'
     return { state, status: views.find(view => view.state === state)?.status ?? '' }
   }
 
@@ -387,24 +398,27 @@ export function create(context) {
 
   // Every engine reports the questions of all work runs of the project. Each stands once, in the conversation that
   // started its run (WEB-39). One of an unknown conversation stays where it was first put.
+  // A question that the coordinator of its run answers is only named, in `handled`: it is none to the owner. An older
+  // engine does not say who answers, so its questions are the owner's.
   // `asked`: what the conversation was told last, undefined before the first report of its engine.
   async function placeQuestions(room, reporter, runs) {
     const last = conversations.last(room.place), unknown = new Map(), asked = new Map()
-    for (const { work, conversation, count } of runs) {
+    for (const { work, conversation, count, coordinator } of runs) {
       const known = conversation && await conversations.resolve(room.place, conversation).catch(() => null)
       const id = known || (room.unknown.get(work) ?? last)
       if (!known) unknown.set(work, id)
-      const there = asked.get(id)
-      asked.set(id, { count: (there?.count ?? 0) + count, work: there?.work ?? work })
+      const there = asked.get(id) ?? { count: 0 }
+      asked.set(id, coordinator === true ? { ...there, handled: [...there.handled ?? [], work] }
+        : { ...there, count: there.count + count, work: there.work ?? work })
     }
     if (!alive(room)) return
     room.unknown = unknown
     const before = [...room.talks.values()].filter(talk => talk.asked).map(talk => talk.id)
     for (const id of new Set([reporter, ...before, ...asked.keys()])) {
       const talk = talkOf(room, id), questions = asked.get(id) ?? null
-      const report = questions && JSON.stringify(questions)
-      if (talk.asked === report && talk.questions === Boolean(questions)) continue
-      Object.assign(talk, { asked: report, questions: Boolean(questions), seen: false })
+      const report = questions && JSON.stringify(questions), owners = Boolean(questions?.count)
+      if (talk.asked === report && talk.questions === owners) continue
+      Object.assign(talk, { asked: report, questions: owners, seen: false })
       journal.append(room.place, 'frame', { type: 'questions', questions }, id)
       settle(room, talk)
     }
@@ -448,7 +462,7 @@ export function create(context) {
         talk.interrupted = false
         // The engine reports a run again only when its status changes.
         if (!talk.locked) talk.status = ''
-        talk.approval = false
+        talk.approval = talk.choices = false
         // Open questions wait behind the new turn and count again after it.
         talk.seen = true
         // Only the coordinator speaks for an account. A local command has no speaker.
@@ -474,6 +488,8 @@ export function create(context) {
         // Not now: the engine first starts the turn of what waits in it.
         if (held.first(talk.key)) setImmediate(() => giveHeld(talk.key))
         talk.approval = frame.approval || false
+        // Its option buttons ask the owner (WEB-34) until the next turn. No engine is needed for them, so `drop` keeps them.
+        talk.choices = !frame.error && Boolean(frame.choices?.length)
         talk.seen = false
         // Now, before the engine starts its next turn with what waits.
         carryWaiting(room, talk, session)
@@ -791,6 +807,9 @@ export function create(context) {
       { type: 'answer', text: error.outside ?? error.message, error: true, approval: null, canShare: false }]) {
       journal.append(room.place, 'frame', frame, talk.id)
     }
+    // The message stands after the question, whose buttons have gone.
+    talk.choices = false
+    settle(room, talk)
     await foldersOf(room.project, talk.id).then(folders => saveCutTurn(folders, env, { conversation: talk.id, at, request: text }))
       .catch(error => process.emitWarning(`A waiting message could not be saved: ${error.code ?? error.name}`))
   }
@@ -1510,6 +1529,7 @@ export function create(context) {
       kept.forget(`${id}/`)
       for (const key of [...goesOn.keys()]) if (key.startsWith(`${id}/`)) goesOn.delete(key)
       held.forget(`${id}/`)
+      asking.delete(id)
       for (const known of [kits, kitRead]) known.delete(id)
       flags.live.delete(id)
       await context.services.rights?.forget(id)

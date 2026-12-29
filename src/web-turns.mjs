@@ -161,12 +161,14 @@ function endAndSave(journal, ends, { env, foldersOf }) {
   return { shown: all(shown), saved: all(saved) }
 }
 
-// Shows the rooms of these streams as idle: no turn works in them after a cut.
-export function showRoomsIdle(journal, streams) {
+// Shows the rooms of these streams as idle: no turn works in them after a cut. `asks`: whether a question to the owner
+// still waits in the room of this id (WEB-39), which shows instead.
+export function showRoomsIdle(journal, streams, asks = () => false) {
   const shown = new Map(journal.since(0, ['lobby']).filter(({ kind, data }) => kind === 'rooms' && data).map(({ data }) => [data.id, data]))
   for (const stream of streams) {
-    const last = shown.get(placeOf(stream))
-    if (last && last.state !== 'idle') journal.append('lobby', 'rooms', { ...last, state: 'idle', status: '', kit: null })
+    const id = placeOf(stream), last = shown.get(id)
+    const state = asks(id) ? 'question' : 'idle'
+    if (last && last.state !== state) journal.append('lobby', 'rooms', { ...last, state, status: '', kit: null })
   }
 }
 

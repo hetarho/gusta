@@ -22,12 +22,13 @@ const pending = entry => entry.status === 'blocked' && entry.decision && !entry.
 
 // Watch the registry on the project machine, even when the editor view is
 // hidden. A heartbeat must not trigger a task scan, a model call or a frame.
-// `byRun`: `notify` also gets { work, conversation, count } per run that asks, the run of the oldest question first.
-export function watchQuestions(workspace, notify, { byRun = false, watch = watchFile, unwatch = unwatchFile } = {}) {
+// `byRun`: `notify` also gets { work, conversation, count, coordinator } per run that asks, the run of the oldest
+// question first. `coordinator`: the run lives and its coordinator answers for the owner (WEB-39).
+export function watchQuestions(workspace, notify, { byRun = false, watch = watchFile, unwatch = unwatchFile, health = runnerHealth, later = setTimeout } = {}) {
   if (!workspace.git) return () => {}
   const root = runtimeRoot(workspace)
   const file = path.join(root, 'state.json')
-  let current, revision = 0, disposed = false
+  let current, recheck, revision = 0, disposed = false
   async function read() {
     const version = ++revision
     let next = null
@@ -39,18 +40,26 @@ export function watchQuestions(workspace, notify, { byRun = false, watch = watch
         .sort((a, b) => String(a.decision.at).localeCompare(String(b.decision.at)))
       if (waiting.length) next = { count: waiting.length, work: waiting[0].group }
       for (const { group } of byRun ? waiting : []) {
-        const run = runs.get(group) ?? { work: group, conversation: state.groups[group].conversation ?? null, count: 0 }
+        const { conversation = null, runner } = state.groups[group]
+        const run = runs.get(group) ?? { work: group, conversation, count: 0, coordinator: runner?.autopilot === true && health(runner) === 'running' }
         runs.set(group, { ...run, count: run.count + 1 })
       }
     } catch { /* The full board reports corrupt state. Clear stale counts. */ }
     const seen = JSON.stringify([next, ...runs.values()])
-    if (disposed || revision !== version || seen === current) return
+    if (disposed || revision !== version) return
+    clearTimeout(recheck)
+    // A runner that is killed writes nothing, so the watched file does not tell its end.
+    if ([...runs.values()].some(run => run.coordinator)) {
+      recheck = later(read, 5000)
+      recheck?.unref?.()
+    }
+    if (seen === current) return
     current = seen
     notify(next, [...runs.values()])
   }
   watch(file, { interval: 5000, persistent: false }, read)
   read()
-  return () => { disposed = true; unwatch(file, read) }
+  return () => { disposed = true; clearTimeout(recheck); unwatch(file, read) }
 }
 
 const recent = (state, work) => (state.history ?? []).filter(event => !work || event.group === work).slice(-16).reverse()
