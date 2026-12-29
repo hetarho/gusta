@@ -258,13 +258,15 @@ test('the answer carries the tasks and lanes that `vibe status --section progres
   const answer = await create(context).progress('a')
   assert.deepEqual(await snapshot(root), before)
   const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
-  const printed = JSON.parse((await execute(process.execPath, [cli, 'vibe', 'status', '--section', 'progress', '--target', root])).stdout)
+  const print = async () => JSON.parse((await execute(process.execPath, [cli, 'vibe', 'status', '--section', 'progress', '--target', root])).stdout)
+  const printed = await print()
   const { remaining, working, waiting, lanes } = answer
   assert.deepEqual({ remaining, working, waiting, lanes }, printed)
   assert.deepEqual([remaining, working, waiting, lanes.map(({ lane, state, done, total }) => [lane, state, done, total])],
     [2, 1, 0, [['a', 'working', 1, 2], [null, 'waiting', null, null]]])
 
-  // Another clone claims the task without a lane, and the remote holds that. The endpoint reads this clone and fetches nothing.
+  // Another clone claims the task without a lane, and the remote holds that. Neither the endpoint nor the CLI
+  // fetches it. Once this clone has taken it in, both show it.
   const remote = path.join(path.dirname(root), 'remote.git'), other = path.join(path.dirname(root), 'other')
   await git(root, 'init', '-q', '--bare', '-b', 'main', remote)
   await git(root, 'remote', 'add', 'origin', remote)
@@ -272,8 +274,11 @@ test('the answer carries the tasks and lanes that `vibe status --section progres
   await git(root, 'clone', '-q', remote, other)
   for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false']]) await git(other, 'config', key, value)
   await vibeClaim({ targetRoot: other, tag: 'far', task: 'T003', mode: 'autopilot', host: 'far' })
-  assert.deepEqual((await readLanes(root)).lanes, lanes)
-  assert.equal((await vibeStatus({ targetRoot: root, section: 'progress' })).lanes.at(-1).state, 'working')
+  assert.deepEqual([await readLanes(root), await print()], [printed, printed])
+  await vibeStatus({ targetRoot: root, section: 'summary' })
+  const taken = await readLanes(root)
+  assert.equal(taken.lanes.at(-1).state, 'working')
+  assert.deepEqual(await print(), taken)
 })
 
 test('a project without Git or without spec/ answers no session, no proposal and no task', async t => {

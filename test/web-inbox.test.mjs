@@ -9,7 +9,7 @@ import { create, INBOX_SYNC, inboxPage, routes } from '../src/web-inbox.mjs'
 import { migrateSpec } from '../src/migrate.mjs'
 import { vibeBrief } from '../src/vibe-brief.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
-import { fixture, git, withoutAuthor } from './helpers/vibe-fixture.mjs'
+import { fixture, git, machines, withoutAuthor } from './helpers/vibe-fixture.mjs'
 import { said, saidText } from './helpers/inbox.mjs'
 
 const LINES = ['- 260101 decided T001 ARCH-1: first: with a colon', '- 260102 waiting T001: job — until@one: `true`', '- 260102 parked -: ask', '- 260101 suggest T001: late line of an earlier day']
@@ -228,6 +228,26 @@ test('opening the inbox brings in what another device added and settled, and ask
   // And the other way round.
   assert.equal((await answer(id)).already, false)
   assert.equal((await vibeInbox({ targetRoot: other, step: 'list', kind: 'parked' })).count, 1)
+})
+
+test('an answer and its undo see what another clone settled or took since this one read', async t => {
+  const { a, b } = await machines(t), other = own => vibeInbox({ targetRoot: b, ...own })
+  const add = async detail => (await vibeInbox({ targetRoot: a, step: 'add', kind: 'parked', ...said(detail) })).id
+  const [first, second, third] = [await add('first'), await add('second'), await add('third')]
+  const { read, answer, level, undo } = serve(a)
+  assert.equal((await read()).entries.length, 3)
+  const requests = async () => (await other({ step: 'requests' })).requests.map(({ answer, entry }) => [answer, entry.id])
+
+  await other({ step: 'approve', id: first })
+  assert.deepEqual(await answer(first, 'reject'), { answerId: null, already: true })
+  await other({ step: 'reject', id: second })
+  const { answerId, skipped } = await level(3, { ids: [second, third] })
+  assert.equal(skipped, 1)
+  assert.deepEqual(await requests(), [['approve', first], ['reject', second], ['approve', third]])
+
+  await other({ step: 'requests', take: true })
+  await assert.rejects(undo({ answerId }), refused(409, 'taken'))
+  assert.deepEqual([(await other({ step: 'list' })).count, await requests(), (await read()).entries], [0, [], []])
 })
 
 test('a remote that is slow or fails does not hold the read', async () => {

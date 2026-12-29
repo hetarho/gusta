@@ -38,7 +38,8 @@ export function inboxPage({ inbox, counts, requests }, { level, before } = {}) {
   return { counts: { ...counts, requests, waiting: inbox.filter(({ kind }) => kind === 'waiting').length }, entries, next: older > 0 ? `${entries.at(-1).id}.${older}` : null }
 }
 
-// Everything down to `create` runs as the project user when there is one. None of it but `syncInbox` asks the remote.
+// Everything down to `create` runs as the project user when there is one. A read asks no remote. What changes the record
+// takes in the remote's first (`fetch`), so the core sees what another device settled or a planning took (ARCH-49).
 async function core(root, options) {
   const { vibeInbox } = await import('./vibe-inbox.mjs')
   return vibeInbox({ targetRoot: root, fetch: false, ...options })
@@ -58,7 +59,7 @@ export async function syncInbox(root) {
 }
 
 export async function answerEntry(root, id, answer) {
-  const { answerId, entries: [{ outcome, reason }] } = await asAuthor(root, () => core(root, { step: answer, id }))
+  const { answerId, entries: [{ outcome, reason }] } = await asAuthor(root, () => core(root, { step: answer, id, fetch: true }))
   // `missing`: settled before, or changed since it was read.
   if (outcome === 'refused' || outcome === 'skipped' && reason !== 'missing') return { refused: reason }
   return { answerId, already: outcome === 'skipped' }
@@ -66,13 +67,13 @@ export async function answerEntry(root, id, answer) {
 
 // With `ids` those entries are approved. Without it nothing changes: the counts and the ids they cover come back.
 export async function approveLevel(root, level, ids) {
-  const { stay, leave, requests, skipped, answerId = null, entries } = await asAuthor(root, () => core(root, { step: 'approve', level, ...(ids ? { ids: ids.join(',') } : { dryRun: true }) }))
+  const { stay, leave, requests, skipped, answerId = null, entries } = await asAuthor(root, () => core(root, { step: 'approve', level, ...(ids ? { ids: ids.join(','), fetch: true } : { dryRun: true }) }))
   return { stay, leave, requests, skipped, answerId, ...(!ids && { ids: entries.map(({ id }) => id) }) }
 }
 
 export async function undoAnswer(root, answerId) {
   try {
-    const { restored } = await asAuthor(root, () => core(root, { step: 'undo', answer: answerId }))
+    const { restored } = await asAuthor(root, () => core(root, { step: 'undo', answer: answerId, fetch: true }))
     return { answerId, restored: restored.length }
   } catch (error) {
     if (!Object.hasOwn(REFUSED, error.reason ?? '')) throw error

@@ -100,7 +100,7 @@ export async function readProposals(root) {
 export async function readLanes(root) {
   const { vibeStatus } = await import('./vibe.mjs')
   // A project without spec/STATE.md gets no reading, and so has no task.
-  const { remaining = 0, working = 0, waiting = 0, lanes = [] } = await vibeStatus({ targetRoot: root, section: 'progress', fetch: false })
+  const { remaining = 0, working = 0, waiting = 0, lanes = [] } = await vibeStatus({ targetRoot: root, section: 'progress' })
   return { remaining, working, waiting, lanes }
 }
 
