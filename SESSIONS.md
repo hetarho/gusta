@@ -843,6 +843,7 @@ gusta-kind: sessions
 - 261229 suggest T798: 웹 설정 화면에는 yammy-interval의 이름이 없어 키가 그대로 보입니다. T809에 web/src/i18n/strings.ts의 이름(영어·한국어)을 더하는 것을 추천합니다.
 - 261229 suggest ARCH-51: 기획 에이전트가 시작한 턴이 이전 버전으로 돌아가는 재시작에 끊기면, 작성자를 모르는 그 버전은 그 턴을 소유자의 메시지로 이어 간다. T816은 대기 메시지만 막았다. 추천: 그런 버전을 시작하기 전에 watcher가 그 턴을 끊긴 것으로 끝내 저절로 이어지지 않게 한다(T803 뒤에 태스크로)
 - 261229 decided ARCH-51: 작성자를 모르는 이전 버전으로 되돌릴 때 기획 에이전트의 메시지가 든 끊긴 턴을 어떻게 할까 → 작성자와 함께 저장하고 끝낸다. 소유자의 메시지가 섞인 턴도 스스로 이어 가지 않는다. 대안: 소유자의 메시지만 골라 이어 가기(문맥이 빠져 다른 일을 할 수 있음). 이유: 열어 두면 이전 버전이 모두 소유자의 요청으로 이어 간다
+- 261229 parked T799: T799: review findings remain after 2 fix rounds (P2 src/web-turns.mjs:279, P2 src/web-turns.mjs:183); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
