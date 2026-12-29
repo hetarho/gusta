@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | exacc | srv2304254 | autopilot | 2026-12-29T03:20Z | 2026-12-29T03:36Z | - | gusta-session-start-exacc-bb9162b7 | 544f5002a03a | 4ef6319ac49e55843fe7c396 |
-| lobbyrow | srv2304254 | autopilot | 2026-12-29T03:32Z | 2026-12-29T03:32Z | - | gusta-session-start-lobbyrow-456ee52c | 94aadf897036 | 98414f75fa79b4c91ae80760 |
+| lobbyrow | srv2304254 | autopilot | 2026-12-29T03:32Z | 2026-12-29T03:37Z | T766 | gusta-session-start-lobbyrow-456ee52c | b39abce3c262 | 98414f75fa79b4c91ae80760 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
