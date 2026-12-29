@@ -125,6 +125,12 @@ function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind
         <p>
           <strong>{optionLabel(option)}</strong>
           {option.recommended && <span className="exhibit-recommended">{t(lang, 'exhibitRecommended')}</span>}
+          {/* A mark of its own, dashed for provisional: the topic still waits for the owner (WEB-53). */}
+          {topic.pick === option.name && (
+            <span className="exhibit-picked ml-2 rounded-full border border-dashed border-accent px-2 type-secondary">
+              {t(lang, 'exhibitAgentPick')}
+            </span>
+          )}
         </p>
         {option.approach && <p className="type-secondary">{option.approach}</p>}
         <Points label={t(lang, 'exhibitStrengths')} rows={option.strengths} />

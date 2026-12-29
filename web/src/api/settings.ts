@@ -10,6 +10,10 @@ export type SettingRow = {
   group: string;
   kind: Kind;
   values: string[] | null;
+  /** A choice with a field for another value beside its buttons. */
+  field?: true;
+  /** The value of such a row that needs no yes. */
+  quiet?: string;
   value: SettingValue;
   /** The place that was asked has a value of its own. */
   own: boolean;
@@ -44,7 +48,7 @@ const isValue = (value: unknown): value is SettingValue => typeof value === 'str
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 
 function readRow(data: unknown): SettingRow | undefined {
-  const { key, group, kind, values, value, own, inherited, confirm, lobbyOnly, note, about } = (data ?? {}) as Record<string, unknown>;
+  const { key, group, kind, values, value, own, inherited, confirm, lobbyOnly, note, about, field, quiet } = (data ?? {}) as Record<string, unknown>;
   const { en, ko } = (about ?? {}) as Record<string, unknown>;
   if (typeof key !== 'string' || !key || !contract.settingKinds.includes(kind as string) || !isValue(value) || !isValue(inherited)) {
     return undefined;
@@ -53,6 +57,7 @@ function readRow(data: unknown): SettingRow | undefined {
     key, group: text(group), kind: kind as Kind, value, inherited, own: own === true, lobbyOnly: lobbyOnly === true,
     values: Array.isArray(values) ? values.filter((item) => typeof item === 'string') : null,
     confirm: text(confirm) || null, note: text(note),
+    ...(field === true && { field: true as const }), ...(text(quiet) && { quiet: text(quiet) }),
     about: text(en) && text(ko) ? { en: text(en), ko: text(ko) } : undefined,
   };
 }

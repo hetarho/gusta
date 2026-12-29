@@ -13,6 +13,8 @@ const REASON_CHARS = 300
 const CONNECTIONS = { 'publish-external-hostname': ['externalHost', 'host'], 'publish-preview-base': ['domain', 'base'] }
 // These have a sheet of their own (ARCH-9).
 const SHEETS = ['agents', 'yammy-level']
+// Named buttons beside a field for any other value (WEB-44). `quiet` is the one of them that needs no yes.
+const WITH_FIELD = { 'yammy-interval': { values: ['off', '6h', '12h', '1d', '3d', '7d'], quiet: SETTINGS['yammy-interval'].quiet } }
 
 const refuse = (statusCode, message, reason) => Object.assign(new Error(message), { statusCode, ...(reason && { data: { reason } }) })
 const forServer = key => SETTINGS[key].group === 'server'
@@ -23,10 +25,12 @@ const worded = key => SETTINGS[key].values === ON_OFF
 const shown = (key, value) => worded(key) ? value === 'on' : value
 const saved = (key, value) => worded(key) && typeof value === 'boolean' ? (value ? 'on' : 'off') : value
 
-// A key that takes free input beside its named values is a text.
+// A key that takes free input beside its named values is a text, unless it has buttons of its own with a field.
 export function kindOf(key) {
   const { values } = SETTINGS[key]
   if (SHEETS.includes(key)) return { kind: 'sheet', values: null }
+  // The kind stays `choice`, so that a page of an earlier build still shows the buttons.
+  if (Object.hasOwn(WITH_FIELD, key)) return { kind: 'choice', field: true, ...WITH_FIELD[key] }
   if (values === 'true|false' || values === ON_OFF) return { kind: 'switch', values: null }
   return values.includes('|') && !values.includes('<') ? { kind: 'choice', values: values.split('|') } : { kind: 'text', values: null }
 }
@@ -45,10 +49,10 @@ export function settingRows({ global, project }, t) {
   const { settings, errors } = project ? effectiveSettings(project.text, project.state, global) : every
   return {
     settings: settings.map(({ key, value, source, note }, index) => {
-      const lobbyOnly = Boolean(project) && forServer(key), { kind, values } = kindOf(key)
+      const lobbyOnly = Boolean(project) && forServer(key), { kind, ...control } = kindOf(key)
       const inherited = shown(key, project ? every.settings[index].value : SETTINGS[key].default)
       const [en, ko] = SETTINGS[key].about
-      return { key, group: SETTINGS[key].group, kind, values, value: lobbyOnly ? inherited : shown(key, value), own: !lobbyOnly && (project ? ['file', 'legacy-cfg'] : ['global']).includes(source),
+      return { key, group: SETTINGS[key].group, kind, ...control, value: lobbyOnly ? inherited : shown(key, value), own: !lobbyOnly && (project ? ['file', 'legacy-cfg'] : ['global']).includes(source),
         inherited, confirm: SETTINGS[key].confirm ? t(...SETTINGS[key].confirm) : null, lobbyOnly, note, about: { en, ko } }
     }),
     errors,

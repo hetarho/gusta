@@ -159,6 +159,50 @@ it('says that a row shows the value for every project and leads a row with its o
   expect(setting('land').textContent).toContain('Value for every project');
 });
 
+const INTERVAL_CONFIRM = 'Runs start by themselves at this interval.';
+const INTERVALS = ['off', '6h', '12h', '1d', '3d', '7d'];
+const interval = (value: string, more: Partial<SettingRow> = {}) => row('yammy-interval', 'yammy', 'choice', value,
+  { values: INTERVALS, field: true, quiet: 'off', confirm: INTERVAL_CONFIRM, inherited: 'off', ...more });
+
+it.each([['en', ['off', '6 hours', '12 hours', '1 day', '3 days', '7 days']], ['ko', ['끄기', '6시간', '12시간', '1일', '3일', '7일']]])(
+  'shows the interval as buttons in %s, with a field that holds only another value', async (language, names) => {
+    await room({ language, answers: { [ROOM]: list([interval('1d')]) } });
+    const group = setting('yammy-interval').querySelector('[role="group"]')!;
+    expect([...group.querySelectorAll('button')].map((button) => button.textContent)).toEqual(names);
+    expect(chosen('yammy-interval')).toEqual([names[3]]);
+    expect(field('yammy-interval').value).toBe('');
+  });
+
+it('keeps a saved interval that no button stands for in the field', async () => {
+  await room({ answers: { [ROOM]: list([interval('2d', { own: true })]) } });
+  expect(chosen('yammy-interval')).toEqual([]);
+  expect(field('yammy-interval').value).toBe('2d');
+  expect(named('yammy-interval', 'Save').disabled).toBe(true);
+});
+
+it('waits for a yes to an interval other than off, from a button or the field, and not to off', async () => {
+  await room({ answers: { [ROOM]: list([interval('off')]) } });
+  await press(named('yammy-interval', '6 hours'));
+  expect(setting('yammy-interval').textContent).toContain(INTERVAL_CONFIRM);
+  expect(setting('yammy-interval').textContent).toContain('→ 6 hours');
+  expect(saves()).toEqual([]);
+  await press(named('yammy-interval', 'Cancel'));
+
+  await type('yammy-interval', '2d');
+  await press(named('yammy-interval', 'Save'));
+  expect(saves()).toEqual([]);
+  app.post.mockResolvedValueOnce(list([interval('2d', { own: true })]));
+  await press(named('yammy-interval', 'Yes, change it'));
+  expect(saves()).toEqual([[ROOM, { key: 'yammy-interval', value: '2d', confirmed: true }]]);
+  expect(field('yammy-interval').value).toBe('2d');
+
+  app.post.mockResolvedValueOnce(list([interval('off', { own: true })]));
+  await press(named('yammy-interval', 'off'));
+  expect(setting('yammy-interval').textContent).not.toContain(INTERVAL_CONFIRM);
+  expect(saves().at(-1)).toEqual([ROOM, { key: 'yammy-interval', value: 'off' }]);
+  expect(field('yammy-interval').value).toBe('');
+});
+
 it('saves a key that needs a yes only after it, with what the change publishes', async () => {
   await room();
   await press(toggle('push'));

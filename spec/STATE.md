@@ -58,7 +58,7 @@ gusta-registered: true
 | T805 | The server holds the talk of a Yammy run | ARCH WEB | T802 T803 T804 T801 | todo |
 | T806 | The server starts a due Yammy run | ARCH WEB | T805 | todo |
 | T808 | Yammy now opens the conversation of the run | WEB | T805 T807 | todo |
-| T809 | Project settings set the interval, and a view marks the planning agent's pick | WEB ARCH | T798 T804 T780 T813 | todo |
+| T809 | Project settings set the interval, and a view marks the planning agent's pick | WEB ARCH | T798 T804 T780 T813 | doing@261229.yamrun1 |
 | T810 | The editor and the terminal chat name the planning agent | ARCH | T805 T803 | todo |
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |

@@ -203,6 +203,14 @@ test('a key of the machine alone is saved and removed in the settings for every 
   assert.deepEqual([back.value, back.own], [true, false])
 })
 
+test('the interval of Yammy is named buttons with a field, and off alone needs no yes', async t => {
+  const { room } = await setup(t, { project: ['- yammy-interval: 2d'] })
+  const list = await room()
+  const { kind, values, field, quiet, value } = rowOf(list, 'yammy-interval')
+  assert.deepEqual({ kind, values, field, quiet, value }, { kind: 'choice', values: ['off', '6h', '12h', '1d', '3d', '7d'], field: true, quiet: 'off', value: '2d' })
+  assert.deepEqual(list.settings.filter(row => row.field || row.quiet).map(({ key }) => key), ['yammy-interval'])
+})
+
 test('an interval of Yammy waits for a yes by the value in effect after the change', async t => {
   const { saveRoom, saveEvery, global } = await setup(t, { project: ['- yammy-interval: off'], global: ['- yammy-interval: 1d'] })
   await assert.rejects(saveRoom({ key: 'yammy-interval', value: '6h' }), refused(409, 'confirm', /provider quota/))

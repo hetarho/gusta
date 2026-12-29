@@ -12,9 +12,19 @@ export type Press =
   | { state: 'refused'; reason: string };
 
 const named: Record<string, Key> = { true: 'settingOn', false: 'settingOff', '?': 'settingUndecided' };
+/** A stored interval, `off`, hours (6h) or days (3d), in words. */
+function intervalName(lang: Language, value: string) {
+  if (value === 'off') return t(lang, 'intervalOff');
+  const [, count, unit] = /^(\d+)([hd])$/.exec(value) ?? [];
+  if (!count) return value;
+  const one = count === '1';
+  return fill(t(lang, unit === 'h' ? (one ? 'intervalHour' : 'intervalHours') : one ? 'intervalDay' : 'intervalDays'), { count });
+}
+
 export function valueName(lang: Language, row: Row, value: SettingValue) {
   const shown = String(value);
   if (row.key === 'yammy-level') return levelName(lang, shown);
+  if (row.key === 'yammy-interval') return intervalName(lang, shown);
   return Object.hasOwn(named, shown) ? t(lang, named[shown]) : shown;
 }
 
@@ -36,20 +46,40 @@ export function SettingRow({ lang, row, project, online, press, save, openSettin
   const name = settingName(lang, row.key) ?? row.key;
   // The change that waits for the owner's yes.
   const [asking, setAsking] = useState<{ value: SettingValue | null } | null>(null);
-  const [draft, setDraft] = useState(String(row.value));
+  // The field beside buttons holds only a value that none of them stands for.
+  const fieldText = (shown: SettingValue) => row.field && row.values?.includes(String(shown)) ? '' : String(shown);
+  const [draft, setDraft] = useState(() => fieldText(row.value));
   // A saved value fills the field. A refused one leaves it with the old value.
-  useEffect(() => { setDraft(String(row.value)); }, [row.value, press?.state === 'refused']);
+  useEffect(() => { setDraft(fieldText(row.value)); }, [row.value, press?.state === 'refused']);
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (asking) cancel.current?.focus(); }, [asking]);
 
   function change(next: SettingValue | null) {
-    if (row.confirm) setAsking({ value: next });
-    else save(next, false);
+    if (row.confirm && String(next ?? row.inherited) !== row.quiet) setAsking({ value: next });
+    else {
+      setAsking(null);
+      save(next, false);
+    }
   }
   function drop() {
     setAsking(null);
-    setDraft(String(row.value));
+    setDraft(fieldText(row.value));
   }
+
+  const entry = (
+    <form className="setting-field" onSubmit={(event) => {
+      event.preventDefault();
+      if (draft.trim() && draft.trim() !== String(value)) change(draft.trim());
+    }}>
+      <input type="text" aria-labelledby={nameId} value={saving ? fieldText(value) : draft} disabled={disabled}
+        placeholder={row.field ? t(lang, 'settingOtherValue') : undefined}
+        autoCapitalize="none" autoCorrect="off" spellCheck={false}
+        onChange={({ target }) => { setDraft(target.value); setAsking(null); }} />
+      <div className="chat-actions">
+        <button type="submit" disabled={disabled || !draft.trim() || draft.trim() === String(value)}>{t(lang, 'save')}</button>
+      </div>
+    </form>
+  );
 
   const editable = !row.lobbyOnly;
   return (
@@ -66,15 +96,23 @@ export function SettingRow({ lang, row, project, online, press, save, openSettin
       {!editable ? (
         <p className="setting-value">{valueName(lang, row, value)}</p>
       ) : row.kind === 'choice' ? (
-        <div className="chat-actions setting-choices" role="group" aria-labelledby={nameId}>
-          {row.values?.map((option) => (
-            <button type="button" key={option} aria-pressed={String(value) === option} disabled={disabled}
-              aria-busy={(saving && String(value) === option) || undefined}
-              onClick={() => { if (String(value) !== option) change(option); }}>
-              {valueName(lang, row, option)}
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="chat-actions setting-choices" role="group" aria-labelledby={nameId}>
+            {row.values?.map((option) => (
+              <button type="button" key={option} aria-pressed={String(value) === option} disabled={disabled}
+                aria-busy={(saving && String(value) === option) || undefined}
+                onClick={() => {
+                  if (String(value) === option) return;
+                  // A typed value gives way to the pressed one.
+                  if (row.field) setDraft(fieldText(row.value));
+                  change(option);
+                }}>
+                {valueName(lang, row, option)}
+              </button>
+            ))}
+          </div>
+          {row.field && entry}
+        </>
       ) : row.kind === 'switch' ? (
         <button type="button" role="switch" className="switch" aria-labelledby={nameId}
           aria-checked={String(value) === 'true'} disabled={disabled}
@@ -90,19 +128,7 @@ export function SettingRow({ lang, row, project, online, press, save, openSettin
               onClick={() => openSetting(row.key)}>{t(lang, 'settingChange')}</button>
           </div>
         </div>
-      ) : (
-        <form className="setting-field" onSubmit={(event) => {
-          event.preventDefault();
-          if (draft.trim() && draft.trim() !== String(value)) change(draft.trim());
-        }}>
-          <input type="text" aria-labelledby={nameId} value={saving ? String(value) : draft} disabled={disabled}
-            autoCapitalize="none" autoCorrect="off" spellCheck={false}
-            onChange={({ target }) => { setDraft(target.value); setAsking(null); }} />
-          <div className="chat-actions">
-            <button type="submit" disabled={disabled || !draft.trim() || draft.trim() === String(value)}>{t(lang, 'save')}</button>
-          </div>
-        </form>
-      )}
+      ) : entry}
       {row.lobbyOnly ? <p className="setting-note">{t(lang, 'settingLobbyOnly')}</p>
         : !own && <p className="setting-note">{t(lang, project ? 'settingInherited' : 'settingDefault')}</p>}
       {editable && own && (
