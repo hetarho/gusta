@@ -18,9 +18,12 @@ export const VERIFY_TAG = 'kitv'
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const present = (file) => stat(file).then(() => true, () => false)
 
-async function copyInto(from, to) {
+// A copy filter that leaves out the session reports an older version keeps in a project.
+const withoutReports = (root) => (source) => path.relative(path.join(root, 'spec/reports'), source).split(path.sep)[0] === '..'
+
+async function copyInto(from, to, filter) {
   await mkdir(path.dirname(to), { recursive: true })
-  await cp(from, to, { recursive: true })
+  await cp(from, to, { recursive: true, filter })
 }
 
 export async function toolkitVerify(options = {}, injected = {}) {
@@ -36,8 +39,8 @@ export async function toolkitVerify(options = {}, injected = {}) {
   try {
     // A copy without the sample's Git history: no remote to push to, no runtime state of another run,
     // and none of the session reports an older version left in it.
-    const reports = path.join(sample, 'spec/reports')
-    await cp(sample, project, { recursive: true, filter: (source) => path.basename(source) !== '.git' && source !== reports })
+    const wanted = withoutReports(sample)
+    await cp(sample, project, { recursive: true, filter: (source) => path.basename(source) !== '.git' && wanted(source) })
     await git(project, ['init', '--quiet', '-b', 'main'])
     await mkdir(path.join(temporary, 'no-hooks'))
     for (const [key, value] of [['user.name', 'gusta toolkit verify'], ['user.email', 'toolkit-verify@localhost'], ['commit.gpgsign', 'false'], ['core.hooksPath', path.join(temporary, 'no-hooks')]]) await git(project, ['config', key, value])
@@ -67,7 +70,7 @@ export async function toolkitVerify(options = {}, injected = {}) {
     let out = null
     if (options.out) {
       out = path.resolve(options.out)
-      for (const output of outputs.filter((entry) => entry.present)) await copyInto(path.join(session, output.path), path.join(out, 'outputs', output.path))
+      for (const output of outputs.filter((entry) => entry.present)) await copyInto(path.join(session, output.path), path.join(out, 'outputs', output.path), withoutReports(session))
     }
     const ok = tasks.every((task) => task.st.startsWith('done')) && outputs.every((output) => output.present) && commands.every((command) => command.ok)
     return { schemaVersion: 1, ok, kit: { name: manifest.name, version: manifest.version }, tasks, outputs, commands,

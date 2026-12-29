@@ -116,6 +116,13 @@ test('verify judges from what is on disk: undone tasks, a missing output or a fa
   assert.deepEqual(failed.commands.map(({ ok, code }) => ({ ok, code })), [{ ok: true, code: 0 }, { ok: false, code: 4 }]); assert.deepEqual(failed.commands[1].tail, ['size over budget'])
   assert.deepEqual(await readdir(work), [])
 
+  // A kit whose output is all of spec/: --out gets it without the session report the run left there.
+  const whole = await kitCopy(temporary, 'whole', (m) => { m.outputs.push({ id: 'spec', path: 'spec', kind: 'folder' }) }), out = path.join(temporary, 'whole-out')
+  const exported = await run(async (options) => { await finishAll()(options); await mkdir(path.join(options.targetRoot, 'spec/reports'), { recursive: true }); await writeFile(path.join(options.targetRoot, 'spec/reports/261013-kitv.md'), '# REPORT 261013-kitv\n') }, { path: whole, out })
+  assert.equal(exported.ok, true, JSON.stringify(exported))
+  assert.equal(await present(path.join(out, 'outputs/spec/reports')), false)
+  assert.deepEqual(await Promise.all(['spec/STATE.md', 'spec/ssot/ARCH.md', 'out/report.txt'].map((file) => present(path.join(out, 'outputs', file)))), [true, true, true])
+
   // A loop that throws still leaves nothing behind.
   await assert.rejects(run(async () => { throw new Error('loop broke') }), /loop broke/)
   assert.deepEqual(await readdir(work), [])
