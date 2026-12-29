@@ -394,3 +394,19 @@ test('mergeSessions: 같은 tag의 예약은 합집합과 이른 시각이고, �
   const alive = mergeSessions(base, freed, apply(base, session('bbbb', { now: at(40) })))
   assert.deepEqual([reservations(alive.text), alive.lost.map(({ tag, owner }) => [tag, owner])], [['bbbb::T001'], [['aaaa', 'bbbb']]])
 })
+
+test('mergeSessions: 세션이 스스로 끝낸 예약은 그사이의 heartbeat나 추가로 되살아나지 않고, 그 뒤의 새 예약과 doing은 남는다', () => {
+  const base = apply(PAIR, session('aaaa', { doing: 'T001' }), reserve('aaaa', ['T001', 'T002']))
+  const ended = apply(base, { type: 'unreserve', tag: 'aaaa', now: at(5) })
+  const beat = apply(base, session('aaaa', { now: at(6) })), more = apply(beat, reserve('aaaa', ['T003'], { now: at(6) }))
+  for (const other of [beat, more]) for (const { text } of [mergeSessions(base, ended, other), mergeSessions(base, other, ended)]) {
+    assert.deepEqual([reservations(text), readSessions(text).active.find((row) => row.tag === 'aaaa').doing], [[], 'T001'])
+  }
+  // A copy that never held the reservation ends it too.
+  const blind = apply(PAIR, { type: 'unreserve', tag: 'aaaa', now: at(5) })
+  assert.deepEqual(reservations(mergeSessions(PAIR, blind, base).text), [])
+  // Reserved anew after the end: on the same side in the same minute, and on the other side later.
+  const again = apply(ended, reserve('aaaa', ['T001'], { now: at(5) })), later = apply(PAIR, reserve('aaaa', ['T002'], { now: at(9) }))
+  assert.deepEqual(reservations(mergeSessions(base, again, beat).text), ['aaaa::T001'])
+  assert.deepEqual(reservations(mergeSessions(PAIR, blind, later).text), ['aaaa::T002'])
+})

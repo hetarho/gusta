@@ -144,6 +144,43 @@ test('예약: 원격이 먼저 가진 태스크만 lost로 잃고, 닿지 못한
   assert.deepEqual((await vibeStatus({ targetRoot: b, tag: 'bbbb' })).held, [{ id: 'T002', tag: 'aaaa', reason: 'reserved' }])
 })
 
+test('예약: 원격의 lane 예약을 받지 못한 채 그 lane에 더해진 태스크를 시작·예약하면, 병합이 원격의 것을 지키고 lost로 알린다', async (t) => {
+  const late = [
+    { run: (root) => assert.rejects(vibeClaim({ targetRoot: root, tag: 'bbbb', task: 'T002' }), refused({ task: 'T002', owner: 'aaaa', reason: 'reserved', lost: true })) },
+    ...[{ tasks: 'T002' }, { lanes: 'core' }].map((options) => ({ run: async (root) => assert.deepEqual((await vibeClaim({ targetRoot: root, tag: 'bbbb', ...options })).lost.map((entry) => [entry.task, entry.owner, entry.reason]).sort(),
+      (options.lanes ? ['T001', 'T002'] : ['T002']).map((task) => [task, 'aaaa', 'reserved'])) })),
+  ]
+  for (const { run } of late) {
+    const { a, b, remote } = await machines(t)
+    const lane = (root, name) => edit(path.join(root, `spec/tasks/${name}.md`), (text) => text.replace('dep:-', 'dep:- | lane:core'))
+    // Only b's checkout has T002 in the lane: it joined after a reserved.
+    for (const root of [a, b]) await lane(root, 'T001.first')
+    await lane(b, 'T002.second')
+    for (const [root, tag] of [[a, 'aaaa'], [b, 'bbbb']]) { await vibeStatus({ targetRoot: root, tag }); await vibeBeat({ targetRoot: root, tag, mode: 'autopilot' }) }
+    await vibeClaim({ targetRoot: a, tag: 'aaaa', lanes: 'core' })
+    await run(b)
+    for (const root of [b, remote]) {
+      const doc = await sessions(root)
+      assert.deepEqual([doc.reserved.map((row) => [row.tag, row.lanes, row.tasks]), doc.active.map((row) => row.doing)], [[['aaaa', ['core'], ['T001']]], ['-', '-']])
+    }
+  }
+})
+
+test('예약 해제: 이 기기가 받지 못한 예약도, 원격에 닿지 못한 해제도 병합 뒤에 끝나 있다', async (t) => {
+  for (const reach of [(root, run) => run(), offline]) {
+    const { a, b, remote } = await machines(t)
+    await vibeStatus({ targetRoot: a, tag: 'aaaa' })
+    await vibeClaim({ targetRoot: a, tag: 'aaaa', task: 'T001' })
+    await vibeClaim({ targetRoot: a, tag: 'aaaa', tasks: 'T001 T002' })
+    const freed = await reach(b, () => vibeClaim({ targetRoot: b, tag: 'aaaa', release: true }))
+    assert.deepEqual([freed.ok, freed.reserved, freed.unpublished], [true, null, reach === offline])
+    // Any later event of that device publishes what it holds.
+    await vibeBeat({ targetRoot: b, tag: 'bbbb', mode: 'pair' })
+    const doc = await sessions(remote)
+    assert.deepEqual([doc.reserved, doc.active.find((row) => row.tag === 'aaaa').doing], [[], 'T001'])
+  }
+})
+
 test('두 기기가 같은 파일의 다른 태스크를 서로 모른 채 시작하면 원격이 먼저 받은 선점·예약을 두고 늦은 쪽의 시작을 거절하고 푼다', async (t) => {
   const starts = [(root) => vibeClaim({ targetRoot: root, tag: 'bbbb', task: 'T002' }), (root) => vibeBeat({ targetRoot: root, tag: 'bbbb', doing: 'T002' })]
   const holds = [{ args: { task: 'T001' }, doing: 'T001' }, { args: { tasks: 'T001' }, doing: '-' }]
@@ -175,6 +212,10 @@ test('두 기기가 끊긴 동안 같은 파일의 태스크를 시작하면, �
     await offline(b, () => vibeTask({ targetRoot: b, step: 'start', task: 'T002', tag: 'bbbb' }))
     assert.equal((await vibeClaim({ targetRoot: a, tag: 'aaaa', task: 'T001' })).unpublished, false)
     await back(b)
+    // The `doing` st its checkout still shows gives it no way past the winner's files.
+    for (const retry of [() => vibeClaim({ targetRoot: b, tag: 'bbbb', task: 'T002' }), () => vibeTask({ targetRoot: b, step: 'start', task: 'T002', tag: 'bbbb' }), () => vibeBeat({ targetRoot: b, tag: 'bbbb', doing: 'T002' })]) {
+      await assert.rejects(retry(), refused({ task: 'T002', owner: 'aaaa', reason: 'files', lost: false }))
+    }
     await vibeClaim({ targetRoot: b, tag: 'bbbb' })
     for (const root of [b, remote]) assert.deepEqual((await sessions(root)).active.map((row) => `${row.tag}:${row.doing}`).sort(), ['aaaa:T001', 'bbbb:-'])
   }

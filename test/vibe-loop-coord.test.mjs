@@ -113,7 +113,8 @@ test('a recovery whose claim is refused is dropped, not run, parked or counted a
 })
 
 // T001 is another live session's, on a.js; the files of the tasks left are what each case declares.
-async function besideLiveWork(t, declared, { next, resume } = {}) {
+// resume: a task this checkout shows as t060's; recorded: the coordination record still says t060 is at work on it.
+async function besideLiveWork(t, declared, { next, resume, recorded } = {}) {
   const { root } = await fixture(t, 3)
   for (const [id, files] of Object.entries({ T001: 'a.js', ...declared })) {
     const file = path.join(root, `spec/tasks/${id}.example.md`)
@@ -131,7 +132,9 @@ async function besideLiveWork(t, declared, { next, resume } = {}) {
   }
   await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'declare files')
   await vibeBeat({ targetRoot: root, tag: 'aaaa', host: 'other-device', mode: 'pair' })
-  await vibeClaim({ targetRoot: root, tag: 'aaaa', task: 'T001' })
+  if (recorded) await vibeClaim({ targetRoot: root, tag: 't060', task: resume })
+  // Two are at work on one file only past the check, as a repair is.
+  await vibeClaim({ targetRoot: root, tag: 'aaaa', task: 'T001', ...(recorded ? { repairTask: true } : {}) })
   const jobs = []
   const result = await vibeLoop({ ...opts(root), maxUnits: 1 }, { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
     execute: async (options, job) => { jobs.push(job); return completeTask(root, job.brief.taskId) } })
@@ -168,11 +171,16 @@ test('the task next names goes first when all are free', async (t) => {
 })
 
 test('a task this session resumes keeps its place although it overlaps, and its prompt names the live task, session and files', async (t) => {
-  const { job, prompt } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' }, { resume: 'T002' })
+  const { job, prompt } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' }, { resume: 'T002', recorded: true })
   assert.equal(job.brief.taskId, 'T002')
   assert.deepEqual(job.overlap, [{ task: 'T001', tag: 'aaaa', host: 'other-device', files: ['a.js'] }])
   assert.deepEqual(prompt.split('\n').filter((line) => line.startsWith('Live work on the same files')), ['Live work on the same files: T001 (session aaaa on other-device) shares a.js.'])
   assert.doesNotMatch(prompt, /"overlap"/)
+})
+
+test('a doing st the record no longer holds does not resume past a live file', async (t) => {
+  const { job } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' }, { resume: 'T002' })
+  assert.equal(job.brief.taskId, 'T003')
 })
 
 test('the loop releases its session row before it prunes: its wip snapshot goes with the run, and what it finished lands off the unlanded table', async (t) => {

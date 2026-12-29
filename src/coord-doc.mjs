@@ -158,13 +158,23 @@ export function splitState(stateText, { rows: withRows = true, line: keepLine = 
 const rowOf = (rows, tag) => rows.find((row) => row.tag === tag)
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 
+// The log line of a reservation its session ended itself, as against one released as stale. → tag, time
+const ENDED = /^- \d{6} ended the reservation of (\S+) at (\S+)$/
+// The last time a side ended the reservation of `tag` since the merge base, or ''.
+const endedSince = (base, side, tag) => side.log.filter((line) => !base.log.includes(line)).map((line) => ENDED.exec(line))
+  .filter((found) => found?.[1] === tag).map((found) => found[2]).sort().at(-1) ?? ''
+
 // Reservations merge by tag. A row both sides changed is the union of the two, first made at the
 // earlier time. A row one side removed stays removed, unless the other side changed it or saw its
-// session alive since: then it was released as stale too early.
+// session alive since: then it was released as stale too early. A reservation its session ended on one
+// side is gone, whatever the other side did with it.
 function mergeReserved(base, ours, theirs) {
   const seen = (doc, tag) => rowOf(doc.active, tag)?.at ?? ''
   return [...new Set([...ours.reserved, ...theirs.reserved].map(({ tag }) => tag))].flatMap((tag) => {
-    const [before, our, their] = [base, ours, theirs].map((doc) => rowOf(doc.reserved, tag))
+    const [ourEnd, theirEnd] = [ours, theirs].map((side) => endedSince(base, side, tag))
+    const standing = (doc, end) => { const row = rowOf(doc.reserved, tag); return row && !(end && row.at <= end) ? row : undefined }
+    const before = standing(base, ourEnd > theirEnd ? ourEnd : theirEnd), our = standing(ours, theirEnd), their = standing(theirs, ourEnd)
+    if (!our && !their) return []
     if (our && their) {
       if (same(before, our)) return [their]
       if (same(before, their)) return [our]
@@ -326,7 +336,7 @@ const EVENTS = {
   release(text, { tag, task, now }) {
     const row = rowOf(readSessions(text).active, tag)
     if (!task) {
-      const left = EVENTS.unreserve(text, { tag })
+      const left = EVENTS.unreserve(text, { tag, now: rowOf(readSessions(text).reserved, tag) ? now : undefined })
       return row ? { text: upsertActive(left.text, { tag }, { ...WIDE, remove: true }), changed: true } : left
     }
     if (row?.doing !== task) return { text, changed: false }
@@ -346,10 +356,20 @@ const EVENTS = {
     if (same(previous, row)) return { text: free, changed: released.length > 0, released }
     return { text: writeReserved(free, previous ? rows.map((entry) => entry === previous ? row : entry) : [...rows, row]), changed: true, released }
   },
-  // The reservation ends and the session goes on.
-  unreserve(text, { tag }) {
+  // The reservation ends and the session goes on. With `now` the end is logged, also where this copy holds no row:
+  // a merge then ends the one it has not seen.
+  unreserve(text, { tag, now }) {
     const rows = readSessions(text).reserved, kept = rows.filter((row) => row.tag !== tag)
-    return kept.length === rows.length ? { text, changed: false } : { text: writeReserved(text, kept), changed: true }
+    const freed = kept.length === rows.length ? text : writeReserved(text, kept)
+    if (!now) return { text: freed, changed: freed !== text }
+    timed(now)
+    return { text: EVENTS.log(freed, { text: `ended the reservation of ${tag} at ${now}`, now }).text, changed: true }
+  },
+  // What a lane reservation another device made first leaves of this one. Nothing left ends the row.
+  'reserved-keep'(text, { tag, lanes, tasks }) {
+    const rows = readSessions(text).reserved
+    const next = rows.flatMap((row) => row.tag !== tag ? [row] : lanes.length || tasks.length ? [{ ...row, lanes, tasks }] : [])
+    return same(rows, next) ? { text, changed: false } : { text: writeReserved(text, next), changed: true }
   },
   // `line`, or kind·refs·text·now to build it. A line already there is not added twice.
   'inbox-add'(text, { line, kind, refs, text: note, now }) {

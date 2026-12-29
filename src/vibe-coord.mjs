@@ -188,10 +188,10 @@ const isOwn = (st, tag) => Boolean(tag && st?.startsWith('doing@') && st.split('
 
 // The tasks of this checkout that `tag` must not start now, by ARCH-53 → { id, tag, reason } with the holder, and
 // `lane` for a reservation by lane or `file` for the first file it waits for (`with`: the task that holds it).
-// What the session has at work, or finished itself, waits for no file. starting: a task asked for by name, whose own
-// prerequisites and st are not judged here; anew: nor is it the session's own for what this checkout shows. A
-// declaration that cannot be read counts as none.
-export async function heldTasks(context, { tag = null, doc, sessions = doc.active, landed = [], parked = [], now, live, starting = null, anew = false, fields, done }) {
+// What the record says the session has at work, or finished itself, waits for no file; a `doing` st of this checkout
+// alone does not, since a claim given up leaves it behind. starting: a task asked for by name, whose own
+// prerequisites and st are not judged here. A declaration that cannot be read counts as none.
+export async function heldTasks(context, { tag = null, doc, sessions = doc.active, landed = [], parked = [], now, live, starting = null, fields, done }) {
   if (!sessions.some((row) => row.tag !== tag && row.doing !== '-') && !doc.reserved.some((row) => row.tag !== tag) && !doc.unlanded.length && ![...landed].length) return []
   fields ??= await taskFields(context.root)
   done ??= await doneTasks(context.root)
@@ -200,7 +200,7 @@ export async function heldTasks(context, { tag = null, doc, sessions = doc.activ
   // A task another session holds and this checkout does not list still holds its files.
   const elsewhere = [...new Set([...sessions.map((row) => row.doing), ...doc.reserved.flatMap((row) => row.tasks)])].filter((id) => TASK_ID.test(id) && !listed.has(id) && !done.has(id))
   tasks.push(...await readInOrder(elsewhere, async (id) => ({ id, dep: [], files: await declaredTouches(context, id).catch(() => null) }), 4))
-  const mine = new Set([...rows.filter((row) => isOwn(row.st, tag) && !(anew && row.id === starting)).map(({ id }) => id), ...sessions.filter((row) => row.tag === tag).map((row) => row.doing), ...doc.unlanded.filter((row) => row.tag === tag).map(({ id }) => id)])
+  const mine = new Set([...sessions.filter((row) => row.tag === tag).map((row) => row.doing), ...doc.unlanded.filter((row) => row.tag === tag).map(({ id }) => id)])
   return taskHolds({ tag, sessions, reservations: doc.reserved, unlanded: doc.unlanded, tasks, done, landed, parked, now, ...(live ? { live } : {}) }).flatMap((hold) => {
     if (!listed.has(hold.id)) return []
     if (hold.state === 'files') return mine.has(hold.id) ? [] : [{ id: hold.id, tag: hold.files[0].tag, reason: 'files', file: hold.files[0].file, with: hold.files[0].task }]
@@ -219,21 +219,59 @@ async function lifeSigns(context, text, { tag, legacy = [] }) {
   return (now) => (row) => !isStale(row, now) || (snapshots.get(row.tag) ? !isStale({ at: snapshots.get(row.tag) }, now) : false)
 }
 
-// Two devices can each pass the file check before either sees the other's start, or start while the remote is out of
-// reach. What the remote has was there first (ARCH-53): as it is merged in, a start it has not seen is judged once
-// more against it, and given up when another session holds its files. A finished task taken up again is never given up.
+// The lanes a task inherits a reservation from are in the task files, which the merge of the record does not read.
+// So what `remote` reserved by lane is judged here: a reservation or start of another session that it has not seen
+// loses the tasks of those lanes, and a late reservation the lane name too. → { text, lost }
+async function giveUpLanes(context, { theirs, remote, text, now, keep }) {
+  const byLane = remote.reserved.filter((row) => row.lanes.length).sort((a, b) => a.at < b.at ? -1 : 1)
+  if (!byLane.length) return { text, lost: [] }
+  const fields = await taskFields(context.root), ours = readSessions(text), lost = []
+  const holders = async (tag) => {
+    const live = (await lifeSigns(context, theirs, { tag }))(now)
+    return byLane.filter((row) => row.tag !== tag && remote.active.some((other) => other.tag === row.tag && live(other)))
+  }
+  for (const tag of new Set([...ours.reserved, ...ours.active].map((row) => row.tag))) {
+    const held = await holders(tag)
+    if (!held.length) continue
+    const seen = remote.reserved.find((row) => row.tag === tag)
+    const inherited = (task) => {
+      const lane = !seen?.tasks.includes(task) && laneValue(fields.get(task)?.get('lane'))
+      return lane ? held.find((row) => row.lanes.includes(lane)) : undefined
+    }
+    const lose = (task, owner) => { if (!lost.some((entry) => entry.tag === tag && entry.task === task)) lost.push({ task, owner: owner.tag, tag, reason: 'reserved' }) }
+    const reserved = ours.reserved.find((row) => row.tag === tag)
+    if (reserved) {
+      const tasks = reserved.tasks.filter((task) => { const owner = inherited(task); if (owner) lose(task, owner); return !owner })
+      const lanes = reserved.lanes.filter((lane) => seen?.lanes.includes(lane) || !held.some((row) => row.lanes.includes(lane)))
+      if (tasks.length < reserved.tasks.length || lanes.length < reserved.lanes.length) text = applyEvent(text, { type: 'reserved-keep', tag, lanes, tasks }).text
+    }
+    const row = ours.active.find((entry) => entry.tag === tag)
+    if (!row || !late(remote, ours, row, keep)) continue
+    const owner = inherited(row.doing)
+    if (!owner) continue
+    lose(row.doing, owner)
+    text = applyEvent(text, { type: 'release', tag, task: row.doing }).text
+  }
+  return { text, lost }
+}
+
+// A start the remote has not seen. A repair is never given up, nor a finished task taken up again.
+const late = (remote, ours, row, keep) => TASK_ID.test(row.doing) && !keep.has(`${row.tag} ${row.doing}`)
+  && !remote.active.some((other) => other.tag === row.tag && other.doing === row.doing)
+  && !ours.unlanded.some((entry) => entry.tag === row.tag && entry.id === row.doing)
+
+// Two devices can each pass the check before either sees the other's start or reservation, or act while the remote is
+// out of reach. What the remote has was there first (ARCH-53): as it is merged in, what it has not seen is judged once
+// more against it, and given up when another session holds its lane or its files.
 async function giveUpLate(context, { theirs, merged, now, keep }) {
-  const remote = readSessions(theirs), ours = readSessions(merged)
-  const late = ours.active.filter((row) => TASK_ID.test(row.doing) && !keep.has(`${row.tag} ${row.doing}`)
-    && !remote.active.some((other) => other.tag === row.tag && other.doing === row.doing)
-    && !ours.unlanded.some((entry) => entry.tag === row.tag && entry.id === row.doing))
-  let text = merged
-  const lost = []
-  for (const row of late) {
+  const remote = readSessions(theirs)
+  let { text, lost } = await giveUpLanes(context, { theirs, remote, text: merged, now, keep })
+  const ours = readSessions(text)
+  for (const row of ours.active.filter((entry) => late(remote, ours, entry, keep))) {
     const sessions = [...remote.active.filter((other) => other.tag !== row.tag), { ...row, doing: '-' }]
     const doc = { unlanded: remote.unlanded, reserved: [...remote.reserved.filter((entry) => entry.tag !== row.tag), ...ours.reserved.filter((entry) => entry.tag === row.tag)] }
     const live = (await lifeSigns(context, theirs, { tag: row.tag }))(now)
-    const first = (await heldTasks(context, { tag: row.tag, doc, sessions, now, live, starting: row.doing, anew: true }))
+    const first = (await heldTasks(context, { tag: row.tag, doc, sessions, now, live, starting: row.doing }))
       .find((entry) => entry.id === row.doing && entry.reason === 'files')
     if (!first) continue
     text = applyEvent(text, { type: 'release', tag: row.tag, task: row.doing }).text
@@ -298,7 +336,6 @@ export async function beatSession(context, options, injected = {}) {
     if (!rowOf(text, tag) && !who.mode) fail('새 세션 행에는 --mode가 필요합니다.')
     const live = lives?.(now)
     const starting = task && rowOf(text, tag)?.doing !== task
-    if (starting && isOwn(taskRow(context.state ?? '', task)?.st, tag)) coord.keep.add(`${tag} ${task}`)
     if (starting) await assertFree(context, text, { tag, tasks: [task], starting: task, now, live })
     return heartbeat(task ? claimTask(text, { tag, task, now, live, ...who, ...where })
       : applyEvent(text, { type: 'beat', tag, now, ...who, doing: options.doing, ...where }), text, tag, now)
@@ -330,7 +367,11 @@ export async function claimSession(context, options, { landState = null, check =
   const { tag, task, lanes = [], tasks = [] } = options
   assertSessionTag(tag)
   if (options.release) {
-    const freed = await coordWrite(context, (text) => applyEvent(text, { type: 'unreserve', tag }), { tag, message: `gusta ${tag}: release reservation`, publish: 'always', injected })
+    // The release applies to what the remote holds now: the reservation may have been made on another device.
+    const coord = await coordFor(context, injected)
+    const synced = await coord.store.sync({ force: true })
+    const freed = await coordWrite(context, (text, { now }) => applyEvent(text, { type: 'unreserve', tag, now }), { tag, message: `gusta ${tag}: release reservation`, publish: 'always', injected, coord })
+    freed.coordination.lost.unshift(...synced.lost.filter((entry) => entry.tag === tag).map(lostEntry))
     return claimResult(freed, (await freed.store.read()).text, tag)
   }
   const wanted = lanes.length || tasks.length ? await openWork(context, { tag, lanes, tasks }) : []
@@ -360,8 +401,8 @@ export async function claimSession(context, options, { landState = null, check =
     // A project that has not moved its active table yet: a live row there holds the task too.
     const old = legacy.find((row) => !rowOf(text, row.tag) && live(row))
     if (old) throw new ClaimError(`${old.doing}는 ${old.tag} 세션이 선점했습니다.`, { task: old.doing, owner: old.tag, reason: 'claimed', row: old })
-    // A repair and a task the session already holds are never refused.
-    if (task && rowOf(text, tag)?.doing !== task && (options.repairTask || isOwn(taskRow(context.state ?? '', task)?.st, tag))) coord.keep.add(`${tag} ${task}`)
+    // A repair is never refused.
+    if (task && options.repairTask) coord.keep.add(`${tag} ${task}`)
     if (!options.repairTask) await assertFree(context, text, { tag, tasks: taking, starting: task ?? null, now, live })
     if (task) return heartbeat(claimTask(text, { tag, task, now, live, ...who, ...where }), text, tag, now)
     const beat = applyEvent(text, { type: 'beat', tag, now, ...who, ...where })
