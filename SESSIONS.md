@@ -845,34 +845,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T781 | work | gusta-session-start-sttabsw-69f5114e | 1c892a86f003 | 2026-12-29T07:17Z |
-| T774 | work | gusta-session-start-sttabsw-69f5114e | ed56d9baa33a | 2026-12-29T07:21Z |
-| T775 | work | gusta-session-start-sttabsw-69f5114e | ed56d9baa33a | 2026-12-29T07:21Z |
-| T784 | work | gusta-session-start-sttabsw-69f5114e | e891ca3566b0 | 2026-12-29T07:31Z |
-| T785 | work | gusta-session-start-sttabsw-69f5114e | e891ca3566b0 | 2026-12-29T07:31Z |
-| T794 | work | gusta-session-start-sttabsw-69f5114e | e891ca3566b0 | 2026-12-29T07:31Z |
-| T786 | work | gusta-session-start-sttabsw-69f5114e | e891ca3566b0 | 2026-12-29T07:31Z |
-| T771 | work | gusta-session-start-sttabsw-69f5114e | ee2259ff3e3b | 2026-12-29T07:39Z |
-| T772 | work | gusta-session-start-sttabsw-69f5114e | ee2259ff3e3b | 2026-12-29T07:39Z |
-| T773 | work | gusta-session-start-sttabsw-69f5114e | ee2259ff3e3b | 2026-12-29T07:39Z |
-| T779 | work | gusta-session-start-sttabsw-69f5114e | 7ac4e72fd150 | 2026-12-29T07:40Z |
-| T780 | work | gusta-session-start-sttabsw-69f5114e | 7ac4e72fd150 | 2026-12-29T07:40Z |
-| T776 | work | gusta-session-start-sttabsw-69f5114e | 871cc1967767 | 2026-12-29T08:39Z |
-| T777 | work | gusta-session-start-sttabsw-69f5114e | 871cc1967767 | 2026-12-29T08:39Z |
-| T778 | work | gusta-session-start-sttabsw-69f5114e | 871cc1967767 | 2026-12-29T08:39Z |
-| T789 | work | gusta-session-start-sttabsw-69f5114e | 8a6aac9eddb9 | 2026-12-29T08:54Z |
-| T790 | work | gusta-session-start-sttabsw-69f5114e | 8a6aac9eddb9 | 2026-12-29T08:54Z |
-| T791 | work | gusta-session-start-sttabsw-69f5114e | 8a6aac9eddb9 | 2026-12-29T08:54Z |
-| T795 | work | gusta-session-start-sttabsw-69f5114e | 8a6aac9eddb9 | 2026-12-29T08:54Z |
-| T796 | work | gusta-session-start-sttabsw-69f5114e | 8a6aac9eddb9 | 2026-12-29T08:54Z |
-| T797 | work | gusta-session-start-sttabsw-69f5114e | 8a6aac9eddb9 | 2026-12-29T08:54Z |
-| T792 | work | gusta-session-start-sttabsw-69f5114e | 867a8e1891d0 | 2026-12-29T09:04Z |
-| T793 | work | gusta-session-start-sttabsw-69f5114e | 71814216b81b | 2026-12-29T09:12Z |
-| T782 | work | gusta-session-start-sttabsw-69f5114e | 75920825ea4c | 2026-12-29T09:19Z |
-| T783 | work | gusta-session-start-sttabsw-69f5114e | 75920825ea4c | 2026-12-29T09:19Z |
-| T812 | work | gusta-session-start-sttabsw-69f5114e | 10567a2a97b1 | 2026-12-29T09:35Z |
-| T787 | work | gusta-session-start-sttabsw-69f5114e | cdc2f8a569b3 | 2026-12-29T09:52Z |
-| T788 | work | gusta-session-start-sttabsw-69f5114e | cdc2f8a569b3 | 2026-12-29T09:52Z |
 | T798 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 8f908db94c84 | 2026-12-29T09:58Z |
 | T799 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 32e916d48e53 | 2026-12-29T10:05Z |
 | T816 | yamrun1 | gusta-session-start-yamrun1-bd521590 | e94bfe20f687 | 2026-12-29T10:12Z |
