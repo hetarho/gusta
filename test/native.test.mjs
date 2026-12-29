@@ -196,7 +196,7 @@ native('a brief reads local referrers in order without mixing in committed docum
   assert.equal(brief.referrers[0].decisions.length, domains.length)
 })
 
-native('status reads first quotes without sending long bodies, lint still checks report bodies', async t => {
+native('status reads first quotes without sending long bodies, lint passes over reports', async t => {
   const { root } = await fixture(t, 66)
   const dir = path.join(root, 'spec/reports')
   await mkdir(dir, { recursive: true })
@@ -218,6 +218,7 @@ native('status reads first quotes without sending long bodies, lint still checks
   assert.equal(parsed.remaining[0].run, 'codex/demo@high')
   const lint = [cli, 'lint', '--target', root]
   const checked = await result(process.execPath, lint)
-  assert.match(checked.stderr, /ab0\.md에 ## next/)
+  assert.match(checked.stderr, /T001\.example\.md/)
+  assert.doesNotMatch(checked.stdout + checked.stderr, /261101-ab/)
   assert.deepEqual(checked, await result(process.execPath, lint, js))
 })
