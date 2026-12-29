@@ -55,7 +55,8 @@ test('a project lists every key with its kind, its value and where the value com
     assert.ok(CONTRACT.settingGroups.includes(group) && CONTRACT.settingKinds.includes(kind))
     assert.equal(Array.isArray(values), kind === 'choice')
   }
-  const { note, confirm, ...push } = rowOf(list, 'push')
+  const { note, confirm, about, ...push } = rowOf(list, 'push')
+  assert.deepEqual(about, { en: SETTINGS.push.about[0], ko: SETTINGS.push.about[1] })
   assert.deepEqual(push, { key: 'push', group: 'landing', kind: 'switch', values: null, value: true, own: true, inherited: false, lobbyOnly: false })
   assert.equal(note, SETTINGS.push.note)
   assert.match(confirm, /published/)
@@ -72,7 +73,9 @@ test('a project lists every key with its kind, its value and where the value com
 test('the list for every project has the same shape and falls back to the default', async t => {
   const { room, every } = await setup(t, { project: ['- ab-mode: tokens'], global: ['- ab-mode: speed'] })
   const list = await every()
-  assert.deepEqual(list.settings.map(Object.keys), (await room()).settings.map(Object.keys))
+  const inRoom = (await room()).settings.map(({ key }) => key)
+  assert.deepEqual(list.settings.map(({ key }) => key).filter(key => !inRoom.includes(key)), ['strengths-renew'])
+  assert.deepEqual(list.settings.filter(({ key }) => inRoom.includes(key)).map(Object.keys), (await room()).settings.map(Object.keys))
   const { value, own, inherited } = rowOf(list, 'ab-mode')
   assert.deepEqual({ value, own, inherited }, { value: 'speed', own: true, inherited: 'balanced' })
   assert.ok(list.settings.every(({ lobbyOnly }) => !lobbyOnly))
@@ -187,4 +190,15 @@ test('the agent tool update is a switch of the lobby, saved as on or off for eve
   await assert.rejects(saveEvery({ key: 'host-tools-update', value: 'sometimes' }), refused(400, 'value'))
   assert.deepEqual(await row(saveEvery({ key: 'host-tools-update', value: true })), ['switch', null, true, true, false])
   assert.match(await global('server'), /- hyper-tools-update: on/)
+})
+
+test('a key of the machine alone is saved and removed in the settings for every project', async t => {
+  const { saveEvery, saveRoom, global } = await setup(t, { global: ['- ab-mode: speed'] })
+  const off = rowOf(await saveEvery({ key: 'strengths-renew', value: false }), 'strengths-renew')
+  assert.deepEqual([off.kind, off.value, off.own, off.inherited], ['switch', false, true, true])
+  assert.match(await global('server'), /- strengths-renew: false/)
+  await assert.rejects(saveEvery({ key: 'strengths-renew', value: 'maybe' }), refused(400, 'value', /true\|false/))
+  await assert.rejects(saveRoom({ key: 'strengths-renew', value: true }), refused(400, 'value'))
+  const back = rowOf(await saveEvery({ key: 'strengths-renew', value: null }), 'strengths-renew')
+  assert.deepEqual([back.value, back.own], [true, false])
 })
