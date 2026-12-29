@@ -1653,6 +1653,20 @@ test('a failed Stop gives its reason and lets the owner close the run', async t 
   assert.doesNotMatch((await prompts()).at(-1), /Yammy run/)
 })
 
+test('the owner\'s message that took a Yammy run over carries no status of a run, and the next one does', async t => {
+  const { root, events, open, prompts } = await reportingChat(t)
+  const session = await open('new', { whole: true }), line = 'The owner took over.'
+  const { conversation } = events.find(event => event.type === 'ready')
+  await session.send('open a run')
+  await (await openConversation(root, conversation)).tell(line)
+  await session.receive({ type: 'send', text: 'mine' }, { takeOver: line })
+  await session.send('and now')
+  const [, mine, next] = await prompts()
+  assert.ok(mine.includes('User: mine\n\nTold in this conversation by the server') && mine.endsWith(JSON.stringify([line])), mine)
+  assert.match(next, RUNNING)
+  assert.doesNotMatch(next, /since your last turn/)
+})
+
 test('a proposal made during a run can be cancelled but not approved until the run ends', async t => {
   const { root, events, run, open, runs, until, ended } = await reportingChat(t)
   const group = await runningPlan(t, { targetRoot: root, temporary: path.join(root, '..') }, 'sample-plan')
@@ -1871,6 +1885,11 @@ test('a message sent while a proposal is open waits for the decision, then is de
   const send = (text, fields) => session.receive({ type: 'send', text, ...fields })
   await send('/stop sample')
   const { approval } = events.at(-1), from = events.length
+  // The planning agent of a Yammy run decides nothing and does not wait: its caller alone hears it (ARCH-51).
+  for (const frame of [{ type: 'send', text: 'yes, stop it' }, { type: 'send', text: '/approve' }, { type: 'decision', id: approval.id, approve: true }]) {
+    assert.equal(await session.receive(frame, { author: 'planner' }), false)
+  }
+  assert.equal(events.length, from)
   await send('first')
   await send('second')
   await session.receive({ type: 'attach', index: 0, mediaType: 'image/png', data: png(1).toString('base64') })

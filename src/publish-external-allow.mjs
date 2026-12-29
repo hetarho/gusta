@@ -75,9 +75,9 @@ const PROPOSALS = new Set(['reply', 'stop'])
 const SHOWN = {
   ready: ['images', 'waiting'],
   history: ['messages', 'updated'],
-  start: ['text', 'speaker'],
-  waiting: ['id', 'text', 'withdrawn', 'delivered'],
-  passed: ['id', 'text', 'read', 'returned', WRITTEN],
+  start: ['text', 'speaker', 'author'],
+  waiting: ['id', 'text', 'withdrawn', 'delivered', 'author'],
+  passed: ['id', 'text', 'author', 'read', 'returned', WRITTEN],
   progress: ['text', 'activity'],
   answered: ['text', 'at'],
   plan: ['snapshot'],

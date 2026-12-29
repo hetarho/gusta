@@ -12,6 +12,8 @@ import { createJournal } from '../src/web-journal.mjs'
 import * as kitModule from '../src/web-kit.mjs'
 import * as roomsModule from '../src/web-rooms.mjs'
 import * as workspacesModule from '../src/web-workspaces.mjs'
+import * as limitsModule from '../src/provider-limits.mjs'
+import * as yammyModule from '../src/yammy-run.mjs'
 import { publishSessionBranch } from '../src/session-publish.mjs'
 import { readSetting, vibeSettings } from '../src/settings.mjs'
 import { registeredProjects, registerProject } from '../src/project-registry.mjs'
@@ -206,7 +208,7 @@ test('with the two users the project user reads and moves the workspace, and not
     admin: async () => ({ code: 0 }), as: async () => ({ code: 0 }),
     async invoke(module, name, ...args) {
       invoked.push([module, name, ...args])
-      return JSON.parse(JSON.stringify(await { './web-workspaces.mjs': workspacesModule, './web-kit.mjs': kitModule }[module][name](...args)))
+      return JSON.parse(JSON.stringify(await { './web-workspaces.mjs': workspacesModule, './web-kit.mjs': kitModule, './provider-limits.mjs': limitsModule, './yammy-run.mjs': yammyModule }[module][name](...args)))
     },
   }
   const fail = () => assert.fail('the server does nothing itself')
@@ -225,7 +227,9 @@ test('with the two users the project user reads and moves the workspace, and not
   // The sweep a message causes runs beside it.
   assert.deepEqual(invoked.filter(([, name]) => name === 'sweepWorkspaces').map(([module, , { root: swept }]) => [module, swept]), [['./web-workspaces.mjs', root]])
   assert.deepEqual(invoked.filter(([, name]) => name !== 'sweepWorkspaces'), [
-    ['./web-kit.mjs', 'installedVersion', root], ['./web-kit.mjs', 'installedVersion', place],
+    ['./web-kit.mjs', 'installedVersion', root],
+    ['./provider-limits.mjs', 'limitsRuntime', root], ['./yammy-run.mjs', 'readYammyRun', path.join(root, '.git/gusta/v1')],
+    ['./web-kit.mjs', 'installedVersion', place],
     ['./web-workspaces.mjs', 'followLand', root, b], ['./web-workspaces.mjs', 'takeKit', root, b],
     ['./web-kit.mjs', 'installedVersion', place],
   ])

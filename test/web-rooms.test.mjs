@@ -1482,6 +1482,24 @@ test('beside a conversation that cannot open a new one starts, and the stopped o
   assert.equal(rooms.state(id), 'working')
 })
 
+test('on a server with a project user the Yammy run is read and taken over as that user', async t => {
+  const run = { id: 'r1', state: 'taken', startedAt: '2030-01-02T03:04:05.000Z' }
+  const answers = { limitsRuntime: '/srv/app/.git/gusta/v1', changeYammyRun: { ok: true, taken: true, run } }
+  const { invoked, options } = projectUser(t, answers)
+  const { id, rooms, received, frames } = setup(t, options)
+  const { id: conversation } = await rooms.newConversation(id)
+  const yammy = () => invoked.filter(([module, name]) => module === './yammy-run.mjs' || name === 'limitsRuntime').map(([, ...call]) => call)
+  answers.readYammyRun = { held: [] }
+  await rooms.receive(id, { type: 'send', text: 'first', conversation })
+  assert.deepEqual(yammy().slice(1), [['readYammyRun', '/srv/app/.git/gusta/v1']])
+  answers.readYammyRun = { held: [conversation] }
+  await rooms.receive(id, { type: 'send', text: 'second', conversation })
+  // The folder of the run is asked once.
+  assert.deepEqual(yammy().slice(2), [['readYammyRun', '/srv/app/.git/gusta/v1'], ['changeYammyRun', '/srv/app/.git/gusta/v1', 'take', { conversation }]])
+  assert.deepEqual(received.map(({ text }) => text), ['first', 'second'])
+  assert.match(frames(conversation).findLast(({ type }) => type === 'notice').text, /Yammy run \(2030-01-02 03:04 UTC\) has ended/)
+})
+
 // The real engine keeps its conversations under this process's state folder. Each message is one CLI process that answers `hi`.
 function realRoom(t) {
   const room = setup(t, { ...projectUser(t).options, engine: editorChat })
