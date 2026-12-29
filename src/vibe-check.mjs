@@ -15,6 +15,7 @@ import { readVerificationPlan, fingerprintVerificationCheck } from './verificati
 import { vibeSession } from './vibe-session.mjs'
 import { assertIntegrationCandidate } from './integration-gate.mjs'
 import { readE2ePolicy, judgeE2e, e2eHint, E2ePolicyError, NOTHING_RAN } from './e2e-policy.mjs'
+import { addTestPreload } from './test-preload.mjs'
 
 // A task check is the affected unit tests: minutes, not the suite. Longer runs are flagged.
 export const TASK_SLOW_MS = 5 * 60000
@@ -143,6 +144,10 @@ export async function runCheck(options = {}, command, injected = {}) {
   const refused = verdicts.find((verdict) => verdict?.action === 'refuse')
   if (refused) throw new E2ePolicyError(refused)
   const nothingRuns = checks.every((_, index) => unrun(index))
+  // A task check's tests get the preload of the `test` script. What runs and what a cached pass stands
+  // for is this command; the policy, the label and the results keep the written one.
+  const preloaded = checks.map((check) => scope.TIER === 'task' ? addTestPreload(check.command, policy.scripts, root) : { command: check.command, added: [] })
+  const running = (index) => ({ ...checks[index], command: preloaded[index].command })
   // Keep the transient turn directory out of check scripts and their cache keys. The check log too:
   // a vibe check inside the command is part of this run, not a check of the unit.
   const { GUSTA_CHAT_PROGRESS, GUSTA_CHECK_LOG, ...env } = { ...process.env, ...options.env, ...Object.fromEntries(Object.entries(scope).map(([key, value]) => [`GUSTA_${key}`, value])) }
@@ -173,8 +178,8 @@ export async function runCheck(options = {}, command, injected = {}) {
       if (unrun(index)) { prepared.push({ check, skipped: verdicts[index] }); continue }
       // A plan's declared inputs are a cache boundary, never a blanket exclusion of docs/spec.
       // Legacy commands retain their conservative whole-tree identity.
-      const identity = plan ? await fingerprintVerificationCheck(root, plan, check, { scope, env })
-        : { key: `${checkKey(tree, check.command, scope)}\u0000${JSON.stringify(scope)}` }
+      const identity = plan ? await fingerprintVerificationCheck(root, plan, running(index), { scope, env })
+        : { key: `${checkKey(tree, preloaded[index].command, scope)}\u0000${JSON.stringify(scope)}` }
       prepared.push({ check, identity, verdict: verdicts[index], hit: !options.noCache && await cachedPass(runtime, identity.key) })
     }
     const directory = path.join(runtime, 'logs')
@@ -183,8 +188,9 @@ export async function runCheck(options = {}, command, injected = {}) {
     const results = []
     const observed = new Map()
     let stopped = null
-    for (const preparedCheck of prepared) {
+    for (const [index, preparedCheck] of prepared.entries()) {
       const { check } = preparedCheck
+      const added = preloaded[index].added.length ? { addedOptions: preloaded[index].added } : null
       // ok: it fails nothing. status skipped: it passed nothing either.
       if (preparedCheck.skipped) {
         const { found, rule } = preparedCheck.skipped
@@ -201,12 +207,12 @@ export async function runCheck(options = {}, command, injected = {}) {
       }
       // An earlier check may generate files another check consumes. Consult the current input
       // boundary at execution time instead of reusing a hit prepared before that generator ran.
-      const identity = plan ? await fingerprintVerificationCheck(root, plan, check, { scope, env }) : preparedCheck.identity
+      const identity = plan ? await fingerprintVerificationCheck(root, plan, running(index), { scope, env }) : preparedCheck.identity
       const hit = plan ? !options.noCache && await cachedPass(runtime, identity.key) : preparedCheck.hit
       const metadata = plan ? { id: check.id, command: check.command, inputs: identity.inputs, inputFingerprint: identity.inputFingerprint, executionFingerprint: identity.executionFingerprint } : {}
       if (hit) {
         if (plan) observed.set(check.id, identity.key)
-        results.push({ ...metadata, ok: true, status: 'cached', exitCode: 0, cached: true, log: hit.log ?? null, tail: [], failedTests: [], ms: 0, ...e2e })
+        results.push({ ...metadata, ok: true, status: 'cached', exitCode: 0, cached: true, log: hit.log ?? null, tail: [], failedTests: [], ms: 0, ...added, ...e2e })
         continue
       }
       // Waiting for another owned heavy check spends this invocation's time too.
@@ -219,12 +225,12 @@ export async function runCheck(options = {}, command, injected = {}) {
       const attempt = async (timeoutMs, extra = {}) => {
         const log = path.join(directory, `check-${randomUUID()}.log`), stepStart = Date.now()
         const progress = checkProgress({ GUSTA_CHAT_PROGRESS, GUSTA_TIER: scope.TIER }, results.length + 1, checks.length)
-        const ran = await executeCheck({ command: check.command, root, env: { ...env, ...extra }, timeout: timeoutMs, signal: options.signal, log, progress })
+        const ran = await executeCheck({ command: preloaded[index].command, root, env: { ...env, ...extra }, timeout: timeoutMs, signal: options.signal, log, progress })
           .finally(() => progress?.close())
         const ms = Date.now() - stepStart
         const stepCancelled = ran.cancelled || Boolean(options.signal?.aborted), inspect = !stepCancelled && !ran.timedOut
         const sameTree = inspect && await workingTree(root) === tree && (!final || (await git(root, ['rev-parse', 'HEAD'])).trim() === commit)
-        const current = plan && inspect ? await fingerprintVerificationCheck(root, plan, check, { scope, env }) : null
+        const current = plan && inspect ? await fingerprintVerificationCheck(root, plan, running(index), { scope, env }) : null
         const sameInputs = plan ? inspect && identity.key === current.key : sameTree
         const stale = inspect && (final ? !sameTree : Boolean(plan && !sameInputs))
         const ok = ran.code === 0 && !stale && !stepCancelled && !ran.timedOut
@@ -249,16 +255,16 @@ export async function runCheck(options = {}, command, injected = {}) {
       if (ok && sameInputs && (!final || sameTree)) await recordPass(runtime, identity.key, { command: check.command, ...(plan ? { id: check.id, inputs: identity.inputs, inputFingerprint: identity.inputFingerprint, executionFingerprint: identity.executionFingerprint } : {}), tree, scope, log, ms })
       const slow = scope.TIER === 'task' && !e2e && ms > TASK_SLOW_MS
       results.push({ ...metadata, ok, status: ok ? 'passed' : 'failed', exitCode: stale || stepCancelled ? ran.code || 1 : ran.code, cached: false, timedOut: ran.timedOut, cancelled: stepCancelled, stale, ms, log,
-        failedTests: ran.failedTests, tail: ran.tail, cleanup: ran.cleanup,
+        failedTests: ran.failedTests, tail: ran.tail, cleanup: ran.cleanup, ...added,
         ...(flaky ? { flaky } : {}), ...(run.failure ? { failure: run.failure, ...(reran ? { reran: true } : {}) } : {}),
         ...(slow ? { slow: true, hint: SLOW_HINT } : {}), ...e2e })
       if (stepCancelled || ran.timedOut || stale) stopped = stepCancelled ? 'cancelled' : ran.timedOut ? 'timeout' : 'stale'
     }
     // Later generators cannot leave earlier successes attesting to an input that no longer
     // exists. The old pass remains reusable only if that exact input returns in a future run.
-    if (plan && !stopped && !options.signal?.aborted) for (const check of checks) {
+    if (plan && !stopped && !options.signal?.aborted) for (const [index, check] of checks.entries()) {
       if (!observed.has(check.id)) continue
-      const current = await fingerprintVerificationCheck(root, plan, check, { scope, env })
+      const current = await fingerprintVerificationCheck(root, plan, running(index), { scope, env })
       if (current.key !== observed.get(check.id)) Object.assign(results.find((entry) => entry.id === check.id), { ok: false, status: 'failed', stale: true, exitCode: 1 })
     }
     if (plan && !stopped && !options.signal?.aborted) {
@@ -288,6 +294,7 @@ export async function runCheck(options = {}, command, injected = {}) {
       log: first.log ?? null, tail: first.tail ?? [], failedTests: results.flatMap((entry) => entry.failedTests ?? []).slice(0, 20),
       ...(plan ? { plan: { source: plan.source, checks: checks.map(({ id }) => id) }, checks: results, failedCheckIds: results.filter((entry) => entry.status === 'failed').map(({ id }) => id) }
         : skipped.length ? { checks: skipped } : {}),
+      ...(!plan && first.addedOptions ? { addedOptions: first.addedOptions } : {}),
       ...(first.failure ? { failure: first.failure, ...(first.reran ? { reran: true } : {}) } : {}),
       ...(results.some((entry) => entry.flaky) ? { flaky: results.filter((entry) => entry.flaky).map((entry) => ({ command: entry.command ?? label, ...entry.flaky })) } : {}),
       ...(skipped.length ? { skipped: skipped.map(named) } : {}), ...(warnings.length ? { warnings: warnings.map(named) } : {}),

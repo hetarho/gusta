@@ -21,7 +21,7 @@ export function answerStore(runtime) {
   const entries = async () => {
     try {
       const stored = JSON.parse(await readFile(file, 'utf8'))
-      return stored?.schemaVersion === 1 && stored.entries && typeof stored.entries === 'object' ? stored.entries : {}
+      return stored?.schemaVersion === 2 && stored.entries && typeof stored.entries === 'object' ? stored.entries : {}
     } catch { return {} }
   }
   return {
@@ -31,7 +31,7 @@ export function answerStore(runtime) {
       const temporary = `${file}.${randomUUID()}.tmp`
       await mkdir(runtime, { recursive: true })
       try {
-        await writeFile(temporary, `${JSON.stringify({ schemaVersion: 1, entries: Object.fromEntries([...Object.entries(kept), [key, answer]].slice(-ANSWER_LIMIT)) })}\n`)
+        await writeFile(temporary, `${JSON.stringify({ schemaVersion: 2, entries: Object.fromEntries([...Object.entries(kept), [key, answer]].slice(-ANSWER_LIMIT)) })}\n`)
         await rename(temporary, file)
       } finally { await rm(temporary, { force: true }) }
     },
