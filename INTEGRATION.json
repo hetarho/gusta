@@ -2367,7 +2367,87 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "e5a2a158-1a9a-424b-8214-4f8534c3e6c9",
+    "owner": "yamrun1",
+    "ownerId": "b1a81a369dd0099ed371abba",
+    "via": "merge",
+    "land": "develop",
+    "base": "3835fd0fd28e46641453b398d03e81f70d272023",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "7778dbdc19a99aa4f89db2f1a3aac2663d4aafc4"
+    },
+    "at": "2026-12-29T15:18:58.072Z",
+    "deadline": "2026-12-29T16:18:48.577Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3352359
+    },
+    "phase": "preparing",
+    "signal": "2026-12-29T15:18:58.072Z",
+    "cohort": [
+      {
+        "id": "b1a81a369dd0099ed371abba",
+        "tag": "yamrun1",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-yamrun1-bd521590",
+        "head": "7778dbdc19a99aa4f89db2f1a3aac2663d4aafc4",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "fa68ee27467d763c648fe7a4",
+        "tag": "cutturn",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-cutturn-b03e714b",
+        "head": "3f2853554c1c3626a48bcd8c1e01dc365e06c061",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "089964f25885a54f58d552d0",
+        "tag": "cacheclk",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-cacheclk-00b09666",
+        "head": "800b7ecd0007b484574fe4949b36d7b75ee74ff8",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "ef64bbed5f2752a6bb0dab1f",
+        "tag": "codecopy",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-codecopy-3494739b",
+        "head": "7b521b7586f51a1fdfd854cbb34542e9b097ed69",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "8ea2fd9911408cdeaa72c7d6",
+        "tag": "planleak",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-planleak-e33c7cf4",
+        "head": "56081f4309ae16c0a34965dd55bd248710d12410",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "0e3d64e3-4674-4cf3-8834-a0d938dc4148",
