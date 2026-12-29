@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| pscore | srv2304254 | autopilot | 2026-12-29T22:38Z | 2026-12-29T22:38Z | T869 | gusta-session-start-pscore-ce658d1b | 5c760a4aef6b | 3c0ae813611059cfa4c16383 |
+| pscore | srv2304254 | autopilot | 2026-12-29T22:38Z | 2026-12-29T22:45Z | - | gusta-session-start-pscore-ce658d1b | ce3a3bf67357 | 3c0ae813611059cfa4c16383 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -35,7 +35,13 @@ gusta-kind: sessions
 - 261229 decided T846: L3 quality ¦ 구현 실행의 마지막 리뷰 지적 두 건 가운데 무엇을 고칠지 정해야 했습니다. ¦ 마감을 막을 수 있는 문제만 고치고, 멈춘 이유의 이름이 달라지는 드문 경우는 그대로 둡니다. ¦ 반영할 브랜치를 정하지 않은 프로젝트에서 다른 세션을 기다리다 끝난 실행이 held-by-others 대신 integration-waiting으로 표시될 수 있습니다. 소유자가 대화에서 고른 안입니다. 대안: 두 지적을 모두 고치기.
 - 261229 decided T869: L4 record ¦ 고를 것은 없습니다. 태스크를 다른 도구나 모델로 옮겼다는 기록입니다. ¦ 새 도구나 모델로 태스크를 이어 갑니다. ¦ T869 배정을 claude[claude2]/opus@high에서 agy/gemini-4-neon@high(으)로 바꿨다: 앞 배정의 마지막 단위가 커밋도 새로 체크한 acceptance도 없이 끝내지 못했다 (대안: 같은 배정으로 다시)
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T869 | pscore | gusta-session-start-pscore-ce658d1b | ce3a3bf67357 | 2026-12-29T22:45Z |
+
 ## log
+- 261229 T869 done
 - 261229 gusta-create-task T869..T877: gap reading settled in ARCH r94 and the impl notes
 - 261229 sketch delegated-pace: documented as ARCH-52 r93, T869 to T876 and T877; ideation delegated-pace converted; task gaps not run
 - 261229 T851 integrated
@@ -55,4 +61,3 @@ gusta-kind: sessions
 - 261229 T854 done
 - 261229 T867 done
 - 261229 T866 done
-- 261229 T814 done
