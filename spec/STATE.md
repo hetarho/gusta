@@ -65,7 +65,7 @@ gusta-registered: true
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
 | T828 | A room's automatic conversation follows the pace rule | ARCH WEB | T825 T826 | todo |
 | T829 | The server reads the usage every 30 minutes where no model is called | ARCH | - | todo |
-| T832 | Fix review findings of T807 | ARCH | - | todo |
+| T832 | Fix review findings of T807 | ARCH | - | doing@261229.yamrun1 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

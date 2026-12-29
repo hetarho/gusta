@@ -127,5 +127,8 @@ it('stands a message of the planning agent on the owner\'s side with its name, a
   const answered = draw('en', [{ who: 'user', text: 'B' }]);
   expect(answered.querySelector('.chosen')!.textContent).toContain('B');
   expect(answered.querySelectorAll('.planner-mark')).toHaveLength(1);
+  // A later question with the same options closes the first: the owner's answer is of the later one alone.
+  const again = draw('en', [{ who: 'assistant', text: 'And now?', choices: ['A', 'B'] }, { who: 'user', text: 'A' }]);
+  expect([...again.querySelectorAll('.choices')].map((list) => list.querySelectorAll('.chosen').length)).toEqual([0, 1]);
   expect(answered.querySelector('.owner-message:not(.planner-message)')!.getAttribute('aria-label')).toBe('You');
 });

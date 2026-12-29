@@ -116,7 +116,9 @@ function Choices({ lang, options, several, later, open, choose, held }: {
   lang: Language; options: string[]; several?: boolean; later: Message[]; open: boolean; choose?: (option: string) => void; held?: boolean;
 }) {
   const [ticked, setTicked] = useState<readonly number[]>([]);
-  const answer = later.find(({ who, author }) => who === 'user' && !author)?.text;
+  // The next answer of the coordinator closes the question: what the owner writes behind it is of another one.
+  const next = later.find(({ author, server }) => !server && !author);
+  const answer = next?.who === 'user' ? next.text : undefined;
   const answered = answer === undefined ? [] : several ? answerLines(answer) : [answer.trim()];
   const ticking = several && answer === undefined;
   const off = held || !open;
