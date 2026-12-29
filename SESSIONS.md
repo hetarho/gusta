@@ -864,8 +864,11 @@ gusta-kind: sessions
 | T782 | work | gusta-session-start-sttabsw-69f5114e | 75920825ea4c | 2026-12-29T09:19Z |
 | T783 | work | gusta-session-start-sttabsw-69f5114e | 75920825ea4c | 2026-12-29T09:19Z |
 | T812 | work | gusta-session-start-sttabsw-69f5114e | 10567a2a97b1 | 2026-12-29T09:35Z |
+| T787 | work | gusta-session-start-sttabsw-69f5114e | cdc2f8a569b3 | 2026-12-29T09:52Z |
+| T788 | work | gusta-session-start-sttabsw-69f5114e | cdc2f8a569b3 | 2026-12-29T09:52Z |
 
 ## log
+- 261229 T787 T788 integrated
 - 261229 T812 integrated
 - 261229 T782 T783 integrated
 - 261229 T793 integrated
@@ -885,4 +888,3 @@ gusta-kind: sessions
 - 261229 sketch yammy-proposals start
 - 261229 gusta-update-ssot ARCH WEB start (request: status tabs, inbox levels, no reports)
 - 261229 sketch status-tabs-inbox-levels start
-- 261229 T770 done
