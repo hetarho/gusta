@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { writeFile, readFile } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { createChat } from '../src/chat.mjs'
 import { workMonitor, editorMonitor, watchQuestions, monitorTaskReader } from '../src/work-monitor.mjs'
 import { readTaskBoard } from '../src/task-board.mjs'
+import { runnerHealth } from '../src/work-runner.mjs'
 import { startWork, claimWork, updateWork } from '../src/work-groups.mjs'
 import { runtimeRoot, transaction } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
@@ -297,7 +299,7 @@ test('a run keeps the conversation that started it, and the watcher names it wit
   const whole = await watched(false), placed = await watched(true)
   const total = { count: 2, work: 'asked' }
   assert.deepEqual(whole.reports, [[total, []]])
-  assert.deepEqual(placed.reports, [[total, [{ work: 'asked', conversation, count: 1 }, { work: 'plain', conversation: null, count: 1 }]]])
+  assert.deepEqual(placed.reports, [[total, [{ work: 'asked', conversation, count: 1, coordinator: false }, { work: 'plain', conversation: null, count: 1, coordinator: false }]]])
 
   // The count and the oldest run stay, and another run asks: only a caller that places questions hears of it.
   await transaction(runtimeRoot(workspace), state => {
@@ -307,7 +309,50 @@ test('a run keeps the conversation that started it, and the watcher names it wit
   await whole.poll()
   await placed.poll()
   assert.equal(whole.reports.length, 1)
-  assert.deepEqual(placed.reports.at(-1), [total, [{ work: 'asked', conversation, count: 1 }, { work: 'forged', conversation: null, count: 1 }]])
+  assert.deepEqual(placed.reports.at(-1), [total, [{ work: 'asked', conversation, count: 1, coordinator: false }, { work: 'forged', conversation: null, count: 1, coordinator: false }]])
   whole.dispose()
   placed.dispose()
+})
+
+test('the coordinator answers only while its runner lives with --autopilot, and a killed runner is noticed', async t => {
+  const setup = await fixture(t)
+  const work = (await startWork({ ...setup, name: 'asked', env: {} })).work ?? 'asked'
+  const attempt = await claimWork({ ...setup, work, task: 'T001', owner: 'planner' })
+  const decisionFile = path.join(setup.temporary, 'question.json')
+  await writeFile(decisionFile, JSON.stringify({ question: 'Which?', options: ['a', 'b'], recommendation: 'a' }))
+  await updateWork({ ...setup, attempt: attempt.id, status: 'blocked', reason: 'choose', decisionFile })
+  const workspace = await inspectWorkspace(setup)
+  const root = runtimeRoot(workspace)
+  const run = runner => transaction(root, state => {
+    if (runner) state.groups[work].runner = { id: 'run', pid: process.pid, host: os.hostname(), startedAt: new Date().toISOString(), ...runner }
+    else delete state.groups[work].runner
+  })
+  const said = [], timers = []
+  let poll, health
+  const dispose = watchQuestions(workspace, (total, runs) => said.push([total.count, runs[0].coordinator]), {
+    byRun: true, watch(file, options, listener) { poll = listener }, unwatch() {},
+    health: runner => health ?? runnerHealth(runner), later: again => { timers.push(again) },
+  })
+  await run({ autopilot: false })
+  await poll()
+  assert.deepEqual([said.at(-1), timers.length], [[1, false], 0])
+  await run({ autopilot: true })
+  await poll()
+  assert.deepEqual(said.at(-1), [1, true])
+  // Killed: the file stays as it is, and the watcher looks again by itself.
+  health = 'host-lost'
+  await timers.at(-1)()
+  assert.deepEqual(said.at(-1), [1, false])
+  health = undefined
+  await run({ autopilot: true, startedAt: '2020-01-01T00:00:00.000Z' })
+  await poll()
+  assert.deepEqual(said.at(-1), [1, false])
+  await run({ autopilot: true })
+  await poll()
+  assert.deepEqual(said.at(-1), [1, true])
+  // Ended or stopped: the runner leaves its record.
+  await run(null)
+  await poll()
+  assert.deepEqual(said.at(-1), [1, false])
+  dispose()
 })

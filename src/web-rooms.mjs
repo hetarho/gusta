@@ -392,24 +392,27 @@ export function create(context) {
 
   // Every engine reports the questions of all work runs of the project. Each stands once, in the conversation that
   // started its run (WEB-39). One of an unknown conversation stays where it was first put.
+  // A question that the coordinator of its run answers is only named, in `handled`: it is none to the owner. An older
+  // engine does not say who answers, so its questions are the owner's.
   // `asked`: what the conversation was told last, undefined before the first report of its engine.
   async function placeQuestions(room, reporter, runs) {
     const last = conversations.last(room.place), unknown = new Map(), asked = new Map()
-    for (const { work, conversation, count } of runs) {
+    for (const { work, conversation, count, coordinator } of runs) {
       const known = conversation && await conversations.resolve(room.place, conversation).catch(() => null)
       const id = known || (room.unknown.get(work) ?? last)
       if (!known) unknown.set(work, id)
-      const there = asked.get(id)
-      asked.set(id, { count: (there?.count ?? 0) + count, work: there?.work ?? work })
+      const there = asked.get(id) ?? { count: 0 }
+      asked.set(id, coordinator === true ? { ...there, handled: [...there.handled ?? [], work] }
+        : { ...there, count: there.count + count, work: there.work ?? work })
     }
     if (!alive(room)) return
     room.unknown = unknown
     const before = [...room.talks.values()].filter(talk => talk.asked).map(talk => talk.id)
     for (const id of new Set([reporter, ...before, ...asked.keys()])) {
       const talk = talkOf(room, id), questions = asked.get(id) ?? null
-      const report = questions && JSON.stringify(questions)
-      if (talk.asked === report && talk.questions === Boolean(questions)) continue
-      Object.assign(talk, { asked: report, questions: Boolean(questions), seen: false })
+      const report = questions && JSON.stringify(questions), owners = Boolean(questions?.count)
+      if (talk.asked === report && talk.questions === owners) continue
+      Object.assign(talk, { asked: report, questions: owners, seen: false })
       journal.append(room.place, 'frame', { type: 'questions', questions }, id)
       settle(room, talk)
     }

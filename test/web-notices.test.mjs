@@ -275,6 +275,23 @@ test('empty reconnect snapshot clears stale questions and falling counts do not 
 })
 
 
+test('a question the coordinator answers posts nothing, and one notice when it becomes the owner\'s', async t => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-notices-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const journal = createJournal({ dir })
+  const service = create({ journal, services: { projects: { find: async () => ({ id: 'a', name: 'A' }) } } })
+  const ask = questions => journal.append('room:a', 'frame', { type: 'questions', questions })
+  const posted = async () => (await service.list()).map(({ data }) => [data.alert, data.summary])
+  ask({ count: 0, handled: ['a'] })
+  assert.deepEqual(await posted(), [])
+  journal.append('room:a', 'frame', { type: 'start' })
+  journal.append('room:a', 'frame', { type: 'answer', approval: {}, text: 'Approve?' })
+  assert.deepEqual(await posted(), [['question', 'Approve?']])
+  for (let i = 0; i < 2; i++) ask({ count: 1, work: 'a' })
+  assert.deepEqual(await posted(), [['question', 'Approve?'], ['question', '1 pending question in a.']])
+  await service.dispose()
+})
+
 test('a sign-in from the accounts view or a removal ends the standing sign-in notice, also after a restart', async () => {
   const events = [], listeners = new Set()
   const journal = {

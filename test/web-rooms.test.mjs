@@ -1347,6 +1347,30 @@ test('the question of a work run stands once, in the conversation that started t
   assert.deepEqual([asked(second).at(-1), rooms.state(id)], [null, 'idle'])
 })
 
+test('a question the coordinator of its run answers marks nothing until the run ends with it open', async t => {
+  const { id, rooms, last, records, frames, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const conversation = last()
+  emit({ type: 'answer', text: 'done' })
+  const run = (work, coordinator) => ({ work, conversation, count: 1, ...(coordinator !== undefined && { coordinator }) })
+  // What the client is told, and the state of the conversation and of the room.
+  const report = async (...runs) => {
+    emit({ type: 'questions', questions: { count: runs.length }, runs })
+    await rooms.model(id)
+    return [frames(conversation).at(-1).questions, (await records())[0].state, rooms.state(id)]
+  }
+  assert.deepEqual(await report(run('a', true)), [{ count: 0, handled: ['a'] }, 'idle', 'idle'])
+  // One to the owner beside it counts alone.
+  assert.deepEqual(await report(run('a', true), run('b', false)), [{ count: 1, handled: ['a'], work: 'b' }, 'question', 'question'])
+  assert.deepEqual(await report(run('a', true)), [{ count: 0, handled: ['a'] }, 'idle', 'idle'])
+  assert.deepEqual(await report(run('a', false)), [{ count: 1, work: 'a' }, 'question', 'question'])
+  // An older engine does not say who answers.
+  assert.deepEqual(await report(run('c')), [{ count: 1, work: 'c' }, 'question', 'question'])
+  // A proposal to the owner keeps its mark beside a handled question.
+  emit({ type: 'answer', approval: { id: 'p' } })
+  assert.deepEqual(await report(run('a', true)), [{ count: 0, handled: ['a'] }, 'question', 'question'])
+})
+
 test('a new conversation keeps what is always allowed', async t => {
   const { id, context, rooms, emit } = setup(t)
   const file = path.join(context.env.XDG_STATE_HOME, 'gusta/hyper/rights.json')

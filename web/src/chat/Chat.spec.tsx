@@ -317,6 +317,19 @@ it('shows unavailable candidates and identifies the plan with pending questions'
   });
 });
 
+it('names the run whose coordinator answers, without a count, beside a question to the owner', async () => {
+  await renderApp(async ({ host, store, frame }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    const cards = () => [...host.querySelectorAll('p.chat-card')].map((card) => card.textContent);
+    await frame({ type: 'questions', questions: { count: 0, handled: ['sample-plan'] } } as never);
+    expect(cards()).toEqual(['The coordinator is handling it · sample-plan']);
+    await frame({ type: 'questions', questions: { count: 1, work: 'other-plan', handled: ['sample-plan'] } } as never);
+    expect(cards()).toEqual(['Needs an answer · 1 · other-plan', 'The coordinator is handling it · sample-plan']);
+    await frame({ type: 'questions', questions: { count: 1, work: 'sample-plan' } });
+    expect(cards()).toEqual(['Needs an answer · 1 · sample-plan']);
+  });
+});
+
 it.each(['question', 'stopped'] as const)('allows a send in a %s room', async (roomState) => {
   await renderApp(async ({ host, store, post }) => {
     const view = { ...project, stream: 'room:sample' };
