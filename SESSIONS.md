@@ -804,6 +804,7 @@ gusta-kind: sessions
 - 261228 parked T736: T736 반영 뒤 소유자 확인: 실제 서버의 방에서 (1) 묻기만 하는 새 대화에 작업 폴더가 생기지 않는지, (2) 파일 변경을 부탁하면 작업 폴더가 생기고 거기서만 바뀌는지, (3) 편집만 허용한 접근에서 codex와 agy가 작업 폴더에 쓰는지 본다. 이 세션에서는 codex의 샌드박스가 시작되지 않았고 agy는 로그인이 없어 관찰하지 못했다.
 - 261229 decided T745: turn-plan 입력 판단: =로 끝나는 --step 값은 태스크 없는 단계로 받고(제목에 =를 쓸 수 있게), 한 단계 안의 중복 ID는 하나로 센다. 대안: 둘 다 거절
 - 261229 suggest WEB-41: 아직 바꾼 것이 없는 작업 폴더는 만든 턴이 끝나면 지워지는데, 조정자 지시(src/tui-coordinator.mjs)는 "이후 요청의 첫 변경 전"에만 vibe workfolder를 다시 실행하라고 한다. 질문으로 끝난 턴 다음에 지워진 경로에 쓰면 일반 폴더가 생겨 작업 폴더를 다시 만들지 못할 수 있다. 추천: 턴마다 첫 변경 전에 다시 실행하도록 지시를 고치는 태스크를 만든다
+- 261229 suggest ARCH-5: move task check `node --test test/chat-work-folder-secrets.test.mjs test/chat.test.mjs test/chat-progress.test.mjs test/chat-yammy.test.mjs test/editor-chat.test.mjs test/tui-coordinator.test.mjs test/work-monitor.test.mjs test/work-run-turn.test.mjs test/web-rooms.test.mjs test/web-notices.test.mjs test/coordinator-effort.test.mjs` to the final gate (ARCH batch): it averaged 76s over 2 runs
 
 ## unlanded
 | id | tag | branch | commit | at |
