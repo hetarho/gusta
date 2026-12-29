@@ -37,7 +37,7 @@ test('sessions-branch: STATE의 active·inbox·log를 조정 문서로 옮기고
   assert.equal(once.state, HEAD + REST)
   assert.equal(once.settings, null)
   assert.ok(once.sessions.startsWith(EMPTY_SESSIONS) && once.sessions.includes(SESSION_ACTIVE_HEADER.join('\n')))
-  assert.deepEqual(readSessions(once.sessions), { active: [K3F9], unlanded: [],
+  assert.deepEqual(readSessions(once.sessions), { active: [K3F9], unlanded: [], requests: [],
     inbox: ['- 261013 decided ARCH-1 T002: runtime unknown → node (alt: bun | deno)', '- 261013 parked T001: needs a force push'],
     log: ['- 261013 T001 done', '- 261012 gusta-create-task ARCH'] })
   // 멱등: 이관된 입력은 그 객체 그대로 돌아온다.

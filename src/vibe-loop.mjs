@@ -9,7 +9,7 @@ import { vibeStatus, vibeSession, vibePreflight, vibePush, vibeAwake, vibeCheckp
 import { vibeInbox } from './vibe-inbox.mjs'
 import { cliLine, inLang, plainPart } from './inbox-level.mjs'
 import { coordView, hostName } from './vibe-coord.mjs'
-import { inboxEntries, ClaimError, REFRESH_MINUTES, STALE_MINUTES, isStale } from './coord-doc.mjs'
+import { inboxEntries, heldEntries, ClaimError, REFRESH_MINUTES, STALE_MINUTES, isStale } from './coord-doc.mjs'
 import { vibePrune, closeLandedGroup } from './prune.mjs'
 import { readVerification, vibeBrief } from './vibe-brief.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
@@ -506,6 +506,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // lines, plus the section a STATE that has not moved it still carries. Nothing here is in the tree.
   const coordNow = async () => deps.view({ ...context, state: await readFile(stateFile, 'utf8').catch(() => null) }, { fetch: false })
   const inboxNow = async () => inboxEntries((await coordNow()).doc.inbox)
+  const heldNow = async () => heldEntries((await coordNow()).doc)
   // A line this host writes by itself, in the owner's language: `line` names its subject, why and result (cliLine).
   const ownerLang = async () => cfgOf(await readFile(stateFile, 'utf8').catch(() => '')).get('lang')
   const addLine = async (line, kind, ref, detail, extra = {}) => deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind, ...(ref.length ? { ref } : {}), ...cliLine(line, await ownerLang(), detail), ...extra })
@@ -517,8 +518,8 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (requestDigest && !plannedBefore) return previous.request?.digest === requestDigest
     // What it put first for its next unit: a repair made at its close is not among its open tasks yet.
     const queued = [previous.priorityTask, leftRecovery(previous)?.taskId, openRepair(previous.gate?.repair) ? previous.gate.repair.task : null]
-    const open = new Set([...(previous.openTasks ?? []), ...queued]), inbox = await inboxNow(), checked = new Set(hostWaits(inbox, here).map(({ line }) => line))
-    const held = new Set([...(status.held ?? []).map(({ id }) => id), ...inbox.filter(({ kind, line }) => ['parked', 'waiting'].includes(kind) && !checked.has(line)).flatMap(({ refs }) => refs)])
+    const open = new Set([...(previous.openTasks ?? []), ...queued]), { doc } = await coordNow(), checked = new Set(hostWaits(inboxEntries(doc.inbox), here).map(({ line }) => line))
+    const held = new Set([...(status.held ?? []).map(({ id }) => id), ...heldEntries(doc).filter(({ line }) => !checked.has(line)).flatMap(({ refs }) => refs)])
     return (status.remaining ?? []).some(({ id }) => open.has(id) && !held.has(id) && (!selectedIds || selectedIds.includes(id)))
   }
   // Such a run keeps the preference. One of its own, or a tool or a model of its own, stands over it.
@@ -1319,8 +1320,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       await deps.beat({ targetRoot: root, tag: options.tag, doing: '-' })
     } catch (caught) { await event('task-release-error', { task: id, error: caught.message }) }
   }
-  // Tasks nobody starts now: parked for the owner, or waiting on work outside any session.
-  const heldRefs = async () => new Set((await inboxNow()).filter((entry) => ['parked', 'waiting'].includes(entry.kind)).flatMap((entry) => entry.refs))
+  // Tasks nobody starts now (heldEntries).
+  const heldRefs = async () => new Set((await heldNow()).flatMap((entry) => entry.refs))
   // What the receipt needs that only the end of the run shows, read once after the close with no
   // model: the tasks in scope still in STATE (not another session's), the waits and held tasks in the
   // inbox, and — only when everything else ended cleanly — the spec errors left. An unreadable fact stays null.
@@ -1345,7 +1346,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       const scoped = (entry) => entry.refs.filter((ref) => TASK_ID.test(ref) && (scope ? scope.has(ref) : !foreign.has(ref)))
       parked = inbox.filter((entry) => entry.kind === 'parked').flatMap(scoped).filter((ref) => scope || owned.has(ref))
       waits = inbox.filter((entry) => entry.kind === 'waiting').flatMap(scoped)
-      held = inbox.filter((entry) => ['parked', 'waiting'].includes(entry.kind)).flatMap(scoped)
+      held = heldEntries(seen.doc).flatMap(scoped)
     } catch { tasksLeft = null }
     let specErrors = null
     if (closedOk && CLEAN_ENDS.includes(ended) && !error) try { specErrors = (await deps.lint({ targetRoot: root })).errors.length + (await deps.closeIssues(root)).length + specRejected.size } catch { /* unknown stays null */ }
@@ -1929,7 +1930,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         if (await idleForWaits()) continue
         if (reason) break
         // What only waits on outside work says so: the next run checks the condition and carries on.
-        reason = finished === 'parked-only' && (await inboxNow()).some((entry) => entry.kind === 'waiting') && !(await inboxNow()).some((entry) => entry.kind === 'parked' && entry.refs.some((ref) => TASK_ID.test(ref) && inScope(ref))) ? 'external-wait' : finished
+        reason = finished === 'parked-only' && (await inboxNow()).some((entry) => entry.kind === 'waiting') && !(await heldNow()).some((entry) => entry.kind !== 'waiting' && entry.refs.some((ref) => TASK_ID.test(ref) && inScope(ref))) ? 'external-wait' : finished
         break
       }
       // A unit ends inside the work window. An explore unit needs its whole timebox, so it starts

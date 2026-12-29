@@ -127,7 +127,7 @@ test('a session cut on one device goes on from that point on another: branch, ke
   const b = path.join(temporary, 'device-b')
   await execute('git', ['clone', '-q', '-b', 'feature-work', remote, b]); await configure(b, temporary)
   // A session that still shows life on another host is not taken over, and the refusal says where it runs.
-  const alive = async () => ({ doc: { active: [{ tag, host: 'other-device', at: new Date().toISOString(), doing: 'T001' }], inbox: [], log: [], unlanded: [] } })
+  const alive = async () => ({ doc: { active: [{ tag, host: 'other-device', at: new Date().toISOString(), doing: 'T001' }], inbox: [], requests: [], log: [], unlanded: [] } })
   await assert.rejects(vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1 }, { ...base, view: alive, execute: () => assert.fail('no unit') }), /other-device에서 실행 중입니다/)
   const jobs = []
   const second = await vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: async (options, job) => {

@@ -39,7 +39,7 @@ test('splitState: active·inbox·log만 떼어 내고 나머지 바이트는 그
   // 무엇을 옮길지 고를 수 있다: 섹션은 STATE에서 모두 빠지고, 고르지 않은 행·줄은 SESSIONS에 가지 않는다.
   const picked = splitState(HEAD + ACTIVE + INBOX + MIDDLE + LOG, { rows: false, line: (line) => !line.includes('T000') && !line.includes('parked') })
   assert.deepEqual([picked.state, picked.moved], [HEAD + MIDDLE, ['active', 'inbox', 'log']])
-  assert.deepEqual(readSessions(picked.sessions), { active: [], inbox: ['- 261013 decided ARCH-1: runtime → node (alt: deno)'], log: ['- 261012 gusta-create-task ARCH'], unlanded: [] })
+  assert.deepEqual(readSessions(picked.sessions), { active: [], inbox: ['- 261013 decided ARCH-1: runtime → node (alt: deno)'], requests: [], log: ['- 261012 gusta-create-task ARCH'], unlanded: [] })
   assert.equal(splitState(HEAD + ACTIVE + MIDDLE, { rows: false }).sessions, EMPTY_SESSIONS)
 })
 

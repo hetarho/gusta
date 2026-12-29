@@ -199,12 +199,12 @@ export async function openCoord(context = {}, deps = {}) {
     return { ok: true }
   }
 
-  // One file needs no index and no worktree: blob → tree → commit.
+  // One file needs no index and no worktree: blob → tree → commit. message: one text, or a paragraph each.
   async function commitText(text, parents, message) {
     const blob = (await gitInput(cwd, ['hash-object', '-w', '--stdin'], text)).toString().trim()
     const tree = (await gitInput(cwd, ['mktree'], `100644 blob ${blob}\t${SESSIONS_FILE}\n`)).toString().trim()
     try {
-      return (await git(cwd, ['-c', 'commit.gpgsign=false', 'commit-tree', tree, ...parents.flatMap((parent) => ['-p', parent]), '-m', message])).trim()
+      return (await git(cwd, ['-c', 'commit.gpgsign=false', 'commit-tree', tree, ...parents.flatMap((parent) => ['-p', parent]), ...[message].flat().flatMap((paragraph) => ['-m', paragraph])])).trim()
     } catch (error) {
       // A repository nobody has committed in yet may have no identity: say so instead of Git's hint.
       if (NO_IDENTITY.test(detail(error))) fail(identityMessage(branch), [detail(error).slice(-500)])
@@ -362,6 +362,12 @@ export async function openCoord(context = {}, deps = {}) {
     return { existed: true, lines: [...lines] }
   }
 
+  // The messages of the events up to `commit` that hold `word`, newest first.
+  async function messages(word, commit) {
+    const found = await git(cwd, ['log', '--topo-order', '--format=%B%x00', '--fixed-strings', `--grep=${word}`, commit])
+    return found.split('\0').map((message) => message.trim()).filter(Boolean)
+  }
+
   // Whether this clone holds coordination commits the remote, as last fetched or pushed, lacks.
   // Always false where nothing is published (push off, or no remote).
   async function unpublished() {
@@ -372,5 +378,5 @@ export async function openCoord(context = {}, deps = {}) {
     return Boolean(push && remote && local) && !(theirs && (theirs === local || await ancestor(local, theirs)))
   }
 
-  return { branch, ref, remote, push, read, update, sync, publish, unpublished, writable, history, backoff: async () => { const entry = push && remote ? await backoff() : null; return entry && shown(entry) } }
+  return { branch, ref, remote, push, read, update, sync, publish, unpublished, writable, history, messages, backoff: async () => { const entry = push && remote ? await backoff() : null; return entry && shown(entry) } }
 }

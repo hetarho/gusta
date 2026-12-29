@@ -3,13 +3,15 @@
 // in the tree, so lint never sees these lines: format and references are checked here, when a
 // line is written, against the checkout that writes it. Only a target without Git keeps both in
 // STATE: a repository without a commit yet writes the branch too (an orphan needs no HEAD).
+import { createHash } from 'node:crypto'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { inspectWorkspace } from './workspace.mjs'
 import { sections, tableRows, parseSsot, yymmdd, INBOX_LINE, SESSION_TAG, TASK_ID } from './spec-format.mjs'
-import { readSessions, applyEvent, inboxEntries, lineId, rewriteLine } from './coord-doc.mjs'
-import { vibeSession } from './vibe.mjs'
-import { coordWrite, coordView, assertCoordinator, assertSessionTag } from './vibe-coord.mjs'
+import { readSessions, applyEvent, inboxEntries, requestEntries, lineId, rewriteLine } from './coord-doc.mjs'
+import { ANSWER_LEVELS, answerMessage, answerPlan, answerRecord, requestText, takeMessage, takenText, undoMessage } from './inbox-answer.mjs'
+import { cfgOf, vibeSession } from './vibe.mjs'
+import { coordFor, coordWrite, coordView, assertCoordinator, assertSessionTag } from './vibe-coord.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { waitText, waitOf } from './external-wait.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
@@ -18,7 +20,7 @@ import { INBOX_LEVELS, INBOX_PARTS, INBOX_SUBJECTS, PART_RULES, PART_SEPARATOR, 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const KINDS = ['decided', 'parked', 'suggest', 'waiting']
 const STATE = 'spec/STATE.md'
-const USAGE = 'vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] --about <subject> (--why <text> --result <text> --detail <text> | --file <path>) [--until <command>] | vibe inbox resolve (--id <id> ... | --line <line> | --file <path>) [--log <text>] | vibe inbox rewrite --file <path> (한 줄에 `<id> <새 본문>`) | vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none]'
+const USAGE = 'vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] --about <subject> (--why <text> --result <text> --detail <text> | --file <path>) [--until <command>] | vibe inbox resolve (--id <id> ... | --line <line> | --file <path>) [--log <text>] | vibe inbox rewrite --file <path> (한 줄에 `<id> <새 본문>`) | vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none] | vibe inbox approve (--id <id> ... | --level 2|3|4 (--dry-run | --yes | --ids <id,...>)) | vibe inbox reject --id <id> ... | vibe inbox undo --answer <answer-id> | vibe inbox requests [--take]'
 
 async function readOptional(file) {
   try { return await readFile(file, 'utf8') } catch (error) {
@@ -124,6 +126,7 @@ async function backend(options, command, injected) {
       if (view.error) fail(view.error)
       return { doc: view.doc, sessions: view.sessions, coordination: { branch: view.branch, legacy: view.legacy, sync: view.sync, push: view.push } }
     },
+    messages: async (word, commit) => commit ? (await coordFor(context, injected)).store.messages(word, commit) : [],
     write: (mutate, settings) => coordWrite(context, mutate, { tag: options.tag ?? null, injected, ...settings }) }
 }
 
@@ -183,9 +186,97 @@ async function rewrite(options, target) {
   return { schemaVersion: 1, ok: true, replaced: replaced.map(({ from, ...entry }) => entry), skipped, coordination: written.coordination }
 }
 
+// approve · reject: the owner's answer to the named entries, or approve to a whole level (ARCH-49), in one event. What
+// other devices settled is read first. A line that is not there any more is skipped, and the others are still answered.
+async function answerInbox(options, target, injected) {
+  const answer = options.step, ids = [options.id ?? []].flat(), level = options.level === undefined ? null : `${options.level}`
+  const pinned = options.ids === undefined ? null : `${options.ids}`.split(/[\s,]+/).filter(Boolean)
+  if ((level === null) === !ids.length) fail('답할 줄을 --id <id>로, 또는 승인할 단계를 --level <n>으로 지정하세요(둘 중 하나).', [USAGE])
+  if (level !== null && answer === 'reject') fail('거절은 한 줄씩 --id로 합니다. 단계 전체에는 승인만 있습니다.')
+  if (level !== null && !ANSWER_LEVELS.map(String).includes(level)) fail(`한 번에 승인하는 단계는 ${ANSWER_LEVELS.join('|')}입니다. 1단계와 단계 없는 줄은 하나씩 --id로 답합니다.`)
+  if (level === null && (pinned || options.dryRun || options.yes)) fail('--dry-run·--yes·--ids는 --level과 함께 씁니다.')
+  if (pinned && !pinned.length) fail('--ids에는 --dry-run이 준 id를 쉼표로 잇습니다.')
+  const wanted = [...new Set(level === null ? ids : pinned ?? [])], lang = cfgOf(target.text).get('lang')
+  const { doc, sessions, coordination } = await target.read()
+  const finished = new Set((await readdir(path.join(target.root, 'spec/tasks/done')).catch(() => [])).map((name) => name.split('.')[0]))
+  // The one task the entry names: done here, and not waiting to land.
+  const builtIn = ({ unlanded }) => ({ refs }) => {
+    const tasks = refs.filter((ref) => TASK_ID.test(ref))
+    return tasks.length !== 1 ? 'unknown' : finished.has(tasks[0]) && !unlanded.some(({ id }) => id === tasks[0]) ? 'built' : 'not-built'
+  }
+  const legacy = new Set(doc.inbox.filter((line) => !sessions.inbox.includes(line)).map(lineId))
+  const plan = (current) => {
+    const all = inboxEntries(current.inbox), inLevel = (entry) => level === null || `${entry.level}` === level
+    const chosen = wanted.length ? wanted.map((id) => all.find((entry) => entry.id === id)).filter((entry) => entry && inLevel(entry)) : all.filter(inLevel)
+    // missing: settled or changed since it was read. legacy: still in STATE's old inbox. level: of another level.
+    const skipped = wanted.filter((id) => !chosen.some((entry) => entry.id === id)).map((id) => ({ id, reason: all.some((entry) => entry.id === id) ? 'level' : legacy.has(id) ? 'legacy' : 'missing' }))
+    return { rows: answerPlan(chosen, answer, { lang, built: builtIn(current) }), skipped }
+  }
+  // stay: takes no answer, so it stays in the inbox. leave: goes with a log line. requests: waits as a request.
+  const report = ({ rows, skipped }) => {
+    const count = (outcome) => rows.filter((row) => row.outcome === outcome).length
+    return { stay: count('refused'), leave: count('leave'), requests: count('request'), skipped: skipped.length,
+      entries: [...rows.map(({ entry, outcome, reason, built, text }) => ({ id: entry.id, outcome, ...(reason ? { reason } : {}), ...(built ? { built } : {}), ...(text ? { text } : {}), line: entry.line })), ...skipped.map((entry) => ({ ...entry, outcome: 'skipped' }))] }
+  }
+  if (level !== null && (options.dryRun || (!options.yes && !pinned))) {
+    return { schemaVersion: 1, ok: true, answer, level: Number(level), applied: false, ...report(plan(sessions)), skipped: null,
+      note: 'skipped는 답을 기록할 때 정해집니다.', next: '이 줄들만 승인하려면 --ids <id,...>, 그때 이 단계에 있는 줄을 모두 승인하려면 --yes를 붙입니다.', coordination }
+  }
+  const at = (injected.coord?.now?.() ?? new Date()).toISOString()
+  let planned, answerId
+  const written = await target.write((current, { now }) => {
+    planned = plan(readSessions(current))
+    const rows = planned.rows.filter(({ outcome }) => outcome !== 'refused')
+    answerId = createHash('sha1').update([at, ...rows.map(({ entry }) => entry.id).sort()].join('\n')).digest('hex').slice(0, 8)
+    return applyEvent(current, { type: 'inbox-answer', id: answerId, answer, now, lines: rows.map(({ entry }) => entry.line),
+      requests: rows.filter(({ outcome }) => outcome === 'request').map(({ entry, built }) => ({ line: entry.line, built })), log: rows.filter(({ outcome }) => outcome === 'leave').map(({ log }) => log) })
+  }, { message: ({ before, log }) => answerMessage({ id: answerId, answer, before, log }), flush: 'unregistered' })
+  const result = report(planned)
+  return { schemaVersion: 1, ok: written.changed || !(result.stay + result.skipped), answer, ...(level === null ? {} : { level: Number(level) }), applied: written.changed, answerId: written.changed ? answerId : null, ...result,
+    ...(planned.skipped.some(({ reason }) => reason === 'legacy') ? { hint: 'legacy 줄은 spec/STATE.md의 옛 inbox에 있습니다 — gusta migrate로 조정 브랜치로 옮긴 뒤 답하세요.' } : {}), coordination: written.coordination }
+}
+
+// undo: the lines of one answer return to the inbox and its requests go, unless a planning took one of them.
+async function undoAnswer(options, target) {
+  const id = `${options.answer ?? ''}`
+  if (!/^[0-9a-f]{8}$/.test(id)) fail('되돌릴 답을 --answer <answer-id>로 지정하세요(approve·reject 결과의 answerId).', [USAGE])
+  await target.read()
+  const written = await target.write(async (current, { commit }) => {
+    const record = answerRecord(await target.messages(id, commit), id)
+    if (!record) fail('조정 브랜치에 그 답이 없습니다.', [id])
+    if (record.state === 'taken') fail('이 답의 요청을 기획이 이미 가져가 되돌리지 않습니다. 바꿀 것은 /gusta sketch에서 정하세요.', [id])
+    if (record.state === 'undone') fail('이미 되돌린 답입니다.', [id])
+    return { ...applyEvent(current, { type: 'inbox-undo', id, ...record }), wrote: record.log.length }
+  }, { message: undoMessage(id), flush: 'unregistered' })
+  const { restored = [], requests, logged, wrote } = written.value
+  return { schemaVersion: 1, ok: true, answerId: id, restored: restored.map((line) => ({ id: lineId(line), line })), requestsRemoved: requests, logRemoved: logged,
+    ...(wrote ? { note: '활동 기록은 20줄만 남으므로, 이 답의 기록에 밀려난 예전 줄은 돌아오지 않습니다.' } : {}), coordination: written.coordination }
+}
+
+// requests: what the answers left for planning. --take gives them as one request text and removes them, in one event.
+async function waitingRequests(options, target) {
+  const lang = cfgOf(target.text).get('lang')
+  const shown = (requests) => requests.map(({ entry, ...request }) => ({ ...request, entry, text: requestText({ ...request, entry }, lang) }))
+  const { sessions, coordination } = await target.read()
+  if (!options.take) {
+    const requests = shown(requestEntries(sessions.requests))
+    return { schemaVersion: 1, ok: true, count: requests.length, requests, coordination }
+  }
+  const written = await target.write((current) => applyEvent(current, { type: 'requests-take' }),
+    { message: ({ requests }) => takeMessage([...new Set(requests.map(({ answerId }) => answerId))]), flush: 'unregistered' })
+  const { requests } = written.value
+  return { schemaVersion: 1, ok: true, taken: requests.length, text: takenText(requests, lang), requests: shown(requests), coordination: written.coordination }
+}
+const ANSWER_STEPS = { approve: answerInbox, reject: answerInbox, undo: undoAnswer, requests: waitingRequests }
+
 export async function vibeInbox(options = {}, injected = {}) {
-  if (!['add', 'resolve', 'rewrite', 'list'].includes(options.step)) fail(USAGE)
+  if (!['add', 'resolve', 'rewrite', 'list', ...Object.keys(ANSWER_STEPS)].includes(options.step)) fail(USAGE)
   const target = await backend(options, 'inbox', injected)
+  if (Object.hasOwn(ANSWER_STEPS, options.step)) {
+    // An answer is taken back from the history of the branch.
+    if (!target.messages) fail('승인·거절과 요청은 Git 저장소의 조정 브랜치에 기록합니다. git init 뒤 다시 실행하세요.')
+    return ANSWER_STEPS[options.step](options, target, injected)
+  }
   if (options.step === 'rewrite') return rewrite(options, target)
   if (options.step === 'list') {
     if (options.kind !== undefined && !KINDS.includes(options.kind)) fail(`--kind는 ${KINDS.join('|')}입니다.`)
