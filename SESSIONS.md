@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| diffdef | srv2304254 | autopilot | 2026-12-29T01:48Z | 2026-12-29T02:01Z | T754 | gusta-session-start-diffdef-4c774364 | 158a71604eaf | 47127f2271cdfe07fb16d105 |
+| diffdef | srv2304254 | autopilot | 2026-12-29T01:48Z | 2026-12-29T02:10Z | - | gusta-session-start-diffdef-4c774364 | 658149b5bfb1 | 47127f2271cdfe07fb16d105 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -812,7 +812,13 @@ gusta-kind: sessions
 - 261229 decided ARCH-15 T756: ARCH-15: agents-models 줄이 없는 프로젝트는? → 선택: 업데이트와 함께 새 기본값(난이도)을 따른다. 줄을 써 넣는 이관은 없고 릴리스 기록이 되돌리는 방법(`<도구>:own`)을 알린다. 이유: 고른 적 없는 값을 고른 것처럼 남기지 않는다. 대안: 기존 프로젝트에 `<도구>:own`을 써서 지금 동작을 유지.
 - 261229 decided ARCH-9 T755: ARCH-9: 모델 선택 시트는? → 선택: 저장한 선택이 없으면 난이도를 고른 상태로 보이고, 선택지의 순서와 문구는 그대로 둔다. 난이도인 도구의 모델 목록이 없으면 컨트롤을 끄고 난이도 안내를 숨긴다. 화면과 CLI가 주고받는 값은 그대로다(null=자체 설정). 이유: 따로 업데이트되는 편집기 확장과 CLI가 서로 맞는다. 대안: 난이도를 맨 위로 옮기거나 own을 그대로 주고받기.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T754 | diffdef | gusta-session-start-diffdef-4c774364 | 658149b5bfb1 | 2026-12-29T02:10Z |
+
 ## log
+- 261229 T754 done
 - 261229 gusta-create-task ARCH r78 -> T754 T755 T756
 - 261229 gusta-update-ssot ARCH start
 - 261229 T753 done
@@ -832,4 +838,3 @@ gusta-kind: sessions
 - 261229 T745 done
 - 261229 T749 done
 - 261229 T747 done
-- 261228 T736 done
