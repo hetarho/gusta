@@ -62,7 +62,7 @@ it('shows the line only in the room chat above the composer', async () => {
   expect(description()).toBe('Improves the project for the hours you set');
   expect(button().closest('.chat-input')?.querySelector('.composer')).not.toBeNull();
   expect(header().textContent).not.toContain('Yammy');
-  for (const tab of ['Sketch', 'Showcase', 'Live']) {
+  for (const tab of ['Sketch', 'Showcase', 'Status']) {
     await app!.click(tab);
     expect(app!.host.querySelector('.yammy-button')).toBeNull();
   }

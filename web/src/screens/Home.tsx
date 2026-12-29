@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ConversationRecord } from '../api/conversations';
 import { heldKit } from '../api/kit';
 import { lobbyStream, roomStream, type Room } from '../api/transport';
+import { Chevron } from '../components/Chevron';
 import { orderRooms, ownerView, type ExternalMode, type OwnerScreen, type View } from '../app/store';
 import { dayTimeLabel } from '../features/notices/day';
 import { lengthLabel, fill, roomStatusLabel, t, type Language } from '../i18n/strings';
@@ -77,7 +78,7 @@ export function Home({ lang, rooms, screens, unread, lastConversation, unreadRes
             </span>
             {unreadNotices && <span className="notice-dot" role="img" aria-label={t(lang, 'unreadNotices')} />}
             {unreadResult && <span className="unread-dot" role="img" aria-label={t(lang, 'unread')} />}
-            <span className="chevron" aria-hidden="true">›</span>
+            <Chevron direction="right" />
           </button>
         </li>
         {orderRooms(rooms, unread).map((room) => {
@@ -97,7 +98,7 @@ export function Home({ lang, rooms, screens, unread, lastConversation, unreadRes
                 </span>
                 {held && <span className="kit-mark">{t(lang, held.state === 'missing' ? 'kitInstall' : 'kitUpdate')}</span>}
                 {unread[room.id] && <span className="unread-dot" role="img" aria-label={t(lang, 'unread')} />}
-                <span className="chevron" aria-hidden="true">›</span>
+                <Chevron direction="right" />
               </button>
             </li>
           );
@@ -107,7 +108,7 @@ export function Home({ lang, rooms, screens, unread, lastConversation, unreadRes
             <button className="room-row" onClick={() => navigate(ownerView(screen))}>
               <span className="room-mark" aria-hidden="true">▦</span>
               <span className="room-text"><strong>{screen.title}</strong></span>
-              <span className="chevron" aria-hidden="true">›</span>
+              <Chevron direction="right" />
             </button>
           </li>
         ))}

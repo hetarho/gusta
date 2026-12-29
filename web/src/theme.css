@@ -320,7 +320,11 @@
   .notice-dot { @apply size-2 shrink-0 rounded-full bg-positive; }
   /* A held room on home (WEB-46): the word says what to do, so colour is not the only difference. */
   .kit-mark { @apply shrink-0 type-caption font-semibold text-warning; }
-  .chevron { @apply text-muted; font-size: var(--size-icon); line-height: 1; }
+  /* The drawn chevron (WEB-63), in the colour and the size of its text. It is drawn pointing right and turned from there. */
+  .chevron { @apply inline-block shrink-0; }
+  .chevron[data-direction="down"] { transform: rotate(90deg); }
+  .chevron[data-direction="up"] { transform: rotate(-90deg); }
+  @media (prefers-reduced-motion: no-preference) { .chevron { transition: transform 0.2s; } }
   .pair-panel { @apply m-auto min-h-0 w-full max-w-sm space-y-3 overflow-y-auto px-6 py-8; }
   .pair-panel form { @apply mt-6 flex flex-col gap-2; }
   .pair-panel > p { @apply type-secondary text-muted; }
@@ -597,6 +601,9 @@
   .tab-row { @apply mb-3 flex shrink-0 gap-1 rounded-xl border border-edge bg-canvas p-1; }
   .tab-row button { @apply flex-1 rounded-lg px-2 type-secondary text-muted; overflow-wrap: anywhere; }
   .tab-row button[aria-selected="true"] { @apply font-semibold; }
+  /* Each tab is at least as wide as its words, and the row scrolls sideways where they do not fit. */
+  .tab-row.one-line { @apply relative overflow-x-auto overflow-y-hidden overscroll-x-contain; touch-action: pan-x; scrollbar-width: none; }
+  .tab-row.one-line button { @apply whitespace-nowrap -outline-offset-2; flex: 1 0 auto; }
   .notice-view { @apply flex min-h-44 flex-col; }
   /* As wide as the panel, where a card that leaves is cut off. The space below shows the edges of the cards behind. */
   .notice-stack { @apply relative isolate -mx-4 flex min-h-0 grow flex-col px-4 pb-4; overflow-x: clip; }
@@ -985,8 +992,6 @@
   .message :is(h2, h3, h4, h5) { text-wrap: balance; }
   .message :is(h2, h3) { @apply type-heading-1; }
   .message h4 { @apply type-heading-2; }
-  /* The name of a report's file is what it is looked up by. Its own first heading is its title. */
-  .message .report-name { @apply type-caption font-normal text-muted; letter-spacing: normal; }
   .message h5 { @apply type-heading-3; }
   .message > :is(h2, h3, h4):not(:first-child) { margin-top: calc(var(--spacing) * 5); }
   .message > h5:not(:first-child) { margin-top: calc(var(--spacing) * 4); }
@@ -1138,6 +1143,8 @@
     .conversation-heading .room-tabs button { flex-grow: 1; }
   }
   .tab-new .tool, .tab-end .tool { background-color: transparent; }
+  /* In a header the button for the past conversations stands without the strip of the tab line. */
+  .conversation-heading .tab-end { min-height: 0; background-image: none; }
 
   /* A row of the record in Live and of the past topics of Sketch and Showcase: a title, what stands beside it, and its one button at the right. */
   .chat-card .view-list { @apply list-none pl-0; }
@@ -1182,8 +1189,7 @@
   .exhibit-points ul { @apply list-disc pl-5; }
   .exhibit-picks .primary { @apply flex-1 justify-center; }
   .exhibit-several, .exhibit-foot { @apply min-h-(--size-control) w-full rounded-lg px-2 text-center type-secondary -outline-offset-2; color: var(--tone-quiet); }
-  .exhibit-several::after, .exhibit-foot::after { content: " ›"; }
-  .exhibit-foot[aria-expanded="true"]::after { content: " ⌄"; }
+  .exhibit-several .chevron, .exhibit-foot .chevron { @apply ml-1; }
   .exhibit-past .chat-card { @apply mx-0; }
   .exhibit-empty .exhibit-frame { @apply mx-auto mb-4 block h-36 w-28 flex-none opacity-50; }
   /* Above `.empty-talk > * + *`, which would give the button the quiet text colour. */

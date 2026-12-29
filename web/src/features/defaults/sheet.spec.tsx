@@ -23,7 +23,7 @@ afterEach(async () => {
 async function open(learned: LearnedList | undefined, options: Parameters<typeof mount>[0] = {}) {
   app = await mount({ ...options, answers: { ...(learned && { [path]: learned }), ...options.answers } });
   await app.open(roomView);
-  await press(app.host.querySelector<HTMLElement>('.conversation-heading button[aria-haspopup="dialog"]')!);
+  await press(app.host.querySelector<HTMLElement>('.conversation-heading button[aria-label^="Room menu"], .conversation-heading button[aria-label^="작업방 메뉴"]')!);
   const name = options.language === 'ko' ? '학습된 기본값' : 'Learned defaults';
   await press([...document.body.querySelectorAll<HTMLElement>('.menu-row')].find((row) => row.textContent!.includes(name))!);
   return app;
@@ -41,7 +41,7 @@ it('has a row between project settings and the inbox, without a count and withou
   const menu = app.button('Room menu')!;
   await press(menu);
   const names = [...document.body.querySelectorAll('.menu-name')].map((name) => name.textContent);
-  expect(names.slice(1, 4)).toEqual(['Project settings', 'Learned defaults', 'Inbox']);
+  expect(names).toEqual(['Project settings', 'Learned defaults', 'Inbox']);
   const row = [...document.body.querySelectorAll('.menu-row')].find((button) => button.textContent!.includes('Learned defaults'))!;
   expect(row.querySelector('.menu-badge')).toBeNull();
   expect(menu.querySelector('.menu-mark')).toBeNull();
@@ -51,9 +51,7 @@ it('has a row between project settings and the inbox, without a count and withou
 it('shows no row to an external session', async () => {
   app = await mount({ answers: EXTERNAL });
   await app.open(roomView);
-  await press(app.button('Room menu')!);
-  const names = [...document.body.querySelectorAll('.menu-name')].map((name) => name.textContent);
-  expect(names).toEqual(['New conversation', 'Start Yammy', 'Past conversations']);
+  expect(app.button('Room menu')).toBeFalsy();
   expect(app.get.mock.calls.some(([asked]) => asked === path)).toBe(false);
 });
 

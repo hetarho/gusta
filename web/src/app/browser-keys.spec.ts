@@ -10,6 +10,8 @@ const KEPT = [
   'hyper:theme', 'hyper:language', 'hyper:conversations-read', 'hyper:notices-read', 'hyper:upgrade-closed',
   'hyper:reloaded-for', 'hyper:handover', 'hyper:shown:', 'hyper:seen:',
 ];
+/** New with the tabs of Status (WEB-54): no older build holds it. */
+const ADDED = ['gusta:status-tab'];
 
 const client = new URL('../../', import.meta.url);
 const sources = ['src', 'public'].flatMap((folder) =>
@@ -36,7 +38,7 @@ function keysIn(source: string) {
 }
 
 it('reads and writes the keys a browser already holds, and no other', () => {
-  expect([...new Set(sources.flatMap(keysIn))].sort()).toEqual([...KEPT].sort());
+  expect([...new Set(sources.flatMap(keysIn))].sort()).toEqual([...KEPT, ...ADDED].sort());
 });
 
 it('keeps the view of a history entry in one field', () => {

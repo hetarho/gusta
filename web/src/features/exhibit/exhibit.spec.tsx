@@ -285,8 +285,12 @@ it('opens the past topics from the line at the foot, and offers a showcase of a 
   await press(tab('Sketch'));
   const foot = host().querySelector('.exhibit-foot')!;
   expect(foot.textContent).toBe('Past sketches 3');
+  const sign = () => foot.querySelector('svg.chevron')!.getAttribute('data-direction');
+  expect([foot.getAttribute('aria-expanded'), sign()]).toEqual(['false', 'down']);
   expect(host().querySelector('.exhibit-past li')).toBeNull();
   await press(foot);
+  expect([foot.textContent, foot.getAttribute('aria-expanded'), sign()]).toEqual(['Past sketches 3', 'true', 'up']);
+  expect(foot.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
   expect([...host().querySelectorAll('.exhibit-past li')].map((row) => row.querySelector('.view-words')!.textContent))
     .toEqual(['Menu2026-01-01 · b-drawer', 'Cart2025-12-30 · a', 'Old ideaDropped']);
   expect([...host().querySelectorAll('.exhibit-past li button')].map((button) => button.textContent)).toEqual(['Showcase this']);

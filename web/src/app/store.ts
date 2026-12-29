@@ -27,7 +27,6 @@ import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { createDefaultActions, type DefaultActions, type LearnedList } from '../api/defaults';
 import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
 import { readWorkspaces, workspacePath, workspacesPath, type WorkspaceActions } from '../api/workspaces';
-import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import { readTools, TOOLS_UPDATE_SETTING, type ToolsActions, type ToolsState } from '../api/tools';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createExhibitReads } from '../api/exhibits';
@@ -64,7 +63,7 @@ import { NOTICE_READ_KEY, markAllNoticesRead, markNoticeRead, noticeIsRead, pars
 /** The tabs of the lobby's Settings (WEB-61). */
 export type SettingsTab = 'screen' | 'gusta' | 'connection';
 export type View = {
-  stream: string; id?: string; title?: string; report?: string;
+  stream: string; id?: string; title?: string;
   /** The conversation a link leads to. It is opened and not kept with the view. */
   conversation?: string;
   screen?: 'accounts' | 'settings' | 'additions' | 'memory' | 'owner';
@@ -91,8 +90,8 @@ export type HistoryState = {
   /** It was read before, and reading it again failed: what is shown may be behind. */
   behind?: true;
 };
-/** The list of every conversation of a place, as far as it was read. */
-export type PastList = { ids: string[]; next: string | null; state: 'loading' | 'ready' | 'failed' };
+/** The list of every conversation of a place, as far as it was read. `unsupported`: the server has no such list. */
+export type PastList = { ids: string[]; next: string | null; state: 'loading' | 'ready' | 'failed' | 'unsupported' };
 
 export const ownerView = ({ id }: OwnerScreen): View => ({ stream: `screen:${id}`, screen: 'owner', screenId: id });
 // A key names one conversation: `<stream>/<conversation id>`, or the stream alone with a server that has one
@@ -378,6 +377,8 @@ function answersPress(frame: ChatFrame, key: PressKey) {
 const framePath = (stream: string) => stream === lobbyStream ? routes.lobbyFrame.path
   : routes.roomFrame.path.replace(':id', encodeURIComponent(stream.slice(roomPrefix.length)));
 const shownStorageKey = (stream: string) => `hyper:shown:${stream}`;
+// One for the device, whatever the room (WEB-54).
+const STATUS_TAB_KEY = 'gusta:status-tab';
 
 export function orderRooms(rooms: Room[], unread: State['unread']) {
   const rank = ({ id, state }: Room) => {
@@ -878,23 +879,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       // No event brings the earlier ones.
       else if (!(error instanceof HttpError && error.status === 404)) later(() => void loadNotices());
     }
-  }
-
-  async function loadReport(roomId: string, name: string): Promise<ReportResult> {
-    const path = reportPath(roomId, name);
-    if (!path || state.phase !== 'home') return {};
-    const current = generation;
-    try {
-      const file = await transport.get<ReportFile>(path);
-      if (current === generation && file?.name === name && typeof file.text === 'string') return { file };
-    } catch (error) {
-      if (current !== generation) return {};
-      if (error instanceof HttpError) {
-        if (error.status === 401) unpair();
-        else if (refusalText(error)) return { error: refusalText(error) };
-      }
-    }
-    return {};
   }
 
   const progress = createRecordReads(transport, () => {
@@ -1527,6 +1511,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     try { return storage?.getItem(shownStorageKey(stream)) ?? null; } catch { return null; }
   }
 
+  // An external session keeps nothing on the device (WEB-32).
+  function statusTab() {
+    if (state.external) return null;
+    try { return storage?.getItem(STATUS_TAB_KEY) ?? null; } catch { return null; }
+  }
+
+  function keepStatusTab(tab: string) {
+    if (!state.external) keep(STATUS_TAB_KEY, tab);
+  }
+
   // Events that arrive during a read share one more read: the last word is the server's.
   async function loadTabs(stream: string) {
     const running = tabLoads.get(stream);
@@ -1773,7 +1767,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   /** The list of every conversation of a place from its start, or with `more` its next page. */
   async function loadPast(stream: string, more = false) {
-    if (single || state.phase !== 'home') return;
+    if (state.phase !== 'home') return;
+    // A server with one conversation for each place is known by having no route for the list.
+    if (single) return set({ past: { ...state.past, [stream]: { ids: [], next: null, state: 'unsupported' } } });
     enter(stream);
     const before = state.past[stream];
     if (before?.state === 'loading' || (more && !before?.next)) return;
@@ -3533,7 +3529,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   return {
-    start, pair, enterExternal, logout, loadReport, progress: roomReads, setLanguage, chooseTheme, editSheet, saveSheet, closeSheet,
+    start, pair, enterExternal, logout, statusTab, keepStatusTab, progress: roomReads, setLanguage, chooseTheme, editSheet, saveSheet, closeSheet,
     // A screen names a place or a conversation. A place means the conversation it shows.
     send: (view: View) => send(inConversation(view)),
     choose: (view: View, text: string) => choose(inConversation(view), text),
