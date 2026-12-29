@@ -69,6 +69,7 @@ gusta-registered: true
 | T813 | The reads of a comparison name the planning agent's pick | ARCH WEB | T801 T804 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
 | T815 | A question the coordinator answers shows as handled by it | WEB | T788 T812 | todo |
+| T816 | Fix review findings of T799 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -85,6 +86,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 
 ## next
+- gusta-implement-task T816
 - gusta-implement-task T815
 - gusta-implement-task T800
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
