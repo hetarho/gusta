@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rename, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -89,4 +89,13 @@ test('status --section progress reads lanes from the task files, live claims and
   // Records that cannot be read leave their part out.
   await writeFile(path.join(root, '.git/gusta/v1/state.json'), '{')
   assert.equal((await vibeStatus({ targetRoot: root, fetch: false, section: 'progress' })).lanes[2].state, 'waiting')
+  // A Markdown entry whose target cannot be read as a file still has its STATE row.
+  const unreadable = path.join(root, 'spec/tasks/T003.example.md')
+  await rename(unreadable, path.join(root, 'unreadable.md'))
+  await symlink('.', unreadable, 'dir')
+  const partial = await vibeStatus({ targetRoot: root, fetch: false, section: 'progress' })
+  assert.equal(partial.remaining, progress.remaining)
+  assert.deepEqual(partial.lanes.map(({ lane, tasks }) => [lane, tasks.map(({ id }) => id)]), [
+    ['a', ['T002']], ['c', ['T004']], [null, ['T003', 'T005']]
+  ])
 })

@@ -17,7 +17,7 @@ async function gitWith(root, args, env) {
 // The tree a check actually ran on: committed files plus uncommitted and untracked ones
 // (ignored files excluded). A copy of the real index keeps Git's stat cache, so only
 // changed files are hashed again.
-async function withWorkingIndex(root, run, ref = null) {
+async function withWorkingIndex(root, run, ref = null, exclusions = []) {
   const temporary = path.join(os.tmpdir(), `gusta-index-${randomUUID()}`)
   try {
     const env = { GIT_INDEX_FILE: temporary }
@@ -35,7 +35,7 @@ async function withWorkingIndex(root, run, ref = null) {
         if (error.code !== 'ENOENT') throw error
         await gitWith(root, ['read-tree', 'HEAD'], env)
       }
-      await gitWith(root, ['add', '-A'], env)
+      if (exclusions.length) await gitWith(root, ['reset', '-q', 'HEAD', '--', ...exclusions.map((file) => `:(literal)${file}`)], env)
     }
     return await run(env)
   } finally {
@@ -43,7 +43,18 @@ async function withWorkingIndex(root, run, ref = null) {
   }
 }
 
-export const workingTree = (root) => withWorkingIndex(root, (env) => gitWith(root, ['write-tree'], env))
+const stageWorkingTree = (root, env, paths = []) => gitWith(root, ['add', '-A', '--', '.', ...paths], env)
+
+export const workingTree = (root) => withWorkingIndex(root, async (env) => {
+  await stageWorkingTree(root, env)
+  return gitWith(root, ['write-tree'], env)
+})
+
+export const snapshotTrees = (root, exclusions) => withWorkingIndex(root, async (env) => {
+  const index = await gitWith(root, ['write-tree'], env).catch(() => '')
+  await stageWorkingTree(root, env, exclusions.map((file) => `:(exclude,literal)${file}`))
+  return { index, tree: await gitWith(root, ['write-tree'], env) }
+}, null, exclusions)
 
 // A check plan declares its actual Git inputs. An isolated index includes local and
 // untracked changes without changing the user's index or inferring document exclusions.
@@ -55,7 +66,10 @@ async function indexInputs(root, inputs, env) {
   }).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
 }
 
-export const workingInputs = (root, inputs) => withWorkingIndex(root, (env) => indexInputs(root, inputs, env))
+export const workingInputs = (root, inputs) => withWorkingIndex(root, async (env) => {
+  await stageWorkingTree(root, env)
+  return indexInputs(root, inputs, env)
+})
 
 // Historical fingerprints use only the selected commit, including symlink targets
 // outside a check's pathspec. They never supplement missing blobs from today's files.

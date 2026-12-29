@@ -633,7 +633,11 @@ const taskFields = async (root) => new Map([...await taskQuotes(path.join(root, 
 async function taskQuotes(dir) {
   const names = (await readdir(dir).catch(() => [])).filter((name) => name.endsWith('.md') && /^T\d+\./.test(name))
   const header = await headerReader(dir, names)
-  return new Map(await readInOrder(names, async (name) => [name.split('.')[0], quoteLine(await header(name) ?? '') ?? '']))
+  return new Map(await readInOrder(names, async (name) => {
+    const id = name.split('.')[0]
+    try { return [id, quoteLine(await header(name) ?? '') ?? ''] }
+    catch { return [id, ''] }
+  }))
 }
 const timeboxesOf = (tasks, fields) => tasks.flatMap(({ id }) => {
   const timebox = exploreValue(fields.get(id)?.get('explore'))

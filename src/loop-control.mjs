@@ -353,7 +353,8 @@ export const unitOutcome = (entry) => entry.limit ? `ended by a limit (${entry.l
 // A check's result in words: a timeout-only failure is not an assertion failure, and a pass that needed
 // the second run says so.
 const flakyNote = (flaky) => `flaky: ${flaky.reduce((sum, entry) => sum + (entry.failedTests?.length ?? 0), 0) || 'some'} timed-out test(s) passed when run again alone, first log ${flaky[0].log ?? '-'}`
-export const checkOutcome = (entry) => entry.cancelled ? 'cancelled' : entry.status === 'skipped' ? `skipped (${entry.reason})` : entry.ok ? entry.flaky?.length ? `pass (${flakyNote(entry.flaky)})` : 'pass'
+export const checkOutcome = (entry) => entry.status === 'not-run' ? `not run (${entry.reason ?? (entry.cancelled ? 'cancelled' : entry.timedOut ? 'deadline' : 'no receipt')})`
+  : entry.cancelled ? 'cancelled' : entry.status === 'skipped' ? `skipped (${entry.reason})` : entry.ok ? entry.flaky?.length ? `pass (${flakyNote(entry.flaky)})` : 'pass'
   : entry.timedOut ? 'fail (the command reached its time budget)' : entry.failure === 'timeout' ? `fail (test timeouts only${entry.reran ? ', again when run alone' : ''}; no assertion failed)` : entry.failure === 'assertion' ? 'fail (assertion or error)' : 'fail'
 
 // The inbox lines the session of `tag` wrote since `from` ({ branch, commit }): each `vibe inbox add --tag` is one
@@ -369,17 +370,36 @@ export async function inboxAdded(root, from, tag) {
     return [...new Set(lines)]
   } catch { return null }
 }
-// What finishedSummary reads beside the run record: the lines this run added, the inbox now, and STATE at both ends.
+export const codeChanged = async (root, from, to) => (await git(root, ['diff', '--name-only', from, to])).trim().split('\n').filter(Boolean).some((file) => !/^(spec\/|docs\/)|\.md$/i.test(file))
+
+// The last candidate can lack receipts entirely when a stop precedes verification.
+async function missingBatchChecks(state) {
+  const { cwd: root, batchBase, integration, gate, batchVerify } = state
+  if (!root || !batchBase || integration?.landed || integration?.contained) return []
+  const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
+  if (gate?.verifiedCommit === head || !await codeChanged(root, batchBase, head)) return []
+  const shared = integration?.gate
+  const included = shared?.candidate && await git(root, ['merge-base', '--is-ancestor', head, shared.candidate], [1, 128]) !== null
+  const receipts = included ? [...(shared.checks ?? []), ...(shared.notRun ?? [])]
+    : (state.batches ?? []).filter((entry) => entry.candidate === head)
+  const recorded = new Set(receipts.flatMap((entry) => [entry.command, ...(entry.checks ?? []).map((check) => check.command)]))
+  const commands = new Set([...(batchVerify ?? []), ...(state.sharedBatch ? state.verify?.batch ?? [] : [])])
+  const reason = state.stopReason ?? integration?.reason ?? state.reason ?? 'verification did not start'
+  return [...commands].filter((command) => !recorded.has(command)).map((command) => ({ command, reason }))
+}
+
+// What finishedSummary reads beside the run record: the inbox, STATE at both ends and the candidate.
 export async function runWaiting(state, inbox) {
   const root = state.cwd, head = state.startedFrom?.head
   return { inbox, added: await inboxAdded(root, state.startedFrom?.coordination, state.tag),
     state: root ? await readFile(path.join(root, 'spec/STATE.md'), 'utf8').catch(() => '') : '',
-    before: { state: root && head ? await git(root, ['show', `${head}:spec/STATE.md`]).catch(() => '') : '' } }
+    before: { state: root && head ? await git(root, ['show', `${head}:spec/STATE.md`]).catch(() => '') : '' },
+    missingBatch: await missingBatchChecks(state).catch(() => []) }
 }
 
 // The checks of a run that did not run or did not pass, one line each: the gate's commands, the CI result, the
 // acceptance nobody observed as passed, a review that could not run, and what a task check left to say.
-function openChecks(state) {
+function openChecks(state, missingBatch = []) {
   const lines = [], last = new Map(), oneLine = (text) => String(text).replace(/\s+/g, ' ').trim()
   for (const entry of state.batches ?? []) if (entry.command) last.set(entry.command, entry)
   for (const entry of last.values()) {
@@ -391,7 +411,7 @@ function openChecks(state) {
     const failed = (entry.checks ?? []).filter((check) => !check.ok)
     for (const check of failed.length ? failed : [entry]) lines.push(`final gate ${check.command ?? check.id ?? 'check'}: ${checkOutcome(check)} (log ${check.log ?? '-'}${check.error ? `; ${oneLine(check.error).slice(0, 200)}` : ''})`)
   }
-  for (const check of gate?.notRun ?? []) lines.push(`final gate ${check.command}: not run (${check.reason})`)
+  for (const check of [...(gate?.notRun ?? []), ...missingBatch]) lines.push(`final gate ${check.command}: not run (${check.reason})`)
   const ci = (state.batches ?? []).filter((entry) => entry.ci).map((entry) => entry.ci)
   const ciLine = (entry) => `CI ${entry.commit ?? '-'}: ${entry.outcome}${entry.reason ? ` (${entry.reason})` : ''} ${entry.runUrl ?? entry.checkUrl ?? ''}`.trim()
   for (const entry of ci) if (!['success', 'neutral', 'skipped'].includes(entry.outcome)) lines.push(`${ciLine(entry)}${entry.hint ? ` — ${entry.hint}` : ''}`)
@@ -426,7 +446,7 @@ export function finishedSummary(state, now = {}) {
   const landing = mergedOnly(state.integration) ? { branch: state.integration.branch ?? null, commit: state.integration.merged, working: (state.integration.working ?? []).map(({ tag, host }) => `${tag}@${host}`) } : null
   return { level: status === 'failed' ? 'failure' : waiting.length || ciUnchecked.length || hint ? 'attention' : 'info', status, reason: state.reason ?? null, ...(hint ? { hint } : {}), ...(state.error ? { error: state.error } : {}),
     units: state.units ?? 0, finished, inbox: added && Object.fromEntries(INBOX_KINDS.map((kind) => [kind, kinds.filter((entry) => entry === kind).length])),
-    judgment: capped(waiting), parked: parked.length, leftParked: left, checks: capped(openChecks(state)), next: state.continuation?.next ?? hint ?? null,
+    judgment: capped(waiting), parked: parked.length, leftParked: left, checks: capped(openChecks(state, now.missingBatch)), next: state.continuation?.next ?? hint ?? null,
     push, ...(landing ? { merged: landing } : {}), ...(ciUnchecked.length ? { ciUnchecked } : {}),
     ...(state.sessionBranch ? { sessionBranch: state.sessionBranch } : {}),
     ...(state.measurement ? { measurement: state.measurement } : {}),
@@ -524,7 +544,7 @@ export const requestPath = (directory, request) => path.join(directory, 'request
 // A unit's judgment rides on its unit-finished line, so a host waiting for both reports that unit once.
 // A run started in the background a moment ago may not have written loop.json yet (or still names
 // the run before it): without --run, the wait gives it START_GRACE_MS to appear.
-export const WAIT_EVENTS = { 'unit-finished': ['unit-finished'], 'needs-judgment': ['needs-judgment', 'integration-attention'], finished: ['finished', 'stopped'], failed: ['failed'] }
+export const WAIT_EVENTS = { 'unit-finished': ['unit-finished'], 'needs-judgment': ['needs-judgment', 'integration-attention'], finished: ['finished'], failed: ['failed'] }
 export const START_GRACE_MS = 120000
 export async function waitLoopEvent(directory, root, options, { sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), pollMs = 1000, graceMs = START_GRACE_MS } = {}) {
   const wanted = String(options.waitEvent).split(/[\s,|]+/).filter(Boolean)
@@ -542,7 +562,12 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
   const initial = options.run === undefined ? (await readJSON(path.join(directory, 'loop.json')))?.runId ?? null : undefined
   const view = (state, run, extra) => ({ schemaVersion: 1, ok: true, cursor, runId: run, running: state.runId === run && Boolean(state.running), phase: state.runId === run ? state.phase ?? null : null, units: state.runId === run ? state.units ?? 0 : 0, reason: state.runId === run ? state.reason ?? null : null, report: state.report ?? null,
     // The host can end before its caller starts the wait. Its receipt is still the next step.
-    ...(state.runId === run && state.continuation && (!extra.event || types.has('finished') && ['finished', 'stopped'].includes(extra.event.type)) ? { objectiveComplete: state.objectiveComplete, continuation: state.continuation } : {}), ...extra })
+    ...(state.runId === run && state.continuation && (!extra.event || extra.event.type === 'finished') ? { objectiveComplete: state.objectiveComplete, continuation: state.continuation } : {}), ...extra })
+  const parse = (line) => { try { return JSON.parse(line) } catch { return null } }
+  const finishedView = (state, run, event) => {
+    const { schemaVersion, id, runId, tag, at, type, ...summary } = event
+    return view(state, run, { event: { type, at, ...summary }, finishedSummary: summary })
+  }
   for (;;) {
     if (Date.now() < starting && !(await readJSON(path.join(directory, 'loop.json')))) { await sleep(Math.min(pollMs, Math.max(1, starting - Date.now()))); continue }
     // Lines before the state: a run writes loop.json before its first event, so every line read here
@@ -551,12 +576,13 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
     const state = await inspectLoop(directory, root)
     const run = options.run ?? state.runId
     for (let index = cursor; index < all.length; index++) {
-      let event
-      try { event = JSON.parse(all[index]) } catch { continue }
-      if (event.runId !== run || !types.has(event.type) || (event.type === 'needs-judgment' && types.has('unit-finished'))) continue
+      const event = parse(all[index])
+      if (event?.runId !== run || !types.has(event.type) || (event.type === 'needs-judgment' && types.has('unit-finished'))) continue
       cursor = index + 1
+      const latest = state.runId === run ? await inspectLoop(directory, root) : state
+      if (event.type === 'finished') return finishedView(latest, run, event)
       const { schemaVersion, id, runId, tag, ...detail } = event
-      return view(state.runId === run ? await inspectLoop(directory, root) : state, run, { event: detail })
+      return view(latest, run, { event: detail })
     }
     cursor = all.length
     // A named run loop.json does not name has ended when it recorded its stop; until then it has not
@@ -564,7 +590,25 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
     const ended = state.runId === run ? !state.running : all.some((line) => line.includes(`"runId":${JSON.stringify(run)}`) && line.includes('"type":"stopped"'))
     // The run named when the wait began has ended: a new one may be starting in the background.
     const awaitingStart = Date.now() < starting && options.run === undefined && state.runId === initial
-    if (ended && !awaitingStart) return view(state, run, { event: null, ended: true })
+    if (ended && !awaitingStart) {
+      // A stopped manifest can precede the summary. A live host (or its supervisor) still owes the notice.
+      const settling = state.runId === run && state.host === os.hostname()
+        && (state.endedAt && processAlive(state.pid) || processAlive(state.supervisor?.pid))
+      if (types.has('finished')) {
+        // Read again after checking liveness. A caller arriving after close can still get the summary.
+        const current = await lines(), from = options.after === undefined ? 0 : cursor
+        const index = current.findLastIndex((line, at) => {
+          if (at < from) return false
+          const event = parse(line)
+          return event?.runId === run && event.type === 'finished'
+        })
+        if (index >= 0) {
+          cursor = Math.max(cursor, index + 1)
+          return finishedView(state, run, parse(current[index]))
+        }
+      }
+      if (!types.has('finished') || !settling) return view(state, run, { event: null, ended: true })
+    }
     if (Date.now() >= until) return view(state, run, { event: null, timedOut: true })
     await sleep(Math.min(pollMs, Math.max(1, until - Date.now())))
   }

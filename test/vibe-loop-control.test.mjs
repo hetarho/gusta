@@ -65,7 +65,9 @@ test('immediate cancellation after a successful unit never runs closing verifica
   assert.equal(result.ok, true, result.error)
   assert.equal(checks, 0)
   assert.equal(await git(root, 'status', '--porcelain'), '')
-  assert.equal((await runEnd(result)).record.reason, 'stop-file')
+  const { record, checks: open } = await runEnd(result)
+  assert.equal(record.reason, 'stop-file')
+  assert.ok(open.includes('final gate node --version: not run (stop-file)'), JSON.stringify(open))
 })
 
 test('unit completion -> saved run record -> configuration acknowledgement -> exactly one next unit in the same host', async (t) => {
@@ -406,6 +408,8 @@ test('a report another session left here stays untouched, and what a unit writes
   await mkdir(path.join(root, 'spec/reports'), { recursive: true })
   await writeFile(path.join(root, tracked), asCommitted)
   await git(root, 'add', tracked); await git(root, 'commit', '-q', '-m', 'report of an older session')
+  await writeFile(path.join(root, tracked), 'staged by the older session\n')
+  await git(root, 'add', tracked)
   await writeFile(path.join(root, tracked), stillWritten); await writeFile(path.join(root, open), untracked)
   const seen = []
   const result = await vibeLoop(options(root), { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
@@ -413,8 +417,13 @@ test('a report another session left here stays untouched, and what a unit writes
       seen.push('report' in job)
       const id = `T00${seen.length}`, done = { exitCode: 0, result: { ...receipt.result, id } }
       await archiveTask(root, id); await writeFile(path.join(root, 'app.js'), `// ${id}\n`)
-      await git(root, 'add', 'app.js', 'spec/tasks', 'spec/STATE.md'); await git(root, 'commit', '-q', '-m', id)
-      if (seen.length === 1) { await writeFile(path.join(root, open), 'edited by a unit\n'); await writeFile(path.join(root, 'spec/reports/new.md'), 'new\n') }
+      const unitPaths = ['app.js', 'spec/tasks', 'spec/STATE.md']
+      await git(root, 'add', ...unitPaths); await git(root, 'commit', '-q', '-m', id, '--', ...unitPaths)
+      if (seen.length === 1) {
+        await writeFile(path.join(root, 'unfinished.js'), '// ordinary leftover\n')
+        await writeFile(path.join(root, open), 'edited by a unit\n')
+        await writeFile(path.join(root, 'spec/reports/new.md'), 'new\n')
+      }
       return done
     } })
   assert.equal(result.ok, true, result.error); assert.deepEqual(seen, [false, false, false])
@@ -423,6 +432,11 @@ test('a report another session left here stays untouched, and what a unit writes
   const kept = (await runEnd(result)).record.snapshots
   assert.equal(kept.length, 1, 'a report that was there already is no leftover of a unit')
   assert.deepEqual([await git(root, 'show', `${kept[0].ref}:${open}`), await git(root, 'show', `${kept[0].ref}:spec/reports/new.md`)], ['edited by a unit', 'new'])
+  assert.equal(await git(root, 'show', `${kept[0].ref}:unfinished.js`), '// ordinary leftover')
+  assert.equal(await git(root, 'show', `${kept[0].ref}:${tracked}`), asCommitted.trim())
+  assert.equal((await git(root, 'show', '-s', '--format=%P', kept[0].ref)).split(' ').length, 1)
+  assert.equal(await git(root, 'show', `:${tracked}`), 'staged by the older session')
+  assert.equal((await git(root, 'diff', '--name-only', 'HEAD', '--', tracked)), tracked)
   assert.equal(await git(root, 'show', `HEAD:${tracked}`), asCommitted.trim())
 })
 
@@ -559,6 +573,9 @@ test('a run writes no report, commits only the work, and its record and summary 
   assert.deepEqual((await git(root, 'log', '--format=%s', `${start}..HEAD`)).split('\n'), ['unit 1'])
   assert.deepEqual([await readdir(path.join(root, 'spec/reports')), await readFile(path.join(root, report), 'utf8')], [[path.basename(report)], older])
   const { record, summary } = await runEnd(result)
+  const waited = await vibeLoop({ targetRoot: root, tag: 'ctrl01', waitEvent: 'finished', run: result.runId, after: '0', waitMs: 0 })
+  assert.equal(waited.event?.type, 'finished')
+  assert.deepEqual(waited.finishedSummary, result.finishedSummary)
   assert.deepEqual([record.report, record.reason, record.dispatches.map(({ task, outcome, route: ran }) => [task, outcome, ran.tool])], [null, 'max-units', [['T001', 'completed', 'codex'], ['T002', 'parked', 'codex']]])
   assert.deepEqual(record.batches.map((entry) => entry.ci?.outcome ?? [entry.command, entry.ok]), [['node --version', true], 'success'])
   assert.equal(record.time.units.implementation.units, 2)
@@ -625,6 +642,20 @@ test('--wait-event: a run starting in the background is waited for, and a unit j
   await atomicJSON(path.join(directory, 'loop.json'), { ...state, runId: 'run-2', running: false })
   const over = await waitLoopEvent(directory, root, { waitEvent: 'unit-finished', waitMs: 5000 }, { pollMs: 5, graceMs: 20 })
   assert.equal(over.ended, true)
+
+  // The terminal manifest and stopped event can be visible before the notification is written.
+  const ended = { ...state, running: false, endedAt: new Date().toISOString() }
+  await atomicJSON(path.join(directory, 'loop.json'), ended)
+  await writeFile(path.join(directory, 'events.jsonl'), line({ type: 'stopped', reason: 'no-work' }), { flag: 'a' })
+  const summary = finishedSummary({ ...ended, reason: 'no-work', finished: ['T001'] })
+  let polls = 0
+  const finish = await waitLoopEvent(directory, root, { waitEvent: 'finished', run: state.runId, after: '0', waitMs: 5000 }, {
+    sleep: async () => { polls++; await finishedEvent(directory, ended, summary) }
+  })
+  assert.equal(polls, 1)
+  assert.deepEqual(finish.finishedSummary, summary)
+  const late = await waitLoopEvent(directory, root, { waitEvent: 'finished', run: state.runId, waitMs: 0 })
+  assert.deepEqual(late.finishedSummary, summary)
 })
 
 test('finished summary: level, the judgment this run added capped with IDs, parked count and publication', () => {
