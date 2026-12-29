@@ -36,8 +36,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 83 | 83 | - | 0 |
-| WEB | 96 | 96 | - | 0 |
+| ARCH | 84 | 84 | - | 0 |
+| WEB | 97 | 97 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -88,14 +88,16 @@ gusta-registered: true
 | T801 | A pick in a Yammy run settles nothing and teaches nothing | ARCH | T800 | todo |
 | T802 | A planning agent session writes the next message | ARCH | T800 T789 | todo |
 | T803 | The server writes a message of the planning agent into a conversation | ARCH | T799 T800 | todo |
-| T804 | A conversation is opened for a run and marked until the owner writes | WEB | T803 T783 | todo |
+| T804 | A conversation is opened for a run and marked until the owner writes | WEB | T803 T783 T800 | todo |
 | T805 | The server holds the talk of a Yammy run | ARCH WEB | T802 T803 T804 T801 | todo |
 | T806 | The server starts a due Yammy run | ARCH WEB | T805 | todo |
-| T807 | The web client marks the planning agent and its tab | WEB ARCH | T804 T784 | todo |
+| T807 | The web client marks the planning agent and its tab | WEB ARCH | T804 T784 T799 T803 | todo |
 | T808 | Yammy now opens the conversation of the run | WEB | T805 T807 | todo |
-| T809 | Project settings set the interval, and a view marks the planning agent's pick | WEB ARCH | T798 T804 T780 | todo |
-| T810 | The editor and the terminal chat name the planning agent | ARCH | T805 | todo |
+| T809 | Project settings set the interval, and a view marks the planning agent's pick | WEB ARCH | T798 T804 T780 T813 | todo |
+| T810 | The editor and the terminal chat name the planning agent | ARCH | T805 T803 | todo |
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
+| T813 | The reads of a comparison name the planning agent's pick | ARCH WEB | T801 T804 | todo |
+| T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -156,4 +158,4 @@ gusta-registered: true
 - gusta-implement-task T761 (external access in a sheet: T761 first, then T762, T763 last; T764 is independent: a sketch that vanished with its worktree)
 - gusta-implement-task T765 (previous and next button of a sketch and a showcase; independent)
 - gusta-implement-task T768 (the two dots of the lobby's row on home; independent)
-- gusta-implement-task T798 (Yammy as a planning agent: T798 and T799 first, then T800, then T801 T802 T803; T811 last)
+- gusta-implement-task T798 (Yammy as a planning agent: T798 and T799 first, then T800, then T801 T802 T803; T811 then T814 last)
