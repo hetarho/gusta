@@ -7,7 +7,7 @@ import { REDUCED_FADE, SURFACE_EASE } from '../app/motion';
 import { Sheet } from '../features/accounts/Sheet';
 import { durationLabel, t, type Language } from '../i18n/strings';
 import { RaiseIcon, StopIcon } from './icons';
-import { delegatedLines, Plan, planCounts } from './Plan';
+import { delegatedLines, Plan, planShare } from './Plan';
 import type { Conversation, Plan as Snapshot } from './reduce';
 import { activityLabel, useNow } from './turn';
 
@@ -24,7 +24,7 @@ export function StatusDock({ lang, turn, plan, stopping, stop, stopDisabled }: {
   // While the session waits for its background work, the second time is the time waited (WEB-36).
   const second = turn && (turn.waited === undefined
     ? { name: t(lang, 'lastOutput'), time: since(turn.updated) } : { name: t(lang, 'waited'), time: since(turn.waited) });
-  const counts = plan && planCounts(plan);
+  const share = plan && planShare(plan);
   // The first delegated task stands for the step that waits for it.
   const step = (plan && delegatedLines(lang, plan)[0]) ?? plan?.plan?.steps?.[plan.plan.completed];
   return (
@@ -42,7 +42,7 @@ export function StatusDock({ lang, turn, plan, stopping, stop, stopDisabled }: {
           )}
           {step && <span className="status-step">{step}</span>}
         </span>
-        {counts && <span className="plan-count tabular-nums">{counts.done}/{counts.total}</span>}
+        {share && <span className="plan-count tabular-nums">{share.label}</span>}
         <RaiseIcon />
         {/* It covers the words, so that the status stays text of its own and not a button's name. */}
         <button type="button" className="status-open" aria-haspopup="dialog" aria-label={t(lang, 'statusDetails')}

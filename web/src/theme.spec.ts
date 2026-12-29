@@ -482,7 +482,7 @@ it('cuts the status into the glass of the input box, where its quiet count was m
   expect(bodies('.status-pill')).toContain('background-color: var(--fill-well);');
 });
 
-it('keeps the count of the plan on the narrowest screen and cuts the words of the status instead', () => {
+it('keeps the share of the plan on the narrowest screen and cuts the words of the status instead', () => {
   expect(bodies('.status-label')).toContain('min-w-0 truncate');
   expect(bodies('.plan-count')).toContain('shrink-0');
   // Its one rule is the one above: no width takes it away.
@@ -544,9 +544,23 @@ it('gilds the notice panel and nothing else', () => {
 });
 
 it('draws progress as a groove that the accent fills smoothly', () => {
-  expect(staged('.progress-bar')).toMatch(/ bg-canvas;\s*box-shadow: inset /);
-  expect(staged('.progress-bar > span')).toMatch(/ bg-accent;/);
-  expect(rules).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.progress-bar > span \{ transition: width 0\.2s ease-out; \}/);
+  expect(staged('.progress-groove')).toMatch(/ bg-canvas;\s*box-shadow: inset /);
+  expect(staged('.progress-groove > span')).toMatch(/ bg-accent;/);
+  expect(rules).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.progress-groove > span \{ transition: width 0\.2s ease-out; \}/);
+});
+
+it('shares the width of a bar between its parts by their amounts alone (WEB-36)', () => {
+  // The gap is a step of the spacing scale. No part begins with a width of its own or keeps a least one.
+  expect(bodies('.progress-bar')).toMatch(/ flex .* gap-1;/);
+  expect(bodies('.progress-groove')).toMatch(/ min-w-0 flex-1 /);
+});
+
+it('stands the count of a step at the right edge beside the first line of its title, and the delegated work under the title (WEB-36)', () => {
+  // The column of the count is there with a count only, so that a title without one has the whole line.
+  expect(bodies('.plan-steps > li')).toContain('grid-template-columns: auto minmax(0, 1fr);');
+  expect(bodies('.plan-step-title, .plan-step-count')).toContain('align-self: baseline;');
+  expect(bodies('.plan-step-count')).toMatch(/ font-normal text-muted; grid-column: 3;/);
+  expect(bodies('.plan-steps .plan-delegated')).toContain('grid-column: 2;');
 });
 
 // Theme samples and the two pages outside a conversation (WEB-15).

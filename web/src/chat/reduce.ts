@@ -34,7 +34,8 @@ export type SavedMessage = Message & { written?: string };
  * `told`: the lines the server told in between, in a saved turn only. */
 export type TurnPart = { messages: string[]; text?: string; at?: string; told?: string[] };
 export type Plan = {
-  plan?: { steps: string[]; completed: number };
+  /** `tasks`: how many each step covers. `done`: how many of the current step's are integrated (ARCH-8). */
+  plan?: { steps: string[]; completed: number; tasks?: number[]; done?: number };
   work?: { total: number; completed: number };
   check?: { index?: number; total?: number; elapsed?: number; quiet?: number; task?: string };
   /** Delegated work the turn waits for (ARCH-8): one entry for each running task. */

@@ -61,7 +61,7 @@ gusta-registered: true
 | T741 | A session worktree whose branch differs from land in reports and STATE alone is removed | ARCH | - | todo |
 | T742 | Repair a check that failed before T739 | ARCH | - | todo |
 | T744 | Repair a check that failed before T743 | ARCH | - | todo |
-| T746 | The plan sheet and the pill of the web client show the share of the work that is done | WEB | T745 | todo |
+| T746 | The plan sheet and the pill of the web client show the share of the work that is done | WEB | T745 | doing@261229.dc510594 |
 | T750 | Repair a check that failed before T747 | ARCH | - | todo |
 | T748 | Repair a check that failed before T736 | ARCH | - | todo |
 
