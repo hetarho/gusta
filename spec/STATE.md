@@ -76,6 +76,7 @@ gusta-registered: true
 | T854 | Repair a check that failed before T810 | ARCH | - | todo |
 | T852 | A turn that goes on after a restart takes the waiting messages once it has answered | WEB ARCH | - | todo |
 | T853 | A turn that goes on after a restart shows the plan and the running work of the cut turn | ARCH WEB | T852 | todo |
+| T868 | Repair a check that failed before T845 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
