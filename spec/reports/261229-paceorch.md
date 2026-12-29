@@ -9,6 +9,7 @@ gusta-kind: report
 - task T825: completed · claude[claude2]/sonnet@high (f33ffe4e72cc)
 - task T826: completed · claude[claude2]/sonnet@high (0eb3f98871ec)
 - task T827: completed · claude[claude2]/opus@medium (b82182dd3eec)
+- task T828: completed · claude[claude2]/opus@medium (9096e2530777)
 
 ## decided
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -26,6 +27,7 @@ gusta-kind: report
 - review T825 (unit 2): approved by codex/gpt-6.1-terra@high
 - review T826 (unit 3): approved by codex/gpt-6.1-terra@high
 - review T827 (unit 4): approved by codex/gpt-6.2-sol@high
+- review T828 (unit 5): changes_requested by codex/gpt-6.2-sol@high, 2 findings → T833
 
 ## next
 - continue remaining work
