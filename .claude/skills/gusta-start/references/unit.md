@@ -29,7 +29,7 @@
 - `rm -rf`·`kill`·`sudo`·`chmod`·`curl`/`wget`·전역 설치·`git push --force`/`reset --hard`/`clean`/브랜치 삭제·권한 설정 수정·부하 에이전트는 쓰지 않는다. 그래도 필요한 일은 parked로 남긴다.
 
 ## 호스트 몫
-preflight, 세션 등록·종료와 선점(`vibe beat`·`vibe claim`), 보고서, batch 검사, push, CI 대기는 호스트가 한다. 태스크는 이미 선점돼 있다(`vibe task start` 반복은 무해하다).
+preflight, 세션 등록·종료와 선점(`vibe beat`·`vibe claim`), batch 검사, push, CI 대기는 호스트가 한다. 태스크는 이미 선점돼 있다(`vibe task start` 반복은 무해하다).
 
 ## 커밋
 단위마다 관련 파일만 커밋한다.

@@ -49,7 +49,7 @@ CLI는 `gusta` 뒤에 붙인다.
 - 아래 표에서 loop에 맡기는 일은 dry-run의 `launch.command`를 `launch.wait`대로 실행한다.
 - 실행 옵션(마감·`--tasks`·단위 상한·권한 모드 등)과 진행 보고·설정 변경·취소·정지는 [세션 절차](references/session.md)를 따른다.
 - 영수증을 받은 뒤 새 tag·새 마감으로 다시 시작하지 않는다 — 쓴 시도·마감·한도는 이어진다.
-- CLI 결함은 익명화해 보고서에 남긴다. 대상 프로젝트 작업에 패키지 수정을 끼워 넣지 않는다.
+- CLI 결함은 익명화해 inbox `suggest`로 남긴다. 대상 프로젝트 작업에 패키지 수정을 끼워 넣지 않는다.
 - 작업 묶음은 사용자의 병렬 요청, 또는 독립 단위 2개 이상·각 태스크 3개 이상·touches 분리·explore 제외일 때만 쓴다. 그때 [조정자 절차](references/coordinator.md)를 읽는다.
 
 | 상황 | 시작 대화가 하는 일 | 일하는 쪽 |
@@ -85,6 +85,7 @@ CLI는 `gusta` 뒤에 붙인다.
 
 ## 5. 마감
 - 측정을 시작한 시작 대화는 [사용량 보고](references/usage.md)로 Markdown을 저장하고 최종 채팅에 summary·reportFile 링크를 전달한다(할 일 없음·실패·주차도 동일, JSON artifact만으로 끝내지 않는다).
-- `objectiveComplete`가 true면 완료를, 아니면 `continuation.next`의 중단 사유를 보고한다: 검증 실패·시도 횟수, 남은 수정 태스크, land 반영과 작업 사본(`sessionBranch`) 각각의 원격 브랜치·SHA 또는 미발행 이유, 보고서, agent acceptance의 수행/실패/미실행.
+- 끝 요약: 요청 → 바뀐 결정(ID@rev) → 끝낸 태스크·커밋 → 더한 inbox 줄(종류별 수) → 주차한 것 → 못 돌았거나 실패한 검사(agent acceptance 포함)·land → 다음 단계.
+- `objectiveComplete`가 true면 완료를, 아니면 `continuation.next`의 중단 사유를 보고한다: 검증 실패·시도 횟수, 남은 수정 태스크, land 반영과 작업 사본(`sessionBranch`) 각각의 원격 브랜치·SHA 또는 미발행 이유.
 - 마감 업로드 실패는 `sessionBranch.nextAction`과 세션 경로를 알린다.
 - 돌아온 사용자는 새 대화에서 `/gusta`로 잇는다.
