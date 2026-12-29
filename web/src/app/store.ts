@@ -111,7 +111,6 @@ export type State = {
   connection: Connection;
   rooms: Room[];
   view: View | null;
-  latestNotice: string;
   /** By stream, once the lobby or a room was entered. Empty with a server that has one conversation per place. */
   places: Record<string, Place>;
   /** By key, from the first showing on. */
@@ -406,7 +405,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let state: State = {
     theme: serverTheme, themePending: false, themeError: null,
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
-    latestNotice: '', places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
+    places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
     modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {}, learned: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
@@ -742,7 +741,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     for (const collection of [opened, told, staged, imageQueues, rightsLoads, kitLoads, kitWatched]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     models.clear();
-    set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
+    set({ ...next, connection: 'lost', rooms: [], view: null, unread: {},
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
@@ -843,7 +842,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const key = (notice: Notice) => notice.id ?? JSON.stringify([notice.project?.id, notice.at, notice.kind, notice.summary]);
     const notices = [...new Map([...incoming, ...state.notices].map((notice) => [key(notice), notice])).values()]
       .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '') || (b.id ?? 0) - (a.id ?? 0));
-    set({ notices, unreadNotices: noticeMarks ? notices.filter((notice) => !noticeIsRead(noticeMarks!, notice)) : [], latestNotice: notices[0]?.summary ?? state.latestNotice });
+    set({ notices, unreadNotices: noticeMarks ? notices.filter((notice) => !noticeIsRead(noticeMarks!, notice)) : [] });
     // A notice of a project is a result of its room.
     for (const { id, project } of incoming) if (project) raiseResult(roomStream(project.id), id);
     showResults();
@@ -1089,7 +1088,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (!single) {
         readConversationMarks();
         // An external session without the lobby has no list of it.
-        if (lobby && typeof found === 'object') enter(lobbyStream, found.stream === lobbyStream ? found.list : undefined);
+        if (lobby && typeof found === 'object') {
+          enter(lobbyStream, found.stream === lobbyStream ? found.list : undefined);
+          void loadLastClosed();
+        }
       }
       takeHandover(rooms);
       void loadNotices();
@@ -1479,17 +1481,31 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   async function loadClosed(stream: string) {
     // An external session is shown no closed conversation of the lobby (WEB-32).
     if (state.external && stream === lobbyStream) return;
+    await readClosed(stream, closedPath(stream), () => void loadClosed(stream));
+  }
+
+  // Home shows the lobby's last conversation, also a closed one that needs nobody (WEB-10). The past list has the newest
+  // first and empty ones among them, so it is read up to the first with a title.
+  async function loadLastClosed(before: string | null = null) {
+    if (state.external) return;
+    const list = await readClosed(lobbyStream, pastPath(lobbyStream, before), () => void loadLastClosed(before));
+    if (list?.next && !list.conversations.some(({ title }) => title)) await loadLastClosed(list.next);
+  }
+
+  // Keeps the closed ones of a list. The open ones come from the list of tabs alone.
+  async function readClosed(stream: string, path: string, again: () => void): Promise<ConversationList | undefined> {
     const current = generation;
     const before = state.places[stream]?.records ?? {};
     try {
-      const list = readConversationList(await transport.get(closedPath(stream)));
+      const list = readConversationList(await transport.get(path));
       if (current !== generation) return;
       changePlace(stream, ({ records }) => ({ records: { ...records, ...Object.fromEntries((list?.conversations ?? [])
         .filter(({ id, open }) => !open && records[id] === before[id]).map((record) => [record.id, record])) } }));
+      return list;
     } catch (error) {
       if (current !== generation) return;
       if (error instanceof HttpError && error.status === 401) unpair();
-      else later(() => void loadClosed(stream));
+      else later(again);
     }
   }
 
@@ -1802,6 +1818,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // After a lost connection the server can have restarted, and its journal can have dropped events.
   function refreshConversations() {
     if (single) return;
+    const current = generation;
     // A request from before may never end.
     tabLoads.clear();
     const reads = new Set<string>();
@@ -1819,7 +1836,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         .map(([stream, past]) => [stream, past.state === 'loading' ? { ...past, state: 'failed' } : past])),
     });
     for (const stream of Object.keys(state.places)) {
-      void loadTabs(stream);
+      const tabs = loadTabs(stream);
+      // After the tabs: one that was closed meanwhile takes its newer record from the past list.
+      if (stream === lobbyStream) void tabs.then(() => { if (current === generation) void loadLastClosed(); });
       if (creations.has(stream)) void postCreation(stream);
       const key = shownKey(state, stream);
       if (isViewed(key)) reads.add(key);

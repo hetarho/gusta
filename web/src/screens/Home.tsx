@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ConversationRecord } from '../api/conversations';
 import { heldKit } from '../api/kit';
 import { lobbyStream, roomStream, type Room } from '../api/transport';
 import { orderRooms, ownerView, type ExternalMode, type OwnerScreen, type View } from '../app/store';
@@ -31,12 +32,19 @@ function ExternalBar({ lang, minutes, logout }: { lang: Language; minutes: numbe
   );
 }
 
-export function Home({ lang, rooms, screens, unread, latestNotice, navigate, external, logout }: {
+// What stands beside it gives way first: the time is shown whole (WEB-10).
+function ChatTime({ children }: { children: string }) {
+  return <span className="room-time ml-auto shrink-0 whitespace-nowrap type-secondary text-muted">{children}</span>;
+}
+
+export function Home({ lang, rooms, screens, unread, lastConversation, unreadNotices, navigate, external, logout }: {
   lang: Language;
   rooms: Room[];
   screens: OwnerScreen[];
   unread: Record<string, boolean>;
-  latestNotice: string;
+  /** The lobby's, as far as this session may read it. */
+  lastConversation: ConversationRecord | undefined;
+  unreadNotices: boolean;
   navigate: (view: View) => void;
   external: ExternalMode | null;
   logout: () => Promise<boolean>;
@@ -60,8 +68,12 @@ export function Home({ lang, rooms, screens, unread, latestNotice, navigate, ext
             <span className="room-mark" aria-hidden="true">✦</span>
             <span className="room-text">
               <strong>{t(lang, 'lobby')}</strong>
-              <small>{latestNotice || t(lang, external ? 'externalLobbyHint' : 'lobbyHint')}</small>
+              <span className="flex gap-2">
+                <small className="min-w-0">{lastConversation?.title ?? t(lang, external ? 'externalLobbyHint' : 'lobbyHint')}</small>
+                {lastConversation && <ChatTime>{dayTimeLabel(lang, lastConversation.at)}</ChatTime>}
+              </span>
             </span>
+            {unreadNotices && <span className="unread-dot" role="img" aria-label={t(lang, 'unreadNotices')} />}
             <span className="chevron" aria-hidden="true">›</span>
           </button>
         </li>
@@ -75,10 +87,9 @@ export function Home({ lang, rooms, screens, unread, latestNotice, navigate, ext
                 <span className="room-mark" aria-hidden="true">{Array.from(room.name)[0]?.toUpperCase()}</span>
                 <span className="room-text">
                   <strong>{room.name}</strong>
-                  {/* The status gives way first: the time is shown whole (WEB-10). */}
                   <span className="flex gap-2">
                     <small className="min-w-0">{roomStatusLabel(lang, room)}</small>
-                    {chat && <span className="room-time ml-auto shrink-0 whitespace-nowrap type-secondary text-muted">{chat}</span>}
+                    {chat && <ChatTime>{chat}</ChatTime>}
                   </span>
                 </span>
                 {held && <span className="kit-mark">{t(lang, held.state === 'missing' ? 'kitInstall' : 'kitUpdate')}</span>}

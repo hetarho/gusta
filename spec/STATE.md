@@ -57,7 +57,7 @@ gusta-registered: true
 | T762 | Active external sessions are compact cards and the rest is one line each | WEB | T761 | todo |
 | T763 | Adding a device of the owner says what it is and shows its code in a sheet | WEB | T762 | todo |
 | T765 | Sketch and Showcase have a previous and a next button | WEB | - | todo |
-| T766 | The lobby's row on home shows the lobby's last conversation | WEB | - | todo |
+| T766 | The lobby's row on home shows the lobby's last conversation | WEB | - | doing@261229.lobbyrow |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

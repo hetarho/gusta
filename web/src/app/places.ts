@@ -42,6 +42,12 @@ export function recordOf({ places }: Places, key: string) {
   return id === undefined ? undefined : places[stream]?.records[id];
 }
 
+/** The conversation with the newest message (WEB-10). An empty one has no title, and the time it was opened. */
+export function lastConversation(place: Place | undefined, openOnly: boolean): ConversationRecord | undefined {
+  return Object.values(place?.records ?? {}).filter(({ title, open }) => title && (open || !openOnly))
+    .reduce<ConversationRecord | undefined>((last, record) => last && last.at >= record.at ? last : record, undefined);
+}
+
 /** The room with the state of one conversation: another one that works does not hold it. */
 export function conversationRoom(state: Places, room: Room | undefined, key: string) {
   const record = recordOf(state, key);

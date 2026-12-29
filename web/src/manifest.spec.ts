@@ -51,7 +51,7 @@ it('lets the text size setting of the device and the browser scale the page', ()
 
 const none = () => {};
 const home = (rooms: Room[]) => createElement(Home, {
-  lang: 'en', rooms, screens: [], unread: {}, latestNotice: '', navigate: none, external: null, logout: async () => true,
+  lang: 'en', rooms, screens: [], unread: {}, lastConversation: undefined, unreadNotices: false, navigate: none, external: null, logout: async () => true,
 });
 
 it.each([

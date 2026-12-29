@@ -5,7 +5,7 @@ import type { InboxKind } from './api/inbox';
 import { heldKit } from './api/kit';
 import { lobbyStream, roomStream } from './api/transport';
 import { fitAboveKeyboard } from './app/keyboard';
-import { conversationRoom, openTabs, shownKey } from './app/places';
+import { conversationRoom, lastConversation, openTabs, shownKey } from './app/places';
 import { holdAtTop } from './app/reveal';
 import { isSendBlocked, isWorking, ownerView, shownConversation, type createStore, type View } from './app/store';
 import { fill, roomStatusLabel, t } from './i18n/strings';
@@ -463,7 +463,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                 </motion.section>
               ) : (
                 <motion.div key="home" className="room-index">
-                  <Home lang={lang} rooms={state.rooms} screens={state.ownerScreens} latestNotice={state.latestNotice}
+                  <Home lang={lang} rooms={state.rooms} screens={state.ownerScreens}
+                    lastConversation={lastConversation(state.places[lobbyStream], Boolean(external))} unreadNotices={state.unreadNotices.length > 0}
                     unread={state.unread} navigate={openView} external={external} logout={store.logout} />
                 </motion.div>
               )}
