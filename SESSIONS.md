@@ -815,8 +815,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T754 | diffdef | gusta-session-start-diffdef-4c774364 | 658149b5bfb1 | 2026-12-29T02:10Z |
-| T755 | diffdef | gusta-session-start-diffdef-4c774364 | 8daf291d30f9 | 2026-12-29T02:22Z |
 | T756 | diffdef | gusta-session-start-diffdef-4c774364 | 8549456d4f22 | 2026-12-29T02:41Z |
 
 ## log
