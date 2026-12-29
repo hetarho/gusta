@@ -495,14 +495,16 @@ export async function vibeLoop(options = {}, injected = {}) {
   let plannedBefore = requestDigest && previous?.request?.digest === requestDigest && previous.request.planned
   let selectedIds = requestText ? (plannedBefore ? previous.scope ?? [] : []) : scopeIds
   // --tasks: the run works only these tasks (and what it creates for them). Checked up front, so an
-  // unattended night never waits on a prerequisite nobody is going to finish.
+  // unattended night never waits on a prerequisite nobody is going to finish. One that another session holds is
+  // being finished: the run waits for it (sessionHolds).
   const initialIds = new Set((state.remaining ?? []).map((task) => task.id))
   if (scopeIds) {
     const done = new Set((await readdir(path.join(root, 'spec/tasks/done')).catch(() => [])).map((name) => name.split('.')[0]))
     const rows = new Map((state.remaining ?? []).map((task) => [task.id, task]))
     const missing = scopeIds.filter((id) => !rows.has(id) && !done.has(id))
     if (missing.length) throw new SkillPackageError('--tasks: STATE tasks와 tasks/done에 없는 태스크입니다.', missing)
-    const outside = scopeIds.flatMap((id) => depIds(rows.get(id)?.dep).filter((dep) => !scopeIds.includes(dep) && !done.has(dep)).map((dep) => `${id} → ${dep}`))
+    const elsewhere = new Set((state.held ?? []).filter(({ reason }) => HELD_BY_SESSION.includes(reason)).map(({ id }) => id))
+    const outside = scopeIds.flatMap((id) => depIds(rows.get(id)?.dep).filter((dep) => !scopeIds.includes(dep) && !done.has(dep) && !elsewhere.has(dep)).map((dep) => `${id} → ${dep}`))
     if (outside.length) throw new SkillPackageError('--tasks: 범위 밖 선행 태스크가 끝나지 않았습니다. 범위에 넣거나 먼저 끝내세요.', outside)
   }
   const stateFile = path.join(root, 'spec/STATE.md')
@@ -1962,14 +1964,19 @@ export async function vibeLoop(options = {}, injected = {}) {
     const allowTool = [...new Set(['Bash(git *)', `Bash(${process.execPath} ${cli} *)`, ...(options.allowTool ?? [])])]
     const probe = options.probe ?? `git status --porcelain${context.target ? ` && git push --dry-run ${quote(context.remote)} ${quote(`HEAD:refs/heads/${context.target}`)}` : ''}`
     // The limits that alone keep the probe from running, [] once it passed. Any other failure ends the run here.
-    const examine = async () => {
-      const preflight = await deps.preflight({ ...options, permissionMode: mode, targetRoot: root, signal: controller.signal, probe, allowTool, probeWorkspace: 'current', probeTimeoutMs: Math.min(Number(options.probeTimeoutMs ?? 900000), Math.max(1, deadline - deps.now())) }, { catalog: loadCatalog, blocked: heldLimits })
+    // model false: every check but the probe, which is a session of its own.
+    const examine = async ({ model = true } = {}) => {
+      const preflight = await deps.preflight({ ...options, permissionMode: mode, targetRoot: root, signal: controller.signal, probe: model ? probe : undefined, allowTool, probeWorkspace: 'current', probeTimeoutMs: Math.min(Number(options.probeTimeoutMs ?? 900000), Math.max(1, deadline - deps.now())) }, { catalog: loadCatalog, blocked: heldLimits })
       await writeFile(path.join(directory, 'preflight.json'), JSON.stringify(preflight, null, 2))
       const failed = preflight.checks.filter((check) => !check.ok)
       if (!preflight.ok && !(failed.length && failed.every((check) => check.failureKind === 'usage-limit' && check.limits?.length))) throw new SkillPackageError('맡김 preflight 실패', failed.map((check) => `${check.name}: ${check.detail}`))
       return failed.flatMap((check) => check.limits ?? [])
     }
-    let probeHeld = await examine()
+    // A run that other sessions leave nothing to start, or whose scope they hold a part of, asks no model yet: the probe
+    // waits for its first unit.
+    const heldAtStart = sessionHolds(state, { parked: await heldRefs(), within: inScope, scoped: Boolean(scope) })
+    let probeDue = heldAtStart.length > 0 && (!(state.runnable ?? []).some(inScope) || heldAtStart.some((entry) => !entry.dep && HELD_BY_SESSION.includes(entry.reason)))
+    let probeHeld = await examine({ model: !probeDue })
     if (state.git?.behind && !openRepair(gateRepair)) await vibeSync({ ...options, targetRoot: root })
     base = (await git(root, ['rev-parse', 'HEAD'])).trim()
     if (copyError) await event('session-copy-error', { error: copyError })
@@ -2148,6 +2155,12 @@ export async function vibeLoop(options = {}, injected = {}) {
       // A unit starts no later than this: a repair inside the closing window, else before the window.
       const repairBy = repairMs !== null ? deps.now() + repairMs : null
       const latestStart = () => repairBy ?? deadline - reserve.ms - MIN_UNIT_MS
+      // The probe takes a while: the boundary reads again what is free.
+      if (probeDue) {
+        probeDue = false
+        probeHeld = await examine()
+        continue
+      }
       // The probe comes before the first unit, so limits that hold it back count as those of a unit.
       if (probeHeld.length) {
         if (!await outlastLimits(selected, probeHeld, latestStart)) break

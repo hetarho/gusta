@@ -112,6 +112,33 @@ for (const tasks of ['T002,T003', undefined]) test(`a run left with waiting task
   assert.equal(await reserved(root), undefined)
 })
 
+test('the model probe waits for the first unit while other sessions hold everything, the other checks do not', async (t) => {
+  for (const [tasks, claim, expected, reason] of [
+    ['T002', { task: 'T001' }, ['checks', 'sleep', 'probe', 'unit T002'], 'scope-done'],
+    ['T001,T003', { tasks: 'T001' }, ['checks'], 'held-by-others'],
+    ['T003', { task: 'T001' }, ['probe', 'unit T003'], 'scope-done'],
+  ]) {
+    const root = await project(t, 3, { files: { T001: 'a.js', T002: 'a.js' }, other: (take) => take(claim) }), order = []
+    const { result } = await run(root, { tasks }, { preflight: async ({ probe }) => { order.push(probe ? 'probe' : 'checks'); return { ok: true, checks: [] } },
+      waited: async () => { order.push('sleep'); await vibeBeat({ targetRoot: root, tag: 'aaaa', doing: '-' }) }, unit: async (id) => { order.push(`unit ${id}`) } })
+    assert.deepEqual([order, result.reason], [expected, reason], result.error)
+  }
+})
+
+test('a prerequisite outside --tasks is waited for while another session holds it, and refused when none does', async (t) => {
+  const root = await project(t, 2, { other: (claim) => claim({ task: 'T001' }) })
+  const file = path.join(root, 'spec/tasks/T002.example.md'), state = path.join(root, 'spec/STATE.md')
+  await writeFile(file, (await readFile(file, 'utf8')).replace('dep:-', 'dep:T001'))
+  await writeFile(state, (await readFile(state, 'utf8')).replace('| T002 | example | ARCH | - |', '| T002 | example | ARCH | T001 |'))
+  await git(root, 'commit', '-qam', 'order')
+  // The other session finishes it, and its work arrives here.
+  const { result, units, sleeps } = await run(root, { tasks: 'T002' }, { waited: async () => { await completed(root, 'T001'); await vibeBeat({ targetRoot: root, tag: 'aaaa', doing: '-' }) } })
+  assert.deepEqual([units.map(([id]) => id), sleeps.length, result.reason], [['T002'], 1, 'scope-done'], result.error)
+  assert.deepEqual((await events(result, 'held-wait')).map(({ waits }) => waits), [[{ task: 'T002', owner: 'aaaa', reason: 'claimed', dep: 'T001' }]])
+  await git(root, 'reset', '-q', '--hard', 'HEAD~2')
+  await assert.rejects(run(root, { tasks: 'T002' }), /범위 밖 선행/)
+})
+
 test('a part the remote had first is named and the run goes on with the rest; a run that fails leaves no reservation', async (t) => {
   const root = await project(t, 2)
   const { result, units } = await run(root, { tasks: 'T001,T002' }, {
