@@ -1,5 +1,5 @@
-// What Live lists of a room's project (WEB-54): its Yammy candidates without a choice and the sessions
-// at work. It only reads: no model, no session, no remote and no write. It reads no task and no inbox entry.
+// What Progress shows of a room's project (WEB-54): the tasks left and the lanes, the sessions at work and the Yammy
+// candidates without a choice. It only reads: no model, no session, no remote and no write. It shows no inbox entry.
 import { readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { openProposals } from './exhibits.mjs'
@@ -95,6 +95,15 @@ export async function readProposals(root) {
   return openProposals((await choices({ targetRoot: root, action: 'list', localOnly: true })).groups)
 }
 
+// The tasks left and the lanes, as `vibe status --section progress` reads them (ARCH-43), without the remote. It runs as
+// the project user when there is one.
+export async function readLanes(root) {
+  const { vibeStatus } = await import('./vibe.mjs')
+  // A project without spec/STATE.md gets no reading, and so has no task.
+  const { remaining = 0, working = 0, waiting = 0, lanes = [] } = await vibeStatus({ targetRoot: root, section: 'progress', fetch: false })
+  return { remaining, working, waiting, lanes }
+}
+
 const session = ({ kind, tag, task, question, tool, model, account, startedAt, seenAt }) => ({
   kind, tag: text(tag), task: text(task), question: text(question), tool: text(tool), model: text(model), account: text(account),
   startedAt: iso(startedAt), seenAt: iso(seenAt),
@@ -122,15 +131,15 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
 
   async function project(root) {
     const users = await access()
-    return Promise.all(Object.entries({ readSessions, readProposals }).map(([name, own]) =>
+    return Promise.all(Object.entries({ readSessions, readProposals, readLanes }).map(([name, own]) =>
       users ? users.invoke('./web-progress.mjs', name, root) : (deps[name] ?? own)(root)))
   }
 
   async function read({ id, root }) {
     const at = new Date(clock()).toISOString()
-    const [sessions, proposals] = await project(root)
+    const [sessions, proposals, lanes] = await project(root)
     // A sketch, a comparison and a branch's working screen stand in the exhibits read (WEB-53).
-    return { at, proposals: proposals.filter(({ kind }) => kind === 'yammy'), running: { count: sessions.length, sessions } }
+    return { at, ...lanes, proposals: proposals.filter(({ kind }) => kind === 'yammy'), running: { count: sessions.length, sessions } }
   }
 
   async function limited(entry) {

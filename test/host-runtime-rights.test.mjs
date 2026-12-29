@@ -69,7 +69,7 @@ function serve(t) {
   const branch = { state: { landed: false } }
   const answers = {
     installedVersion: () => SERVER_VERSION, identityEnvironment: () => ({}), preferencePrompt: () => '',
-    readSessions: () => [], readProposals: () => [],
+    readSessions: () => [], readProposals: () => [], readLanes: () => ({ remaining: 0, working: 0, waiting: 0, lanes: [] }),
     syncInbox: () => null, readInbox: () => ({ counts: {}, entries: [], next: null }), confirmEntry: () => ({ already: false }),
     branchState: () => branch.state, removeTree: () => null, removeOrphans: () => 0,
     readProjectFiles: async () => ({ text: await readFile(settings, 'utf8'), state: null }),
@@ -142,7 +142,7 @@ test('progress, the inbox and the settings page are read and changed', { skip },
     await page.project(id), await page.saveProject(id, { key: 'yammy-level', value: 'ux' })]
   assert.equal(answers.at(-1).settings.find(({ key }) => key === 'yammy-level').value, 'ux')
   assert.match(readFileSync(settings, 'utf8'), /^- yammy-level: ux/m)
-  for (const name of ['readSessions', 'readProposals', 'syncInbox', 'readInbox', 'confirmEntry', 'readProjectFiles', 'vibeSettings']) assert.ok(invoked.includes(name), name)
+  for (const name of ['readSessions', 'readProposals', 'readLanes', 'syncInbox', 'readInbox', 'confirmEntry', 'readProjectFiles', 'vibeSettings']) assert.ok(invoked.includes(name), name)
   clean(answers)
 })
 

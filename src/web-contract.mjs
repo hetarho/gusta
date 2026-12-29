@@ -279,12 +279,27 @@ import { ENV } from './env-names.mjs'
  * @property {(place: string) => void} forget the project is removed: its tabs end and its history stays
  * @property {() => Promise<void>} dispose
  *
- * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress`: what Live lists of the room's project (WEB-54).
- *   A time is an ISO time or null. It carries no task, no landing state and no inbox entry.
+ * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress`: what Progress shows of the room's project
+ *   (WEB-54). A time is an ISO time or null. It carries no landing state and no inbox entry. `remaining`, `working`,
+ *   `waiting` and `lanes` are what `vibe status --section progress` gives (ARCH-43), read without the remote. An external
+ *   session gets none of these four that an older production server, asked by a development one, leaves out.
  * @property {string} at when it was read
+ * @property {number} remaining the tasks left
+ * @property {number} working the lanes at work. The row without a lane is not counted here or in `waiting`.
+ * @property {number} waiting the lanes that wait
+ * @property {ProgressLane[]} lanes those with a task left. The row without a lane comes last.
  * @property {{kind: 'yammy', id: string, title: string}[]} proposals the Yammy candidates without a choice. A sketch, a
  *   comparison without one or a branch's working screen is in RoomExhibits.
  * @property {{count: number, sessions: ProgressSession[]}} running
+ *
+ * @typedef {object} ProgressLane
+ * @property {string | null} lane its name as written. null: the tasks without a lane.
+ * @property {ProgressState} state
+ * @property {number | null} done its finished tasks. null without a lane.
+ * @property {number | null} total its finished and left tasks. null without a lane.
+ * @property {number} left
+ * @property {{id: string, title: string, state: ProgressState}[]} tasks those left. A title is cut at 120 characters.
+ * @typedef {'working' | 'review' | 'waiting' | 'blocked'} ProgressState
  *
  * @typedef {object} ProgressSession
  * @property {string} kind one of CONTRACT.progressKinds. `session`: one that a person talks to.
