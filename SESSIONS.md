@@ -49,6 +49,7 @@ gusta-kind: sessions
 | T851 | work | gusta-session-start-lanehold-8ede0841 | 8dd9618178db | 2026-12-29T22:01Z |
 
 ## log
+- 261229 sketch delegated-pace: documented as ARCH-52 r93, T869 to T876 and T877; ideation delegated-pace converted; task gaps not run
 - 261229 T851 integrated
 - 261229 T846 integrated
 - 261229 sketch delegated-pace: one score for all roles drafted, strength of the room open
@@ -68,4 +69,3 @@ gusta-kind: sessions
 - 261229 T866 done
 - 261229 T814 done
 - 261229 T864 done
-- 261229 T865 done
