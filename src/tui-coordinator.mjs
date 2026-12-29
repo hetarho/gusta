@@ -160,14 +160,16 @@ function claudeTurn(signal) {
       }
       return passed
     },
-    // A result answers everything read so far. A message still unread gets a result of its own.
+    // A result answers everything read so far. A message still unread gets a result of its own, and so does the prompt:
+    // a resumed session first answers the end of the commands that an earlier process left.
     // Returns whether this was the turn's last result.
     answered() {
-      if (unread[0]?.prompt) unread.shift()
       idle = true
       if (!unread.length && !background) this.end()
       return ended
     },
+    // The session has not read the prompt yet, so what it wrote answers something else.
+    unasked() { return Boolean(unread[0]?.prompt) },
     // The session has answered all it read and its background work still runs.
     waiting() {
       return idle && background && !ended && !unread.length
@@ -576,8 +578,9 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
               if (partial) partial += '\n\n'
               // The turn stays open for background work only: the session writes nothing until that ends (ARCH-13).
               // What it writes then is an answer of its own. A message it has still to read begins one by itself.
-              if (input.waiting()) {
-                activity = 'waiting'
+              // So is one to work of an earlier process, before the prompt is read.
+              if (input.waiting()) activity = 'waiting'
+              if (input.waiting() || input.unasked()) {
                 answered = written.next()
                 if (answered) from = partial.length
               }
