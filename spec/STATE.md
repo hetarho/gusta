@@ -31,14 +31,13 @@ gusta-registered: true
 | chat-surfaces-freeze | open@261228 |
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
-| status-tabs-inbox-levels | ready@261229 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 79 | 79 | - | 0 |
-| WEB | 93 | 93 | - | 0 |
+| ARCH | 80 | 80 | - | 0 |
+| WEB | 94 | 94 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -55,6 +54,33 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
+| T771 | A run writes no report and keeps its facts in the run record | ARCH | - | todo |
+| T772 | `vibe status` names an unfinished session without a report | ARCH | T771 | todo |
+| T773 | `vibe status --section progress` gives the tasks left and the state of each lane | ARCH WEB | T772 | todo |
+| T774 | Toolkit authoring and verification read no report | ARCH | - | todo |
+| T775 | Lint passes over `spec/reports/` and one migration removes the saved reports | ARCH | T774 | todo |
+| T776 | An inbox line carries a subject, a level the CLI derives, why, result and detail | ARCH | - | todo |
+| T777 | Approve and reject settle an inbox entry in the core, and requests wait in the coordination record | ARCH | T776 | todo |
+| T778 | Saved inbox lines are graded by one command a session feeds | ARCH | T777 | todo |
+| T779 | Every setting has a description of what it is and what a change does | WEB ARCH | - | todo |
+| T780 | The settings sheets show the registry's description of each key | WEB | T779 | todo |
+| T781 | The web backend serves no report and a notice links none | ARCH WEB | - | todo |
+| T782 | The room's progress read gives the tasks left and the lanes | WEB ARCH | T773 T781 | todo |
+| T783 | The room's inbox read is by level and its answers go to the core | WEB ARCH | T777 T782 | todo |
+| T784 | One drawn chevron replaces the text signs `›` and `⌄` | WEB | - | todo |
+| T785 | The room menu lists project settings, learned defaults and the inbox only | WEB | T784 | todo |
+| T794 | The web client shows no report and follows no link to one | WEB ARCH | T785 | todo |
+| T786 | The view Status with the tabs Progress, Live and Change Log | WEB | T794 | todo |
+| T787 | The Progress tab shows the tasks left and a card for each lane | WEB | T782 T786 | todo |
+| T788 | The inbox sheet shows one entry at a time by level with three answers | WEB ARCH | T783 T787 | todo |
+| T789 | The unit prompt and the skills say how an inbox line is written | ARCH | T776 T778 | todo |
+| T790 | gusta-start, its unit contract and its session guides name no report | ARCH | T771 T772 T789 | todo |
+| T791 | The FORMAT and STATE templates and three skills name no report | ARCH | T775 T777 T790 | todo |
+| T795 | The other references of gusta-start and the branching guide name no report | ARCH | T790 | todo |
+| T796 | gusta-self-improve-remote reads no report | ARCH | T791 | todo |
+| T797 | The guides name no session report | ARCH | T796 | todo |
+| T792 | `vibe status` counts the waiting requests and the start conversation plans them | ARCH | T773 T777 T796 | todo |
+| T793 | This project removes its saved reports and takes the new FORMAT | ARCH | T775 T797 T792 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -70,6 +96,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
+- gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)

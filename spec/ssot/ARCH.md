@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r79 | Development and verification rules for the GUSTA kit.
+> r80 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -244,7 +244,7 @@ gusta-first: [1, 3, 5]
     - A tool whose sign-in cannot be shared apart from its profile keeps two sign-ins for an account: one of the service user for the lobby and one of the second user for project sessions. Nothing of that account is shared between the two users. ← sharing its whole profile would share those settings
     - The owner signs in to each of the two →=ARCH-16. Each works without the other: an account signed in for project sessions alone serves every room and not the lobby.
     - The sign-in for project sessions runs as the second user, and what it stores belongs to the second user.
-  - A project's folder belongs to the second user. The server reads it to show its state, progress and reports, and runs every Git command inside it as the second user. The second user reads nothing else of the service user's.
+  - A project's folder belongs to the second user. The server reads it to show its state and progress, and runs every Git command inside it as the second user. The second user reads nothing else of the service user's.
   - The server opens a file of a project's runtime folder, and changes a file of the project, as the second user, so that no file there needs a wider mode for it. ← a session writes private files there: the recent choices hold the owner's answers, and only the second user reads them
     - Exception: the server itself watches the work record (`state.json`), which is written readable for the group. ← it is looked at every few seconds, and a process for each look costs more than it protects
     - The preferences that open a room's conversation are read as the second user too, its global ones included. When they cannot be read, the turn runs without them and the owner is told so in one line without a path or a system error. ← they are context, and a turn must not fail for them
@@ -275,7 +275,7 @@ gusta-first: [1, 3, 5]
   - A binary with the module that the owner placed on the server is used as it is. On an architecture without a recorded SHA-256 the connection asks the owner to place one and names the path.
   - The certificate is issued and renewed through the DNS provider's API. ← a wildcard keeps preview names out of public issuance logs and has no per-name issuance limit
   - The owner creates the DNS API token limited to DNS edits of the one zone. The server refuses a token that sees more than one zone or cannot edit DNS. It cannot see a token's other permissions: the connection screen and the command say so and name the provider's DNS-edit token template.
-  - The token is kept in a file only the service user can read. It is never written to SETTINGS, the spec, a report or the owner's folder, and never enters a model's context.
+  - The token is kept in a file only the service user can read. It is never written to SETTINGS, the spec or the owner's folder, and never enters a model's context.
   - Connecting a domain is a CLI command without a model call: it checks the token, creates the wildcard DNS record for the server's public address, installs and configures the proxy, waits for the certificate and sets the preview base. With a recorded SHA-256 for the server's architecture the owner takes no step outside the web client.
   - On a server that has joined the private network the proxy listens only on the server's own addresses outside that network, loopback included. ← the control address holds port 443 on the private network's addresses →=WEB-5
     - The private network's client reports which addresses are the network's. No address is judged by its range or its interface name. ← other networks use the same ranges, and an interface can be renamed
@@ -471,7 +471,7 @@ gusta-first: [1, 3, 5]
   - The CLI never refuses a line for its language. ← no check without a model tells the language of a line for every cfg.lang; the rule is in the texts a writing session reads
   - Lines saved in another language are translated on the owner's request, never by themselves.
     - A session translates. The read of the inbox stays without a model call →~WEB-45.
-    - Only the text changes. The date, the kind, the refs and the `until@<host>` clause stay, and the question, the choice, the alternatives and the reason all remain.
+    - Only the text changes. The date, the kind, the refs and the `until@<host>` clause stay, and the question, the choice, the alternatives and the reason all remain. The level and the subject →=ARCH-48 stay, and each part of the line is translated in its place.
     - A line already in cfg.lang is left alone.
     - The CLI replaces the texts of one request in one coordination event. A line that was settled or changed since it was read is skipped and reported, and the other lines are still replaced.
     - A replaced line has a new id. ← the id is derived from the line
@@ -576,10 +576,10 @@ gusta-first: [1, 3, 5]
   - The two runs are compared by the tests that failed. A test that fails after the task and not before it is a failure the task added. So is one in a test file the earlier commit does not hold. Where neither output names a test, a command that failed before the task too counts as the same failure. Where only the earlier output names tests, the later failure is one the task added. ← a run that breaks before its tests start fails in another way
   - A failure the task added keeps the task open and out of the integration branch, and nothing of the session is merged until it is repaired. The unit gets one turn to repair it, with the failed tests named. When the failure remains, the task is parked with them and the loop goes on with tasks that do not need it. ← the session that knows the change repairs it cheapest, and a wrong judgement otherwise shows only at the closing →~ARCH-30
   - A failed last run that could not be compared, because the workspace could not be made or prepared or the run did not end, holds the task like a failure it added. No repair turn is used: the task is parked, or the attempt of a worker blocked, with the command and the cause. ← a failure nobody compared may be one the task added, and a session cannot repair the workspace of the host
-  - A failure that the commit before the task shows too does not hold the task. The host creates one repair task for it, with the command, the failed tests and the commit, and the report names it. ← a failing test is repaired, by the code or by the test, but not inside a task that did not cause it
-  - While an open repair task names a failed test, no second task is made for that test. The report of a later task names the open one.
+  - A failure that the commit before the task shows too does not hold the task. The host creates one repair task for it, with the command, the failed tests and the commit, and the summary of the run →=ARCH-47 names it. ← a failing test is repaired, by the code or by the test, but not inside a task that did not cause it
+  - While an open repair task names a failed test, no second task is made for that test. For a later task the summary of the run names the open one.
   - Such a repair task is an open task like any other: it holds no merge and no closing, and it runs when the owner asks for the remaining work.
-  - A task that changes files outside `spec/` and has recorded no task check besides the declared command is merged, and the report says so. ← which files need a test differs by project
+  - A task that changes files outside `spec/` and has recorded no task check besides the declared command is merged, and the summary of the run says so. ← which files need a test differs by project
   - It covers the units of `vibe loop` and the workers of a work group. The full check of the closing, the reviewer and CI are not changed.
 - ARCH-42 [o] GUSTA is one brand, and a name says the place or the responsibility of what it names. ← a name that says neither tells a user and a contributor nothing true
   - No surface has a product name of its own. Guide pages alone name the places to use GUSTA →=SITE-3. The web client's visible name →=WEB-60.
@@ -591,7 +591,7 @@ gusta-first: [1, 3, 5]
     | the guide path `docs/hyper-setup.md`, as a stub that links to the guide | the later release of →=WEB-59 ← the README of a published version links to it |
     | the tests that keep the old names out, which hold them as what they look for, and one of them in its file name | always |
     | history →=ARCH-44 | always |
-    | the ids of a record: the slug of an ideation document and the name of a saved work group | always ← inbox lines and reports cite them |
+    | the ids of a record: the slug of an ideation document and the name of a saved work group | always ← inbox lines cite them |
   - A module of the always-on host, its screen and its publishing takes the prefix of its responsibility:
     | prefix | responsibility |
     |---|---|
@@ -653,6 +653,9 @@ gusta-first: [1, 3, 5]
     - the open plans with the stage each has reached, in the full output of `vibe status` and in its summary section. The entry skill called with no request names them and their next stage when a plan is open and no task remains, instead of starting execution.
     - the waiting comparisons with what each option says, from `gusta choices`: one reading, which the web backend uses too →~WEB-53. `gusta choices list` keeps the groups and the fields it gives.
     - one branch served as a showcase on this machine, with an end →=ARCH-34. Its public address stays with publishing →~WEB-6.
+    - the progress of a project: the tasks left and, for each lane, its state and how many of its tasks are done, in `vibe status --section progress` →~WEB-54.
+    - the inbox by level and its two answers, from `vibe inbox` →=ARCH-48 →=ARCH-49 →~WEB-45.
+    - what each setting is and what a change of it does, in `vibe settings` →~WEB-44.
   - A branch that the core serves as a showcase:
     - On a machine with a host only the account that may run project code →=ARCH-18 starts, lists or stops one. The entry gives the core that check, and the check comes before the command reads or runs anything of the project, Git included. ← Git runs what a project's configuration names
     - On Linux a machine has no host for this command only when the caller is not root, neither of the server's accounts exists and their records raise no problem. A record that is partial, damaged or unreadable refuses. So does what the inspection could not establish: an account lookup that failed, a base path that could not be read, and a records folder that exists while neither account does. On macOS and Windows no machine has a host.
@@ -665,7 +668,7 @@ gusta-first: [1, 3, 5]
 - ARCH-44 [o] A renamed SSOT domain keeps its decision numbers, and history is not rewritten.
   - A decision keeps its number under the new domain ID, and the document stays one document.
   - Live documents are rewritten to the new ID: SSOT, STATE, active tasks and ideation, a review document that is open or ready, code and test comments, design notes and the agent instruction files.
-  - `tasks/done/`, `ideation/done/`, a review document in st converted, `reports/`, the saved history of a work group under `work/`, RELEASES entries, the entries of `CHANGELOG.md` for released versions, `docs/history/`, the chg lines written before the rename and commit messages keep the old ID and the old names. ← they record what was true when written
+  - `tasks/done/`, `ideation/done/`, a review document in st converted, the saved history of a work group under `work/`, RELEASES entries, the entries of `CHANGELOG.md` for released versions, `docs/history/`, the chg lines written before the rename and commit messages keep the old ID and the old names. ← they record what was true when written
   - The head of the renamed document names the old ID and the rev up to which it was used. That note cites no decision: lint and a search for old IDs allow it.
   - The rename waits while a task that another session is doing, or has finished and not landed, cites the domain. No doing task is rewritten. ← a doing task is its implementer's alone, and a session that still works would cite a document that is gone
   - This repository's rename of a domain adds no entry to `src/migrate.mjs`. ← a target project has no such domain
@@ -714,7 +717,67 @@ gusta-first: [1, 3, 5]
   - A task that the CLI writes by itself gets no gap reading: a repair and a review fix follow a failed check or a finding, not a plan.
   - Limit: a reading lists 5 to 15 items for a task, also for a task whose every implementation passed. Nobody judged how many of those matter.
 
+- ARCH-47 [o] GUSTA writes no session report. ← measured 261229 in one project: 97 reports held 35,079 decided lines of which 670 were distinct, and an old line read like a current rule
+  - No command writes a file under `spec/reports/`, and no document has the kind `report`.
+  - What a run ends with is told in the conversation that started it and in its notice →~WEB-4: the tasks it finished, how many inbox lines it added of each kind, what it left parked, the checks that did not run and the next step.
+  - Each fact of a run has one place, and none is copied to a second:
+    | fact | place |
+    |---|---|
+    | what a task did, its checks and its limits | the task's result |
+    | a judgement taken for the owner, and work left for the owner | the inbox →=ARCH-48 |
+    | a rule that holds, with its reason | the SSOT |
+    | what a release held | the release record →=ARCH-37 |
+    | why a run stopped, its units and their routes, its agent checks, the CI result and the usage | the run record under the project's Git directory →~ARCH-33 |
+  - `vibe status` names a session that did not finish from the run record of this machine and from the coordination record. No file in the working tree marks one.
+  - An inbox line that the owner settled is kept by the Git history of the coordination branch alone. The log keeps its newest 20 lines, and no file collects settled lines. ← a decision that holds is in the SSOT or in its task, and the settled line is only the owner's answer to it
+  - `gusta migrate` removes the tracked report files of a project that still has `spec/reports/`, in one migration. Git history keeps them.
+    - A report that is untracked, that has an uncommitted change or that is still open (`to:-`) stays and is named. ← history holds neither of the first two, and a session of an older version still writes the third
+  - A branch made before this rule may differ from the land branch in `spec/reports/` alone. It has landed →=ARCH-33.
+  - Lint neither checks nor refuses a file under `spec/reports/`. ← a session of an older version may still write one beside a newer one
+- ARCH-48 [o] An inbox line says its level, why it needs a choice, what the product becomes and the detail. ← the owner could not judge a line that began with its detail
+  - Three parts of text, each in the owner's language →=ARCH-35:
+    - why: one sentence on why this needs the owner's choice.
+    - result: one sentence on what the product becomes when the entry is approved.
+    - detail: the question, the option taken, the alternatives and the reason, and for parked work what it needs.
+  - A level from 1 to 4 says who must judge:
+    | level | what the line is about |
+    |---|---|
+    | 1 | product direction, cost, data deletion, privacy, security: the owner must judge, because it steers the product |
+    | 2 | what a user sees or feels |
+    | 3 | quality, speed, upkeep |
+    | 4 | a record |
+  - The session names the subject of its line from a closed list and the CLI derives the level. A session never writes a level. ← a session that graded its own line could put a cost below level 1
+    | subject | level |
+    |---|---|
+    | `direction`, `cost`, `deletion`, `privacy`, `security` | 1 |
+    | `experience` | 2 |
+    | `quality`, `speed`, `upkeep` | 3 |
+    | `record` | 4 |
+  - The CLI refuses a line without a subject of the list or with an empty why, result or detail, and names the missing part. This holds for the lines the CLI writes by itself too.
+  - The date, the kind, the refs and the `until@<host>` clause keep FORMAT notation.
+  - A line saved before this rule has no level. It is counted and shown as not graded, and no answer for a whole level covers it →=ARCH-49. ← a line without a level must not be hidden or approved by accident
+  - Saved lines are graded on the owner's request, never by themselves.
+    - A session names the subject and writes the three parts of each line from its text. Nothing of the question, the choice, the alternatives and the reason is lost.
+    - The CLI replaces the lines of one request in one coordination event, as it replaces translated lines →=ARCH-35. A line that has a level is left alone.
+    - The read of the inbox stays without a model call →~WEB-45.
+- ARCH-49 [o] The owner settles an inbox entry with one of two answers, approve or reject, and the core CLI carries the answer out without a model call. ← a surface only sends the answer →=ARCH-43
+  - What an answer does follows from the kind of the line:
+    | kind | approve | reject |
+    |---|---|---|
+    | decided | keeps what was decided: the line leaves the inbox | a request to change it to another option, which says whether it is built already |
+    | suggest | a request for a task | drops it: the line leaves the inbox |
+    | parked, waiting | a request to go on with the recommended option | a request to settle it another way |
+  - A line that leaves the inbox without a request leaves one line in the log.
+  - A request is the entry with the owner's answer, kept in the coordination record. It starts nothing by itself. `vibe status` counts the waiting requests, and the next planning that the owner starts takes them as its request.
+  - An approved level 1 entry is the owner's decision for that entry alone. It approves no other entry and no later case.
+  - A line that only waits for its `until` command is settled by that command and takes no answer.
+  - Approve for a whole level answers every entry of that level with approve. Never level 1, and never a line without a level →=ARCH-48.
+    - Before it acts the CLI tells how many entries stay as they are and how many become requests.
+  - An answer can be taken back, for one entry or for a level: its lines return to the inbox as they were and its requests go. Not once a planning has taken one of its requests.
+  - One answer is one coordination event. A line that changed or was settled since it was read is skipped and reported, and the other lines are still answered.
+
 ## chg
+- r80 261229 ARCH-18✎ ARCH-21✎ ARCH-35✎ ARCH-41✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ ARCH-47+ ARCH-48+ ARCH-49+ One report for each autopilot run → none, each fact in one place. An inbox line of free text → a subject with a derived level, why, result and detail. Confirm alone → approve and reject carried out by the core. Added to the core: progress by lane and the description of a setting.
 - r79 261229 ARCH-33✎ ARCH-34✎ A landed worktree was removed while a sketch server showed wireframes from it → it stays until that server ends.
 - r78 261229 ARCH-9✎ ARCH-15✎ Delegated sessions at the tool's own setting unless a choice is saved → by difficulty, with the tool's own setting as a choice named `<tool>:own`.
 - r77 261229 ARCH-41✎ A check command that called `node --test` directly ran without the preload of the `test` script, so tests failed by the accounts and run scope of the host and became repair tasks → such a call gets the preload options of the `test` script, on the commit before the task too.
