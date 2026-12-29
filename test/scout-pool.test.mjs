@@ -238,7 +238,9 @@ test('at the tools own setting a failed scout runs on another tool, or once more
   const full = await route({ provider: 'claude', model: 'opus', effort: 'high', difficulty: 'hard' })
   const unread = await route({ difficulty: 'hard' }, 'scout', async () => buildCatalog({ claude: { ...TOOL, models: [], error: 'help-unparsed' } }, ['claude']))
   write.mock.restore()
-  assert.deepEqual(plain, { tool: 'claude', model: null, effort: null, source: 'own' })
+  const { scores, ...own } = plain
+  assert.deepEqual(own, { tool: 'claude', model: null, effort: null, source: 'own', kind: 'search' })
+  assert.equal(scores[0].tool, 'claude')
   assert.deepEqual([pinned.model, pinned.effort, effort.model, effort.effort, full.model, full.effort, unread.model, unread.effort], ['opus', null, null, 'high', 'opus', 'high', null, null])
   assert.deepEqual(written, [])
   for (const extra of [{}, { providers: 'codex,claude' }, { dryRun: true }]) {

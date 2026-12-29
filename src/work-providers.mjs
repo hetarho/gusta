@@ -7,13 +7,14 @@ import { readSettings, AGENT_TOOLS } from './settings.mjs'
 import { PROVIDERS } from './providers.mjs'
 import { agentCatalog, capability, costOrder, familyTier, modelFamily } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
-import { BY_DIFFICULTY, OWN, effortsFromSettings, modelChoice, modelsFromSettings, parsePreferences, policyFromSettings } from './agent-policy.mjs'
+import { BY_DIFFICULTY, OWN, effortsFromSettings, minPaceFromSettings, modelChoice, modelsFromSettings, parsePreferences, policyFromSettings } from './agent-policy.mjs'
+import { scoreRows } from './route-score.mjs'
 import { claudeEffort } from './agent-adapter.mjs'
 import { agyEffort } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { git } from './workspace.mjs'
-import { readLimits, activeLimits, firstRelease, limitBlocks, limitHolds, limitTimes, modelShare, routingUsage } from './provider-limits.mjs'
+import { readLimits, activeLimits, firstRelease, limitBlocks, limitHolds, limitTimes, modelShare, routingLimits } from './provider-limits.mjs'
 import { runProbe } from './probe-run.mjs'
 
 const PROBE_TIMEOUT_MS = 5000
@@ -145,8 +146,10 @@ const RUNS_AS = { claude: claudeEffort, agy: agyEffort }
 // A named difficulty (options.difficulty) is refused when the tool runs at its own setting and would drop
 // it: neither a model nor an effort would come from it. The model of a preference stands for it. A tool whose models
 // cannot be read is left alone.
-// deps: inspect (inspectProviders), catalog (agentCatalog), now. No model call.
-export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, now = Date.now, avoid = [] } = {}) {
+// options.kind: the kind of work a coordinator named (workKindOf), else that of the role.
+// deps: inspect (inspectProviders), catalog (agentCatalog), ranking (readRanking, none = every model counts the same), now.
+// No model call. The answer names the kind, and with no tool or model pinned the scores (scoreRows).
+export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, ranking = null, now = Date.now, avoid = [] } = {}) {
   startOf(role, options.difficulty)
   const preferred = options.prefer === undefined ? [] : parsePreferences(options.prefer)
   const { settings } = await readSettings({ root })
@@ -171,9 +174,10 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   if (options.model && options.effort && !effort && asGiven(held)) return asNamed
   const incompatible = AGENT_TOOLS.filter((tool) => !inspection.providers.some((entry) => entry.provider === tool && entry.compatible)).map((tool) => ({ tool, reason: 'incompatible' }))
   const read = catalog ?? (() => agentCatalog({ targetRoot: root, env: options.env ?? process.env }))
-  const listing = await read()
+  const [listing, ranks] = await Promise.all([read(), ranking?.() ?? null]), minPace = minPaceFromSettings(settings)
+  const figures = (at) => { const { held: _, ...read } = routingLimits(limits ?? { entries: [] }, policy.tools, at); return read }
   // One route while these limits hold, by the usage at that time.
-  const routeOn = (holding, at, more) => routeAgent({ role, difficulty: options.difficulty, policy, usage: routingUsage(limits, policy.tools, at), catalog: listing, models, ...more,
+  const routeOn = (holding, at, more) => routeAgent({ role, difficulty: options.difficulty, kind: options.kind ?? null, ranking: ranks, minPace, policy, ...figures(at), catalog: listing, models, ...more,
     blocked: [...incompatible, ...(more.blocked ?? []), ...limitBlocks(holding)] })
   // What a tool can run then without the pinned effort: past the switch only when nothing is under it.
   const openOn = (tool, holding, at) => {
@@ -235,7 +239,8 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요.', refusals())
   if (routed.warning) process.stderr.write(`경고: ${routed.warning}\n`)
   if (routed.source !== 'preference' || !routed.chosen.model) refuseUnapplied(routed.chosen)
-  return { ...given(routed.chosen), source: routed.source, ...(routed.preference ? { preference: routed.preference } : {}), ...(routed.warning ? { warning: routed.warning } : {}) }
+  const scores = fixed || options.model ? [] : scoreRows(routed)
+  return { ...given(routed.chosen), source: routed.source, ...(routed.kind ? { kind: routed.kind } : {}), ...(scores.length ? { scores } : {}), ...(routed.preference ? { preference: routed.preference } : {}), ...(routed.warning ? { warning: routed.warning } : {}) }
 }
 
 export async function workDoctor(options = {}) {

@@ -40,7 +40,7 @@ async function compared(t, slug, { agents = 'claude,codex', accounts = ['default
   const limit = async (tool, extra = {}) => recordLimit(runtimeRoot(await inspectWorkspace({ targetRoot: made.root })), { kind: 'usage-limit', tool, resetAt: new Date(Date.now() + 3600000).toISOString(), ...extra })
   const prompt = async (name, text = `Make it ${name}.`) => { const file = path.join(made.temporary, `${name}.md`); await writeFile(file, text); return file }
   const record = async () => JSON.parse(await readFile(path.join(made.root, '.git/gusta/v1/ab', `${slug}.json`), 'utf8'))
-  return { ...made, probes, settings, limit, prompt, record, seen, deps: { inspect, catalog, flags: noFlags, execute } }
+  return { ...made, probes, settings, limit, prompt, record, seen, deps: { inspect, catalog, ranking: async () => null, flags: noFlags, execute } }
 }
 
 test('the first session fixes one tool, model and effort for every later run, follow-up and bench', async (t) => {
@@ -152,6 +152,43 @@ test('--prefer on the first run reports the skipped choice and fixes the next on
   await assert.rejects(run('b', 'claude'), /codex\/gpt-5\.6-sol@medium.*--prefer를 받지 않습니다/)
   assert.equal((await run('b')).preference, undefined)
   assert.deepEqual(seen.map((entry) => entry.slice(1, 4)), [['codex', 'gpt-5.6-sol', 'medium'], ['codex', 'gpt-5.6-sol', 'medium']])
+})
+
+// Codex leads in screen work and Claude in writing.
+const RANKING = { screen: { 'sonnet@5.6': 60, 'terra@5.6': 90 }, write: { 'sonnet@5.6': 90, 'terra@5.6': 60 } }
+
+test('the first session fixes the combination by the score of its kind, screen without --kind, and later ones keep it', async (t) => {
+  const { root, prompt, record, seen, deps } = await compared(t, 'scored')
+  const options = { targetRoot: root, slug: 'scored' }
+  let ranking = RANKING, reads = 0
+  const scored = { ...deps, ranking: async () => { reads += 1; return ranking } }
+  await abStart({ ...options, variants: 2, basePort: 5161 }, scored)
+  const run = async (variant, extra) => abRun({ ...options, variant, promptFile: await prompt(variant), ...extra }, scored)
+  const first = await run('a')
+  assert.deepEqual([first.provider, first.model, first.kind], ['codex', 'gpt-5.6-terra', 'screen'])
+  assert.deepEqual(first.scores.map(({ tool, model, parts }) => [tool, model ?? null, parts?.performance ?? null]).slice(0, 2), [['codex', 'gpt-5.6-terra', 90], ['claude', 'sonnet', 60]])
+  assert.equal(reads, 1)
+  const saved = { provider: 'codex', model: 'gpt-5.6-terra', effort: 'high', listed: true }
+  assert.deepEqual((await record()).route, saved)
+  // Another order of the ranking moves no later session.
+  ranking = { screen: RANKING.write }
+  const second = await run('b')
+  assert.deepEqual([second.kind, second.scores], [undefined, undefined])
+  await assert.rejects(run('b', { kind: 'write' }), /codex\/gpt-5\.6-terra@high.*--kind를 받지 않습니다/)
+  assert.deepEqual(seen.map((entry) => entry.slice(1, 4)), [['codex', 'gpt-5.6-terra', 'high'], ['codex', 'gpt-5.6-terra', 'high']])
+  assert.deepEqual((await record()).route, saved)
+})
+
+test('--kind on start waits for the first session, travels with the record, and a wrong one is refused before any session', async (t) => {
+  const { root, prompt, record, seen, deps } = await compared(t, 'kinded')
+  const options = { targetRoot: root, slug: 'kinded' }, scored = { ...deps, ranking: async () => RANKING }
+  await abStart({ ...options, variants: 2, basePort: 5166, kind: 'write' }, scored)
+  assert.equal(portable(await record()).prep.kind, 'write')
+  const run = async (extra) => abRun({ ...options, variant: 'a', promptFile: await prompt('a'), ...extra }, scored)
+  for (const kind of ['orchestrate', 'coding']) await assert.rejects(run({ kind }), /알 수 없는 작업 종류.*plan, write, code, screen, review, search/)
+  await assert.rejects(run({ kind: 'code', provider: 'claude' }), /--kind는 --provider과 함께 쓸 수 없습니다/)
+  assert.deepEqual([seen, (await record()).route ?? null], [[], null])
+  assert.deepEqual([(await run()).kind, seen[0].slice(1, 3)], ['write', ['claude', 'sonnet']])
 })
 
 test('--difficulty and --prefer wait for the first session when start runs none', async (t) => {

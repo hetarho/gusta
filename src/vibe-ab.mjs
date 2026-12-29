@@ -15,7 +15,8 @@ import { SETTINGS, readSetting, readSettings, permissionMode } from './settings.
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
 import { EFFORTS } from './spec-format.mjs'
-import { policyFromSettings, preferencesOf } from './agent-policy.mjs'
+import { policyFromSettings, preferencesOf, workKindOf } from './agent-policy.mjs'
+import { readRanking, scoreLines } from './route-score.mjs'
 import { BLOCKING, readLimits, recordLimit, activeLimits, limitBlocks, limitHolds, limitKey, limitTimes, routingUsage } from './provider-limits.mjs'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
@@ -292,8 +293,11 @@ function depsReport(prepared) {
 
 // Only the first session can use the coordinator's choices. Its own options take precedence over start's.
 export function firstSessionOptions(record, options) {
-  if (!record.route) return { difficulty: options.difficulty ?? record.difficulty, prefer: options.prefer ?? record.prep?.prefer }
-  for (const key of ['difficulty', 'prefer']) {
+  if (!record.route) {
+    const kind = workKindOf(options) ?? record.prep?.kind
+    return { difficulty: options.difficulty ?? record.difficulty, prefer: options.prefer ?? record.prep?.prefer, ...(kind ? { kind } : {}) }
+  }
+  for (const key of ['difficulty', 'prefer', 'kind']) {
     if (options[key] !== undefined) fail(`비교 ${record.slug}는 첫 세션의 조합 ${comboLabel(record.route)}이 정해져 있어 --${key}를 받지 않습니다. 모델을 견주려면 --provider·--model을 지정하세요.`)
   }
   return {}
@@ -342,15 +346,17 @@ async function savedRoute(ctx, record, options, deps, catalog) {
 const namesTool = (options) => (options.provider ?? 'auto') !== 'auto'
 const isPinned = (options) => namesTool(options) || Boolean(options.model || options.effort)
 const knownEffort = (options) => { if (options.effort !== undefined && !EFFORTS.includes(options.effort)) fail(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`) }
-// What a session was given, as a result shows it. ownSetting: no model and no effort, so the tool ran at its own setting.
-const givenRoute = ({ provider, model, effort, preference }) => ({ provider, model: model ?? null, effort: effort ?? null,
-  ...(model || effort ? {} : { ownSetting: true }), ...(preference ? { preference } : {}) })
+// What a session was given, as a result shows it. kind, scores: how the first session's combination was chosen. ownSetting: no model and no effort, so the tool ran at its own setting.
+const givenRoute = ({ provider, model, effort, preference, kind, scores }) => ({ provider, model: model ?? null, effort: effort ?? null,
+  ...(model || effort ? {} : { ownSetting: true }), ...(preference ? { preference } : {}), ...(kind ? { kind } : {}), ...(scores ? { scores } : {}) })
 
 // One comparison, one combination: the first session saves its tool, model and effort in the record, and
 // only --provider, --model or --effort on a later run leaves them, for that run alone.
 // stored false: start has not written the record yet and saves the combination with it.
 async function comparisonRoute(ctx, record, options, deps, stored, catalog) {
-  const route = (asked) => sessionRoute(asked, 'variant', { root: ctx.root, runtime: ctx.runtime, inspect: deps.inspect, catalog })
+  let ranked = null
+  const ranking = async () => ranked = await (deps.ranking ?? readRanking)()
+  const route = (asked) => sessionRoute(asked, 'variant', { root: ctx.root, runtime: ctx.runtime, inspect: deps.inspect, catalog, ranking })
   const named = namesTool(options), pinned = isPinned(options)
   const first = firstSessionOptions(record, options)
   if (record.route) {
@@ -364,6 +370,7 @@ async function comparisonRoute(ctx, record, options, deps, stored, catalog) {
     return route(stays ? { ...options, provider: record.route.provider } : options)
   }
   const made = await route({ ...options, ...first })
+  if (made.scores) process.stderr.write([`[vibe ab] ${record.slug} · kind ${made.kind}`, ...scoreLines(made.scores, { ranked: Boolean(ranked) })].join('\n  ') + '\n')
   const combination = { provider: made.tool, model: made.model ?? null, effort: made.effort ?? null }
   if (combination.model && (await catalog()).tools.find((entry) => entry.tool === made.tool)?.models?.some((entry) => entry.model === combination.model)) combination.listed = true
   if (!stored) {
@@ -390,7 +397,7 @@ async function sessionOptions(ctx, record, options, deps, { stored = true } = {}
   // Optional flags (e.g. Claude's static system prompt) let the variants' shared prefix hit one cache across worktrees.
   const settings = (await readSettings({ root: ctx.root })).values
   return { provider, ...(route.account ? { account: route.account } : {}), pinned: isPinned(options), reached: [], catalog, model: route.model ?? undefined, effort: route.effort ?? null, timeoutMs, allowTools: options.allowTool ?? [], permissionMode: await permissionMode(options, ctx.root), headlessMcp: settings['headless-mcp'],
-    preference: route.preference,
+    preference: route.preference, kind: route.kind, scores: route.scores,
     ...(settings['usage-measurement'] ? { measurementRuntime: ctx.runtime } : {}),
     flags: await (deps.flags ?? providerFlags)(provider, { env: options.env ?? process.env }) }
 }
@@ -543,6 +550,7 @@ export async function abStart(options = {}, injected = {}) {
     preferencesOf(options)
     record.prep.prefer = options.prefer
   }
+  if (!brief && options.kind !== undefined) record.prep.kind = workKindOf(options)
   const prep = { setup: options.setup, timeoutMs: options.timeoutMs, copy: deps.copy }
   await commonContext(ctx.root, record)
   await holdTopics(ctx.runtime, [slug], options.env)
@@ -907,7 +915,7 @@ export async function abBench(options = {}, injected = {}) {
   await update(ctx, slug, (live) => { for (const entry of variants) if (live.variants[entry.variant]) live.variants[entry.variant].bench = { at, prompt: path.resolve(options.promptFile), repeat,
     processedInput: entry.processedInput, ms: entry.ms, completed: entry.completed, passed: entry.passed } })
   return sent(ctx, slug, { schemaVersion: 1, ok: variants.every((entry) => entry.completed === entry.runs && (entry.passed === null || entry.passed === entry.runs)), slug, repeat, command: options.command ?? null, variants,
-    ...(session.preference ? givenRoute(session) : {}),
+    ...(session.preference || session.kind ? givenRoute(session) : {}),
     note: 'Medians of provider-reported main-loop tokens per run; vsFirst compares each median with the first variant. cv above about 0.3 means few runs cannot separate small differences.' })
 }
 
@@ -1096,9 +1104,9 @@ async function resumeOver(ctx, mine, options, deps) {
   // The combination the remote has was saved first, so it is the comparison's.
   record.route = theirs.record.route ?? record.route
   record.difficulty ??= theirs.record.difficulty
-  if (theirs.record.prep?.prefer !== undefined) {
+  for (const key of ['prefer', 'kind']) if (theirs.record.prep?.[key] !== undefined) {
     record.prep ??= {}
-    record.prep.prefer ??= theirs.record.prep.prefer
+    record.prep[key] ??= theirs.record.prep[key]
   }
   const feedback = mine ? mergeFeedback(await readFeedback(fileOf(ctx, slug, 'feedback.json')), theirs.feedback) : theirs.feedback
   record.published = { remote: ctx.remote, state: theirs.state, tree: theirs.tree, at: new Date().toISOString() }

@@ -292,7 +292,7 @@ export function assignedSkill(body, role) {
 }
 
 // A split or blocked recovery rewrites the task as planning; any other unit with a task implements it.
-const PLANNING_RECOVERY = ['split', 'blocked-task', 'request']
+export const PLANNING_RECOVERY = ['split', 'blocked-task', 'request']
 const unitTask = (job) => PLANNING_RECOVERY.includes(job.recovery?.reason) ? null : job.brief?.taskId ?? job.recovery?.taskId ?? null
 
 // Unit sessions have no Skill tool: the unit contract (and gusta-implement-task for a task unit) ride in

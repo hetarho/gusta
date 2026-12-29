@@ -7,7 +7,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { readInOrder } from './read-in-order.mjs'
 import { inspectWorkspace, git, gitInput, batchShow } from './workspace.mjs'
-import { yymmdd, sections, tableRows, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
+import { yymmdd, sections, tableRows, exploreValue, runValue, kindValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
 import { activeRows, upsertActive, mergeState } from './state-doc.mjs'
 import { inboxEntries, requestEntries, heldEntries, readSessions, isStale, GROUP_TAG } from './coord-doc.mjs'
 import { countByLevel } from './inbox-level.mjs'
@@ -883,8 +883,8 @@ export async function vibeStatus(options = {}, injected = {}) {
     concurrency: (result.others ?? []).some((row) => !row.stale) || (result.orphanDoing ?? []).length > 0 ? 'strict' : 'solo',
     next,
     counts: { ...inboxCounts(inbox, view), parked: inbox.filter((entry) => entry.kind === 'parked').length, waiting: inbox.filter((entry) => entry.kind === 'waiting').length, remaining: local.tasks.length },
-    // run: the planned tool/model@effort, only where the task file names one (format checked by lint).
-    remaining: local.tasks.map((task) => { const run = runValue(fields.get(task.id)?.get('run')); return { ...task, title: task.title.slice(0, 120), ...(run ? { run } : {}) } }), runnable: order,
+    // run, kind: the planned tool/model@effort and the kind of work, only where the task file names them (format checked by lint).
+    remaining: local.tasks.map((task) => { const own = fields.get(task.id), run = runValue(own?.get('run')), kind = kindValue(own?.get('kind')); return { ...task, title: task.title.slice(0, 120), ...(run ? { run } : {}), ...(kind ? { kind } : {}) } }), runnable: order,
     // settled: nothing to execute and nothing to repair (untasked sketch input may remain).
     // parkedOnly: nothing runnable, nothing to sketch, only parked or blocked work left.
     issues, settled: !executable && !issues.length, parkedOnly: !runnable.length && !untasked && (parked.size > 0 || implementation.blocked.length > 0),

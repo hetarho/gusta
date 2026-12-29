@@ -72,17 +72,19 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe loop --tag <tag> [--max-units 100] [--max-hours 8]
     [--deadline <ISO>] [--final-reserve-hours <measured>] [--batch-size 3] [--permission-mode bypass|acceptEdits] [--allow-tool <rule> ...]
     [--verify <batch command> ...] [--no-push-each-unit] [--detach] [--dry-run [--compact]] [--adapter <json-file>] [--notify-command <command>] [--json]
-    [--tasks 'T001 T002' | --request-file <path>] [--timeout-ms 3600000] [--provider claude|codex [--model <name>] | --prefer <tool>[/<model>][@<effort>],..] [--effort low|medium|high|xhigh|max|ultra]
+    [--tasks 'T001 T002' | --request-file <path>] [--timeout-ms 3600000] [--provider claude|codex [--model <name>] | [--prefer <tool>[/<model>][@<effort>],..] [--kind plan|write|code|screen|review|search]] [--effort low|medium|high|xhigh|max|ultra]
                                                 --dry-run --compact는 같은 배정이 이어지면 routing의 tasks에 ID를 모은다.
                                                 --dry-run --json의 launch.command를 launch.wait 방식으로 실행한다.
                                                 종료 결과는 objectiveComplete와 continuation(kind: done|run|user, next)를 담는다.
                                                 run이면 command로 새 단위에 맡기고 기다린다. 그 밖에는 next를 보고한다.
-                                                단위마다 도구·모델·에포트를 CLI가 정한다: 태스크 run:을 agents 정책 안에서(못 쓰면 score가
-                                                가장 가까운 조합, 없으면 정책 첫 도구의 기본 설정), 회복·수정 단위는 그보다 낮추지 않음. dry-run의 routing이
+                                                단위마다 도구·모델·에포트를 CLI가 정한다: 태스크 run:은 모델 등급과 에포트를 정하고, 도구와 계정은 agents 정책
+                                                안에서 일의 종류별 점수(scores)가 정한다. 회복·수정 단위는 그보다 낮추지 않음. dry-run의 routing이
                                                 태스크별 배정. --provider/--model/--effort는 사람이 실행 전체를 고정할 때만. --effort는 단위와 리뷰어 모두에 적용하고,
                                                 리뷰어만 --reviewer-effort가 이긴다. 둘 다 없으면 SETTINGS agents-efforts의 worker·reviewer. 사용량이 정책의 전환 %를 넘은 도구는 뒤로
-                                                --prefer codex,claude/opus@high: 조정자의 선호. 지금 돌 수 있는 첫 조합을 단위의 run:보다 먼저 쓰고, 없으면 원래 배정으로 간다.
+                                                --prefer codex,claude/opus@high: 조정자의 선호. 지금 돌 수 있는 조합의 점수를 올린다. 선호만으로 정해지지는 않는다.
                                                 멈추거나 거절하지 않고 리뷰어에는 적용하지 않는다. --provider·--model과 함께 쓸 수 없다
+                                                --kind <종류>: 단위가 하는 일의 종류. 태스크의 kind:가 먼저이고 기획 단위는 늘 plan, 리뷰어는 늘 review,
+                                                둘 다 없으면 code. 같은 tag로 이어 가면 유지한다. --provider·--model과 함께 쓸 수 없다
                                                 사용량·속도 한도·과부하·로그인 실패는 단위로 세지 않고 정책 안 다음 조합으로 같은 태스크를 다시. 모두 막히면
                                                 첫 리셋이 작업 시간 안이면 모델 호출 없이 대기, 아니면 reason usage-limit(hint에 도구·리셋 시각)
                                                 끝 예약(실측 전체 검증+영향 범위 수정 단위+CI)에는 새 단위 없이 공유 통합 관문·수정
@@ -218,19 +220,21 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 다른 기기가 이어 간 디자인은 덮어쓰지 않고 거절하며, 내 열린 디자인이 원격에 있으면 --new 없이 새로 시작하지 않는다.
                                                 verify는 미커밋 트리의 task 검사만 실행하고 batch(--verify 포함)·CI를 보류.
                                                 end·커밋 뒤 공동 통합에 제출한다. 디자인 중 이 checkout의 push·맡김은 거절
-  vibe ab start <slug> [--variants 2] [--mode speed|balanced|tokens] [--context <file[:first-last]> ...] [--base HEAD] [--base-port 4101] [--setup <install command>] [--reuse <dir> ...] [--copy <untracked file> ...] [--shared-file <file>] [--scaffold-prompt <file> | --scaffold <ref>] [--difficulty simple|normal|hard] [--prefer <tool>[/<model>][@<effort>],..] [--effort low|medium|high|xhigh|max|ultra] [--timeout-ms <ms>]
+  vibe ab start <slug> [--variants 2] [--mode speed|balanced|tokens] [--context <file[:first-last]> ...] [--base HEAD] [--base-port 4101] [--setup <install command>] [--reuse <dir> ...] [--copy <untracked file> ...] [--shared-file <file>] [--scaffold-prompt <file> | --scaffold <ref>] [--difficulty simple|normal|hard] [--prefer <tool>[/<model>][@<effort>],..] [--kind plan|write|code|screen|review|search] [--effort low|medium|high|xhigh|max|ultra] [--timeout-ms <ms>]
                                                 SETTINGS ab-mode(기본 balanced). speed는 즉시 병렬, balanced·tokens는 --context로 지정한 공통 코드 발췌(합계 8 KiB)도 전달.
                                                 shared: 모든 변형 프롬프트의 공통 앞부분(목표·결정·화면·완료 기준). scaffold: 세션 하나가 ab/<slug>/base에
                                                 mock 데이터·인증 stub 커밋을 만들고 변형은 거기서 시작(--scaffold는 있는 커밋 재사용). keep은 scaffold의 줄·파일만 뺀다.
                                                 --scaffold-prompt는 run과 같은 --provider·--model·--effort·--allow-tool·--permission-mode를 받는다.
-                                                --prefer는 조정자의 선호로 첫 세션의 조합을 정한다(vibe ab run과 같다). --provider·--model과 함께 쓸 수 없다
+                                                --prefer는 조정자의 선호로 첫 세션이 조합을 정할 때 그 점수를 올리고, --kind는 점수를 매길 일의 종류다(기본 screen).
+                                                둘 다 vibe ab run과 같고 --provider·--model과 함께 쓸 수 없다
                                                 --timeout-ms는 setup(기본 1200000)과 scaffold 세션(기본 3600000)에 함께 쓰인다.
                                                 --reuse: lockfile대로 설치된 git-ignored 의존성 폴더만. 가장 가까운 lockfile 폴더의 lockfile이 모두 기준 커밋과 같으면
                                                 이 checkout의 설치를 복사(CoW, symlink 아님), 아니면 setup. 오래된 설치·절대 symlink·postinstall 부수 효과는 그대로 복사되거나 빠짐
-  vibe ab run <slug> (--variant <a|b|..> (--prompt-file <approach> | --follow-up-file <request>) | --all --prompt-dir <dir> [--share <from:to:file> ...]) [--provider auto|claude|codex] [--model <id>] [--effort low|medium|high|xhigh|max|ultra] [--difficulty simple|normal|hard] [--prefer <tool>[/<model>][@<effort>],..] [--allow-tool <rule> ...] [--permission-mode bypass|acceptEdits] [--timeout-ms 3600000]
+  vibe ab run <slug> (--variant <a|b|..> (--prompt-file <approach> | --follow-up-file <request>) | --all --prompt-dir <dir> [--share <from:to:file> ...]) [--provider auto|claude|codex] [--model <id>] [--effort low|medium|high|xhigh|max|ultra] [--difficulty simple|normal|hard] [--prefer <tool>[/<model>][@<effort>],..] [--kind plan|write|code|screen|review|search] [--allow-tool <rule> ...] [--permission-mode bypass|acceptEdits] [--timeout-ms 3600000]
                                                 첫 세션(scaffold 또는 변형)의 도구·모델·에포트를 비교에 저장하고 이후 run·follow-up·bench가 그대로 쓴다. 조합이 저장된 뒤의 --provider·--model·--effort는 그 실행에만 적용.
                                                 저장한 조합을 못 쓰면 이유와 함께 멈춘다. --difficulty는 첫 세션에만(start에 세션이 없으면 첫 run에 적용)
-                                                --prefer codex,claude/opus@high: 조정자의 선호. 첫 세션이 지금 돌 수 있는 첫 조합으로, 없으면 원래 배정으로 조합을 정한다.
+                                                --prefer codex,claude/opus@high: 조정자의 선호. 첫 세션이 조합을 정할 때 지금 돌 수 있는 조합의 점수를 올린다. 선호만으로 정해지지는 않는다.
+                                                --kind <종류>: 첫 세션의 점수를 매길 일의 종류(기본 screen). 조합이 저장된 뒤에는 둘 다 받지 않는다.
                                                 --provider·--model과 함께 쓸 수 없다
                                                 --effort를 도구·모델이 받지 않으면 세션 없이 거절한다. 결과는 세션마다 받은 provider·model·effort를 싣고, 둘 다 없으면 ownSetting:true(도구 자체 설정)
                                                 follow-up은 공통·처음 접근·지난 요약·새 hub 메모를 붙여 같은 브랜치에서 이어 고친다. scaffold 줄·파일을 고치면 ok:false·scaffoldTouched, mock 줄·경로를 옮겨 쓰면 scaffoldResidue.
@@ -300,19 +304,25 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
 const allowed = {
   yammy: ['tag', 'hours', 'level', 'file', 'commit', 'remote', 'reason', 'conversation', 'focus', 'id', 'state', 'title', 'detail'],
   session: ['kind', 'tag', 'branch', 'base', 'path', 'remote'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write', 'task', 'text', 'commit'],
-  loop: ['tag', 'provider', 'model', 'effort', 'prefer', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
+  loop: ['tag', 'provider', 'model', 'effort', 'prefer', 'kind', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
   claim: ['tag', 'task', 'lanes', 'tasks', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms'], inbox: ['tag', 'kind', 'ref', 'about', 'why', 'result', 'detail', 'level', 'text', 'file', 'line', 'id', 'log', 'until', 'ids', 'answer', 'remote'], log: ['tag', 'text', 'file', 'remote'],
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
   awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms', 'remote'],
-  ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'prefer', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
+  ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'prefer', 'kind', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
   'turn-plan': ['step', 'finish'],
   sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
 const flags = { yammy: ['interval'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], claim: ['release'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
-// A preference that cannot be read, or that stands beside a pin of the user, is refused before the command starts.
-const checkPreference = async (options) => { if (options.prefer !== undefined) (await import('./agent-policy.mjs')).preferencesOf(options) }
+// A preference or a kind of work that cannot be read, or that stands beside a pin of the user, is refused before the
+// command starts.
+const checkChoices = async (options) => {
+  if (options.prefer === undefined && options.kind === undefined) return
+  const { preferencesOf, workKindOf } = await import('./agent-policy.mjs')
+  preferencesOf(options)
+  workKindOf(options)
+}
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {
   yammy: async options => {
@@ -338,7 +348,7 @@ const actions = {
   },
   // The first routing of a local day starts the daily usage read (ARCH-16). A dry run starts nothing.
   loop: async (options) => {
-    await checkPreference(options)
+    await checkChoices(options)
     return (await import('./vibe-loop.mjs')).vibeLoop(options, options.dryRun ? {} : { dailyRead: (await import('./usage-read.mjs')).startDailyRead })
   },
   ci: async (options) => (await import('./vibe-ci.mjs')).vibeCIWait(options),
@@ -383,8 +393,9 @@ const actions = {
     if (options.share && options.step !== 'run') throw new SkillPackageError('--share는 vibe ab run --all에서 지정합니다.')
     if (options.difficulty !== undefined && !['start', 'run'].includes(options.step)) throw new SkillPackageError('--difficulty는 vibe ab start·run의 첫 세션에서 지정합니다.')
     if (options.prefer !== undefined && !['start', 'run'].includes(options.step)) throw new SkillPackageError('--prefer는 vibe ab start·run의 첫 세션에서 지정합니다.')
+    if (options.kind !== undefined && !['start', 'run'].includes(options.step)) throw new SkillPackageError('--kind는 vibe ab start·run의 첫 세션에서 지정합니다.')
     if (options.effort !== undefined && !['start', 'run'].includes(options.step)) throw new SkillPackageError('--effort는 vibe ab start --scaffold-prompt와 run에서 지정합니다.')
-    await checkPreference(options)
+    await checkChoices(options)
     return AB_STEPS[options.step](options)
   },
   sketch: async (options) => {

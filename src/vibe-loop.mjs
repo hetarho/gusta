@@ -29,17 +29,18 @@ import { HOLD_WAIT } from './task-holds.mjs'
 import { LANE, laneValue } from './task-graph.mjs'
 import { taskRow, setTaskSt, reopenTasks } from './state-doc.mjs'
 import { withSt } from './task-doc.mjs'
-import { SESSION_TAG, TASK_ID, EFFORTS, yymmdd } from './spec-format.mjs'
+import { SESSION_TAG, TASK_ID, TASK_KINDS, EFFORTS, yymmdd } from './spec-format.mjs'
 import { sections, tableRows, quoteLine, quoteFields } from './spec-format.mjs'
 import { lintSpec } from './spec-lint.mjs'
-import { validateAgentResult, compactUsage } from './agent-adapter.mjs'
+import { validateAgentResult, compactUsage, PLANNING_RECOVERY } from './agent-adapter.mjs'
 import { adapterArgs, providerFlags } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { permissionMode, SETTINGS, AGENT_TOOLS } from './settings.mjs'
-import { OWN, effortsFromSettings, modelsFromSettings, namesModel, policyFromSettings, preferencesOf } from './agent-policy.mjs'
+import { OWN, effortsFromSettings, minPaceFromSettings, modelsFromSettings, namesModel, policyFromSettings, preferencesOf, taskKindOf, workKindOf } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, routeNamed, routeRecord, runLabel } from './agent-route.mjs'
+import { readRanking, scoreLines, scoreRows } from './route-score.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { announceAccountSwitch, announceSignIn, announceSignedIn, acquireLoop, releaseLoop, bindLoopDirectory, atomicJSON, readJSON, readRequests, requestPath, requestControl, waitLoopEvent, inspectLoop, loopEvent, finishedEvent, finishedSummary, runWaiting, sessionHolds, HELD_BY_SESSION, codeChanged, unitOutcome, judgmentItems, judgmentNotice, foreignTasks, startLoopMonitor, controlTransaction, processAlive, notificationCapability, loopDeadline, requestedLoopConfig, loopHint, loopCommand, loopContinuation, lostContinuation, objectiveBlockers, CLEAN_ENDS, LAUNCH_WAIT } from './loop-control.mjs'
 import { timeBreakdown } from './loop-time.mjs'
@@ -109,8 +110,9 @@ export function loopReviewRisk({ files = [], touches = [], decided = false, revi
 const openRepair = (repair) => Boolean(repair?.task && !repair.again && !repair.submitted)
 // The recovery of a task that a run of this tag left to the next one.
 const leftRecovery = (run) => ['blocked-task', 'interrupted', 'split', 'spec-gate'].includes(run?.recovery?.reason) && TASK_ID.test(run.recovery.taskId ?? '') ? run.recovery : null
-// The preference of a run and the tasks it had open, which tell a later run of the tag that it goes on with them.
-const leftPreference = (run) => run.prefer ? { prefer: run.prefer, openTasks: run.openTasks ?? [] } : {}
+// The preference and the kind of work of a run and the tasks it had open, which tell a later run of the tag that it goes
+// on with them.
+const leftChoices = (run) => run.prefer || run.kind ? { ...(run.prefer ? { prefer: run.prefer } : {}), ...(run.kind ? { kind: run.kind } : {}), openTasks: run.openTasks ?? [] } : {}
 // The rung for a task whose unit ended unfinished: continue from the snapshot, then split it once
 // into tasks that fit a unit, then park it. A split restarts the count for the narrowed task.
 export const nextRung = ({ cuts, split }) => cuts <= 1 ? 'interrupted' : !split && cuts === 2 ? 'split' : 'park'
@@ -351,8 +353,9 @@ export async function vibeLoop(options = {}, injected = {}) {
   if (control.length && (options.dryRun || options.detach)) throw new SkillPackageError('실행 중 제어에는 --dry-run 또는 --detach를 함께 쓰지 않습니다.')
   // Without --provider the CLI routes each unit by its task's run: within SETTINGS agents; an explicit
   // --provider/--model/--effort pins the whole run (a person's choice, never the skill's). --prefer is the
-  // coordinator's choice for every unit of the run, before their run:, and never for a reviewer.
-  let prefer = options.prefer, preferred = preferencesOf(options)
+  // coordinator's choice for every unit of the run, which raises its score, and never for a reviewer. --kind is the kind of
+  // work of the units whose task names none.
+  let prefer = options.prefer, preferred = preferencesOf(options), kind = workKindOf(options)
   if (options.provider !== undefined && !AGENT_TOOLS.includes(options.provider)) throw new SkillPackageError(`--provider는 ${AGENT_TOOLS.join(', ')} 중 하나입니다.`)
   if (options.model !== undefined && options.provider === undefined) throw new SkillPackageError('--model은 --provider와 함께 지정하세요.')
   if (options.effort !== undefined && !EFFORTS.includes(options.effort)) throw new SkillPackageError(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
@@ -376,6 +379,9 @@ export async function vibeLoop(options = {}, injected = {}) {
   const requestDigest = requestText ? createHash('sha256').update(requestText).digest('hex').slice(0, 16) : null
   // What the caller asked for, as typed: the receipt's rerun line and the dry-run's launch repeat it.
   const asked = options
+  // Other commands take a `kind` of their own from the options they are handed.
+  const { kind: namedKind, ...others } = options
+  options = others
   let sessionWorkspace = null
   if (!control.length && !options.dryRun) {
     if (await designOf(await inspectWorkspace(options))) throw new SkillPackageError('이 checkout은 디자인 중입니다. 디자인을 마친 뒤 별도 세션을 시작하세요.')
@@ -392,28 +398,44 @@ export async function vibeLoop(options = {}, injected = {}) {
   const models = settings ? modelsFromSettings(context.settings.settings) : {}
   // The effort the owner set per role (agents-efforts): every route of this run takes it below a pin.
   const efforts = settings ? effortsFromSettings(context.settings.settings) : {}
+  const minPace = settings ? minPaceFromSettings(context.settings.settings) : null
   const directory = path.join(context.runtime, 'loops', options.tag), stopFile = path.join(directory, 'STOP'), manifest = path.join(directory, 'loop.json')
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')
   const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, merge: mergeIntegration, claim: vibeClaim, hold: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, compare: compareTaskChecks, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
     sleep: interruptibleSleep, finishUsageRun, readLimits,
     publishSession: publishSessionBranch, publishCopy: publishLoopCopy, fetchCopy: fetchLoopCopy, waitOver, secrets: openSecretGuard, reserve: reserveTaskIds, planPush: vibePlanPush,
     pauseIntegration: async (context, tag, reason = 'external-wait') => (await openIntegration(context)).close({ tag, reason }),
-    catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: policy.tools.join(',') }), ...injected }
+    catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: policy.tools.join(',') }), ranking: readRanking, ...injected }
   // What each installed tool can run, read once per run (no model call). Under the default policy, a command
-  // adapter without a preference needs none while SETTINGS names no tool by difficulty or with a model. With no
+  // adapter without a preference or a kind of work needs none while SETTINGS names no tool by difficulty or with a model. With no
   // model chosen there, a run that names its tool (--provider) takes the task's run: as written and, for a tool not
   // at its own setting, reads it for a unit without one and for a reviewer (routeNamed).
-  // A wait for a usage limit reads it again (a login or an update may have changed it meanwhile).
-  let catalogRead = null
+  // A wait for a usage limit reads it again (a login or an update may have changed it meanwhile). The ranking of the models
+  // per kind is read beside it.
+  let catalogRead = null, rankingRead = null
   const plainPolicy = () => policy.source === 'default' && !namesModel(models)
   const allOwn = Object.values(models).every((choice) => choice === OWN)
-  const loadCatalog = () => catalogRead ??= Promise.resolve(options.adapter && plainPolicy() && allOwn && !preferred.length ? null : deps.catalog())
+  const loadCatalog = () => catalogRead ??= Promise.resolve(options.adapter && plainPolicy() && allOwn && !preferred.length && !kind ? null : deps.catalog())
+  const loadRanking = () => rankingRead ??= Promise.resolve(deps.ranking())
   const routeUnit = async (asked) => {
-    const request = { ...asked, efforts }
+    const request = { ...asked, efforts, minPace, ranking: await loadRanking() }
     return options.provider && !options.adapter && !accounts().length && plainPolicy() ? routeNamed(request, loadCatalog) : routeAgent({ ...request, catalog: await loadCatalog() })
   }
   const explicit = { tool: options.provider ?? null, model: options.model ?? null, effort: options.effort ?? null }
-  const runOf = (status, id) => (status.remaining ?? []).find((task) => task.id === id)?.run ?? null
+  const rowOf = (status, id) => (status.remaining ?? []).find((task) => task.id === id)
+  const runOf = (status, id) => rowOf(status, id)?.run ?? null
+  // The kind of a unit's work: plan for a planning unit, else that of its task, else --kind. null = the default of the role.
+  // A unit that repairs a wrong document (spec-gate) starts whatever its task names.
+  const kindFor = (status, id, recovering = null) => {
+    if (PLANNING_RECOVERY.includes(recovering?.reason)) return 'plan'
+    const own = rowOf(status, id)?.kind
+    return (recovering?.reason === 'spec-gate' && !TASK_KINDS.includes(own) ? null : taskKindOf(id, own)) ?? kind
+  }
+  // The scores of a route, none beside a pinned tool: that one is not scored against others.
+  const scoresOf = (routed) => explicit.tool ? [] : scoreRows(routed)
+  const tellScores = async (label, routed, rows) => {
+    if (rows.length) process.stderr.write([`[vibe loop] ${label} · kind ${routed.kind}`, ...scoreLines(rows, { ranked: Boolean(await loadRanking()) })].join('\n  ') + '\n')
+  }
   // What no unit may run on now: the clone's usage and rate limits (limits.json, every worktree and
   // loop sees them; a passed reset frees them) and the tools that failed sign-in in this run.
   const signedOut = []
@@ -431,13 +453,13 @@ export async function vibeLoop(options = {}, injected = {}) {
     return routingLimits(store, policy.tools, now)
   }
   const heldLimits = async () => (await limitsNow()).held
-  const routeFor = async (status, id, recovering = false, { limits = null, extra = [], recommended = runOf(status, id) } = {}) => {
-    const { held, usage, pace } = limits ?? await limitsNow()
-    return routeUnit({ role: 'worker', recommended, preferred, recovery: recovering, policy, usage, pace, models, explicit,
+  const routeFor = async (status, id, recovering = false, { limits = null, extra = [], recommended = runOf(status, id), work = kind } = {}) => {
+    const { held, ...figures } = limits ?? await limitsNow()
+    return routeUnit({ role: 'worker', kind: work, recommended, preferred, recovery: recovering, policy, ...figures, models, explicit,
       blocked: [...limitBlocks(held), ...(limits ? [] : signedOut), ...extra], avoid: stalled.get(id) ?? [] })
   }
-  // The line that starts this run again. loopCommand does not know --prefer, and a parsed preference holds no quote.
-  const loopLine = (overrides) => `${loopCommand(asked, overrides)}${preferred.length ? ` --prefer '${preferred.map(runLabel).join(',')}'` : ''}`
+  // The line that starts this run again. loopCommand does not know --prefer and --kind, and a parsed preference holds no quote.
+  const loopLine = (overrides) => `${loopCommand(asked, overrides)}${preferred.length ? ` --prefer '${preferred.map(runLabel).join(',')}'` : ''}${kind ? ` --kind ${kind}` : ''}`
   let previous = await readJSON(manifest)
   // Per task, the routes whose units ended it unfinished with nothing to show (no commit, no newly
   // checked acceptance): its next unit runs elsewhere. A restart of the same tag keeps them.
@@ -468,7 +490,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         let sessionBranch = null
         if (deps.integration) {
           const branch = state.secretLeak ? { pushed: false, reason: 'secret-leak' } : await deps.publishSession(context).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
-          const sent = (await withRecord(context, branch, { tag: options.tag, record: { ...portable(state, context.branch), ...leftPreference(state) }, publish: deps.publishCopy })).receipt
+          const sent = (await withRecord(context, branch, { tag: options.tag, record: { ...portable(state, context.branch), ...leftChoices(state) }, publish: deps.publishCopy })).receipt
           const failed = [sent, sent.record].some((part) => part?.reason === 'push-failed')
           sessionBranch = { ...sent, at: new Date().toISOString(), ...(failed ? { nextAction: `From the session worktree, check remote access and retry with vibe session publish --tag ${options.tag}` } : {}) }
         }
@@ -528,16 +550,24 @@ export async function vibeLoop(options = {}, injected = {}) {
     const held = new Set([...(status.held ?? []).map(({ id }) => id), ...heldEntries(doc).filter(({ line }) => !checked.has(line)).flatMap(({ refs }) => refs)])
     return (status.remaining ?? []).some(({ id }) => open.has(id) && !held.has(id) && (!selectedIds || selectedIds.includes(id)))
   }
-  // Such a run keeps the preference. One of its own, or a tool or a model of its own, stands over it.
-  const keepPreference = async (status) => {
-    if (['prefer', 'provider', 'model'].some((key) => options[key] !== undefined)) return
-    const last = prefer
-    prefer = previous?.prefer && await goesOn(status) ? previous.prefer : undefined
-    // One that this version cannot read is left out: a preference never stops a run.
-    try { preferred = preferencesOf({ prefer }) } catch { prefer = undefined; preferred = [] }
-    if (prefer && prefer !== last) process.stderr.write(`[vibe loop] 이전 실행의 --prefer ${prefer}를 이어 씁니다. 다른 조합으로 돌리려면 --prefer나 --provider를 지정하세요.\n`)
+  // Such a run keeps the preference and the kind of work. One of its own, or a tool or a model of its own, stands over it.
+  const keepChoices = async (status) => {
+    if (['provider', 'model'].some((key) => options[key] !== undefined)) return
+    const on = Boolean(previous?.prefer || previous?.kind) && await goesOn(status)
+    // One that this version cannot read is left out: neither stops a run.
+    if (options.prefer === undefined) {
+      const last = prefer
+      prefer = on && previous.prefer ? previous.prefer : undefined
+      try { preferred = preferencesOf({ prefer }) } catch { prefer = undefined; preferred = [] }
+      if (prefer && prefer !== last) process.stderr.write(`[vibe loop] 이전 실행의 --prefer ${prefer}를 이어 씁니다. 다른 조합으로 돌리려면 --prefer나 --provider를 지정하세요.\n`)
+    }
+    if (namedKind === undefined) {
+      const last = kind
+      kind = on && TASK_KINDS.includes(previous.kind) ? previous.kind : null
+      if (kind && kind !== last) process.stderr.write(`[vibe loop] 이전 실행의 --kind ${kind}를 이어 씁니다. 다른 종류면 --kind를 지정하세요.\n`)
+    }
   }
-  await keepPreference(state)
+  await keepChoices(state)
   let verify = await readVerification(root)
   let requiredVerificationTiers = Boolean(previous?.requiredVerificationTiers || previous?.verify?.declared || previous?.verify?.partial || verify.declared || verify.partial)
   const selectBatch = (verify) => {
@@ -571,30 +601,41 @@ export async function vibeLoop(options = {}, injected = {}) {
   let reserve = await estimateReserve()
   // A rerun for a queued repair is inside the closing already: only that repair and its check are left.
   if (reserve.ms >= hours * 3600000 && !openRepair(previous?.gate?.repair)) throw new SkillPackageError(`마감 관문 실측(전체 검증 1회+수리 1회와 재검사+CI)이 ${(reserve.ms / 3600000).toFixed(2)}시간이라 max-hours 안에 구현 시간이 없습니다. --max-hours를 늘리거나 --final-reserve-hours를 지정하세요.`)
-  const plan = { schemaVersion: 1, controlVersion: 1, tag: options.tag, provider: options.provider ?? (options.adapter ? 'command' : 'route'), agents: policy?.tools ?? null, ...(options.effort ? { effort: options.effort } : {}), ...(prefer ? { prefer } : {}), permissionMode: mode, headlessMcp: mcp, ...(options.review ? { review: { policy: options.review, ...(options.reviewerProvider ? { provider: options.reviewerProvider } : {}), ...(options.reviewerEffort ? { effort: options.reviewerEffort } : {}) } } : {}),
+  const plan = { schemaVersion: 1, controlVersion: 1, tag: options.tag, provider: options.provider ?? (options.adapter ? 'command' : 'route'), agents: policy?.tools ?? null, ...(options.effort ? { effort: options.effort } : {}), ...(prefer ? { prefer } : {}), ...(kind ? { kind } : {}), permissionMode: mode, headlessMcp: mcp, ...(options.review ? { review: { policy: options.review, ...(options.reviewerProvider ? { provider: options.reviewerProvider } : {}), ...(options.reviewerEffort ? { effort: options.reviewerEffort } : {}) } } : {}),
     cwd: root, concurrency: state.concurrency, route: state.route, limits: { maxUnits, maxHours: hours, batchSize, timeoutMs, exploreExitMs: EXPLORE_EXIT_MS }, scope: scopeIds, reserve, verify, batchVerify, requiredVerificationTiers,
     deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), notification: notificationCapability(directory, options.notifyCommand),
     directory, stopFile, manifest, freshSessionPerUnit: true, pushEachUnit: options.pushEachUnit ?? eachUnit, notifyCommand: options.notifyCommand ?? null }
+  // The next unit of these recovers its task: what the last run left, a queued repair and a blocked task.
+  const recoveryOf = (id) => {
+    const left = leftRecovery(previous)
+    if (left?.taskId === id) return left
+    return openRepair(previous?.gate?.repair) && previous.gate.repair.task === id ? { reason: 'gate' } : (state.implementation?.blocked ?? []).includes(id) ? { reason: 'blocked-task' } : null
+  }
+  // A task with a wrong kind: is refused here, before any session.
+  for (const { id } of state.remaining ?? []) if (!selectedIds || selectedIds.includes(id)) kindFor(state, id, recoveryOf(id))
   // routing: the tool·model·effort each remaining task would run on now, and why (dry-run only:
   // a run re-routes every unit at its start).
   if (options.dryRun) {
-    const routing = []
+    const routing = [], told = new Map()
     // Use one limit snapshot for the whole preview. A real dispatch always rechecks.
     const selection = selectedIds && new Set(selectedIds)
     const tasks = (state.remaining ?? []).filter(row => !selection || selection.has(row.id))
-    // A request that is not planned yet has no tasks. With a preference its planning unit, the first of the run, is shown.
-    const unplanned = Boolean(requestText) && !plannedBefore && preferred.length > 0
+    // A request that is not planned yet has no tasks. With a preference or a kind of work its planning unit, the first of the run, is shown.
+    const unplanned = Boolean(requestText) && !plannedBefore && (preferred.length > 0 || Boolean(kind))
     const limits = tasks.length || unplanned ? await limitsNow() : null
-    const preview = (task, routed) => routing.push({ task, recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, ...(routed.preference ? { preference: routed.preference } : {}), policy: policy.source, ...(policy.warning || routed.warning ? { warning: [policy.warning, routed.warning].filter(Boolean).join(' ') } : {}), ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}) })
-    if (unplanned) preview('request', await routeFor(state, null, true, { limits }))
-    // The next unit of these recovers its task: what the last run left, a queued repair and a blocked task.
-    const recovers = new Set([leftRecovery(previous)?.taskId, openRepair(previous?.gate?.repair) ? previous.gate.repair.task : null, ...(state.implementation?.blocked ?? [])])
+    const preview = (task, routed) => {
+      const scores = scoresOf(routed), key = JSON.stringify([routed.kind, scores])
+      told.set(key, { tasks: [...(told.get(key)?.tasks ?? []), task], routed, scores })
+      routing.push({ task, ...(routed.kind ? { kind: routed.kind } : {}), recommended: routed.recommended, run: routed.chosen ? runLabel(routed.chosen) : null, source: routed.source, ...(routed.preference ? { preference: routed.preference } : {}), policy: policy.source, ...(policy.warning || routed.warning ? { warning: [policy.warning, routed.warning].filter(Boolean).join(' ') } : {}), ...(routed.skipped.length ? { skipped: routed.skipped.slice(0, 3) } : {}), ...(scores.length ? { scores } : {}) })
+    }
+    if (unplanned) preview('request', await routeFor(state, null, true, { limits, work: 'plan' }))
     const recommendations = new Map()
     for (const task of tasks) {
       // Match runOf's first row even when a damaged STATE repeats an ID.
       if (!recommendations.has(task.id)) recommendations.set(task.id, task.run ?? null)
-      preview(task.id, await routeFor(state, task.id, recovers.has(task.id), { limits, recommended: recommendations.get(task.id) }))
+      preview(task.id, await routeFor(state, task.id, Boolean(recoveryOf(task.id)), { limits, recommended: recommendations.get(task.id), work: kindFor(state, task.id, recoveryOf(task.id)) }))
     }
+    for (const { tasks: ids, routed, scores } of told.values()) await tellScores(ids.join(' '), routed, scores)
     return { ...plan, ...(requestText ? { scope: selectedIds, request: { planned: Boolean(plannedBefore) } } : {}), routing, dryRun: true, launch: { command: loopLine(), wait: LAUNCH_WAIT }, modelRequests: 0 }
   }
   // A run that could start no unit stops here, before preflight claims anything. A usage limit is not
@@ -611,7 +652,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   if (options.detach) {
     const runId = randomUUID()
     const config = path.join(directory, `config-${randomUUID()}.json`)
-    await writeFile(config, JSON.stringify({ ...options, targetRoot: root, detach: false, runId }), { mode: 0o600 })
+    await writeFile(config, JSON.stringify({ ...options, ...(namedKind ? { kind: namedKind } : {}), targetRoot: root, detach: false, runId }), { mode: 0o600 })
     const logPath = path.join(directory, 'host.log'), log = await open(logPath, 'a')
     // Where this run's events start: a host waits with --run <runId> --after <cursor>.
     const cursor = (await readFile(path.join(directory, 'events.jsonl'), 'utf8').catch(() => '')).split('\n').filter(Boolean).length
@@ -662,16 +703,18 @@ export async function vibeLoop(options = {}, injected = {}) {
       // A snapshot that did not arrive cannot be handed to a unit.
       const recovery = record.recovery?.snapshot && await git(root, ['cat-file', '-e', `${record.recovery.snapshot.commit}^{commit}`], [1, 128]) === null ? { ...record.recovery, snapshot: undefined } : record.recovery
       previous = { ...previous, cwd: root, priorityTask: record.priorityTask, recovery, stalled: record.stalled, specRepairs: record.specRepairs, specRejected: record.specRejected, checkGates: record.checkGates ?? previous?.checkGates,
-        gate: { ...previous?.gate, repair: record.gateRepair ?? undefined }, scope: record.scope, request: record.request, prefer: record.prefer, openTasks: record.openTasks }
+        gate: { ...previous?.gate, repair: record.gateRepair ?? undefined }, scope: record.scope, request: record.request, prefer: record.prefer, kind: record.kind, openTasks: record.openTasks }
       stalled.clear()
       for (const [id, routes] of stalledOf(previous)) stalled.set(id, routes)
       requiredVerificationTiers ||= Boolean(record.requiredVerificationTiers)
       plannedBefore = requestDigest && previous.request?.digest === requestDigest && previous.request.planned
       if (requestText) selectedIds = plannedBefore ? previous.scope ?? [] : []
       // Its tasks may have come with the merge.
-      await keepPreference(previous.prefer ? await deps.status({ ...options, targetRoot: root, tag: options.tag }) : {})
+      await keepChoices(previous.prefer || previous.kind ? await deps.status({ ...options, targetRoot: root, tag: options.tag }) : {})
       if (prefer) plan.prefer = prefer
       else delete plan.prefer
+      if (kind) plan.kind = kind
+      else delete plan.kind
       continued = { remote: found.remote, branch: record.branch, host: record.host ?? null, head: found.tip, snapshots: found.snapshots }
     }
   } catch (caught) { await releaseLoop(lock, runId); throw caught }
@@ -879,7 +922,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const snapshot = () => ({ ...plan, verify, batchVerify, requiredVerificationTiers, limits: { ...plan.limits, maxHours: hours }, runId, host: os.hostname(), pid: process.pid, startedAt: new Date(start).toISOString(), deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), reserve, heartbeatAt,
     status: closing ? error || operationalErrors.length || reason === 'session-failures' ? 'failed' : controller.signal.aborted ? 'cancelled' : 'stopped' : phase,
     ...(closing ? { endedAt: new Date(closedAt).toISOString() } : {}),
-    ...(prefer ? { openTasks } : {}), report: null, startedFrom, batchBase: base, sharedBatch: Boolean(deps.integration), finished: [...finishedTasks], pruned, publication, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), ...(continued ? { continued } : {}), sessionWorkspace, units: count, dispatches: dispatches.map((entry) => ({ ...entry, outcome: unitOutcome(entry) })), batches, ...(closing && taskChecks().runs ? { taskChecks: taskChecks() } : {}), time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), checkGates: Object.fromEntries(checkGates), refused: [...refused].map(([task, { seen, lost, ...held }]) => ({ task, ...held })), gate: gateState(), ...receipt(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), ...(externalWait ? { externalWait } : {}), ...(heldWait ? { heldWait } : {}), ...(heldByOthers.length ? { heldByOthers } : {}), ...(heldSeen.size ? { heldSeen: [...heldSeen.values()] } : {}), ...(unpublished ? { unpublished } : {}), ...(unreleased ? { unreleased } : {}), ...(secretLeak ? { secretLeak } : {}), ...(secretLeaks.length ? { secretLeaks } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
+    ...(prefer || kind ? { openTasks } : {}), report: null, startedFrom, batchBase: base, sharedBatch: Boolean(deps.integration), finished: [...finishedTasks], pruned, publication, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), ...(continued ? { continued } : {}), sessionWorkspace, units: count, dispatches: dispatches.map((entry) => ({ ...entry, outcome: unitOutcome(entry) })), batches, ...(closing && taskChecks().runs ? { taskChecks: taskChecks() } : {}), time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), checkGates: Object.fromEntries(checkGates), refused: [...refused].map(([task, { seen, lost, ...held }]) => ({ task, ...held })), gate: gateState(), ...receipt(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), ...(externalWait ? { externalWait } : {}), ...(heldWait ? { heldWait } : {}), ...(heldByOthers.length ? { heldByOthers } : {}), ...(heldSeen.size ? { heldSeen: [...heldSeen.values()] } : {}), ...(unpublished ? { unpublished } : {}), ...(unreleased ? { unreleased } : {}), ...(secretLeak ? { secretLeak } : {}), ...(secretLeaks.length ? { secretLeaks } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
   let saving = Promise.resolve()
   const save = () => {
     saving = saving.catch(() => {}).then(async () => {
@@ -991,7 +1034,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     } finally {
       limitWait = null
       // Logins and installs may have changed while waiting: the next route reads the tools again.
-      catalogRead = null
+      catalogRead = rankingRead = null
     }
   }
   // What holds a unit or the probe back, with the last start that leaves room: true = the reset came, go on. false = the
@@ -1011,15 +1054,15 @@ export async function vibeLoop(options = {}, injected = {}) {
   // its ID was allocated last. The fresh session needs no output from this conversation.
   // gate: a gate or CI repair (the closing window runs only it); otherwise just the next task.
   // next: false = an open task like any other, that this run neither orders, scopes nor starts.
-  // run: the planned run: of the one task it fixes; a gate, CI or older failure has no such task.
-  const queueRepair = async (slug, title, goal, notes, { gate = true, next = true, run = null, acceptance = 'The cause is addressed with regression evidence where appropriate. The host receives any remaining verification.' } = {}) => {
+  // run, kind: the planned run: and the kind: of the one task it fixes; a gate, CI or older failure has no such task.
+  const queueRepair = async (slug, title, goal, notes, { gate = true, next = true, run = null, kind: work = null, acceptance = 'The cause is addressed with regression evidence where appropriate. The host receives any remaining verification.' } = {}) => {
     // Reserved, so no other session gets this number. Without the remote it is unique in this clone.
     const reserve = (extra) => deps.reserve({ targetRoot: root, tag: options.tag, count: 1, ...extra })
     const [id] = (await reserve().catch(async (caught) => {
       await event('task-number-local', { error: caught.message })
       return reserve({ offline: true })
     })).ids
-    await writeRepairTask(root, id, { slug, title, goal, notes, acceptance, first: next, run })
+    await writeRepairTask(root, id, { slug, title, goal, notes, acceptance, first: next, run, kind: work })
     goals.set(id, goal.trim())
     if (!next) { deferred.add(id); return id }
     priorityTask = id
@@ -1104,7 +1147,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     // The closing window belongs to the gate and its repairs: a review there would only be cut.
     if (deadline - reserve.ms - deps.now() < MIN_UNIT_MS) { reviews.push({ ...record, verdict: 'not-run', reason: 'closing window' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'closing window' }); return }
     const limits = options.adapter ? null : await limitsNow()
-    const routed = options.adapter ? null : await routeUnit({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, policy, usage: limits.usage, pace: limits.pace, models,
+    const routed = options.adapter ? null : await routeUnit({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, policy, usage: limits.usage, pace: limits.pace, unused: limits.unused, fiveHour: limits.fiveHour, models,
       explicit: { tool: options.reviewerProvider ?? explicit.tool, model: options.reviewerModel ?? null, effort: options.reviewerEffort ?? explicit.effort }, blocked: [...limitBlocks(limits.held), ...signedOut] })
     const reviewRoute = routed ? routeRecord(routed) : null
     if (routed && !reviewRoute) { reviews.push({ ...record, verdict: 'not-run', reason: 'no reviewer route' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'no reviewer route' }); return }
@@ -1144,7 +1187,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         const notes = [`Review of ${taskId} (${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}, ${route}): ${String(receipt.result.summary).replace(/\s+/g, ' ').slice(0, 300)}`,
           ...blocking.map((finding) => `${finding.priority} ${finding.where}: ${String(finding.message).replace(/\s+/g, ' ')}`)]
         entry.fix = await queueRepair(reviewRepair(origin), `Fix review findings of ${taskId}`, `Fix the P1/P2 review findings of ${taskId}'s commits ${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}; keep its accepted behavior.`, notes,
-          { gate: false, run: runOf(status, taskId), acceptance: 'Each P1/P2 finding in impl notes is fixed with a regression test where appropriate, or answered with evidence in result.' })
+          { gate: false, run: runOf(status, taskId), kind: TASK_KINDS.find((name) => name === rowOf(status, taskId)?.kind) ?? null, acceptance: 'Each P1/P2 finding in impl notes is fixed with a regression test where appropriate, or answered with evidence in result.' })
         reviewOrigin.set(entry.fix, origin)
       }
     }
@@ -1599,7 +1642,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const publishSession = async (at, there = null) => {
     if (secretLeak) return { pushed: false, reason: 'secret-leak' }
     const branch = there ?? await deps.publishSession(context).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
-    const { receipt: sent, copy } = await withRecord(context, branch, { tag: options.tag, record: { ...portable(snapshot(), context.branch), ...leftPreference({ prefer, openTasks }), checkGates: Object.fromEntries(checkGates) }, last: copied, publish: deps.publishCopy })
+    const { receipt: sent, copy } = await withRecord(context, branch, { tag: options.tag, record: { ...portable(snapshot(), context.branch), ...leftChoices({ prefer, kind, openTasks }), checkGates: Object.fromEntries(checkGates) }, last: copied, publish: deps.publishCopy })
     copied = copy
     elsewhere ||= copy?.reason === 'remote-ahead'
     sessionBranch = { ...sent, at: new Date(deps.now()).toISOString() }
@@ -2177,7 +2220,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       // The unit's tool·model·effort: its task's run: within agents, never below it for a recovery
       // or a gate/CI repair. A command adapter receives the route in its job and runs what it runs.
       const recovering = merging || Boolean(recovery) || selected === repairTask
-      const routed = await routeFor(status, selected, recovering)
+      const work = kindFor(status, selected, recovery)
+      let routed = await routeFor(status, selected, recovering, { work })
       if (!routed.chosen && !options.adapter) {
         // Every allowed combination is at a usage limit: wait for the first reset when a unit still fits
         // after it, else stop on usage-limit (the closing gate and push still run).
@@ -2265,7 +2309,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       for (;;) {
         phase = 'unit'; await save()
         turn.tell(selected, 'implementation', openTasks)
-        await event('unit-route', { unit: count + 1, task: selected, route })
+        const scores = scoresOf(routed)
+        await event('unit-route', { unit: count + 1, task: selected, route, ...(scores.length ? { scores } : {}) })
+        await tellScores(selected ?? (planning ? 'request' : 'merge'), routed, scores)
         unitStart = deps.now()
         receipt = await deps.execute({ ...options, ...appliedConfig, ...(secretGuard?.names.length ? { env: { ...options.env, ...secretGuard.env } } : {}) }, job, directory, { stopFile, deadline, signal: controller.signal, timeoutMs: limitMs })
         await tellSignIn(receipt, route, unitStart)
@@ -2281,10 +2327,11 @@ export async function vibeLoop(options = {}, injected = {}) {
             const recorded = await recordLimit(context.runtime, failure, { now: deps.now() }).catch((caught) => { event('limit-record-error', { error: caught.message }); return null })
             if (!failure.resetAt && recorded?.resetAt) Object.assign(failure, { resetAt: recorded.resetAt, estimated: true })
           }
-          const rerouted = await routeFor(status, selected, recovering, { extra: overloaded })
+          const rerouted = await routeFor(status, selected, recovering, { extra: overloaded, work })
           // An overload with nowhere else to go is an ordinary failed unit: it counts like one.
           if (!rerouted.chosen && failure.kind === 'overloaded') break
           next = rerouted.chosen ? routeRecord(rerouted) : null
+          if (next) routed = rerouted
         }
         const leftover = await keepLeftover(selected, failure.kind, `-${failure.kind}${limitHits.length + 1}`)
         const hit = { unit: count + 1, task: selected, route: runLabel(route), kind: failure.kind, tool: failure.tool, ...(failure.account ? { account: failure.account } : {}), ...(failure.family ? { family: failure.family } : {}), ...(failure.resetAt ? { resetAt: failure.resetAt } : {}), ...(failure.estimated ? { estimated: true } : {}), at: new Date(deps.now()).toISOString(), ...(leftover ? { snapshot: leftover.ref } : {}) }
@@ -2511,7 +2558,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       const notice = judged.length ? judgmentNotice(count, taskId, judged) : null
       if (notice) notify(() => loopEvent(directory, { runId, tag: options.tag, cwd: root, notifyCommand: options.notifyCommand }, 'needs-judgment', notice))
       // One line a waiting host reports (vibe loop --wait-event unit-finished); it carries the unit's judgment.
-      await event('unit-finished', { unit: count, task: taskId, kind: receipt.result?.kind ?? null, outcome: entry.specGate?.ok === false ? 'rejected by spec gate' : entry.checkGate?.held ? 'held by a failed task check' : receipt.result?.outcome ?? (cut ? `cut (${receipt.stopped})` : 'failed'), route: runLabel(route), ...(route?.account ? { account: route.account } : {}), ms: entry.ms, ...(entry.parked ? { parked: true } : {}),
+      await event('unit-finished', { unit: count, task: taskId, kind: receipt.result?.kind ?? null, outcome: entry.specGate?.ok === false ? 'rejected by spec gate' : entry.checkGate?.held ? 'held by a failed task check' : receipt.result?.outcome ?? (cut ? `cut (${receipt.stopped})` : 'failed'), route: runLabel(route), ...(route?.account ? { account: route.account } : {}), ...(route?.kind ? { workKind: route.kind } : {}), ms: entry.ms, ...(entry.parked ? { parked: true } : {}),
         ...(notice ? { judgment: { count: notice.count, items: notice.items, more: notice.more } } : {}) })
       if (cut) await event('unit-cut', { unit: count, task: taskId, cause: receipt.stopped, ms: entry.ms, snapshot: leftover?.ref ?? null, next: recovery?.taskId === taskId ? recovery.reason : entry.parked ? 'parked' : null })
       else if (receipt.stopped) {

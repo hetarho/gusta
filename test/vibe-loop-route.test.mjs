@@ -529,3 +529,87 @@ test('--prefer goes with a session to another device: the run that goes on there
   assert.deepEqual(await goOn(devices[0], {}), [[['T002', `${prefer} preference`]], prefer, prefer])
   assert.deepEqual(await goOn(devices[1], { provider: 'claude' }), [[['T002', 'claude/sonnet@high explicit']], undefined, undefined])
 })
+
+// The kind of work a unit is routed by. Codex leads in code and Claude in every other kind.
+const scoresFor = (first, second) => ({ [first]: 90, [second]: 60 })
+const RANKING = { ...Object.fromEntries(['plan', 'write', 'screen', 'review', 'search'].map((kind) => [kind, scoresFor('opus@5.6', 'sol@5.6')])), code: scoresFor('sol@5.6', 'opus@5.6') }
+const ranking = async () => RANKING
+async function kinds(root, given) {
+  for (const [id, kind] of Object.entries(given)) {
+    const file = path.join(root, `spec/tasks/${id}.example.md`)
+    await writeFile(file, (await readFile(file, 'utf8')).replace('touches:src/', `touches:src/ | kind:${kind}`))
+  }
+  await plan(root, {}, 'claude,codex')
+}
+const work = ({ task, route }) => [task, route.tool, route.kind]
+
+test('a unit takes the kind of its task, else --kind, else code, its reviewer stays review, and the result names kind and scores', async (t) => {
+  const { root } = await fixture(t, 2)
+  await kinds(root, { T001: 'write' })
+  const deps = { catalog: both, ranking, preflight: passed }, options = { targetRoot: root, tag: 'kind1' }
+  const rows = async (extra) => (await vibeLoop({ ...options, dryRun: true, ...extra }, deps))
+  const plain = await rows({})
+  assert.deepEqual(plain.routing.map(({ task, kind, run }) => [task, kind, run]), [['T001', 'write', 'claude/opus@high'], ['T002', 'code', 'codex/sol@high']])
+  assert.deepEqual(plain.routing[1].scores.slice(0, 2).map(({ tool, parts }) => [tool, parts.performance]), [['codex', 90], ['claude', 60]])
+  assert.equal(plain.kind, undefined)
+  // The option wins over the default and never over a task.
+  const named = await rows({ kind: 'search' })
+  assert.deepEqual(named.routing.map(({ kind, run }) => [kind, run]), [['write', 'claude/opus@high'], ['search', 'claude/opus@high']])
+  assert.equal(named.kind, 'search')
+  assert.ok(named.launch.command.endsWith(' --kind search'), named.launch.command)
+  const seen = []
+  const result = await vibeLoop({ ...options, maxUnits: 2, review: 'all' }, { ...deps, execute: reviewed(root, seen) })
+  assert.equal(result.ok, true, result.error)
+  // A reviewer on another tool than its worker, scored as a review whatever the kind of the work.
+  assert.deepEqual(seen.map(work), [['T001', 'claude', 'write'], ['review', seen[1].route.tool, 'review'], ['T002', 'codex', 'code'], ['review', 'claude', 'review']])
+  const events = (await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
+  assert.deepEqual(events.filter(({ type }) => type === 'unit-finished').map(({ task, workKind }) => [task, workKind]), [['T001', 'write'], ['T002', 'code']])
+  assert.equal(events.find(({ type }) => type === 'unit-route').scores[0].tool, 'claude')
+})
+
+test('a planning unit is plan whatever --kind says', async (t) => {
+  const { root, temporary } = await fixture(t, 1)
+  await kinds(root, { T001: 'code' })
+  const requestFile = path.join(temporary, 'request.md'), seen = []
+  await writeFile(requestFile, 'Plan a greeting.\n')
+  const options = { targetRoot: root, tag: 'kind2', requestFile, kind: 'code' }, deps = { catalog: both, ranking, preflight: passed }
+  assert.deepEqual((await vibeLoop({ ...options, dryRun: true }, deps)).routing.map(({ task, kind, run }) => [task, kind, run]), [['request', 'plan', 'claude/opus@high']])
+  await vibeLoop({ ...options, maxUnits: 1 }, { ...deps, execute: async (given, job) => {
+    seen.push([job.recovery.reason, job.route.tool, job.route.kind])
+    return { exitCode: 0, result: { kind: 'planning', id: '-', outcome: 'parked', pushed: false, next: '' } }
+  } })
+  assert.deepEqual(seen, [['request', 'claude', 'plan']])
+})
+
+test('an unknown kind, orchestrate, --kind beside a pin and a task with a wrong kind are refused before a session, with the kinds', async (t) => {
+  const { root } = await fixture(t, 2)
+  const closed = { catalog: both, ranking, preflight: () => assert.fail('no preflight'), execute: () => assert.fail('no unit') }
+  const options = { targetRoot: root, tag: 'kind3' }, listed = /plan, write, code, screen, review, search/
+  for (const kind of ['orchestrate', 'coding', '']) await assert.rejects(vibeLoop({ ...options, kind }, closed), listed)
+  await assert.rejects(vibeLoop({ ...options, kind: 'code', provider: 'claude' }, closed), /--kind는 --provider과 함께 쓸 수 없습니다/)
+  await kinds(root, { T001: 'orchestrate' })
+  await assert.rejects(vibeLoop(options, closed), (error) => /^T001: .*kind:orchestrate/.test(error.message) && listed.test(error.message))
+  // A run that does not reach the task is not held by it.
+  assert.deepEqual((await vibeLoop({ ...options, tasks: 'T002', dryRun: true }, closed)).routing.map(({ task, kind }) => [task, kind]), [['T002', 'code']])
+})
+
+test('the fix of a review keeps the kind of the task it fixes, and a resumed loop keeps its --kind', async (t) => {
+  const { root } = await fixture(t, 2)
+  await kinds(root, { T001: 'write' })
+  const seen = [], unit = complete(root, seen)
+  const deps = { catalog: both, ranking, preflight: passed }, options = { targetRoot: root, tag: 'kind4' }
+  let reviews = 0
+  const execute = async (given, job) => {
+    if (job.role !== 'reviewer') {
+      if (!/^T00[12]$/.test(job.brief.taskId)) { seen.push({ task: 'fix', route: job.route }); return { exitCode: 0, result: { kind: 'fix', id: job.brief.taskId, outcome: 'parked', pushed: false, next: '' } } }
+      return unit(given, job)
+    }
+    reviews += 1
+    return { exitCode: 0, result: reviews === 1 ? { verdict: 'changes-requested', summary: 'one defect', findings: [{ priority: 'P1', where: 'T001.js:1', message: 'wrong' }] } : { verdict: 'approved', summary: 'fine', findings: [] } }
+  }
+  await vibeLoop({ ...options, kind: 'search', maxUnits: 2, review: 'all' }, { ...deps, execute })
+  assert.deepEqual(seen.map(work), [['T001', 'claude', 'write'], ['fix', 'claude', 'write']])
+  const later = await vibeLoop({ ...options, dryRun: true }, deps)
+  assert.deepEqual([later.kind, later.routing.find(({ task }) => task === 'T002').kind], ['search', 'search'])
+  assert.equal((await vibeLoop({ ...options, dryRun: true, kind: 'code' }, deps)).kind, 'code')
+})

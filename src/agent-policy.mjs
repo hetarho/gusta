@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { AGENT_TOOLS } from './providers.mjs'
-import { EFFORTS, parseRun } from './spec-format.mjs'
+import { EFFORTS, TASK_KINDS, kindValue, parseRun } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // SETTINGS `agents` is the owner's policy text. `agents-route` is the interpretation the session
@@ -116,13 +116,36 @@ export function parsePreferences(value) {
     return { tool, ...(model ? { model } : {}), ...(effort ? { effort } : {}) }
   })
 }
+// The options that pin the tool or the model of the sessions a command starts.
+const pinsOf = (options) => [options.provider && options.provider !== 'auto' && '--provider', options.providers && '--providers', options.model && '--model'].filter(Boolean)
 // The preferences in a command's options, [] without one. The one check of --prefer beside the options that pin the tool or
 // the model of the same sessions. An effort, a difficulty and the pins of a reviewer go with it.
 export function preferencesOf(options) {
   if (options.prefer === undefined) return []
-  const pins = [options.provider && options.provider !== 'auto' && '--provider', options.providers && '--providers', options.model && '--model'].filter(Boolean)
+  const pins = pinsOf(options)
   if (pins.length) throw new SkillPackageError(`--prefer는 ${pins.join('·')}과 함께 쓸 수 없습니다. --prefer는 조정자의 선택이라 지금 못 쓰면 다음 조합으로 넘어가고, ${pins.join('·')}은 사용자가 고정한 값입니다. 사용자가 지정한 도구·모델이면 --prefer를 빼세요.`)
   return parsePreferences(options.prefer)
+}
+
+// The kind of work in a command's options (`--kind`, ARCH-52), null without one. The one check of it: orchestrate is never
+// named, and beside a pinned tool or model there is nothing to score.
+export function workKindOf(options) {
+  if (options.kind === undefined) return null
+  if (!TASK_KINDS.includes(options.kind)) throw new SkillPackageError(`알 수 없는 작업 종류: --kind ${options.kind}. ${TASK_KINDS.join(', ')} 중 선택하세요.`)
+  const pins = pinsOf(options)
+  if (pins.length) throw new SkillPackageError(`--kind는 ${pins.join('·')}과 함께 쓸 수 없습니다. --kind는 도구를 고르는 점수의 기준이고, ${pins.join('·')}은 사용자가 고정한 값입니다. 사용자가 지정한 도구·모델이면 --kind를 빼세요.`)
+  return options.kind
+}
+// The `kind:` that task `id` holds, null without one. Another word is refused before a session of the task starts.
+export function taskKindOf(id, value) {
+  const kind = kindValue(value)
+  if (kind && !TASK_KINDS.includes(kind)) throw new SkillPackageError(`${id}: 태스크의 kind:${kind}는 알 수 없는 작업 종류입니다. ${TASK_KINDS.join(', ')} 중 하나로 고치세요.`)
+  return kind
+}
+// SETTINGS `agents-min-pace` as the number routeAgent takes, null = its default.
+export function minPaceFromSettings(entries) {
+  const value = entries.find((entry) => entry.key === 'agents-min-pace')?.value
+  return value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null
 }
 
 // entries: readSettings().settings. A route saved in another place interprets another text.
