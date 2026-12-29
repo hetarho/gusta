@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| diffdef | srv2304254 | autopilot | 2026-12-29T01:48Z | 2026-12-29T02:13Z | T755 | gusta-session-start-diffdef-4c774364 | da97081ef160 | 47127f2271cdfe07fb16d105 |
+| diffdef | srv2304254 | autopilot | 2026-12-29T01:48Z | 2026-12-29T02:22Z | - | gusta-session-start-diffdef-4c774364 | 8daf291d30f9 | 47127f2271cdfe07fb16d105 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -816,8 +816,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T754 | diffdef | gusta-session-start-diffdef-4c774364 | 658149b5bfb1 | 2026-12-29T02:10Z |
+| T755 | diffdef | gusta-session-start-diffdef-4c774364 | 8daf291d30f9 | 2026-12-29T02:22Z |
 
 ## log
+- 261229 T755 done
 - 261229 T754 done
 - 261229 gusta-create-task ARCH r78 -> T754 T755 T756
 - 261229 gusta-update-ssot ARCH start
@@ -837,4 +839,3 @@ gusta-kind: sessions
 - 261229 T737 done
 - 261229 T745 done
 - 261229 T749 done
-- 261229 T747 done
