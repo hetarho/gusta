@@ -62,7 +62,9 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../g
 - checks: 전후 수치·원시 근거·검증/미실행·소모 예산
 - next: 다음 관찰 시각·재개 지점
 
-다음 주기가 이어받을 상태는 그 주기의 `spec/review/<slug>.md` notes에 쓰고 커밋한다. 후보나 PR이 없어도 전용 세션 브랜치에 커밋한다. 개선 브랜치 push가 위임돼 있으면 함께 올린다.
+다음 주기가 이어받을 상태는 그 주기의 `spec/review/<slug>.md` notes에 쓰고 커밋한다. 후보나 PR이 없어도 전용 세션 브랜치에 커밋한다.
+
+커밋한 뒤에는 `vibe checkpoint --tag <tag>`로 원격 작업 사본 `wip/<tag>`를 남긴다. 결과 `pushed`가 false면 상태가 이 기기에만 있다고 알린다.
 
 - 마지막 관찰의 commit·시각
 - 마지막 발견 사이클의 종료 시각
