@@ -1,0 +1,2296 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-29T07:03:22.440Z",
+  "sourceCommit": "8afa44ea14289fadca16d8e06f297d59954be872",
+  "group": {
+    "id": "sttabs",
+    "branch": "gusta-session-start-sttabsw-69f5114e",
+    "status": "active",
+    "createdAt": "2026-12-29T06:35:32.496Z",
+    "limits": {
+      "workers": 4,
+      "reviewers": 1,
+      "maxPending": 8
+    },
+    "review": "all",
+    "taskScope": [
+      "T771",
+      "T772",
+      "T773",
+      "T774",
+      "T775",
+      "T776",
+      "T777",
+      "T778",
+      "T779",
+      "T780",
+      "T781",
+      "T782",
+      "T783",
+      "T784",
+      "T785",
+      "T786",
+      "T787",
+      "T788",
+      "T789",
+      "T790",
+      "T791",
+      "T792",
+      "T793",
+      "T794",
+      "T795",
+      "T796",
+      "T797",
+      "T812"
+    ],
+    "lastRun": {
+      "id": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-29T06:35:37.166Z",
+      "stoppedAt": "2026-12-29T07:03:21.878Z",
+      "dispatched": 9,
+      "outcome": "needs-attention",
+      "failures": [
+        {
+          "attempt": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+          "role": "worker",
+          "error": "T784: 태스크 계약(quote·acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+        },
+        {
+          "attempt": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+          "role": "worker",
+          "error": "T775: 태스크 계약(quote·acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+        },
+        {
+          "attempt": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+          "role": "worker",
+          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+        },
+        {
+          "attempt": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+          "role": "worker",
+          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+        },
+        {
+          "attempt": "93a4f730-a3de-4d34-a585-24caf181da75",
+          "role": "worker",
+          "error": "T771: ARCH@83가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+        },
+        {
+          "attempt": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+          "role": "worker",
+          "error": "T774: ARCH@83가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+        },
+        {
+          "attempt": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+          "role": "worker",
+          "error": "기획 브랜치를 워커 공간에 합치지 못했습니다: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/sttabs-T781-fe571535 -c core.attributesFile=/srv/gusta/gusta/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/opt/gusta-hyper-running/bin/node\" \"/opt/gusta-hyper-running/gusta/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/gusta-session-start-sttabsw-69f5114e"
+        },
+        {
+          "attempt": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+          "role": "worker",
+          "error": "T784: WEB@96가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+        }
+      ],
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    }
+  },
+  "summary": {
+    "total": 28,
+    "completed": 0,
+    "remaining": 28,
+    "running": 0,
+    "review": 0,
+    "blocked": 10,
+    "unassigned": 18
+  },
+  "tasks": [
+    {
+      "id": "T771",
+      "title": "A run writes no report and keeps its facts in the run record",
+      "dep": [],
+      "lane": "core-status",
+      "status": "blocked"
+    },
+    {
+      "id": "T772",
+      "title": "`vibe status` names an unfinished session without a report",
+      "dep": [
+        "T771"
+      ],
+      "lane": "core-status",
+      "status": "blocked"
+    },
+    {
+      "id": "T773",
+      "title": "`vibe status --section progress` gives the tasks left and the state of each lane",
+      "dep": [
+        "T772"
+      ],
+      "lane": "core-status",
+      "status": "blocked"
+    },
+    {
+      "id": "T774",
+      "title": "Toolkit authoring and verification read no report",
+      "dep": [],
+      "lane": "report-readers",
+      "status": "blocked"
+    },
+    {
+      "id": "T775",
+      "title": "Lint passes over `spec/reports/` and one migration removes the saved reports",
+      "dep": [
+        "T774"
+      ],
+      "lane": "report-readers",
+      "status": "blocked"
+    },
+    {
+      "id": "T776",
+      "title": "An inbox line carries a subject, a level the CLI derives, why, result and detail",
+      "dep": [],
+      "lane": "inbox-core",
+      "status": "todo"
+    },
+    {
+      "id": "T777",
+      "title": "Approve and reject settle an inbox entry in the core, and requests wait in the coordination record",
+      "dep": [
+        "T776"
+      ],
+      "lane": "inbox-core",
+      "status": "todo"
+    },
+    {
+      "id": "T778",
+      "title": "Saved inbox lines are graded by one command a session feeds",
+      "dep": [
+        "T777"
+      ],
+      "lane": "inbox-core",
+      "status": "todo"
+    },
+    {
+      "id": "T779",
+      "title": "Every setting has a description of what it is and what a change does",
+      "dep": [],
+      "lane": "settings-text",
+      "status": "todo"
+    },
+    {
+      "id": "T780",
+      "title": "The settings sheets show the registry's description of each key",
+      "dep": [
+        "T779"
+      ],
+      "lane": "settings-text",
+      "status": "todo"
+    },
+    {
+      "id": "T781",
+      "title": "The web backend serves no report and a notice links none",
+      "dep": [],
+      "status": "blocked"
+    },
+    {
+      "id": "T782",
+      "title": "The room's progress read gives the tasks left and the lanes",
+      "dep": [
+        "T773",
+        "T781"
+      ],
+      "lane": "web-backend",
+      "status": "todo"
+    },
+    {
+      "id": "T783",
+      "title": "The room's inbox read is by level and its answers go to the core",
+      "dep": [
+        "T777",
+        "T782"
+      ],
+      "lane": "web-backend",
+      "status": "todo"
+    },
+    {
+      "id": "T784",
+      "title": "One drawn chevron replaces the text signs `›` and `⌄`",
+      "dep": [],
+      "lane": "web-chrome",
+      "status": "blocked"
+    },
+    {
+      "id": "T785",
+      "title": "The room menu lists project settings, learned defaults and the inbox only",
+      "dep": [
+        "T784"
+      ],
+      "lane": "web-chrome",
+      "status": "blocked"
+    },
+    {
+      "id": "T786",
+      "title": "The view Status with the tabs Progress, Live and Change Log",
+      "dep": [
+        "T794"
+      ],
+      "lane": "web-chrome",
+      "status": "blocked"
+    },
+    {
+      "id": "T787",
+      "title": "The Progress tab shows the tasks left and a card for each lane",
+      "dep": [
+        "T782",
+        "T786"
+      ],
+      "lane": "web-views",
+      "status": "todo"
+    },
+    {
+      "id": "T788",
+      "title": "The inbox sheet shows one entry at a time by level with three answers",
+      "dep": [
+        "T783",
+        "T787"
+      ],
+      "lane": "web-views",
+      "status": "todo"
+    },
+    {
+      "id": "T789",
+      "title": "The unit prompt and the skills say how an inbox line is written",
+      "dep": [
+        "T776",
+        "T778"
+      ],
+      "lane": "kit-text",
+      "status": "todo"
+    },
+    {
+      "id": "T790",
+      "title": "gusta-start, its unit contract and its session guides name no report",
+      "dep": [
+        "T771",
+        "T772",
+        "T789"
+      ],
+      "lane": "kit-text",
+      "status": "todo"
+    },
+    {
+      "id": "T791",
+      "title": "The FORMAT and STATE templates and three skills name no report",
+      "dep": [
+        "T775",
+        "T777",
+        "T790"
+      ],
+      "lane": "kit-text",
+      "status": "todo"
+    },
+    {
+      "id": "T792",
+      "title": "`vibe status` counts the waiting requests and the start conversation plans them",
+      "dep": [
+        "T773",
+        "T777",
+        "T796"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T793",
+      "title": "This project removes its saved reports and takes the new FORMAT",
+      "dep": [
+        "T775",
+        "T797",
+        "T792"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T794",
+      "title": "The web client shows no report and follows no link to one",
+      "dep": [
+        "T785"
+      ],
+      "lane": "web-chrome",
+      "status": "blocked"
+    },
+    {
+      "id": "T795",
+      "title": "The other references of gusta-start and the branching guide name no report",
+      "dep": [
+        "T790"
+      ],
+      "lane": "kit-text",
+      "status": "todo"
+    },
+    {
+      "id": "T796",
+      "title": "gusta-self-improve-remote reads no report",
+      "dep": [
+        "T791"
+      ],
+      "lane": "kit-text",
+      "status": "todo"
+    },
+    {
+      "id": "T797",
+      "title": "The guides name no session report",
+      "dep": [
+        "T771",
+        "T773",
+        "T777",
+        "T796"
+      ],
+      "lane": "kit-text",
+      "status": "todo"
+    },
+    {
+      "id": "T812",
+      "title": "A `vibe loop` run started from a conversation leaves a notice with its summary",
+      "dep": [
+        "T771",
+        "T781",
+        "T783"
+      ],
+      "status": "todo"
+    }
+  ],
+  "attempts": [
+    {
+      "id": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "group": "sttabs",
+      "taskId": "T771",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "lane": "core-status",
+      "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-1",
+      "contributors": [
+        "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-1"
+      ],
+      "status": "blocked",
+      "reason": "T771: ARCH@83가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요.",
+      "createdAt": "2026-12-29T06:35:37.292Z",
+      "startCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0",
+      "dispatch": {
+        "id": "9c3ece6b-4295-4221-9321-27bffcd55745",
+        "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-29T06:35:39.475Z",
+        "finishedAt": "2026-12-29T06:55:40.704Z",
+        "error": "T771: ARCH@83가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요.",
+        "summary": "T771 is implemented: `vibe loop` no longer creates, updates or commits any file under spec/reports/.\n\nWhat changed:\n- src/loop-metadata.mjs and its journal are removed. An older journal is never applied, and `--recover-metadata` only releases the session row.\n- loop.json now also holds startedFrom, finished, each unit's outcome and, at the end, taskChecks. Its `report` key stays null for older readers.\n- finishedSummary gives the tasks finished, the count of inbox lines this run added by kind, what stayed parked, the checks that did not run or pass (including merges without a task check) and the next step. It has no `report` key. Added lines are counted from the coordination commits that name the run's tag.\n- The run record and the finished notice pass the secret redaction.\n- Report files left by other sessions are ignored by the host's checks and stay untouched. The unit assignment has no `report` path.\n\nVerified: `vibe check --tier task` passed with lint and 40 affected test files (476 tests pass, 0 fail). The two tests I edited in test/integration-flow.test.mjs passed separately, by name.\n\nNot run, left to the final gate: the rest of test/integration-flow.test.mjs, the full `npm run check`, and `node ./bin/gusta.mjs check`.\n\nLimits:\n- Outside touches and left as they are: docs/design-notes.md:19 still names src/loop-metadata.mjs, and the text at src/integration-run.mjs:736 still says \"report checks\".\n- timeLine, taskCheckLine, fallbackNote and renderAgentAcceptance are no longer used in src/.\n- A finished notice can move between attention and info, because only lines this run added count.\n- A continued run's record does not carry the unit lines of earlier runs.\n- `toolkit verify` now answers `report: null`.\n- An inbox line reworded with `vibe inbox rewrite` during the run counts as added but is not listed as open."
+      }
+    },
+    {
+      "id": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "group": "sttabs",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "lane": "report-readers",
+      "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-2",
+      "contributors": [
+        "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-2"
+      ],
+      "status": "blocked",
+      "reason": "T774: ARCH@83가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요.",
+      "createdAt": "2026-12-29T06:35:39.596Z",
+      "startCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0",
+      "dispatch": {
+        "id": "3a89a9dc-265e-4a89-afa2-f0206d001682",
+        "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-29T06:55:41.088Z",
+        "finishedAt": "2026-12-29T06:55:58.314Z",
+        "error": "T774: ARCH@83가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요.",
+        "summary": "T775 is finished on the merged planning text. Lint and the document index ignore `spec/reports/`, and `gusta migrate` removes the tracked reports with `git rm`, naming each report it keeps and why.\n\n- **Checks:** after the merge, `vibe check --tier task` passed on the five affected test files (114/114) at ff9d46b9b. Spec lint has no errors. It warns that T775 is based on ARCH r83 while r84 is current; the r84 changes do not touch ARCH-47.\n- **Contract:** the task text now matches the planning branch. Only the acceptance checkmarks and the result differ. This turn I changed only the result, not code.\n- **Limits:** an open report that is committed is removed when no session of its tag is registered, as ARCH-47 says. Registration is read from the coordination branch as last synced, and a dry run does not fetch. The full suite is left to the final gate."
+      },
+      "steps": [
+        {
+          "taskId": "T774",
+          "commit": "f07e21a970edc795f1b67fdfa00520f8f9c727e5",
+          "at": "2026-12-29T06:36:55.511Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T06:36:55.018Z",
+              "finishedAt": "2026-12-29T06:36:55.334Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "group": "sttabs",
+      "taskId": "T781",
+      "tasks": [
+        "T781"
+      ],
+      "lane": null,
+      "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-2",
+      "contributors": [
+        "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-3",
+        "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-2"
+      ],
+      "status": "blocked",
+      "reason": "기획 브랜치를 워커 공간에 합치지 못했습니다: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/sttabs-T781-fe571535 -c core.attributesFile=/srv/gusta/gusta/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/opt/gusta-hyper-running/bin/node\" \"/opt/gusta-hyper-running/gusta/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/gusta-session-start-sttabsw-69f5114e",
+      "createdAt": "2026-12-29T06:35:40.532Z",
+      "startCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0",
+      "submittedBase": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0",
+      "submissionId": "9087a74d-ea9e-4faf-b535-a6bb57272a7d",
+      "submittedAt": "2026-12-29T06:40:59.664Z",
+      "risk": null,
+      "dispatch": {
+        "id": "35854b0b-0cf1-4449-bdbb-f6674fb17105",
+        "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "finished",
+        "startedAt": "2026-12-29T06:41:30.160Z",
+        "finishedAt": "2026-12-29T06:42:53.245Z",
+        "error": null,
+        "summary": "리뷰 지적은 맞습니다. 대화에서 시작한 `vibe loop` 실행은 끝나도 알림이 없습니다. 변경 전에도 같았으므로 T781이 새로 만든 문제는 아닙니다. 이 태스크 범위에서는 고칠 수 없어 계획 결정이 필요합니다.\n\n**막힌 이유**\n- ARCH-47의 다섯 항목이 아직 `finishedSummary`에 다 없습니다. 끝낸 태스크와 종류별로 늘어난 결정함 줄 수가 없고, 돌지 않은 검사는 일부만 있습니다. 이것을 만드는 T771은 todo이고, T781은 T771에 의존하지 않습니다.\n- loop의 `finished` 이벤트는 loop 폴더에만 남습니다. 대화 ID를 기록하지 않고 서버에 알리지도 않습니다. 연결하려면 touches 밖의 `src/loop-control.mjs`(T771의 파일)와 `src/web-contract.json`을 고쳐야 합니다.\n\n**이번에 한 일**\n- 코드는 고치지 않았습니다. 이미 커밋된 보고서 제거(`e60083c`)는 그대로입니다.\n- T781의 acceptance 2는 체크를 풀고 result에 이유를 적었습니다.\n- 태스크 문서를 고친 뒤 lint를 `vibe check --tier task`로 돌려 통과했습니다. 코드 테스트는 다시 돌리지 않았습니다."
+      },
+      "reviewHistory": [
+        {
+          "id": "0519602c-971a-4a77-bb8a-38e43ae3d58e",
+          "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T781 commit e60083c removes the report routes, but it does not deliver the required end-of-run notice and summary. The worker’s affected tests passed; the final gate remains with the coordinator host.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/web-notices.mjs:251",
+              "message": "T781: When a conversation starts a vibe loop, its end arrives as an ordinary answer without an alert, so this handler discards it and the owner receives no run-completion notice. The handled `run` frame instead carries a Yammy summary, not the loop’s finished summary. Connect the loop’s finished event to the conversation notice, preserve the five ARCH-47 facts, and verify both a finished run and an ordinary turn."
+            }
+          ],
+          "commit": "e60083c7990638c52c28bc2a4590d87df0a562c2",
+          "baseCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0",
+          "submissionId": "9087a74d-ea9e-4faf-b535-a6bb57272a7d",
+          "createdAt": "2026-12-29T06:41:00.080Z",
+          "finishedAt": "2026-12-29T06:41:29.861Z",
+          "invalidatedAt": "2026-12-29T06:41:29.960Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T781",
+          "commit": "e60083c7990638c52c28bc2a4590d87df0a562c2",
+          "at": "2026-12-29T06:40:59.649Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T06:40:59.148Z",
+              "finishedAt": "2026-12-29T06:40:59.478Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-29T06:40:59.148Z",
+          "finishedAt": "2026-12-29T06:40:59.478Z"
+        }
+      ]
+    },
+    {
+      "id": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "group": "sttabs",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "lane": "web-chrome",
+      "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-4",
+      "contributors": [
+        "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-4"
+      ],
+      "status": "blocked",
+      "reason": "T784: WEB@96가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요.",
+      "createdAt": "2026-12-29T06:35:41.498Z",
+      "startCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0",
+      "dispatch": {
+        "id": "8bf61bde-f97d-4b5d-89bd-12195b1417b1",
+        "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+        "role": "worker",
+        "slot": 4,
+        "provider": "claude",
+        "model": "sonnet",
+        "status": "finished",
+        "startedAt": "2026-12-29T06:55:41.463Z",
+        "finishedAt": "2026-12-29T07:03:21.215Z",
+        "error": "T784: WEB@96가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요.",
+        "summary": "T784를 확인했고 T785·T794·T786을 구현했습니다.\n\n- **T785:** 방 메뉴에는 프로젝트 설정·학습된 기본값·Inbox만 남았습니다. 탭 줄이 없는 Chat 화면의 머리줄에는 새 대화와 지난 대화 버튼이 있습니다. 외부 세션에는 메뉴 버튼이 없습니다.\n- **T794:** 보고서 목록·읽기 화면·알림의 보고서 링크를 없앴습니다.\n- **T786:** 네 번째 뷰를 Status로 바꾸고 Progress·Live·Change Log 탭을 만들었습니다. 마지막으로 본 탭은 `gusta:status-tab`에 남습니다.\n\n검사는 `vibe check --tier task`(web 타입 검사, web 테스트 1253개, spec lint)를 통과했고 `test/web-screens.test.mjs` 16개도 통과했습니다. web 빌드와 batch 검사는 최종 관문에 넘깁니다. 브라우저에서 모양은 확인하지 않았습니다.\n\n계약과 다르게 둔 것(각 태스크 result에 적었습니다):\n- Inbox 줄에는 숫자를 보이지 않습니다(impl notes의 정리대로).\n- `App.tsx`의 뒤로 가기 `‹`는 남겼습니다. T786의 마지막 검색에는 이 한 줄이 걸립니다.\n\n조정자가 처리할 것:\n1. **suggest 기록:** 워커 checkout에서는 `vibe inbox`가 거절돼 남기지 못했습니다. 참조는 WEB-43이고 내용은 이렇습니다. \"런이 돌거나 방이 잠기면 런 띠가 Yammy 버튼 자리를 차지해 Start Yammy 버튼이 없다. 그대로 둘지, 흐린 버튼과 이유를 남길지 정한다. 추천: 그대로 둔다.\"\n2. **WEB-59 키 목록:** 새 키 `gusta:status-tab`이 빠져 있어 기획에서 더해야 합니다.\n3. **T788 범위:** 메뉴의 level 1 개수를 T788이 연결하기로 돼 있는데, touches에 `RoomMenu.tsx`가 없습니다."
+      }
+    }
+  ],
+  "history": [
+    {
+      "sequence": 476,
+      "at": "2026-12-29T06:35:32.533Z",
+      "type": "group",
+      "group": "sttabs",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "sttabs",
+        "branch": "gusta-session-start-sttabsw-69f5114e",
+        "status": "preparing",
+        "createdAt": "2026-12-29T06:35:32.496Z",
+        "limits": {
+          "workers": 4,
+          "reviewers": 1,
+          "maxPending": 8
+        },
+        "review": "all",
+        "taskScope": [
+          "T771",
+          "T772",
+          "T773",
+          "T774",
+          "T775",
+          "T776",
+          "T777",
+          "T778",
+          "T779",
+          "T780",
+          "T781",
+          "T782",
+          "T783",
+          "T784",
+          "T785",
+          "T786",
+          "T787",
+          "T788",
+          "T789",
+          "T790",
+          "T791",
+          "T792",
+          "T793",
+          "T794",
+          "T795",
+          "T796",
+          "T797"
+        ]
+      }
+    },
+    {
+      "sequence": 477,
+      "at": "2026-12-29T06:35:32.582Z",
+      "type": "group",
+      "group": "sttabs",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 478,
+      "at": "2026-12-29T06:35:37.177Z",
+      "type": "group",
+      "group": "sttabs",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T06:35:37.166Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 479,
+      "at": "2026-12-29T06:35:37.292Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T771",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "93a4f730-a3de-4d34-a585-24caf181da75",
+        "group": "sttabs",
+        "taskId": "T771",
+        "tasks": [
+          "T771",
+          "T772",
+          "T773"
+        ],
+        "lane": "core-status",
+        "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-1",
+        "contributors": [
+          "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T06:35:37.292Z",
+        "startCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0"
+      }
+    },
+    {
+      "sequence": 480,
+      "at": "2026-12-29T06:35:37.803Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T771",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 481,
+      "at": "2026-12-29T06:35:39.475Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T771",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9c3ece6b-4295-4221-9321-27bffcd55745",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T06:35:39.475Z"
+        }
+      }
+    },
+    {
+      "sequence": 482,
+      "at": "2026-12-29T06:35:39.501Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T771",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9c3ece6b-4295-4221-9321-27bffcd55745",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T06:35:39.475Z"
+        }
+      }
+    },
+    {
+      "sequence": 483,
+      "at": "2026-12-29T06:35:39.596Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T774",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+        "group": "sttabs",
+        "taskId": "T774",
+        "tasks": [
+          "T774",
+          "T775"
+        ],
+        "lane": "report-readers",
+        "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-2",
+        "contributors": [
+          "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T06:35:39.596Z",
+        "startCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0"
+      }
+    },
+    {
+      "sequence": 484,
+      "at": "2026-12-29T06:35:40.108Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T774",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 485,
+      "at": "2026-12-29T06:35:40.401Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T774",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "54e21dba-315f-4c86-a6a4-2028c192c543",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T06:35:40.401Z"
+        }
+      }
+    },
+    {
+      "sequence": 486,
+      "at": "2026-12-29T06:35:40.429Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T774",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "54e21dba-315f-4c86-a6a4-2028c192c543",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T06:35:40.401Z"
+        }
+      }
+    },
+    {
+      "sequence": 487,
+      "at": "2026-12-29T06:35:40.532Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+        "group": "sttabs",
+        "taskId": "T781",
+        "tasks": [
+          "T781"
+        ],
+        "lane": null,
+        "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-3",
+        "contributors": [
+          "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-3"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T06:35:40.532Z",
+        "startCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0"
+      }
+    },
+    {
+      "sequence": 488,
+      "at": "2026-12-29T06:35:41.061Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 489,
+      "at": "2026-12-29T06:35:41.372Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "2c18e3d5-11f4-492b-8adf-7d1edd9d0cdc",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T06:35:41.372Z"
+        }
+      }
+    },
+    {
+      "sequence": 490,
+      "at": "2026-12-29T06:35:41.397Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "2c18e3d5-11f4-492b-8adf-7d1edd9d0cdc",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T06:35:41.372Z"
+        }
+      }
+    },
+    {
+      "sequence": 491,
+      "at": "2026-12-29T06:35:41.498Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+        "group": "sttabs",
+        "taskId": "T784",
+        "tasks": [
+          "T784",
+          "T785",
+          "T794",
+          "T786"
+        ],
+        "lane": "web-chrome",
+        "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-4",
+        "contributors": [
+          "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-4"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T06:35:41.498Z",
+        "startCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0"
+      }
+    },
+    {
+      "sequence": 492,
+      "at": "2026-12-29T06:35:42.049Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 493,
+      "at": "2026-12-29T06:35:42.346Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9111432f-b673-43d0-b827-97bd58d2d904",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 4,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T06:35:42.346Z"
+        }
+      }
+    },
+    {
+      "sequence": 494,
+      "at": "2026-12-29T06:35:42.369Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9111432f-b673-43d0-b827-97bd58d2d904",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 4,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T06:35:42.346Z"
+        }
+      }
+    },
+    {
+      "sequence": 495,
+      "at": "2026-12-29T06:36:48.913Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 496,
+      "at": "2026-12-29T06:36:48.987Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T784: 태스크 계약(quote·acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+      }
+    },
+    {
+      "sequence": 497,
+      "at": "2026-12-29T06:36:49.026Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "9111432f-b673-43d0-b827-97bd58d2d904",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 4,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T06:35:42.346Z",
+          "finishedAt": "2026-12-29T06:36:49.026Z",
+          "error": "T784: 태스크 계약(quote·acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+          "summary": "T784을 구현했습니다. 새 `Chevron` 컴포넌트(`web/src/components/Chevron.tsx`)를 홈의 행 3곳, 외부 접속 카드의 줄, 전시 화면의 지난 주제 줄과 \"다음 보기\" 줄에 적용했습니다. `theme.css`에는 `.chevron` 클래스만 남겼습니다.\n\n- 태스크와 다르게 둔 것: `App.tsx`의 뒤로 가기 `‹`는 impl notes에 따라 그대로 두었고, acceptance의 검색식도 `[›⌄]`로 고쳤습니다.\n- 태스크 범위: impl notes대로 `Exhibit.tsx`를 touches에 추가했습니다.\n- touches 밖 수정: 글자 기호가 사라진 화면의 기대 문자열을 Additions·external·host 스펙에서 고쳤습니다. 펼침 상태 확인은 `exhibit.spec.tsx`에 더했습니다.\n- 검사: web 타입 검사, 영향 테스트 301개, spec lint를 `vibe check --tier task`로 통과했습니다.\n- 미실행: `npm --prefix web run check`(전체 테스트·빌드)와 batch 검사는 최종 관문에 넘깁니다. 브라우저에서 모양은 확인하지 않았습니다.\n- 임시 상태: `RoomMenu.tsx`·`Releases.tsx`·`Record.tsx`의 글자 기호는 T785·T786·T794가 바꿀 때까지 남습니다. 그동안 이 기호들은 흐린 색과 아이콘 크기 없이 보입니다."
+        }
+      }
+    },
+    {
+      "sequence": 498,
+      "at": "2026-12-29T06:36:54.582Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T774",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 499,
+      "at": "2026-12-29T06:36:54.794Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T774",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 500,
+      "at": "2026-12-29T06:36:54.836Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T774",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 501,
+      "at": "2026-12-29T06:36:55.521Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T775",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T774",
+            "commit": "f07e21a970edc795f1b67fdfa00520f8f9c727e5",
+            "at": "2026-12-29T06:36:55.511Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T06:36:55.018Z",
+                "finishedAt": "2026-12-29T06:36:55.334Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 502,
+      "at": "2026-12-29T06:36:55.540Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "54e21dba-315f-4c86-a6a4-2028c192c543",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T06:35:40.401Z",
+          "finishedAt": "2026-12-29T06:36:55.540Z",
+          "error": null,
+          "summary": "T774: toolkit harvest now takes judgements and left work from the inbox alone, and toolkit verify no longer returns or copies a report.\n\n- `readReports` and the JSON `reports` key are gone. A line written twice counts once.\n- The printed heading, help entry and next-step line no longer mention reports.\n- `vibe check --tier task` on the three toolkit test files passed (27/27). Lint found no errors; it printed warnings and review hints. The full suite is left to the final gate.\n\nLimits:\n- `docs/design-notes.md` still says harvest reads session reports. It is outside this task's touches.\n- Lines still in an unmigrated STATE `## inbox` are not harvested."
+        }
+      }
+    },
+    {
+      "sequence": 503,
+      "at": "2026-12-29T06:36:55.772Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "74e81cae-2a0d-4f6e-bd5a-88a80898c22b",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T06:36:55.772Z"
+        }
+      }
+    },
+    {
+      "sequence": 504,
+      "at": "2026-12-29T06:36:55.802Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "74e81cae-2a0d-4f6e-bd5a-88a80898c22b",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T06:36:55.772Z"
+        }
+      }
+    },
+    {
+      "sequence": 505,
+      "at": "2026-12-29T06:38:31.661Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 506,
+      "at": "2026-12-29T06:38:31.734Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T775: 태스크 계약(quote·acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+      }
+    },
+    {
+      "sequence": 507,
+      "at": "2026-12-29T06:38:31.771Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "74e81cae-2a0d-4f6e-bd5a-88a80898c22b",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T06:36:55.772Z",
+          "finishedAt": "2026-12-29T06:38:31.771Z",
+          "error": "T775: 태스크 계약(quote·acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+          "summary": "T775: lint and the document index now ignore `spec/reports/`, and `gusta migrate` removes the tracked reports with `git rm`.\n\n- The removal shows as `reports-removed` in `applied`. Each report that stays is named with its reason in `reports.kept`. `--dry-run` shows both without changing anything. The folder goes once it is empty, and a second run changes nothing.\n- A report stays when it is untracked, has a staged or unstaged change, is open with its session registered, or has no readable `to:` field.\n- `vibe check --tier task` passed on five affected test files (114/114). Spec lint found no errors; its warning count did not change. The full suite is left to the final gate.\n- In this project the dry run plans 99 removals and keeps none. I did not run the real migration here; that is T793.\n\nTwo things to review:\n- **Open reports:** the task's acceptance kept every open (`to:-`) report, but ARCH-47 r83 keeps one only while its session is registered. I followed ARCH-47 and aligned the acceptance text. So an open report whose session is gone is removed, and Git history keeps it.\n- **Touches:** I added `src/document-index.mjs` to the task's touches, as its gap reading had settled, and removed the report mapping there.\n\nLimit: session registration is read from the coordination branch as last synced, and a dry run does not fetch."
+        }
+      }
+    },
+    {
+      "sequence": 508,
+      "at": "2026-12-29T06:40:58.710Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 509,
+      "at": "2026-12-29T06:40:58.946Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 510,
+      "at": "2026-12-29T06:40:58.987Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 511,
+      "at": "2026-12-29T06:40:59.664Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "e60083c7990638c52c28bc2a4590d87df0a562c2",
+        "submittedBase": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0",
+        "submissionId": "9087a74d-ea9e-4faf-b535-a6bb57272a7d",
+        "submittedAt": "2026-12-29T06:40:59.664Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T781",
+            "commit": "e60083c7990638c52c28bc2a4590d87df0a562c2",
+            "at": "2026-12-29T06:40:59.649Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T06:40:59.148Z",
+                "finishedAt": "2026-12-29T06:40:59.478Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T06:40:59.148Z",
+            "finishedAt": "2026-12-29T06:40:59.478Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 512,
+      "at": "2026-12-29T06:40:59.680Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "2c18e3d5-11f4-492b-8adf-7d1edd9d0cdc",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 3,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T06:35:41.372Z",
+          "finishedAt": "2026-12-29T06:40:59.680Z",
+          "error": null,
+          "summary": "T781을 마쳤습니다. 서버는 이제 보고서를 제공하지 않고, 알림에도 보고서 링크가 없습니다. `vibe check --tier task`(lint와 영향 테스트)는 410개 모두 통과했습니다. 전체 검사와 패키징은 마감에서 하고, `web/`은 바꾸지도 검사하지도 않았습니다.\n\n**바뀐 것**\n- 보고서 route 2개, 보고서 읽기 함수, `latestReport`, `ReportRow`·`ReportPage`, 외부 세션 allow-list의 보고서 항목을 지웠습니다.\n- `done` 알림은 alert가 있을 때만 보입니다. 예전에 기록된 `links.report`는 알림 목록과 외부 전달에서 빼고, 저장 기록은 고치지 않았습니다.\n- 끝난 실행의 요약을 담는 이벤트는 방의 `run` 프레임(state `ended`)이며, 알림 글은 그 요약 그대로입니다.\n\n**남은 한계** (태스크 result에도 적었습니다)\n- ARCH-47의 다섯 항목이 담긴 `vibe loop` 종료 요약은 웹 알림에 오지 않습니다. 대화에서 말해 주기만 하는 loop 실행은 알림도 없습니다. 후속 태스크가 필요합니다.\n- `src/web-contract.json`(touches 밖)에는 보고서 경로 2개가 남아 있습니다. 지금 지우면 웹 클라이언트 타입 검사가 깨집니다. 서버는 404를 주고 클라이언트는 \"목록 없음\"으로 읽습니다. T794·T787 뒤에 지워야 하는데 아직 맡은 태스크가 없습니다.\n- 내부 접속의 이벤트 스트림(`src/web-server.mjs`, touches 밖)은 예전 알림의 `links.report`를 그대로 다시 보냅니다."
+        }
+      }
+    },
+    {
+      "sequence": 513,
+      "at": "2026-12-29T06:41:00.080Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "0519602c-971a-4a77-bb8a-38e43ae3d58e",
+          "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/reviewer-1",
+          "status": "reviewing",
+          "commit": "e60083c7990638c52c28bc2a4590d87df0a562c2",
+          "baseCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0",
+          "submissionId": "9087a74d-ea9e-4faf-b535-a6bb57272a7d",
+          "createdAt": "2026-12-29T06:41:00.080Z"
+        }
+      }
+    },
+    {
+      "sequence": 514,
+      "at": "2026-12-29T06:41:00.703Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "92d13b70-7cef-40ff-8302-44458e278146",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-29T06:41:00.703Z"
+        }
+      }
+    },
+    {
+      "sequence": 515,
+      "at": "2026-12-29T06:41:00.737Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "92d13b70-7cef-40ff-8302-44458e278146",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-29T06:41:00.703Z"
+        }
+      }
+    },
+    {
+      "sequence": 516,
+      "at": "2026-12-29T06:41:29.861Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T781 commit e60083c removes the report routes, but it does not deliver the required end-of-run notice and summary. The worker’s affected tests passed; the final gate remains with the coordinator host.",
+        "review": {
+          "id": "0519602c-971a-4a77-bb8a-38e43ae3d58e",
+          "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T781 commit e60083c removes the report routes, but it does not deliver the required end-of-run notice and summary. The worker’s affected tests passed; the final gate remains with the coordinator host.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/web-notices.mjs:251",
+              "message": "T781: When a conversation starts a vibe loop, its end arrives as an ordinary answer without an alert, so this handler discards it and the owner receives no run-completion notice. The handled `run` frame instead carries a Yammy summary, not the loop’s finished summary. Connect the loop’s finished event to the conversation notice, preserve the five ARCH-47 facts, and verify both a finished run and an ordinary turn."
+            }
+          ],
+          "commit": "e60083c7990638c52c28bc2a4590d87df0a562c2",
+          "baseCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0",
+          "submissionId": "9087a74d-ea9e-4faf-b535-a6bb57272a7d",
+          "createdAt": "2026-12-29T06:41:00.080Z",
+          "finishedAt": "2026-12-29T06:41:29.861Z"
+        }
+      }
+    },
+    {
+      "sequence": 517,
+      "at": "2026-12-29T06:41:29.889Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "92d13b70-7cef-40ff-8302-44458e278146",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-29T06:41:00.703Z",
+          "finishedAt": "2026-12-29T06:41:29.889Z",
+          "error": null,
+          "summary": "T781 commit e60083c removes the report routes, but it does not deliver the required end-of-run notice and summary. The worker’s affected tests passed; the final gate remains with the coordinator host."
+        }
+      }
+    },
+    {
+      "sequence": 518,
+      "at": "2026-12-29T06:41:29.960Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-2",
+        "contributors": [
+          "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-3",
+          "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-2"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "0519602c-971a-4a77-bb8a-38e43ae3d58e",
+            "owner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T781 commit e60083c removes the report routes, but it does not deliver the required end-of-run notice and summary. The worker’s affected tests passed; the final gate remains with the coordinator host.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/web-notices.mjs:251",
+                "message": "T781: When a conversation starts a vibe loop, its end arrives as an ordinary answer without an alert, so this handler discards it and the owner receives no run-completion notice. The handled `run` frame instead carries a Yammy summary, not the loop’s finished summary. Connect the loop’s finished event to the conversation notice, preserve the five ARCH-47 facts, and verify both a finished run and an ordinary turn."
+              }
+            ],
+            "commit": "e60083c7990638c52c28bc2a4590d87df0a562c2",
+            "baseCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0",
+            "submissionId": "9087a74d-ea9e-4faf-b535-a6bb57272a7d",
+            "createdAt": "2026-12-29T06:41:00.080Z",
+            "finishedAt": "2026-12-29T06:41:29.861Z",
+            "invalidatedAt": "2026-12-29T06:41:29.960Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 519,
+      "at": "2026-12-29T06:41:30.160Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "35854b0b-0cf1-4449-bdbb-f6674fb17105",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T06:41:30.160Z"
+        }
+      }
+    },
+    {
+      "sequence": 520,
+      "at": "2026-12-29T06:41:30.188Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "35854b0b-0cf1-4449-bdbb-f6674fb17105",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T06:41:30.160Z"
+        }
+      }
+    },
+    {
+      "sequence": 521,
+      "at": "2026-12-29T06:42:53.222Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: `vibe loop` 종료 알림(ARCH-47의 다섯 항목)을 어느 태스크에서 만들까?"
+      }
+    },
+    {
+      "sequence": 522,
+      "at": "2026-12-29T06:42:53.245Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "35854b0b-0cf1-4449-bdbb-f6674fb17105",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T06:41:30.160Z",
+          "finishedAt": "2026-12-29T06:42:53.245Z",
+          "error": null,
+          "summary": "리뷰 지적은 맞습니다. 대화에서 시작한 `vibe loop` 실행은 끝나도 알림이 없습니다. 변경 전에도 같았으므로 T781이 새로 만든 문제는 아닙니다. 이 태스크 범위에서는 고칠 수 없어 계획 결정이 필요합니다.\n\n**막힌 이유**\n- ARCH-47의 다섯 항목이 아직 `finishedSummary`에 다 없습니다. 끝낸 태스크와 종류별로 늘어난 결정함 줄 수가 없고, 돌지 않은 검사는 일부만 있습니다. 이것을 만드는 T771은 todo이고, T781은 T771에 의존하지 않습니다.\n- loop의 `finished` 이벤트는 loop 폴더에만 남습니다. 대화 ID를 기록하지 않고 서버에 알리지도 않습니다. 연결하려면 touches 밖의 `src/loop-control.mjs`(T771의 파일)와 `src/web-contract.json`을 고쳐야 합니다.\n\n**이번에 한 일**\n- 코드는 고치지 않았습니다. 이미 커밋된 보고서 제거(`e60083c`)는 그대로입니다.\n- T781의 acceptance 2는 체크를 풀고 result에 이유를 적었습니다.\n- 태스크 문서를 고친 뒤 lint를 `vibe check --tier task`로 돌려 통과했습니다. 코드 테스트는 다시 돌리지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 523,
+      "at": "2026-12-29T06:43:58.060Z",
+      "type": "group",
+      "group": "sttabs",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "taskScope": [
+          "T771",
+          "T772",
+          "T773",
+          "T774",
+          "T775",
+          "T776",
+          "T777",
+          "T778",
+          "T779",
+          "T780",
+          "T781",
+          "T782",
+          "T783",
+          "T784",
+          "T785",
+          "T786",
+          "T787",
+          "T788",
+          "T789",
+          "T790",
+          "T791",
+          "T792",
+          "T793",
+          "T794",
+          "T795",
+          "T796",
+          "T797",
+          "T812"
+        ]
+      }
+    },
+    {
+      "sequence": 524,
+      "at": "2026-12-29T06:44:00.071Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 525,
+      "at": "2026-12-29T06:44:00.266Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 526,
+      "at": "2026-12-29T06:44:00.453Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 527,
+      "at": "2026-12-29T06:44:04.391Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+      }
+    },
+    {
+      "sequence": 528,
+      "at": "2026-12-29T06:44:04.539Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+      }
+    },
+    {
+      "sequence": 529,
+      "at": "2026-12-29T06:44:37.041Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 530,
+      "at": "2026-12-29T06:44:37.232Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 531,
+      "at": "2026-12-29T06:55:40.568Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T771",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 532,
+      "at": "2026-12-29T06:55:40.666Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T771",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T771: ARCH@83가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+      }
+    },
+    {
+      "sequence": 533,
+      "at": "2026-12-29T06:55:40.704Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T771",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "9c3ece6b-4295-4221-9321-27bffcd55745",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T06:35:39.475Z",
+          "finishedAt": "2026-12-29T06:55:40.704Z",
+          "error": "T771: ARCH@83가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요.",
+          "summary": "T771 is implemented: `vibe loop` no longer creates, updates or commits any file under spec/reports/.\n\nWhat changed:\n- src/loop-metadata.mjs and its journal are removed. An older journal is never applied, and `--recover-metadata` only releases the session row.\n- loop.json now also holds startedFrom, finished, each unit's outcome and, at the end, taskChecks. Its `report` key stays null for older readers.\n- finishedSummary gives the tasks finished, the count of inbox lines this run added by kind, what stayed parked, the checks that did not run or pass (including merges without a task check) and the next step. It has no `report` key. Added lines are counted from the coordination commits that name the run's tag.\n- The run record and the finished notice pass the secret redaction.\n- Report files left by other sessions are ignored by the host's checks and stay untouched. The unit assignment has no `report` path.\n\nVerified: `vibe check --tier task` passed with lint and 40 affected test files (476 tests pass, 0 fail). The two tests I edited in test/integration-flow.test.mjs passed separately, by name.\n\nNot run, left to the final gate: the rest of test/integration-flow.test.mjs, the full `npm run check`, and `node ./bin/gusta.mjs check`.\n\nLimits:\n- Outside touches and left as they are: docs/design-notes.md:19 still names src/loop-metadata.mjs, and the text at src/integration-run.mjs:736 still says \"report checks\".\n- timeLine, taskCheckLine, fallbackNote and renderAgentAcceptance are no longer used in src/.\n- A finished notice can move between attention and info, because only lines this run added count.\n- A continued run's record does not carry the unit lines of earlier runs.\n- `toolkit verify` now answers `report: null`.\n- An inbox line reworded with `vibe inbox rewrite` during the run counts as added but is not listed as open."
+        }
+      }
+    },
+    {
+      "sequence": 534,
+      "at": "2026-12-29T06:55:41.088Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3a89a9dc-265e-4a89-afa2-f0206d001682",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T06:55:41.088Z"
+        }
+      }
+    },
+    {
+      "sequence": 535,
+      "at": "2026-12-29T06:55:41.114Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "3a89a9dc-265e-4a89-afa2-f0206d001682",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T06:55:41.088Z"
+        }
+      }
+    },
+    {
+      "sequence": 536,
+      "at": "2026-12-29T06:55:41.463Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8bf61bde-f97d-4b5d-89bd-12195b1417b1",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 4,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T06:55:41.463Z"
+        }
+      }
+    },
+    {
+      "sequence": 537,
+      "at": "2026-12-29T06:55:41.490Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8bf61bde-f97d-4b5d-89bd-12195b1417b1",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 4,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T06:55:41.463Z"
+        }
+      }
+    },
+    {
+      "sequence": 538,
+      "at": "2026-12-29T06:55:58.194Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 539,
+      "at": "2026-12-29T06:55:58.271Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T774: ARCH@83가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+      }
+    },
+    {
+      "sequence": 540,
+      "at": "2026-12-29T06:55:58.314Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+      "taskId": "T775",
+      "tasks": [
+        "T774",
+        "T775"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "3a89a9dc-265e-4a89-afa2-f0206d001682",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T06:55:41.088Z",
+          "finishedAt": "2026-12-29T06:55:58.314Z",
+          "error": "T774: ARCH@83가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요.",
+          "summary": "T775 is finished on the merged planning text. Lint and the document index ignore `spec/reports/`, and `gusta migrate` removes the tracked reports with `git rm`, naming each report it keeps and why.\n\n- **Checks:** after the merge, `vibe check --tier task` passed on the five affected test files (114/114) at ff9d46b9b. Spec lint has no errors. It warns that T775 is based on ARCH r83 while r84 is current; the r84 changes do not touch ARCH-47.\n- **Contract:** the task text now matches the planning branch. Only the acceptance checkmarks and the result differ. This turn I changed only the result, not code.\n- **Limits:** an open report that is committed is removed when no session of its tag is registered, as ARCH-47 says. Registration is read from the coordination branch as last synced, and a dry run does not fetch. The full suite is left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 541,
+      "at": "2026-12-29T06:55:58.592Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+      "taskId": "T781",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "기획 브랜치를 워커 공간에 합치지 못했습니다: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/sttabs-T781-fe571535 -c core.attributesFile=/srv/gusta/gusta/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/opt/gusta-hyper-running/bin/node\" \"/opt/gusta-hyper-running/gusta/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/gusta-session-start-sttabsw-69f5114e"
+      }
+    },
+    {
+      "sequence": 542,
+      "at": "2026-12-29T07:03:21.097Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 543,
+      "at": "2026-12-29T07:03:21.175Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T784: WEB@96가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+      }
+    },
+    {
+      "sequence": 544,
+      "at": "2026-12-29T07:03:21.215Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+      "taskId": "T784",
+      "tasks": [
+        "T784",
+        "T785",
+        "T794",
+        "T786"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "8bf61bde-f97d-4b5d-89bd-12195b1417b1",
+          "runner": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "role": "worker",
+          "slot": 4,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T06:55:41.463Z",
+          "finishedAt": "2026-12-29T07:03:21.215Z",
+          "error": "T784: WEB@96가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요.",
+          "summary": "T784를 확인했고 T785·T794·T786을 구현했습니다.\n\n- **T785:** 방 메뉴에는 프로젝트 설정·학습된 기본값·Inbox만 남았습니다. 탭 줄이 없는 Chat 화면의 머리줄에는 새 대화와 지난 대화 버튼이 있습니다. 외부 세션에는 메뉴 버튼이 없습니다.\n- **T794:** 보고서 목록·읽기 화면·알림의 보고서 링크를 없앴습니다.\n- **T786:** 네 번째 뷰를 Status로 바꾸고 Progress·Live·Change Log 탭을 만들었습니다. 마지막으로 본 탭은 `gusta:status-tab`에 남습니다.\n\n검사는 `vibe check --tier task`(web 타입 검사, web 테스트 1253개, spec lint)를 통과했고 `test/web-screens.test.mjs` 16개도 통과했습니다. web 빌드와 batch 검사는 최종 관문에 넘깁니다. 브라우저에서 모양은 확인하지 않았습니다.\n\n계약과 다르게 둔 것(각 태스크 result에 적었습니다):\n- Inbox 줄에는 숫자를 보이지 않습니다(impl notes의 정리대로).\n- `App.tsx`의 뒤로 가기 `‹`는 남겼습니다. T786의 마지막 검색에는 이 한 줄이 걸립니다.\n\n조정자가 처리할 것:\n1. **suggest 기록:** 워커 checkout에서는 `vibe inbox`가 거절돼 남기지 못했습니다. 참조는 WEB-43이고 내용은 이렇습니다. \"런이 돌거나 방이 잠기면 런 띠가 Yammy 버튼 자리를 차지해 Start Yammy 버튼이 없다. 그대로 둘지, 흐린 버튼과 이유를 남길지 정한다. 추천: 그대로 둔다.\"\n2. **WEB-59 키 목록:** 새 키 `gusta:status-tab`이 빠져 있어 기획에서 더해야 합니다.\n3. **T788 범위:** 메뉴의 level 1 개수를 T788이 연결하기로 돼 있는데, touches에 `RoomMenu.tsx`가 없습니다."
+        }
+      }
+    },
+    {
+      "sequence": 545,
+      "at": "2026-12-29T07:03:21.878Z",
+      "type": "group",
+      "group": "sttabs",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "921f1f3b-4e66-4404-a963-53a1e35d4fd1",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T06:35:37.166Z",
+          "stoppedAt": "2026-12-29T07:03:21.878Z",
+          "dispatched": 9,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+              "role": "worker",
+              "error": "T784: 태스크 계약(quote·acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+            },
+            {
+              "attempt": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+              "role": "worker",
+              "error": "T775: 태스크 계약(quote·acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+            },
+            {
+              "attempt": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+              "role": "worker",
+              "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+            },
+            {
+              "attempt": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+              "role": "worker",
+              "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+            },
+            {
+              "attempt": "93a4f730-a3de-4d34-a585-24caf181da75",
+              "role": "worker",
+              "error": "T771: ARCH@83가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+            },
+            {
+              "attempt": "f31c2a20-f181-4d22-bc2f-356df1a59575",
+              "role": "worker",
+              "error": "T774: ARCH@83가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+            },
+            {
+              "attempt": "fe571535-33b3-4472-ba39-3bc7a32ae3a6",
+              "role": "worker",
+              "error": "기획 브랜치를 워커 공간에 합치지 못했습니다: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/sttabs-T781-fe571535 -c core.attributesFile=/srv/gusta/gusta/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/opt/gusta-hyper-running/bin/node\" \"/opt/gusta-hyper-running/gusta/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet refs/heads/gusta-session-start-sttabsw-69f5114e"
+            },
+            {
+              "attempt": "1246b3e2-e91e-4ecb-b39f-942fdfa285c0",
+              "role": "worker",
+              "error": "T784: WEB@96가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    }
+  ]
+}
