@@ -2202,10 +2202,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-yamrun1-bd521590",
-      "head": "a2f83dd9128a679bb8a893afd93a586f482131be",
+      "head": "a70d20398a91712a4880eeb5bdb2f10da6112bc5",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-29T14:16:45.955Z",
+      "status": "working",
+      "at": "2026-12-29T14:16:56.800Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "unfinished"
