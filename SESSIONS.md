@@ -815,11 +815,6 @@ gusta-kind: sessions
 - 261229 suggest ARCH-5: move task check `node --test test/chat-setup.test.mjs test/vscode-setup.test.mjs test/editor-chat.test.mjs test/vscode-chat.test.mjs test/web-lobby.test.mjs test/web-rooms.test.mjs` to the final gate (ARCH batch): it averaged 75s over 3 runs
 - 261229 suggest ARCH-5: move task check `node --test '--test-skip-pattern=^맡김' test/work-autopilot.test.mjs` to the final gate (ARCH batch): it averaged 73s over 2 runs
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T756 | diffdef | gusta-session-start-diffdef-4c774364 | 8549456d4f22 | 2026-12-29T02:41Z |
-
 ## log
 - 261229 fix web: the back button always leaves the project for home, also after moving inside a showcase
 - 261229 sketch external-access-flow start
