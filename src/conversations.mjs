@@ -3,11 +3,12 @@ import { appendFile, lstat, mkdir, readFile, readdir, realpath, rm, stat, trunca
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { framed, typedText, yammyCommand } from './chat.mjs'
+import { framed, typedText } from './chat.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { yammyCommand } from './yammy-command.mjs'
 
 // The store keeps everything. `snapshot()` and `context()` show the coordinator clients this much of it,
 // and `list()` and `read()` answer pages of these sizes unless their caller asks for another.

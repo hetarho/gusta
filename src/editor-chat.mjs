@@ -5,7 +5,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
 import { ACTIVITIES } from './chat-activity.mjs'
 import { hideChoices, showChoices } from './chat-frames.mjs'
-import { typedText, yammyCommand } from './chat.mjs'
+import { typedText } from './chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, validChatModel } from './providers.mjs'
@@ -20,6 +20,7 @@ import { authorOf, CONVERSATION_LIMITS, openConversation, OWNER, WRITTEN } from 
 import { readLimits } from './provider-limits.mjs'
 import { inspectProviders } from './work-providers.mjs'
 import { runState, stopRun, runSummary, failureReason, RUN_POLL_MS } from './chat-yammy.mjs'
+import { yammyCommand } from './yammy-command.mjs'
 
 export const editorProviders = AGENT_TOOLS
 const plain = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')

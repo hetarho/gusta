@@ -3,7 +3,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // Everything the bundle is made of. The bundle holds its own name, so the name cannot be a hash of the bundle.
-const SOURCES = ['index.html', 'package-lock.json', 'vite.config.ts', 'public', 'src', '../src/web-contract.json', '../src/web-catalog.json'];
+const SOURCES = ['index.html', 'package-lock.json', 'vite.config.ts', 'public', 'src', '../src/web-contract.json', '../src/web-catalog.json',
+  '../src/yammy-command.mjs'];
 
 function filesOf(name: string): string[] {
   const url = new URL(name, import.meta.url);

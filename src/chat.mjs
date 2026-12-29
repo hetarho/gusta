@@ -6,8 +6,7 @@ import { conversationGuard } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings } from './settings.mjs'
 import { translator } from './ui-language.mjs'
-
-export const yammyCommand = /^\/gusta-yammy(?=\s|$)/u
+import { yammyCommand } from './yammy-command.mjs'
 
 function help(t, inline) {
   return [

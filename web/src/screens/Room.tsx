@@ -86,7 +86,7 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
           {selected === 'chat' && !tabbed && headerButtons}
         </>, switchPlace)}
       {selected === 'chat' && chat(link)}
-      {exhibited && <Exhibit key={selected} lang={lang} kind={selected} first={linked} view={exhibits?.[selected]} failure={exhibitFailure}
+      {exhibited && <Exhibit key={`${selected}/${linked ?? ''}`} lang={lang} kind={selected} first={linked} view={exhibits?.[selected]} failure={exhibitFailure}
         picks={{
           say: (text, conversation) => {
             select('chat');

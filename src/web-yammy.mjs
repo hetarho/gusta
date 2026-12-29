@@ -5,7 +5,7 @@
 // both. What stands here in memory is only what the devices are shown.
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { typedText, yammyCommand } from './chat.mjs'
+import { typedText } from './chat.mjs'
 import { openConversation, PLANNER } from './conversations.mjs'
 import { MESSAGE_LIMIT } from './editor-chat.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
@@ -20,6 +20,7 @@ import { isHeld, oneLine } from './web-kit.mjs'
 import { runnerHealth, workRun } from './work-runner.mjs'
 import { readRuntime, runtimeRoot } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
+import { startsRun, yammyCommand } from './yammy-command.mjs'
 import { changeYammyRun, readYammyRun, vibeYammyRun } from './yammy-run.mjs'
 
 // lookMs: how often a loop asks whether the conversation rests. readMs: how often it reads the run file meanwhile, which a
@@ -39,12 +40,6 @@ const same = (one, other) => bare(one) === bare(other) && (bare(one) !== '' || S
 
 // What the sheet of an earlier client sends in place of the route.
 const SHEET = /^(\d+(?:\.\d+)?)h level:([a-z]+)(?:\s*\n([^]*))?$/
-// A request to show or choose a saved candidate (ARCH-50) stays a message of its conversation (WEB-28): it names a candidate
-// and what to do with it, names the id of one, or is nothing but such a word.
-const CANDIDATE = /\bcandidates?\b|후보/iu, CANDIDATE_ID = /\byammy[:/]\S/iu
-const CHOOSES = /\b(?:show|list|open|choose|pick|select|apply|adopt|drop|discard|compare)\b|보기|보여|목록|선택|골라|고르|고를|고른|반영|적용|채택|버려|비교|열어/iu
-const CHOICE_ALONE = /^(?:show|list|choose|pick|select|apply|adopt|choices|보기|목록|선택|반영)(?:[\s,#]+(?:all|\d+번?|[0-9a-f]{7,40}))*$/iu
-const chooses = text => CANDIDATE_ID.test(text) || CANDIDATE.test(text) && CHOOSES.test(text) || CHOICE_ALONE.test(text)
 
 // The work runs that sessions of the conversation started, with those of `known`.
 async function worksOf(root, conversation, known) {
@@ -537,10 +532,7 @@ export function create(context) {
     // Whether what happens in the conversation belongs to a run, whose end has a notice of its own.
     speaks: (project, conversation) => Boolean(conversation && find(project, conversation)),
     // Whether a message that is typed in a room starts a run (WEB-28).
-    starts(text) {
-      const line = typeof text === 'string' ? typedText(text) : ''
-      return yammyCommand.test(line) && !chooses(line.replace(yammyCommand, '').trim())
-    },
+    starts: text => typeof text === 'string' && startsRun(typedText(text)),
     // Starts the run that `/gusta-yammy` asks for: with the project's settings, and the rest of the line as its text.
     async typed(id, { text, images = 0 }, options) {
       if (images > 0) throw refuse(409, (await words())('A Yammy run takes no photos. Send /gusta-yammy without them.', 'Yammy는 사진을 받지 않습니다. 사진 없이 /gusta-yammy를 보내세요.'), { reason: 'value' })

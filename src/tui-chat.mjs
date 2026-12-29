@@ -3,7 +3,7 @@ import { embeddedChat } from './embedded-chat.mjs'
 import { toolLabel } from './providers.mjs'
 import { activityLabel } from './chat-activity.mjs'
 import { hideChoices, showChoices } from './chat-frames.mjs'
-import { yammyCommand } from './chat.mjs'
+import { yammyCommand } from './yammy-command.mjs'
 
 export function conversation(ui, { root, orchestrator: provider, model, skill, env, back, open, thread, snapshot, controls, modelCatalog }) {
   const { t } = ui

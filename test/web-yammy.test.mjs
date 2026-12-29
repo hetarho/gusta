@@ -15,7 +15,6 @@ import * as roomsModule from '../src/web-rooms.mjs'
 import { askPlanner, create, routes, YAMMY } from '../src/web-yammy.mjs'
 import { openWorkspace } from '../src/work-folder.mjs'
 import { changeYammyRun, readYammyRun } from '../src/yammy-run.mjs'
-import { startsRun } from '../web/src/features/yammy/message.ts'
 import { claudeLine } from './helpers/fake-coordinator.mjs'
 import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 
@@ -488,11 +487,9 @@ test('/gusta-yammy in a room starts a run with the rest of the line, and a reque
   await rooms.receive(room.id, { type: 'send', text: '/gusta-yammy 4h level:design\nthe start\nscreen', conversation })
   const { run: next } = await room.state()
   assert.deepEqual([next.focus, next.hours, next.level], ['the start\nscreen', 4, 'design'])
-  // The web client judges a typed message by the same words before it posts one during a turn.
-  const both = text => [yammy.starts(text), startsRun(text ?? '')]
-  for (const text of ['/gusta-yammy', '/gusta-yammy improve the list', '/gusta-yammy 목록 화면을 빠르게']) assert.deepEqual(both(text), [true, true], text)
+  for (const text of ['/gusta-yammy', '/gusta-yammy improve the list', '/gusta-yammy 목록 화면을 빠르게']) assert.equal(yammy.starts(text), true, text)
   for (const text of ['/gusta-yammy show the candidates', '/gusta-yammy 후보 보기', '/gusta-yammy 선택한 후보 반영', '/gusta-yammy list', '/gusta-yammy apply 2', '/gusta-yammy Continue with yammy:tag', '/gusta-yammys', 'hello', undefined]) {
-    assert.deepEqual(both(text), [false, false], text)
+    assert.equal(yammy.starts(text), false, text)
   }
 })
 

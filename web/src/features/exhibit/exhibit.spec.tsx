@@ -466,7 +466,8 @@ it('does not say to ask for an option to be opened again where no option of the 
 it('has every text of the views in both languages', () => {
   for (const key of ['sketch', 'showcase', 'exhibitChoose', 'exhibitChange', 'exhibitPrevious', 'exhibitNext', 'exhibitStartSketch', 'exhibitStartShowcase',
     'exhibitNotServed', 'exhibitNotServedAsk', 'requestExhibitChoose', 'requestSketch',
-    'exhibitPreviewOnly', 'exhibitUnsaved', 'exhibitToConversation', 'requestSketchSave'] as const) {
+    'exhibitPreviewOnly', 'exhibitUnsaved', 'exhibitToConversation', 'requestSketchSave',
+    'exhibitOneWaits', 'exhibitLinkPast', 'exhibitLinkGone'] as const) {
     expect(t('ko', key)).not.toBe(t('en', key));
   }
 });
@@ -484,4 +485,26 @@ it('opens the topic that a link in a message names, and leaves a link that leads
   await press(tab('Chat'));
   await press(tab('Showcase'));
   expect(host().querySelector('.exhibit-topic')!.getAttribute('aria-label')).toBe('List layout');
+});
+
+it('shows the record of a linked topic that was settled, says when it is gone, and never exhibits another one in its place', async () => {
+  const settled = { ...PAST[1], slug: 'entry', title: 'Entry screen' };
+  const { tell } = await start({ showcase: { waiting: [LIST], past: [settled] },
+    said: `Please check [Entry](/rooms/${encodeURIComponent(project.id)}?view=showcase&topic=entry).` });
+  const follow = () => press(host().querySelector('.message .text-link'));
+  const topic = () => host().querySelector('.exhibit-topic')?.getAttribute('aria-label');
+  const status = () => host().querySelector('.exhibit [role="status"]')?.textContent;
+  await follow();
+  expect(topic()).toBeUndefined();
+  expect(status()).toBe(`${t('en', 'exhibitLinkPast')}Entry screen2025-12-30 · a`);
+  await app!.click(t('en', 'exhibitOneWaits'));
+  expect([topic(), status()]).toEqual(['List layout', undefined]);
+  // Neither waiting nor among the past ones: its preview was closed.
+  await press(tab('Chat'));
+  tell({ sketch: NONE, showcase: { waiting: [LIST], past: [] } });
+  await follow();
+  expect([topic(), status()]).toEqual([undefined, t('en', 'exhibitLinkGone')]);
+  // The switch leaves the link, also from the view itself.
+  await press(tab('Showcase'));
+  expect([topic(), status()]).toEqual(['List layout', undefined]);
 });

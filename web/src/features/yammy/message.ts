@@ -1,4 +1,6 @@
 // The choices of the Yammy sheet and what the start route takes and answers (WEB-28). No I/O here.
+// @ts-expect-error The server's plain module, which imports nothing.
+import { startsRun as startsTypedRun } from '../../../../src/yammy-command.mjs';
 import type { Room } from '../../api/transport';
 
 export const YAMMY_HOURS = [1, 2, 4, 8];
@@ -46,15 +48,8 @@ export function startRefusal(data: unknown) {
 export const runIn = (room: Room | undefined, conversation: string | undefined) =>
   room?.yammy && room.yammy.conversation === conversation ? room.yammy : undefined;
 
-// The words by which the server tells a request about a saved candidate from the start of a run (src/web-yammy.mjs).
-const CANDIDATE = /\bcandidates?\b|후보/iu, CANDIDATE_ID = /\byammy[:/]\S/iu;
-const CHOOSES = /\b(?:show|list|open|choose|pick|select|apply|adopt|drop|discard|compare)\b|보기|보여|목록|선택|골라|고르|고를|고른|반영|적용|채택|버려|비교|열어/iu;
-const CHOICE_ALONE = /^(?:show|list|choose|pick|select|apply|adopt|choices|보기|목록|선택|반영)(?:[\s,#]+(?:all|\d+번?|[0-9a-f]{7,40}))*$/iu;
 /** Whether the server starts a run for this message, in a conversation of its own: the turn of this one does not matter (WEB-28). */
-export function startsRun(text: string) {
-  const [command, rest = ''] = /^\/gusta-yammy(?:\s+([^]*))?$/u.exec(text.trim()) ?? [];
-  return command !== undefined && !(CANDIDATE_ID.test(rest) || (CANDIDATE.test(rest) && CHOOSES.test(rest)) || CHOICE_ALONE.test(rest));
-}
+export const startsRun = (text: string): boolean => startsTypedRun(text.trim());
 
 const STEPS = {
   looking: 'yammyLooking', planning: 'yammyPlanning', sketching: 'yammySketching', showcase: 'yammyShowcase', asking: 'yammyAsking',
