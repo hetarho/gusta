@@ -228,7 +228,6 @@ test('with the two users the project user reads and moves the workspace, and not
   assert.deepEqual(invoked.filter(([, name]) => name === 'sweepWorkspaces').map(([module, , { root: swept }]) => [module, swept]), [['./web-workspaces.mjs', root]])
   assert.deepEqual(invoked.filter(([, name]) => name !== 'sweepWorkspaces'), [
     ['./web-kit.mjs', 'installedVersion', root],
-    ['./provider-limits.mjs', 'limitsRuntime', root], ['./yammy-run.mjs', 'readYammyRun', path.join(root, '.git/gusta/v1')],
     ['./web-kit.mjs', 'installedVersion', place],
     ['./web-workspaces.mjs', 'followLand', root, b], ['./web-workspaces.mjs', 'takeKit', root, b],
     ['./web-kit.mjs', 'installedVersion', place],

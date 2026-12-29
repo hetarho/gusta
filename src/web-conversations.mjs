@@ -38,8 +38,8 @@ function titleOf(text) {
  */
 export function createConversations({ dir, journal, store, fs = nodeFs, clock = Date.now }) {
   const file = path.join(dir, 'conversations.json')
-  // Place → { tabs: [{ id, at }], last, folder, marks, derived }. `marks`: conversation id → its mark, closed ones too.
-  // `derived`: read from the files of an earlier version and not changed since. Only a changed place is written, so the
+  // Place → { tabs: [{ id, at }], last, folder, marks, derived }. `marks`: conversation id → { mark, at: when it was
+  // opened }, closed ones too. `derived`: read from the files of an earlier version and not changed since. Only a changed place is written, so the
   // earlier files count until then.
   const places = new Map()
   // Place → conversation id → what the journal and the callers say about it. None of it is stored.
@@ -70,7 +70,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       places.set(place, {
         tabs: saved.tabs.filter(tab => isId(tab?.id) && Number.isFinite(Date.parse(tab.at))).map(({ id, at }) => ({ id, at })),
         last: isId(saved.last) ? saved.last : null, folder: isId(saved.folder) ? saved.folder : null,
-        marks: Object.fromEntries(Object.entries(saved.marks ?? {}).filter(([id, mark]) => isId(id) && mark === YAMMY)),
+        marks: Object.fromEntries(Object.entries(saved.marks ?? {}).filter(([id, marked]) => isId(id) && marked?.mark === YAMMY && Number.isFinite(Date.parse(marked.at)))),
       })
     }
   }
@@ -90,7 +90,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
     return places.get(place)
   }
   const tabOf = (place, id) => places.get(place)?.tabs.find(tab => tab.id === id)
-  const markOf = (place, id) => places.get(place)?.marks[id] ?? null
+  const markOf = (place, id) => places.get(place)?.marks[id]?.mark ?? null
 
   function entryOf(place, id) {
     if (!known.has(place)) known.set(place, new Map())
@@ -106,7 +106,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
     const times = [entry.stored?.at, entry.at].filter(Boolean).sort()
     return {
       id: entry.id, title: entry.stored?.title ?? entry.first ?? '', state: entry.state, status: entry.status,
-      open: Boolean(tab), at: times.at(-1) ?? tab?.at ?? new Date(clock()).toISOString(), result: entry.result,
+      open: Boolean(tab), at: times.at(-1) ?? tab?.at ?? places.get(place)?.marks[entry.id]?.at ?? new Date(clock()).toISOString(), result: entry.result,
       mark: markOf(place, entry.id),
     }
   }
@@ -282,10 +282,10 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       const saved = await storeOf(place)
       const { conversations } = await saved.list({ limit: Infinity })
       const stored = new Map(conversations.map(entry => [entry.id, entry]))
-      const { tabs, last } = places.get(place) ?? { tabs: [], last: null }
-      // One that works or stands open can have nothing saved yet.
+      const { tabs, last, marks } = places.get(place) ?? { tabs: [], last: null, marks: {} }
+      // One that works, stands open or belongs to a run can have nothing saved yet.
       const live = [...known.get(place)?.values() ?? []].filter(({ state }) => state !== 'idle')
-      const ids = open ? tabs.map(({ id }) => id) : [...new Set([...stored.keys(), ...tabs.map(({ id }) => id), ...live.map(({ id }) => id)])]
+      const ids = open ? tabs.map(({ id }) => id) : [...new Set([...stored.keys(), ...tabs.map(({ id }) => id), ...live.map(({ id }) => id), ...Object.keys(marks)])]
       const all = ids.map(id => {
         const entry = entryOf(place, id)
         if (stored.has(id)) entry.stored = stored.get(id)
@@ -400,7 +400,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
     async startRun(place) {
       await storeOf(place)
       const id = addTab(place)
-      placeOf(place).marks[id] = YAMMY
+      placeOf(place).marks[id] = { mark: YAMMY, at: tabOf(place, id).at }
       save(place)
       announce(place, id)
       return record(place, entryOf(place, id))
@@ -419,9 +419,10 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       return id
     },
 
-    used(place, id) {
+    used(place, id, { fromServer = false } = {}) {
       const now = placeOf(place), open = tabOf(place, id)
       entryOf(place, id).sending = true
+      if (fromServer) return
       if (open && now.last === id && now.folder) return
       if (!open) now.tabs.push({ id, at: new Date(clock()).toISOString() })
       now.last = id

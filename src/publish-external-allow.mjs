@@ -105,7 +105,7 @@ const preview = value => pick(value, ['id', 'project', 'kind', 'name', 'url', 'o
 const rightsRequest = value => pick(value, ['id', 'project', 'kind', 'reason', 'at', 'state', 'conversation'])
 // Without the build and serve commands, which only a trusted device reads.
 const liveRequest = value => pick(value, ['id', 'project', 'conversation', 'commit', 'subject', 'ahead', 'at', 'state', 'reason'])
-const conversation = value => pick(value, ['id', 'title', 'state', 'status', 'open', 'at', 'result', 'removed'])
+const conversation = value => pick(value, ['id', 'title', 'state', 'status', 'open', 'at', 'result', 'mark', 'removed'])
 // Only the named fields of a topic, of an option and of an unsaved sketch. An older production server lists no unsaved one.
 function roomExhibits(value) {
   const view = ({ waiting, past }) => ({

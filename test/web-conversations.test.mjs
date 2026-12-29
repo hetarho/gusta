@@ -185,9 +185,19 @@ test('a run gets a marked conversation of its own beside an open empty one, and 
   assert.equal((await announced()).filter(({ data }) => data.id === run.id && data.mark === 'yammy').length, 1)
 })
 
+test('the server\'s own message reopens no tab and moves neither the conversation used last nor the project folder', async t => {
+  const { start: serve } = await server(t)
+  const { service } = serve(), run = await service.startRun(ROOM), closed = await service.startRun(ROOM)
+  await service.setOpen(ROOM, closed.id, false)
+  for (const { id } of [run, closed]) service.used(ROOM, id, { fromServer: true })
+  assert.deepEqual([(await service.list(ROOM, { open: true })).conversations.map(({ id }) => id), service.last(ROOM), service.folder(ROOM)], [[run.id], null, null])
+  service.used(ROOM, closed.id)
+  assert.deepEqual([service.last(ROOM), service.folder(ROOM)], [closed.id, closed.id])
+})
+
 test('the mark of a run stays through reading, closing and a new start, and ends once for every device', async t => {
   const { start: serve } = await server(t)
-  const first = serve(), { id } = await first.service.startRun(ROOM)
+  const first = serve(), { id, at } = await first.service.startRun(ROOM)
   await first.service.read(ROOM, id)
   // Closed before its first message, as the only tab: the run goes on, and an ordinary empty tab opens.
   assert.deepEqual([await first.service.setOpen(ROOM, id, false)].map(({ open, mark }) => [open, mark]), [[false, 'yammy']])
@@ -196,6 +206,11 @@ test('the mark of a run stays through reading, closing and a new start, and ends
   await first.service.dispose()
 
   const second = serve()
+  // The owner finds it among the past ones, with the time it was opened, and opens it from there.
+  const past = async () => (await second.service.list(ROOM)).conversations.filter(record => !record.open)
+  assert.deepEqual((await past()).map(record => [record.id, record.mark, record.at]), [[id, 'yammy', at]])
+  await delay(5)
+  assert.equal((await past())[0].at, at)
   assert.equal((await second.service.read(ROOM, id)).conversation.mark, 'yammy')
   assert.deepEqual([(await second.service.setOpen(ROOM, id, true)).mark, second.service.last(ROOM)], ['yammy', blank.id])
   const before = second.journal.since(0).at(-1).id

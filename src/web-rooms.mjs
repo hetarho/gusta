@@ -104,7 +104,8 @@ export function create(context) {
     conversations.setState(place, id, { state: 'question' })
   }
   // What is about to start something in a conversation: { room, talk, text }. `talk` is null while it is not known.
-  // `text`: of messages that left their engine for another one.
+  // `text`: of messages that left their engine for another one. `writes`: the conversation that a message of the owner is
+  // on its way to, until it is taken or refused.
   const onWay = new Set()
   async function underway(way, work) {
     onWay.add(way)
@@ -752,10 +753,11 @@ export function create(context) {
     if (entries.length || images.length) track(room, talk, session, session.engine.carry({ entries, images }), true)
   }
 
+  const keeps = talk => !talk.session?.engine && !disposed && paused()
   // Keeps a message or its image for the next server when a restart is near and no engine is open: one that opens could
   // outlast this server. Returns whether it did.
   function keep(room, talk, frame) {
-    if (talk.session?.engine || disposed || !paused()) return false
+    if (!keeps(talk)) return false
     if (frame.type === 'attach') {
       kept.attach(talk.key, frame)
       return true
@@ -1222,7 +1224,8 @@ export function create(context) {
     return done
   }
 
-  // Before the owner's message is accepted: the conversation is the owner's from here on, and a Yammy run there has ended.
+  // Just before the owner's message is accepted, never for one that is refused: the conversation is the owner's from here
+  // on, and a Yammy run there has ended.
   // Its tab loses the mark of the run in the same step (WEB-64). Answers { takeOver }, the line that tells the coordinator so,
   // or undefined where the planning agent holds nothing. A failure refuses the message, because the planning agent could still write.
   const takeOver = (room, talk) => inWriting(talk, async () => {
@@ -1248,7 +1251,8 @@ export function create(context) {
   // Gives the conversation a message of the planning agent of its Yammy run (ARCH-51). It starts a turn, or it is refused to
   // the caller alone with a `reason`: `text`: it is a command, too long or empty. `ended`: the run is over or the owner took the
   // conversation over, so the message is dropped. `busy`: a turn works, a message waits or a proposal is open.
-  // `paused`: the server is about to restart. A held room and a folder that does not fit refuse it as any message.
+  // An owner's message on its way counts as one that waits. `paused`: the server is about to restart. A held room and a
+  // folder that does not fit refuse it as any message.
   const plan = (id, text, conversation) => underway({ talk: null }, async way => {
     const room = way.room = await roomOf(id), refused = (talk, reason) => ({ ok: false, reason, ...view(room, talk) })
     if (!conversation) throw refuse(404, 'There is no such conversation.')
@@ -1258,7 +1262,7 @@ export function create(context) {
       way.talk = talk
     })
     if (!text.trim() || text.trim().startsWith('/')) return refused(talk, 'text')
-    const holds = () => paused() ? 'paused' : turning(talk) || talk.approval || talk.session?.waiting.size ? 'busy' : null
+    const holds = () => paused() ? 'paused' : turning(talk) || talk.approval || talk.session?.waiting.size || [...onWay].some(({ writes }) => writes === talk) ? 'busy' : null
     for (;;) {
       if (holds()) return refused(talk, holds())
       const session = await arrive(room, talk).catch(error => unlessStale(error, !stands(talk, checked)))
@@ -1338,8 +1342,10 @@ export function create(context) {
     // a turn that worked then has ended, that check does not count for the turn the message starts now (WEB-46).
     const begins = talk => frame.type === 'send' ? !(frame.images > 0) || !stands(talk, talk.session?.photosAt)
       : frame.type === 'attach' && frame.index === 0
+    const writes = frame.type === 'send' && Boolean(String(frame.text ?? '').trim() || frame.images > 0)
     let begun = false, checked
     const talk = await target(room, conversation, async talk => {
+      if (writes) way.writes = talk
       begun = starts(talk, frame)
       if (begun) checked = await checkKit(room, talk, works && !begins(talk))
       mark(talk)
@@ -1348,8 +1354,17 @@ export function create(context) {
       if (begun) way.talk = talk
     })
     if (works) sweepFor(room, talk)
-    // Not in the step above either. An image is no message yet.
-    const own = frame.type === 'send' && (String(frame.text ?? '').trim() || frame.images > 0) ? await takeOver(room, talk) : undefined
+    // Called where the message is about to be taken: a refused one leaves the Yammy run and its mark. An image is no message yet.
+    let own, claimed = !writes
+    const claim = async () => {
+      if (claimed) return
+      own = await takeOver(room, talk)
+      claimed = true
+    }
+    const keepFrame = async () => {
+      if (!claimed && keeps(talk) && kept.takes(talk.key, frame)) await claim()
+      return keep(room, talk, frame)
+    }
     // No engine has it yet, and a held room opens none.
     if (frame.type === 'withdraw' && !talk.session?.waiting.has(frame.id) && kept.find(talk.key, frame.id)) {
       kept.gone(talk.key, frame.id)
@@ -1359,14 +1374,19 @@ export function create(context) {
     // Not in the step above: the removal of a project waits for that one, and a slow read must not hold it.
     if (!begun && await restsHeld(room, talk, frame)) return view(room, talk)
     // A command into a turn that works waits in its engine.
-    if (!(works && busy(talk)) && waitsForTools(context.services.owner, frame)) {
+    const waitsNow = () => !(works && busy(talk)) && waitsForTools(context.services.owner, frame)
+    if (waitsNow()) {
       if (again) return HELD
+      await claim()
+    }
+    // The hold can have ended during the take-over.
+    if (!again && waitsNow()) {
       held.add(talk.key, { id, body: { ...frame, conversation: talk.id }, options: { external } })
       return view(room, talk)
     }
     // The engine would drop it without a word: the proposal ended with a turn or with the server that had it.
     if (again && frame.type === 'decision' && talk.approval?.id !== frame.id) throw refuse(409, proposalGone())
-    if (keep(room, talk, frame)) return view(room, talk)
+    if (await keepFrame()) return view(room, talk)
     const ready = async () => {
       if (begins(talk)) return arrive(room, talk)
       if (frame.type === 'decision') await proposalStands(room, talk)
@@ -1387,12 +1407,17 @@ export function create(context) {
       // The move can begin while the engine opens. The engine takes what is kept if it still comes to that.
       if (works) {
         await Promise.race([opening, context.services.owner?.pausing?.() ?? opening])
-        if (keep(room, talk, frame)) return view(room, talk)
+        if (await keepFrame()) return view(room, talk)
       }
       session = await opening
       // While it opened, a trusted device can have closed it and ended the mark with a new conversation.
       mark(talk)
-      if (session && !stale()) break
+      if (session && !stale()) {
+        // One that the engine refuses goes there too: the engine says why.
+        if (claimed || !(session.engine.takes?.(frame) ?? true)) break
+        await claim()
+        if (talk.session === session && !stale()) break
+      }
       checked = await checkAgain(room, talk)
     }
     if (frame.type === 'attach' && frame.index === 0) session.photosAt = checked
@@ -1479,20 +1504,27 @@ export function create(context) {
         if (!isFree(talk)) return
         checked = await checkKit(room, talk)
         markFor(room, talk)
-        conversations.used(room.place, talk.id)
+        conversations.used(room.place, talk.id, { fromServer })
+        if (!fromServer) way.writes = talk
         admitted = true
         way.talk = talk
       })
       const free = () => admitted && isFree(talk)
       if (!free()) return { ok: false, ...view(room, talk) }
-      const own = fromServer ? undefined : await takeOver(room, talk)
+      let own, claimed = fromServer
       for (;;) {
         const session = await arrive(room, talk).catch(error => unlessStale(error, !stands(talk, checked)))
         // Opening can show a question. A run that still works shows when the engine refuses.
         if (!free()) return { ok: false, ...view(room, talk) }
         markFor(room, talk)
         // A turn of another message can have begun and ended while it opened.
-        if (session && stands(talk, checked)) return deliver(room, talk, session, { type: 'send', text }, own)
+        const ready = () => session && talk.session === session && stands(talk, checked)
+        if (ready() && !claimed && (session.engine.takes?.({ type: 'send', text }) ?? true)) {
+          own = await takeOver(room, talk)
+          claimed = true
+          if (!free()) return { ok: false, ...view(room, talk) }
+        }
+        if (ready()) return deliver(room, talk, session, { type: 'send', text }, own)
         checked = await checkAgain(room, talk)
       }
     }),

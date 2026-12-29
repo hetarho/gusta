@@ -276,7 +276,8 @@ import { ENV } from './env-names.mjs'
  *   is the last. It is not the one used last and does not take the project folder.
  * @property {(place: string, id: string) => void} unmark the owner wrote there: the mark ends for good
  * @property {(place: string, id?: string) => Promise<string | null>} resolve checks an id from outside. Without one: `last`.
- * @property {(place: string, id: string) => void} used a message goes into it: it becomes a tab and the one used last
+ * @property {(place: string, id: string, options?: {fromServer?: boolean}) => void} used a message goes into it: it becomes a tab
+ *   and the one used last. With `fromServer` it is the server's own message, which only keeps it from counting as empty.
  * @property {(place: string, id: string, now: {state: RoomState, status?: string}) => void} setState
  *   not stored. A new status alone announces nothing.
  * @property {() => {place: string, id: string}[]} asking the conversations whose last answer has option buttons and that no

@@ -202,11 +202,12 @@ test('the owner\'s message while the conversation opens for the planning agent t
   const planned = plan('plan it')
   await opening.promise
   const mine = say('mine')
-  for (let n = 0; (await state()).run.state === 'working'; n++) { assert.ok(n < 200); await delay(10) }
-  // Taken over before the message is accepted: the conversation is not open yet.
-  assert.deepEqual(frames('start'), [])
+  await delay(50)
+  // Nothing is accepted before the conversation is open, so the run is not over yet.
+  assert.deepEqual([frames('start'), (await state()).run.state], [[], 'working'])
   opens.resolve()
   await mine
+  assert.equal((await state()).run.state, 'taken')
   assert.match((await planned).reason, /^(ended|busy)$/)
   await answers(1)
   assert.deepEqual(frames('start').map(({ text, author }) => [text, author]), [['mine', undefined]])
@@ -245,6 +246,36 @@ test('a take-over that fails refuses the message with the reason, and an ended r
   assert.deepEqual([run.state, Boolean(run.takenAt), held], ['complete', true, []])
 })
 
+test('a message that is refused leaves the run and its mark, and the next accepted one ends both', async t => {
+  const room = setup(t), rooms = room.start(), { conversations } = room.context.services, place = `room:${room.id}`
+  const { id: conversation } = await conversations.startRun(place)
+  await room.run(conversation)
+  const say = frame => rooms.receive(room.id, { type: 'send', conversation, ...frame })
+  const now = async () => [(await room.state()).run.state, (await conversations.read(place, conversation)).conversation.mark]
+  // The engine did not get the photo, the text is too long, or it is an approval by hand.
+  for (const frame of [{ text: 'look', images: 1 }, { text: 'x'.repeat(24001) }, { text: '/approve' }]) await assert.rejects(say(frame), { statusCode: 409 })
+  assert.deepEqual([await now(), room.frames('start')], [['working', 'yammy'], []])
+  // The engine cannot open.
+  const open = room.context.deps.editorChat
+  await rooms.dispose()
+  let broken = true
+  room.context.deps.editorChat = async options => {
+    if (broken) throw new Error('no tool')
+    return open(options)
+  }
+  const next = room.start(), again = room.context.services.conversations
+  await assert.rejects(next.receive(room.id, { type: 'send', conversation, text: 'mine' }))
+  assert.deepEqual([(await room.state()).run.state, (await again.read(place, conversation)).conversation.mark], ['working', 'yammy'])
+  broken = false
+  // The planning agent still writes there. A command into its turn is refused, and a message is taken.
+  assert.equal((await next.send(room.id, 'work on it', conversation, { author: PLANNER })).ok, true)
+  await next.receive(room.id, { type: 'send', conversation, text: '/help' })
+  assert.equal((await room.state()).run.state, 'working')
+  await next.receive(room.id, { type: 'send', conversation, text: 'finish' })
+  assert.deepEqual([(await room.state()).run.state, (await again.read(place, conversation)).conversation.mark], ['taken', null])
+  await room.answers(1)
+})
+
 for (const external of [false, true]) {
   test(`the first accepted message of the owner from ${external ? 'an external' : 'a trusted'} device ends the mark of the tab`, async t => {
     const room = setup(t), rooms = room.start(), { conversations } = room.context.services, place = `room:${room.id}`
@@ -256,6 +287,8 @@ for (const external of [false, true]) {
     await rooms.send(room.id, 'The server says so.', conversation, { fromServer: true })
     await room.answers(2)
     assert.equal(await mark(), 'yammy')
+    // The server's message made it neither the one used last nor that of the project folder.
+    assert.deepEqual([conversations.last(place), conversations.folder(place)], [null, null])
     const say = () => rooms.receive(room.id, { type: 'send', text: 'mine', conversation }, { external })
     const good = readFileSync(room.runFile, 'utf8')
     writeFileSync(room.runFile, '{')

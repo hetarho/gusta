@@ -60,7 +60,15 @@ export function keptMessages({ env, name, fs = nodeFs }) {
   const staged = new Map()
   const set = (key, entries) => entries.length ? kept.set(key, entries) : kept.delete(key)
   const due = key => (kept.get(key) ?? []).filter(({ left }) => !left)
+  // Whether `take` would keep the frame.
+  function takes(key, { text, images: count = 0 }) {
+    if (typeof text !== 'string') return false
+    const typed = typedText(text), images = staged.get(key) ?? []
+    return count === images.length && Boolean(typed || images.length) && !typed.startsWith('/') &&
+      [...due(key).map(entry => entry.text), typed].join('\n\n').length <= MESSAGE_LIMIT
+  }
   return {
+    takes,
     keys: () => [...kept.keys()],
     // Those that the next turn of the conversation takes.
     due,
@@ -74,10 +82,9 @@ export function keptMessages({ env, name, fs = nodeFs }) {
     // Keeps a `send` frame that arrives while no turn may start and its conversation has no engine: opening one could
     // outlast the server. Returns the entry, or null for what only an engine can take or refuse. `author`: from the caller
     // in the server. One that the frame names counts for nothing.
-    take(key, { text, images: count = 0, key: sent }, { author } = {}) {
-      const typed = typeof text === 'string' ? typedText(text) : '', images = staged.get(key) ?? []
-      if (typeof text !== 'string' || count !== images.length || !typed && !images.length || typed.startsWith('/') ||
-        [...due(key).map(entry => entry.text), typed].join('\n\n').length > MESSAGE_LIMIT) return null
+    take(key, message, { author } = {}) {
+      if (!takes(key, message)) return null
+      const { text, key: sent } = message, typed = typedText(text), images = staged.get(key) ?? []
       const entry = { id: randomUUID(), text: typed, images, ...marked(author), ...(Number.isSafeInteger(sent) ? { key: sent } : {}) }
       staged.delete(key)
       set(key, [...kept.get(key) ?? [], entry])

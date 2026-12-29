@@ -123,7 +123,7 @@ test('a decision passes only for a known proposal', () => {
 })
 
 const request = (project, state) => ({ id: `${project}-${state}`, project, kind: 'other', reason: 'why', at: 'T', state })
-const record = (id, more) => ({ id, title: 't', state: 'idle', status: '', open: true, at: 'T', result: 3, ...more })
+const record = (id, more) => ({ id, title: 't', state: 'idle', status: '', open: true, at: 'T', result: 3, mark: 'yammy', ...more })
 const secret = { answer: 'always', words: 'secret', result: 'secret' }
 const noticeData = (kind, id = 'a') => ({
   project: id && { id, name: id, root: '/secret' }, kind, summary: 's', links: { room: `/rooms/${id}`, report: 'spec/reports/r.md', previews: ['u'], accounts: true }, at: 'T', alert: 'question',

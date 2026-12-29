@@ -415,7 +415,8 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   let waiting = []
   // The working turn is a cut one that goes on after a restart.
   let goingOn = false
-  const joined = entries => entries.map(entry => entry.text).join('\n\n')
+  const fits = entries => entries.map(entry => entry.text).join('\n\n').length <= MESSAGE_LIMIT
+  const tooMuch = () => t('Waiting messages can contain up to 24,000 characters in total.', '대기 중인 메시지는 모두 합쳐 24,000자까지 보낼 수 있습니다.')
   // The working turn's own message and those passed to its session, in the order sent.
   // Frames: `passed` { id, text }, then { id, read: true, written } or { id, returned: true }, which starts to wait under its id.
   let sent = []
@@ -428,9 +429,6 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   const passable = () => waiting.filter(entry => !entry.images.length)
   function take(message, images, line) {
     const text = typedText(message.text)
-    if (!text && !images.length) return
-    // Joined with other messages, a command would no longer be one.
-    if (text.startsWith('/')) return send({ type: 'notice', text: t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.') })
     const entry = { id: randomUUID(), text, images, ...(Number.isSafeInteger(message.key) ? { key: message.key } : {}), ...(line ? { line } : {}) }
     place(entry)
     // Behind a message that waits to be passed it waits too: the session gets them in the order sent.
@@ -441,16 +439,14 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   const announce = entry => send(waitingFrame(entry))
   function hold(entry) {
     // Unread messages may come back and wait too.
-    if (joined([...unread(), ...waiting, entry]).length > MESSAGE_LIMIT) {
-      return send({ type: 'notice', text: t('Waiting messages can contain up to 24,000 characters in total.', '대기 중인 메시지는 모두 합쳐 24,000자까지 보낼 수 있습니다.') })
-    }
+    if (!fits([...unread(), ...waiting, entry])) return send({ type: 'notice', text: tooMuch() })
     waiting.push(entry)
     announce(entry)
   }
   // Returns false when the message has to wait. `leave` is called first when it does not.
   function pass(entry, leave) {
     // A turn stays within the length of one message.
-    if (!passes || !active || paused() || joined([...sent, entry]).length > MESSAGE_LIMIT) return false
+    if (!passes || !active || paused() || !fits([...sent, entry])) return false
     try {
       const taken = chat.pass(entry.text, before => {
         entry.read = true
@@ -562,19 +558,35 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     if (!line || line.startsWith('/') || line.length > MESSAGE_LIMIT || disposed || active || paused() || chat.pending || waiting.length) return false
     return turn(line, { author: PLANNER }).then(() => true)
   }
+  // Whether a message waits now or is passed to the working turn. A command between turns runs or is refused at once.
+  const queues = text => Boolean(active || (paused() || chat.pending || waiting.length) && !text.trim().startsWith('/'))
+  // Why a `send` frame is not taken now, '' for one that says nothing, null for one that is taken.
+  function refusal({ text, images: count = 0 }) {
+    if (count !== staged.length) return t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.')
+    const typed = typeof text === 'string' ? typedText(text) : ''
+    if (typeof text !== 'string' || !typed && !staged.length) return ''
+    if (queues(text)) {
+      // Joined with other messages, a command would no longer be one.
+      if (typed.startsWith('/')) return t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.')
+      const entry = { text: typed }, passed = passes && active && !paused() && !staged.length && !passable().length && fits([...sent, entry])
+      return passed || fits([...unread(), ...waiting, entry]) ? null : tooMuch()
+    }
+    if (paused()) return t('The server is about to restart. Send this again after it.', '서버가 곧 재시작됩니다. 재시작이 끝난 뒤 다시 보내세요.')
+    if (typed === '/approve' && !staged.length) return t('Review the plan and use the Approve button.', '실행안을 읽고 승인 버튼을 눌러 주세요.')
+    return typed.length > MESSAGE_LIMIT ? t('Messages can contain up to 24,000 characters.', '메시지는 24,000자까지 보낼 수 있습니다.') : null
+  }
   async function submit(message, takeOver) {
-    const images = message.type === 'send' ? staged : []
+    if (disposed) return void (staged = [])
+    const sends = message.type === 'send', refused = sends ? refusal(message) : null
+    const images = sends ? staged : []
     staged = []
-    if (disposed) return
-    // Between turns a message waits only for the decision on an open proposal, behind those that already do (ARCH-13), or
-    // while the caller lets no turn start.
-    // A command runs or is refused at once.
-    if (message.type === 'send' && (message.images ?? 0) !== images.length) {
-      send({ type: 'notice', text: t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })
+    if (refused !== null) {
+      if (refused) send({ type: 'notice', text: refused })
       return
     }
-    if (message.type === 'send' && typeof message.text === 'string' &&
-      (active || (paused() || chat.pending || waiting.length) && !message.text.trim().startsWith('/'))) return take(message, images, takeOver)
+    // Between turns a message waits only for the decision on an open proposal, behind those that already do (ARCH-13), or
+    // while the caller lets no turn start.
+    if (sends && queues(message.text)) return take(message, images, takeOver)
     if (active) return
     if (paused()) {
       send({ type: 'notice', text: t('The server is about to restart. Send this again after it.', '서버가 곧 재시작됩니다. 재시작이 끝난 뒤 다시 보내세요.') })
@@ -589,17 +601,8 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
         return
       }
       line = message.approve ? '/approve' : '/cancel'
-    } else if (message.type !== 'send' || typeof line !== 'string' || !line.trim() && !images.length) return
-    const typed = typedText(line)
-    line = withLabels(typed, images.length)
-    if (message.type === 'send' && line === '/approve') {
-      send({ type: 'notice', text: t('Review the plan and use the Approve button.', '실행안을 읽고 승인 버튼을 눌러 주세요.') })
-      return
-    }
-    if (typed.length > MESSAGE_LIMIT) {
-      send({ type: 'notice', text: t('Messages can contain up to 24,000 characters.', '메시지는 24,000자까지 보낼 수 있습니다.') })
-      return
-    }
+    } else if (!sends) return
+    line = withLabels(typedText(line), images.length)
     return turn(line, { approved: line === '/approve' ? approval : null, expectedDecision: message.expectedDecision, images, takenOver: Boolean(takeOver) })
   }
   // `takenOver`: the owner's message ended the Yammy run here. The line of `receive` says so in place of its status.
@@ -714,6 +717,8 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       if (message.type === 'withdraw') return withdraw(message)
       return submit(message, takeOver)
     },
+    // Whether it would take this `send` frame now, for a caller that must know before it hands the frame over.
+    takes: message => !disposed && refusal(message) === null,
     waits, release, carry, park,
     dispose() { disposed = true; waiting = []; clearTimeout(timer); dropHeld(); unwatch(); active?.abort(); discovery.abort() },
   }
