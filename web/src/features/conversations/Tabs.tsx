@@ -56,7 +56,7 @@ function Tab({ lang, stream, record, mark, shown, stop, blocked, reduced, show, 
   const title = titleOf(lang, record);
   return (
     // A closed tab that still fades takes no press.
-    <motion.div ref={ref} role="presentation" className="conversation-tab" data-shown={shown} inert={!useIsPresent()}
+    <motion.div ref={ref} role="presentation" className="conversation-tab" data-shown={shown} data-mark={record.mark} inert={!useIsPresent()}
       layout={reduced ? false : 'position'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       transition={{ duration: reduced ? REDUCED_FADE : MOVE, ease: SURFACE_EASE }}
       // The middle button of a mouse closes a tab, as in a browser. It would start to scroll the line.
@@ -68,6 +68,8 @@ function Tab({ lang, stream, record, mark, shown, stop, blocked, reduced, show, 
           {mark ? <span className="tab-mark" data-state={mark} aria-hidden="true">{mark === 'question' && '?'}</span> : <TalkIcon />}
         </span>
         <span className="tab-title">{title}</span>
+        {/* The colour is never the only sign of a Yammy run (WEB-64). */}
+        {record.mark && <span className="tab-word"><span className="sr-only">, </span>{t(lang, 'yammy')}</span>}
         {mark && <span className="sr-only">, {t(lang, stateTexts[mark])}</span>}
       </button>
       {close && (

@@ -252,6 +252,12 @@
     --tile-wall: url('/walls/wall-ebony.354943fb.webp');
     --cornice: url('/walls/cornice-ebony.f37a1b3d.webp');
   }
+  /* The colour of a Yammy run (WEB-64): its words and edges, and the fill they stand on, in a depth of each theme's own. Like the warning
+     colour they are the client's and not in the owner's catalogue. An unknown theme draws walnut's. */
+  :root { --tone-yammy: #d3bdf5; --tone-yammy-fill: #3a2949; }
+  :root[data-theme="midnight"] { --tone-yammy: #cbbcff; --tone-yammy-fill: #2f2a5c; }
+  :root[data-theme="forest"] { --tone-yammy: #d2c0f7; --tone-yammy-fill: #352c4b; }
+  :root[data-theme="ebony"] { --tone-yammy: #cfbff5; --tone-yammy-fill: #33294a; }
   /* The gilt rail of the notice panel. */
   :root {
     --piece-gilt: url('/walls/gilt-cap.4709ee3a.webp');
@@ -652,6 +658,7 @@
     --strip: color-mix(in srgb, var(--color-canvas) 72%, var(--color-panel));
     --strip-foot: linear-gradient(to top, var(--stage-edge) 1px, rgb(0 0 0 / 0.34) 1px, transparent 0.625rem);
     --tab-fill: rgb(255 240 214 / 0.055);
+    --yammy-lit: color-mix(in srgb, var(--tone-yammy-fill) 86%, var(--tone-yammy));
     --tab-width: 13rem;
     --tab-least: 8rem;
     --tab-least-shown: 9rem;
@@ -695,6 +702,11 @@
   }
   .conversation-tab[data-shown="true"] { @apply font-semibold text-ink; min-width: var(--tab-least-shown); border-color: var(--stage-edge); background-color: var(--stage); }
   @media (hover: hover) { .conversation-tab:not([data-shown="true"]):hover { @apply text-ink; background-color: color-mix(in srgb, var(--color-ink) 12%, transparent); } }
+  /* The tab of a Yammy run, until the owner writes in it. The shown one is lit in the same colour. */
+  .conversation-tab[data-mark="yammy"] { border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); background-color: var(--tone-yammy-fill); }
+  .conversation-tab[data-mark="yammy"][data-shown="true"] { border-color: var(--tone-yammy); background-color: var(--yammy-lit); }
+  @media (hover: hover) { .conversation-tab[data-mark="yammy"]:not([data-shown="true"]):hover { background-color: var(--yammy-lit); } }
+  .tab-word { @apply mr-1 shrink-0 type-caption font-semibold; color: var(--tone-yammy); }
   /* A thin line between two that are recessed. */
   .conversation-tab:not([data-shown="true"]) + .conversation-tab:not([data-shown="true"])::before {
     content: ""; @apply pointer-events-none absolute -left-px w-px; inset-block: 28%;
@@ -946,6 +958,9 @@
     background-color: var(--glass-gold);
     box-shadow: var(--depth-thin);
   }
+  /* What the planning agent of a Yammy run wrote stands on the owner's side and is not the owner's word (ARCH-51). */
+  .planner-message { border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); background-color: var(--tone-yammy-fill); }
+  .planner-mark { @apply type-secondary font-semibold; color: var(--tone-yammy); }
   /* The muted tone does not hold on the gold tint. */
   .owner-message :is(.waiting-mark, .passed-mark) { color: var(--color-ink); }
   /* How a turn without an answer ended is no quiet mark. */

@@ -28,15 +28,15 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
   const { messages } = conversation;
   const rightsEnds = rights && toldEnds(messages, rights.finished);
   const publishEnds = publishes && toldEnds(messages, publishes.finished, publishEnd);
-  const afterTranscript = [...conversation.waiting ?? [], ...outgoing].map(({ text }) => ({ who: 'user', text }));
-  const list = messages.map(({ who, text, choices, several, passed, ended, at }, index) => {
+  const afterTranscript = [...conversation.waiting ?? [], ...outgoing].map(({ text, author }: { text: string; author?: Message['author'] }) => ({ who: 'user', text, author }));
+  const list = messages.map(({ who, text, author, choices, several, passed, ended, at }, index) => {
     const right = rightsEnds?.get(index);
     if (right) return <Fragment key={`rights-${right.id}`}>{rights!.card(right)}</Fragment>;
     const publish = publishEnds?.get(index);
     if (publish) return <Fragment key={`publish-${publish.id}`}>{publishes!.card(publish)}</Fragment>;
     return (
-      <article className={who === 'user' ? 'message owner-message' : 'message'}
-        aria-label={t(lang, who === 'user' ? 'you' : 'coordinator')} key={index}>
+      <article {...(who === 'user' ? sideOf(lang, author) : { className: 'message', 'aria-label': t(lang, 'coordinator') })} key={index}>
+        <Planner lang={lang} author={author} />
         {formatText(text, actions)}
         {at && timeOfDay(at, lang) && <time className="passed-mark answer-time" dateTime={at}>{timeOfDay(at, lang)}</time>}
         {choices && <Choices lang={lang} options={choices} several={several} later={[...messages.slice(index + 1), ...afterTranscript]}
@@ -54,8 +54,9 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
     <div className="message-list">
       {list}
       {conversation.error && <p className="error" role="alert">{conversation.error}</p>}
-      {conversation.waiting?.map(({ id, text, photos }) => (
-        <article className="message owner-message waiting-message" aria-label={t(lang, 'you')} key={id}>
+      {conversation.waiting?.map(({ id, text, author, photos }) => (
+        <article {...sideOf(lang, author, 'waiting-message')} key={id}>
+          <Planner lang={lang} author={author} />
           {formatText(text, actions)}
           <Photos lang={lang} photos={photos} />
           <div className="waiting-mark">
@@ -78,6 +79,14 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
     </div>
   );
 }
+
+/** A message on the owner's side. One of the planning agent stands there too, in its own colour and with its name (WEB-64). */
+const sideOf = (lang: Language, author: Message['author'], more = '') => ({
+  className: ['message owner-message', author && 'planner-message', more].filter(Boolean).join(' '),
+  'aria-label': t(lang, author ? 'planningAgent' : 'you'),
+});
+const Planner = ({ lang, author }: { lang: Language; author: Message['author'] }) =>
+  author && <div className="planner-mark">{t(lang, 'planningAgent')}</div>;
 
 /** The time of day an answer was written, in the interface language. '' for a time that cannot be read. */
 export function timeOfDay(at: string, lang: Language) {
@@ -107,7 +116,7 @@ function Choices({ lang, options, several, later, open, choose, held }: {
   lang: Language; options: string[]; several?: boolean; later: Message[]; open: boolean; choose?: (option: string) => void; held?: boolean;
 }) {
   const [ticked, setTicked] = useState<readonly number[]>([]);
-  const answer = later.find(({ who }) => who === 'user')?.text;
+  const answer = later.find(({ who, author }) => who === 'user' && !author)?.text;
   const answered = answer === undefined ? [] : several ? answerLines(answer) : [answer.trim()];
   const ticking = several && answer === undefined;
   const off = held || !open;

@@ -57,7 +57,7 @@ gusta-registered: true
 | T802 | A planning agent session writes the next message | ARCH | T800 T789 | todo |
 | T805 | The server holds the talk of a Yammy run | ARCH WEB | T802 T803 T804 T801 | todo |
 | T806 | The server starts a due Yammy run | ARCH WEB | T805 | todo |
-| T807 | The web client marks the planning agent and its tab | WEB ARCH | T804 T784 T799 T803 | todo |
+| T807 | The web client marks the planning agent and its tab | WEB ARCH | T804 T784 T799 T803 | doing@261229.yamrun1 |
 | T808 | Yammy now opens the conversation of the run | WEB | T805 T807 | todo |
 | T809 | Project settings set the interval, and a view marks the planning agent's pick | WEB ARCH | T798 T804 T780 T813 | todo |
 | T810 | The editor and the terminal chat name the planning agent | ARCH | T805 T803 | todo |

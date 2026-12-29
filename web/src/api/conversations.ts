@@ -1,7 +1,7 @@
 // The conversations of the lobby and of each room (WEB-39, WEB-40): the server's records and pages, checked, and
 // the names this page keeps them under. A place is named by its stream.
 import {
-  answerMessage, emptyConversation, reduceConversation, serverLine, withKeptText,
+  answerMessage, authorOf, emptyConversation, reduceConversation, serverLine, withKeptText,
   type ChatFrame, type Conversation, type Message, type TurnPart,
 } from '../chat/reduce';
 import type { Attachment } from '../features/attach/image';
@@ -18,6 +18,8 @@ export type ConversationRecord = {
   at: string;
   /** The event id of its last ended turn or run. */
   result: number | null;
+  /** The conversation of a Yammy run until the owner's first message there (WEB-64). */
+  mark?: 'yammy';
 };
 export type ConversationList = {
   conversations: ConversationRecord[]; next: string | null; last: string | null;
@@ -88,11 +90,11 @@ const cursorOf = (value: unknown) => typeof value === 'string' && value ? value 
 const eventId = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) ? value : null;
 
 export function readConversationRecord(data: unknown): ConversationRecord | undefined {
-  const { id, title, state, status, open, at, result } = fields(data);
+  const { id, title, state, status, open, at, result, mark } = fields(data);
   if (typeof id !== 'string' || !UUID.test(id)) return undefined;
   return {
     id, title: textOf(title), state: roomStates.find((entry) => entry === state) ?? 'idle', status: textOf(status),
-    open: open === true, at: textOf(at), result: eventId(result),
+    open: open === true, at: textOf(at), result: eventId(result), ...(mark === 'yammy' ? { mark } : {}),
   };
 }
 
@@ -118,13 +120,20 @@ const toldLines = (data: unknown) => {
   return lines.length ? { told: lines } : {};
 };
 
+// One for each message, or none where all are the owner's (ARCH-51).
+function readAuthors(messages: unknown[], data: unknown): Pick<TurnPart, 'authors'> {
+  if (!Array.isArray(data)) return {};
+  const authors = messages.map((_, index) => authorOf(data[index] ?? null).author ?? 'owner');
+  return authors.includes('planner') ? { authors } : {};
+}
+
 // All or none: the joined texts take the place of parts that cannot be read.
 function readParts(data: unknown): TurnPart[] | undefined {
   if (!Array.isArray(data) || !data.length) return undefined;
   // An answer that followed the end of background work has no message (ARCH-13).
-  const parts = data.map(fields).flatMap(({ messages, text, at, told }) =>
+  const parts = data.map(fields).flatMap(({ messages, authors, text, at, told }) =>
     Array.isArray(messages) && (messages.length || (typeof text === 'string' && text)) && messages.every((message) => typeof message === 'string')
-      ? [{ messages: messages as string[], ...(typeof text === 'string' ? { text, ...(typeof at === 'string' ? { at } : {}) } : {}), ...toldLines(told) }] : []);
+      ? [{ messages: messages as string[], ...readAuthors(messages, authors), ...(typeof text === 'string' ? { text, ...(typeof at === 'string' ? { at } : {}) } : {}), ...toldLines(told) }] : []);
   return parts.length === data.length ? parts : undefined;
 }
 
@@ -167,8 +176,8 @@ const toldMessages = (told: string[] = []): Message[] => told.map(serverLine);
 
 export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({
   told, request, provider = 'assistant', answer, ended, written, parts = [{ messages: [request], text: ended ? written : answer }],
-}) => [...toldMessages(told), ...parts.flatMap(({ messages, text, at, told: during }, index) => {
-  const said = messages.map((message) => ({ who: 'user', text: message })), lines = toldMessages(during);
+}) => [...toldMessages(told), ...parts.flatMap(({ messages, authors, text, at, told: during }, index) => {
+  const said = messages.map((message, of) => ({ who: 'user', text: message, ...authorOf(authors?.[of]) })), lines = toldMessages(during);
   if (!ended || index < parts.length - 1) return [...said, ...lines, ...(text ? [{ who: provider, text, ...(at ? { at } : {}) }] : [])];
   // How it ended stands below the last text, or without one on the last message. A part without a message has its text alone.
   const end = said.at(-1);
@@ -183,9 +192,10 @@ export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({
 export function conversationOfPage(turns: Turn[], { standing, frames, told }: Pick<ConversationPage, 'standing' | 'frames' | 'told'>,
   previous?: Conversation, seen = Infinity): Conversation {
   const last = turns.at(-1);
+  const planned = last?.parts?.some(({ authors }) => authors);
   let shown: Conversation = {
     ...emptyConversation, messages: turnMessages(turns), speaker: turns.findLast(({ provider }) => provider)?.provider,
-    asked: last?.request, images: previous?.images, finished: previous?.finished, reply: previous?.reply,
+    asked: planned ? undefined : last?.request, images: previous?.images, finished: previous?.finished, reply: previous?.reply,
   };
   let answered = false;
   function take({ id, at, data }: FrameEvent) {
@@ -205,10 +215,10 @@ export function conversationOfPage(turns: Turn[], { standing, frames, told }: Pi
       if (last?.answer && !error && (text.trim() || choices?.length)) {
         // The record has the text of the options, the frame has them as buttons.
         const parts: TurnPart[] = (event.data.parts ?? [{ messages: [last.request], text }])
-          .map((part, index) => ({ ...part, told: last.parts?.[index]?.told })), end = parts.at(-1)!;
+          .map((part, index) => ({ ...part, authors: part.authors ?? last.parts?.[index]?.authors, told: last.parts?.[index]?.told })), end = parts.at(-1)!;
         shown = { ...shown, messages: [
           ...messages.slice(0, -turnMessages([last]).length),
-          ...turnMessages([{ ...last, parts: [...parts.slice(0, -1), { messages: end.messages, told: end.told }] }]),
+          ...turnMessages([{ ...last, parts: [...parts.slice(0, -1), { messages: end.messages, authors: end.authors, told: end.told }] }]),
           ...answerMessage(end.text, choices, end.at, several),
         ] };
       }

@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
+// @ts-expect-error jsdom ships no types.
+import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { formatText } from './format';
 import { Messages } from './Messages';
-import { emptyConversation } from './reduce';
+import { emptyConversation, type Message } from './reduce';
 
 it('renders text blocks and link labels while keeping markup inert', () => {
   const input = [
@@ -105,4 +107,25 @@ it('draws kept text that ends inside a table or a code block without breaking th
   expect(articles[2]).toMatch(/<pre><code>npm te<\/code><\/pre><div class="passed-mark ended-mark">Failed/);
   expect(articles[1]).toContain('<p>Next</p>');
   expect(articles[4]).toContain('<strong>Done</strong>');
+});
+
+it('stands a message of the planning agent on the owner\'s side with its name, and never as the owner\'s answer (ARCH-51)', () => {
+  const messages = [
+    { who: 'assistant', text: 'Which one?', choices: ['A', 'B'] }, { who: 'user', text: 'A', author: 'planner' as const },
+  ];
+  const draw = (lang: 'en' | 'ko', more: Message[] = []) => new JSDOM(renderToStaticMarkup(<Messages lang={lang} online actions={{}}
+    withdraw={() => {}} choose={() => {}} conversation={{ ...emptyConversation, messages: [...messages, ...more] }} />)).window.document;
+  const page = draw('en');
+  const planned = page.querySelector('.planner-message')!;
+  expect(planned.classList.contains('owner-message')).toBe(true);
+  expect(planned.getAttribute('aria-label')).toBe('planning agent');
+  expect(planned.firstElementChild!.textContent).toBe('planning agent');
+  expect(draw('ko').querySelector('.planner-message')!.getAttribute('aria-label')).toBe('기획 에이전트');
+  expect(page.querySelector('.chosen')).toBeNull();
+  expect([...page.querySelectorAll('.choices button')].every((button) => !button.hasAttribute('disabled'))).toBe(true);
+  // The owner's own answer behind it is the one that is shown.
+  const answered = draw('en', [{ who: 'user', text: 'B' }]);
+  expect(answered.querySelector('.chosen')!.textContent).toContain('B');
+  expect(answered.querySelectorAll('.planner-mark')).toHaveLength(1);
+  expect(answered.querySelector('.owner-message:not(.planner-message)')!.getAttribute('aria-label')).toBe('You');
 });

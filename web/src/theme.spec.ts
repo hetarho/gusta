@@ -372,6 +372,39 @@ it.each(names)('%s: keeps every text readable on the wall, the light, the paper 
   expect(least, place).toBeGreaterThanOrEqual(4.5);
 });
 
+it.each(names)('%s: keeps the colour of a Yammy run readable and apart from the accent (WEB-64)', (name) => {
+  const root = name === fallback ? ':root' : `:root[data-theme="${name}"]`;
+  const own = declared(rules.split(`\n  ${root} { --tone-yammy:`)[1]?.split('}')[0].replace(/^/, '--tone-yammy:') ?? '');
+  expect(Object.keys(own)).toEqual(['tone-yammy', 'tone-yammy-fill']);
+  const tokens = { ...ofTheme(name), 'color-yammy': own['tone-yammy'], 'color-yammy-fill': own['tone-yammy-fill'] };
+  const fill = colour(tokens, 'yammy-fill'), lit = paint(tokens, shared('yammy-lit'))[0];
+  const [air, alpha] = strength('light-air');
+  for (const ground of [fill, lit]) {
+    for (const text of ['yammy', 'ink', 'muted']) {
+      // A recessed tab has the muted tone on the fill, and the shown one and one under the pointer the ink on the lit fill.
+      if (text === 'muted' && ground === lit) continue;
+      expect(ratio(colour(tokens, text), ground), text).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(over(air, alpha, colour(tokens, text)), over(air, alpha, ground)), `${text} under the lamp`).toBeGreaterThanOrEqual(4.5);
+    }
+    // The marks of the states are told from the tab.
+    for (const mark of ['accent', 'warning', 'muted', 'positive']) expect(ratio(colour(tokens, mark), ground), mark).toBeGreaterThanOrEqual(3);
+  }
+  // The gold is warm, with the least blue. This one has the most, so it is neither the accent nor the ring of a working conversation.
+  const [r, g, b] = colour(tokens, 'yammy'), [red, green, blue] = colour(tokens, 'accent');
+  expect(b).toBeGreaterThan(Math.max(r, g));
+  expect(blue).toBeLessThan(Math.min(red, green));
+});
+
+it('gives a Yammy tab a fill, an edge and a word of its colour, and a planning agent\'s message the same', () => {
+  for (const selector of ['.conversation-tab[data-mark="yammy"]', '.planner-message']) {
+    expect(bodies(selector)).toContain('background-color: var(--tone-yammy-fill);');
+    expect(bodies(selector)).toMatch(/border-color: color-mix\(in srgb, var\(--tone-yammy\)/);
+  }
+  for (const selector of ['.tab-word', '.planner-mark']) expect(bodies(selector)).toContain('color: var(--tone-yammy);');
+  // After the rule of the owner's message, whose tint it replaces.
+  expect(rules.indexOf('\n  .planner-message {')).toBeGreaterThan(rules.lastIndexOf('\n  .owner-message {'));
+});
+
 /** The selector lists of the rules that name a token. */
 const users = (name: string) => [...rules.matchAll(/^ {2}([^\s{][^{]*) \{([^}]*)\}/gm)]
   .filter(([, , body]) => body.includes(`var(--${name})`)).map(([, selectors]) => selectors);

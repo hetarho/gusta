@@ -372,3 +372,43 @@ it('speaks Korean', async () => {
   expect(app.control('“First” 닫기')).not.toBeNull();
   expect(app.host.querySelector('[role="tablist"]')!.getAttribute('aria-label')).toBe('열린 대화');
 });
+
+it.each(places)('opens the marked tab of a Yammy run in %s by itself and moves nothing the owner sees (WEB-64)', async (_name, view) => {
+  const { stream } = view;
+  const { server } = twoTabs(stream);
+  app = await mount(server);
+  await app.open(view);
+  await act(async () => app.store.editDraft(stream, 'In the middle of'));
+  app.draft().focus();
+  const list = app.host.querySelector<HTMLElement>('.chat-scroll')!;
+  Object.defineProperties(list, { scrollHeight: { value: 1000 }, clientHeight: { value: 200 } });
+  list.scrollTop = 300;
+  await act(async () => { list.dispatchEvent(new Event('scroll')); });
+  const run = server.add(stream);
+  const tell = (now: object = {}) => act(async () => {
+    server.change(stream, run, now);
+    server.tell(stream, 'conversations', server.record(stream, run));
+  });
+  await tell({ mark: 'yammy' });
+  await act(async () => server.say(stream, run, { type: 'ready', waiting: true }));
+  await act(async () => server.say(stream, run, { type: 'start', text: 'Look around', author: 'planner', speaker: 'claude' }));
+  expect(app.names()).toEqual(['First', 'Second', 'Look around, Yammy, Working']);
+  expect(app.shown()).toBe('Second');
+  expect(app.draft().value).toBe('In the middle of');
+  expect(document.activeElement).toBe(app.draft());
+  expect(app.host.querySelector('.chat-scroll')).toBe(list);
+  expect(list.scrollTop).toBe(300);
+
+  // Reading it leaves the mark. The server ends it when it took the owner's message.
+  const marked = () => app.host.querySelectorAll('.conversation-tab[data-mark="yammy"]').length;
+  await app.press(app.tab('Look around'));
+  expect(marked()).toBe(1);
+  expect(app.host.querySelector('.planner-message')!.textContent).toContain('Look around');
+  await act(async () => app.store.editDraft(stream, 'Wait'));
+  await act(async () => { void app.store.send(view); });
+  expect(app.post).toHaveBeenCalledWith(expect.stringMatching(/frame$/), expect.objectContaining({ text: 'Wait', conversation: run }));
+  expect(marked()).toBe(1);
+  await tell({ mark: undefined });
+  expect(marked()).toBe(0);
+  expect(app.tab('Look around').textContent).not.toContain('Yammy');
+});
