@@ -4,7 +4,9 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
-import { executeAgentAdapter, providerArguments, validateAgentResult } from '../src/agent-adapter.mjs'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { executeAgentAdapter, plannerFlags, providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { SkillPackageError } from '../src/errors.mjs'
 import { vibeSettings } from '../src/settings.mjs'
@@ -14,17 +16,17 @@ import { changeYammyRun, readYammyRun, vibeYammyRun } from '../src/yammy-run.mjs
 const TOOL = { installed: true, loggedIn: true, models: [{ model: 'one', efforts: ['medium', 'high'] }] }
 const NO_PICK = { kind: '', slug: '', option: '' }
 const say = (text, pick = null) => ({ action: 'say', text, pick, reason: 'next step' })
-const limit = (tool) => Object.assign(new SkillPackageError('limit'), { failure: { kind: 'usage-limit', tool } })
+const limit = (tool, models = {}) => Object.assign(new SkillPackageError('limit'), { failure: { kind: 'usage-limit', tool, ...models } })
 
 // A project with a working run, an injected clock and a planning agent that gives `answers` in order (a function is called,
 // an Error is thrown). calls: what each session was started with.
-async function project(t, answers, { agents = 'codex', efforts = '-' } = {}) {
+async function project(t, answers, { agents = 'codex', efforts = '-', probes = {}, isolate = async () => [] } = {}) {
   const { root } = await fixture(t, 0)
   await vibeSettings({ targetRoot: root, set: ['land=main', 'push=false', `agents=${agents}`, `agents-efforts=${efforts}`, 'yammy-level=ux'] })
   await git(root, 'add', '.')
   await git(root, 'commit', '-qm', 'settings')
   const runtime = path.join(root, '.git/gusta/v1'), clock = { at: Date.parse('2030-01-01T00:00:00Z') }, calls = []
-  const deps = { now: () => clock.at, env: {}, catalog: async (policy) => buildCatalog(Object.fromEntries(policy.tools.map((tool) => [tool, TOOL])), policy.tools),
+  const deps = { now: () => clock.at, env: {}, catalog: async (policy) => buildCatalog(Object.fromEntries(policy.tools.map((tool) => [tool, probes[tool] ?? TOOL])), policy.tools), isolate,
     inspect: async () => ({ providers: agents.split(',').map((provider) => ({ provider, compatible: true })) }), flags: async () => [],
     taste: async () => ({ vision: ['VISION-1 [o] Owners compare proposals.'], project: [{ key: 'design/calm', principle: 'Keep lists still.' }], global: [] }),
     execute: async (call) => {
@@ -37,7 +39,7 @@ async function project(t, answers, { agents = 'codex', efforts = '-' } = {}) {
   const { run } = await call('start', { focus: 'the start screen' })
   const answer = async (text) => { const file = path.join(runtime, 'answer.txt'); await writeFile(file, text); return file }
   const next = async (text) => call('next', { id: run.id, ...(text ? { file: await answer(text) } : {}) })
-  return { root, runtime, clock, calls, call, next, id: run.id, read: async () => (await readYammyRun(runtime, { now: deps.now })).run }
+  return { root, runtime, clock, calls, answers, call, next, id: run.id, read: async () => (await readYammyRun(runtime, { now: deps.now })).run }
 }
 
 test('the prompt holds the purpose, the principles, the scope, the focus, the time, the refused proposals and the last answer', () => {
@@ -117,6 +119,59 @@ test('a usage limit moves to the next tool by the limits record and stops the ru
   assert.deepEqual([stopped.action, stopped.reason, stopped.run.reason, none.calls.length], ['stop', 'usage-limit', 'usage-limit', 2])
 })
 
+test('a limit on one model family leaves the other models of the account', async (t) => {
+  const claude = { installed: true, loggedIn: true, models: ['sonnet', 'opus'].map((model) => ({ model, efforts: ['medium', 'high'] })) }
+  const scoped = await project(t, [limit('claude', { family: 'opus' }), say('Make it calmer.')], { agents: 'claude', probes: { claude } })
+  assert.equal((await scoped.next()).action, 'say')
+  assert.deepEqual(scoped.calls.map(({ provider, model }) => [provider, model]), [['claude', undefined], ['claude', 'sonnet']])
+  // A limit that names models which the route it came from does not run holds the account: the same session never starts twice.
+  const other = await project(t, [limit('claude', { families: ['opus'] })], { agents: 'claude', probes: { claude } })
+  assert.deepEqual([(await other.next()).reason, other.calls.length], ['usage-limit', 1])
+})
+
+test('a tool whose models could not be read runs at its own setting', async (t) => {
+  const unread = await project(t, [say('Make it calmer.')], { probes: { codex: { installed: true, loggedIn: true, models: [], error: 'help-unparsed' } } })
+  assert.equal((await unread.next()).action, 'say')
+  assert.deepEqual(unread.calls.map(({ provider, model }) => [provider, model]), [['codex', undefined]])
+})
+
+test('the time limit of the run comes before what a session ends with, and no session starts after it', async (t) => {
+  const MINUTE = 60000
+  const late = (answer) => async (clock, deadline) => { clock.at = deadline + 1; if (answer instanceof Error) throw answer; return answer }
+  const ending = async (answer, options) => {
+    const made = await project(t, [], options), deadline = Date.parse((await made.read()).deadline)
+    return { ...made, deadline, push: (...list) => made.answers.push(...list.map((entry) => typeof entry === 'function' ? () => entry(made.clock, deadline) : entry)) }
+  }
+  // A question that arrives after the time limit never reaches the owner.
+  const asked = await ending()
+  asked.push(late({ action: 'ask', text: 'May this be published?', pick: null, reason: 'r' }))
+  const question = await asked.next()
+  assert.deepEqual([question.action, question.reason, question.text, question.run.reason], ['stop', 'time-limit', undefined, 'time-limit'])
+  // An error after it is the time limit too.
+  const broken = await ending()
+  broken.push(late(new Error('spawn failed')))
+  assert.deepEqual([(await broken.next()).reason, (await broken.read()).reason], ['time-limit', 'time-limit'])
+  // The next account or tool gets what is left of the run, and nothing starts after the limit.
+  const moved = await ending(null, { agents: 'codex,claude' })
+  moved.clock.at = moved.deadline - 10 * MINUTE
+  moved.push(async (clock) => { clock.at += 4 * MINUTE; throw limit('codex') }, say('Finish with what works.'))
+  assert.equal((await moved.next()).action, 'say')
+  assert.deepEqual(moved.calls.map(({ job }) => job.timeoutMs), [10 * MINUTE, 6 * MINUTE])
+  const over = await ending(null, { agents: 'codex,claude' })
+  over.push(late(limit('codex')), say('Too late.'))
+  const stopped = await over.next()
+  assert.deepEqual([stopped.action, stopped.reason, over.calls.length], ['stop', 'time-limit', 1])
+})
+
+test('a tool that cannot keep the session to reading is passed over', async (t) => {
+  const asked = []
+  const kept = await project(t, [say('Make it calmer.')], { agents: 'codex,claude', isolate: async (tool) => { asked.push(tool); return tool === 'codex' ? null : ['--kept'] } })
+  assert.equal((await kept.next()).action, 'say')
+  assert.deepEqual([asked, kept.calls.map(({ provider, flags }) => [provider, flags])], [['codex', 'claude'], [['claude', ['--kept']]]])
+  const none = await project(t, [], { isolate: async () => null })
+  assert.deepEqual([(await none.next()).reason, none.calls.length], ['usage-limit', 0])
+})
+
 test('an answer that could not be read, and any other failure, stop the run with the reason', async (t) => {
   const malformed = await project(t, [Object.assign(new SkillPackageError('text is empty'), { format: true })])
   const stopped = await malformed.next()
@@ -152,11 +207,39 @@ test('the session reads and cannot write on every tool', () => {
   assert.deepEqual([value('--permission-mode'), value('--permission-prompts'), value('--tools')], ['plan', 'none', 'Bash,Read,Glob,Grep'])
   assert.equal(value('--allowedTools'), 'Read,Glob,Grep,Bash(git diff *),Bash(git show *),Bash(git log *),Bash(git status *),Bash(git ls-files *)')
   assert.ok(claude.includes('--strict-mcp-config'))
-  const codex = providerArguments('codex', 'planner', files, null)
+  // Codex: its sandbox, no tool that reaches outside and no MCP server. The shell and the pictures stay for reading.
+  const off = ['-c', 'mcp_servers={"notes"={enabled=false}}']
+  const codex = providerArguments('codex', 'planner', files, null, { flags: off })
   assert.equal(codex[codex.indexOf('--sandbox') + 1], 'read-only')
+  const set = codex.filter((value, index) => codex[index - 1] === '-c')
+  for (const value of ['web_search="disabled"', 'features.apps=false', 'features.plugins=false', 'features.multi_agent=false', 'features.browser_use=false', off[1]]) assert.ok(set.includes(value), value)
+  assert.ok(!set.some((value) => /shell_tool|view_image/.test(value)))
+  assert.ok(!providerArguments('codex', 'reviewer', files, null, { flags: off }).includes(off[1]))
   const agy = providerArguments('agy', 'planner', files, null)
   assert.equal(agy[agy.indexOf('--mode') + 1], 'plan')
   assert.throws(() => providerArguments('claude', 'planner', files, null, { permissionMode: 'bypass' }), /permission mode/)
+})
+
+test('the gusta CLI refuses every command of the planning agent\'s session', async (t) => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-planner-cli-')))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  assert.equal(providerEnvironment('codex', { PATH: '/bin' }, null, 'planner').GUSTA_ROLE, 'planner')
+  assert.equal(providerEnvironment('codex', { PATH: '/bin' }, null, 'scout').GUSTA_ROLE, undefined)
+  const cli = new URL('../bin/gusta.mjs', import.meta.url).pathname
+  for (const args of [['vibe', 'status'], ['taste', 'list'], ['--version']]) {
+    const refused = await promisify(execFile)(process.execPath, [cli, ...args], { cwd: root, env: { ...process.env, GUSTA_ROLE: 'planner' } }).catch((error) => error)
+    assert.deepEqual([refused.code, /runs no gusta command/.test(refused.stderr), refused.stdout], [1, true, ''], args.join(' '))
+  }
+  // Codex: a server that would stay, or a CLI that cannot be asked, keeps the planning agent off the tool.
+  const stub = (body) => writeFile(path.join(root, 'codex'), `#!${process.execPath}\n${body}`, { mode: 0o755 })
+  const env = { ...process.env, PATH: root }
+  await stub(`const off=process.argv.some(a=>a.startsWith('mcp_servers='));console.log(JSON.stringify(off?[{name:'notes',enabled:false}]:[{name:'notes',enabled:true}]))`)
+  assert.deepEqual(await plannerFlags('codex', { env, cwd: root }), ['-c', 'mcp_servers={"notes"={enabled=false}}'])
+  await stub(`console.log(JSON.stringify([{name:'notes',enabled:true}]))`)
+  assert.equal(await plannerFlags('codex', { env, cwd: root }), null)
+  await stub(`process.exit(2)`)
+  assert.equal(await plannerFlags('codex', { env, cwd: root }), null)
+  assert.deepEqual(await plannerFlags('claude', { env, cwd: root }), [])
 })
 
 test('a malformed answer goes back to the same session once with the error and then fails as a format error', async (t) => {

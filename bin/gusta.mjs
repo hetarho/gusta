@@ -494,6 +494,9 @@ async function main(check) {
 }
 
 async function start() {
+  // The planning agent of a Yammy run stands in for the owner and only reads (ARCH-51): no command runs for its session,
+  // before anything is read or written. The adapter sets the mark (providerEnvironment).
+  if (process.env.GUSTA_ROLE === 'planner') throw new SkillPackageError('The planning agent of a Yammy run runs no gusta command. Read files and Git instead, and say what you need in your message.')
   // Before the maintenance, which runs Git in the registered projects.
   const check = await projectCodeCheck(process.argv.slice(2))
   // npm --ignore-scripts and manually replaced global installs catch up here.

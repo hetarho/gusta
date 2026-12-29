@@ -477,9 +477,9 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   // together (stable sorts, the last rule first).
   if (defaulted) candidates.sort((a, b) => Number(other(b)) - Number(other(a)))
   // A tool whose models could not be read still runs, behind the readable ones: also the author's, and also one
-  // without the class of a reviewer.
+  // without the class of a reviewer. A coordinator's runs at its own setting like every tool of its.
   const least = lacks.size ? Math.min(...lacks.values()) : 0
-  if (defaulted && wanted) scope.filter((tool) => stateOf(tool) === 'unknown').forEach((tool) => add(first(tool), undefined, least))
+  if (defaulted) scope.filter((tool) => stateOf(tool) === 'unknown').forEach((tool) => add(first(tool), undefined, least))
   if (!candidates.length) return result([], 'none', skipped)
   if (defaulted) candidates.sort((a, b) => lacks.get(a) - lacks.get(b) || behind(a, b))
   const [chain, source] = escalate(candidates, pinned ? 'explicit' : !rec ? 'default' : why === 'not-in-policy' ? why : available && same(candidates[0], settle(available)) ? 'task' : 'nearest')

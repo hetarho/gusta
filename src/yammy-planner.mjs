@@ -4,12 +4,12 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
-import { executeAgentAdapter } from './agent-adapter.mjs'
+import { executeAgentAdapter, plannerFlags } from './agent-adapter.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { effortsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { BLOCKING, LIMIT_KINDS, limitBlocks, readLimits, recordLimit, routingLimits } from './provider-limits.mjs'
+import { BLOCKING, LIMIT_KINDS, limitBlocks, limitHolds, modelsOf, readLimits, recordLimit, routingLimits } from './provider-limits.mjs'
 import { AGENT_TOOLS, YAMMY_LEVELS } from './providers.mjs'
 import { tasteContext } from './taste.mjs'
 import { vibeSession } from './vibe-session.mjs'
@@ -94,8 +94,10 @@ ${said.length ? said.join('\n\n') : 'Nothing yet. Your first message opens the c
 }
 
 // The session on the first route of a coordinator that can run (ARCH-15), without a difficulty. A tool at a limit or signed
-// out gives its place to the next account or tool by the usual record. Any other failure ends the try.
-async function ask(prompt, { root, runtime, settings, timeoutMs }, { now, env, catalog, inspect, flags, execute }) {
+// out gives its place to the next account, model or tool by the usual record: a limit holds the models it names and no
+// more. Any other failure ends the try. deadline: the end of the run in ms. Every session gets what is left of it then,
+// and none starts after it (error.late). isolate: plannerFlags, null where the session could not be kept to reading.
+async function ask(prompt, { root, runtime, settings, deadline }, { now, env, catalog, inspect, flags, isolate, execute }) {
   const policy = policyFromSettings(settings), efforts = effortsFromSettings(settings)
   const listing = await (catalog ?? ((policy) => agentCatalog({ targetRoot: root, env }, { agents: policy.tools.join(','), limits: () => null })))(policy)
   const { providers } = await inspect({ targetRoot: root, env })
@@ -104,10 +106,14 @@ async function ask(prompt, { root, runtime, settings, timeoutMs }, { now, env, c
     const { held, usage, pace } = routingLimits(await readLimits(runtime), policy.tools, now())
     const { chosen, skipped } = routeAgent({ role: 'coordinator', policy, catalog: listing, usage, pace, efforts, blocked: [...out, ...limitBlocks(held)] })
     if (!chosen) throw Object.assign(new SkillPackageError(`No allowed tool can run the planning agent: ${skipped.map(({ option, reason }) => `${runLabel(option)} ${reason}`).join(', ') || 'none is installed and signed in'}`), { noRoute: true })
-    const { tool, model, effort, account } = chosen
+    const { tool, model, effort, account } = chosen, on = { tool, account: account ?? DEFAULT_ACCOUNT }
+    const timeoutMs = Math.min(YAMMY_TALK.sessionMs, deadline - now())
+    if (timeoutMs <= 0) throw Object.assign(new SkillPackageError('The time limit of the run passed before a session could start.'), { late: true })
+    const isolation = await isolate(tool, { account, cwd: root, env })
+    if (!isolation) { out.push({ ...on, reason: 'incompatible' }); continue }
     const job = { schemaVersion: 1, role: 'planner', workspace: root, prompt, timeoutMs, ...(account ? { account } : {}) }
     try {
-      return await execute({ provider: tool, model: model ?? undefined, effort: effort ?? null, job, env, flags: await flags(tool, { cwd: root, env }), log: () => {} })
+      return await execute({ provider: tool, model: model ?? undefined, effort: effort ?? null, job, env, flags: [...await flags(tool, { cwd: root, env }), ...isolation], log: () => {} })
     } catch (error) {
       const { failure } = error
       if (!LIMIT_KINDS.includes(failure?.kind)) throw error
@@ -115,7 +121,10 @@ async function ask(prompt, { root, runtime, settings, timeoutMs }, { now, env, c
         await recordLimit(runtime, { ...failure, account: failure.account ?? account }, { now: now() })
           .catch((caught) => process.stderr.write(`Usage limit not recorded: ${caught.message}\n`))
       }
-      out.push({ tool, account: account ?? DEFAULT_ACCOUNT, reason: failure.kind })
+      // A limit on some models leaves the others of the account. One that would not hold the route it came from holds
+      // the account, so that the same session is never started again.
+      const scoped = { ...on, ...modelsOf(failure), reason: failure.kind }
+      out.push(limitHolds(scoped, chosen) ? scoped : { ...on, reason: failure.kind })
     }
   }
 }
@@ -125,7 +134,7 @@ async function ask(prompt, { root, runtime, settings, timeoutMs }, { now, env, c
 // the run file first. An undelivered one is given again without a session. complete, empty and ask end the run here, and
 // so do repeated talk, a malformed answer, an error and the last usage limit (action stop, with `reason` and `detail`).
 // A run that ended meanwhile, by the owner's word or its time limit, refuses the answer of the session: it is dropped.
-export async function yammyNext(options = {}, { now = Date.now, env = process.env, catalog, inspect = inspectProviders, flags = providerFlags, execute = executeAgentAdapter, taste = tasteContext } = {}) {
+export async function yammyNext(options = {}, { now = Date.now, env = process.env, catalog, inspect = inspectProviders, flags = providerFlags, isolate = plannerFlags, execute = executeAgentAdapter, taste = tasteContext } = {}) {
   const { step, targetRoot, remote, json, id, file, ...rest } = options
   if (Object.keys(rest).length) fail(`vibe yammy run-next에 쓸 수 없는 옵션입니다: ${Object.keys(rest).map((name) => `--${name}`).join(', ')}`)
   if (!id) fail('run-start가 돌려준 실행 id를 --id로 지정하세요.')
@@ -138,9 +147,13 @@ export async function yammyNext(options = {}, { now = Date.now, env = process.en
   if (!begun.ok) return receipt(begun)
   const said = ({ ok, next, ...refusal }) => ok ? { ok, action: 'say', next } : { ok, ...refusal }
   if (begun.run.next && !begun.run.next.delivered) return receipt(said({ ok: true, next: begun.run.next }))
+  // A run that stopped meanwhile keeps its own reason, which is the one returned: its time limit comes before whatever
+  // the session ended with.
   const stop = async (reason, detail) => {
     const stopped = await change('stop', { reason, detail })
-    return receipt(stopped.ok ? { ok: true, action: 'stop', reason, detail, run: stopped.run } : stopped)
+    if (!stopped.ok) return receipt(stopped)
+    const mine = stopped.run.reason === reason
+    return receipt({ ok: true, action: 'stop', reason: stopped.run.reason, detail: mine ? detail : stopped.run.detail, run: stopped.run })
   }
   const talk = begun.run.talk ?? [], mine = talk.filter(({ by }) => by === 'planner').map(({ text }) => text.trim())
   if (mine.length >= YAMMY_TALK.maxTurns) return stop('repeat', `The talk grew longer than ${YAMMY_TALK.maxTurns} messages of the planning agent.`)
@@ -148,18 +161,19 @@ export async function yammyNext(options = {}, { now = Date.now, env = process.en
   const state = await readYammyRun(runtime, { now })
   const { vision, project, global } = await taste({ root, runtime, recent: false })
   const prompt = plannerPrompt({ purpose: vision, principles: [...project, ...global].map(({ key, principle }) => [key, principle]), run: begun.run, refused: state.refused, talk, at: now() })
-  const timeoutMs = Math.max(1, Math.min(YAMMY_TALK.sessionMs, Date.parse(begun.run.deadline) - now()))
   let result
   try {
-    result = await ask(prompt, { root, runtime, settings: settings.settings, timeoutMs }, { now, env, catalog, inspect, flags, execute })
+    result = await ask(prompt, { root, runtime, settings: settings.settings, deadline: Date.parse(begun.run.deadline) }, { now, env, catalog, inspect, flags, isolate, execute })
   } catch (error) {
     // The adapter asked the session once more for an answer it could not read (error.format) before this.
-    return error.noRoute ? stop('usage-limit', error.message) : stop('error', error.format ? `The planning agent's answer could not be read twice: ${error.message}` : error.message)
+    return error.late ? stop('time-limit', null) : error.noRoute ? stop('usage-limit', error.message)
+      : stop('error', error.format ? `The planning agent's answer could not be read twice: ${error.message}` : error.message)
   }
   const { action, pick, reason } = result, text = result.text.trim()
   if (action === 'ask') {
+    // The question reaches the owner only when it is what ended the run.
     const stopped = await stop('question', text)
-    return stopped.ok ? { ...stopped, action, text, why: reason } : stopped
+    return stopped.ok && stopped.reason === 'question' ? { ...stopped, action, text, why: reason } : stopped
   }
   if (action !== 'say') {
     const finished = await change('finish', { state: action, ...(action === 'complete' ? { title: text } : {}) })

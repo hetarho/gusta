@@ -404,7 +404,8 @@ export function routingLimits(store, tools, now) {
   const usage = routingUsage(store, tools, now)
   return { held: activeLimits(store, now), usage, groups: usage.groups, pace: routingPace(store, tools, now), fiveHour: routingFiveHour(store, tools, now) }
 }
-const modelsOf = ({ family, families, own }) => ({ ...(family ? { family } : {}), ...(families ? { families } : {}), ...(own ? { own } : {}) })
+// The models a limit or a failure is on: nothing for all of its tool and account.
+export const modelsOf = ({ family, families, own }) => ({ ...(family ? { family } : {}), ...(families ? { families } : {}), ...(own ? { own } : {}) })
 // The store after a usage or rate limit: the reset the tool named, else a guess that doubles while the
 // same target keeps hitting its limit (remembered for a day after its reset).
 export function noteLimit(store, failure, now) {

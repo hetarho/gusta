@@ -58,6 +58,7 @@ RESULT_SCHEMAS.strengths = object({ entries: { type: 'array', items: object(STRE
 // The next step of a Yammy run's planning agent (src/yammy-planner.mjs). pick: its provisional pick of a wireframe or a
 // variant, every field empty for none.
 export const PLANNER_ACTIONS = ['say', 'complete', 'empty', 'ask']
+export const PLANNER_ROLE = 'planner'
 const PLANNER_PICKS = ['sketch', 'showcase']
 RESULT_SCHEMAS.planner = object({ action: { type: 'string', enum: PLANNER_ACTIONS }, text: string,
   pick: object({ kind: { type: 'string', enum: [...PLANNER_PICKS, ''] }, slug: string, option: string }), reason: string })
@@ -438,36 +439,52 @@ export function providerEnvironment(provider, env, effort = null, role = null, a
   delete childEnv.CLAUDECODE
   if (provider === 'claude' && effort) childEnv.CLAUDE_CODE_EFFORT_LEVEL = claudeEffort(effort)
   if (provider === 'claude' && shortCache) childEnv.CLAUDE_CODE_PROMPT_CACHE_TTL ??= '5m'
+  // The gusta CLI refuses every command of a session with this mark (bin/gusta.mjs).
+  if (role === 'planner') childEnv.GUSTA_ROLE = PLANNER_ROLE
   return childEnv
 }
 
 // Text from outside reaches the strengths session, so it gets no tool where its CLI can leave them out. Codex: its
 // sandbox refuses what is left, also where it cannot start. agy: no command has an allow rule.
-const CODEX_NO_TOOLS = ['-c', 'web_search="disabled"',
-  ...['shell_tool', 'view_image', 'image_generation', 'browser_use', 'computer_use', 'multi_agent', 'apps', 'plugins'].flatMap((name) => ['-c', `features.${name}=false`])]
+const codexOff = (features) => ['-c', 'web_search="disabled"', ...features.flatMap((name) => ['-c', `features.${name}=false`])]
+const CODEX_OUTSIDE = ['image_generation', 'browser_use', 'computer_use', 'multi_agent', 'apps', 'plugins']
+const CODEX_NO_TOOLS = codexOff(['shell_tool', 'view_image', ...CODEX_OUTSIDE])
+// The planning agent of a Yammy run reads with its shell and looks at pictures, and gets nothing else of Codex's tools.
+const CODEX_PLANNER_OFF = codexOff(CODEX_OUTSIDE)
 // What that session needs beside the options every session needs (PROVIDERS).
 const BARE_OPTIONS = { claude: [STRICT_MCP], codex: ['--skip-git-repo-check'], agy: [] }
 const BARE_PROBE_MS = 15_000
+
+// The flags that switch off every MCP server of this Codex. null: one would stay. off: the features the session runs
+// without: a Codex that does not know one of them refuses this command too.
+async function codexServersOff(ask, off) {
+  const servers = async (flags) => JSON.parse((await ask([...off, ...flags, 'mcp', 'list', '--json'])).stdout).filter(({ enabled }) => enabled !== false)
+  const names = (await servers([])).map(({ name }) => name)
+  const flags = names.length ? ['-c', `mcp_servers={${names.map((name) => `${JSON.stringify(name)}={enabled=false}`).join(',')}}`] : []
+  return names.length && (await servers(flags)).length ? null : flags
+}
+const probeOf = (provider, { account, env, cwd }) => (args) => {
+  const probe = runProbe(provider, [...accountArguments(provider, account), ...args], { cwd, env: providerEnvironment(provider, env, null, null, account), timeoutMs: BARE_PROBE_MS })
+  probe.child.stdin.end()
+  return probe
+}
+// The flags that keep the owner's MCP servers out of the planning agent's session on Codex, for providerArguments. null: a
+// server would stay or this Codex cannot switch the other tools off, so the planning agent must not run there. Claude
+// leaves its servers out by its own flag, and agy runs in plan access. It asks the CLI and calls no model.
+export async function plannerFlags(provider, { account, env = process.env, cwd } = {}) {
+  if (provider !== 'codex') return []
+  try { return await codexServersOff(probeOf(provider, { account, env, cwd }), CODEX_PLANNER_OFF) } catch { return null }
+}
 
 // The flags that keep the owner's MCP servers out of a strengths session on this CLI and account, for
 // providerArguments. null: the CLI lacks an option of that session, or a server would stay, so it must not run there.
 // It asks the CLI and calls no model. The setting of the tool stays: only its servers are switched off.
 export async function strengthsFlags(provider, { account, env = process.env, cwd } = {}) {
-  const ask = (args) => {
-    const probe = runProbe(provider, [...accountArguments(provider, account), ...args], { cwd, env: providerEnvironment(provider, env, null, null, account), timeoutMs: BARE_PROBE_MS })
-    probe.child.stdin.end()
-    return probe
-  }
+  const ask = probeOf(provider, { account, env, cwd })
   try {
     const help = await ask(PROVIDERS[provider].help)
     if (!BARE_OPTIONS[provider].every((option) => (help.stdout + help.stderr).includes(option))) return null
-    if (provider === 'codex') {
-      // A Codex that does not know one of the switched-off features refuses this command too.
-      const servers = async (flags) => JSON.parse((await ask([...CODEX_NO_TOOLS, ...flags, 'mcp', 'list', '--json'])).stdout).filter(({ enabled }) => enabled !== false)
-      const names = (await servers([])).map(({ name }) => name)
-      const flags = names.length ? ['-c', `mcp_servers={${names.map((name) => `${JSON.stringify(name)}={enabled=false}`).join(',')}}`] : []
-      return names.length && (await servers(flags)).length ? null : flags
-    }
+    if (provider === 'codex') return await codexServersOff(ask, CODEX_NO_TOOLS)
     // agy has no option that leaves its servers out, and a plugin can bring one: none may be switched on.
     if (provider === 'agy') for (const kind of ['mcp', 'plugin']) {
       const [first, ...rows] = (await ask([kind, 'list'])).stdout.trim().split('\n')
@@ -484,12 +501,14 @@ export async function strengthsFlags(provider, { account, env = process.env, cwd
 export function providerArguments(provider, role, files, model, { allowTools = [], resume = null, session = null, permissionMode = 'acceptEdits', flags = [], headlessMcp = 'isolate', effort = null } = {}) {
   const writes = WRITES.includes(role), bare = role === 'strengths', planner = role === 'planner'
   // Codex's sandbox cannot start where the host forbids user namespaces, and a reader must still read. The planning agent
-  // of a Yammy run stands in for the owner, so nothing but its sandbox may keep it from writing (ARCH-51).
+  // of a Yammy run stands in for the owner, so its sandbox keeps it from writing (ARCH-51). Its shell stays for reading:
+  // the gusta CLI refuses a session of this role itself (providerEnvironment).
   const sandbox = writes ? 'workspace-write' : bare || planner ? 'read-only' : 'danger-full-access'
   if (!['acceptEdits', 'bypass'].includes(permissionMode) || (!writes && permissionMode === 'bypass')) fail('지원하지 않는 permission mode입니다.')
   if (provider === 'codex') {
     // exec resume takes the same overrides, so a resumed session keeps its model and effort.
-    const tail = [...(bare ? ['--skip-git-repo-check', ...CODEX_NO_TOOLS, ...flags] : []), '--json', '--output-schema', files.schema, '--output-last-message', files.result, ...(model ? ['--model', model] : []), ...(effort ? ['-c', `model_reasoning_effort=${effort}`] : []), '-']
+    // flags of the planning agent: what plannerFlags found to switch its MCP servers off.
+    const tail = [...(bare ? ['--skip-git-repo-check', ...CODEX_NO_TOOLS, ...flags] : planner ? [...CODEX_PLANNER_OFF, ...flags] : []), '--json', '--output-schema', files.schema, '--output-last-message', files.result, ...(model ? ['--model', model] : []), ...(effort ? ['-c', `model_reasoning_effort=${effort}`] : []), '-']
     // exec resume takes the bypass flag too, so a resumed bypass session keeps its session.
     if (permissionMode === 'bypass') return ['exec', ...(resume ? ['resume', resume] : []), '--dangerously-bypass-approvals-and-sandbox', ...tail]
     return resume ? ['-a', 'never', '--sandbox', sandbox, 'exec', 'resume', resume, ...tail] : ['-a', 'never', 'exec', '--sandbox', sandbox, ...tail]
@@ -698,7 +717,10 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
       if (!error.format || !resume || ['strengths', 'gaps'].includes(job.role)) throw error
       const goOn = error.work || error.denied
       log(`\n[gusta] result rejected: ${error.message} — ${goOn ? 'sending the same session back to the task once' : 'asking the same session once for corrected JSON'}\n`)
-      returned = await read(await launch(error.denied ? deniedPrompt(job.role) : error.work ? resumePrompt() : repairPrompt(error), resume, goOn ? job.timeoutMs : Math.min(job.timeoutMs ?? REPAIR_MS, REPAIR_MS)), true)
+      // The planning agent's time is what is left of its run: the second try takes the rest of it and never more.
+      const left = job.role === 'planner' && job.timeoutMs ? job.timeoutMs - (Date.now() - started) : Infinity
+      if (left <= 0) throw error
+      returned = await read(await launch(error.denied ? deniedPrompt(job.role) : error.work ? resumePrompt() : repairPrompt(error), resume, goOn ? job.timeoutMs : Math.min(job.timeoutMs ?? REPAIR_MS, REPAIR_MS, left)), true)
       returned.repaired = error.message
     }
     succeeded = true
