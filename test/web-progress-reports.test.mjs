@@ -10,6 +10,8 @@ import { worktreeHome } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 
+// A conversation's id: its folder and branch carry the first eight characters of a UUID, and any other name whole.
+const TALK = 'abcdef01-2345-4678-9abc-def012345678'
 const reports = root => path.join(root, 'spec', 'reports')
 const put = async (root, name, text) => { await mkdir(reports(root), { recursive: true }); await writeFile(path.join(reports(root), name), text) }
 
@@ -18,7 +20,7 @@ function service(root, options = {}) {
     env: {}, journal: { subscribe: () => () => {} },
     services: {
       projects: { find: async id => id === 'one' ? { id, root } : undefined },
-      conversations: { list: async (place, page) => { calls.push([place, page]); return { conversations: [{ id: 'abcdefgh-one' }] } } },
+      conversations: { list: async (place, page) => { calls.push([place, page]); return { conversations: [{ id: TALK }] } } },
     },
     deps: { projectAccess: options.projectAccess ?? (async () => null), ...options.deps },
   }
@@ -59,12 +61,12 @@ test('workspace reports precede project copies, with checked bounded reads and u
 
 test('conversation worktrees are discovered and their reports read before the project', async t => {
   const { root } = await fixture(t, 0)
-  const id = 'abcdefgh-1234', folder = path.join(worktreeHome(await inspectWorkspace({ targetRoot: root })), 'chat-abcdefgh')
-  await git(root, 'worktree', 'add', '-q', '-b', 'gusta-chat-abcdefgh', folder, 'HEAD')
+  const folder = path.join(worktreeHome(await inspectWorkspace({ targetRoot: root })), 'chat-abcdef01')
+  await git(root, 'worktree', 'add', '-q', '-b', 'gusta-chat-abcdef01', folder, 'HEAD')
   await put(root, 'same.md', '# Project\nproject')
   await put(folder, 'same.md', '# Workspace\nworkspace')
   await put(folder, 'only.md', '# Only\nworktree')
-  const found = await readReports(root, [id, 'missing-conversation'])
+  const found = await readReports(root, [TALK, 'missing-conversation'])
   assert.deepEqual(new Map(found.map(({ name, title }) => [name, title])), new Map([['only.md', 'Only'], ['same.md', 'Workspace']]))
 })
 
@@ -77,8 +79,8 @@ test('a new worktree does not make the reports it checks out newer than later on
   await git(root, 'add', '.')
   await git(root, 'commit', '-qm', 'reports')
   await dated(root, 'new.md', '# New\nnot committed', '2026-02-01T00:00:00Z')
-  const folder = path.join(worktreeHome(await inspectWorkspace({ targetRoot: root })), 'chat-abcdefgh')
-  await git(root, 'worktree', 'add', '-q', '-b', 'gusta-chat-abcdefgh', folder, 'HEAD')
+  const folder = path.join(worktreeHome(await inspectWorkspace({ targetRoot: root })), 'chat-abcdef01')
+  await git(root, 'worktree', 'add', '-q', '-b', 'gusta-chat-abcdef01', folder, 'HEAD')
   // The same length, so that only the content tells the copies apart.
   await dated(folder, 'edited.md', '# Edited\ntwo', '2026-03-01T00:00:00Z')
   const { reports: rows } = await service(root).get('one')
@@ -114,5 +116,5 @@ test('all workspace discovery and report reads use the second user when availabl
   const invoked = [], rows = [{ name: 'a.md', title: 'A', at: '2026-01-01T00:00:00.000Z', summary: 'text' }]
   const api = service('/project', { projectAccess: async () => ({ invoke: async (...args) => { invoked.push(args); return rows } }) })
   assert.deepEqual(await api.get('one'), { count: rows.length, reports: rows, next: null })
-  assert.deepEqual(invoked, [['./web-progress.mjs', 'readReports', '/project', ['abcdefgh-one']]])
+  assert.deepEqual(invoked, [['./web-progress.mjs', 'readReports', '/project', [TALK]]])
 })
