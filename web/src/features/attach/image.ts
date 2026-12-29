@@ -58,33 +58,87 @@ export async function prepareImage(file: Blob, limit: ImageLimit, codec: ImageCo
   }
 }
 
+/** A browser can leave a step without an answer or an error. After this long another way is tried, or the image is refused. */
+export const STEP_MS = 8000;
+
+function within<T>(step: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`No answer within ${STEP_MS} ms`)), STEP_MS);
+    step.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
+type Picture = { source: CanvasImageSource; width: number; height: number; close: () => void };
+
+async function readBitmap(file: Blob): Promise<Picture> {
+  const reading = createImageBitmap(file);
+  try {
+    const bitmap = await within(reading);
+    return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
+  } catch (error) {
+    // One that comes too late would keep its memory.
+    reading.then((bitmap) => bitmap.close(), () => {});
+    throw error;
+  }
+}
+
+async function readElement(file: Blob): Promise<Picture> {
+  const url = URL.createObjectURL(file);
+  const close = () => URL.revokeObjectURL(url);
+  try {
+    const image = new Image();
+    await within(new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = reject;
+      image.src = url;
+    }));
+    if (!image.naturalWidth || !image.naturalHeight) throw new Error('The image has no size');
+    return { source: image, width: image.naturalWidth, height: image.naturalHeight, close };
+  } catch (error) {
+    close();
+    throw error;
+  }
+}
+
+// The direct way to a canvas's bytes: it holds the page for a moment, but it always answers.
+function encodeNow(canvas: HTMLCanvasElement, type: string, quality?: number) {
+  const [head, data] = canvas.toDataURL(type, quality).split(',');
+  return new Blob([Uint8Array.from(atob(data), (char) => char.charCodeAt(0))], { type: head.slice('data:'.length).split(';')[0] });
+}
+
 const browserCodec: ImageCodec = {
   async decode(file) {
-    const bitmap = await createImageBitmap(file);
+    const { source, width: fullWidth, height: fullHeight, close } = await readBitmap(file).catch(() => readElement(file));
+    let direct = false;
     return {
-      width: bitmap.width,
-      height: bitmap.height,
-      encode(width, height, type, quality) {
+      width: fullWidth,
+      height: fullHeight,
+      async encode(width, height, type, quality) {
         const canvas = document.createElement('canvas');
         canvas.width = width;
         canvas.height = height;
         const context = canvas.getContext('2d');
-        if (!context) return Promise.resolve(null);
+        if (!context) return null;
         // JPEG has no transparency: keep transparent areas white, not black.
         if (type === 'image/jpeg') {
           context.fillStyle = '#fff';
           context.fillRect(0, 0, width, height);
         }
-        context.drawImage(bitmap, 0, 0, width, height);
-        return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+        context.drawImage(source, 0, 0, width, height);
+        if (!direct) {
+          try {
+            return await within(new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality)));
+          } catch { direct = true; }
+        }
+        return encodeNow(canvas, type, quality);
       },
-      close: () => bitmap.close(),
+      close,
     };
   },
-  base64: (blob) => new Promise((resolve, reject) => {
+  base64: (blob) => within(new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
-  }),
+  })),
 };

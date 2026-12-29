@@ -1,8 +1,8 @@
 import { act } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../api/transport';
 import { mount, roomView } from '../../test/harness';
-import { DEFAULT_IMAGE_LIMIT, IMAGE_MAX_EDGE, prepareImage, type ImageCodec, type ImagePreparer } from './image';
+import { DEFAULT_IMAGE_LIMIT, IMAGE_MAX_EDGE, prepareImage, STEP_MS, type ImageCodec, type ImagePreparer } from './image';
 
 /** An encoder whose output size depends only on what it is asked to draw. */
 function codec(width: number, height: number, size: (width: number, height: number, quality: number) => number) {
@@ -45,6 +45,43 @@ it('refuses what cannot fit, is no image or cannot be read', async () => {
   expect(await prepareImage(file('notes.txt', 5, 'text/plain'), limit, codec(1, 1, () => 1).fake)).toEqual({ refused: 'type' });
   const broken: ImageCodec = { decode: async () => { throw new Error('broken'); }, base64: async () => '' };
   expect(await prepareImage(file('broken.jpg'), limit, broken)).toEqual({ refused: 'type' });
+});
+
+describe('a browser that leaves a step without an answer', () => {
+  const silent = () => new Promise<never>(() => {});
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.stubGlobal('createImageBitmap', silent);
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: () => 'blob:picture', revokeObjectURL: vi.fn() }));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ fillRect() {}, drawImage() {} } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(() => {});
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation((type) => `data:${type};base64,${btoa('drawn')}`);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const picture = (answers: boolean) => vi.stubGlobal('Image', class {
+    naturalWidth = 4000; naturalHeight = 3000; onload?: () => void;
+    set src(_: string) { if (answers) queueMicrotask(() => this.onload?.()); }
+  });
+
+  it('reads and draws the image another way', async () => {
+    picture(true);
+    const result = prepareImage(file('large.jpg', 5000), DEFAULT_IMAGE_LIMIT);
+    await vi.advanceTimersByTimeAsync(STEP_MS * 2);
+    vi.useRealTimers();
+    expect(await result).toEqual({ image: { mediaType: 'image/jpeg', data: btoa('drawn') } });
+    expect(URL.revokeObjectURL).toHaveBeenCalledOnce();
+  });
+
+  it('refuses the image when no way answers, so the next one is not held', async () => {
+    picture(false);
+    const result = prepareImage(file('large.jpg', 5000), DEFAULT_IMAGE_LIMIT);
+    await vi.advanceTimersByTimeAsync(STEP_MS * 2);
+    expect(await result).toEqual({ refused: 'type' });
+  });
 });
 
 // The app flow runs the real fitting rules on a fake encoder. A file named huge never fits.
