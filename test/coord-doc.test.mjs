@@ -410,3 +410,11 @@ test('mergeSessions: 세션이 스스로 끝낸 예약은 그사이의 heartbeat
   assert.deepEqual(reservations(mergeSessions(base, again, beat).text), ['aaaa::T001'])
   assert.deepEqual(reservations(mergeSessions(PAIR, blind, later).text), ['aaaa::T002'])
 })
+
+test('mergeSessions: 한 분 안에 해제·예약·해제를 거듭해도 마지막 해제가 heartbeat와 병합한 뒤에 남는다', () => {
+  // The base already holds the first end of that minute.
+  const base = apply(PAIR, reserve('aaaa', ['T001']), { type: 'unreserve', tag: 'aaaa', now: NOW }, reserve('aaaa', ['T001']))
+  const ended = apply(base, { type: 'unreserve', tag: 'aaaa', now: NOW }), beat = apply(base, session('aaaa', { now: at(6) }))
+  for (const { text } of [mergeSessions(base, ended, beat), mergeSessions(base, beat, ended)]) assert.deepEqual(reservations(text), [])
+})
+

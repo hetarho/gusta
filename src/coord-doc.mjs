@@ -158,8 +158,9 @@ export function splitState(stateText, { rows: withRows = true, line: keepLine = 
 const rowOf = (rows, tag) => rows.find((row) => row.tag === tag)
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 
-// The log line of a reservation its session ended itself, as against one released as stale. → tag, time
-const ENDED = /^- \d{6} ended the reservation of (\S+) at (\S+)$/
+// The log line of a reservation its session ended itself, as against one released as stale. → tag, time and,
+// from the second end of that minute on, its number: a merge knows an end by its line.
+const ENDED = /^- \d{6} ended the reservation of (\S+) at (\S+)(?: \((\d+)\))?$/
 // The last time a side ended the reservation of `tag` since the merge base, or ''.
 const endedSince = (base, side, tag) => side.log.filter((line) => !base.log.includes(line)).map((line) => ENDED.exec(line))
   .filter((found) => found?.[1] === tag).map((found) => found[2]).sort().at(-1) ?? ''
@@ -363,7 +364,9 @@ const EVENTS = {
     const freed = kept.length === rows.length ? text : writeReserved(text, kept)
     if (!now) return { text: freed, changed: freed !== text }
     timed(now)
-    return { text: EVENTS.log(freed, { text: `ended the reservation of ${tag} at ${now}`, now }).text, changed: true }
+    const earlier = readSessions(freed).log.map((line) => ENDED.exec(line)).filter((found) => found?.[1] === tag && found[2] === now)
+    const nth = Math.max(0, ...earlier.map((found) => Number(found[3] ?? 1))) + 1
+    return { text: EVENTS.log(freed, { text: `ended the reservation of ${tag} at ${now}${nth > 1 ? ` (${nth})` : ''}`, now }).text, changed: true }
   },
   // What a lane reservation another device made first leaves of this one. Nothing left ends the row.
   'reserved-keep'(text, { tag, lanes, tasks }) {
