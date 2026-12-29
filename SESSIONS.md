@@ -836,6 +836,7 @@ gusta-kind: sessions
 - 261229 decided T771: 틈 읽기(27개 태스크, 열린 항목 235개·충돌 69개)를 어떻게 정리했나 → 충돌은 하나씩 정해 태스크와 SSOT(ARCH r81·r83, WEB r96)에 적었다. 열린 항목은 틈 읽기가 추천한 선택지를 그대로 태스크 impl notes에 적었고(T795~T797은 직접 정함), 삭제·보안·외부 세션에 닿는 12개만 따로 읽어 3개를 고쳤다 (alt: 열린 항목을 모두 하나씩 검토) ← 기획 단위의 시간 한도 60분
 
 ## log
+- 261229 ideation status-tabs-inbox-levels converted; gusta-create-task ARCH WEB: T771-T797 (ARCH r83, WEB r96), plan pushed
 - 261229 inbox 24eeb7c4 replaced: wrong counts of the gap reading (sttabs)
 - 261229 ideation yammy-proposals converted: ARCH r82, WEB r95, T798-T811
 - 261229 sketch yammy-proposals start
@@ -855,4 +856,3 @@ gusta-kind: sessions
 - 261229 gusta-update-ssot WEB start
 - 261229 T764 done
 - 261229 T760 done
-- 261229 T761 done
