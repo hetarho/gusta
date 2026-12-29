@@ -42,7 +42,7 @@ description: >-
 - 고르면 요청이 말한 문서·태스크·gusta-start 인계까지 다시 요청받지 않고 이어 간다.
 - 고른 와이어프레임이 움직임·느낌·속도처럼 그림으로 답할 수 없는 질문을 남기면 Showcase를 제안한다: 변형 두 개, 각 변형이 시도하는 것, provider 할당량을 쓴다는 점.
 - Showcase는 사용자가 승인하기 전에는 시작하지 않는다. 남은 질문이 없으면 바로 4단계로 간다.
-- Yammy 실행의 기획 에이전트가 쓴 메시지면 [Yammy 실행 규칙](references/yammy.md)을 먼저 읽는다. 그 실행의 Showcase는 소유자의 승인 없이 시작하고, 소유자가 채택하기 전에는 4단계로 가지 않는다.
+- Yammy 실행의 기획 에이전트가 쓴 메시지면 [Yammy 실행 규칙](references/yammy.md)을 먼저 읽는다. 그 실행의 Showcase는 소유자 대신 기획 에이전트의 승인으로 시작하고, 소유자가 채택하기 전에는 4단계로 가지 않는다.
 - **저장**: 질문하고 멈출 때와 단계를 마칠 때마다 [단계 기록](references/ideation.md)대로 지금까지 정한 것을 쓰고 `vibe sketch save <slug>`한다. `stage:`는 단계를 마쳤을 때만 올린다. 다른 기기는 `vibe plan-sync` 뒤 `/gusta <slug> 기획 이어가기`로 이어 간다.
 
 ## 3. 1단계 — 아이디어

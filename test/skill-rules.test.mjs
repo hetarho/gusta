@@ -362,8 +362,10 @@ test('/gusta-yammy는 서버 없이 기획 에이전트와 대화하고, 소유�
   // The guard on the owner's choices goes by the conversation id (src/yammy-run.mjs), so a session without one gets it here.
   for (const phrase of ['GUSTA_CONVERSATION=<id>', 'vibe yammy run-start', '--hours', '--level', '--focus', 'run-next --id <run> --file', 'vibe yammy run-take', '--reason owner', 'references/yammy.md']) assert.ok(yammy.includes(phrase), phrase)
   assert.match(yammy, /봐 달라는 요청은 `complete`에만 한다/)
-  assert.match(sketch, /기획 에이전트가 쓴 메시지면 \[Yammy 실행 규칙\]\(references\/yammy\.md\)[^\n]*소유자의 승인 없이 시작하고, 소유자가 채택하기 전에는 4단계로 가지 않는다/)
-  for (const phrase of ['`st:open`·`stage:1`', '소유자가 채택하기 전에는 4단계로 가지 않는다', 'vibe workfolder', 'vibe yammy run-refuse --reason']) assert.ok(rules.includes(phrase), phrase)
+  assert.match(sketch, /기획 에이전트가 쓴 메시지면 \[Yammy 실행 규칙\]\(references\/yammy\.md\)[^\n]*소유자 대신 기획 에이전트의 승인으로 시작하고, 소유자가 채택하기 전에는 4단계로 가지 않는다/)
+  for (const phrase of ['`st:open`·`stage:1`', '소유자가 채택하기 전에는 4단계로 가지 않는다', 'vibe workfolder --name <run>', 'vibe yammy run-refuse --reason']) assert.ok(rules.includes(phrase), phrase)
+  // A pick is no go-ahead for the provider quota of a showcase (ARCH-36, ARCH-51).
+  assert.match(rules, /메시지 본문에서 시작하라고 했을 때만 시작한다\. `next\.pick`만으로는 시작하지 않는다/)
 })
 
 test('저장된 Yammy 후보는 고른 SHA만 통합하고, 새 후보를 만들라는 글은 없다', async () => {
