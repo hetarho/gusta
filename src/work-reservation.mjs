@@ -6,6 +6,7 @@ import { git } from './workspace.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { coordFor, coordView, coordWrite, heldTasks, landedTasks, sessionActivity, assertCoordinator, hostName } from './vibe-coord.mjs'
 import { applyEvent, isoMinute, isStale, readSessions, GROUP_TAG, REFRESH_MINUTES } from './coord-doc.mjs'
+import { readInOrder } from './read-in-order.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { declaredTouches } from './task-choice.mjs'
 import { planUnits } from './task-graph.mjs'
@@ -62,7 +63,7 @@ async function judge(session, group, doc, { ids, atWork = [], now, live, landed 
 }
 
 // What these tasks declare in the planning checkout, by ID.
-const filesOf = async (session, ids) => Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await declaredTouches(session, id).catch(() => null)])))
+const filesOf = async (session, ids) => Object.fromEntries(await readInOrder(ids, async (id) => [id, await declaredTouches(session, id).catch(() => null)], 4))
 
 // The open tasks that are the group's to do. Those of the main session never are.
 async function openTasks(session, group, added = []) {
@@ -70,6 +71,19 @@ async function openTasks(session, group, added = []) {
   const scope = new Set([...scopedBoard(board, group).tasks.map(({ id }) => id), ...added])
   return planUnits(board.tasks, board.doneIds).filter((unit) => !unit.mainSession).flatMap((unit) => unit.tasks)
     .filter((task) => task.st === 'todo' && scope.has(task.id))
+}
+
+// Which of these tasks wait, through one another too, for an unfinished task of another live session.
+function waitingForOthers(tasks, { active, reserved, unlanded }, { tag, alive, landed }) {
+  const others = active.filter((row) => row.tag !== tag && alive(row))
+  const theirs = new Set([...others.map((row) => row.doing), ...reserved.filter((row) => others.some((other) => other.tag === row.tag)).flatMap((row) => [...row.tasks, ...row.working ?? []])])
+  for (const id of [...landed, ...unlanded.map((row) => row.id)]) theirs.delete(id)
+  const waiting = new Set()
+  for (let grown = true; grown;) {
+    grown = false
+    for (const { id, waitingOn } of tasks) if (!waiting.has(id) && waitingOn.some((dep) => theirs.has(dep) || waiting.has(dep))) { waiting.add(id); grown = true }
+  }
+  return waiting
 }
 
 // What keeps tasks of the group from starting → { holds: Map by task ID, error }. A record that cannot be read holds nothing.
@@ -121,7 +135,9 @@ export function openReservation(group, { live = async () => group, working = asy
   // What the last write saw: the commit and scope it read, its tasks and when. unsent: the remote did not take it.
   let stamp = null, known = new Set(), lost = [], wroteAt = 0, unsent = false
   // The tasks at work that the last write put on the record, and what kept the unit it was to begin from starting.
-  let marked = [], markedFiles = '[]', refused = []
+  let marked = [], refused = []
+  // What the tasks declared at the last write, and whether it left out the files of one that waits for another session.
+  let declared = {}, waited = false
   const atWork = async () => [...new Set(await working(begun))].sort()
   // Tries in a row that failed, and when the next one is.
   let failed = 0, retryAt = 0
@@ -157,7 +173,7 @@ export function openReservation(group, { live = async () => group, working = asy
     const lives = await liveness(session, readSessions((await coord.store.read()).text), tag), landed = await landedOf(session)
     const heldIn = (doc, at) => judge(session, group, doc, { ids: asked, atWork: busy, now: at, live: lives(at), landed })
     const stops = (held) => held.filter(({ id }) => starting.includes(id))
-    const files = await filesOf(session, [...busy, ...starting].sort())
+    const files = await filesOf(session, [...new Set([...asked, ...busy])])
     let marks = []
     const written = await coordWrite(session, async (text, { now }) => {
       // A start makes the reservation anew: one a dead runner left does not keep its time.
@@ -176,12 +192,18 @@ export function openReservation(group, { live = async () => group, working = asy
         ...doc.reserved.filter((row) => row.tag === group.ownerSession?.tag).flatMap((row) => row.tasks)])
       const free = tasks.filter(({ id }) => !taken.has(id) && !kept.has(id))
       const lanes = [...new Set(free.map(({ lane }) => lane).filter(Boolean))].filter((lane) => !tasks.some((task) => task.lane === lane && taken.has(task.id)))
+      // A task that waits for one of another session holds no file until then, or the two would wait for each other. Without
+      // its files here a device that does not know the task counts none.
+      const waiting = waitingForOthers(free, ownView(doc, group), { tag, alive, landed })
+      waited = waiting.size > 0
+      const pick = (ids, of) => Object.fromEntries(ids.map((id) => [id, of(id)]))
       let next = applyEvent(base, { type: 'beat', tag, now, host: hostName(), mode: 'autopilot', doing: '-', branch: group.branch, commit: session.workspace.git.head.slice(0, 12) })
-      const { released = [], text: reserved } = free.length ? applyEvent(next.text, { type: 'reserve', tag, lanes, tasks: free.map(({ id }) => id), now, live: alive }) : next
-      const marking = applyEvent(reserved, { type: 'at-work', tag, tasks: marks.filter((id) => !taken.has(id)), files, now }).text
+      const { released = [], text: reserved } = free.length ? applyEvent(next.text, { type: 'reserve', tag, lanes, tasks: free.map(({ id }) => id), files: pick(free.map(({ id }) => id), (id) => waiting.has(id) ? null : files[id]), now, live: alive }) : next
+      const mine = marks.filter((id) => !taken.has(id))
+      const marking = applyEvent(reserved, { type: 'at-work', tag, tasks: mine, files: pick(mine, (id) => files[id]), now }).text
       return { text: marking, changed: marking !== text, released }
     }, { tag, message: `gusta ${tag}: work group ${group.id}`, publish: 'always', injected, coord })
-    known = new Set(ids); stamp = key; marked = marks; markedFiles = JSON.stringify(marks.map((id) => files[id])); wroteAt = now(); failed = 0
+    known = new Set(ids); stamp = key; marked = marks; declared = files; wroteAt = now(); failed = 0
     // Another device can have begun a unit on the same files in between. The remote takes one push after the other, so
     // the later of the two finds the other's here.
     if (starting.length && !refused.length) refused = stops(await heldIn(readSessions((await coord.store.read()).text), isoMinute()))
@@ -196,13 +218,13 @@ export function openReservation(group, { live = async () => group, working = asy
       failed += 1
     }
   }
-  // Whether the record lacks a task of the group, what it has at work, the files of that or a sign of life.
+  // Whether the record lacks a task of the group, its files, what is at work or a sign of life.
   async function due() {
     if (now() - wroteAt >= REFRESH_MS || JSON.stringify(await atWork()) !== JSON.stringify(marked)) return true
     const { current, key } = await look()
     if (key === stamp) return false
-    const planned = await vibeSession({ targetRoot: group.path }), files = await filesOf(planned, marked)
-    if (JSON.stringify(marked.map((id) => files[id])) !== markedFiles) return true
+    const planned = await vibeSession({ targetRoot: group.path })
+    if (waited || JSON.stringify(await filesOf(planned, Object.keys(declared))) !== JSON.stringify(declared)) return true
     if ((await openTasks(planned, current, added)).some(({ id }) => !known.has(id))) return true
     stamp = key
     return false

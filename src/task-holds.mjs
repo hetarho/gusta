@@ -13,7 +13,7 @@ const before = (a, b) => a.rank - b.rank || (a.at < b.at ? -1 : a.at > b.at ? 1 
 
 // tag: the asking session, whose own holds do not stop it; without one, every hold counts.
 // sessions, reservations, unlanded: the rows of readSessions; `working` of a reservation is at work like `doing` of a
-// session, and its `files` come before what `tasks` says of them. tasks: the open tasks in the usual order,
+// session, and its `files` come before what `tasks` says of its tasks. tasks: the open tasks in the usual order,
 // { id, st, lane, dep: IDs, files: declared files or null }. done, landed, parked: IDs archived here,
 // archived on land, and named by an entry that waits for the owner or for outside work.
 // → per task, in the same order, the first that applies:
@@ -37,7 +37,7 @@ export function taskHolds({ tag = null, sessions = [], reservations = [], unland
     const lane = laneValue(open.get(id)?.lane)
     const byName = standing.filter((row) => row.tasks.includes(id))
     return (byName.length ? byName : standing.filter((row) => lane && row.lanes.includes(lane)))
-      .map((row) => ({ tag: row.tag, rank: RESERVED, at: row.at })).sort(before)[0]
+      .map((row) => ({ tag: row.tag, rank: RESERVED, at: row.at, files: row.files?.[id] })).sort(before)[0]
   }
   const finished = (id) => isDone.has(id) || onLand.has(id) || unlanded.some((row) => row.id === id)
   // Who has it unfinished. A finished task that a session took up again is at work.

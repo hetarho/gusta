@@ -344,23 +344,31 @@ test('a unit split off during a run holds its files on a device whose planning d
   const reservation = openReservation(group, { working: async (begun) => begun.has('x') ? ['T004'] : [] })
   const mine = async () => (await device.shared()).reserved.find(({ tag }) => tag === group.integrationTag)
   await reservation.start()
-  const file = path.join(group.path, 'spec/tasks/T004.lane.md'), state = path.join(group.path, 'spec/STATE.md')
-  const plan = async (touches) => { await writeFile(file, laneTask('T004', '-', '-').replace('touches:-', `touches:${touches}`)); await commit(group.path, 'plan') }
-  await writeFile(state, (await readFile(state, 'utf8')).replace(/(\| T003 [^\n]*\n)/, '$1| T004 | lane | ARCH | - | todo |\n'))
-  await plan('src/shared.mjs')
+  const state = path.join(group.path, 'spec/STATE.md')
+  const plan = async (id, touches, dep = '-') => {
+    await writeFile(path.join(group.path, `spec/tasks/${id}.lane.md`), laneTask(id, dep, '-').replace('touches:-', `touches:${touches}`))
+    const text = await readFile(state, 'utf8')
+    if (!text.includes(`| ${id} |`)) await writeFile(state, text.replace(/(\| T003 [^\n]*\n)/, `$1| ${id} | lane | ARCH | ${dep} | todo |\n`))
+    await commit(group.path, 'plan')
+    reservation.add(id)
+    await reservation.tick()
+  }
+  // The other device: its checkout has T002 and T003 on the same file and no T004.
+  const session = await vibeSession({ targetRoot: path.join(setup.temporary, 'device') })
+  const blocked = async () => (await heldTasks(session, { tag: 'other', doc: await device.shared(), now: isoMinute() })).filter(({ reason }) => reason === 'files').map(({ id, tag, file, with: task }) => [id, tag, file, task])
+  const both = ['T002', 'T003'].map((id) => [id, group.integrationTag, 'src/shared.mjs', 'T004'])
+  // Reserved and still without a worker, then at work.
+  await plan('T004', 'src/shared.mjs')
+  assert.deepEqual([(await mine()).working, await blocked()], [undefined, both])
   assert.deepEqual(await reservation.begin('x', ['T004']), [])
   await device.write({ type: 'reserve', lanes: [], tasks: ['T002'] })
-  // The other device: its checkout has T002 on the same file and no T004.
-  const clone = path.join(setup.temporary, 'device')
-  const blocked = async () => {
-    const session = await vibeSession({ targetRoot: clone })
-    return (await heldTasks(session, { tag: 'other', doc: await device.shared(), now: isoMinute() })).filter(({ reason }) => reason === 'files').map(({ id, tag, file: held, with: task }) => [id, tag, held, task])
-  }
-  assert.deepEqual(await blocked(), ['T002', 'T003'].map((id) => [id, group.integrationTag, 'src/shared.mjs', 'T004']))
-  // Planning changes what the unit at work declares: the next heartbeat says so.
-  await plan('src/moved.mjs')
-  await reservation.tick()
+  assert.deepEqual([(await mine()).working, await blocked()], [['T004'], both])
+  // Planning changes what it declares: the next heartbeat says so.
+  await plan('T004', 'src/moved.mjs')
   assert.deepEqual([(await mine()).files, await blocked()], [{ T004: ['src/moved.mjs'] }, []])
+  // A task that waits for one of the other session holds no file until then: the two would wait for each other.
+  await plan('T005', 'src/shared.mjs', 'T002')
+  assert.deepEqual([(await mine()).tasks, (await mine()).files, await blocked()], [['T001', 'T004', 'T005'], { T004: ['src/moved.mjs'] }, []])
   await reservation.cancel('x')
   assert.deepEqual([(await mine()).working, reservation.error], [undefined, null])
 })

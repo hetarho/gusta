@@ -438,14 +438,19 @@ test('at-work: 워커가 여럿인 세션의 작업 중 태스크는 예약 줄�
   assert.deepEqual(working(applyEvent(base, { type: 'reserved-keep', tag: 'aaaa', lanes: [], tasks: ['T002', 'T003'] }).text), ['T002'])
 })
 
-test('at-work: 작업 중인 태스크는 선언한 파일과 함께 실리고, 병합은 파일을 바꾼 쪽을 따른다', () => {
+test('reserve·at-work: 예약했거나 작업 중인 태스크가 선언한 파일이 함께 실리고, 병합은 파일을 바꾼 쪽을 따른다', () => {
   const row = (text) => readSessions(text).reserved.find(({ tag }) => tag === 'aaaa')
   const mark = (files) => ({ type: 'at-work', tag: 'aaaa', tasks: Object.keys(files), files, now: at(1) })
   const base = apply(PAIR, reserve('aaaa', ['T001']), mark({ T001: ['src/a/', 'src/b|c,d%.mjs'], T002: null }))
-  assert.ok(base.includes('| T001 | T001:src/a/,src/b%7Cc%2Cd%25.mjs T002 |\n'), base)
+  assert.ok(base.includes(`| tag | at | lanes | tasks | working | files |\n|---|---|---|---|---|---|\n| aaaa | ${NOW} | - | T001 | T001 T002 | T001:src/a/,src/b%7Cc%2Cd%25.mjs |\n`), base)
   assert.deepEqual([row(base).working, row(base).files], [['T001', 'T002'], { T001: ['src/a/', 'src/b|c,d%.mjs'] }])
   assert.equal(applyEvent(base, mark({ T001: ['src/a/', 'src/b|c,d%.mjs'], T002: null })).changed, false)
   const ours = apply(base, mark({ T001: ['src/new.mjs'], T002: null })), theirs = apply(base, session('aaaa', { now: at(2) }), reserve('aaaa', ['T004']))
   for (const [left, right] of [[ours, theirs], [theirs, ours]]) assert.deepEqual(row(mergeSessions(base, left, right).text).files, { T001: ['src/new.mjs'] })
-  assert.equal(row(apply(base, mark({ T002: null }))).files, undefined)
+  // 작업이 끝나도 예약한 동안은 남고, 선언이 없어지거나 태스크를 잃으면 빠진다.
+  assert.deepEqual(row(apply(base, mark({}))).files, { T001: ['src/a/', 'src/b|c,d%.mjs'] })
+  const added = apply(base, { ...reserve('aaaa', ['T001', 'T003']), files: { T001: null, T003: ['src/c.mjs'] } })
+  assert.deepEqual(row(added).files, { T003: ['src/c.mjs'] })
+  for (const [left, right] of [[added, theirs], [theirs, added]]) assert.deepEqual(row(mergeSessions(base, left, right).text).files, { T003: ['src/c.mjs'] })
+  assert.equal(row(applyEvent(added, { type: 'reserved-keep', tag: 'aaaa', lanes: [], tasks: ['T001'] }).text).files, undefined)
 })

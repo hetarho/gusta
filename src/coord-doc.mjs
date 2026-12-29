@@ -13,10 +13,10 @@ export const SESSIONS_FILE = 'SESSIONS.md'
 export const EMPTY_SESSIONS = '---\ngusta-kind: sessions\n---\n# SESSIONS\n> Running sessions, their claims, the inbox and the log. Written by the gusta CLI on its own branch; never merged into a code branch.\n'
 export const UNLANDED_HEADER = ['| id | tag | branch | commit | at |', '|---|---|---|---|---|']
 const RESERVED_HEADER = ['| tag | at | lanes | tasks |', '|---|---|---|---|']
-// With what a session of several workers has at work, which its one `doing` cell cannot hold. Only a record with such a
-// row has the column. A task stands there with the files it declares (`T001:src/a/,src/b.mjs`): one that was planned
-// during the run may be in no planning copy another device has.
-const WORKING_HEADER = ['| tag | at | lanes | tasks | working |', '|---|---|---|---|---|']
+// Columns only a record that needs them has. working: what a session of several workers has at work, which its one
+// `doing` cell cannot hold. files: what tasks of the row declare (`T001:src/a/,src/b.mjs`), since one that was planned
+// during a run may be in no planning copy another device has.
+const RESERVED_EXTRA = ['working', 'files']
 export const STALE_MINUTES = 90
 // A heartbeat that only moves `at` is committed once the row is this old: well before the row
 // would read as stale elsewhere, and rarely enough that heartbeats do not fill the branch.
@@ -51,17 +51,17 @@ const names = (values, pattern) => {
 // A lanes or tasks cell of `## reserved`: names with a space between, `-` for none.
 const nameCell = (values, pattern) => names(values, pattern).join(' ') || '-'
 const readNames = (value, pattern) => value.split(/\s+/).filter((name) => pattern.test(name))
-// working: task IDs. files: what those of them that declare any declare, by ID.
+// working: task IDs. files: what the tasks of the row that declare any declare, by ID.
 const withWorking = ({ tag, at, lanes, tasks }, working, files = {}) => {
-  const declared = working.filter((id) => files[id]?.length).map((id) => [id, files[id]])
+  const declared = [...new Set([...tasks, ...working])].sort(byId).filter((id) => files[id]?.length).map((id) => [id, files[id]])
   return { tag, at, lanes, tasks, ...(working.length ? { working } : {}), ...(declared.length ? { files: Object.fromEntries(declared) } : {}) }
 }
-const workingCell = ({ working = [], files = {} }) => working.map((id) => files[id] ? `${id}:${files[id].map((file) => file.replace(/[%|,\s]/g, encodeURIComponent)).join(',')}` : id).join(' ') || '-'
-const readWorking = (value) => value.split(/\s+/).map((entry) => /^([^:]+)(?::(.+))?$/.exec(entry)).filter((found) => found && TASK_ID.test(found[1]))
-  .map(([, id, files]) => [id, (files?.split(',') ?? []).filter(Boolean).map((file) => file.replace(/%(?:25|7C|2C|20)/gi, decodeURIComponent))])
+const filesCell = (files = {}) => Object.entries(files).map(([id, list]) => `${id}:${list.map((file) => file.replace(/[%|,\s]/g, encodeURIComponent)).join(',')}`).join(' ') || '-'
+const readFiles = (value) => Object.fromEntries(value.split(/\s+/).map((entry) => /^([^:]+):(.+)$/.exec(entry)).filter((found) => found && TASK_ID.test(found[1]))
+  .map(([, id, list]) => [id, list.split(',').filter(Boolean).map((file) => file.replace(/%(?:25|7C|2C|20)/gi, decodeURIComponent))]))
 const reservation = (row) => {
-  const [tag, at, lanes, tasks, cell] = padded(row, 5), working = readWorking(cell)
-  return withWorking({ tag, at, lanes: readNames(lanes, LANE), tasks: readNames(tasks, TASK_ID) }, working.map(([id]) => id), Object.fromEntries(working))
+  const [tag, at, lanes, tasks, working, files] = padded(row, 6)
+  return withWorking({ tag, at, lanes: readNames(lanes, LANE), tasks: readNames(tasks, TASK_ID) }, readNames(working, TASK_ID), readFiles(files))
 }
 const standsFor = ({ lanes, tasks, working = [] }) => lanes.length + tasks.length + working.length > 0
 
@@ -199,9 +199,9 @@ function mergeReserved(base, ours, theirs) {
       if (same(before, their)) return [our]
       const [was, here, there] = [before, our, their].map((row) => row?.working ?? [])
       // The files of a task follow the side that changed them.
-      const moved = Object.entries(their.files ?? {}).filter(([id, files]) => !same(before?.files?.[id], files))
+      const files = [...our.tasks, ...their.tasks, ...here, ...there].map((id) => [id, (same(our.files?.[id], before?.files?.[id]) ? their : our).files?.[id]])
       return [withWorking({ tag, at: our.at < their.at ? our.at : their.at, lanes: names([...our.lanes, ...their.lanes], LANE), tasks: names([...our.tasks, ...their.tasks], TASK_ID) },
-        names([...here, ...there].filter((id) => !was.includes(id) || (here.includes(id) && there.includes(id))), TASK_ID), { ...their.files, ...our.files, ...Object.fromEntries(moved) })]
+        names([...here, ...there].filter((id) => !was.includes(id) || (here.includes(id) && there.includes(id))), TASK_ID), Object.fromEntries(files))]
     }
     const kept = our ?? their
     return !same(before, kept) || seen(our ? ours : theirs, tag) > seen(base, tag) ? [kept] : []
@@ -336,8 +336,10 @@ function writeSection(text, name, body, before) {
 const writeUnlanded = (text, rows) => writeSection(text, 'unlanded', rows.length ? [...UNLANDED_HEADER, ...rows.map((row) => rowLine(UNLANDED_KEYS.map((key) => row[key])))] : [], ['log'])
 const writeRequests = (text, lines) => writeSection(text, 'requests', lines, ['reserved', 'unlanded', 'log'])
 const reservedTable = (rows) => {
-  const wide = rows.some((row) => row.working)
-  return [...(wide ? WORKING_HEADER : RESERVED_HEADER), ...rows.map((row) => rowLine([row.tag, row.at, nameCell(row.lanes, LANE), nameCell(row.tasks, TASK_ID), ...(wide ? [workingCell(row)] : [])]))]
+  const extra = RESERVED_EXTRA.slice(0, rows.some((row) => row.files) ? 2 : rows.some((row) => row.working) ? 1 : 0)
+  const [head, line] = RESERVED_HEADER
+  return [`${head}${extra.map((name) => ` ${name} |`).join('')}`, `${line}${'---|'.repeat(extra.length)}`,
+    ...rows.map((row) => rowLine([row.tag, row.at, nameCell(row.lanes, LANE), nameCell(row.tasks, TASK_ID), ...[nameCell(row.working, TASK_ID), filesCell(row.files)].slice(0, extra.length)]))]
 }
 const writeReserved = (text, rows) => writeSection(text, 'reserved', rows.length ? reservedTable(rows) : [], ['unlanded', 'log'])
 
@@ -370,24 +372,25 @@ const EVENTS = {
   },
   // Lanes and tasks for this session, all of them or none (ClaimError). `tasks` names those of the lanes too:
   // no task file is read here. More for the same session joins its row, which keeps the time it was first made.
+  // files: what tasks declare, by ID, null for one that now declares none; the others keep theirs.
   // `live` and `released` are those of claimTask.
-  reserve(text, { tag, lanes, tasks, now, live }) {
+  reserve(text, { tag, lanes, tasks, files, now, live }) {
     timed(now)
     const wanted = { lanes: names(lanes, LANE), tasks: names(tasks, TASK_ID) }
     need(wanted.lanes.length || wanted.tasks.length, '예약할 lane이나 태스크가 필요합니다.')
     need(rowOf(readSessions(text).active, tag), `예약하려면 세션 ${tag}의 행이 먼저 있어야 합니다.`)
     const { text: free, released } = takeOver(text, { tag, tasks: wanted.tasks, now, live })
     const rows = readSessions(free).reserved, previous = rowOf(rows, tag)
-    const row = withWorking({ tag, at: previous?.at ?? now, lanes: names([...previous?.lanes ?? [], ...wanted.lanes], LANE), tasks: names([...previous?.tasks ?? [], ...wanted.tasks], TASK_ID) }, previous?.working ?? [], previous?.files)
+    const row = withWorking({ tag, at: previous?.at ?? now, lanes: names([...previous?.lanes ?? [], ...wanted.lanes], LANE), tasks: names([...previous?.tasks ?? [], ...wanted.tasks], TASK_ID) }, previous?.working ?? [], { ...previous?.files, ...files })
     if (same(previous, row)) return { text: free, changed: released.length > 0, released }
     return { text: writeReserved(free, previous ? rows.map((entry) => entry === previous ? row : entry) : [...rows, row]), changed: true, released }
   },
-  // All the tasks a session of several workers has at work now, with the `files` they declare by ID. They hold those
+  // All the tasks a session of several workers has at work now, with `files` as `reserve` takes them. They hold those
   // like the `doing` of a row, also one that this session has not reserved itself.
   'at-work'(text, { tag, tasks, files, now }) {
     timed(now)
     const rows = readSessions(text).reserved, previous = rowOf(rows, tag), working = names(tasks, TASK_ID)
-    const row = withWorking(previous ?? { tag, at: now, lanes: [], tasks: [] }, working, files)
+    const row = withWorking(previous ?? { tag, at: now, lanes: [], tasks: [] }, working, { ...previous?.files, ...files })
     if (same([previous?.working, previous?.files], [row.working, row.files])) return { text, changed: false }
     need(rowOf(readSessions(text).active, tag), `작업 중인 태스크를 적으려면 세션 ${tag}의 행이 먼저 있어야 합니다.`)
     return { text: writeReserved(text, (previous ? rows.map((entry) => entry === previous ? row : entry) : [...rows, row]).filter(standsFor)), changed: true }
