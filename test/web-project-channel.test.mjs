@@ -108,6 +108,9 @@ test('the end of a loop run posts one notice in the conversation of its own proj
   { added: ['- 261111 decided T001: one', '- 261111 parked T003: needs the owner'], inbox: ['- 261111 parked T003: needs the owner'] })
   // The fixture's folders are no Git checkouts, so the session's own check of its folder is left out.
   const env = { ...session, ...underBothNames({ [PROJECT_ENV.project]: undefined }) }
+  // A report without all five facts is refused, and leaves the run's id free for the whole one.
+  const report = facts => callProject(CONTRACT.projectRoutes.runs, { run: 'run-1', conversation, summary: facts }, { env })
+  for (const facts of [{}, ...['finished', 'inbox', 'leftParked', 'checks', 'next'].map(name => ({ ...summary, [name]: undefined }))]) await assert.rejects(report(facts), { statusCode: 400 })
   const posted = new Promise(resolve => server.context.journal.subscribe(({ kind, data }) => { if (kind === 'notice') resolve(data) }))
   await finishedEvent(directory, { runId: 'run-1', tag: 'ctrl01', cwd: app.root }, summary, { env })
   const { at, ...notice } = await posted

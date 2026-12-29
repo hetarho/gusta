@@ -18,16 +18,21 @@ function runText(value) {
   return `Saved: ${saved.length}${saved.length ? ` (${saved.map(item => item.title).filter(Boolean).join(', ')})` : ''}. Held: ${held.length}.${value.unavailable ? ' Candidate list unavailable.' : ''}${value.limit ? ` Usage limit until ${value.limit}.` : ''}`
 }
 
-const strings = value => Array.isArray(value) ? value.filter(item => typeof item === 'string' && item.trim()) : []
+const strings = value => Array.isArray(value) && value.every(item => typeof item === 'string')
+const count = value => Number.isSafeInteger(value) && value >= 0
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+// The five facts a `vibe loop` run ends with (ARCH-47). `inbox` is null when the run could not read it, `next` when there is none.
+const isEnd = facts => isObject(facts) && strings(facts.finished) && strings(facts.leftParked) &&
+  (facts.inbox === null || (isObject(facts.inbox) && Object.values(facts.inbox).every(count))) &&
+  isObject(facts.checks) && strings(facts.checks.items) && count(facts.checks.more) && (facts.next === null || typeof facts.next === 'string')
 const fact = value => { const text = value.replace(/\s+/g, ' ').trim(); return text.length > NOTICE.factChars ? `${text.slice(0, NOTICE.factChars - 1)}…` : text }
-// The five facts a `vibe loop` run ends with (ARCH-47), a line or a list each. `inbox` is null when the run could not read it.
+// A line or a list for each fact.
 function endText({ finished, inbox, leftParked, checks, next }) {
-  const names = value => strings(value).map(fact).join(', ') || 'none'
-  const added = inbox && typeof inbox === 'object' ? Object.entries(inbox).filter(([, count]) => Number.isSafeInteger(count) && count > 0).map(([kind, count]) => `${count} ${kind}`).join(', ') || 'none' : 'unknown'
-  const open = strings(checks?.items).map(item => `\n- ${fact(item)}`).join('')
-  const more = Number.isSafeInteger(checks?.more) && checks.more > 0 ? `\n- and ${checks.more} more` : ''
+  const names = values => values.map(fact).join(', ') || 'none'
+  const added = inbox ? names(Object.entries(inbox).filter(([, lines]) => lines).map(([kind, lines]) => `${lines} ${kind}`)) : 'unknown'
+  const open = [...checks.items.map(fact), ...(checks.more ? [`and ${checks.more} more`] : [])].map(item => `\n- ${item}`).join('')
   return [`Tasks finished: ${names(finished)}`, `Inbox lines added: ${added}`, `Left parked: ${names(leftParked)}`,
-    `Checks not run or not passed:${open + more || ' none'}`, `Next step: ${typeof next === 'string' && next.trim() ? fact(next) : 'none'}`].join('\n')
+    `Checks not run or not passed:${open || ' none'}`, `Next step: ${next ? fact(next) : 'none'}`].join('\n')
 }
 
 // `side` is named for an account with two sign-ins, so the owner knows which one to renew.
@@ -320,7 +325,7 @@ export function create(context) {
     },
     // A loop run that a conversation of `project`, the one of the sender's token, started has ended. Sent again it posts nothing.
     async ended(project, { run, conversation, summary: facts } = {}) {
-      if (typeof run !== 'string' || !/^[\w.:-]{1,100}$/.test(run) || typeof conversation !== 'string' || !facts || typeof facts !== 'object') {
+      if (typeof run !== 'string' || !/^[\w.:-]{1,100}$/.test(run) || typeof conversation !== 'string' || !isEnd(facts)) {
         throw Object.assign(new Error('Invalid run report.'), { statusCode: 400 })
       }
       const room = await services.projects?.find(project)

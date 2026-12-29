@@ -3,6 +3,7 @@ import { vibeLoop, vibePush } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile, readdir, realpath, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
+import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { fixture, git, execute, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
@@ -749,6 +750,25 @@ test('the server is told of the end of a run of its conversation alone, and the 
   await told
   const { finished, inbox, leftParked, checks, next } = summary
   assert.deepEqual(calls.map(([route, body]) => [route, body]), [['/project/runs', { run: 'run-6', conversation, summary: { finished, inbox, leftParked, checks, next } }]])
+})
+
+test('a server that takes the end of a run and never answers does not hold the process', { timeout: 60000 }, async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'gusta-finished-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  let take
+  const taken = new Promise((resolve) => { take = resolve })
+  const server = http.createServer(async (req) => { let body = ''; for await (const chunk of req) body += chunk; take(JSON.parse(body)) })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => { server.closeAllConnections(); server.close() })
+  // The call's own limit is far away, so only the released socket lets the process end.
+  const script = `import { finishedEvent, finishedSummary } from ${JSON.stringify(new URL('../src/loop-control.mjs', import.meta.url).href)}
+await finishedEvent(process.argv[1], { runId: 'run-1', tag: 'ctrl01' }, finishedSummary({ status: 'stopped', reason: 'no-work' }), { timeoutMs: 600000 })`
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script, directory], { stdio: 'ignore', env: { ...process.env,
+    GUSTA_WEB: '1', GUSTA_WEB_PROJECT_TOKEN: 'token', GUSTA_WEB_CONTROL: `http://127.0.0.1:${server.address().port}`, GUSTA_WEB_CONVERSATION: '11111111-2222-4333-8444-555555555555' } })
+  t.after(() => child.kill('SIGKILL'))
+  const code = await new Promise((resolve) => child.once('close', resolve))
+  assert.equal(code, 0)
+  assert.equal((await taken).run, 'run-1')
 })
 
 for (const blocked of ['events.jsonl', 'notifications']) test(`a finished notice whose ${blocked} write fails stays retryable, then is sent once`, async (t) => {

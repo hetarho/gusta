@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir, rename, rm, readdir, appendFile, open } from 'node:fs/promises'
 import { openSync, writeFileSync, closeSync, readFileSync, unlinkSync } from 'node:fs'
 import { spawn } from 'node:child_process'
+import http from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import os from 'node:os'
@@ -46,7 +47,9 @@ export const announceSignedIn = ({ tool, account, startedAt }, options) =>
 
 // The end of a run reaches the conversation that started it as a notice (ARCH-47). Only a project session has the
 // channel, and its token names the project. A run in a folder of another project is not this conversation's.
-async function announceEnd(state, { finished, inbox, leftParked, checks, next } = {}, { env = process.env, call } = {}) {
+// The process may end once the request is written: the answer changes nothing, and a server can be slow to give it.
+const written = (options, respond) => { const request = http.request(options, respond); return request.once('finish', () => request.socket?.unref()) }
+async function announceEnd(state, { finished, inbox, leftParked, checks, next } = {}, { env = process.env, call, timeoutMs = 1000 } = {}) {
   try {
     const conversation = conversationOfEnv(env)
     if (!conversation || !readEnv(env, ENV.token)) return
@@ -54,7 +57,7 @@ async function announceEnd(state, { finished, inbox, leftParked, checks, next } 
     const own = readEnv(env, ENV.project)
     if (own && own !== projectId((await (await import('./project-registry.mjs')).projectPaths(state.cwd)).root)) return
     const send = call ?? (await import('./web-project-channel.mjs')).callProject
-    await send(CONTRACT.projectRoutes.runs, { run: state.runId, conversation, summary: { finished, inbox, leftParked, checks, next } }, { env, signal: AbortSignal.timeout(5000) })
+    await send(CONTRACT.projectRoutes.runs, { run: state.runId, conversation, summary: { finished, inbox, leftParked, checks, next } }, { env, request: written, signal: AbortSignal.timeout(timeoutMs) })
   } catch { /* A stopped, unreachable or older server cannot fail the run. */ }
 }
 
