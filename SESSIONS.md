@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| taskenv | srv2304254 | autopilot | 2026-12-29T01:01Z | 2026-12-29T01:09Z | T753 | gusta-session-start-taskenv-3d42e401 | 7ce8398f9d4e | dfb810ab69fadb804d85c625 |
+| taskenv | srv2304254 | autopilot | 2026-12-29T01:01Z | 2026-12-29T01:09Z | - | gusta-session-start-taskenv-3d42e401 | 7ce8398f9d4e | dfb810ab69fadb804d85c625 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -818,8 +818,10 @@ gusta-kind: sessions
 | T748 | taskenv | gusta-session-start-taskenv-3d42e401 | 71005487e73c | 2026-12-29T01:05Z |
 | T750 | taskenv | gusta-session-start-taskenv-3d42e401 | 71005487e73c | 2026-12-29T01:05Z |
 | T751 | taskenv | gusta-session-start-taskenv-3d42e401 | 71005487e73c | 2026-12-29T01:05Z |
+| T753 | taskenv | gusta-session-start-taskenv-3d42e401 | 7ce8398f9d4e | 2026-12-29T01:09Z |
 
 ## log
+- 261229 T753 done
 - 261229 ARCH r77, T753 planned; T740 T742 T744 T748 T750 T751 closed as not needed
 - 261229 T751 done
 - 261229 T750 done
@@ -839,4 +841,3 @@ gusta-kind: sessions
 - 261228 T736 done
 - 261228 sketch plan-amount-steps converted: ARCH r76 WEB r88, T747 T745 T746
 - 261228 gusta-update-ssot ARCH WEB start
-- 261228 sketch plan-amount-steps start
