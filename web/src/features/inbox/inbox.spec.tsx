@@ -323,6 +323,46 @@ it('sends the planning by itself and gives the draft back, a command too', async
   expect(composer().value).toBe('/status');
 });
 
+it.each(['', 'Look'])('sends the planning without a photo that was still being prepared for the draft "%s"', async (typed) => {
+  const photo = (data: string) => ({ mediaType: 'image/jpeg' as const, data });
+  const ready: ((data: string) => void)[] = [];
+  await start({ prepare: () => new Promise((resolve) => ready.push((data) => resolve({ image: photo(data) }))) });
+  const { stream } = roomView;
+  const box = () => ({ text: composer().value, photos: app!.store.getState().attachments[stream] ?? [] });
+  const prepared = (data: string) => act(async () => ready.shift()!(data));
+  await openInbox();
+  await choose('Level 2');
+  await press(button('Reject'));
+  if (typed) await app!.type('.composer textarea', typed);
+  await act(async () => { void app!.store.addImages(stream, [new Blob(['one']), new Blob(['two'])]); });
+  if (typed) await prepared('one');
+  await press(button('Start planning'));
+  if (!typed) await prepared('one');
+  await prepared('two');
+  expect(box()).toEqual({ text: PLANNING, photos: [] });
+  await act(async () => { await app!.store.send(roomView); });
+  const frames = app!.frames().filter((frame) => ['send', 'image'].includes((frame as { type: string }).type));
+  expect(frames).toEqual([expect.objectContaining({ type: 'send', text: PLANNING })]);
+  expect(JSON.stringify(frames)).not.toContain('image');
+  expect(box()).toEqual({ text: typed, photos: [photo('one'), photo('two')] });
+});
+
+it('gives a photo back to the draft that returned before it was prepared', async () => {
+  let ready!: () => void;
+  const image = { mediaType: 'image/jpeg' as const, data: 'one' };
+  await start({ prepare: () => new Promise((resolve) => { ready = () => resolve({ image }); }) });
+  await openInbox();
+  await choose('Level 2');
+  await press(button('Reject'));
+  await app!.type('.composer textarea', 'Look');
+  await act(async () => { void app!.store.addImages(roomView.stream, [new Blob(['one'])]); });
+  await press(button('Start planning'));
+  await app!.type('.composer textarea', '');
+  await act(async () => ready());
+  expect(composer().value).toBe('Look');
+  expect(app!.store.getState().attachments[roomView.stream]).toEqual([image]);
+});
+
 it('tells a refused answer on the level that is open by then, with its level and entry, until it is put away', async () => {
   await start();
   await openInbox();

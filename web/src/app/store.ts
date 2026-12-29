@@ -461,7 +461,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // The key of a temporary or a replaced conversation → the one its draft and messages went to.
   const moved = new Map<string, string>();
   // The photos being prepared, each with the conversation it goes to.
-  const picks = new Set<{ key: string }>();
+  const picks = new Set<{ key: string; held?: boolean }>();
   const retries = new Set<ReturnType<typeof setTimeout>>();
   // Keys this page opened, and the language each engine was last told (undefined = not sure).
   const opened = new Set<string>();
@@ -2657,7 +2657,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function quoteInDraft(stream: string, text: string, alone = false) {
     const draft = draftOf(stream);
     if (draft.text === text || !(alone || draft.text.trimStart().startsWith('/'))) return restoreDraft(stream, text);
-    if (!draft.text.trim() && !draft.photos.length) return editDraft(stream, text);
+    // Photos still being prepared belong to what is held, not to these words.
+    const pending = [...picks].filter(({ key }) => key === stream);
+    if (!draft.text.trim() && !draft.photos.length && !pending.length) return editDraft(stream, text);
+    for (const pick of pending) pick.held = true;
     set({ heldDrafts: { ...state.heldDrafts, [stream]: joinDrafts(draft, state.heldDrafts[stream]) }, ...draftPatch(stream, { text, photos: [] }) });
   }
 
@@ -2671,7 +2674,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (!files.length || state.phase !== 'home') return Promise.resolve();
     const current = generation;
     const key = realKey(from);
-    const pick = { key };
+    const pick: { key: string; held?: boolean } = { key };
+    // Once the held draft is back in the box, its photos go there again.
+    const heldDraft = () => pick.held ? state.heldDrafts[pick.key] : undefined;
     picks.add(pick);
     set({ preparing: { ...state.preparing, [key]: (state.preparing[key] ?? 0) + files.length } });
     setImageIssue(key);
@@ -2679,12 +2684,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const run = (imageQueues.get(key) ?? Promise.resolve()).then(async () => {
       for (const file of files) {
         const limit = imageLimit(pick.key);
-        const full = () => (state.attachments[pick.key]?.length ?? 0) >= limit.count;
+        const full = () => ((heldDraft()?.photos ?? state.attachments[pick.key])?.length ?? 0) >= limit.count;
         const result = full() ? undefined : await prepare(file, limit).catch(() => ({ refused: 'type' as const }));
         if (current !== generation) return;
-        const stream = pick.key;
+        const stream = pick.key, held = heldDraft();
         if (result && 'refused' in result) setImageIssue(stream, { kind: result.refused, limit });
         else if (!result || full()) setImageIssue(stream, { kind: 'count', limit });
+        else if (held) set({ heldDrafts: { ...state.heldDrafts, [stream]: { ...held, photos: [...held.photos, result.image] } } });
         else set({ attachments: { ...state.attachments, [stream]: [...state.attachments[stream] ?? [], result.image] } });
         set({ preparing: { ...state.preparing, [stream]: (state.preparing[stream] ?? 1) - 1 } });
       }
