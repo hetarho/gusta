@@ -8,6 +8,7 @@ gusta-kind: report
 - planning T768: completed · claude[claude2]/opus@medium (43c5b435599e)
 - task T768: completed · claude/sonnet@high → claude[claude2]/opus@medium (9b068c45bfba)
 - task T769: completed · claude/sonnet@high → claude[claude2]/opus@medium (e14b62dad6f0)
+- task T770: completed · claude[claude2]/opus@medium (36c9036fa3a7)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -648,6 +649,7 @@ gusta-kind: report
 - time: 24m — planning 5m/1, implementation 4m/2 (model 3m, task checks 1m), gate 0m, CI 0m, host 15m; slowest T768 5m; input 2.6M tokens, cache read 90%
 - task checks: 8 runs, 1m
 - usage: Usage (complete, CLI adapter only): 3 sessions / 3/3 invocations; processed input 2555794, output 27378, cache read 2297649, cache creation 258075; cache read / processed input 89.9%; USD 2.2977448000000003 (3/3 reported). Models: claude/claude-opus-5-6 3. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/28f829df-8b3b-4722-a1f6-b7db4027e6d4/report.md>)
+- review T770 (unit 1): approved by codex/gpt-6.2-sol@high
 
 ## next
 - loop stopped: gate-failed — 최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요
