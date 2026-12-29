@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T12:14Z | T813 | gusta-session-start-yamrun1-bd521590 | 96bdcaeb84c8 | b1a81a369dd0099ed371abba |
-| paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T12:13Z | T835 | gusta-session-start-paceorch-5e190400 | 7a8345264ced | 52053a0c8e95b55ccb48deb4 |
+| paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T12:16Z | - | gusta-session-start-paceorch-5e190400 | 4adb646f3cc6 | 52053a0c8e95b55ccb48deb4 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -44,8 +44,10 @@ gusta-kind: sessions
 | T832 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 6bab8e789843 | 2026-12-29T12:09Z |
 | T833 | paceorch | gusta-session-start-paceorch-5e190400 | d3adf262e4f7 | 2026-12-29T12:11Z |
 | T834 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 97c75ea14507 | 2026-12-29T12:13Z |
+| T835 | paceorch | gusta-session-start-paceorch-5e190400 | 4adb646f3cc6 | 2026-12-29T12:16Z |
 
 ## log
+- 261229 T835 done
 - 261229 T807 리뷰 잔여 P2 해소: 조정자가 고정 커밋 96bdcaeb8의 사본에서 npm --prefix web run check를 실행해 통과(타입 검사, 테스트 1287개, vite build)
 - 261229 T834 done
 - 261229 T833 done
@@ -65,4 +67,3 @@ gusta-kind: sessions
 - 261229 gusta-update-ssot ARCH WEB start
 - 261229 T804 done
 - 261229 예전 결정함 항목 833개를 소유자 요청으로 삭제(내용은 조정 브랜치 기록 da553cad6에 남음)
-- 261229 T824 done
