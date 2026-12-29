@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261229-paceorch
-> mode:autopilot | host:srv2304254 | from:2026-12-29T11:37:52.235Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-29T11:37:52.235Z | to:2026-12-29T12:20:57.530Z | push:develop
 
 ## done
 - planning T825 T826 T827 T828 T829: completed · claude[claude2]/opus@high (d395ab0da3f1)
@@ -35,6 +35,10 @@ gusta-kind: report
 - review T833 (unit 6): changes_requested by codex/gpt-6.2-sol@high, 1 findings → T835
 - review T835 (unit 7): approved by codex/gpt-6.2-sol@high
 - review T829 (unit 8): approved by codex/gpt-6.1-terra@high
+- time: 43m — planning 8m/1, implementation 21m/7 (model 15m, task checks 6m), gate 0m, CI 0m, host 15m; slowest T825 T826 T827 T828 T829 8m; input 9.0M tokens, cache read 91%
+- task checks: 18 runs, 6m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-paceorch-5e190400 at dcdd115df1ff7ca7388f91e30c49c6a55f01afae
