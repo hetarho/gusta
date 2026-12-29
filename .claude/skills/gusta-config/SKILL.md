@@ -30,7 +30,8 @@ user-invocable: false
 - 승인한 키·값만 `vibe settings --set <key>=<value> --json`으로 쓰고 SETTINGS.md를 직접 편집하지 않는다. 승인된 운영 문서도 맞추고, SSOT 정책 변경은 gusta-update-ssot로 한다.
 - `agent-block`·`auto-call`을 바꿨으면 `gusta agent-block`(`agent-block`을 false로 바꿨으면 `--remove`)을 실행해 지침 파일의 블록을 맞춘다.
 - 여러 프로토타입의 우선순위는 `ab-mode`다. 속도 우선(speed), 균형(balanced, 기본), 토큰 우선(tokens)으로 받고 다음 비교부터 적용한다고 알린다.
-- Yammy 기본 시간은 `yammy-hours`(양수, 기본 2시간), 범위는 `yammy-level`이다. 성능만(performance, 기본) → 코드 품질(quality) → 디자인(design) → 사용자 흐름(ux) → 제품 기획(product)까지 누적된다. 반영은 항상 사용자가 고른 안만 한다.
+- Yammy 실행 한 번의 시간은 `yammy-hours`(양수, 기본 2시간)다. 찾는 범위는 `yammy-level`이다: 성능만(performance) → 코드 품질(quality) → 디자인(design) → 사용자 흐름(ux) → 제품 기획(product, 기본)까지 누적된다. 채택은 항상 사용자가 한다.
+- `yammy-interval`은 실행이 저절로 시작하는 간격이다(`off` 기본, `6h`·`3d` 꼴). 켜기 전에 실행마다 `yammy-hours`까지 도구 사용량을 쓴다는 것을 알리고 확인받는다. 늘 켜진 서버에서만 돈다.
 - `coord`(조정 브랜치 이름)는 모든 브랜치·기기의 SETTINGS에서 같아야 세션이 서로 보인다고 바꾸기 전에 알린다.
 - `vibe status --section summary`에 `design`이 있으면 커밋 전에 디자인이 끝났는지 묻는다.
 - `settings: <key>=<value>`로 커밋한다(spec 외 운영 문서는 따로). 기획 발행은 프로젝트 규칙과 SETTINGS plan이 합치할 때만 spec/만 `vibe plan-push`한다.

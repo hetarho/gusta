@@ -9,6 +9,7 @@ import { agentCatalog } from './agent-catalog.mjs'
 import { effortsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { readExhibits } from './exhibits.mjs'
 import { BLOCKING, LIMIT_KINDS, limitBlocks, limitHolds, modelsOf, readLimits, recordLimit, routingLimits } from './provider-limits.mjs'
 import { AGENT_TOOLS, YAMMY_LEVELS } from './providers.mjs'
 import { tasteContext } from './taste.mjs'
@@ -135,6 +136,18 @@ async function ask(prompt, { root, runtime, settings, deadline }, { now, env, ca
   }
 }
 
+// The provisional pick of a message that the coordinator has read (ARCH-51). A topic that is not the run's, or an option that
+// the topic does not have, records nothing, and no failure here holds the talk.
+async function keepPick({ root, runtime }, run, { kind, slug, option }, change) {
+  try {
+    const { topics } = await readYammyRun(runtime)
+    if (run.conversation && !topics.some((topic) => topic.conversation === run.conversation && topic.slug === slug)) return
+    const names = (await readExhibits(root)).find((topic) => topic.waiting && topic.kind === kind && topic.slug === slug)?.options.map(({ name }) => name) ?? []
+    const found = names.find((name) => name === option) ?? names.find((name) => name.toLowerCase() === option.trim().toLowerCase())
+    if (found) await change('pick', { kind, slug, option: found })
+  } catch (error) { process.stderr.write(`Provisional pick not recorded: ${error.message}\n`) }
+}
+
 // vibe yammy run-next --id <run> [--file <answer>]: the planning agent's next step.
 // { ok, action: say|complete|empty|ask|stop, ... }. say: `next` ({ id, text, pick? }) is the message to send, written to
 // the run file first. An undelivered one is given again without a session. complete, empty and ask end the run here, and
@@ -151,6 +164,8 @@ export async function yammyNext(options = {}, { now = Date.now, env = process.en
   // An answer to the last message says that the coordinator has read it.
   const begun = await change('answer', answer ? { text: answer } : {})
   if (!begun.ok) return receipt(begun)
+  // Under the always-on server web-yammy.mjs hands over the answer and records the pick itself.
+  if (answer && begun.run.next?.pick) await keepPick({ root, runtime }, begun.run, begun.run.next.pick, change)
   const said = ({ ok, next, ...refusal }) => ok ? { ok, action: 'say', next } : { ok, ...refusal }
   if (begun.run.next && !begun.run.next.delivered) return receipt(said({ ok: true, next: begun.run.next }))
   // A run that stopped meanwhile keeps its own reason, which is the one returned: its time limit comes before whatever

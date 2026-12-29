@@ -1,4 +1,4 @@
 interface:
-  display_name: "Gusta Yammy Coordinator"
-  short_description: "Yammy 탐색·구현·검토와 선택 반영 조정"
-  default_prompt: "Use $gusta-yammy for a time-limited improvement run or to select reviewed changes."
+  display_name: "Gusta Yammy Candidates"
+  short_description: "저장된 Yammy 후보를 보여 주고 고른 것만 반영"
+  default_prompt: "Use $gusta-yammy to show or select saved candidates."

@@ -994,7 +994,7 @@ test('setup serves the policy, signed-in tools with usage and Yammy scopes, and 
     agy: { available: true, usage: null, usageReason: 'tool-reports-none', models: ['test-agent'], model: 'difficulty', names: { 'test-agent': 'test-agent' }, own: null } }
   assert.deepEqual(await read(), {
     policy: { text: DEFAULT_AGENTS_POLICY, tools: ['claude', 'codex', 'agy'], switchAt: 90, source: 'default', warning: null },
-    yammyLevel: 'performance', yammyHours: '2', tools: signedIn, levels: ['performance', 'quality', 'design', 'ux', 'product'],
+    yammyLevel: 'product', yammyHours: '2', tools: signedIn, levels: ['performance', 'quality', 'design', 'ux', 'product'],
   })
   assert.doesNotMatch(JSON.stringify(events), /private/)
   await vibeSettings({ root, set: ['agents=Prefer codex, then claude.'] })
@@ -1075,9 +1075,9 @@ $&`))
     assert.equal(events.at(-1).error, false, events.at(-1).text)
     return events.at(-1).setting
   }
-  assert.deepEqual(await answer('suggest yammy-level ux'), { key: 'yammy-level', value: 'ux', why: 'unique reason', current: 'performance' })
+  assert.deepEqual(await answer('suggest yammy-level ux'), { key: 'yammy-level', value: 'ux', why: 'unique reason', current: 'product' })
   assert.equal(await answer('plain'), undefined)
-  assert.equal(await answer('suggest yammy-level performance'), undefined)
+  assert.equal(await answer('suggest yammy-level product'), undefined)
   assert.equal(await answer('suggest land main'), undefined)
   assert.equal((await answer('suggest agents claude')).current, DEFAULT_AGENTS_POLICY)
   const text = 'Prefer codex for reviews and claude otherwise.'

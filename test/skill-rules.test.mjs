@@ -347,24 +347,36 @@ test('검증 단계 계약: 태스크 영향 검사·공동 후보 전체 검수
   for (const pattern of [/vibe check --tier task once for the changed scope/, /before committing/, /Never check after each edit/, /Rerun only failures/]) assert.match(variant, pattern)
 })
 
-// gusta-improve: the large improvements self-improve parks, measured as hypothesis variants; the person picks.
+// gusta-improve: large improvements, measured as hypothesis variants; the person picks.
 test('gusta-improve: 사용자가 부를 때만, observe·review·parked에서 대상을 고르고 ab bench로 측정해 고른 안을 gusta-sketch로 넘긴다', async () => {
   const text = await readFile(new URL('gusta-improve/SKILL.md', skillsRoot), 'utf8')
   assert.match(text, /사용자가 직접 부를 때만/); assert.match(text, /맡김에서는 실행하지 않는다/)
   assert.match(text, /vibe observe show --json/); assert.match(text, /inbox parked/)
   assert.match(text, /vibe ab bench <slug> --prompt-file/); assert.match(text, /모델을 부르지 않는다/); assert.match(text, /--variant a/)
   assert.match(text, /gusta-sketch가 태스크화/); assert.match(text, /코드를 반영하지 않는다/)
-  const improve = await readFile(new URL('gusta-self-improve/SKILL.md', skillsRoot), 'utf8')
-  assert.match(improve, /vibe observe show --json/); assert.match(improve, /gusta-improve 후보/)
 })
 
-test('Yammy는 시간 제한 안에서 독립된 후보를 만들고 선택한 SHA만 통합한다', async () => {
+test('/gusta-yammy는 서버 없이 기획 에이전트와 대화하고, 소유자가 채택하기 전에는 문서화하지 않는다', async () => {
   const read = (file) => readFile(new URL(file, skillsRoot), 'utf8')
-  assert.match(await read('gusta-yammy/SKILL.md'), /gusta-self-improve.*요청·시간·선택/)
-  const handler = await read('gusta-self-improve/SKILL.md')
-  for (const phrase of ['vibe yammy open', '--hours', '--level', 'vibe yammy status', 'vibe yammy next', 'vibe yammy close', '사용자가 고른 후보만']) assert.ok(handler.includes(phrase), phrase)
+  const yammy = await read('gusta-yammy/SKILL.md'), sketch = await read('gusta-sketch/SKILL.md'), rules = await read('gusta-sketch/references/yammy.md')
+  // The guard on the owner's choices goes by the conversation id (src/yammy-run.mjs), so a session without one gets it here.
+  for (const phrase of ['GUSTA_CONVERSATION=<id>', 'vibe yammy run-start', '--hours', '--level', '--focus', 'run-next --id <run> --file', 'vibe yammy run-take', '--reason owner', 'references/yammy.md']) assert.ok(yammy.includes(phrase), phrase)
+  assert.match(yammy, /봐 달라는 요청은 `complete`에만 한다/)
+  assert.match(sketch, /기획 에이전트가 쓴 메시지면 \[Yammy 실행 규칙\]\(references\/yammy\.md\)[^\n]*소유자의 승인 없이 시작하고, 소유자가 채택하기 전에는 4단계로 가지 않는다/)
+  for (const phrase of ['`st:open`·`stage:1`', '소유자가 채택하기 전에는 4단계로 가지 않는다', 'vibe workfolder', 'vibe yammy run-refuse --reason']) assert.ok(rules.includes(phrase), phrase)
+})
+
+test('저장된 Yammy 후보는 고른 SHA만 통합하고, 새 후보를 만들라는 글은 없다', async () => {
+  const read = (file) => readFile(new URL(file, skillsRoot), 'utf8')
+  assert.match(await read('gusta-yammy/SKILL.md'), /후보를 보거나 고르거나[^\n]*gusta-self-improve에 요청·선택을 그대로/)
+  assert.ok((await read('gusta-self-improve/SKILL.md')).includes('사용자가 고른 후보만'))
   const flow = await read('gusta-self-improve/references/workflow.md')
-  for (const phrase of ['--review all --push -', 'vibe yammy save', 'vibe yammy list', 'vibe yammy pick', 'integration finish --tag', '--verified-commit', '--diff-base']) assert.ok(flow.includes(phrase), phrase)
+  for (const phrase of ['vibe yammy list', 'vibe yammy pick', 'integration finish --tag', '--verified-commit', '--diff-base']) assert.ok(flow.includes(phrase), phrase)
+  for (const entry of await readdir(skillsRoot, { withFileTypes: true, recursive: true })) {
+    if (!entry.name.endsWith('.md')) continue
+    const file = `${entry.parentPath}/${entry.name}`
+    assert.doesNotMatch(await readFile(file, 'utf8'), /vibe yammy (?:open|next|save)\b/, file)
+  }
   // The CLI refuses --solo, so a guide that names it stops the session that follows it.
   for (const text of [flow, await read('gusta-start/references/verification.md')]) assert.doesNotMatch(text, /--solo/)
 })

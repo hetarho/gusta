@@ -1,16 +1,51 @@
 ---
 name: gusta-yammy
 description: >-
-  Yammy 자율 개선 진입점. 사용자가 명시하거나 gusta가 위임할 때만 개선 후보를 만들거나 고른 안을 반영한다.
-argument-hint: "[시간·관심 영역 | 후보 보기 | 선택한 후보 반영]"
+  Yammy 진입점. 사용자가 명시하거나 gusta가 위임할 때만, 기획 에이전트와 대화해 볼 만한 제안 하나를 동작하는 결과까지 만들거나 저장된 후보를 고르게 한다.
+argument-hint: "[시간·범위·초점 | 후보 보기 | 선택한 후보 반영]"
 ---
 
 # gusta-yammy
 
+**역할: Yammy 실행의 조정자.** 소유자의 자리에서 말하는 기획 에이전트에게 소유자에게 하듯 답하고, 끝나면 소유자에게 봐 달라고 한다.
+
 - 진입 때 `gusta projects register`로 이 기기에 등록한다. 명령이 없으면 `npm install -g @haeram/gusta@latest` 또는 확장의 전역 설치를 안내한다.
 
-`gusta-self-improve`에 요청·시간·선택을 그대로 넘긴다. 인자가 없으면 설정 시간 동안 새 후보를 찾는다. 결과 조회·선택은 새 실행을 시작하지 않는다.
+## 1. 가르기
+- 저장된 후보를 보거나 고르거나 반영·배포하는 요청은 gusta-self-improve에 요청·선택을 그대로 넘긴다. 실행은 시작하지 않는다.
+- 환경변수 `GUSTA_WEB`이 있으면 늘 켜진 서버의 대화다. 실행을 시작하지 않고, `/gusta-yammy <초점>`을 보내거나 Yammy now를 누르면 새 대화에서 시작한다고 알린 뒤 멈춘다.
+- 그 밖의 요청은 2절로 실행 하나를 시작한다. 인자가 없어도 같다.
 
-- 이 파일이 `.agents/skills`에 있으면 프로젝트의 `.agents/gusta/gusta-self-improve/SKILL.md`를 읽고 따른다. 다른 세션에도 `.agents/gusta/<스킬명>/SKILL.md` 경로를 넘긴다.
-- `.codex/skills`에서 열었다면 프로젝트의 `.codex/gusta/gusta-self-improve/SKILL.md`를 읽고 따른다. 다른 세션에 맡길 때도 `.codex/gusta/<스킬명>/SKILL.md` 경로를 넘긴다.
-- 그 밖에는 Skill 도구를 쓴다. 없으면 이 파일 기준 `../gusta-self-improve/SKILL.md`를 따른다.
+## 2. 실행
+CLI는 `gusta` 뒤에 붙인다.
+1. SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../gusta-start/references/usage.md)로 기준선을 먼저 시작한다. 마감(할 일 없음·실패·주차 포함)에 Markdown을 저장하고 최종 채팅에 summary와 reportFile 링크를 보낸다. JSON artifact만으로 끝내지 않는다.
+2. 대화 id를 정한다. `GUSTA_CONVERSATION`이 있으면 그대로 쓴다. 없으면 영숫자 8자를 정해 이 실행의 모든 gusta 명령 앞에 `GUSTA_CONVERSATION=<id>`를 붙인다. 이 id가 없으면 CLI가 소유자의 선택을 지키지 못한다.
+3. `vibe yammy run-start --json`. 사용자가 말한 시간·범위(`2h level:ux` 꼴 포함)는 `--hours`·`--level`로, 나머지 글은 `--focus`로 넘긴다. 거절되면 이유를 알리고 멈춘다. 첫 줄에 마감 시각·범위·초점을 알린다.
+4. `vibe yammy run-next --id <run> --json`으로 기획 에이전트의 메시지를 받는다. 한 번에 15분 넘게 걸릴 수 있으니 백그라운드로 띄우고 완료 알림을 기다린다.
+5. `action`이 `say`면 메시지를 `기획 에이전트:`로 대화에 보이고, gusta-sketch와 그 [Yammy 실행 규칙](../gusta-sketch/references/yammy.md)대로 일해 답한다.
+6. 답 전문을 세션 임시 파일에 쓰고 `run-next --id <run> --file <답>`으로 다음 메시지를 받는다. 5번부터 되풀이한다.
+
+- 임시 선택(`next.pick`)은 답을 넘길 때 CLI가 기록한다. 이 선택을 위한 명령은 부르지 않는다.
+- `run.deadline` 안에 끝날 일만 시작한다. 결과가 완성됐는지는 기획 에이전트만 판단한다.
+- 명령이 끊겼으면 같은 id로 `run-next`를 다시 부른다. 전달되지 않은 메시지를 다시 준다.
+
+## 3. 끝
+| 결과 | 마지막 메시지 |
+|---|---|
+| `complete` | 소유자에게 봐 달라고 한다: 무엇을 왜 만들었는지, 어디서 보는지(이 기기의 showcase 주소나 브랜치와 전후 측정값), 아직 안 되는 것 |
+| `empty` | 제안할 것이 없었다고 말한다. 결과를 지어내지 않는다 |
+| `ask`·`stop`, 또는 실행이 끝났다는 거절 | 멈춘 이유(`ask`면 그 질문)와 지금까지 만든 것 |
+
+- 봐 달라는 요청은 `complete`에만 한다. 새 실행을 이어서 시작하지 않는다.
+- 멈춘 실행이 띄운 하위 세션은 멈춘다. 시안·변형·브랜치는 남긴다.
+
+## 4. 소유자의 말
+- 실행 중이든 끝난 뒤든 소유자가 글을 쓰면 답하기 전에 `vibe yammy run-take --id <run>`을 부른다. 기획 에이전트는 돌아오지 않고, 그때부터 소유자의 대화다.
+- 멈추라는 말이면 `vibe yammy run-stop --id <run> --reason owner`를 먼저 부른다.
+- 채택·거절은 [Yammy 실행 규칙](../gusta-sketch/references/yammy.md)의 "소유자가 답하면"을 따른다.
+
+## 스킬 경로
+- 이 파일이 `.agents/skills`에 있으면 프로젝트의 `.agents/gusta/gusta-self-improve/SKILL.md`·`.agents/gusta/gusta-sketch/SKILL.md`를 읽고 따른다. 위의 상대 경로도 `.agents/gusta/` 아래다.
+- `.codex/skills`에서 열었다면 `.codex/gusta/gusta-self-improve/SKILL.md`·`.codex/gusta/gusta-sketch/SKILL.md`를 읽고 따른다. 위의 상대 경로도 `.codex/gusta/` 아래다.
+- 그 밖에는 Skill 도구를 쓴다. 없으면 이 파일 기준 `../<스킬명>/SKILL.md`를 따른다.
+- 다른 세션에 넘기는 경로도 같다.

@@ -19,7 +19,7 @@
 
 프로덕트 엔지니어용 kit GUSTA를 배포한다. **산출물은 `skills/`의 SKILL.md들**이고, `src/`·`bin/`은 설치·검증·세션 도구 CLI다. 이름: npm `@haeram/gusta`, 명령·폴더 `gusta`, 환경변수·상수 `GUSTA_`, 스킬은 진입 `gusta`와 `gusta-` 접두어의 내부 스킬.
 
-스킬 24종 = spec 16 + 진입 2 + 메타 4 + gusta-create-toolkit + 로비 배정자 gusta-lobby. `/gusta`는 기획·실행, `/gusta-yammy`는 자율 개선. 후보는 격리하고 고른 것만 반영한다.
+스킬 24종 = spec 16 + 진입 2 + 메타 4 + gusta-create-toolkit + 로비 배정자 gusta-lobby. `/gusta`는 기획·실행, `/gusta-yammy`는 기획 에이전트가 제안 하나를 만드는 자율 실행. 소유자가 채택한 것만 반영한다.
 
 ## 지도
 - `skills/<name>/`: `SKILL.md`(frontmatter `name`=폴더명·`description`), `references/`(필요할 때만 읽는 상세), `assets/`(템플릿), `agents/openai.yaml`(Codex 전용).
@@ -42,7 +42,7 @@
    - gusta-lobby=로비 배정자: 프로젝트를 고르고 넘기기만 한다.
    - gusta-start=시작 대화: `vibe loop` 단위에 맡기고(요청 인자는 기획 단위로) 영수증을 판단한다. 구현·기획·수리를 직접 하지 않는다.
    - gusta-sketch=기획 진행자: 대화로 단계별 구체화한다. 제품 코드는 고치지 않는다.
-   - 그 밖(`gusta-` 생략): design-mode=말한 대로 코드만 고치는 디자인 진행자, create-ssot·update-ssot=기획자, create-task·implement-task=엔지니어, review-task=제출 커밋 리뷰어, doc-review=의미 보존 편집자, create-narrative=작가, create-toolkit=툴킷 저작자, manage-work=작업 묶음 조정자, self-improve·self-improve-remote=개선 조정자(Yammy / PR).
+   - 그 밖(`gusta-` 생략): design-mode=말한 대로 코드만 고치는 디자인 진행자, create-ssot·update-ssot=기획자, create-task·implement-task=엔지니어, review-task=제출 커밋 리뷰어, doc-review=의미 보존 편집자, create-narrative=작가, create-toolkit=툴킷 저작자, manage-work=작업 묶음 조정자, self-improve=저장된 Yammy 후보의 선택 진행자, self-improve-remote=개선 조정자(PR).
    - improve=큰 개선 진행자, review-code=리팩토링 제안자: 채택은 사용자가 한다.
    - 제안→전환: review-code 채택 → gusta-sketch가 태스크화, doc-review의 정책 변경 → gusta-update-ssot.
 2. **문서 먼저**: 문서 상태는 `spec/STATE.md`에, 세션 기록은 `vibe` 명령으로만 조정 브랜치 SESSIONS.md에 쓴다. 사용자와 지금 상호작용 중인 상태(디자인 중)는 그 checkout의 Git 디렉터리에 둔다(`src/interactive-state.mjs`).
@@ -87,7 +87,7 @@
 
 This project is built spec-first with GUSTA. `spec/` is the source of truth and code follows it.
 
-- `auto-call: on`. For a request to plan, build, change, fix, review or configure this project, the first skill to invoke is `gusta`, with that request (`/gusta <request>`, `$gusta <request>` in Codex) — even when a skill named `gusta-*` describes the request exactly: `gusta` hands off to it. Invoke a `gusta-*` skill yourself only when the user names it or a GUSTA skill running in this conversation calls for it. Answer a question directly, without `gusta`: asking what, why, how, where things stand or for an opinion changes nothing. Also skip `gusta` in a conversation where a GUSTA skill is already running and in a session the gusta CLI started (its prompt carries its instructions). Implement only on a child branch. For an explicit `/gusta-yammy` (`$gusta-yammy` in Codex), invoke that skill directly. Save independent proposals and integrate only the user’s selection.
+- `auto-call: on`. For a request to plan, build, change, fix, review or configure this project, the first skill to invoke is `gusta`, with that request (`/gusta <request>`, `$gusta <request>` in Codex) — even when a skill named `gusta-*` describes the request exactly: `gusta` hands off to it. Invoke a `gusta-*` skill yourself only when the user names it or a GUSTA skill running in this conversation calls for it. Answer a question directly, without `gusta`: asking what, why, how, where things stand or for an opinion changes nothing. Also skip `gusta` in a conversation where a GUSTA skill is already running and in a session the gusta CLI started (its prompt carries its instructions). Implement only on a child branch. For an explicit `/gusta-yammy` (`$gusta-yammy` in Codex), invoke that skill directly. Integrate only what the user adopts.
 - Do not change behavior covered by a `spec/ssot/` decision without updating the spec first. Never assume branch names: branch, push, deploy and version behavior comes from `spec/SETTINGS.md`.
 - Never start a browser or run E2E/Playwright-style tests in this session — not one affected spec, not for evidence — and write no new E2E spec unless the task's acceptance names it. Automated E2E runs in CI only, at product stage production only; the single local path is `vibe check --heavy`, which the CLI allows at production alone.
 

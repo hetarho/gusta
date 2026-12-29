@@ -37,7 +37,7 @@ const body = (autoCall) => [
   '',
   'This project is built spec-first with GUSTA. `spec/` is the source of truth and code follows it.',
   '',
-  (autoCall ? CALL : NAME) + ' For an explicit `/gusta-yammy` (`$gusta-yammy` in Codex), invoke that skill directly. Save independent proposals and integrate only the user’s selection.',
+  (autoCall ? CALL : NAME) + ' For an explicit `/gusta-yammy` (`$gusta-yammy` in Codex), invoke that skill directly. Integrate only what the user adopts.',
   '- Do not change behavior covered by a `spec/ssot/` decision without updating the spec first. Never assume branch names: branch, push, deploy and version behavior comes from `spec/SETTINGS.md`.',
   `- ${NO_E2E}`,
 ]
