@@ -90,8 +90,9 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
   function entryOf(place, id) {
     if (!known.has(place)) known.set(place, new Map())
     const entries = known.get(place)
+    // `asks`: the last answer has option buttons and no turn followed.
     // `turns`: { start, startAt, end } per turn, as event ids. `floor`: nothing up to this event is shown any more.
-    if (!entries.has(id)) entries.set(id, { id, state: 'idle', status: '', result: null, turns: [], floor: 0, standing: new Map(), waiting: new Map() })
+    if (!entries.has(id)) entries.set(id, { id, state: 'idle', status: '', result: null, asks: false, turns: [], floor: 0, standing: new Map(), waiting: new Map() })
     return entries.get(id)
   }
 
@@ -132,7 +133,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       case 'history':
         // An empty history is a cleared conversation, or one of which nothing was saved.
         if (frame.messages?.length !== 0) return false
-        Object.assign(entry, { stored: null, loaded: true, first: undefined, turns: [], floor: id })
+        Object.assign(entry, { stored: null, loaded: true, first: undefined, asks: false, turns: [], floor: id })
         return true
       case 'waiting':
         if (frame.text === undefined) entry.waiting.delete(frame.id)
@@ -140,6 +141,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
         return false
       case 'start':
         entry.turns.push({ start: id, startAt: at, end: null })
+        entry.asks = false
         // A local command has no speaker and is not saved.
         if (!frame.speaker) return false
         entry.first ??= titleOf(frame.text)
@@ -149,6 +151,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       case 'fatal': {
         const turn = entry.turns.at(-1)
         entry.sending = false
+        if (frame.type === 'answer') entry.asks = !frame.error && Boolean(frame.choices?.length)
         if (turn && turn.end === null) turn.end = id
         else if (frame.type === 'fatal') return false
         // The journal no longer holds how this turn began.
@@ -183,7 +186,12 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       const id = conversationOf(event)
       if (!isId(id)) continue
       if (event.kind === 'frame') take(entryOf(event.stream, id), event)
-      else if (event.kind === 'conversations' && event.data?.id === id) entryOf(event.stream, id).announced = JSON.stringify(event.data)
+      else if (event.kind === 'conversations' && event.data?.id === id) {
+        const entry = entryOf(event.stream, id)
+        entry.announced = JSON.stringify(event.data)
+        // The project was removed: a later one in the same folder has only the history.
+        if (event.data.removed) entry.asks = false
+      }
     }
     // No engine of the earlier server is left to answer a question, deliver a message or report a run.
     for (const entries of known.values()) for (const entry of entries.values()) {
@@ -397,6 +405,8 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       Object.assign(entry, { state, status })
       if (changed) announce(place, id)
     },
+
+    asking: () => [...known].flatMap(([place, entries]) => [...entries.values()].filter(({ asks }) => asks).map(({ id }) => ({ place, id }))),
 
     last: place => places.get(place)?.last ?? null,
     folder: place => places.get(place)?.folder ?? null,

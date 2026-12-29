@@ -1382,6 +1382,64 @@ test('a question the coordinator of its run answers marks nothing until the run 
   assert.deepEqual([(await records())[0].state, rooms.state(id)], ['idle', 'idle'])
 })
 
+test('option buttons without an answer keep the question mark over a restart, and answered ones do not come back', async t => {
+  const { id, rooms, context, restart, engines, last, records } = setup(t)
+  const states = async () => Object.fromEntries((await records()).map(({ id, state }) => [id, state]))
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const open = last()
+  engines[0].emit({ type: 'answer', text: 'Which one?', choices: ['A', 'B'] })
+  const { id: answered } = await startOver(context, rooms, id)
+  await rooms.receive(id, { type: 'send', text: 'two' })
+  engines[1].emit({ type: 'answer', text: 'Which one?', choices: ['A', 'B'] })
+  await rooms.receive(id, { type: 'send', text: 'A' })
+  // The stop cuts this turn, which must not hide the question of the other conversation.
+  await rooms.dispose()
+  let again = await restart()
+  assert.deepEqual([await states(), again.state(id), (await again.list())[0].state], [{ [open]: 'question', [answered]: 'idle' }, 'question', 'question'])
+  assert.equal(context.journal.since(0, ['lobby']).filter(({ kind }) => kind === 'rooms').at(-1).data.state, 'question')
+  assert.equal(engines.length, 2, 'no engine opens for it')
+  // Another conversation opens the room: the question still counts, also over one more restart.
+  await again.receive(id, { type: 'send', text: 'three', conversation: answered })
+  engines.at(-1).emit({ type: 'answer', text: 'done' })
+  assert.deepEqual([await states(), again.state(id)], [{ [open]: 'question', [answered]: 'idle' }, 'question'])
+  await again.dispose()
+  again = await restart()
+  assert.equal(again.state(id), 'question')
+  // The answer ends it for good.
+  await again.receive(id, { type: 'send', text: 'B', conversation: open })
+  assert.equal(again.state(id), 'working')
+  engines.at(-1).emit({ type: 'answer', text: 'done' })
+  assert.deepEqual([await states(), again.state(id)], [{ [open]: 'idle', [answered]: 'idle' }, 'idle'])
+  await again.dispose()
+  again = await restart()
+  assert.deepEqual([await states(), again.state(id)], [{ [open]: 'idle', [answered]: 'idle' }, 'idle'])
+})
+
+test('option buttons whose answer waited over a restart do not ask again', async t => {
+  let emit
+  const { id, rooms, context, restart, last } = setup(t, { engine: async options => {
+    emit = options.emit
+    emit({ type: 'ready' })
+    return { waits() {}, receive: async ({ text }) => emit({ type: 'start', text }), park: () => [{ id: randomUUID(), text: 'A', images: [] }], dispose() {} }
+  } })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const conversation = last()
+  emit({ type: 'answer', text: 'Which one?', choices: ['A', 'B'] })
+  await rooms.dispose()
+  const again = await restart()
+  assert.deepEqual(context.journal.since(0, [`room:${id}`]).filter(({ data }) => data.type === 'waiting').map(({ conversation, data }) => [conversation, data.text]), [[conversation, 'A']])
+  assert.equal(again.state(id), 'idle')
+})
+
+test('option buttons of a removed project do not come back when it is added again', async t => {
+  const { id, rooms, restart, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  emit({ type: 'answer', text: 'Which one?', choices: ['A', 'B'] })
+  await rooms.close(id)
+  await rooms.dispose()
+  assert.equal((await restart()).state(id), 'idle')
+})
+
 test('a new conversation keeps what is always allowed', async t => {
   const { id, context, rooms, emit } = setup(t)
   const file = path.join(context.env.XDG_STATE_HOME, 'gusta/hyper/rights.json')

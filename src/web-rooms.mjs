@@ -93,6 +93,15 @@ export function create(context) {
   const paused = () => Boolean(context.services.owner?.paused?.())
   // What waited when the server stopped, by the `key` of a conversation, until an engine has delivered it.
   const kept = keptMessages({ env, name: 'rooms', fs })
+  // Project id → its conversations whose option buttons waited for the owner when the server stopped (WEB-39), until the
+  // room is made and its conversations hold that themselves. A kept message is the answer already.
+  const asking = new Map()
+  for (const { place, id } of conversations.asking()) {
+    const project = place.startsWith('room:') && place.slice(5)
+    if (!project || kept.keys().includes(`${project}/${id}`)) continue
+    asking.set(project, [...asking.get(project) ?? [], id])
+    conversations.setState(place, id, { state: 'question' })
+  }
   // What is about to start something in a conversation: { room, talk, text }. `talk` is null while it is not known.
   // `text`: of messages that left their engine for another one.
   const onWay = new Set()
@@ -158,7 +167,8 @@ export function create(context) {
     for (const stream of cut.streams) {
       const id = stream.slice(5)
       const last = shown.get(id)
-      if (last && last.state !== 'idle') journal.append('lobby', 'rooms', { ...last, state: 'idle', status: '', kit: null })
+      const state = asking.has(id) ? 'question' : 'idle'
+      if (last && last.state !== state) journal.append('lobby', 'rooms', { ...last, state, status: '', kit: null })
     }
     return Promise.all([
       // A server that was killed stopped no unit. Stopping one ends its coordinator only: detached project work goes on.
@@ -237,6 +247,8 @@ export function create(context) {
     // `unknown`: run of an unknown conversation → the conversation its question was put in.
     const room = { project, place: placeOf(id), state: 'idle', talks: new Map(), unknown: new Map(), ready: { type: 'ready' }, finding: Promise.resolve(), swept: Promise.resolve(), sweptAt: -Infinity, sweeping: null }
     rooms.set(id, room)
+    for (const conversation of asking.get(id) ?? []) talkOf(room, conversation).choices = true
+    asking.delete(id)
     settle(room)
     return room
   }
@@ -297,7 +309,7 @@ export function create(context) {
   function roomView(id) {
     const room = rooms.get(id), last = conversations.last(placeOf(id))
     const views = [...room?.talks.values() ?? []].sort((a, b) => Number(b.id === last) - Number(a.id === last)).map(talk => view(room, talk))
-    const state = flagged(id) ? 'question' : URGENCY.find(state => views.some(view => view.state === state)) ?? 'idle'
+    const state = flagged(id) || asking.has(id) ? 'question' : URGENCY.find(state => views.some(view => view.state === state)) ?? 'idle'
     return { state, status: views.find(view => view.state === state)?.status ?? '' }
   }
 
@@ -1523,6 +1535,7 @@ export function create(context) {
       kept.forget(`${id}/`)
       for (const key of [...goesOn.keys()]) if (key.startsWith(`${id}/`)) goesOn.delete(key)
       held.forget(`${id}/`)
+      asking.delete(id)
       for (const known of [kits, kitRead]) known.delete(id)
       flags.live.delete(id)
       await context.services.rights?.forget(id)
