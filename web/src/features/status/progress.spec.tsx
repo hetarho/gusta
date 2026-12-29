@@ -26,36 +26,55 @@ async function openProgress(answer: unknown, language = 'en') {
   await app.click(language === 'ko' ? '상태' : 'Status');
 }
 
-it('shows the counts and one card a lane, and unfolds and folds the tasks of one', async () => {
+const lines = () => [...app!.host.querySelectorAll('.lanes > p')].map((line) => line.textContent);
+const rows = () => [...app!.host.querySelectorAll('.lanes .view-row')].map((row) => row.textContent);
+
+it('shows how many tasks nobody holds and one card a lane, and unfolds and folds the tasks of one', async () => {
   await openProgress(await mocked());
-  expect(app!.host.querySelector('.lanes > p')!.textContent).toBe('Tasks left: 6 · Lanes at work: 1 · Lanes waiting: 1');
+  expect(lines()).toEqual(['Tasks nobody holds: 5 · Can start now: 2']);
   expect(cards().map(words)).toEqual([
-    ['checkout', 'At work', '3 / 5', '2 left'],
-    ['search', 'In review', '1 / 2', '1 left'],
-    ['settings', 'Waiting', '0 / 2', '2 left'],
-    ['Tasks without a lane', '1 left'],
+    ['search', 'Tasks nobody holds: 2 · Can start now: 1'],
+    ['settings', 'Tasks nobody holds: 2 · Can start now: 0'],
+    ['Tasks without a lane', 'Tasks nobody holds: 1 · Can start now: 1'],
   ]);
-  expect(cards().map((card) => card.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow'))).toEqual(['3', '1', '0', undefined]);
-  // A shape of its own stands beside each word.
-  expect(new Set(cards().slice(0, 3).map((card) => card.querySelector('[data-state] svg')!.innerHTML)).size).toBe(3);
-  expect(cards().map((card) => card.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'false', 'false']);
+  expect(view().querySelector('.lanes [role="progressbar"]')).toBeNull();
+  expect(cards().map((card) => card.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'false']);
   // The sessions at work stand under the lanes.
   expect(view().querySelector('.record-line')!.textContent).toContain('Sessions at work');
   expect(view().querySelector('.lanes')!.compareDocumentPosition(view().querySelector('.record')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
-  const rows = () => [...app!.host.querySelectorAll('.lanes .view-row')].map((row) => row.textContent);
   expect(rows()).toEqual([]);
   await press(cards()[0]!);
   expect(cards()[0]!.getAttribute('aria-expanded')).toBe('true');
-  expect(rows()).toEqual(['T041 장바구니 수량 바꾸기At work', 'T042 결제 실패 안내Waiting']);
+  expect(rows()).toEqual(['T044 검색어 자동 완성Can start', 'T045 검색 결과 정렬Waits for an earlier task']);
+  await press(cards()[1]!);
+  expect(rows().slice(2)).toEqual(['T046 알림 설정 화면Waits for the files of session checkout', 'T047 언어 선택Blocked']);
+  // A shape of its own stands beside the words of each state.
+  expect(new Set([...app!.host.querySelectorAll('.lanes [data-state] svg')].map((shape) => shape.innerHTML)).size).toBe(4);
+  await press(cards()[1]!);
   await press(cards()[0]!);
   expect(cards()[0]!.getAttribute('aria-expanded')).toBe('false');
   expect(rows()).toEqual([]);
   expect(app!.post).not.toHaveBeenCalled();
 });
 
+it('names the counts and the states in Korean', async () => {
+  const task = (id: string, state: string, tag?: string) => ({ id, title: 'x', state, tag });
+  await openProgress({ remaining: 5, free: 5, ready: 1, running: { sessions: [] }, lanes: [{ lane: 'a', free: 5, ready: 1, tasks: [
+    task('T001', 'ready'), task('T002', 'files', 'night'), task('T003', 'files'), task('T004', 'waiting'), task('T005', 'blocked')] }] }, 'ko');
+  expect(lines()).toEqual(['아무도 안 맡은 태스크 5개 · 지금 시작 가능 1개']);
+  await press(cards()[0]!);
+  expect(rows()).toEqual(['T001 x시작 가능', 'T002 xnight 세션의 파일을 기다림', 'T003 x다른 세션의 파일을 기다림', 'T004 x앞선 태스크를 기다림', 'T005 x막힘']);
+});
+
+it('says that sessions hold every task left, only when none is free', async () => {
+  await openProgress({ ...await mocked(), free: 0, ready: 0, lanes: [] });
+  expect(lines()).toEqual(['Tasks nobody holds: 0 · Can start now: 0', 'Sessions hold every task left.']);
+  expect(cards()).toEqual([]);
+});
+
 it('says that no task is left and still lists the sessions, in the language of the owner', async () => {
-  await openProgress({ ...await mocked(), remaining: 0, working: 0, waiting: 0, lanes: [] }, 'ko');
+  await openProgress({ ...await mocked(), remaining: 0, free: 0, ready: 0, lanes: [] }, 'ko');
   expect(app!.host.querySelector('.lanes')!.textContent).toBe('남은 태스크가 없습니다.');
   expect(view().querySelector('.record-line')!.textContent).toContain('실행 중인 세션');
   await app!.unmount();
@@ -65,11 +84,17 @@ it('says that no task is left and still lists the sessions, in the language of t
 });
 
 it('leaves out what the read does not give and counts nothing itself', async () => {
-  await openProgress({ remaining: 9, lanes: [
-    { lane: 'odd', state: 'paused', total: 4, tasks: [{ id: 'T001' }, { title: 'No ID' }] },
-    { state: 'working', tasks: [] },
+  await openProgress({ remaining: 9, free: 3, lanes: [
+    { lane: 'odd', free: 2, tasks: [{ id: 'T001', state: 'paused' }, { title: 'No ID' }] },
+    { free: 1, tasks: [] },
   ], running: { sessions: [] } });
-  expect(view().textContent).toBe('Tasks left: 9odd');
+  expect(view().textContent).toBe('Tasks nobody holds: 3oddTasks nobody holds: 2');
   await press(cards()[0]!);
-  expect([...app!.host.querySelectorAll('.lanes .view-row')].map((row) => row.textContent)).toEqual(['T001 ']);
+  expect(rows()).toEqual(['T001 ']);
+  await app!.unmount();
+
+  // An older server counts every task left and lists those that sessions hold: none of it is shown as free.
+  await openProgress({ remaining: 6, working: 1, waiting: 1, running: { sessions: [] },
+    lanes: [{ lane: 'checkout', state: 'working', done: 3, total: 5, left: 2, tasks: [{ id: 'T041', title: 'Held', state: 'working' }] }] });
+  expect(view().textContent).toBe('No session is at work and no candidate waits for a choice.');
 });

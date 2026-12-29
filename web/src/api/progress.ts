@@ -1,5 +1,5 @@
-// What Progress shows of a room (WEB-54): `GET /api/rooms/:id/progress` answers the tasks left, their lanes, the
-// proposals without a choice and the sessions at work, and `GET /api/rooms/:id/reports` its reports. A field that is missing
+// What Progress shows of a room (WEB-54): `GET /api/rooms/:id/progress` answers the tasks that no session holds by
+// lane, the proposals without a choice and the sessions at work, and `GET /api/rooms/:id/reports` its reports. A field that is missing
 // or of another type is never trusted: the value is left out, or the row without what names it. They only read.
 import { HttpError, routes, type Transport } from './transport';
 
@@ -7,22 +7,21 @@ import { HttpError, routes, type Transport } from './transport';
 const kinds = ['loop', 'scout', 'worker', 'reviewer', 'session'] as const;
 
 export type SessionKind = typeof kinds[number];
-const states = ['working', 'review', 'waiting', 'blocked'] as const;
-/** The state of a lane and of each of its tasks. */
+// The words of the contract's ProgressState. `waiting`: for another task.
+const states = ['ready', 'files', 'waiting', 'blocked'] as const;
 export type ProgressState = typeof states[number];
-export type RecordTask = { id: string; title: string; state: ProgressState | null };
-/** A null `lane` holds the tasks without one. Every other null is a field that the read did not give. */
-export type RecordLane = {
-  lane: string | null; state: ProgressState | null; done: number | null; total: number | null; left: number | null; tasks: RecordTask[];
-};
+/** `tag`: the session whose files the task waits for, in the state `files`. */
+export type RecordTask = { id: string; title: string; state: ProgressState | null; tag: string | null };
+/** A null `lane` holds the tasks without one. A null `ready` is a count that the read did not give. */
+export type RecordLane = { lane: string | null; free: number; ready: number | null; tasks: RecordTask[] };
 /** A Yammy candidate without a choice. */
 export type RecordProposal = { id: string; title: string };
 export type RecordSession = {
   kind: SessionKind; tag: string | null; task: string | null; question: string | null; tool: string | null;
-  model: string | null; startedAt: string | null; seenAt: string | null;
+  model: string | null; startedAt: string | null; seenAt: string | null; reserved: number | null; finished: number | null;
 };
 export type RoomRecord = {
-  remaining: number | null; working: number | null; waiting: number | null; lanes: RecordLane[];
+  remaining: number | null; free: number | null; ready: number | null; lanes: RecordLane[];
   proposals: RecordProposal[]; sessions: RecordSession[];
 };
 export type ReportRow = { name: string; title: string; at: string; summary: string };
@@ -45,12 +44,13 @@ export function readRecord(data: unknown): RoomRecord | undefined {
   const running = fields(answer?.running);
   if (!answer || !running) return undefined;
   return {
-    remaining: count(answer.remaining), working: count(answer.working), waiting: count(answer.waiting),
-    // The order is the server's: the screen sorts nothing.
-    lanes: rows(answer.lanes, (row) => row.lane === null || optional(row.lane) ? {
-      lane: optional(row.lane), state: state(row.state), done: count(row.done), total: count(row.total), left: count(row.left),
+    remaining: count(answer.remaining), free: count(answer.free), ready: count(answer.ready),
+    // The order is the server's: the screen sorts nothing. A lane without `free` is an older server's, which lists the
+    // tasks that sessions hold too.
+    lanes: rows(answer.lanes, (row) => (row.lane === null || optional(row.lane)) && isCount(row.free) ? {
+      lane: optional(row.lane), free: row.free, ready: count(row.ready),
       tasks: rows(row.tasks, (task) => text(task.id)
-        ? { id: text(task.id), title: text(task.title), state: state(task.state) } : undefined),
+        ? { id: text(task.id), title: text(task.title), state: state(task.state), tag: optional(task.tag) } : undefined),
     } : undefined),
     // A sketch and a comparison stand in their own views (WEB-53).
     proposals: rows(answer.proposals, ({ kind, id, title }) => kind === 'yammy' && text(id)
@@ -58,7 +58,7 @@ export function readRecord(data: unknown): RoomRecord | undefined {
     sessions: rows(running.sessions, (row) => ({
       kind: kinds.find((kind) => kind === row.kind) ?? 'session', tag: optional(row.tag), task: optional(row.task),
       question: optional(row.question), tool: optional(row.tool), model: optional(row.model),
-      startedAt: optional(row.startedAt), seenAt: optional(row.seenAt),
+      startedAt: optional(row.startedAt), seenAt: optional(row.seenAt), reserved: count(row.reserved), finished: count(row.finished),
     })),
   };
 }
