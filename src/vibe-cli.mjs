@@ -12,13 +12,13 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe yammy run-start [--hours <hours>] [--level <level>] [--focus <text>] [--conversation <id>] [--interval]
                                                 프로젝트의 Yammy 실행 하나를 시작. --interval이면 yammy-interval의 때가 됐을 때만. 실행 중이면 그 실행을 알리고 거절
   vibe yammy run-status|run-due                 실행·기다리는 제안·간격 확인 | 간격에 따라 지금 시작할 때인지와 그 이유(off|working|proposal|quota|unchanged|early|due)
-  vibe yammy run-finish --state complete|empty [--title <text>]                     완성(소유자의 확인을 기다림) 또는 제안할 것 없음으로 끝냄
+  vibe yammy run-finish --id <run> --state complete|empty [--title <text>]            완성(소유자의 확인을 기다림) 또는 제안할 것 없음으로 끝냄
   vibe yammy run-stop --reason owner|time-limit|usage-limit|error|repeat|question [--detail <text>]
-                                                실행을 멈춤. run.works의 작업 실행은 호출한 쪽이 멈춘다
+                                                실행을 멈춤. owner가 아닌 이유에는 --id <run>이 필요하다. run.works의 작업 실행은 호출한 쪽이 멈춘다
   vibe yammy run-take                           소유자가 그 대화에 글을 썼다: 기획 에이전트는 떠나고 돌아오지 않는다
   vibe yammy run-close                          기다리는 제안의 탭을 닫음(거절이 아님)
   vibe yammy run-refuse --reason <text> [--title <text>]                            소유자가 제안을 거절함
-                                                run-finish부터는 [--id <run>|--conversation <id>]로 실행을 고른다. 없으면 이 세션의 대화, 그것도 없으면 마지막 실행
+                                                run-stop부터는 [--id <run>|--conversation <id>]로 실행을 고른다. 없으면 이 세션의 대화, 그것도 없으면 마지막 실행
   vibe yammy journal --file <name.jsonl>          실험 기록(JSONL)을 원격 사본 refs/gusta/journal/<name>과 맞춘다: 이 기기의 새 줄은 올리고 없는 줄은 받는다
   vibe session publish --tag <tag>             해당 세션 worktree에서 실패한 마감 업로드만 재시도. 같은 HEAD·작업 브랜치만 가능
   vibe session open --kind start|self-improve|self-improve-remote --tag <tag> [--from-head]

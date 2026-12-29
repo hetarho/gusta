@@ -2,13 +2,14 @@
 // next message, in one file of the clone. Saved candidates of earlier improvement runs are vibe-yammy.mjs's.
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import { DEFAULT_ACCOUNT, accounts } from './accounts.mjs'
+import { agentCatalog } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
+import { routeAgent } from './agent-route.mjs'
 import { conversationOfEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { CONVERSATION_ENV, CONVERSATION_ID } from './learned-defaults.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
-import { accountKey, activeLimits, readLimits } from './provider-limits.mjs'
+import { activeLimits, limitBlocks, readLimits } from './provider-limits.mjs'
 import { SETTINGS, YAMMY_LEVELS, yammyIntervalMs } from './settings.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { git } from './workspace.mjs'
@@ -69,6 +70,7 @@ const REFUSED = {
   off: 'yammy-interval이 off입니다.',
   held: '기획 에이전트의 대화입니다. 소유자가 이 대화에 글을 쓴 뒤 run-take를 먼저 실행하세요.',
   ended: '이 실행은 끝났습니다. 다시 이어지지 않습니다.',
+  'no-id': 'run-start가 돌려준 실행 id를 --id로 지정하세요. 같은 대화에서 다음 실행이 이미 시작됐을 수 있습니다.',
   'no-run': '해당하는 Yammy 실행이 없습니다. run-status로 확인하세요.',
   'no-proposal': '완성된 제안이 아닙니다.',
   'no-message': '보낼 메시지가 아닙니다. 이미 보냈거나 버린 메시지입니다.',
@@ -81,10 +83,10 @@ function find(state, { id, conversation }) {
   return (id ? runs.find((run) => run.id === id) : conversation ? runs.find((run) => run.conversation === conversation) : runs[0]) ?? null
 }
 // `act` on the run while it works. A run that ended in any way takes nothing more.
-function whileWorking(state, input, act) {
-  const run = find(state, input)
-  return !run ? refuse('no-run') : run.state !== 'working' ? refuse('ended', run) : act(run)
-}
+const whileWorking = (run, act) => !run ? refuse('no-run') : run.state !== 'working' ? refuse('ended', run) : act(run)
+// The same for what the planning agent and the code around it do. They name their run by the id of its start: a late call
+// that named the conversation alone would reach the next run there.
+const ofRun = (state, input, act) => input.id ? whileWorking(find(state, input), act) : refuse('no-id')
 function onProposal(state, input, act) {
   const run = find(state, input)
   return !run ? refuse('no-run') : run.state !== 'complete' ? refuse('no-proposal', run) : act(run)
@@ -120,8 +122,9 @@ const CHANGES = {
     // A run never starts a second one: only the owner's word opens its conversation again.
     if (heldByPlanner(state, conversation)) return refuse('held', find(state, { conversation }))
     if (state.run) {
-      const { id, conversation, startedAt, endedAt, state: ended, title, closed, takenAt, refused } = state.run
-      const runs = [{ id, conversation, startedAt, endedAt, state: ended, title, closed, takenAt, refused }, ...state.earlier]
+      // With its works: the caller may stop them only after the next run started.
+      const { id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works } = state.run
+      const runs = [{ id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works }, ...state.earlier]
       state.earlier = runs.filter((run, index) => waits(run) || index < YAMMY_RUN.earlier)
     }
     state.run = { id: randomUUID(), conversation, startedAt: iso(at), deadline: iso(at + hours * 3600000), hours, level, focus,
@@ -130,24 +133,28 @@ const CHANGES = {
     if (conversation) state.held.push(conversation)
     return { ok: true, run: state.run }
   },
-  finish: (state, input, at) => whileWorking(state, input, (run) => {
+  finish: (state, input, at) => ofRun(state, input, (run) => {
     end(run, input.state, at, { title: short(input.title) || null })
     if (run.state === 'empty') state.emptyTip = run.landTip
     return { ok: true, run }
   }),
   // The work runs the run started are in `run.works`: the caller stops them. A run that stopped already gives them again.
+  // The owner alone stops the run of a conversation without its id.
   stop(state, input, at) {
+    if (!input.id && input.reason !== 'owner') return refuse('no-id')
     const run = find(state, input)
     if (run?.state === 'stopped') return { ok: true, run }
-    return whileWorking(state, input, () => {
+    return whileWorking(run, () => {
       end(run, 'stopped', at, { reason: input.reason, detail: short(input.detail) || null })
       return { ok: true, run }
     })
   },
   // The owner wrote in the conversation. It is theirs from here on, also when its run ended before or is not on record.
+  // A take-over that names an earlier run leaves the conversation to the run that started there after it.
   take(state, input, at) {
     const run = find(state, input), conversation = run?.conversation ?? input.conversation
-    state.held = state.held.filter((id) => id !== conversation)
+    if (input.id && !run) return refuse('no-run')
+    if (!run || run === find(state, { conversation })) state.held = state.held.filter((id) => id !== conversation)
     const taken = run?.state === 'working'
     if (taken) end(run, 'taken', at)
     if (run) run.takenAt ??= iso(at)
@@ -171,17 +178,17 @@ const CHANGES = {
     return { ok: true, ...await dueness(state, interval, at, facts) }
   },
   // The planning agent's next message. One that is not delivered yet is given again and never replaced.
-  next: (state, input, at) => whileWorking(state, input, (run) => {
+  next: (state, input, at) => ofRun(state, input, (run) => {
     if (!run.next || run.next.delivered) run.next = { id: randomUUID(), text: input.text, at: iso(at), delivered: false }
     return { ok: true, next: run.next }
   }),
-  deliver: (state, input) => whileWorking(state, input, (run) => {
+  deliver: (state, input) => ofRun(state, input, (run) => {
     if (run.next?.id !== input.message || run.next.delivered) return refuse('no-message', run)
     run.next.delivered = true
     return { ok: true, next: run.next }
   }),
   // A work run the run started. A refusal tells the caller that the run has ended.
-  work: (state, input) => whileWorking(state, input, (run) => {
+  work: (state, input) => ofRun(state, input, (run) => {
     if (!run.works.includes(input.work)) run.works.push(input.work)
     return { ok: true, run }
   }),
@@ -207,11 +214,16 @@ async function landTip({ root, remote, branches }) {
   }
   return null
 }
-// Whether an account the agents policy allows has no active limit. A limit on one model family leaves the account the rest.
-async function hasQuota({ settings, runtime }, now) {
-  const { tools, excludedAccounts = [] } = policyFromSettings(settings.settings)
-  const shut = new Set([...excludedAccounts, ...activeLimits(await readLimits(runtime), now()).filter((limit) => !limit.family).map((limit) => accountKey(limit.tool, limit.account))])
-  return tools.some((tool) => [DEFAULT_ACCOUNT, ...accounts(tool).map(({ label }) => label)].some((label) => !shut.has(accountKey(tool, label))))
+// Whether a conversation could start now by the usual routing: false only when usage limits are what stops every tool and
+// account it could run on. Tools that cannot run at all are no lack of quota. The catalog starts the tools' CLIs, so it is
+// read only when a limit holds.
+async function hasQuota({ settings, runtime }, { now, catalog }) {
+  const policy = policyFromSettings(settings.settings)
+  const held = activeLimits(await readLimits(runtime), now()).filter(({ tool }) => policy.tools.includes(tool))
+  if (!held.length) return true
+  const listing = await catalog(policy)
+  const runs = (blocked) => routeAgent({ role: 'coordinator', policy, catalog: listing, blocked }).chosen !== null
+  return runs(limitBlocks(held)) || !runs([])
 }
 
 const TARGET = ['id', 'conversation']
@@ -226,7 +238,7 @@ export function refuseRunOptions(options) {
   if (extra.length) fail(`vibe yammy ${options.step ?? ''}에 쓸 수 없는 옵션입니다: ${extra.map((name) => `--${name}`).join(', ')}`)
 }
 
-export async function vibeYammyRun(options = {}, { now = Date.now, env = process.env, facts: given = {} } = {}) {
+export async function vibeYammyRun(options = {}, { now = Date.now, env = process.env, catalog } = {}) {
   const { step, targetRoot, remote, json, ...rest } = options
   if (!Object.hasOwn(STEPS, step)) fail(`vibe yammy ${Object.keys(STEPS).join('|')}`)
   const extra = Object.keys(rest).filter((name) => !STEPS[step].includes(name))
@@ -240,7 +252,9 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
   if (step === 'run-refuse' && !reason?.trim()) fail('--reason에 소유자가 거절한 이유를 지정하세요.')
 
   const context = await vibeSession({ targetRoot, remote }), { values } = context.settings
-  const facts = { quota: () => hasQuota(context, now), landTip: () => landTip(context), ...given }
+  const readCatalog = catalog ?? ((policy) => agentCatalog({ targetRoot: context.root, env }, { agents: policy.tools.join(','), limits: () => null }))
+  let quota
+  const facts = { quota: () => quota ??= hasQuota(context, { now, catalog: readCatalog }), landTip: () => landTip(context) }
   const receipt = ({ ok, ...result }) => ({ schemaVersion: 1, ok, ...result })
   if (step === 'run-status') {
     const read = await readYammyRun(context.runtime, { now })
@@ -250,6 +264,10 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
   const caller = conversationOfEnv(env) ?? (CONVERSATION_ID.test(env[CONVERSATION_ENV] ?? '') ? env[CONVERSATION_ENV] : undefined)
   const input = { ...rest, conversation: rest.conversation ?? caller, caller }
   if (step === 'run-start') Object.assign(input, { hours: Number(hours ?? values['yammy-hours']), level: level ?? values['yammy-level'], focus: rest.focus?.trim() || null })
-  if (step === 'run-due' || rest.interval) input.interval = values['yammy-interval']
+  if (step === 'run-due' || rest.interval) {
+    input.interval = values['yammy-interval']
+    // Asks for the quota, when it matters, before the transaction: others wait two seconds for that at most.
+    await dueness(await readYammyRun(context.runtime, { now }), input.interval, now(), facts)
+  }
   return receipt(await changeYammyRun(context.runtime, step.slice('run-'.length), input, { now, facts }))
 }

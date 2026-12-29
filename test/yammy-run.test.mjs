@@ -6,23 +6,30 @@ import { fileURLToPath } from 'node:url'
 import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { limitsFile } from '../src/provider-limits.mjs'
+import { buildCatalog } from '../src/agent-catalog.mjs'
 import { YAMMY_RUN, changeYammyRun, readYammyRun, vibeYammyRun } from '../src/yammy-run.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const HOUR = 3600000
 const ONE = '11111111-1111-4111-8111-111111111111', TWO = '22222222-2222-4222-8222-222222222222'
 
-// A project with an injected clock. The caller of every step has no conversation unless `env` names one.
+const CODEX = { installed: true, loggedIn: true, models: [{ model: 'gpt-sol', efforts: ['medium', 'high'] }, { model: 'gpt-terra', efforts: ['medium', 'high'] }] }
+const CLAUDE = { installed: true, loggedIn: true, models: [{ model: 'opus', efforts: ['medium', 'high'] }] }
+
+// A project with an injected clock and tools. The caller of every step has no conversation unless `env` names one, and
+// `finish` and `stop` name the last run unless they name another one.
 async function project(t, interval = '6h') {
   const { root } = await fixture(t, 0)
   await vibeSettings({ targetRoot: root, set: ['land=main', 'push=false', 'agents=codex', 'yammy-hours=2', 'yammy-level=design', `yammy-interval=${interval}`] })
   await git(root, 'add', '.')
   await git(root, 'commit', '-qm', 'settings')
   const runtime = path.join(root, '.git/gusta/v1'), clock = { at: Date.parse('2030-01-01T00:00:00Z') }
-  const now = () => clock.at
-  const run = (step, options = {}, env = {}) => vibeYammyRun({ step: `run-${step}`, targetRoot: root, ...options }, { now, env })
-  const inner = (step, input) => changeYammyRun(runtime, step, input, { now })
-  return { root, runtime, clock, now, run, inner, file: path.join(runtime, 'yammy-run.json') }
+  const now = () => clock.at, tools = { codex: CODEX }, catalog = async (policy) => buildCatalog(tools, policy.tools)
+  const call = (step, options = {}, env = {}) => vibeYammyRun({ step: `run-${step}`, targetRoot: root, ...options }, { now, env, catalog })
+  const last = async () => (await readYammyRun(runtime, { now })).run?.id
+  const run = async (step, options = {}, env = {}) => call(step, ['finish', 'stop'].includes(step) ? { id: await last(), ...options } : options, env)
+  const inner = async (step, input) => changeYammyRun(runtime, step, { id: await last(), ...input }, { now })
+  return { root, runtime, clock, now, tools, call, run, inner, file: path.join(runtime, 'yammy-run.json') }
 }
 const why = async (due) => (await due).reason
 
@@ -138,9 +145,66 @@ test('a take-over ends a run once and for all', async (t) => {
   assert.deepEqual((await readYammyRun(runtime, { now })).held, [])
   // A late call of the taken conversation never reaches the run after it.
   const second = await run('start', { conversation: TWO })
-  assert.equal((await run('finish', { state: 'complete' }, { GUSTA_CONVERSATION: ONE })).reason, 'ended')
+  assert.equal((await run('finish', { id, state: 'complete' }, { GUSTA_CONVERSATION: ONE })).reason, 'ended')
   assert.deepEqual([(await run('take', { conversation: ONE })).taken, (await run('status')).run.state], [false, 'working'])
   assert.equal((await run('status')).run.id, second.run.id)
+})
+
+test('a late call of an earlier run never reaches the next run of the same conversation', async (t) => {
+  const { call, run, runtime, now } = await project(t)
+  const { run: { id } } = await run('start', { conversation: ONE })
+  await run('take', { conversation: ONE })
+  const { run: next } = await run('start', { conversation: ONE })
+  const state = () => readYammyRun(runtime, { now })
+  assert.equal((await run('finish', { id, state: 'complete' })).reason, 'ended')
+  // The planning agent and the code around it name their run. The conversation alone would mean the next one.
+  assert.equal((await call('finish', { conversation: ONE, state: 'complete' })).reason, 'no-id')
+  assert.equal((await call('stop', { conversation: ONE, reason: 'error' })).reason, 'no-id')
+  for (const step of ['next', 'deliver', 'work']) assert.equal((await changeYammyRun(runtime, step, { conversation: ONE }, { now })).reason, 'no-id')
+  // A take-over given again for the earlier run, or for one that is not on record, leaves the conversation held.
+  assert.deepEqual([(await run('take', { id })).taken, (await state()).held], [false, [ONE]])
+  assert.equal((await run('take', { id: 'gone' }, { GUSTA_CONVERSATION: ONE })).reason, 'no-run')
+  assert.deepEqual([(await state()).held, (await state()).run.id, (await state()).run.state], [[ONE], next.id, 'working'])
+  // The owner needs no id.
+  assert.equal((await call('stop', { conversation: ONE, reason: 'owner' })).run.id, next.id)
+  await run('take', { conversation: ONE })
+  assert.deepEqual((await state()).held, [])
+})
+
+test('a run gives its work runs to a late stop after the next run started', async (t) => {
+  const { run, inner, clock } = await project(t)
+  const { run: made } = await run('start', { conversation: ONE })
+  await inner('work', { work: 'w1' })
+  clock.at = Date.parse(made.deadline)
+  await run('start', { conversation: TWO })
+  const stopped = await run('stop', { id: made.id, reason: 'time-limit' })
+  assert.deepEqual([stopped.ok, stopped.run.id, stopped.run.reason, stopped.run.works], [true, made.id, 'time-limit', ['w1']])
+  assert.equal((await run('status')).run.state, 'working')
+})
+
+test('quota counts the accounts routing could use, and the tools are asked only while a limit holds', async (t) => {
+  const { root, runtime, clock, tools, run, now } = await project(t)
+  await vibeSettings({ targetRoot: root, set: ['agents=claude,codex'] })
+  await run('due')
+  clock.at += 7 * HOUR
+  const limits = (...entries) => writeFile(limitsFile(runtime), JSON.stringify({ schemaVersion: 1, entries: entries.map((entry) => ({ account: 'default', reason: 'usage-limit', resetAt: new Date(clock.at + HOUR).toISOString(), ...entry })) }))
+  const refusing = async () => { throw new Error('no limit holds: the tools are not asked') }
+  assert.equal((await vibeYammyRun({ step: 'run-due', targetRoot: root }, { now, env: {}, catalog: refusing })).reason, 'due')
+  await limits({ tool: 'codex' })
+  // Claude is allowed and not installed, then signed out, then ready.
+  assert.equal(await why(run('due')), 'quota')
+  assert.equal((await run('start', { interval: true })).reason, 'quota')
+  tools.claude = { ...CLAUDE, loggedIn: false }
+  assert.equal(await why(run('due')), 'quota')
+  tools.claude = CLAUDE
+  assert.equal(await why(run('due')), 'due')
+  await limits({ tool: 'codex' }, { tool: 'claude' })
+  assert.equal(await why(run('due')), 'quota')
+  // Another account of a tool counts while it is signed in.
+  tools.codex = { ...CODEX, accounts: [{ label: 'default', loggedIn: true }, { label: 'work', loggedIn: false }] }
+  assert.equal(await why(run('due')), 'quota')
+  tools.codex.accounts[1].loggedIn = true
+  assert.equal(await why(run('due')), 'due')
 })
 
 test('a message is delivered once', async (t) => {

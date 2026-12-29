@@ -68,7 +68,7 @@ gusta-registered: true
 | T813 | The reads of a comparison name the planning agent's pick | ARCH WEB | T801 T804 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
 | T815 | A question the coordinator answers shows as handled by it | WEB | T788 T812 | todo |
-| T820 | Fix review findings of T800 | ARCH | - | todo |
+| T820 | Fix review findings of T800 | ARCH | - | doing@261229.yamrun1 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
