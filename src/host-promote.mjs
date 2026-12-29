@@ -8,7 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { callLocal } from './web-cli.mjs'
-import { CONTRACT, conversationOfEnv, PROJECT_ENV, resultFile, serverFile, transactionFile, webStateDir } from './web-contract.mjs'
+import { CONTRACT, conversationOfEnv, PROJECT_ENV, projectId, resultFile, serverFile, transactionFile, webStateDir } from './web-contract.mjs'
 import { readEnv } from './env-names.mjs'
 import { devAddress, startDev, stopDev } from './host-dev.mjs'
 import { checkProjectRuntime } from './host-doctor.mjs'
@@ -17,9 +17,12 @@ import { openOwner } from './web-owner.mjs'
 import { stableCommand, writeHostUnit } from './host-service.mjs'
 import { discardUpgradeCandidate, previousVersionFile, readUpgradeCandidate, readUpgradeRun, recordReporter, reportMove, teller, upgradeBackupFile, upgradeCandidateFile, UpgradeRefusal, writeRecord } from './host-upgrade.mjs'
 import { handToServiceUser, HOST_RUNTIME, projectAccess, run, servicePath } from './host-users.mjs'
+import { endPlannedTurns } from './web-turns.mjs'
 import { leaveAsCut } from './web-waiting.mjs'
 import { processAlive } from './loop-control.mjs'
+import { registeredProjects } from './project-registry.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
+import { findWorkspace } from './work-folder.mjs'
 
 export const PROMOTE = { startCheckMs: 60_000, pollMs: 1000, askMs: 5000, freezeMs: 5000, freezePollMs: 50, restoreAttempts: 3 }
 const WATCHER = 'gusta-hyper-promote.service'
@@ -176,6 +179,16 @@ export async function deliversWaiting(executable, files, firstCopy = path.join(p
   return /\bauthor\b/.test(await read('src/editor-chat.mjs') ?? '') || 'owner'
 }
 
+// The folders of a cut turn, as the lobby and the rooms give them to `endCutTurns` (src/web-turns.mjs): the one with the
+// history first, then the work folder of the conversation. null when the project is gone. `root`: of prod.
+async function foldersOfTurn({ stream, conversation }, root) {
+  if (stream === 'lobby') return root ? [root] : null
+  const project = (await registeredProjects()).find(entry => entry.available && `room:${projectId(entry.root)}` === stream)
+  if (!project) return null
+  const found = await findWorkspace(project.root, conversation)
+  return found?.folder ? [project.root, found.folder] : [project.root]
+}
+
 const watcherDeps = deps => ({ check: deps.checkPromotion, projectAccess: deps.projectAccess, alive: deps.alive, delivers: deps.deliversWaiting,
   now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious, processState: deps.processState })
 
@@ -200,6 +213,9 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
     if (delivered === true) return systemctl(callSystem, [ended ? 'start' : 'restart', PROD_UNIT])
     // The stopping server writes down what waits, and the journal has one writer at a time.
     await systemctl(callSystem, ['stop', PROD_UNIT])
+    try {
+      await endPlannedTurns(createJournal({ dir: path.join(webStateDir(env), 'events') }), { env, foldersOf: turn => foldersOfTurn(turn, tx.root) })
+    } catch (error) { process.emitWarning(`The turns of the planning agent could not be ended for the earlier version: ${error.code ?? error.name}`) }
     try { leaveAsCut({ env, delivers: delivered }) } catch (error) { process.emitWarning(`What waited is not shown by the earlier version: ${error.code ?? error.name}`) }
     await systemctl(callSystem, ['start', PROD_UNIT])
   }
@@ -314,7 +330,7 @@ async function versionMove({ candidate, previous, undo, owner, env, files, call,
   await writeHostUnit({ name: WATCHER, root, home, env, PATH, executable: fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url)), instance: 'watcher', fs: files })
   await systemctl(callSystem, ['daemon-reload'])
   await systemctl(callSystem, ['enable', WATCHER])
-  const tx = { phase: 'prepared', undo, unitFile, stable, fromUnit, toUnit, fromLink, toLink, fromCommit: state.prod, toCommit,
+  const tx = { phase: 'prepared', undo, root, unitFile, stable, fromUnit, toUnit, fromLink, toLink, fromCommit: state.prod, toCommit,
     fromPrevious: state.previous, fromVersion: served?.version ?? (undo ? previous.toVersion : candidate.from), toVersion, fromSkipped, toSkipped, previousPid, asked: askerOf(env, deps.now) }
   await files.rm(resultFile(env), { force: true })
   await writeRecord(transactionFile(env), tx, files)

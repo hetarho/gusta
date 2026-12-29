@@ -121,15 +121,25 @@ export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }
   const goesOn = promised.map(named)
   const streams = new Set(turns.map(({ stream }) => stream))
   if (!turns.length) return { streams, goesOn, shown: Promise.resolve(), saved: Promise.resolve() }
-  const t = translatorNow()
-  const stays = t('This turn was cut because the server restarted. Send a message to go on.', '서버가 재시작되어 이 턴이 끊겼습니다. 이어 가려면 메시지를 보내세요.')
-  const goes = t('This turn was cut because the server restarted. It goes on by itself.', '서버가 재시작되어 이 턴이 끊겼습니다. 스스로 이어 갑니다.')
+  const ends = turns.map(turn => {
+    const cut = named(turn), again = turn.request !== null && !turn.again && Boolean(cut.conversation)
+    if (again) goesOn.push(cut)
+    return { turn, cut, again }
+  })
+  return { streams, goesOn, ...endAndSave(journal, ends, { env, foldersOf }) }
+}
+
+const staysCut = () => translatorNow()('This turn was cut because the server restarted. Send a message to go on.', '서버가 재시작되어 이 턴이 끊겼습니다. 이어 가려면 메시지를 보내세요.')
+
+// Writes the end of each open turn and saves it. `ends`: { turn, cut, again }: `cut` is the turn with its conversation
+// named, and `again` says that it goes on by itself. Returns `shown` and `saved` of `endCutTurns`.
+function endAndSave(journal, ends, { env, foldersOf }) {
+  const stays = staysCut()
+  const goes = translatorNow()('This turn was cut because the server restarted. It goes on by itself.', '서버가 재시작되어 이 턴이 끊겼습니다. 스스로 이어 갑니다.')
   const warned = done => done.catch(error => process.emitWarning(`The server cannot save a cut turn: ${error.code ?? error.name}`))
   const shown = [], saved = []
-  for (const turn of turns) {
-    const { stream, request, messages, [WRITTEN]: written } = turn, cut = named(turn)
-    const again = request !== null && !turn.again && Boolean(cut.conversation)
-    if (again) goesOn.push(cut)
+  for (const { turn, cut, again } of ends) {
+    const { stream, request, messages, [WRITTEN]: written } = turn
     const text = again ? goes : stays
     const end = ({ [WRITTEN]: kept, parts } = {}) => journal.append(stream, 'frame',
       { type: 'answer', error: true, cut: true, ...(again && { goesOn: cut.conversation }), text, ...(kept ? { [WRITTEN]: kept } : {}), ...(parts ? { parts } : {}) }, turn.conversation)
@@ -148,7 +158,41 @@ export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }
     saved.push(warned(checking.then(found => found && store(found.root, found.turn), () => { /* Told above. */ })))
   }
   const all = promises => Promise.all(promises).then(() => {})
-  return { streams, goesOn, shown: all(shown), saved: all(saved) }
+  return { shown: all(shown), saved: all(saved) }
+}
+
+// Shows the rooms of these streams as idle: no turn works in them after a cut.
+export function showRoomsIdle(journal, streams) {
+  const shown = new Map(journal.since(0, ['lobby']).filter(({ kind, data }) => kind === 'rooms' && data).map(({ data }) => [data.id, data]))
+  for (const stream of streams) {
+    const last = shown.get(placeOf(stream))
+    if (last && last.state !== 'idle') journal.append('lobby', 'rooms', { ...last, state: 'idle', status: '', kit: null })
+  }
+}
+
+// For a version that knows no authors, while no server runs. Its start would let a cut turn go on, and save it, with every
+// message as the owner's (ARCH-51). So each turn with a message of the planning agent ends here and is saved with its
+// authors. It does not go on, also where its end promised that. The other turns are left for that version.
+// `foldersOf`: as `endCutTurns` takes it. What that version would show of the end is shown here too.
+export async function endPlannedTurns(journal, { env, foldersOf }) {
+  const { open, promised } = turnsOf(journal, () => true), planned = ({ authors }) => authors.includes(PLANNER)
+  const kept = promised.filter(planned), cut = open.filter(planned)
+  if (!kept.length && !cut.length) return
+  // A second end takes the promise back. The server that gave it saved the turn.
+  for (const { stream, conversation } of kept) journal.append(stream, 'frame', { type: 'answer', error: true, cut: true, text: staysCut() }, conversation)
+  const { shown, saved } = endAndSave(journal, cut.map(turn => ({ turn, cut: turn, again: false })), { env, foldersOf })
+  await shown
+  showRoomsIdle(journal, new Set(cut.map(({ stream }) => stream)))
+  const records = new Map(), results = new Map(), keyOf = ({ stream, conversation }) => JSON.stringify([stream, conversation])
+  for (const event of journal.since(0)) {
+    if (event.kind === 'conversations') records.set(keyOf(event), event.data)
+    else if (event.kind === 'frame' && event.data?.type === 'answer') results.set(keyOf(event), event.id)
+  }
+  for (const turn of [...kept, ...cut]) {
+    const record = records.get(keyOf(turn))
+    if (record && !record.removed) journal.append(turn.stream, 'conversations', { ...record, state: 'idle', status: '', result: results.get(keyOf(turn)) }, turn.conversation)
+  }
+  await saved
 }
 
 // What the agent of a cut turn is told. `resumes`: its tool goes on in the session the cut turn used. Without one an

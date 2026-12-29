@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { access, mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { CONTRACT, serverFile, webStateDir } from '../src/web-contract.mjs'
+import { openConversation } from '../src/conversations.mjs'
+import { registerProject } from '../src/project-registry.mjs'
+import { CONTRACT, projectId, serverFile, webStateDir } from '../src/web-contract.mjs'
 import { createJournal } from '../src/web-journal.mjs'
 import { create as createOwnerView, routes as ownerRoutes } from '../src/web-owner-view.mjs'
 import { checkPromotion, deliversWaiting, keepVersion, ownerCLI, PROMOTE, resultFile, runVersionWatcher, transactionFile } from '../src/host-promote.mjs'
@@ -778,4 +781,62 @@ test('a move back to a version whose engine names no author leaves it the owner\
     assert.equal(heldFrames({ env: f.env, name: 'lobby' }).keys().length, heldToo ? 1 : 0)
     assert.doesNotMatch(JSON.stringify(createJournal({ dir }).since(0)), /plan it|plan that|mine/)
   }
+})
+
+test('a move back to a version whose engine names no author ends each cut turn with a message of the planning agent and saves it with its authors, and that version goes on with the owner\'s alone', async t => {
+  const f = await versionFixture(t), dir = path.join(webStateDir(f.env), 'events'), steps = [], call = f.deps.callLocal
+  // The store and the list of projects take their folders from the environment of the process.
+  const before = { XDG_STATE_HOME: process.env.XDG_STATE_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, GUSTA_GLOBAL_SETTINGS: process.env.GUSTA_GLOBAL_SETTINGS }
+  t.after(() => { for (const [name, value] of Object.entries(before)) value === undefined ? delete process.env[name] : process.env[name] = value })
+  delete process.env.GUSTA_GLOBAL_SETTINGS
+  Object.assign(process.env, { XDG_STATE_HOME: f.env.XDG_STATE_HOME, XDG_CONFIG_HOME: path.join(f.env.XDG_STATE_HOME, 'config') })
+  const base = await mkdtemp(path.join(os.tmpdir(), 'gusta-promote-root-')), root = path.join(base, 'project')
+  t.after(() => rm(base, { recursive: true, force: true }))
+  await mkdir(root)
+  await registerProject({ targetRoot: root, exact: true, mark: false, kitless: true })
+  await writeFile(serverFile(f.env), JSON.stringify({ pid: 123, root: base }))
+  await ownerCLI('owner', ['keep'], f.deps)
+  const id = projectId(root), room = `room:${id}`, [planned, mixed, again, promised, mine, lobby] = Array.from({ length: 6 }, () => randomUUID())
+  const journal = createJournal({ dir }), start = (stream, conversation, text, more) => journal.append(stream, 'frame', { type: 'start', text, speaker: 'claude', ...more }, conversation)
+  const planner = { author: 'planner' }
+  journal.append('lobby', 'rooms', { id, state: 'working', status: 'x', kit: null })
+  journal.append(room, 'conversations', { id: planned, state: 'working', status: '', open: true, result: null }, planned)
+  start(room, planned, 'plan it', planner)
+  journal.append(room, 'frame', { type: 'progress', text: 'Half' }, planned)
+  start(room, mixed, 'my way')
+  journal.append(room, 'frame', { type: 'passed', id: 'm', text: 'plan that', ...planner }, mixed)
+  journal.append(room, 'frame', { type: 'passed', id: 'm', read: true }, mixed)
+  start(room, again, 'plan more', { ...planner, again: true })
+  start(room, promised, 'plan last', planner)
+  journal.append(room, 'frame', { type: 'answer', error: true, cut: true, goesOn: promised, text: 'It goes on.' }, promised)
+  start(room, mine, 'mine')
+  start('lobby', lobby, 'plan here', planner)
+  const earlier = path.join(f.env.XDG_STATE_HOME, 'earlier')
+  await mkdir(path.join(earlier, 'src'), { recursive: true })
+  await writeFile(path.join(earlier, 'package.json'), '{}')
+  await writeFile(path.join(earlier, 'src', 'web-waiting.mjs'), 'export function keptMessages() {}\nexport function heldFrames() {}\n')
+  await writeFile(path.join(earlier, 'src', 'editor-chat.mjs'), 'export const waitingFrame = ({ id, text }) => ({ id, text })\n')
+  f.deps.deliversWaiting = (executable, files) => deliversWaiting(executable, files, earlier)
+  f.deps.callLocal = async (route, body, options) => body?.answering ? { changing: false } : call(route, body, options)
+  const savedParts = async (folder, conversation) => (await (await openConversation(folder, conversation)).read(conversation))?.turns.map(({ ended, parts }) => [ended, parts])
+  f.deps.callSystem = async (_command, args) => {
+    const verb = args.find(arg => ['stop', 'start', 'restart'].includes(arg))
+    // Nothing waits, and all is written before the earlier version starts.
+    if (verb) steps.push([verb, openTurns(createJournal({ dir }), () => true).length])
+    return { code: 0, stdout: '', stderr: '' }
+  }
+  assert.equal((await ownerCLI('owner', ['undo'], f.deps)).state, 'kept')
+  assert.deepEqual(steps, [['stop', 5], ['start', 1]])
+  assert.deepEqual(await savedParts(root, planned), [['cut', [{ messages: ['plan it'], authors: ['planner'], text: 'Half' }]]])
+  assert.deepEqual(await savedParts(root, mixed), [['cut', [{ messages: ['my way', 'plan that'], authors: ['owner', 'planner'] }]]])
+  assert.deepEqual(await savedParts(root, again), [['cut', [{ messages: ['plan more'], authors: ['planner'] }]]])
+  assert.deepEqual(await savedParts(base, lobby), [['cut', [{ messages: ['plan here'], authors: ['planner'] }]]])
+  const after = createJournal({ dir }), events = after.since(0)
+  assert.equal(events.findLast(({ kind }) => kind === 'rooms').data.state, 'idle')
+  const shown = events.findLast(({ kind }) => kind === 'conversations').data
+  assert.deepEqual([shown.id, shown.state, events.find(event => event.id === shown.result).data.cut], [planned, 'idle', true])
+  // What the start of every version does with the turns that a stop cut.
+  const cut = endCutTurns(after, () => true, { env: f.env, conversationOf: () => null, foldersOf: async () => null })
+  await cut.saved
+  assert.deepEqual(cut.goesOn.map(({ conversation, request }) => [conversation, request]), [[mine, 'mine']])
 })

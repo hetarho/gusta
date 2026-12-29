@@ -18,7 +18,7 @@ import { heldReason, isHeld, lacksTool, oneLine, readKit, toolKits, unfitOutside
 import { closedToProjects, projectLauncher, refuseLobbyTool } from './host-launch.mjs'
 import { allowedLabels, chosenRefusal, modelChoices, toolCatalog } from './web-models.mjs'
 import { ownSetting } from './own-model.mjs'
-import { endCutTurns, goingOn, openFrames, saveCutTurn } from './web-turns.mjs'
+import { endCutTurns, goingOn, openFrames, saveCutTurn, showRoomsIdle } from './web-turns.mjs'
 import { projectAccess } from './host-users.mjs'
 import { heldDecision, heldFrames, keptMessages, proposalGone } from './web-waiting.mjs'
 import { sweepLine } from './host-sweep.mjs'
@@ -154,12 +154,7 @@ export function create(context) {
 
   function closeCut() {
     if (!cut.streams.size) return
-    const shown = new Map(journal.since(0, ['lobby']).filter(({ kind, data }) => kind === 'rooms' && data).map(({ data }) => [data.id, data]))
-    for (const stream of cut.streams) {
-      const id = stream.slice(5)
-      const last = shown.get(id)
-      if (last && last.state !== 'idle') journal.append('lobby', 'rooms', { ...last, state: 'idle', status: '', kit: null })
-    }
+    showRoomsIdle(journal, cut.streams)
     return Promise.all([
       // A server that was killed stopped no unit. Stopping one ends its coordinator only: detached project work goes on.
       // The names are those src/host-launch.mjs gives.
