@@ -79,6 +79,7 @@ export async function checkChatFolder(requested, cwd) {
 // for a turn that works. The caller asks for it with `carry()` when that is over.
 // `project`: the folder the conversation belongs to, when its coordinator runs in another one, `targetRoot`: its
 // history, stored run and settings are used (WEB-41).
+// `guarded()`: see conversationGuard in src/secret-guard.mjs.
 // `keepId`: see openConversation in src/conversations.mjs.
 // `onSession({ tool, id })`: see src/embedded-chat.mjs. A `whole` Chat alone tells it, and it alone gives the `resume` of a carried
 // entry that goes on after a restart to its tool (WEB-9, `goingOn` in src/web-turns.mjs).
@@ -93,7 +94,7 @@ export async function checkChatFolder(requested, cwd) {
 // session read several messages has their `parts` (src/conversations.mjs), and `history` has these messages one by one.
 // Each answer of a turn is one of these parts, with `at`, the time it was written. An answer that ends while the turn goes on
 // is told at once with the frame `answered` { text, at }, and later `progress` frames have only the text after it.
-export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, onSession, language = 'en', learned, conversation: requested, keepId, accepts = [], deps = {} }) {
+export async function editorChat({ targetRoot, project, guarded, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, onSession, language = 'en', learned, conversation: requested, keepId, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const inspect = async folder => instructions ? { targetRoot: await realpath(folder), git: null } : inspectWorkspace({ targetRoot: folder })
@@ -203,6 +204,9 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   const yammy = { runState, stopRun, runSummary, pollMs: RUN_POLL_MS, ...deps }
   let run = null, reported = null, interrupted = false, timer, runQueue = Promise.resolve()
   const locked = () => run?.state === 'working'
+  // Where a run belongs, with every folder whose secrets its card may not show.
+  const runPlace = async () => ({ root, project: home, guarded: await guarded?.() ?? [], env })
+  const runFailure = error => runPlace().then(place => failureReason(error, place)).catch(() => '')
   const inOrder = task => runQueue = runQueue.then(task).catch(() => {})
   const onPlan = ({ yammy: started, ...snapshot }) => {
     if (!active || active.signal.aborted) return
@@ -215,7 +219,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     suggestion = snapshot.setting ?? null
     send({ type: 'plan', snapshot })
   }
-  const chat = embeddedChat({ root, project: home, whole, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
+  const chat = embeddedChat({ root, project: home, guarded, whole, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
     onModel: name => { ranModel = name }, onSession: whole ? onSession : undefined, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
   const initial = await history()
   const stored = await conversation.runs(conversation.id)
@@ -247,9 +251,9 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
         current.unreadable = undefined
         return run === current && shown() !== before
       }
-      summary = await yammy.runSummary({ root, project: home, tag, works, env })
+      summary = await yammy.runSummary({ ...await runPlace(), tag, works })
     } catch (error) {
-      current.unreadable = { reason: await failureReason(error, { root, project: home, env }) || t('Unknown error', '알 수 없는 오류') }
+      current.unreadable = { reason: await runFailure(error) || t('Unknown error', '알 수 없는 오류') }
       return run === current && shown() !== before
     }
     if (run !== current) return false
@@ -270,7 +274,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       await yammy.stopRun({ root, tag, works })
       current.stopFailed = false
     } catch (error) {
-      const reason = await failureReason(error, { root, project: home, env })
+      const reason = await runFailure(error)
       current.stopFailed = true
       current.stopReason = reason
       send({ type: 'notice', text: reason ? t(`Could not stop the Yammy run: ${reason}`, `Yammy 실행을 중단하지 못했습니다: ${reason}`)

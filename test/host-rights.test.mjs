@@ -216,7 +216,7 @@ async function live(t, { fs = memoryFs(), journal = memoryJournal(), saved = new
     services: { projects: { list: async () => [project], find: async id => id === 'a' ? project : undefined } },
     deps: {
       fs, projectAccess: async () => null,
-      workspaces: { findWorkspace: async () => null, openWorkspace: async () => ({ folder: work, problem: null }) },
+      workspaces: { findWorkspace: async () => null, hasStart: async () => true },
       openConversation: async () => ({ runs: async id => runs.has(id) ? { tag: 'x', works: [] } : null }),
       editorChat: async ({ conversation, emit }) => {
         await Promise.all(gates)

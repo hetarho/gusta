@@ -79,16 +79,17 @@ function line(value, guard) {
 
 // Why a run could not be read or stopped, as one display line; '' when nothing can be said.
 // A failed command names its arguments first, so the line after them tells the reason.
-export async function failureReason(error, { root, project = root, env }, deps = {}) {
+// `guarded`, here and in `runSummary`: further folders whose kits can hold a secret. A list, as another process can take it.
+export async function failureReason(error, { root, project = root, guarded = [], env }, deps = {}) {
   const { guard } = { ...cli, ...deps }
   const code = typeof error?.code === 'string' ? error.code : ''
   const said = String(error?.message ?? '').split(/\r?\n/).find(text => text.trim() && !text.startsWith('Command failed:'))
-  try { return line(said ?? code, await guard([project, root], env)) } catch { return line(code, () => {}) }
+  try { return line(said ?? code, await guard([project, root, ...guarded], env)) } catch { return line(code, () => {}) }
 }
 
-export async function runSummary({ root, project = root, tag, works = [], env }, deps = {}) {
+export async function runSummary({ root, project = root, guarded = [], tag, works = [], env }, deps = {}) {
   const { record, yammy, work, guard } = { ...cli, ...deps }
-  const check = await guard([project, root], env)
+  const check = await guard([project, root, ...guarded], env)
   const run = await record({ root, tag })
   // The list reads the remote. An unreachable one must not hold Chat: the card says it could not list.
   const listed = await yammy({ targetRoot: root, step: 'list', tag }).catch(() => null)

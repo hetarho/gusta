@@ -21,11 +21,11 @@ import { translator } from './ui-language.mjs'
 // none: the lobby's from the global settings, any other chat's from its project's. `modelCatalog()` reads the tools' model
 // lists that effort is fitted to, once per chat and only when an effort is set. Under a launcher the tools are asked
 // outside the project, as for the sign-in: there they run as the service user and must not read the project's settings (ARCH-18).
-// `project` and `whole`: see createChat in src/chat.mjs. The coordinator runs in `root`.
+// `project`, `guarded` and `whole`: see createChat in src/chat.mjs. The coordinator runs in `root`.
 // `onSession({ tool, id })` hears the native session of the conversation as its tool names it, without `id` when it is cleared.
-export function embeddedChat({ root, project = root, whole, orchestrator: provider, model, modelChoice, effortChoice = () => coordinatorEffort({ root: project, global: lobby }), modelCatalog,
+export function embeddedChat({ root, project = root, guarded, whole, orchestrator: provider, model, modelChoice, effortChoice = () => coordinatorEffort({ root: project, global: lobby }), modelCatalog,
   account, selectRoute, lobby = false, limitsDirectory, launcher, access, skill, instructions, env, progress = () => {}, onPlan, onModel, onSession, notify, inlinePreview, language, conversation }) {
-  const options = { root, project, whole, provider, model, language, conversation, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
+  const options = { root, project, guarded, whole, provider, model, language, conversation, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
   modelCatalog ??= () => launcher ? agentCatalog({ targetRoot: launcher.outside, env }, { limits: () => null }) : agentCatalog({ targetRoot: root, env })
   let current = { tool: provider, account }
   let directory, failed, checkSignIn = false

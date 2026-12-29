@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { ENV, envNames } from '../src/env-names.mjs'
 import { vibeWorkFolder } from '../src/work-folder.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
 import { lockKit } from './helpers/kit.mjs'
@@ -17,7 +18,7 @@ async function setup(t, { commit = true } = {}) {
   const base = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-work-folder-')))
   t.after(() => rm(base, { recursive: true, force: true }))
   const root = path.join(base, 'app'), env = { ...process.env, XDG_STATE_HOME: path.join(base, 'state'), XDG_CONFIG_HOME: path.join(base, 'config') }
-  for (const key of ['GUSTA_WEB_CONVERSATION', 'GUSTA_HYPER_CONVERSATION', 'GUSTA_SETTINGS_PROJECT']) delete env[key]
+  for (const key of [...envNames(ENV.conversation), 'GUSTA_SETTINGS_PROJECT']) delete env[key]
   await mkdir(path.join(base, 'config', 'gusta'), { recursive: true })
   await mkdir(path.join(root, 'spec'), { recursive: true })
   await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: main\n')

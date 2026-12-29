@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -12,11 +12,13 @@ import { addAccount } from '../src/accounts.mjs'
 import { createChat } from '../src/chat.mjs'
 import { ENV, envNames, underBothNames } from '../src/env-names.mjs'
 import { assignment, cliCoordinator } from '../src/tui-coordinator.mjs'
+import { worktreeHome } from '../src/work-runtime.mjs'
+import { inspectWorkspace } from '../src/workspace.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { git, withoutAuthor } from './helpers/vibe-fixture.mjs'
 
 // The session that runs the tests can be one that a server started.
-const withoutMark = env => { for (const name of envNames(ENV.mark)) delete env[name] }
+const withoutMark = env => { for (const name of [ENV.mark, ENV.project, ENV.conversation].flatMap(envNames)) delete env[name] }
 
 async function conversation(t, options = {}, extra = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
@@ -110,16 +112,99 @@ test('a coordinator that can change files sketches a screen change first, and a 
   assert.doesNotMatch((await conversation(t, { access: 'plan' }))[0].prompt, rule)
 })
 
-// WEB-41
-test('a coordinator in a workspace of its own is told so with its first message, and one in the project folder is not', async t => {
-  const project = await mkdtemp(path.join(os.tmpdir(), 'gusta-project-'))
-  t.after(() => rm(project, { recursive: true, force: true }))
-  const own = /^You work in a workspace of your own: the Git worktree \S+, on a branch of its own\. Other conversations of this project work at the same time in other folders\. Change files in no folder but this one\. Finished work reaches the project through its land branch, as from any GUSTA session\.$/m
+// ARCH-18: the server may not open the files of a project's runtime folder.
+const unreadable = { skip: process.platform === 'win32' || process.getuid?.() === 0 }
+
+// WEB-41. The values by which a conversation of a room is known.
+const ROOM = underBothNames({ [ENV.project]: 'app-1', [ENV.conversation]: 'abcdef12-1234-4234-8234-123456789abc' })
+const OWN_CLI = `node ${JSON.stringify(fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url)))}`
+const inProject = /^You run in the project's folder (\S+)\. Other conversations of this project run there at the same time\.(.*)$/m
+const inWorkFolder = /^You run in the work folder of this conversation: the Git worktree (\S+), on a branch of its own\. .* Change files in no folder but this one\. Finished work reaches the project through its land branch, as from any GUSTA session\.$/m
+
+function saysFolder({ prompt }, folder, access, cli = OWN_CLI) {
+  const [, named, rule] = prompt.match(inProject) ?? assert.fail(access)
+  assert.equal(named, folder)
+  if (access === 'plan') return assert.equal(rule, '')
+  assert.match(rule, /^ Change no tracked file there\. Before you change a file, run `gusta vibe workfolder` exactly as /)
+  assert.ok(rule.includes(`\`${cli} vibe workfolder\``))
+  assert.match(rule, /Only when it answers that there is no work folder, change files in the project's folder\./)
+  assert.match(rule, /Finished work reaches the project through its land branch, as from any GUSTA session\./)
+  assert.equal(/name Bypass access\.$/.test(rule), access === 'acceptEdits')
+}
+
+test('a coordinator of a room is told once that it runs in the project folder and which command gives its work folder', async t => {
   for (const access of ['bypass', 'acceptEdits', 'plan']) {
-    const [first, second] = await conversation(t, { access, project })
-    assert.match(first.prompt, own, access)
+    const [first, second] = await conversation(t, { access }, ROOM)
+    saysFolder(first, first.cwd, access)
     assert.equal(second.prompt, 'User: two')
-    assert.doesNotMatch((await conversation(t, { access }))[0].prompt, /workspace of your own/)
+    assert.equal(first.project, first.cwd, 'the settings are those of the project, wherever it works')
+  }
+  // The terminal chat has no such values, and the lobby has a role of its own.
+  for (const [options, env] of [[{}, {}], [{ instructions: 'Only assign.' }, ROOM]]) {
+    for (const { prompt } of await conversation(t, options, env)) assert.doesNotMatch(prompt, /You run in|workfolder/)
+  }
+})
+
+test('a Yammy turn of a room is told of its folder, and one of the terminal chat is not', unreadable, async t => {
+  for (const [extra, access] of [[ROOM, 'bypass'], [ROOM, 'acceptEdits'], [{}, 'bypass']]) {
+    const run = await launched(t, async () => '', { access }, extra)
+    await run.coordinator.askYammy('/gusta-yammy', run.signal)
+    const [turn] = await run.calls()
+    if (extra === ROOM) saysFolder(turn, run.root, access, 'node "/copy/gusta.mjs"')
+    else assert.doesNotMatch(turn.prompt, /You run in|workfolder/)
+  }
+})
+
+test('a resumed session of a room gets the folder text with its first turn there alone, and a new session starts in the project folder', async t => {
+  const project = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-project-')))
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-workspace-')))
+  t.after(() => Promise.all([project, root].map(folder => rm(folder, { recursive: true, force: true }))))
+  const { env, calls } = await fakeCoordinator(project, 'claude')
+  withoutMark(env)
+  const open = folder => cliCoordinator({ root: folder, project, provider: 'claude', access: 'bypass', language: 'en', progress() {}, env: { ...env, ...ROOM } })
+  const ask = (coordinator, text) => coordinator.ask(text, undefined, new AbortController().signal)
+  for (const folder of [project, root]) {
+    const coordinator = open(folder), from = folder === project ? 0 : (await calls()).length
+    assert.equal(coordinator.resume('earlier'), true)
+    for (const text of ['one', 'two']) await ask(coordinator, text)
+    const [first, second] = (await calls()).slice(from)
+    assert.deepEqual([first.cwd, second.cwd, second.prompt], [folder, folder, 'User: two'])
+    assert.match(first.prompt, /^You run in .*\nUser: one$/)
+    if (folder === project) saysFolder(first, project, 'bypass')
+    else assert.equal(first.prompt.match(inWorkFolder)[1], root)
+    // The next session of the same coordinator.
+    coordinator.clear()
+    await ask(coordinator, 'three')
+    const third = (await calls()).at(-1)
+    assert.equal(third.cwd, project)
+    saysFolder(third, project, 'bypass')
+  }
+})
+
+test('with edit access a tool of a room may run the folder command and write in the home of the worktrees, and with no other access or place', async t => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-room-')))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  git(root, 'init', '-q')
+  const home = worktreeHome(await inspectWorkspace({ targetRoot: root }))
+  for (const provider of ['claude', 'codex', 'agy']) {
+    const { env, calls } = await fakeCoordinator(root, provider)
+    withoutMark(env)
+    const turn = async (access, extra) => {
+      await cliCoordinator({ root, provider, access, language: 'en', progress() {}, env: { ...env, ...extra } }).ask('one', undefined, new AbortController().signal)
+      return (await calls()).at(-1).args
+    }
+    const args = await turn('acceptEdits', ROOM), at = args.indexOf('--add-dir')
+    assert.equal(args[at + 1], home, provider)
+    // Codex takes it before `exec`, where a resumed session has its sandbox too. The option of Claude takes several values.
+    if (provider === 'codex') assert.ok(at < args.indexOf('exec'))
+    if (provider === 'claude') {
+      assert.match(args[at + 2], /^--/)
+      assert.equal(args[args.indexOf('--allowedTools') + 1], `Read,Glob,Grep,Bash(gusta vibe workfolder),Bash(${OWN_CLI} vibe workfolder)`)
+    }
+    for (const [access, extra] of [['bypass', ROOM], ['plan', ROOM], ['acceptEdits', {}]]) {
+      const other = await turn(access, extra)
+      assert.doesNotMatch(other.join(' '), /--add-dir|workfolder/, `${provider} ${access}`)
+    }
   }
 })
 
@@ -157,9 +242,7 @@ test('under a launcher every CLI path is the copy the project user reads, not th
   assert.deepEqual(paths(role.args[role.args.indexOf('--allowedTools') + 1]), Array(3).fill(`node "${cli}"`))
 })
 
-// ARCH-18: the server may not open the files of a project's runtime folder.
-const unreadable = { skip: process.platform === 'win32' || process.getuid?.() === 0 }
-async function launched(t, preferences, options = {}) {
+async function launched(t, preferences, options = {}, extra = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   git(root, 'init', '-q')
@@ -173,7 +256,7 @@ async function launched(t, preferences, options = {}) {
   const launcher = { cli: '/copy/gusta.mjs',
     prepare: async ({ tool, args }) => ({ command: tool, args, env, release() {} }),
     preferences: async (...given) => { asked.push(given); return preferences() } }
-  const coordinator = cliCoordinator({ root, provider: 'claude', access: 'bypass', language: 'en', progress() {}, env, launcher, ...options })
+  const coordinator = cliCoordinator({ root, provider: 'claude', access: 'bypass', language: 'en', progress() {}, env: { ...env, ...extra }, launcher, ...options })
   return { root, asked, coordinator, calls, signal: new AbortController().signal }
 }
 

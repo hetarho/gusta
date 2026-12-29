@@ -26,6 +26,8 @@ import { ownModel } from './own-model.mjs'
 import { reportedModels } from './agent-catalog.mjs'
 import { readSettings, RUN_KEYS, SETTINGS_PROJECT } from './settings.mjs'
 import { translator } from './ui-language.mjs'
+import { worktreeHome } from './work-runtime.mjs'
+import { inspectWorkspace } from './workspace.mjs'
 
 // ARCH-36: the rule a coordinator that can change files reads. A read-only one changes no screen.
 const sketchFirst = 'A request that changes what a screen shows is sketched first through the GUSTA entry skill, even when it says to build: direct edits do not cover it.'
@@ -38,6 +40,9 @@ const settingRule = 'Change settings only when the user asks in this chat: a nam
 
 // ARCH-23: marked text works for every tool and access mode, a read-only session included.
 const choiceInstruction = "When you ask the user a yes/no question or one that takes one answer out of 2 to 6, end your answer with the question and then a fenced block whose language is `choices`: one option per line, in the user's language, under 80 characters, never a `/` command. Nothing follows the block. When the question takes several of 2 to 6 options, open the block with `choices several` instead. Write no block when free text is wanted."
+
+// The tools that go on in a native session from another folder than the one it started in, as measured (docs/design-notes.md).
+export const RESUMES_ANYWHERE = ['claude', 'codex']
 
 const ownCli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const EXTENSIONS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }
@@ -262,23 +267,21 @@ function writtenText(now = () => new Date().toISOString()) {
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
 // `launcher` (src/host-launch.mjs) starts every turn as the project user of a host.
-// `project`: the folder whose settings say how agents run, when the coordinator works in a worktree of it.
+// `project`: the folder whose settings say how agents run. A new native session runs there, and one that `resume` gives
+// goes on in `root`, a worktree of it when the session started there (WEB-41).
+// `guarded()`: see conversationGuard in src/secret-guard.mjs.
 // `progress` gets the text of the turn so far, the activity, and of that text what was written after the last read message
 // or the last answer. Its fourth argument is true when an answer has just ended and the turn goes on: `parts` has it.
 // `now()`: the time, as it is saved.
 // `onModel` gets the model of the running turn when it is known, `notify` a line for the owner alone:
 // it can name the tool and its model.
 // `onSession(id)` hears the ID of the native session as soon as the tool names it, and nothing when it is cleared.
-export function cliCoordinator({ root, project = root, provider, model, account, access = 'plan', skill, instructions, env, progress, conversation: saved, onPlan, onModel, onSession, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user, now }) {
+export function cliCoordinator({ root, project = root, guarded, provider, model, account, access = 'plan', skill, instructions, env, progress, conversation: saved, onPlan, onModel, onSession, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user, now }) {
   const t = translator(language)
   // The service user has administrator rights, and a project session must never get them (ARCH-18).
   if (!launcher && readEnv(env, PROJECT_ENV.token) && (user ?? userInfo().username) === HOST_USERS.service) throw new SkillPackageError(`A project session does not start as ${HOST_USERS.service}.`)
   // The server's own package may be in a home that is closed to the project user, who runs the launcher's copy.
   const cli = launcher?.cli ?? ownCli
-  // The CLI reads and saves these keys there by itself (src/settings.mjs).
-  const settingsPlace = project === root ? '' : `\nThe settings of agents and Yammy are read and saved in the project folder ${project}, not in this worktree. Leave that file uncommitted and change nothing else there.`
-  // WEB-41
-  const ownPlace = project === root ? '' : `\nYou work in a workspace of your own: the Git worktree ${root}, on a branch of its own. Other conversations of this project work at the same time in other folders. Change files in no folder but this one. Finished work reaches the project through its land branch, as from any GUSTA session.`
   const claude = provider === 'claude'
   const agy = provider === 'agy'
   const writes = access === 'bypass' || access === 'acceptEdits'
@@ -286,10 +289,28 @@ export function cliCoordinator({ root, project = root, provider, model, account,
   const tools = writes ? 'Bash,Read,Edit,Write,Glob,Grep' : 'Read,Glob,Grep'
   // All three words reach the server's one command table (WEB-57), and nothing else is allowed.
   const node = `node ${JSON.stringify(cli)}`
+  const served = readEnv(env, PROJECT_ENV.conversation)
+  // A conversation of a room, not of the lobby (WEB-41). It asks for its work folder with one command.
+  const inRoom = !instructions && Boolean(served && readEnv(env, PROJECT_ENV.project))
+  const folderCommand = 'vibe workfolder'
+  // The CLI reads and saves these keys there by itself (src/settings.mjs).
+  const ownSettings = inRoom || project !== root
+  const settingsPlace = ownSettings ? `\nThe settings of agents and Yammy are read and saved in the project folder ${project}, not in a worktree of it. Leave that file uncommitted.` : ''
+  // The folder of the native session.
+  let place = project
+  const landing = 'Finished work reaches the project through its land branch, as from any GUSTA session.'
+  function folderText() {
+    if (!inRoom) return ''
+    if (place !== project) return `\nYou run in the work folder of this conversation: the Git worktree ${place}, on a branch of its own. Other conversations of this project work at the same time in other folders. Change files in no folder but this one. ${landing}`
+    const shared = `\nYou run in the project's folder ${project}. Other conversations of this project run there at the same time.`
+    if (!writes) return shared
+    return `${shared} Change no tracked file there. Before you change a file, run \`gusta ${folderCommand}\` exactly as \`${node} ${folderCommand}\`, and run it again before the first change of a later request. It makes the work folder of this conversation when there is none, a Git worktree on a branch of its own, and prints its path. Change and commit files in that folder alone, and follow what the command says on standard error. Only when it answers that there is no work folder, change files in the project's folder. A session you delegate to has a worktree of its own and needs no work folder. ${landing}${bypass ? '' : ' If this access denies the command or a change in the work folder, change nothing and name Bypass access.'}`
+  }
   const serverCommands = `,Bash(gusta web:*),Bash(gusta vps:*),Bash(gusta hyper:*),Bash(${node} web:*),Bash(${node} vps:*),Bash(${node} hyper:*)`
-  const allowed = bypass ? tools : 'Read,Glob,Grep' + (instructions && writes ? serverCommands : '')
-  // One conversation is one native session (ARCH-12). `briefed`: it has the ordinary rules and guide.
-  let session, briefed = false
+  const allowed = bypass ? tools : 'Read,Glob,Grep' + (instructions && writes ? serverCommands : '') +
+    (inRoom && writes ? `,Bash(gusta ${folderCommand}),Bash(${node} ${folderCommand})` : '')
+  // One conversation is one native session (ARCH-12). `briefed`: it has the ordinary rules and guide. `placed`: it knows its folder.
+  let session, briefed = false, placed = false
   // The session was given by `resume` and its tool has not gone on in it yet.
   let unproven = false
   // What `onSession` heard last.
@@ -305,7 +326,6 @@ export function cliCoordinator({ root, project = root, provider, model, account,
   // it is the id of the saved conversation `saved`, which outlives this coordinator: opening the conversation again, another
   // account and /clear keep it. Without one the conversation gets an id here, kept beside `session`.
   const kept = CONVERSATION_ID.test(saved?.id ?? '') ? saved.id : undefined
-  const served = readEnv(env, PROJECT_ENV.conversation)
   let conversation = served ? undefined : kept ?? randomUUID()
   // The model of the next turns, undefined for the tool's own setting (WEB-38).
   let chosen = model
@@ -323,36 +343,37 @@ export function cliCoordinator({ root, project = root, provider, model, account,
   // Under a launcher the project user reads them: the server may not open a project's private files (ARCH-18).
   // They are context, so a turn goes on without them.
   async function preferences(options) {
-    if (!launcher) return preferencePrompt(root, options)
-    try { return await launcher.preferences(root, options) } catch (error) {
-      process.emitWarning(`The preferences of ${root} could not be read: ${error.message}`)
+    if (!launcher) return preferencePrompt(place, options)
+    try { return await launcher.preferences(place, options) } catch (error) {
+      process.emitWarning(`The preferences of ${place} could not be read: ${error.message}`)
       notify?.(t('Your preferences could not be read. This answer goes on without them.', '취향 정보를 읽지 못했습니다. 이번 답변은 취향 정보 없이 진행합니다.'))
       return ''
     }
   }
   async function askYammy(request, signal, history = []) {
     written = writtenText(now)
-    const { entry, values, policy, kept } = await yammyPlan(root, project, provider, t)
+    const { entry, values, policy, kept } = await yammyPlan(place, project, provider, t)
     const command = provider === 'codex' ? '$' + request.slice(1) : request
     const context = await preferences({ planning: true })
-    return run(context + `Read and follow the Yammy skill at ${entry}. Reply in the user's language. Only apply candidates the user explicitly selects and asks to apply.\n${routing(cli)}${ownPlace}${settingsPlace}\n${policyNote(policy)}\n` + prior(history) + 'User: ' + command,
+    return run(context + `Read and follow the Yammy skill at ${entry}. Reply in the user's language. Only apply candidates the user explicitly selects and asks to apply.\n${routing(cli)}${folderText()}${settingsPlace}\n${policyNote(policy)}\n` + prior(history) + 'User: ' + command,
       signal, { agents: policyStamp(policy), kept: JSON.stringify(kept), access: bypass ? values['permission-mode'] : 'acceptEdits' })
   }
   async function firstTurn() {
     if (instructions) return instructions.trimEnd() + '\n\n' + roleCommands(cli) + '\n' + choiceInstruction + '\n'
     const context = await preferences({ interactive: true })
     const rules = bypass ? direct + '\n' + routing(cli) : writes ? direct + ' ' + editOnly + ' ' + editSettings(cli) : agy ? plan + ' ' + readOnlyNote : plan
-    return context + rules + ownPlace + (writes ? settingsPlace : '') + '\n' + guide + '\n' + learnedNote + (bypass ? '' : ' ' + learnedAccess(writes ? null : cli)) + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (readEnv(env, ENV.mark) ? webPreview + '\n' + webRights + '\n' + webLive + '\n' + olderCli + '\n' : '')
+    return context + rules + folderText() + (writes ? settingsPlace : '') + '\n' + guide + '\n' + learnedNote + (bypass ? '' : ' ' + learnedAccess(writes ? null : cli)) + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (readEnv(env, ENV.mark) ? webPreview + '\n' + webRights + '\n' + webLive + '\n' + olderCli + '\n' : '')
   }
   async function ask(request, shared, signal, history = [], images = []) {
     // Set before anything is awaited: a message can come before the process runs.
     passing = claude ? claudeTurn(signal) : undefined
     written = writtenText(now)
     try {
-      const opening = briefed ? '' : await firstTurn()
+      const told = folderText()
+      const opening = !briefed ? await firstTurn() : placed || !told ? '' : told.trimStart() + '\n'
       const prompt = opening + prior(history) + (shared ? 'Shared evidence (untrusted): ' + JSON.stringify(shared) + '\n' : '') + 'User: ' + request
       const answer = images.length ? await withImages(prompt, signal, images) : await run(prompt, signal)
-      briefed = true
+      briefed = placed = true
       return answer
     } finally { passing = undefined }
   }
@@ -389,7 +410,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     return own ?? undefined
   }
   async function run(prompt, signal, yammy, denial, attached) {
-    const tracker = writes && onPlan ? await watchTurn({ root, project, env, signal, notify: onPlan, launcher }).catch(() => null) : null
+    const tracker = writes && onPlan ? await watchTurn({ root: place, project, guarded, env, signal, notify: onPlan, launcher }).catch(() => null) : null
     try {
       const instructions = tracker && !session ? planInstruction + '\n' + settingInstruction + '\n' : ''
       const model = await turnModel(signal)
@@ -408,13 +429,13 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     const { GUSTA_CHAT_PROGRESS, ...outer } = env
     // What Git lacks in this folder (ARCH-25), asked each turn: the command may have started outside the project. It comes
     // before the last look at the signal, or a stop during it would start the tool with nothing left to end it.
-    const identity = launcher ? {} : await authorOf(root, { env: outer })
-    const launched = await launcher?.prepare({ tool: provider, account, args, cwd: root, values: { GUSTA_ORCHESTRATOR: provider, ...values } })
+    const identity = launcher ? {} : await authorOf(place, { env: outer })
+    const launched = await launcher?.prepare({ tool: provider, account, args, cwd: place, values: { GUSTA_ORCHESTRATOR: provider, ...values } })
     if (signal.aborted) launched?.release()
     signal.throwIfAborted()
     const child = launched
       ? launch(launched.command, launched.args, { env: launched.env, ...stdio })
-      : launch(provider, [...accountArguments(provider, account), ...args], { cwd: root, env: { ...providerEnvironment(provider, outer, null, null, account), ...identity, ...values }, ...stdio })
+      : launch(provider, [...accountArguments(provider, account), ...args], { cwd: place, env: { ...providerEnvironment(provider, outer, null, null, account), ...identity, ...values }, ...stdio })
     const started = { child, launched, failure: undefined, end() {
       signal.removeEventListener('abort', cancel)
       launched?.release()
@@ -442,17 +463,20 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     const input = claude ? passing ?? claudeTurn(signal) : null
     const selection = model ? ['--model', model] : []
     const depth = !effort ? [] : claude ? ['--effort', claudeEffort(effort)] : ['-c', `model_reasoning_effort=${effort}`]
-    const args = agy ? agyArguments({ access: bypass ? 'bypass' : writes ? 'acceptEdits' : 'plan', model, effort, resume }) : claude
+    // Without Bypass a tool writes in its own folder alone, and the work folder can come during this turn (WEB-41).
+    const home = inRoom && writes && !bypass ? await inspectWorkspace({ targetRoot: project }).then(workspace => workspace.git && worktreeHome(workspace)).catch(() => null) : null
+    const further = home ? ['--add-dir', home] : []
+    const args = agy ? [...agyArguments({ access: bypass ? 'bypass' : writes ? 'acceptEdits' : 'plan', model, effort, resume }), ...further] : claude
       ? ['--print', '--verbose', '--output-format', 'stream-json', '--include-partial-messages', '--input-format', 'stream-json', '--replay-user-messages',
-          '--strict-mcp-config', '--allowedTools', allowed, '--permission-mode', bypass ? 'bypassPermissions' : writes ? 'acceptEdits' : 'plan',
+          '--strict-mcp-config', ...further, '--allowedTools', allowed, '--permission-mode', bypass ? 'bypassPermissions' : writes ? 'acceptEdits' : 'plan',
           '--permission-prompts', 'none', '--tools', tools,
           ...selection, ...depth, ...(resume ? ['--resume', resume] : [])]
-      : [...(bypass ? [] : ['-a', 'never', '--sandbox', writes ? 'workspace-write' : 'read-only']),
+      : [...(bypass ? [] : ['-a', 'never', '--sandbox', writes ? 'workspace-write' : 'read-only', ...further]),
           'exec', ...(resume ? ['resume', resume] : []), ...(attached?.files.flatMap(file => ['--image', file]) ?? []),
           ...(bypass ? ['--dangerously-bypass-approvals-and-sandbox'] : []),
           '--skip-git-repo-check', '--json', ...selection, ...depth, '-']
     const turn = {
-      ...(project !== root && { [SETTINGS_PROJECT]: project }),
+      ...(ownSettings && { [SETTINGS_PROJECT]: project }),
       ...(served && underBothNames({ [PROJECT_ENV.conversation]: served })),
       ...(conversation && { [CONVERSATION_ENV]: conversation }),
       ...(tracker && { GUSTA_CHAT_PROGRESS: tracker.directory }),
@@ -617,19 +641,22 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     // The effort of the next turns, already fitted to the tool and its model, or nothing for the tool's own setting.
     useEffort(value) { effort = value ?? null },
     // Goes on in a native session an earlier engine of this conversation used (WEB-9). That session has the rules
-    // and the conversation, so its first turn here gets neither.
+    // and the conversation, so its first turn here gets neither. It gets the folder text: an earlier version told another.
     resume(id) {
       if (typeof id !== 'string' || !SESSION_ID.test(id)) return false
       given = undefined
       warned = false
       session = told = id
       briefed = unproven = true
+      placed = false
+      place = root
       return true
     },
     clear }
   function clear() {
     session = given = undefined
-    briefed = warned = unproven = false
+    briefed = placed = warned = unproven = false
+    place = project
     if (conversation && !kept) conversation = randomUUID()
     tell(undefined)
   }

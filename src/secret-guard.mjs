@@ -49,6 +49,11 @@ export async function agentGuard(roots, env = process.env) {
   return Object.assign(guard, { find, refuse })
 }
 
+// The check of a conversation, for all that a turn sends or keeps: its answer, its progress and its proposals.
+// `project`: the folder it belongs to, when its coordinator opened in another one, `root`.
+// `guarded()`: further folders whose kits can hold a secret, as its work folder (WEB-41).
+export const conversationGuard = async ({ root, project = root, guarded, env }) => agentGuard([project, root, ...await guarded?.() ?? []], env)
+
 // The secrets of the installed kits whose value this device holds ([] without kits).
 export async function heldSecrets(root, options = {}) {
   return (await readKitSecrets(root, options)).filter((secret) => typeof secret.value === 'string' && secret.value)
