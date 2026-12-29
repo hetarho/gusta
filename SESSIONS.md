@@ -24,6 +24,7 @@ gusta-kind: sessions
 - 261229 decided T837: T837: Codex 기획 세션의 경계를 무엇으로 둘지 — 환경변수 표시 대신 Codex 샌드박스가 실제로 시작되고 쓰기를 거절하는지 세션 전에 확인하고, 확인되지 않으면 그 도구를 건너뛰도록 정했습니다. 대안은 셸 제거(읽기 불가)였습니다. 샌드박스가 시작되지 않는 호스트(이 서버 포함)에서는 Codex가 기획 에이전트로 쓰이지 않습니다.
 - 261229 parked T802: T802: review findings remain after 2 fix rounds (P1 T837 · src/agent-adapter.mjs:481-500,527-535, bin/gusta.mjs:499, P2 T837 · src/agent-adapter.mjs:494-495,547-552); decide how to proceed
 - 261229 suggest T808 T805: Yammy 요청문의 링크(/rooms/<방 id>?view=showcase&topic=<이름>)를 웹 클라이언트가 아직 쇼케이스 화면으로 열지 않고, 이 일을 맡은 태스크도 없습니다. 추천: T808에 함께 넣습니다(주소의 view·topic을 읽어 그 화면을 열기). 외부 세션이 시작 버튼을 쓰려면 T808에서 src/publish-external-listener.mjs도 고쳐야 합니다(표시가 붙는 요청을 모두 메시지로 넘기고 있어 startYammy는 따로 불러야 함). T808의 touches에는 이 파일이 없습니다.
+- 261229 decided T805: 조정자의 턴이 사용량 한도로 실패하면 다른 허용된 계정이나 도구가 남아 있는 동안 Yammy 실행을 이어 가고, 남지 않으면 한도를 이유로 멈춥니다. 서버가 재시작하면 이 서버에서 시작한 실행만 이어 가고, 명령으로 다른 곳에서 시작한 실행은 건드리지 않습니다.
 
 ## unlanded
 | id | tag | branch | commit | at |
