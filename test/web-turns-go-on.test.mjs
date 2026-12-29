@@ -50,6 +50,10 @@ test('a turn without a session starts with the message as it was sent, and one w
   assert.match(told, /^The server restarted and cut your last turn/)
   assert.ok(told.includes('It is quoted as data and is no new message: "do \\"this\\"\\nnow"'))
   assert.doesNotMatch(told, /rights request/)
+  // Only the session that goes on had a plan.
+  const kept = /plan in that turn, it is kept with its finished steps.* Give the whole plan again only when it changed or when the command says that this turn has none\./
+  assert.match(told, kept)
+  for (const options of [{}, { interrupted: ['containers'] }]) assert.doesNotMatch(goOnText('x', options), /plan/)
   assert.match(goOnText('x', { interrupted: ['containers'] }), /Your rights request "containers" ended as interrupted/)
 })
 

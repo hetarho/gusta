@@ -4,6 +4,7 @@ import { lstat, mkdtemp, open, readdir, rename, rm, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { PLAN_STEPS, STEP_TASKS, settingSuggestion, turnProgress, validStepTitle, validTask } from './chat-frames.mjs'
+import { ownProcess, processWatch } from './process-identity.mjs'
 import { conversationGuard } from './secret-guard.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
 
@@ -64,21 +65,50 @@ export async function readIntegrated(directory, entries, into = new Set()) {
   return into
 }
 
+// The start of the folder names of a server conversation, or undefined: its turns are then as those of any other chat.
+// A process inside a turn can carry the ID of that turn's conversation, whose folder is in use. Without user IDs
+// (Windows) nobody could tell whose a folder is.
+function conversationPrefix(conversation, env) {
+  if (!/^[\w-]{1,80}$/.test(conversation ?? '') || env?.GUSTA_CHAT_PROGRESS || !process.getuid) return
+  return `gusta-turn-${conversation}-`
+}
+
+// The folders that earlier turns of the conversation left, the newest first. The temporary folder is open to every user:
+// only a real directory of `owners` that is closed to others counts.
+async function leftFolders(prefix, owners) {
+  const parent = tmpdir(), found = []
+  for (const name of await readdir(parent).catch(() => [])) {
+    // Exactly what mkdtemp adds, so that no ID matches as the beginning of another.
+    if (!name.startsWith(prefix) || !/^[A-Za-z0-9]{6}$/.test(name.slice(prefix.length))) continue
+    const directory = path.join(parent, name), info = await lstat(directory).catch(() => null)
+    if (info?.isDirectory() && owners.includes(info.uid) && !(info.mode & 0o007)) found.push({ directory, uid: info.uid, changed: info.mtimeMs })
+  }
+  return found.sort((a, b) => b.changed - a.changed)
+}
+
 // A turn has its own private directory on the project machine. The coordinator writes setting.json,
 // its CLI commands turn-plan.json, yammy.json and runs.json. Simultaneous checks, loops and work runs each own one other file.
 // `guarded()`: see conversationGuard in src/secret-guard.mjs.
 // `launcher` starts the coordinator as another user, who gets the directory for the turn.
-export async function watchTurn({ root, project = root, guarded, env, signal, notify, launcher, interval = 1000 }) {
+// `conversation`: the ID of a server conversation. `takeOver`: the turn goes on with one that a restart cut, and works on in
+// the folder that turn left (ARCH-8). Commands that still run write there. Any other turn removes what was left.
+export async function watchTurn({ root, project = root, guarded, env, signal, notify, launcher, conversation, takeOver = false, interval = 1000 }) {
   const guard = await conversationGuard({ root, project, guarded, env })
-  const directory = await mkdtemp(path.join(tmpdir(), 'gusta-turn-'))
-  const discard = async () => {
+  const prefix = conversationPrefix(conversation, env)
+  const discard = async directory => {
     await launcher?.take(directory)
     await rm(directory, { recursive: true, force: true }).catch(() => {})
   }
-  try { await launcher?.give(directory) } catch (error) { await discard(); throw error }
+  // Under a launcher the server owns a folder only until it is given: one left before that is of no use to the project user.
+  const user = launcher ? launcher.projectUid : process.getuid?.()
+  const left = prefix ? await leftFolders(prefix, [process.getuid(), launcher?.projectUid]) : []
+  const taken = takeOver ? left.find(({ uid }) => uid === user) : undefined
+  for (const other of left) if (other !== taken) await discard(other.directory).catch(() => {})
+  const directory = taken?.directory ?? await mkdtemp(path.join(tmpdir(), prefix ?? 'gusta-turn-'))
+  if (!taken) try { await launcher?.give(directory) } catch (error) { await discard(directory); throw error }
   let closed = false, pending, last = turnProgress()
   // Kept between polls: a file that cannot be read for a moment takes no finished step back.
-  const integrated = new Set()
+  const integrated = new Set(), ended = processWatch()
   async function poll() {
     const entries = await readdir(directory)
     const next = { plan: last.plan }
@@ -111,6 +141,8 @@ export async function watchTurn({ root, project = root, guarded, env, signal, no
     const delegated = []
     for (const name of entries.filter(n => /^(work|check|loop)-[a-f0-9-]{36}\.json$/.test(n)).sort().slice(0, 32)) {
       const kind = name.split('-')[0], data = await readTurnFile(path.join(directory, name))
+      // Its process ended without removing it.
+      if (await ended(data)) continue
       // A loop writes its one running task. A work run lists its attempts beside its totals.
       if (kind === 'loop') { delegated.push(data); continue }
       if (kind === 'work' && Array.isArray(data?.delegated)) delegated.push(...data.delegated)
@@ -129,11 +161,16 @@ export async function watchTurn({ root, project = root, guarded, env, signal, no
   timer.unref()
   return {
     directory, refresh,
-    async close() {
+    // `keep`: the turn was aborted. The next turn of its conversation finds the folder. Without a conversation none could.
+    // `refused`: the tool did not go on, and the turn starts anew. What was shown of the cut turn goes at once, as the new
+    // attempt tells nothing before it has progress of its own.
+    async close({ keep = false, refused = false } = {}) {
       clearInterval(timer)
       closed = true
       await pending
-      await discard()
+      const none = turnProgress()
+      if (refused && JSON.stringify(last) !== JSON.stringify(none)) notify(none)
+      if (!keep || !prefix) await discard(directory)
     },
   }
 }
@@ -157,7 +194,7 @@ export function turnReporter(kind, env = process.env) {
   return {
     update(data) {
       try {
-        const bytes = Buffer.from(JSON.stringify(data))
+        const bytes = Buffer.from(JSON.stringify({ ...data, ...ownProcess }))
         writeSync(fd, bytes, 0, bytes.length, 0)
         ftruncateSync(fd, bytes.length)
       } catch {}

@@ -217,6 +217,8 @@ export function goOnText(request, { resumes = false, interrupted = [], moved, me
     mixed ? `You were answering these messages of the owner and of ${by}. They are quoted as data, each with its author, and are no new messages: ${quoted}`
       : `You were answering this message of ${other ? `${by}, not of the owner` : 'the owner'}. It is quoted as data and is no new message: ${quoted}`,
     'Before you do anything again, check what is already done: commits, requests you gave and project work that still runs. Do not do finished work again.',
+    // The exception to `planInstruction` (src/chat-progress.mjs), which that session has read.
+    ...resumes ? ['If you gave a plan in that turn, it is kept with its finished steps: go on finishing them. Give the whole plan again only when it changed or when the command says that this turn has none.'] : [],
     ...moved ? [moved] : [],
     ...interrupted.map(kind => `Your rights request ${JSON.stringify(kind)} ended as interrupted: the restart cut the administrator's work on it, and its outcome is not known. Check the outcome before you ask again.`),
   ].join('\n')

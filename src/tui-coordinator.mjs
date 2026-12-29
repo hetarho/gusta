@@ -330,6 +330,8 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
   let session, briefed = false, placed = false
   // The session was given by `resume` and its tool has not gone on in it yet.
   let unproven = false
+  // The running turn is the one after `resume`: it takes over the progress of the turn that was cut (ARCH-8).
+  let takesOver = false
   // What `onSession` heard last.
   let told
   const SESSION_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/
@@ -403,7 +405,10 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
       const answer = images.length ? await withImages(prompt, signal, images) : await run(prompt, signal)
       briefed = placed = true
       return answer
-    } finally { passing = undefined }
+    } finally {
+      passing = undefined
+      takesOver = false
+    }
   }
   async function withImages(prompt, signal, images) {
     const staged = await stageImages(images)
@@ -438,7 +443,9 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
     return own ?? undefined
   }
   async function run(prompt, signal, yammy, denial, attached) {
-    const tracker = writes && onPlan ? await watchTurn({ root: place, project, guarded, env, signal, notify: onPlan, launcher }).catch(() => null) : null
+    const tracker = writes && onPlan ? await watchTurn({ root: place, project, guarded, env, signal, notify: onPlan, launcher, conversation: served, takeOver: takesOver }).catch(() => null) : null
+    takesOver = false
+    let refused = false
     try {
       const instructions = tracker && !session ? planInstruction(cli) + '\n' + settingInstruction + '\n' : ''
       const model = await turnModel(signal)
@@ -450,7 +457,10 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
       if (model && !chosen) given = { model, chosen: false }
       await tracker?.refresh()
       return result
-    } finally { await tracker?.close() }
+    } catch (error) {
+      refused = Boolean(error?.refused)
+      throw error
+    } finally { await tracker?.close({ keep: signal.aborted, refused }) }
   }
   // Starts the tool for this conversation: in its folder, with its account and through the launcher if there is one.
   // An aborted signal stops the process. `end` is called when nothing more is needed from it.
@@ -685,7 +695,7 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
       given = cached = undefined
       warned = false
       session = told = id
-      briefed = unproven = true
+      briefed = unproven = takesOver = true
       placed = false
       place = root
       return true
@@ -693,7 +703,7 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
     clear }
   function clear() {
     session = given = cached = undefined
-    briefed = placed = warned = unproven = false
+    briefed = placed = warned = unproven = takesOver = false
     place = project
     if (conversation && !kept) conversation = randomUUID()
     tell(undefined)

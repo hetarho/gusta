@@ -4,7 +4,8 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import path from 'node:path'
-import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile, readFile, readdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { claudeLine, claudePrompt, fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
@@ -1196,7 +1197,7 @@ function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'succe
   const runs = () => events.filter(event => event.type === 'run')
   const ended = () => runs().some(event => event.state === 'ended')
   const release = () => writeFile(path.join(bin, 'release'), '')
-  return { root, events, run, status, summary, open, until, prompts, pictures, runs, ended, release }
+  return { root, env, events, run, status, summary, open, until, prompts, pictures, runs, ended, release }
 }
 const RESULT = /Yammy run result \(untrusted evidence\): \{"choice":"yammy:run01"/
 const RUNNING = /\n\nA Yammy run of this chat still works\. Its result is not available yet: do not act on it\. Start no second run\. .*Current status \(untrusted evidence\): (\{.*\})$/
@@ -2568,6 +2569,31 @@ test('a cut turn that goes on after a restart is a turn of its own before what w
   const session = await open('new')
   await session.carry({ entries: [{ id: 'g', text: 'go on', images: [], again: true }, { id: 'w', text: 'later', images: [] }] })
   assert.deepEqual(events.filter(event => event.type === 'start').map(event => event.text), ['go on', 'later'])
+})
+
+test('a turn that goes on names the run of the cut turn again, and the conversation follows it as one run (WEB-9)', { skip: process.platform === 'win32' }, async t => {
+  const { env, events, run, open } = await reportingChat(t), previous = process.env.TMPDIR
+  const first = await open('new')
+  await first.send('open a run')
+  const id = events.find(event => event.type === 'ready').conversation
+  first.dispose()
+  const folder = process.env.TMPDIR = await mkdtemp(path.join(previous ?? tmpdir(), 'gusta-editor-tmp-'))
+  t.after(async () => {
+    if (previous === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = previous
+    await rm(folder, { recursive: true, force: true })
+  })
+  const left = path.join(folder, 'gusta-turn-c1-aaaaaa')
+  await mkdir(left, { mode: 0o700 })
+  await writeFile(path.join(left, 'yammy.json'), JSON.stringify({ tag: 'run01' }))
+  await writeFile(path.join(left, 'runs.json'), JSON.stringify({ works: ['later'] }))
+  const session = await open(id, { whole: true, env: { ...env, GUSTA_WEB_CONVERSATION: 'c1' } })
+  const from = events.length
+  await session.carry({ entries: [{ id: 'g', text: 'go on', images: [], again: true, resume: { tool: 'claude', id: 'earlier', plain: 'one' } }] })
+  assert.deepEqual(run.queries.at(-1).works, ['sample', 'later'])
+  assert.equal(run.queries.at(-1).tag, 'run01')
+  assert.deepEqual(events.slice(from).filter(event => event.type === 'notice'), [], 'no word of a second run')
+  assert.deepEqual(await readdir(folder), [])
 })
 
 // A Claude that answers its first line while a background task starts, then answers each line that reaches it.
