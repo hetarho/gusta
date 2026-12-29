@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r91 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r92 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -119,6 +119,12 @@ gusta-first: [1, 2, 5]
   - Within each of these groups the room with the latest last chat stands first. Rooms without a chat stand last in their group.
   - A room's last chat is the newest message among all its conversations, closed ones included, the owner's or the answer. Opening an empty conversation is no chat.
   - Every room row shows the time of its last chat in the form of the past conversations' rows →=WEB-40, or says in words that there is no conversation yet. The time is always shown whole: the status beside it is shortened first.
+  - The lobby's row has the form of a room's row. Where a room shows its status, it shows the title →=WEB-39 of the lobby's last conversation, with the time of its last chat beside it.
+    - The last conversation is the one with the newest message, closed ones included. An empty one does not count, as for a room.
+    - Without such a conversation the row says what the lobby is for.
+    - While a notice is unread →=WEB-29 the row has the unread dot of the room rows, with a text for a screen reader. It never shows the text of a notice. ← a line about a project was read as the lobby's own conversation
+    - The title, the time and the dot follow the events while home is open.
+    - An external session's row counts only the conversations the session may read →=WEB-32.
   - A room opens full-screen with four views: Chat, Sketch, Showcase →=WEB-53 and Live →=WEB-48 →=WEB-54.
     - The views are one switch in the room's header: a low groove with a word for each view, the chosen one in gold. It does not look like the conversation tabs →~WEB-39.
     - Where the header is too narrow for everything, the room's name keeps room for its first letters and the switch scrolls sideways to the chosen view. The buttons keep their size.
@@ -979,6 +985,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r92 261229 WEB-10✎ The lobby's row on home showed the summary of the newest project notice → it shows the title and the time of the lobby's last conversation, and a dot while a notice is unread.
 - r91 261229 WEB-53✎ Moving between options by a swipe or a mark alone → also by a previous and a next button at the ends of the line of marks.
 - r90 261229 WEB-41✎ WEB-61✎ WEB-62+ External access and pairing laid every choice, code and session out on the tab → a card for each with its state, and a sheet for choices, code and approval. Connection tab in the order pair another device, preview domain, external access → external access, add a device, preview domain. A landed work folder was removed while a sketch was shown from it → stays until the sketch server ends.
 - r89 261229 WEB-9✎ WEB-20✎ WEB-21✎ WEB-46✎ A move waits without a limit for every open answer, with a button to move now → waits for none, cuts the open turns and lets them go on. A project's older GUSTA updated only by the owner's press in each room → by the server itself after its start, with the button left for one that failed. A cut turn in a held room waits for the update → goes on after the try, also when the update could not run.
