@@ -91,6 +91,7 @@ gusta-kind: sessions
 | T854 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a74cf280ec69 | 2026-12-29T15:12Z |
 
 ## log
+- 261229 fix chat progress: a test run of a delegated session no longer writes its fixture tasks into the turn's plan
 - 261229 T862: owner keeps the last review finding as a note, no fix (web/src/chat/format.tsx:220): when a block is copied while the answer is written and the finished answer adds a block before it that starts the same, "copied" can show on the wrong block for up to 2 s; the clipboard is right
 - 261229 T854 done
 - 261229 T867 done
@@ -110,4 +111,3 @@ gusta-kind: sessions
 - 261229 T853 done
 - 261229 T808 done
 - 261229 T858 done
-- 261229 T841 done
