@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | exacc | srv2304254 | autopilot | 2026-12-29T03:20Z | 2026-12-29T03:40Z | T767 | gusta-session-start-exacc-bb9162b7 | 64a64ccb651c | 4ef6319ac49e55843fe7c396 |
-| lobbyrow | srv2304254 | autopilot | 2026-12-29T03:32Z | 2026-12-29T03:37Z | T766 | gusta-session-start-lobbyrow-456ee52c | b39abce3c262 | 98414f75fa79b4c91ae80760 |
+| lobbyrow | srv2304254 | autopilot | 2026-12-29T03:32Z | 2026-12-29T03:40Z | - | gusta-session-start-lobbyrow-456ee52c | 983bc4d798e5 | 98414f75fa79b4c91ae80760 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -829,8 +829,10 @@ gusta-kind: sessions
 | T760 | autoupd | gusta-session-start-autoupd-e394d1df | 8f8a06c89a9e | 2026-12-29T03:29Z |
 | T764 | exacc | gusta-session-start-exacc-bb9162b7 | 599520a97d96 | 2026-12-29T03:30Z |
 | T762 | exacc | gusta-session-start-exacc-bb9162b7 | 544f5002a03a | 2026-12-29T03:36Z |
+| T766 | lobbyrow | gusta-session-start-lobbyrow-456ee52c | 983bc4d798e5 | 2026-12-29T03:40Z |
 
 ## log
+- 261229 T766 done
 - 261229 gusta-create-task WEB r92 → T766
 - 261229 T762 done
 - 261229 gusta-update-ssot WEB start
@@ -850,4 +852,3 @@ gusta-kind: sessions
 - 261229 T756 done
 - 261229 ideation project-kit-auto-update converted
 - 261229 sketch project-kit-auto-update start
-- 261229 fix web attach: a browser step without an answer no longer leaves an image preparing for ever
