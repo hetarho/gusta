@@ -253,6 +253,50 @@ it('leaves the entry and says why when an answer, an undo or a read is refused',
   expect(alertText()).toBeUndefined();
 });
 
+it('leaves the tab without a level with its last entry, and takes that answer back', async () => {
+  await start();
+  await openInbox();
+  await choose('Not graded yet');
+  await press(button('Approve'));
+  expect(tabTexts()).toEqual(['Level 1 2', 'Level 2 3', 'Level 3 2', 'Level 4 64']);
+  expect([chosen(), place()]).toEqual(['Level 1 2', '1 / 2']);
+  expect(dialog().textContent).not.toContain('저장된 inbox 줄의 등급 매기기');
+  await press(button('Take back the last answer'));
+  expect([chosen(), place()]).toEqual(['Not graded yet 1', '1 / 1']);
+  expect(entry()).toContain('이전 형식으로 적힌 줄');
+});
+
+it('stays on the level the owner went to while the last entry without a level was answered', async () => {
+  await start();
+  await openInbox();
+  await choose('Not graded yet');
+  const send = app!.post.getMockImplementation()!;
+  let go!: () => void;
+  app!.post.mockImplementation((path, body) => new Promise((resolve) => { go = () => resolve(send(path, body)); }));
+  await press(button('Approve'));
+  await choose('Level 3');
+  await act(async () => go());
+  expect([chosen(), tabs().length]).toEqual(['Level 3 2', 4]);
+});
+
+it('keeps the refused read of the open level when the one of another level is refused later', async () => {
+  await start();
+  await openInbox();
+  const read = app!.get.getMockImplementation()!;
+  const refuse: Record<string, () => void> = {};
+  app!.get.mockImplementation((path) => new Promise((_resolve, reject) => {
+    refuse[path.slice(-1)] = () => reject(new HttpError(424, { error: `No level ${path.slice(-1)}`, reason: 'failed' }));
+  }));
+  await choose('Level 2');
+  await choose('Level 3');
+  await act(async () => refuse[3]!());
+  await act(async () => refuse[2]!());
+  expect([chosen(), alertText()]).toEqual(['Level 3 2', 'No level 3']);
+  app!.get.mockImplementation(read);
+  await press(button('Try again'));
+  expect([alertText(), place()]).toEqual([undefined, '1 / 2']);
+});
+
 it('sends one answer for two presses and dims the answers without a connection', async () => {
   await start();
   await openInbox();

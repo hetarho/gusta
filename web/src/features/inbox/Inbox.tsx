@@ -47,7 +47,7 @@ type List = { entries: InboxEntry[]; next: string | null };
 /** The entry that is shown, and its place for when it is gone. Without `id` it is the one that a read finds at that place. */
 type Place = { id?: string; at: number };
 /** `page`: the page after the last entry, which Next asked for. */
-type Failure = { level: InboxLevel; page: boolean; reason: string };
+type Failure = { page: boolean; reason: string };
 type Busy = InboxAnswer | 'next' | 'counts' | 'level' | 'undo';
 /** What became of an answer. `about` names its level and its entry on every other level: it can come after the owner went on. */
 type Said = { level: InboxLevel; about: string; text: string; error?: boolean };
@@ -55,6 +55,7 @@ type Said = { level: InboxLevel; about: string; text: string; error?: boolean };
 type Given = { answerId: string; level: InboxLevel; about: string } & Place;
 
 const START: Place = { at: 0 };
+const firstOf = (counts: InboxCounts) => INBOX_LEVELS.find((name) => counts[name] > 0) ?? '1';
 const indexIn = (entries: InboxEntry[], { id, at }: Place) => {
   const found = entries.findIndex((entry) => entry.id === id);
   return found < 0 ? Math.max(0, Math.min(at, entries.length - 1)) : found;
@@ -99,12 +100,16 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
   const id = useId();
   // Null until the counts say which level is the first that holds an entry.
   const [chosen, setChosen] = useState<InboxLevel | null>(null);
+  // For a read that ends after the owner went on.
+  const current = useRef<InboxLevel | null>(null);
+  const choose = (which: InboxLevel) => setChosen(current.current = which);
   const level = chosen ?? '1';
   // What was read, by level. A failed read leaves it as it is.
   const [lists, setLists] = useState<Partial<Record<InboxLevel, List>>>({});
   const [places, setPlaces] = useState<Partial<Record<InboxLevel, Place>>>({});
   const [counts, setCounts] = useState<InboxCounts | null>(null);
-  const [failure, setFailure] = useState<Failure | null>(null);
+  // By level: a read of another level can fail later.
+  const [failures, setFailures] = useState<Partial<Record<InboxLevel, Failure>>>({});
   const [busy, setBusy] = useState<Busy | null>(null);
   const [planned, setPlan] = useState<InboxLevelAnswer & { level: InboxLevel } | null>(null);
   const [said, setSaid] = useState<Said | null>(null);
@@ -134,17 +139,22 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
     const answer = await actions.load(project, which, shown?.next ?? undefined);
     if (newest.current[which] !== request) return undefined;
     if (!answer.ok) {
-      setFailure({ level: which, page: following, reason: answer.refusal });
+      setFailures((all) => ({ ...all, [which]: { page: following, reason: answer.refusal } }));
       return undefined;
     }
     if (request > counted.current) {
       counted.current = request;
       setCounts(answer.data.counts);
+      // The tab without a level goes with its last entry. A read from before a newer one does not decide that.
+      if (current.current === 'none' && !answer.data.counts.none && request === asked.current) {
+        show(firstOf(answer.data.counts));
+        root.current?.focus({ preventScroll: true });
+      }
     }
     return { counts: answer.data.counts, list: { entries: joined(shown?.entries ?? [], answer.data.entries), next: answer.data.next } };
   }
   const begin = (which: InboxLevel) => {
-    setFailure(null);
+    setFailures((all) => ({ ...all, [which]: undefined }));
     return newest.current[which] = ++asked.current;
   };
 
@@ -170,8 +180,8 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
   async function open() {
     const read = await load('1', START);
     if (!read) return;
-    const first = INBOX_LEVELS.find((name) => read[name] > 0) ?? '1';
-    setChosen(first);
+    const first = firstOf(read);
+    choose(first);
     if (first !== '1') await load(first, START);
   }
 
@@ -179,7 +189,7 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
   useEffect(() => { if (online) void again(); }, [project, online]);
 
   function show(which: InboxLevel) {
-    setChosen(which);
+    choose(which);
     setPlan(null);
     if (online) void load(which, places[which] ?? START);
   }
@@ -277,7 +287,7 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
     }
     if (undone.ok) {
       const back = { id: last.id, at: last.at };
-      setChosen(last.level);
+      choose(last.level);
       setPlaces((all) => ({ ...all, [last.level]: back }));
       await load(last.level, back);
     } else refused('inboxNotUndone', undone.refusal, last.level, last.about);
@@ -289,7 +299,7 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
   }
 
   const last = given.at(-1);
-  const failed = failure?.level === level ? failure : null;
+  const failed = failures[level];
   const plan = planned?.level === level ? planned : null;
   const shut = entry && entry.answers.approve.outcome === 'refused' && entry.answers.reject.outcome === 'refused';
   const reason = shut && t(lang, entry.answers.approve.reason === 'until-command' ? 'inboxUntil' : 'inboxNoAnswer');
@@ -307,7 +317,7 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
       {chosen && counts && (
         <>
           <TabRow id={id} label={t(lang, 'inboxLevels')} className="mb-0" oneLine chosen={level} choose={show}
-            // The tab that is emptied stays until another is chosen: it holds what takes the answer back.
+            // An entry taken back opens its tab before the read that counts it.
             tabs={INBOX_LEVELS.filter((name) => name !== 'none' || counts.none > 0 || level === 'none')
               .map((name) => ({ name, text: `${levelName(lang, name)} ${counts[name]}` }))} />
           <div className="inbox-line type-secondary">
