@@ -68,8 +68,10 @@ gusta-kind: sessions
 | T855 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 0cd20d68ecde | 2026-12-29T14:14Z |
 | T840 | cacheclk | gusta-session-start-cacheclk-00b09666 | 7976e761f028 | 2026-12-29T14:18Z |
 | T856 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 95bb4fddda6d | 2026-12-29T14:23Z |
+| T850 | work | gusta-session-start-lanehold-8ede0841 | a776a40c6821 | 2026-12-29T14:23Z |
 
 ## log
+- 261229 T850 integrated
 - 261229 T856 done
 - 261229 T840 done
 - 261229 T855 done
@@ -89,4 +91,3 @@ gusta-kind: sessions
 - 261229 T837 done
 - 261229 T836 done
 - 261229 T802 done
-- 261229 T809 done
