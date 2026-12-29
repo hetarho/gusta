@@ -2065,138 +2065,141 @@
       "verificationCommands": []
     }
   },
-  "gate": {
-    "token": "f5225a3c-7c1c-4fd4-8836-de22fb6b455b",
-    "owner": "diffdef",
-    "ownerId": "70cfe8bdf5721f25eb610c01",
-    "via": "merge",
-    "land": "develop",
-    "base": "fd4e259686b7ae47a3fc4262054d3281fb26aec6",
-    "closing": {
-      "branch": "develop-next",
-      "tip": "682e217b4d570861d65bfee7bb1a4a2bf91e173d"
-    },
-    "at": "2026-12-29T02:45:48.149Z",
-    "deadline": "2026-12-29T03:35:02.373Z",
-    "executor": {
-      "host": "srv2304254",
-      "pid": 2009055
-    },
-    "phase": "failed",
-    "signal": "2026-12-29T02:47:27.448Z",
-    "cohort": [
-      {
-        "id": "47127f2271cdfe07fb16d105",
-        "tag": "diffdef",
-        "host": "srv2304254",
-        "device": "srv2304254",
-        "branch": "gusta-session-start-diffdef-4c774364",
-        "head": "de4aabaea463b7d31894e4e91aa0bb23f5a7b61a",
-        "agentChecks": [],
-        "verificationCommands": [],
-        "publication": "merge"
-      }
-    ],
-    "candidate": "682e217b4d570861d65bfee7bb1a4a2bf91e173d",
-    "checks": [
-      {
-        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-        "schemaVersion": 1,
-        "ok": false,
-        "exitCode": 1,
-        "cached": false,
-        "timedOut": false,
-        "cancelled": true,
-        "stale": false,
-        "ms": 90163,
-        "scope": {
-          "TIER": "batch",
-          "DIFF_BASE": "fd4e259686b7ae47a3fc4262054d3281fb26aec6",
-          "TASK": "",
-          "TASKS": ""
-        },
-        "stage": "alpha",
-        "commit": "682e217b4d570861d65bfee7bb1a4a2bf91e173d",
-        "tree": "5b2934ffbd91d28ce3ab158d7b99f6f5d29d570f",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-e8e12935-30db-413f-aeee-76788e6f9c8a.log",
-        "tail": [
-          "✔ Stop ends the unit of the turn and nothing else, and a finished turn stops nothing (6.774029ms)",
-          "✔ images a tool opens are handed to the project user for the turn (5.767763ms)",
-          "✔ the service user never starts a project session itself (0.903055ms)",
-          "✔ where Git has no author the launch environment carries the one the project user lacks (57.744564ms)",
-          "✔ the reason why a project session cannot use a tool is told without an error (0.293941ms)",
-          "✔ the sign-in for rooms is a command of the project user, whose profile folder that user creates and removes (3.730821ms)",
-          "✔ network status names the absent, waiting and joined states (1.581049ms)",
-          "✔ networkAddresses returns the addresses the client reports, and none when it cannot (3.6599ms)"
-        ],
-        "failedTests": [
-          "✖ test/choices.test.mjs (60066.758208ms)",
-          "✖ test/editor-chat.test.mjs (52820.531987ms)"
-        ],
-        "cleanup": {
-          "scope": "process-group",
-          "signalled": true,
-          "escalated": true
-        }
-      }
-    ],
-    "agentChecks": [],
-    "rounds": [
-      {
-        "candidate": "682e217b4d570861d65bfee7bb1a4a2bf91e173d",
-        "checks": [
-          {
-            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-            "schemaVersion": 1,
-            "ok": false,
-            "exitCode": 1,
-            "cached": false,
-            "timedOut": false,
-            "cancelled": true,
-            "stale": false,
-            "ms": 90163,
-            "scope": {
-              "TIER": "batch",
-              "DIFF_BASE": "fd4e259686b7ae47a3fc4262054d3281fb26aec6",
-              "TASK": "",
-              "TASKS": ""
-            },
-            "stage": "alpha",
-            "commit": "682e217b4d570861d65bfee7bb1a4a2bf91e173d",
-            "tree": "5b2934ffbd91d28ce3ab158d7b99f6f5d29d570f",
-            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-e8e12935-30db-413f-aeee-76788e6f9c8a.log",
-            "tail": [
-              "✔ Stop ends the unit of the turn and nothing else, and a finished turn stops nothing (6.774029ms)",
-              "✔ images a tool opens are handed to the project user for the turn (5.767763ms)",
-              "✔ the service user never starts a project session itself (0.903055ms)",
-              "✔ where Git has no author the launch environment carries the one the project user lacks (57.744564ms)",
-              "✔ the reason why a project session cannot use a tool is told without an error (0.293941ms)",
-              "✔ the sign-in for rooms is a command of the project user, whose profile folder that user creates and removes (3.730821ms)",
-              "✔ network status names the absent, waiting and joined states (1.581049ms)",
-              "✔ networkAddresses returns the addresses the client reports, and none when it cannot (3.6599ms)"
-            ],
-            "failedTests": [
-              "✖ test/choices.test.mjs (60066.758208ms)",
-              "✖ test/editor-chat.test.mjs (52820.531987ms)"
-            ],
-            "cleanup": {
-              "scope": "process-group",
-              "signalled": true,
-              "escalated": true
-            }
-          }
-        ],
-        "at": "2026-12-29T02:47:27.448Z"
-      }
-    ],
-    "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-f5225a3c-7c1c-4fd4-8836-de22fb6b455b",
-    "branch": "integration/f5225a3c-7c1c-4fd4-8836-de22fb6b455b",
-    "version": {
-      "skipped": "on-deploy"
-    },
-    "ciCommands": []
-  },
+  "gate": null,
   "history": [
+    {
+      "token": "f5225a3c-7c1c-4fd4-8836-de22fb6b455b",
+      "owner": "diffdef",
+      "ownerId": "70cfe8bdf5721f25eb610c01",
+      "via": "merge",
+      "land": "develop",
+      "base": "fd4e259686b7ae47a3fc4262054d3281fb26aec6",
+      "closing": {
+        "branch": "develop-next",
+        "tip": "682e217b4d570861d65bfee7bb1a4a2bf91e173d"
+      },
+      "at": "2026-12-29T02:52:26.329Z",
+      "deadline": "2026-12-29T03:35:02.373Z",
+      "executor": {
+        "host": "srv2304254",
+        "pid": 2009055
+      },
+      "phase": "abandoned",
+      "signal": "2026-12-29T02:47:27.448Z",
+      "cohort": [
+        {
+          "id": "47127f2271cdfe07fb16d105",
+          "tag": "diffdef",
+          "host": "srv2304254",
+          "device": "srv2304254",
+          "branch": "gusta-session-start-diffdef-4c774364",
+          "head": "de4aabaea463b7d31894e4e91aa0bb23f5a7b61a",
+          "agentChecks": [],
+          "verificationCommands": [],
+          "publication": "merge"
+        }
+      ],
+      "candidate": "682e217b4d570861d65bfee7bb1a4a2bf91e173d",
+      "checks": [
+        {
+          "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+          "schemaVersion": 1,
+          "ok": false,
+          "exitCode": 1,
+          "cached": false,
+          "timedOut": false,
+          "cancelled": true,
+          "stale": false,
+          "ms": 90163,
+          "scope": {
+            "TIER": "batch",
+            "DIFF_BASE": "fd4e259686b7ae47a3fc4262054d3281fb26aec6",
+            "TASK": "",
+            "TASKS": ""
+          },
+          "stage": "alpha",
+          "commit": "682e217b4d570861d65bfee7bb1a4a2bf91e173d",
+          "tree": "5b2934ffbd91d28ce3ab158d7b99f6f5d29d570f",
+          "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-e8e12935-30db-413f-aeee-76788e6f9c8a.log",
+          "tail": [
+            "✔ Stop ends the unit of the turn and nothing else, and a finished turn stops nothing (6.774029ms)",
+            "✔ images a tool opens are handed to the project user for the turn (5.767763ms)",
+            "✔ the service user never starts a project session itself (0.903055ms)",
+            "✔ where Git has no author the launch environment carries the one the project user lacks (57.744564ms)",
+            "✔ the reason why a project session cannot use a tool is told without an error (0.293941ms)",
+            "✔ the sign-in for rooms is a command of the project user, whose profile folder that user creates and removes (3.730821ms)",
+            "✔ network status names the absent, waiting and joined states (1.581049ms)",
+            "✔ networkAddresses returns the addresses the client reports, and none when it cannot (3.6599ms)"
+          ],
+          "failedTests": [
+            "✖ test/choices.test.mjs (60066.758208ms)",
+            "✖ test/editor-chat.test.mjs (52820.531987ms)"
+          ],
+          "cleanup": {
+            "scope": "process-group",
+            "signalled": true,
+            "escalated": true
+          }
+        }
+      ],
+      "agentChecks": [],
+      "rounds": [
+        {
+          "candidate": "682e217b4d570861d65bfee7bb1a4a2bf91e173d",
+          "checks": [
+            {
+              "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+              "schemaVersion": 1,
+              "ok": false,
+              "exitCode": 1,
+              "cached": false,
+              "timedOut": false,
+              "cancelled": true,
+              "stale": false,
+              "ms": 90163,
+              "scope": {
+                "TIER": "batch",
+                "DIFF_BASE": "fd4e259686b7ae47a3fc4262054d3281fb26aec6",
+                "TASK": "",
+                "TASKS": ""
+              },
+              "stage": "alpha",
+              "commit": "682e217b4d570861d65bfee7bb1a4a2bf91e173d",
+              "tree": "5b2934ffbd91d28ce3ab158d7b99f6f5d29d570f",
+              "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-e8e12935-30db-413f-aeee-76788e6f9c8a.log",
+              "tail": [
+                "✔ Stop ends the unit of the turn and nothing else, and a finished turn stops nothing (6.774029ms)",
+                "✔ images a tool opens are handed to the project user for the turn (5.767763ms)",
+                "✔ the service user never starts a project session itself (0.903055ms)",
+                "✔ where Git has no author the launch environment carries the one the project user lacks (57.744564ms)",
+                "✔ the reason why a project session cannot use a tool is told without an error (0.293941ms)",
+                "✔ the sign-in for rooms is a command of the project user, whose profile folder that user creates and removes (3.730821ms)",
+                "✔ network status names the absent, waiting and joined states (1.581049ms)",
+                "✔ networkAddresses returns the addresses the client reports, and none when it cannot (3.6599ms)"
+              ],
+              "failedTests": [
+                "✖ test/choices.test.mjs (60066.758208ms)",
+                "✖ test/editor-chat.test.mjs (52820.531987ms)"
+              ],
+              "cleanup": {
+                "scope": "process-group",
+                "signalled": true,
+                "escalated": true
+              }
+            }
+          ],
+          "at": "2026-12-29T02:47:27.448Z"
+        }
+      ],
+      "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-f5225a3c-7c1c-4fd4-8836-de22fb6b455b",
+      "branch": "integration/f5225a3c-7c1c-4fd4-8836-de22fb6b455b",
+      "version": {
+        "skipped": "on-deploy"
+      },
+      "ciCommands": [],
+      "from": "failed",
+      "reason": "the check was cut by a server reboot at 02:47:27Z; the two named test files pass on the same commit"
+    },
     {
       "token": "4e29e061-8b94-4845-bc9b-23dd1fb88495",
       "owner": "diffdef",
@@ -5001,157 +5004,6 @@
         "9f650a5b999909317254b3ad4e5e18ed3269d7f3"
       ],
       "landed": "9f650a5b999909317254b3ad4e5e18ed3269d7f3"
-    },
-    {
-      "token": "79bbe13a-822e-4d41-8cef-2e5afc40b1cb",
-      "owner": "spu1",
-      "ownerId": "2a27869b70d6fe39a4fa0d08",
-      "via": "merge",
-      "land": "develop",
-      "base": "55bc90c03792a2bb664a2fb27275548576c9ac1e",
-      "closing": {
-        "branch": "develop-next",
-        "tip": "3072c82cd060185fa6b440800f0cd714a917cbf0"
-      },
-      "at": "2026-12-28T01:28:54.108Z",
-      "deadline": "2026-12-28T02:21:21.669Z",
-      "executor": {
-        "host": "srv2304254",
-        "pid": 3635394
-      },
-      "phase": "landed",
-      "signal": "2026-12-28T01:28:49.087Z",
-      "cohort": [
-        {
-          "id": "9186c6c8dcfaae55cbd615dc",
-          "tag": "lrndef1",
-          "host": "srv2304254",
-          "device": "srv2304254",
-          "branch": "gusta-session-start-lrndef1-2090dc68",
-          "head": "53a6cd8e3d081e7f11a91da7b05ad748f388cfc5",
-          "agentChecks": [],
-          "verificationCommands": [],
-          "publication": "merge"
-        },
-        {
-          "id": "2a27869b70d6fe39a4fa0d08",
-          "tag": "spu1",
-          "host": "srv2304254",
-          "device": "srv2304254",
-          "branch": "gusta-session-start-spu1-1eab5165",
-          "head": "3072c82cd060185fa6b440800f0cd714a917cbf0",
-          "agentChecks": [],
-          "verificationCommands": [],
-          "publication": "merge"
-        },
-        {
-          "id": "4ba002a6cd58f94ef017db1f",
-          "tag": "tcgate",
-          "host": "srv2304254",
-          "device": "srv2304254",
-          "branch": "gusta-session-start-tcgate-1363fea2",
-          "head": "9871b7175cd97a4fc7cd032f908479e40878c46b",
-          "agentChecks": [],
-          "verificationCommands": [],
-          "publication": "merge"
-        }
-      ],
-      "candidate": "3072c82cd060185fa6b440800f0cd714a917cbf0",
-      "checks": [
-        {
-          "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-          "schemaVersion": 1,
-          "ok": true,
-          "exitCode": 0,
-          "cached": false,
-          "timedOut": false,
-          "cancelled": false,
-          "stale": false,
-          "ms": 427898,
-          "scope": {
-            "TIER": "batch",
-            "DIFF_BASE": "55bc90c03792a2bb664a2fb27275548576c9ac1e",
-            "TASK": "",
-            "TASKS": ""
-          },
-          "stage": "alpha",
-          "commit": "3072c82cd060185fa6b440800f0cd714a917cbf0",
-          "tree": "370fa1813e25bd769d82132f440ada9e33daced1",
-          "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-25ebff75-91c1-437f-a115-186ef7e72d89.log",
-          "tail": [
-            "> node ./bin/gusta.mjs validate --allow-empty",
-            "",
-            "Validated 24 skills",
-            "",
-            "> @haeram/gusta@0.29.0 pack:check",
-            "> node ./scripts/assert-pack.mjs",
-            "",
-            "npm 패키지 검증 완료: 413개 파일, 9,489,020 bytes"
-          ],
-          "failedTests": [],
-          "cleanup": {
-            "scope": "process-group",
-            "signalled": false,
-            "escalated": false
-          }
-        }
-      ],
-      "agentChecks": [],
-      "rounds": [
-        {
-          "candidate": "3072c82cd060185fa6b440800f0cd714a917cbf0",
-          "checks": [
-            {
-              "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-              "schemaVersion": 1,
-              "ok": true,
-              "exitCode": 0,
-              "cached": false,
-              "timedOut": false,
-              "cancelled": false,
-              "stale": false,
-              "ms": 427898,
-              "scope": {
-                "TIER": "batch",
-                "DIFF_BASE": "55bc90c03792a2bb664a2fb27275548576c9ac1e",
-                "TASK": "",
-                "TASKS": ""
-              },
-              "stage": "alpha",
-              "commit": "3072c82cd060185fa6b440800f0cd714a917cbf0",
-              "tree": "370fa1813e25bd769d82132f440ada9e33daced1",
-              "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-25ebff75-91c1-437f-a115-186ef7e72d89.log",
-              "tail": [
-                "> node ./bin/gusta.mjs validate --allow-empty",
-                "",
-                "Validated 24 skills",
-                "",
-                "> @haeram/gusta@0.29.0 pack:check",
-                "> node ./scripts/assert-pack.mjs",
-                "",
-                "npm 패키지 검증 완료: 413개 파일, 9,489,020 bytes"
-              ],
-              "failedTests": [],
-              "cleanup": {
-                "scope": "process-group",
-                "signalled": false,
-                "escalated": false
-              }
-            }
-          ],
-          "at": "2026-12-28T01:28:49.087Z"
-        }
-      ],
-      "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-79bbe13a-822e-4d41-8cef-2e5afc40b1cb",
-      "branch": "integration/79bbe13a-822e-4d41-8cef-2e5afc40b1cb",
-      "version": {
-        "skipped": "on-deploy"
-      },
-      "ciCommands": [],
-      "landings": [
-        "3234ad2f81e1cb5b214d0ba1ebdcd56a282c0ec0"
-      ],
-      "landed": "3234ad2f81e1cb5b214d0ba1ebdcd56a282c0ec0"
     }
   ],
   "lastPlanning": {
