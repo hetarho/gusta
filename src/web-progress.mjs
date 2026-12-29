@@ -87,10 +87,9 @@ export async function readSessions(root) {
   const inspection = await inspectWorkspace({ targetRoot: root })
   // Without Git there is no record of a session.
   if (!inspection.git) return runningSessions({})
-  const { hostName } = await import('./vibe-coord.mjs')
   const runtime = runtimeRoot(inspection)
   const [others, loops, workers, scouts] = await Promise.all([readRegistered(inspection), readLoops(runtime), readWorkers(runtime), runningScouts(runtime)])
-  return runningSessions({ others, loops, workers, scouts, host: hostName(), now: new Date().toISOString() })
+  return runningSessions({ others, loops, workers, scouts, now: new Date().toISOString() })
 }
 
 // The proposals without a choice, as this clone knows them without its remote. It runs as the project user when there is one.
@@ -114,9 +113,9 @@ const session = ({ kind, tag, task, question, tool, model, account, startedAt, s
 })
 
 // Pure: only the named fields leave the project's records. It adds marks that `reservedSessions` takes off again:
-// `owner`, the tag a work group reserves under; `registered`, a row the coordination record alone gives; `local`, such a
-// row of this machine (`host`); `lost`, one that is listed only with a reservation.
-export function runningSessions({ others = [], loops = [], workers = [], scouts = [], host, now }) {
+// `owner`, the tag a work group reserves under; `registered`, a row the coordination record alone gives; `lost`,
+// such a row that is listed only with a reservation.
+export function runningSessions({ others = [], loops = [], workers = [], scouts = [], now }) {
   const known = new Map(loops.map(loop => [loop.tag, loop])), rows = new Map(others.map(row => [row.tag, row]))
   const own = loops.filter(({ lost }) => !lost).flatMap(({ tag, startedAt, heartbeatAt, job }) => {
     const row = rows.get(tag), unit = job?.role === 'unit' ? job : null
@@ -129,7 +128,7 @@ export function runningSessions({ others = [], loops = [], workers = [], scouts 
       const { tag, mode, doing, since, at, lastSeen } = row
       const lost = known.has(tag) && known.get(tag).host === row.host
       return { ...session({ kind: mode === 'autopilot' ? 'loop' : 'session', tag, task: doing, startedAt: since, seenAt: lastSeen ?? at }),
-        registered: true, ...((lost || host !== undefined && row.host === host) && { local: true }), ...(lost && { lost: true }) }
+        registered: true, ...(lost && { lost: true }) }
     })
   const grouped = workers.map(({ owner, ...worker }) => ({ ...session(worker), ...(owner && { owner }) }))
   // Its process was alive during this read.
@@ -152,10 +151,10 @@ export function reservedSessions(rows, reservations = []) {
     if (!taker || row.kind === 'loop' && taker.kind !== 'loop') takers.set(tagOf(row), row)
   }
   return listed.map(row => {
-    const { owner, registered, local, lost, ...shown } = row
+    const { owner, registered, lost, ...shown } = row
     const held = takers.get(tagOf(row)) === row ? counts.get(tagOf(row)) : undefined
-    // No loop or worker of it runs here. Another machine's row keeps the kind of its mode.
-    return { ...shown, ...(held && local && { kind: 'session' }), reserved: count(held?.reserved), finished: count(held?.finished) }
+    // The record tells of a reservation, not of a loop: only one that was seen running is a loop, on any machine.
+    return { ...shown, ...(held && registered && { kind: 'session' }), reserved: count(held?.reserved), finished: count(held?.finished) }
   })
 }
 

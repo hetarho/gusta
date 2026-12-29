@@ -146,7 +146,7 @@ test('running sessions come from the coordination record, the loops, the work gr
 
 test('each session gets its reservation, and one that only holds one is listed too', () => {
   const rows = runningSessions({
-    now: at(50), host: 'one',
+    now: at(50),
     others: [row('night'), row('idle'), row('person', { mode: 'pair' }), row('gone'), row('lost'), row('away', { host: 'two' }), row('old', { stale: true }),
       row('int'), row('int2', { doing: 'T009' })],
     loops: [
@@ -160,13 +160,14 @@ test('each session gets its reservation, and one that only holds one is listed t
   assert.deepEqual(sessions.map(({ kind, tag, reserved, finished }) => [kind, tag, reserved, finished]), [
     ['loop', 'night', 1, 0], ['reviewer', 'night', null, null],
     ['session', 'idle', 2, 0], ['session', 'person', 3, 0], ['session', 'gone', 4, 0],
-    ['loop', 'away', 5, 0],
+    // Another machine's reservation is no sign of a running loop either.
+    ['session', 'away', 5, 0],
     // A count that is not given is null.
     ['session', 'int2', null, null],
     // The group's own row gives way to its workers.
     ['worker', 'group', 7, 0], ['worker', 'group', null, null],
   ])
-  assert.ok(sessions.every(entry => Object.keys(entry).length === 11 && !['owner', 'registered', 'local', 'lost'].some(mark => mark in entry)))
+  assert.ok(sessions.every(entry => Object.keys(entry).length === 11 && !['owner', 'registered', 'lost'].some(mark => mark in entry)))
 })
 
 test('a proposal is listed until something is selected or it is discarded', () => {

@@ -333,8 +333,8 @@ import { ENV } from './env-names.mjs'
  * @typedef {'ready' | 'files' | 'waiting' | 'blocked'} ProgressState `waiting`: for another task.
  *
  * @typedef {object} ProgressSession
- * @property {string} kind one of CONTRACT.progressKinds. `session`: one that a person talks to, or one of this machine
- *   that holds a reservation while no loop or worker of it runs.
+ * @property {string} kind one of CONTRACT.progressKinds. `session`: one that a person talks to, or one that
+ *   holds a reservation while no loop or worker of it is seen running.
  * @property {string | null} tag the name of the session or of its work group
  * @property {string | null} task
  * @property {string | null} question what a scout was asked
