@@ -82,6 +82,7 @@ gusta-kind: sessions
 | T811 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 5bafbdbc6037 | 2026-12-29T14:54Z |
 
 ## log
+- 261229 gusta-create-task ARCH r91: T862 (copy button on chat code blocks)
 - 261229 T811 done
 - 261229 T811: run-next --file이 옵션을 확인해 임시 선택을 기록
 - 261229 gusta-update-ssot ARCH start
@@ -101,4 +102,3 @@ gusta-kind: sessions
 - 261229 ideation chat-cache-clock converted; WEB r101 → T840 T841
 - 261229 gusta-update-ssot WEB ARCH start
 - 261229 T810 done
-- 261229 ideation lane-reservation converted: ARCH-53 ARCH-54 WEB-54, T842-T851
