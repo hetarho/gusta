@@ -2109,10 +2109,11 @@
       "branch": "gusta-session-start-lobbyrow-456ee52c",
       "head": "287929c66a1b14d287739547e42ed5ae3e8ea31e",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T03:43:03.424Z",
+      "status": "paused",
+      "at": "2026-12-29T03:43:05.236Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": {
