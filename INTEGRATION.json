@@ -2059,8 +2059,8 @@
       "branch": "gusta-session-start-autoupd-e394d1df",
       "head": "e0c8b0aa8d8943e4c6961333ab26ddd47753390c",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T03:34:38.194Z",
+      "status": "paused",
+      "at": "2026-12-29T03:34:39.842Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
