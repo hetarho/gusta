@@ -107,11 +107,13 @@ export async function freePort(taken) {
 async function answered({ pid, port }, readyMs, { alive = pid => tell(pid, 0) !== 'gone', probe } = {}) {
   probe ??= (await import('./vibe-ab.mjs')).probeView
   const until = Date.now() + readyMs
-  for (let answer; !answer?.ok;) {
+  for (let answer, status; !answer?.ok;) {
     if (!alive(pid)) return { ended: true }
     const left = until - Date.now()
-    if (left <= 0) return { status: answer?.status }
+    if (left <= 0) return { status }
     answer = await probe(`http://127.0.0.1:${port}/`, left)
+    // The last probe has only the time that is left. When it gets no answer, the status from before still holds.
+    status = answer.status ?? status
     if (!answer.ok) await sleep(Math.min(50, left))
   }
   return null

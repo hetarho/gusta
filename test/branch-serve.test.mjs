@@ -301,6 +301,15 @@ test('a command that ends or does not answer in time is stopped and leaves nothi
   assert.equal(processAlive(Number(await readFile(written, 'utf8'))), false)
   assert.deepEqual([await records(), await trees()], [{}, []])
 
+  // The last probe runs out of time without an answer: the status given before it is still the one named.
+  let probes = 0
+  const cutOff = async (_url, left) => {
+    if (!probes++) return { ok: false, status: 503 }
+    await new Promise(resolve => setTimeout(resolve, left))
+    return { ok: false, error: 'timeout' }
+  }
+  assert.deepEqual(await failure(silent, cutOff, { readyTimeoutMs: '300' }), [`${branch} is not served: the screen did not answer on 127.0.0.1:$PORT within 300 ms (last status 503).`, []])
+
   const [message, details] = await failure(await script('writes.cjs', "require('node:fs').writeFileSync('made.txt', 'made'); process.exit(1)")), [tree] = await trees()
   assert.deepEqual([message, details], [ended, [`The worktree ${tree} stays: ${FILES}.`]])
   assert.deepEqual([await readFile(path.join(tree, 'made.txt'), 'utf8'), (await recordOf(tree)).pid], ['made', null])
