@@ -41,8 +41,11 @@ gusta-kind: sessions
 | T843 | work | gusta-session-start-lanehold-8ede0841 | cee8031e6409 | 2026-12-29T16:33Z |
 | T844 | work | gusta-session-start-lanehold-8ede0841 | cee8031e6409 | 2026-12-29T16:33Z |
 | T845 | work | gusta-session-start-lanehold-8ede0841 | cee8031e6409 | 2026-12-29T16:33Z |
+| T848 | work | gusta-session-start-lanehold-8ede0841 | 3b5a29ea79b8 | 2026-12-29T17:59Z |
+| T849 | work | gusta-session-start-lanehold-8ede0841 | 3b5a29ea79b8 | 2026-12-29T17:59Z |
 
 ## log
+- 261229 T848 T849 integrated
 - 261229 T842 T843 T844 T845 integrated
 - 261229 이미 반영됐다: 외부 접속 화면이 mark를 받고(src/publish-external-allow.mjs) mark가 있는 대화는 빈 대화가 아니다(web/src/app/store.ts), develop 55cd48cc9.
 - 261229 T859와 T861이 메시지의 쇼케이스 링크를 열게 했고 T808이 외부 세션의 시작을 열었다(develop 55cd48cc9).
@@ -62,4 +65,3 @@ gusta-kind: sessions
 - 261229 gusta-create-task ARCH r91: T862 (copy button on chat code blocks)
 - 261229 T811 done
 - 261229 T811: run-next --file이 옵션을 확인해 임시 선택을 기록
-- 261229 gusta-update-ssot ARCH start
