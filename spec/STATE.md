@@ -62,7 +62,7 @@ gusta-registered: true
 | T810 | The editor and the terminal chat name the planning agent | ARCH | T805 T803 | todo |
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
-| T841 | The model control shows the time left of the prompt cache | WEB ARCH | T840 | todo |
+| T841 | The model control shows the time left of the prompt cache | WEB ARCH | T840 | doing@261229.cacheclk |
 | T842 | The coordination record keeps the reservations of a session | ARCH | - | todo |
 | T843 | One rule says which tasks are free and what the others wait for | ARCH | T842 | todo |
 | T844 | `vibe claim` reserves lanes and tasks, and no session starts what another holds | ARCH | T843 | todo |

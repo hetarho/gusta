@@ -360,6 +360,8 @@
   .composer textarea::placeholder { @apply text-muted; }
   /* The model's column is as wide as its word and at most a third of the box. */
   .tool-row { @apply grid items-end; grid-template: "photo field model voice send" / auto minmax(0, 1fr) fit-content(33.333%) auto auto; }
+  /* The time left of the prompt cache needs more beside the word (WEB-65). */
+  .tool-row:has(> .model-control[data-cache]) { grid-template-columns: auto minmax(0, 1fr) fit-content(40%) auto auto; }
   .tool-row > textarea { grid-area: field; }
   .tool-row > .tool:first-of-type { grid-area: photo; }
   .tool-row > .model-control { grid-area: model; }
@@ -371,8 +373,16 @@
   .tool { @apply grid size-(--size-target) shrink-0 place-items-center rounded-full bg-clip-content p-1.5 text-accent hover:bg-raised disabled:opacity-45 aria-disabled:opacity-45; }
   .tool-send { @apply bg-accent text-on-accent hover:bg-accent; }
   /* A word and a small mark, as high as a tool. A long word is shortened from its end. */
-  .model-control { @apply flex w-full min-w-(--size-target) items-center justify-center gap-1 rounded-full px-2 type-secondary text-muted hover:bg-raised disabled:opacity-45; }
-  .model-control > span { @apply min-w-0 truncate; }
+  .model-control { @apply relative flex w-full min-w-(--size-target) items-center justify-center gap-1 rounded-full px-2 type-secondary text-muted hover:bg-raised disabled:opacity-45; }
+  .model-control > .model-word { @apply min-w-0 truncate; }
+  .cache-clock { @apply flex shrink-0 items-center gap-1 whitespace-nowrap; }
+  .cache-clock[data-state="soon"] { @apply text-warning; }
+  /* What is left of the lifetime, clockwise from the top, around a middle in the box's colour. It does not move as it counts. */
+  .cache-ring { @apply size-3 shrink-0 rounded-full; background: radial-gradient(closest-side, var(--color-canvas) 62%, transparent 66%), conic-gradient(currentColor calc(var(--cache-share) * 1turn), var(--color-edge) 0); }
+  .cache-clock[data-state="expired"] .cache-ring { @apply border border-dashed border-current; background: none; }
+  .cache-facts { @apply space-y-1 type-secondary text-muted; }
+  .cache-facts dl > div { @apply flex justify-between gap-3; }
+  .cache-facts dd { @apply m-0 font-medium text-ink; }
   .model-control > .icon { @apply size-4 shrink-0; }
   .tool-status { @apply truncate px-3 type-secondary text-muted; }
   /* As high with a button in it as without, so that the phases of the voice move nothing. */
