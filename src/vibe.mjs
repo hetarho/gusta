@@ -10,7 +10,8 @@ import { headerReader } from './document-headers.mjs'
 import { inspectWorkspace, git, gitInput, batchShow } from './workspace.mjs'
 import { yymmdd, sections, tableRows, quoteLine, quoteFields, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
 import { activeRows, upsertActive, mergeState } from './state-doc.mjs'
-import { inboxEntries, heldEntries, readSessions, isStale, GROUP_TAG } from './coord-doc.mjs'
+import { inboxEntries, requestEntries, heldEntries, readSessions, isStale, GROUP_TAG } from './coord-doc.mjs'
+import { countByLevel } from './inbox-level.mjs'
 import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, assertCoordinator, assertSessionTag, isDelegated, sessionActivity, hostName } from './vibe-coord.mjs'
 import { designOf } from './interactive-state.mjs'
 import { workingTree, checkKey, cachedPass, recordPass, withHeavyLock, readTimings, taskTimingRows, taskCheckSummary } from './check-cache.mjs'
@@ -725,6 +726,11 @@ async function progressSection(workspace, context, root, text, options, injected
   return projectProgress({ state: text, quotes, done, claims: claimed, attempts: attempted })
 }
 
+// The inbox, whole and by level, and the requests the owner's answers left for the next planning (ARCH-49). requests
+// is null without a coordination record that was read, with no Git or after a failure: a 0 would say nothing waits.
+const inboxCounts = (inbox, view) => ({ inbox: inbox.length, inboxLevels: countByLevel(inbox),
+  requests: view && !view.error ? requestEntries(view.doc.requests).length : null })
+
 // What a session needs before its first question: who else is working and where (the coordination
 // branch, synced with the remote unless fetch is off, plus STATE's old sections while a project
 // still has them), what is left, and which way to go.
@@ -788,7 +794,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     if (options.section === 'inbox') return { ...result, inbox }
     if (options.section === 'summary') {
       const { route, design, issues, local } = await routing()
-      return { ...result, route, design, counts: { inbox: inbox.length, remaining: local.tasks.length, issues: issues.length }, ideation: await openPlans(root, local.ideation), ...await comparisonsField(workspace),
+      return { ...result, route, design, counts: { ...inboxCounts(inbox, coordination), remaining: local.tasks.length, issues: issues.length }, ideation: await openPlans(root, local.ideation), ...await comparisonsField(workspace),
         ...(coordination?.error ? { coordination: { error: coordination.error } } : {}) }
     }
     // Only what picking a skill needs: no code fetch, no other sessions, no task list.
@@ -876,7 +882,7 @@ export async function vibeStatus(options = {}, injected = {}) {
   return { ...result, ...(coordination ? { coordination, held } : {}), ...(integration ? { integration } : {}), ...(merged ? { mergedWork: merged } : {}), ...(taskChecks ? { taskChecks } : {}),
     concurrency: (result.others ?? []).some((row) => !row.stale) || (result.orphanDoing ?? []).length > 0 ? 'strict' : 'solo',
     next,
-    counts: { inbox: inbox.length, parked: inbox.filter((entry) => entry.kind === 'parked').length, waiting: inbox.filter((entry) => entry.kind === 'waiting').length, remaining: local.tasks.length },
+    counts: { ...inboxCounts(inbox, view), parked: inbox.filter((entry) => entry.kind === 'parked').length, waiting: inbox.filter((entry) => entry.kind === 'waiting').length, remaining: local.tasks.length },
     // run: the planned tool/model@effort, only where the task file names one (format checked by lint).
     remaining: local.tasks.map((task) => { const run = runValue(fields.get(task.id)?.get('run')); return { ...task, title: task.title.slice(0, 120), ...(run ? { run } : {}) } }), runnable: order,
     // settled: nothing to execute and nothing to repair (untasked sketch input may remain).

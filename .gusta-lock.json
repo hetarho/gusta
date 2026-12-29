@@ -269,9 +269,6 @@
     ".agents/gusta/gusta-start/agents/openai.yaml": {
       "sha256": "26d805963446288063286b89399b069cacf386fe03c2cc168124fec6b11e916e"
     },
-    ".agents/gusta/gusta-start/assets/report.md": {
-      "sha256": "b5ae991b31e17cc53b201ac6c0d7fd5157838661177712277f586828961a7802"
-    },
     ".agents/gusta/gusta-start/references/agent-checks.md": {
       "sha256": "1bca55856bffc8b5dfcfe0affa2291aa2dd8b37a09824089d82a27866f65e795"
     },
@@ -288,7 +285,7 @@
       "sha256": "56b4ac758f8fb3a33aadf0d3b4b1999f825cd011729bda2774fd64fb1aa2b621"
     },
     ".agents/gusta/gusta-start/references/request.md": {
-      "sha256": "f91fd759b392e5ef1148a2674fc46c8ce0f239455d6863fbf7266eb11cc15b4b"
+      "sha256": "0acf783866d32bae3e4ffd02c326f70b0f9d045b786f5242d3bbcc1a73d36aaf"
     },
     ".agents/gusta/gusta-start/references/session.md": {
       "sha256": "28fdc1860392e7cd2815572c3d348cd50e9b2c615be3fad7580a5d587205590f"
@@ -303,7 +300,7 @@
       "sha256": "c00a78dffd5ce722efc7b123c4408c292f1d70f3b677ffd04f5ca7af0498485f"
     },
     ".agents/gusta/gusta-start/SKILL.md": {
-      "sha256": "9f22dd679ec608d52995beab0bb8f9b49faf66145041a4c1db690be108a69e11"
+      "sha256": "19b0a44091b0928dd7fffb0befc495332cca51bb055c9f06d5bacd9c0b4dc67e"
     },
     ".agents/gusta/gusta-update-ssot/agents/openai.yaml": {
       "sha256": "4378b5cfb2b2dad29bc59f60bf8b3eca278f0776e65cfe94e9bec56232eb83e9"
@@ -339,7 +336,7 @@
       "sha256": "325aa043815768f0db3fd67d57893ac70292165be4a085739dcde81404c1e239"
     },
     ".agents/skills/gusta/SKILL.md": {
-      "sha256": "eb27d4c6c00157feeba82113490f1f26fad0c45338b5280935cf2f2dfc67745a"
+      "sha256": "4fdcbfb9591da8f402a97356d5b79945b16f271eef6aa0c11f76d86d9e334732"
     },
     ".claude/skills/gusta-config/SKILL.md": {
       "sha256": "998bb7e8463a9537777b8f978acaf9e0e842caad51b9c69e6d58eca6fe7951d5"
@@ -539,9 +536,6 @@
     ".claude/skills/gusta-sketch/SKILL.md": {
       "sha256": "d3eca03bdebd4c6a186e7ef1dd52212b9f429b6cc5232e4cc9b3b6a22704ecc5"
     },
-    ".claude/skills/gusta-start/assets/report.md": {
-      "sha256": "b5ae991b31e17cc53b201ac6c0d7fd5157838661177712277f586828961a7802"
-    },
     ".claude/skills/gusta-start/references/agent-checks.md": {
       "sha256": "1bca55856bffc8b5dfcfe0affa2291aa2dd8b37a09824089d82a27866f65e795"
     },
@@ -558,7 +552,7 @@
       "sha256": "56b4ac758f8fb3a33aadf0d3b4b1999f825cd011729bda2774fd64fb1aa2b621"
     },
     ".claude/skills/gusta-start/references/request.md": {
-      "sha256": "f91fd759b392e5ef1148a2674fc46c8ce0f239455d6863fbf7266eb11cc15b4b"
+      "sha256": "0acf783866d32bae3e4ffd02c326f70b0f9d045b786f5242d3bbcc1a73d36aaf"
     },
     ".claude/skills/gusta-start/references/session.md": {
       "sha256": "28fdc1860392e7cd2815572c3d348cd50e9b2c615be3fad7580a5d587205590f"
@@ -573,7 +567,7 @@
       "sha256": "c00a78dffd5ce722efc7b123c4408c292f1d70f3b677ffd04f5ca7af0498485f"
     },
     ".claude/skills/gusta-start/SKILL.md": {
-      "sha256": "0613d1cc5137288cd86351ffbaebb56facb19fbfc10179ce3664ff3f3b5d729c"
+      "sha256": "d0339751ec2c6716b4edf06e207b2291bd56db26b61a4eacfb2eeeff6eb66085"
     },
     ".claude/skills/gusta-update-ssot/SKILL.md": {
       "sha256": "c665644dfbcd7198d98db31e0042f770825e21b128057fce5236c17fdfdbdfea"
@@ -591,7 +585,7 @@
       "sha256": "325aa043815768f0db3fd67d57893ac70292165be4a085739dcde81404c1e239"
     },
     ".claude/skills/gusta/SKILL.md": {
-      "sha256": "fc971bcd3f5d0fb43f73388b93b37faf298a9a3621984cdb9ba82772acccce76"
+      "sha256": "1c0128bca402b0845ec843b795231c2c91292d9733b933ef8879b4da5bd47bfe"
     }
   }
 }

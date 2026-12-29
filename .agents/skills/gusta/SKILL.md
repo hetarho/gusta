@@ -16,15 +16,15 @@ description: >-
 - Yammy 후보 조회·선택은 gusta-yammy로 넘긴다.
 - 첫 단어가 스킬 이름(`gusta-` 생략 가능)이고 나머지가 그 스킬의 인자로 읽히면 묻지 않고 나머지 인자를 넘긴다.
 - 인자가 없으면 바로 gusta-start로 넘긴다. "남은 작업 해줘"도 같다. 범위·기한은 보존한다.
-  - 예외: 인자가 없을 때만 먼저 `gusta vibe status --section summary`를 본다. `ideation`에 열린 기획이 있고 `counts.remaining`이 0이면 넘기지 않는다.
-  - 대신 기획마다 이름, 다음 단계(`stage`+1), `/gusta <slug> 기획 이어가기`를 cfg.lang으로 알리고 멈춘다. 단계는 1 아이디어·2 시각화·3 프로토타입·4 문서화다.
+  - 그때만 먼저 `gusta vibe status --section summary`를 본다. `counts.requests`가 1 이상이면 첫 답에 수를 알리고 기획할지 묻는다. 하라는 답에만 `요청 기획`을 붙여 넘긴다.
+  - 그 밖에 `ideation`에 열린 기획이 있고 `counts.remaining`이 0이면 넘기지 않는다. 기획마다 이름·다음 단계(`stage`+1: 1 아이디어·2 시각화·3 프로토타입·4 문서화)·`/gusta <slug> 기획 이어가기`를 cfg.lang으로 알리고 멈춘다.
 - 표에서 요청의 목적을 고른다. "알아서"가 붙어도 대상이 있으면 그 대상이 우선이다.
 
 | 요청 | 스킬 |
 |---|---|
 | 기존 작업 실행·이어서 구현·`T###` 실행·작은 수정·명시적 즉시 구현·inbox 정리·배포 | gusta-start |
 | 새 요구사항·기능 추가·기획 변경·새 프로젝트·시안 비교·구상 이어가기 | gusta-sketch |
-| 대상 없이 "알아서 해줘"·스스로 찾아 고치기 | gusta-yammy (기존 표현도 같은 격리·선택 절차) |
+| 대상 없이 "알아서 해줘"·스스로 찾아 고치기 | gusta-yammy |
 | 화면을 보며 바로 고치기 | gusta-design-mode |
 | 코드 리뷰·리팩토링 제안 | gusta-review-code |
 | SSOT 정리 | gusta-doc-review |
@@ -46,4 +46,4 @@ description: >-
 - 이 파일이 `.agents/skills`에 있으면 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 프로젝트의 `.agents/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 다른 세션에도 같은 경로를 넘긴다.
 - `.codex/skills`에 있어도 같다. 내부 스킬의 경로만 `.codex/gusta/gusta-<name>/SKILL.md`다.
 - 그 밖에는 Skill 도구로 `gusta-<name>`에 요청을 넘긴다. 없으면 이 파일 기준 `../gusta-<name>/SKILL.md`를 읽고 따른다.
-- 이 스킬을 부른 대화가 조정자다. 별도 조정자를 띄우지 않는다. gusta-start로 넘겼으면 이 대화가 시작 대화다.
+- 이 스킬을 부른 대화가 조정자다. 별도 조정자를 띄우지 않는다.

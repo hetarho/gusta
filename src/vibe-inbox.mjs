@@ -15,7 +15,7 @@ import { coordFor, coordWrite, coordView, assertCoordinator, assertSessionTag } 
 import { SkillPackageError } from './errors.mjs'
 import { waitText, waitOf } from './external-wait.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
-import { INBOX_LEVELS, INBOX_PARTS, INBOX_SUBJECTS, PART_RULES, PART_SEPARATOR, UNTIL_CLAUSE, gradedText, levelOf, partProblems, readGraded } from './inbox-level.mjs'
+import { INBOX_LEVELS, INBOX_PARTS, INBOX_SUBJECTS, PART_RULES, PART_SEPARATOR, UNTIL_CLAUSE, countByLevel, gradedText, levelName, levelOf, partProblems, readGraded } from './inbox-level.mjs'
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const KINDS = ['decided', 'parked', 'suggest', 'waiting']
@@ -319,10 +319,9 @@ export async function vibeInbox(options = {}, injected = {}) {
     const found = inboxEntries(doc.inbox).filter((entry) => (!options.kind || entry.kind === options.kind) && refs.every((ref) => entry.refs.includes(ref)))
       // legacy: still only in STATE's old inbox — read here, resolved after gusta migrate moves it.
       .map((entry) => sessions.inbox.some((line) => line.trim() === entry.line) ? entry : { ...entry, legacy: true })
-    // counts: by level, of what --kind and --ref leave. none: saved without a level.
-    const levels = [...INBOX_LEVELS.map(String), 'none'], levelName = (entry) => `${entry.level ?? 'none'}`
+    // counts: by level, of what --kind and --ref leave.
     const inbox = options.level === undefined ? found : found.filter((entry) => levelName(entry) === `${options.level}`)
-    return { schemaVersion: 1, ok: true, count: inbox.length, counts: Object.fromEntries(levels.map((name) => [name, found.filter((entry) => levelName(entry) === name).length])), inbox, coordination }
+    return { schemaVersion: 1, ok: true, count: inbox.length, counts: countByLevel(found), inbox, coordination }
   }
   if (options.step === 'add') {
     const partsGiven = ['about', ...INBOX_PARTS].some((name) => options[name] !== undefined)

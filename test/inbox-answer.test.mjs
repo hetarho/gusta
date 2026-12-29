@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile, rename, writeFile } from 'node:fs/promises'
+import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { answerPlan } from '../src/inbox-answer.mjs'
@@ -51,6 +51,25 @@ test('requests of two devices are both kept, and one that a planning took on eit
   assert.deepEqual([merged.inbox, merged.requests], [[], [`- 261013 approve aaaaaaaa: ${lines[0]}`, `- 261013 approve bbbbbbbb: ${lines[1]}`]])
   const other = applyEvent(ours, { type: 'log', text: 'x', now: '2026-10-13T07:44Z' }).text
   assert.deepEqual(readSessions(mergeSessions(ours, other, applyEvent(ours, { type: 'requests-take' }).text).text).requests, [])
+})
+
+test('status counts the waiting requests and the inbox by level, and gives no request count without a record it read', async (t) => {
+  const { root } = await fixture(t), run = cli(root)
+  const [parked] = await seed(run, [line('parked', 'T002', 'a', 'cost'), line('suggest', '-', 'b')])
+  const counts = async () => Promise.all([{}, { section: 'summary' }].map(async (own) => {
+    const { inbox, inboxLevels, requests } = (await vibeStatus({ targetRoot: root, ...own })).counts
+    return { inbox, inboxLevels, requests }
+  }))
+  const levels = (own) => ({ 1: 0, 2: 0, 3: 0, 4: 0, none: 0, ...own })
+  const both = (value) => [value, value]
+  assert.deepEqual(await counts(), both({ inbox: 2, inboxLevels: levels({ 1: 1, 3: 1 }), requests: 0 }))
+  await run('approve', { id: [parked] })
+  assert.deepEqual(await counts(), both({ inbox: 1, inboxLevels: levels({ 3: 1 }), requests: 1 }))
+  // A branch of that name which holds code is no record: the read fails and nothing says that nothing waits.
+  await git(root, 'update-ref', 'refs/heads/gusta', 'HEAD')
+  assert.deepEqual((await counts()).map(({ requests }) => requests), [null, null])
+  await rm(path.join(root, '.git'), { recursive: true, force: true })
+  assert.deepEqual((await counts()).map(({ requests }) => requests), [null, null])
 })
 
 test('approve and reject by id are one event each; undo puts the lines back where they stood', async (t) => {
