@@ -11,6 +11,7 @@ import { EMPTY_SESSIONS } from '../src/coord-doc.mjs'
 import { openProposals } from '../src/exhibits.mjs'
 import { CONTRACT } from '../src/web-contract.mjs'
 import { create, PROGRESS, readProposals, readRegistered, readSessions, routes, runningSessions } from '../src/web-progress.mjs'
+import { routes as roomRoutes } from '../src/web-rooms.mjs'
 import { SESSION_ACTIVE_HEADER } from '../src/state-doc.mjs'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 
@@ -33,9 +34,14 @@ function setup({ readSessions, proposals = [], previews = [], projectAccess = as
     },
     deps: { projectAccess, readSessions: async root => { calls.push(root); return readSessions ? readSessions() : [] }, readProposals: async () => proposals },
   }
-  const service = create(context), [route] = routes(context, service)
+  const service = create(context), [route, ...others] = routes(context, service)
+  assert.deepEqual(others, [])
   return { service, calls, time, listeners, get: id => route.handler({ params: { id } }), emit: event => { for (const fn of listeners) fn(event) }, route }
 }
+
+test('no room route reads a report', () => {
+  assert.deepEqual(roomRoutes({}, {}).filter(({ path }) => path.includes('/reports')), [])
+})
 
 test('the route answers the Yammy candidates and the sessions, and nothing of branch previews, tasks or the inbox', async () => {
   const preview = (kind, name, project = 'a') => ({ id: `${project}-${name}`, project, kind, name, url: `https://${name}.example`, port: 4000, openedAt: AT, lastSeenAt: AT })

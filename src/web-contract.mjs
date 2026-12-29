@@ -125,8 +125,6 @@ import { ENV } from './env-names.mjs'
  * @property {(id: string, text: string, conversation?: string) => Promise<void>} tell a notice from the server itself. The history
  *   keeps it, and the session of the conversation gets it with its next message. No model is called for it.
  * @property {(id: string, account: string, conversation?: string) => void} routed the engine runs on another account now
- * @property {(id: string, name: string, conversation?: string) => Promise<{name: string, text: string}>} report one `spec/reports/*.md`
- *   of the work folder of `conversation`, without it of the first work folder that has it as in `roomReports`, else of the project
  * @property {(id: string) => Promise<{conversation: string, bytes: number | null, age: number | null, commits: number, dirty: number | null}[]>} workspaces
  *   `GET /api/rooms/:id/workspaces`: the work folders that hold work not landed (WEB-41). `bytes` on disk, `age` in
  *   milliseconds, `commits` not landed, `dirty` changed and untracked files; null: not known. It measures at each call.
@@ -281,16 +279,12 @@ import { ENV } from './env-names.mjs'
  * @property {(place: string) => void} forget the project is removed: its tabs end and its history stays
  * @property {() => Promise<void>} dispose
  *
- * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress`: what Live lists besides the reports (WEB-54).
+ * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress`: what Live lists of the room's project (WEB-54).
  *   A time is an ISO time or null. It carries no task, no landing state and no inbox entry.
  * @property {string} at when it was read
  * @property {{kind: 'yammy', id: string, title: string}[]} proposals the Yammy candidates without a choice. A sketch, a
  *   comparison without one or a branch's working screen is in RoomExhibits.
  * @property {{count: number, sessions: ProgressSession[]}} running
- *
- * @typedef {{name: string, title: string, at: string, summary: string}} ReportRow
- * @typedef {{count: number, reports: ReportRow[], next: string | null}} ReportPage `GET /api/rooms/:id/reports?before=` newest first;
- *   `count`: every report of the room, on each page. `next` is the `before` cursor of the following page, or null on the last page.
  *
  * @typedef {object} ProgressSession
  * @property {string} kind one of CONTRACT.progressKinds. `session`: one that a person talks to.

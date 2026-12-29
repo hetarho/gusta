@@ -31,10 +31,8 @@ const ROUTES = {
   roomProgress: { ...quiet, answer: progress => roomProgress(progress) },
   roomExhibits: { ...quiet, answer: exhibits => roomExhibits(exhibits) },
   roomReleases: { ...quiet, answer: releases => roomReleases(releases) },
-  roomReports: { ...quiet, answer: page => ({ ...pick(page, ['count']), reports: page.reports.map(row => pick(row, ['name', 'title', 'at', 'summary'])), next: page.next }) },
   lobbyConversations: { ...quiet, lobby: true, answer: list => openOnly(conversationList(list)) },
   lobbyConversation: { ...quiet, lobby: true, answer: page => page.conversation.open ? conversationPage(page) : null },
-  report: { ...acts, answer: report => pick(report, ['name', 'text']) },
   notices: { ...quiet, answer: (events, grant) => events.filter(({ kind }) => kind === 'notice').map(event => filterEvent(event, grant)).filter(Boolean) },
   previews: { ...quiet, answer: (previews, grant) => previews.filter(({ project }) => inScope(grant, project)).map(preview) },
   rights: { ...quiet, answer: ({ requests }, grant) => ({
@@ -284,7 +282,7 @@ function notice(data, grant) {
   return {
     ...pick(data, ['kind', 'summary', 'at']),
     project: pick(data.project, ['id', 'name']),
-    links: pick(data.links, ['room', 'report', 'previews']),
+    links: pick(data.links, ['room', 'previews']),
     ...(data.conversation && { conversation: pick(data.conversation, ['id', 'title']) }),
   }
 }

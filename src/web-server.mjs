@@ -15,7 +15,7 @@ import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devLiveRoutes, devRefusal, fo
 import { createJournal } from './web-journal.mjs'
 import { createExternalListener } from './publish-external-listener.mjs'
 import { serveHttps } from './host-network.mjs'
-import { isHiddenNotice } from './web-notices.mjs'
+import { isHiddenNotice, withoutReport } from './web-notices.mjs'
 import * as pairingModule from './web-pairing.mjs'
 import { previewHosts } from './publish-preview-server.mjs'
 import { renewRuntime } from './host-users.mjs'
@@ -167,12 +167,12 @@ export async function sendStatic(res, pathname, dist, fs) {
 }
 
 // Returns the function that ends the stream. `filter` maps each event, replayed or live, to what is sent; null sends nothing.
-// A notice that the notice list leaves out is not sent either.
+// A notice that the notice list leaves out is not sent either, and one is sent as the list shows it.
 export function startStream(req, res, query, { journal, clock }, { streams = query.get('streams')?.split(','), filter = event => event } = {}) {
   const from = req.headers['last-event-id'] || query.get('after') || '0'
   if (!/^\d{1,15}$/.test(from)) throw refuse(400, 'The event id is not valid.')
   // Nothing can append between these two calls, so no event is lost or sent twice.
-  const show = event => isHiddenNotice(event) ? null : filter(event)
+  const show = event => isHiddenNotice(event) ? null : filter(withoutReport(event))
   const queue = journal.since(Number(from), streams).map(show).filter(Boolean)
   const unsubscribe = journal.subscribe(event => {
     if (streams && !streams.includes(event.stream)) return
