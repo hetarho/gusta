@@ -7,7 +7,7 @@ import { readVerificationPlan } from './verification-plan.mjs'
 import { productStage, readScripts, declaredChecks, e2eIssues } from './e2e-policy.mjs'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { sections, repeatedSections, tableRows, quoteLine, quoteFields, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, EXIT_LINE, EFFORTS, RUN, runValue, refValue, isBranch, kitValue, parseKitRef, SESSION_TAG, ISO_UTC, INBOX_LINE, REPORT_FILE, REPORT_SECTIONS, parseSsot, references, refId } from './spec-format.mjs'
+import { sections, repeatedSections, tableRows, quoteLine, quoteFields, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, EXIT_LINE, EFFORTS, RUN, runValue, refValue, isBranch, kitValue, parseKitRef, SESSION_TAG, ISO_UTC, INBOX_LINE, parseSsot, references, refId } from './spec-format.mjs'
 import { touchesErrors, isTestPath, TASK_BUDGET } from './work-policy.mjs'
 import { dependencyErrors, laneErrors, laneValue } from './task-graph.mjs'
 import { parseSettings } from './settings.mjs'
@@ -918,34 +918,6 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   if (renamed.size) {
     for (const { name, kit } of await readKits(path.dirname(specRoot))) live.push({ file: `kits/${name}/KIT.md`, text: kit?.ssot ?? '' })
     renameChecks({ renamed, ssotInfo, live, warnings })
-  }
-
-  // reports (optional): 맡김 세션마다 owner가 읽는 보고서. 골격만 검사한다(본문은 cfg.lang 산문).
-  const reportRoot = path.join(specRoot, 'reports')
-  const reports = (await listIfExists(reportRoot)).filter(file => file.endsWith('.md'))
-  const reportDocs = await nativeDocuments(reportRoot, reports.filter(file => REPORT_FILE.test(file)))
-  for (const file of reports) {
-    const named = file.match(REPORT_FILE)
-    if (!named) {
-      errors.push(`reports/${file}: <YYMMDD>-<tag>.md 형식이 아닙니다.`)
-      continue
-    }
-    const content = reportDocs?.get(file) ?? await readIfExists(path.join(reportRoot, file)) ?? ''
-    if (content) checkHeader(content, 'report', file)
-    if (!new RegExp(`^# REPORT ${named[1]}\\s*$`, 'm').test(content)) errors.push(`reports/${file}: 제목이 '# REPORT ${named[1]}'가 아닙니다.`)
-    const fields = quoteFields(quoteLine(content) ?? '')
-    for (const key of ['mode', 'host', 'from', 'to', 'push']) {
-      if (!fields.has(key)) errors.push(`reports/${file}: 인용줄에 ${key}: 필드가 없습니다.`)
-    }
-    const names = [...sections(content).keys()]
-    for (const name of names) {
-      if (!REPORT_SECTIONS.includes(name)) errors.push(`reports/${file}: FORMAT 골격 밖 섹션이 있습니다: ## ${name}`)
-    }
-    for (const name of REPORT_SECTIONS) {
-      if (!names.includes(name)) errors.push(`reports/${file}에 ## ${name} 섹션이 없습니다.`)
-    }
-    const order = names.filter((name) => REPORT_SECTIONS.includes(name))
-    if (order.join(' ') !== REPORT_SECTIONS.filter((name) => order.includes(name)).join(' ')) warnings.push(`reports/${file} 섹션 순서가 골격과 다릅니다.`)
   }
 
   // SETTINGS.md (optional): a missing file or key means the default. An invalid value is an error —

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -238,6 +238,49 @@ test('migrateSpec: a note added to the coordination branch alone is written and 
   assert.deepEqual(coord.calls, [`open ${COORD_BRANCH} push:true`, 'read', 'update gusta: migrate adapter-cap-notes', 'publish'])
   assert.equal(readSessions(coord.text).inbox.at(-1), `- 261222 suggest T020 T021 T030: ${CAP_NOTE}`)
   assert.equal(await git(root, 'status', '--porcelain'), '')
+})
+
+test('migrateSpec removes the tracked session reports through Git and names what stays and why', async (t) => {
+  const { root } = await fixture(t, 1)
+  const report = (to) => `# REPORT x\n> mode:autopilot | host:mbp | from:2026-10-13T01:00Z | to:${to} | push:-\n`
+  const write = (name, text) => writeFile(path.join(root, 'spec/reports', name), text)
+  const closed = report('2026-10-13T02:10:00.000Z')
+  await mkdir(path.join(root, 'spec/reports'), { recursive: true })
+  // Closed; open with its session registered; open with no session left; closed and edited since; no to: field.
+  for (const [name, text] of [['261013-aa11.md', closed], ['261013-k3f9.md', report('-')], ['261013-gone.md', report('-')], ['261014-bb22.md', closed], ['notes.md', 'mine\n']]) await write(name, text)
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'reports')
+  await write('261015-cc33.md', closed)
+  // A staged edit is no more in the history than one in the file.
+  await write('261014-bb22.md', `${closed}\nedited\n`); await git(root, 'add', 'spec/reports/261014-bb22.md')
+  const coord = fakeCoord({ text: apply(EMPTY_SESSIONS, { type: 'beat', tag: 'k3f9', host: 'mbp', mode: 'autopilot', now: '2026-10-13T02:10Z', doing: '-', branch: '-', commit: '-' }) })
+  const run = (options) => migrateSpec({ targetRoot: root, ...options }, { coord: coord.open })
+  const removed = ['spec/reports/261013-aa11.md', 'spec/reports/261013-gone.md']
+  const kept = [
+    { file: 'spec/reports/261013-k3f9.md', reason: 'open (to:-) and session k3f9 is registered' },
+    { file: 'spec/reports/261014-bb22.md', reason: 'uncommitted change' },
+    { file: 'spec/reports/261015-cc33.md', reason: 'untracked' },
+    { file: 'spec/reports/notes.md', reason: 'no readable to: field, so it may still be open' },
+  ]
+  const before = await git(root, 'status', '--porcelain')
+  const planned = await run({ dryRun: true })
+  assert.deepEqual([planned.applied.map(({ id, files }) => ({ id, files })), planned.reports], [[{ id: 'reports-removed', files: removed }], { removed, kept }])
+  assert.equal(await git(root, 'status', '--porcelain'), before)
+  const done = await run()
+  assert.deepEqual([done.applied, done.reports], [planned.applied, planned.reports])
+  assert.deepEqual((await git(root, 'diff', '--cached', '--name-status', '--no-renames')).split('\n').filter(Boolean), [...removed.map((file) => `D\t${file}`), 'M\tspec/reports/261014-bb22.md'])
+  assert.deepEqual((await readdir(path.join(root, 'spec/reports'))).sort(), kept.map(({ file }) => path.basename(file)))
+  // Before the caller commits, a second run changes nothing and still names what stays.
+  const after = await git(root, 'status', '--porcelain'), again = await run()
+  assert.deepEqual([again.applied, again.reports, await git(root, 'status', '--porcelain')], [[], { removed: [], kept }, after])
+})
+
+test('migrateSpec removes the reports folder once nothing is left in it', async (t) => {
+  const { root } = await fixture(t, 1)
+  await mkdir(path.join(root, 'spec/reports'), { recursive: true })
+  await writeFile(path.join(root, 'spec/reports/261013-aa11.md'), '# REPORT 261013-aa11\n> to:2026-10-13T02:10Z\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'report')
+  assert.deepEqual((await migrateSpec({ targetRoot: root }, { coord: fakeCoord().open })).reports, { removed: ['spec/reports/261013-aa11.md'], kept: [] })
+  await assert.rejects(readdir(path.join(root, 'spec/reports')), { code: 'ENOENT' })
 })
 
 test('migrateSpec --dry-run: 조정 브랜치도 STATE도 쓰지 않고 무엇이 옮겨질지만 보고한다', async (t) => {

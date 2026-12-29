@@ -6,7 +6,7 @@ import { settingsRoot } from './settings.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const single = { 'TASTE.md': 'taste', 'STATE.md': 'state', 'FORMAT.md': 'format', 'SETTINGS.md': 'settings', 'NARRATIVE.md': 'narrative' }
-const folders = { ssot: 'ssot', tasks: 'task', review: 'review', ideation: 'ideation', reports: 'report' }
+const folders = { ssot: 'ssot', tasks: 'task', review: 'review', ideation: 'ideation' }
 async function entries(directory) {
   try { return await readdir(directory, { withFileTypes: true }) }
   catch (error) { if (error.code === 'ENOENT') return []; throw error }
