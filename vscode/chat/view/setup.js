@@ -40,12 +40,12 @@ function setupSheet() {
     select.value = (Object.hasOwn(job.models, tool) ? job.models[tool] : current) ?? ''
     const note = element('p', null, 'setupNote')
     const refresh = () => {
-      // A saved choice can be cleared without a list.
-      select.disabled = !models.length && !current || job.saving
+      // By difficulty without a list runs the tool's own setting. Any other choice can be changed.
+      select.disabled = !models.length && current === 'difficulty' || job.saving
       const ignored = gone !== null && select.value === gone
       note.textContent = ignored ? t('The tool no longer lists this model, so GUSTA picks one by the work.',
         '도구 목록에 없는 모델이라 하는 일에 따라 GUSTA가 모델을 고릅니다.') : t('GUSTA picks the model by the work.', '하는 일에 따라 GUSTA가 모델을 고릅니다.')
-      note.hidden = !ignored && select.value !== 'difficulty'
+      note.hidden = !ignored && (!models.length || select.value !== 'difficulty')
     }
     refresh()
     select.onchange = () => { job.models[tool] = select.value || null; job.error = ''; update() }

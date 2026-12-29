@@ -59,7 +59,7 @@ test('a saved model the tool no longer lists runs by difficulty until the tool i
   await save({ models: { claude: 'opus' } })
   assert.equal((await written())[0], '- agents-models: claude:opus,codex:old')
   await save({ models: { codex: null } })
-  assert.equal((await written())[0], '- agents-models: claude:opus')
+  assert.equal((await written())[0], '- agents-models: claude:opus,codex:own')
   const after = await route()
   assert.deepEqual([after.warning, after.source, after.chosen.model], [undefined, 'own', null])
 })
@@ -76,9 +76,9 @@ test('setup saves the changed choices to the project and keeps the other tools',
   await save({ models: { claude: 'opus' } })
   assert.deepEqual(await written(), ['- agents-models: codex:sol,claude:opus', '- yammy-level: ux'])
   await save({ models: { codex: null } })
-  assert.deepEqual(await written(), ['- agents-models: claude:opus', '- yammy-level: ux'])
-  await save({ models: { claude: null } })
-  assert.deepEqual(await written(), ['- agents-models: -', '- yammy-level: ux'])
+  assert.deepEqual(await written(), ['- agents-models: codex:own,claude:opus', '- yammy-level: ux'])
+  await save({ models: { codex: 'difficulty' } })
+  assert.deepEqual(await written(), ['- agents-models: codex:difficulty,claude:opus', '- yammy-level: ux'])
 })
 
 test('setup saves the choices to global settings when the owner picks all projects', async t => {
@@ -91,6 +91,31 @@ test('setup saves the choices to global settings when the owner picks all projec
   // A project without its own line starts from the inherited choices.
   await save({ models: { claude: 'sonnet' } })
   assert.deepEqual(await written(), ['- yammy-level: ux', '- agents-models: claude:sonnet,codex:sol'])
+  // In global settings too, the own setting is written by its word over another choice.
+  await save({ global: true, models: { codex: null } })
+  assert.deepEqual(await written(globalSettingsFile()), ['- yammy-level: ux', '- agents-models: claude:opus,codex:own'])
+})
+
+test('a project that saves one choice keeps the inherited ones, the own setting included', async t => {
+  const { save, written } = await project(t)
+  await save({ global: true, models: { codex: 'sol' } })
+  await save({ global: true, models: { codex: null } })
+  await save({ models: { claude: 'opus' } })
+  assert.deepEqual(await written(), ['- yammy-level: ux', '- agents-models: codex:own,claude:opus'])
+})
+
+test('setup reads a saved own setting as null, and a choice that already holds writes no line', async t => {
+  const { root, file, written } = await project(t)
+  const save = models => saveSetup({ root, yammyLevel: 'ux', models }, { catalog: () => assert.fail('no model to check') })
+  const read = async () => (await readSetup({ root, env: {} }, { inspect, catalog })).tools.map(({ tool, model }) => [tool, model])
+  // Without a saved choice every tool has the default, which is its own setting.
+  assert.deepEqual(await read(), [['claude', null], ['codex', null], ['agy', null]])
+  await save({ claude: null, codex: null })
+  assert.deepEqual(await written(), ['- yammy-level: ux'])
+  await writeFile(file, '# SETTINGS\n- agents-models: claude:own,codex:difficulty\n')
+  assert.deepEqual(await read(), [['claude', null], ['codex', 'difficulty'], ['agy', null]])
+  await save({ claude: null, codex: 'difficulty', agy: null })
+  assert.deepEqual(await written(), ['- agents-models: claude:own,codex:difficulty', '- yammy-level: ux'])
 })
 
 test('setup without a changed choice leaves the choices alone', async t => {
@@ -178,5 +203,5 @@ test('setup reads and saves by difficulty as a choice of its own, without asking
   assert.deepEqual(await written(), ['- agents-models: claude:difficulty,codex:difficulty', '- yammy-level: ux'])
   // Every tool back at its own setting.
   await save({ claude: null, codex: null })
-  assert.deepEqual(await written(), ['- agents-models: -', '- yammy-level: ux'])
+  assert.deepEqual(await written(), ['- agents-models: claude:own,codex:own', '- yammy-level: ux'])
 })

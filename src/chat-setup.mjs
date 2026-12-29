@@ -1,5 +1,5 @@
 import { parseSettings, readGlobalSettings, readSettings, vibeSettings, YAMMY_LEVELS, AGENT_TOOLS } from './settings.mjs'
-import { BY_DIFFICULTY, modelsFromSettings, parseModels, policyFromSettings } from './agent-policy.mjs'
+import { BY_DIFFICULTY, OWN, modelChoice, modelsFromSettings, parseModels, policyFromSettings } from './agent-policy.mjs'
 import { agentCatalog, modelName, modelNames, reportedModels } from './agent-catalog.mjs'
 import { inspectProviders } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -22,8 +22,8 @@ export async function readSetup({ root, env }, { settings = readSettings, inspec
     yammyLevel: read.values['yammy-level'],
     yammyHours: read.values['yammy-hours'],
     // Signed out only when the tool says so: an unreadable login is never guessed.
-    // model null = the tool's own setting. A saved model the tool no longer lists stays: routing ignores it and picks
-    // by difficulty, so the sheet must show it and let the owner clear it.
+    // model null = the tool's own setting, saved or by default. A saved model the tool no longer lists stays: routing
+    // ignores it and picks by difficulty, so the sheet must show it and let the owner clear it.
     // `names`: each model, and the saved one, as the sheet shows it. `own`: the model of the tool's own setting, null when not read.
     tools: await Promise.all(providers.map(async ({ provider, compatible }) => {
       const models = selectable(known.get(provider))
@@ -31,7 +31,7 @@ export async function readSetup({ root, env }, { settings = readSettings, inspec
       // One reading for a tool, never one for a model. It is not tried again.
       const setting = known.get(provider)?.installed ? await Promise.resolve().then(() => own(provider)).catch(() => null) : null
       if (setting) reported.add(setting)
-      const model = chosen[provider] ?? null
+      const choice = modelChoice(chosen, provider), model = choice === OWN ? null : choice
       const shown = model === null || model === BY_DIFFICULTY || models.includes(model) ? models : [...models, model]
       return { tool: provider, available: compatible === true && known.get(provider)?.loggedIn !== false,
         usage: known.get(provider)?.usage ?? null, ...(usageReason && { usageReason }), models, model,
@@ -42,11 +42,12 @@ export async function readSetup({ root, env }, { settings = readSettings, inspec
   }
 }
 
-// The choices stored in the place a save writes to. A project without its own line starts from the
-// inherited global one, so choosing for one tool keeps the others.
+// The choices stored in the place a save writes to, with the default for a tool they do not name. A project
+// without its own line starts from the inherited global one, so choosing for one tool keeps the others.
 async function storedModels(root, global) {
   if (!global) return modelsFromSettings((await readSettings({ root })).settings)
-  return parseModels(parseSettings(await readGlobalSettings() ?? '').values['agents-models'] ?? '-')
+  const value = parseSettings(await readGlobalSettings() ?? '').values['agents-models']
+  return modelsFromSettings([{ key: 'agents-models', value }])
 }
 
 // The Yammy scope and the model choices are saved here: a policy change goes to the coordinator, which
@@ -66,9 +67,12 @@ export async function saveSetup({ root, yammyLevel, models, global = false, ...o
       .map((entry) => [entry.tool, selectable(entry)])) : new Map()
     for (const [tool, model] of changes) {
       if (!AGENT_TOOLS.includes(tool)) throw new SkillPackageError(`알 수 없는 도구입니다: ${tool}`)
-      if (model === null) after.delete(tool)
-      else if (model === BY_DIFFICULTY || listed.get(tool)?.includes(model)) after.set(tool, model)
-      else throw new SkillPackageError(`${tool}에 없는 모델입니다: ${model}. gusta agents로 모델을 확인하세요.`)
+      if (model !== null && model !== BY_DIFFICULTY && !listed.get(tool)?.includes(model)) {
+        throw new SkillPackageError(`${tool}에 없는 모델입니다: ${model}. gusta agents로 모델을 확인하세요.`)
+      }
+      // A choice that already holds, by the tool's entry or by the default, gets no entry.
+      const choice = model ?? OWN
+      if (modelChoice(before, tool) !== choice) after.set(tool, choice)
     }
     const line = (choices) => [...choices].map(([tool, model]) => `${tool}:${model}`).join(',') || '-'
     // An unchanged choice is not written: it would pin the inherited value in the project.

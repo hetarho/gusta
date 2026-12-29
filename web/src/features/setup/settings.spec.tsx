@@ -150,7 +150,7 @@ const listed = {
     { ...info.tools[0], models: ['opus', 'sonnet'], model: 'opus', names: { opus: 'opus 5.6', sonnet: 'sonnet' },
       own: { model: 'claude-opus-5-6', name: 'opus 5.6' } },
     { ...info.tools[1], models: ['gpt'], model: null },
-    { ...info.tools[2], models: [], model: null },
+    { ...info.tools[2], models: [], model: 'difficulty' },
   ],
 };
 const control = (tool: string) => sheet()!.querySelector<HTMLSelectElement>(`select[aria-label="Model for ${tool}"]`)!;
@@ -171,6 +171,19 @@ it('shows the saved model choice and disables a tool that cannot take one, with 
   expect(control('Codex').parentElement!.textContent).toContain('Sign in to choose a model.');
   expect(control('Antigravity').disabled).toBe(true);
   expect(control('Antigravity').parentElement!.textContent).toContain('This tool lists no model.');
+  // By difficulty without a list, GUSTA has no model to pick.
+  expect(control('Antigravity').parentElement!.textContent).not.toContain('GUSTA picks the model by the work.');
+});
+
+it('lets the own setting of a tool without a list be changed, and by difficulty there names no model', async () => {
+  await suggest(yammy);
+  await app.click('Change and run again');
+  await reply(1000, { result: { ...listed, tools: listed.tools.map((entry) => ({ ...entry, model: null })) } });
+  expect(control('Antigravity').disabled).toBe(false);
+  await choose('Antigravity', 'difficulty');
+  expect(control('Antigravity').parentElement!.textContent).not.toContain('GUSTA picks the model by the work.');
+  await app.click('Save');
+  expect(app.frames()[1]).toEqual({ type: 'saveSetup', request: 1001, yammyLevel: 'product', global: false, models: { agy: 'difficulty' } });
 });
 
 it('sends only the changed model choices, and only on Save', async () => {

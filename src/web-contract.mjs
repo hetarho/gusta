@@ -243,7 +243,7 @@ import { ENV } from './env-names.mjs'
  * @property {object | null} usage
  * @property {string} [usageReason]
  * @property {string[]} models the models that can be chosen
- * @property {string | null} model the saved choice: null for the tool's own setting, `difficulty` for by difficulty, else a model.
+ * @property {string | null} model the saved choice or the default: null for the tool's own setting, `difficulty` for by difficulty, else a model.
  *   A model outside `models` is no longer listed: sessions ignore it and run as by difficulty.
  * @property {Record<string, string>} [names] what a screen shows for each of `models` and for the model in `model`
  * @property {{model: string, name: string} | null} [own] the model of the tool's own setting, null when it cannot be read
