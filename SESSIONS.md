@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| pscore | srv2304254 | autopilot | 2026-12-29T22:38Z | 2026-12-29T23:48Z | T879 | gusta-session-start-pscore-ce658d1b | 06f15929f5c6 | 3c0ae813611059cfa4c16383 |
+| pscore | srv2304254 | autopilot | 2026-12-29T22:38Z | 2026-12-29T23:49Z | - | gusta-session-start-pscore-ce658d1b | 1b16eda3a802 | 3c0ae813611059cfa4c16383 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -45,8 +45,10 @@ gusta-kind: sessions
 | T871 | pscore | gusta-session-start-pscore-ce658d1b | 2e55a06a5c2e | 2026-12-29T22:54Z |
 | T872 | pscore | gusta-session-start-pscore-ce658d1b | 89b18cd8ebf0 | 2026-12-29T23:23Z |
 | T873 | pscore | gusta-session-start-pscore-ce658d1b | a7a9d7cb15c7 | 2026-12-29T23:42Z |
+| T879 | pscore | gusta-session-start-pscore-ce658d1b | 1b16eda3a802 | 2026-12-29T23:49Z |
 
 ## log
+- 261229 T879 done
 - 261229 T873 done
 - 261229 T872 done
 - 261229 T871 done
@@ -66,4 +68,3 @@ gusta-kind: sessions
 - 261229 T805 리뷰 잔여 2건은 소유자 결정으로 메모로 남긴다: P2 마지막 답이 뜬 직후 Stop하면 확인 요청과 중지 안내가 함께 남는다(src/web-yammy.mjs). P2 보류된 방에서 Yammy 대화의 탭을 닫고 폴더 삭제를 확인하면 미반영 작업이 지워질 수 있다(src/web-rooms.mjs).
 - 261229 T802 리뷰 잔여 2건은 소유자 결정으로 메모로 남긴다: P1 Codex planner가 GUSTA_ROLE을 지우면 GUSTA 명령을 부를 수 있다(샌드박스가 쓰기·네트워크를 막음, src/agent-adapter.mjs, bin/gusta.mjs). P2 --strict-mcp-config가 없는 Claude CLI는 MCP를 끄지 못한 채 planner로 쓰일 수 있다.
 - 261229 ARCH-31 planner 예외: 소유자가 샌드박스를 켜기로 정했다(ARCH r92). 샌드박스가 없는 호스트에서는 Codex를 건너뛴다.
-- 261229 fix chat progress: a test run of a delegated session no longer writes its fixture tasks into the turn's plan
