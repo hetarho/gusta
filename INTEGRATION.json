@@ -2120,6 +2120,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "5152ac5a9a8cb426ffbc9b6b45619a7139e85124"
+    },
+    "a20f6ab43faae4e0fb59d427": {
+      "id": "a20f6ab43faae4e0fb59d427",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "lobbydot",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-lobbydot-f1608445",
+      "head": "fe251cb83341895fa84da69c843f6cba0e3b58c3",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-29T04:55:46.308Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
