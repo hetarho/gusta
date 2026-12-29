@@ -136,7 +136,7 @@ test('running sessions come from the coordination record, the loops, the work gr
     { kind: 'loop', tag: 'unit', task: 'T001', ...known, startedAt: AT, seenAt: at(30) },
     { kind: 'loop', tag: 'review', task: 'T002', ...none, startedAt: AT, seenAt: at(30) },
     { kind: 'reviewer', tag: 'review', task: 'T002', ...known, startedAt: at(25), seenAt: at(30) },
-    { kind: 'loop', tag: 'away', task: 'T003', ...none, startedAt: AT, seenAt: at(20) },
+    { kind: 'session', tag: 'away', task: 'T003', ...none, startedAt: AT, seenAt: at(20) },
     { kind: 'session', tag: 'person', task: null, ...none, startedAt: AT, seenAt: at(20) },
     { kind: 'worker', tag: 'group', task: 'T004', ...none, tool: 'codex', startedAt: AT, seenAt: at(40) },
     { kind: 'scout', tag: null, task: null, question: 'Where?', tool: 'claude', model: 'haiku', account: null, startedAt: AT, seenAt: at(50) },
@@ -167,6 +167,11 @@ test('each session gets its reservation, and one that only holds one is listed t
     // The group's own row gives way to its workers.
     ['worker', 'group', 7, 0], ['worker', 'group', null, null],
   ])
+  // A release ends the reservation alone: the kind of a session stays. A loop whose host is gone leaves the list.
+  const kinds = list => list.filter(({ tag }) => ['night', 'idle', 'person', 'away', 'int2'].includes(tag)).map(({ kind, tag }) => [kind, tag])
+  const released = reservedSessions(rows)
+  assert.deepEqual(kinds(released), kinds(sessions))
+  assert.deepEqual([released.some(({ tag }) => tag === 'gone'), released.every(({ reserved }) => reserved === null)], [false, true])
   assert.ok(sessions.every(entry => Object.keys(entry).length === 11 && !['owner', 'registered', 'lost'].some(mark => mark in entry)))
 })
 
@@ -252,7 +257,7 @@ test('the sessions of the coordination record are read without its inbox, the ta
   await writeFile(path.join(root, 'spec/STATE.md'), (await readFile(path.join(root, 'spec/STATE.md'), 'utf8')).replace(/^\| T\d+ .*\n/gm, ''))
   await rm(path.join(root, 'spec/tasks'), { recursive: true })
   const sessions = await readSessions(root)
-  assert.deepEqual(sessions.map(({ kind, tag, task }) => [kind, tag, task]), [['loop', 'night', 'T001']])
+  assert.deepEqual(sessions.map(({ kind, tag, task }) => [kind, tag, task]), [['session', 'night', 'T001']])
   assert.deepEqual(Object.keys(reservedSessions(sessions)[0]).sort(), ['account', 'finished', 'kind', 'model', 'question', 'reserved', 'seenAt', 'startedAt', 'tag', 'task', 'tool'])
 
   // An inbox line that only STATE holds makes the full view ask the record for its history. The session read never does.
@@ -300,6 +305,8 @@ test('the answer carries the tasks and lanes that `vibe status --section progres
   assert.deepEqual(reserved.running.sessions.map(({ tag, reserved, finished }) => [tag, reserved, finished]), [['night', 1, 0]])
   assert.deepEqual((await print()).reservations, [{ tag: 'night', reserved: 1, finished: 0 }])
   await vibeClaim({ targetRoot: root, tag: 'night', release: true })
+  const released = await create(context).progress('a')
+  assert.deepEqual([reserved, released].map(({ running }) => running.sessions.map(({ kind, tag }) => [kind, tag])), [[['session', 'night']], [['session', 'night']]])
 
   // Another clone claims the task without a lane, and the remote holds that. Neither the endpoint nor the CLI
   // fetches it. Once this clone has taken it in, both show it.

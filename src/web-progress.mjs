@@ -122,12 +122,13 @@ export function runningSessions({ others = [], loops = [], workers = [], scouts 
     const loop = session({ ...unit?.route, kind: 'loop', tag, task: unit?.task ?? row?.doing, startedAt, seenAt: latest(heartbeatAt, row?.lastSeen) })
     return job?.role === 'reviewer' ? [loop, session({ ...job.route, kind: 'reviewer', tag, task: job.task, startedAt: job.startedAt, seenAt: heartbeatAt })] : [loop]
   })
-  // Sessions of other machines, and those a person talks to. A row outlives a loop whose host is gone.
+  // Sessions of other machines, and those a person talks to. A row outlives a loop whose host is gone. The record tells
+  // of a session, not of a running loop, so whatever its mode and its reservation the kind is `session`.
   const registered = others.filter(({ tag, stale }) => !stale && (!known.has(tag) || known.get(tag).lost))
     .map(row => {
-      const { tag, mode, doing, since, at, lastSeen } = row
+      const { tag, doing, since, at, lastSeen } = row
       const lost = known.has(tag) && known.get(tag).host === row.host
-      return { ...session({ kind: mode === 'autopilot' ? 'loop' : 'session', tag, task: doing, startedAt: since, seenAt: lastSeen ?? at }),
+      return { ...session({ kind: 'session', tag, task: doing, startedAt: since, seenAt: lastSeen ?? at }),
         registered: true, ...(lost && { lost: true }) }
     })
   const grouped = workers.map(({ owner, ...worker }) => ({ ...session(worker), ...(owner && { owner }) }))
@@ -153,8 +154,7 @@ export function reservedSessions(rows, reservations = []) {
   return listed.map(row => {
     const { owner, registered, lost, ...shown } = row
     const held = takers.get(tagOf(row)) === row ? counts.get(tagOf(row)) : undefined
-    // The record tells of a reservation, not of a loop: only one that was seen running is a loop, on any machine.
-    return { ...shown, ...(held && registered && { kind: 'session' }), reserved: count(held?.reserved), finished: count(held?.finished) }
+    return { ...shown, reserved: count(held?.reserved), finished: count(held?.finished) }
   })
 }
 
