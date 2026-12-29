@@ -20,7 +20,6 @@ gusta-kind: sessions
 - 261229 decided T802: run-next이 complete·empty·ask와 반복·형식 오류·사용량 한도에서 실행을 직접 끝낼까, 부른 쪽이 run-finish·run-stop을 부르게 할까 → run-next이 끝낸다. 대안: 결과만 돌려주고 부른 쪽이 끝내기. 이유: 실행 수명 주기를 한 곳에 두면 서버와 /gusta-yammy가 같은 규칙을 따른다. 조정자의 답은 --file로 받고 그 답이 직전 메시지의 전달 확인을 겸한다. 대화는 실행 기록 run.talk에 남긴다.
 - 261229 decided T836: T836: 기획 에이전트 세션의 GUSTA 명령 금지를 프롬프트가 아니라 CLI가 강제하게 했다. 세션 환경에 GUSTA_ROLE=planner를 싣고 bin/gusta.mjs가 그 표시가 있으면 모든 명령을 거절한다(대안: Codex 셸 도구 자체를 끄기 — 프로젝트와 Git을 읽지 못하게 되어 버렸다). Codex는 MCP 서버·웹 검색·앱·플러그인·하위 에이전트를 끄고, 끌 수 없는 서버가 남으면 그 도구에서 기획 에이전트를 실행하지 않는다. 모델 목록을 못 읽은 도구는 coordinator 경로 전체(로비·방 포함)에서 자체 설정으로 마지막 순서에 실행된다(ARCH-15).
 - 261229 decided T837: T837: Codex 기획 세션의 경계를 무엇으로 둘지 — 환경변수 표시 대신 Codex 샌드박스가 실제로 시작되고 쓰기를 거절하는지 세션 전에 확인하고, 확인되지 않으면 그 도구를 건너뛰도록 정했습니다. 대안은 셸 제거(읽기 불가)였습니다. 샌드박스가 시작되지 않는 호스트(이 서버 포함)에서는 Codex가 기획 에이전트로 쓰이지 않습니다.
-- 261229 parked T802: T802: review findings remain after 2 fix rounds (P1 T837 · src/agent-adapter.mjs:481-500,527-535, bin/gusta.mjs:499, P2 T837 · src/agent-adapter.mjs:494-495,547-552); decide how to proceed
 - 261229 suggest T808 T805: Yammy 요청문의 링크(/rooms/<방 id>?view=showcase&topic=<이름>)를 웹 클라이언트가 아직 쇼케이스 화면으로 열지 않고, 이 일을 맡은 태스크도 없습니다. 추천: T808에 함께 넣습니다(주소의 view·topic을 읽어 그 화면을 열기). 외부 세션이 시작 버튼을 쓰려면 T808에서 src/publish-external-listener.mjs도 고쳐야 합니다(표시가 붙는 요청을 모두 메시지로 넘기고 있어 startYammy는 따로 불러야 함). T808의 touches에는 이 파일이 없습니다.
 - 261229 decided T805: 조정자의 턴이 사용량 한도로 실패하면 다른 허용된 계정이나 도구가 남아 있는 동안 Yammy 실행을 이어 가고, 남지 않으면 한도를 이유로 멈춥니다. 서버가 재시작하면 이 서버에서 시작한 실행만 이어 가고, 명령으로 다른 곳에서 시작한 실행은 건드리지 않습니다.
 - 261229 decided T838: L4 record ¦ ARCH-51은 메시지의 작성자를 소유자와 기획 에이전트 둘로만 적고 있어, 서버의 지시를 누구의 것으로 저장할지 정해야 했다 ¦ Yammy 실행의 마지막 요청 지시가 기록과 화면에서 소유자의 말이 아니라 서버의 줄로 보인다 ¦ 질문: 서버 지시의 작성자. 고른 안: server를 새 작성자로 둔다. 다른 안: 기획 에이전트로 저장. 이유: 보낸 쪽이 틀리게 표시되지 않는다. 다음 기획에서 ARCH-51에 한 줄을 더하면 문서와 맞는다
@@ -90,6 +89,7 @@ gusta-kind: sessions
 | T854 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a74cf280ec69 | 2026-12-29T15:12Z |
 
 ## log
+- 261229 T802 리뷰 잔여 2건은 소유자 결정으로 메모로 남긴다: P1 Codex planner가 GUSTA_ROLE을 지우면 GUSTA 명령을 부를 수 있다(샌드박스가 쓰기·네트워크를 막음, src/agent-adapter.mjs, bin/gusta.mjs). P2 --strict-mcp-config가 없는 Claude CLI는 MCP를 끄지 못한 채 planner로 쓰일 수 있다.
 - 261229 ARCH-31 planner 예외: 소유자가 샌드박스를 켜기로 정했다(ARCH r92). 샌드박스가 없는 호스트에서는 Codex를 건너뛴다.
 - 261229 fix chat progress: a test run of a delegated session no longer writes its fixture tasks into the turn's plan
 - 261229 T862: owner keeps the last review finding as a note, no fix (web/src/chat/format.tsx:220): when a block is copied while the answer is written and the finished answer adds a block before it that starts the same, "copied" can show on the wrong block for up to 2 s; the clipboard is right
@@ -109,4 +109,3 @@ gusta-kind: sessions
 - 261229 T860 done
 - 261229 T859 done
 - 261229 T853 done
-- 261229 T808 done
