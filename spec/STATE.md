@@ -70,6 +70,7 @@ gusta-registered: true
 | T813 | The reads of a comparison name the planning agent's pick | ARCH WEB | T801 T804 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
 | T829 | The server reads the usage every 30 minutes where no model is called | ARCH | - | todo |
+| T833 | Fix review findings of T828 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -86,6 +87,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 
 ## next
+- gusta-implement-task T833
 - gusta-implement-task T829
 - gusta-implement-task T825 (the orchestrator changes its tool by the stored usage: T825 first, then T826, then T827 and T828; T829 is independent)
 - gusta-implement-task T799 T800
