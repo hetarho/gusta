@@ -69,7 +69,6 @@ gusta-registered: true
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T813 | The reads of a comparison name the planning agent's pick | ARCH WEB | T801 T804 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
-| T828 | A room's automatic conversation follows the pace rule | ARCH WEB | T825 T826 | doing@261229.paceorch |
 | T829 | The server reads the usage every 30 minutes where no model is called | ARCH | - | todo |
 
 ## work
@@ -87,7 +86,6 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 
 ## next
-- gusta-implement-task T828
 - gusta-implement-task T829
 - gusta-implement-task T825 (the orchestrator changes its tool by the stored usage: T825 first, then T826, then T827 and T828; T829 is independent)
 - gusta-implement-task T799 T800
