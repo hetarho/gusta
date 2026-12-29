@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T14:06Z | - | gusta-session-start-yamrun1-bd521590 | 5919516b63a5 | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T14:08Z | T855 | gusta-session-start-yamrun1-bd521590 | 484ca6b6e6bc | b1a81a369dd0099ed371abba |
 | cutturn | srv2304254 | autopilot | 2026-12-29T14:06Z | 2026-12-29T14:06Z | - | gusta-session-start-cutturn-b03e714b | f776cf09a86e | fa68ee27467d763c648fe7a4 |
 
 ## inbox
