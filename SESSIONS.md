@@ -18,6 +18,7 @@ gusta-kind: sessions
 - 261229 decided T826: 모든 계정이 전환 규칙을 넘었을 때 5시간 점유와 여유 순서를 적용할까 → 적용한다(fiveHour를 넘긴 코디네이터 호출에만). 대안: 지금처럼 첫 계정. 이유: ARCH-52의 쓸 계정 규칙과 orchestrator-tool의 계산이 같은 계정을 고른다.
 - 261229 suggest WEB-64 T808: 첫 메시지가 오기 전의 Yammy 탭을 웹 클라이언트가 빈 대화로 본다: web/src/app/store.ts의 isEmpty가 mark를 보지 않아, 그 사이 새 대화 단추를 누르면 빈 대화 대신 Yammy 대화가 앞에 나올 수 있다(T807 touches 밖). 추천: 같은 파일을 고치는 T808에서 mark가 있는 대화를 빈 대화로 보지 않게 하고 테스트를 더한다
 - 261229 decided T834: T832의 웹 빌드 미실행 지적: 단위에서 빌드를 돌릴지, 마감 관문에 맡길지 → 마감 관문에 맡김. 단위 지시가 빌드를 마감으로 미루고, 마감의 npm run check가 vite build를 포함함. 빌드는 아직 실행되지 않음
+- 261229 parked T807: T807: review findings remain after 2 fix rounds (P2 spec/tasks/done/T834.review-t807.md:11); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
