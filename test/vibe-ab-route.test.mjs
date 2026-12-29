@@ -4,7 +4,7 @@ import { readFile, writeFile, access, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { limitTimes, recordLimit } from '../src/provider-limits.mjs'
+import { limitTimes, recordLimit, recordUsages } from '../src/provider-limits.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot } from '../src/work-runtime.mjs'
 import { abStart, abRun, abBench, abStop, firstSessionOptions } from '../src/vibe-ab.mjs'
@@ -350,6 +350,33 @@ test('--all, bench and the scaffold choose the account again when each session s
   assert.deepEqual(cut.variants[0].samples.map((entry) => /사용량 한도/.test(entry.error ?? '')), [false, true, true])
   assert.deepEqual(await limits(), ['claude/backup', 'claude/default'])
   assert.equal(await git(scaffolded.variants[0].path, 'status', '--porcelain'), '')
+})
+
+// The account of every session is chosen again right before it starts, by the rules that chose the combination (ARCH-52).
+// Each case leaves the first account the choice of an order that misses the rule.
+const HOUR = 3600000, window = (hours, percent, left) => ({ spanMs: hours * HOUR, percent, resetAt: new Date(Date.now() + left * HOUR).toISOString() })
+for (const [name, slug, port, setting, first, second] of [
+  // Both are past the switch share.
+  ['a full five-hour window', 'five', 5241, null, [window(5, 95, 3), window(168, 20, 72)], [window(5, 10, 3), window(168, 91, 12)]],
+  ['a pace under the default minimum', 'slow', 5251, null, [window(168, 80, 120)], [window(168, 40, 72)]],
+  // 22% and 30% a day: the room of both is the same without the setting.
+  ['a pace under agents-min-pace', 'least', 5261, 25, [window(168, 34, 72)], [window(168, 10, 72)]],
+]) test(`${name} keeps an account out of the first session and of every later one`, async (t) => {
+  const { root, prompt, seen, deps } = await compared(t, slug, { agents: 'claude', accounts: ['default', 'backup'] })
+  if (setting) {
+    const file = path.join(root, 'spec/SETTINGS.md')
+    await writeFile(file, `${await readFile(file, 'utf8')}- agents-min-pace: ${setting}\n`)
+    await git(root, 'commit', '-qam', 'minimum pace')
+  }
+  const at = new Date().toISOString(), figure = (account, windows) => ({ tool: 'claude', account, percent: Math.max(...windows.map((entry) => entry.percent)), resetAt: windows.at(-1).resetAt, windows, at })
+  assert.equal((await recordUsages(runtimeRoot(await inspectWorkspace({ targetRoot: root })), [figure('default', first), figure('backup', second)])).length, 2)
+  await abStart({ targetRoot: root, slug, variants: 2, basePort: port })
+  const run = (variant, extra) => abRun({ targetRoot: root, slug, variant, ...extra }, deps)
+  await run('a', { promptFile: await prompt('a') })
+  await run('b', { promptFile: await prompt('b') })
+  await run('a', { followUpFile: await prompt('more', 'More.') })
+  await abBench({ targetRoot: root, slug, variant: 'a', repeat: 1, promptFile: await prompt('task') }, deps)
+  assert.deepEqual(seen.map((entry) => [entry[0], entry[4]]), [['variant', 'backup'], ['variant', 'backup'], ['variant', 'backup'], ['bench', 'backup']])
 })
 
 test('a tool the person names starts past its limit once and stops when the session reaches it', async (t) => {

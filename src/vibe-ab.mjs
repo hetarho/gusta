@@ -15,9 +15,9 @@ import { SETTINGS, readSetting, readSettings, permissionMode } from './settings.
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
 import { EFFORTS } from './spec-format.mjs'
-import { policyFromSettings, preferencesOf, workKindOf } from './agent-policy.mjs'
+import { minPaceFromSettings, policyFromSettings, preferencesOf, workKindOf } from './agent-policy.mjs'
 import { readRanking, scoreLines } from './route-score.mjs'
-import { BLOCKING, readLimits, recordLimit, activeLimits, limitBlocks, limitHolds, limitKey, limitTimes, routingUsage } from './provider-limits.mjs'
+import { BLOCKING, readLimits, recordLimit, limitBlocks, limitHolds, limitKey, limitTimes, routingLimits } from './provider-limits.mjs'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { assertVariantBranch, commonContext, planShares, receiveFiles, fileInstructions } from './ab-reuse.mjs'
@@ -308,14 +308,14 @@ const STOPPED = { 'not-in-policy': 'SETTINGS agents 정책에서 제외된 도�
 const cannotRun = (slug, combination, reason, details) => new SkillPackageError(`비교 ${slug}의 조합 ${comboLabel(combination)}을 지금 실행할 수 없습니다: ${reason}. 다른 조합은 --provider·--model로 지정하면 그 실행에만 씁니다.`, details)
 
 // The account of its tool that a combination may run on now, or the reason there is none. The combination
-// is the only option, so routing picks an account and nothing else. spent: the limits this command's
-// sessions hit, which keep their accounts out whatever the shared record holds.
+// is the only option, so routing picks an account and nothing else, by the figures sessionRoute counts. spent:
+// the limits this command's sessions hit, which keep their accounts out whatever the shared record holds.
 async function accountRoute(ctx, { provider: tool, model = null, effort = null }, catalog, spent = []) {
-  const policy = policyFromSettings((await readSettings({ root: ctx.root })).settings)
+  const { settings } = await readSettings({ root: ctx.root }), policy = policyFromSettings(settings)
   const { tools } = await catalog()
-  const limits = await readLimits(ctx.runtime), now = Date.now(), held = activeLimits(limits, now)
+  const now = Date.now(), { held, ...figures } = routingLimits(await readLimits(ctx.runtime), policy.tools, now)
   const combination = { tool, model, effort }
-  const routed = routeAgent({ role: 'variant', policy, usage: routingUsage(limits, policy.tools, now), catalog: { tools, options: [combination] }, explicit: combination,
+  const routed = routeAgent({ role: 'variant', policy, ...figures, minPace: minPaceFromSettings(settings), catalog: { tools, options: [combination] }, explicit: combination,
     blocked: limitBlocks([...held, ...spent.map(({ family, ...entry }) => entry)]) })
   if (routed.chosen) return { chosen: routed.chosen }
   const own = held.filter((entry) => limitHolds(entry, combination))

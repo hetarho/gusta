@@ -61,7 +61,7 @@ gusta-registered: true
 | T876 | The skills and guides name the kind of work and the score | ARCH | T877 T874 T875 | todo |
 | T877 | Work groups and scouts pass the kind of work | ARCH | T873 | todo |
 | T878 | Repair a check that failed before T873 | ARCH | - | todo |
-| T879 | Fix review findings of T873 | ARCH | - | todo |
+| T879 | Fix review findings of T873 | ARCH | - | doing@261229.pscore |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
