@@ -60,10 +60,10 @@ const buttons = () => [...host().querySelectorAll('.exhibit button, .exhibit a')
 const reads = () => app!.get.mock.calls.filter(([path]) => path === EXHIBITS).length;
 
 /** A room whose first conversation is a tab and whose second one is closed. */
-async function start({ sketch = NONE as unknown, showcase = NONE as unknown, session, room = {}, made = false }:
-  { sketch?: unknown; showcase?: unknown; session?: unknown; room?: Record<string, unknown>; made?: boolean } = {}) {
+async function start({ sketch = NONE as unknown, showcase = NONE as unknown, session, room = {}, made = false, said = 'One' }:
+  { sketch?: unknown; showcase?: unknown; session?: unknown; room?: Record<string, unknown>; made?: boolean; said?: string } = {}) {
   const server = conversationServer([lobbyStream, roomView.stream], { pageSize: 9 });
-  const open = server.add(roomView.stream, [['First', 'One']]);
+  const open = server.add(roomView.stream, [['First', said]]);
   const closed = server.add(roomView.stream, [['Second', 'Two']], false);
   let answer: unknown = { sketch, showcase };
   if (made) answer = { sketch: { waiting: [{ ...LIST, conversation: closed }, OLDER], past: PAST }, showcase };
@@ -469,4 +469,19 @@ it('has every text of the views in both languages', () => {
     'exhibitPreviewOnly', 'exhibitUnsaved', 'exhibitToConversation', 'requestSketchSave'] as const) {
     expect(t('ko', key)).not.toBe(t('en', key));
   }
+});
+
+it('opens the topic that a link in a message names, and leaves a link that leads elsewhere as text', async () => {
+  const to = (id: string) => `/rooms/${encodeURIComponent(id)}?view=showcase&topic=entry`;
+  await start({ showcase: { waiting: [LIST, OLDER], past: [] },
+    said: `Please check [Entry](${to(project.id)}), [Other](${to('other')}) and [Page](https://example.test/).` });
+  const links = () => [...host().querySelectorAll<HTMLElement>('.message .text-link')];
+  expect(links().map((link) => link.textContent)).toEqual(['Entry']);
+  await press(links()[0]);
+  expect(pressed()).toContain('Showcase');
+  expect(host().querySelector('.exhibit-topic')!.getAttribute('aria-label')).toBe('Entry screen');
+  // The switch leads to the newest one again.
+  await press(tab('Chat'));
+  await press(tab('Showcase'));
+  expect(host().querySelector('.exhibit-topic')!.getAttribute('aria-label')).toBe('List layout');
 });

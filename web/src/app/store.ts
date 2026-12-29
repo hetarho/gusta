@@ -51,7 +51,7 @@ import { createModelChoices, type ModelChoice } from '../features/model/choice';
 import { createPushControl, readPushState, type PushPort } from '../features/push/push';
 import { canSave, changedModels, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
 import {
-  EXTERNAL_YAMMY, readYammySetup, runIn, SETUP_WAIT_MS, startBody, startRefusal, type YammyChoices, type YammySetup,
+  EXTERNAL_YAMMY, readYammySetup, runIn, SETUP_WAIT_MS, startBody, startRefusal, startsRun, type YammyChoices, type YammySetup,
 } from '../features/yammy/message';
 import { language, t, type Language } from '../i18n/strings';
 import { asTheme, readTheme, THEME_KEY, THEMES, type Theme } from '../api/theme';
@@ -329,7 +329,7 @@ export function isSendBlocked(conversation?: Conversation, room?: Room) {
 
 // What the engine would refuse with a notice instead of keeping it waiting. Unposted, the draft and photos stay.
 function refusedToWait(conversation: Conversation | undefined, room: Room | undefined, text: string) {
-  if (!conversation?.canWait) return undefined;
+  if (!conversation?.canWait || startsRun(text)) return undefined;
   const turn = conversation.active || room?.state === 'working';
   const waiting = conversation.waiting ?? [];
   if (!turn && !waiting.length) return undefined;
@@ -2491,7 +2491,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // During a turn the engine drops a command with a notice alone. The answer for the message before it can come ahead of
   // the frame that starts its turn, so it stays here until that frame, or goes back when it does not come.
   function holdBack(stream: string, entry: Outgoing) {
-    if (!unheard.has(stream) || !entry.text.startsWith('/')) return false;
+    if (!unheard.has(stream) || !entry.text.startsWith('/') || startsRun(entry.text)) return false;
     settleLater(stream, () => {
       unheard.delete(stream);
       failMessages(stream, entry, t(state.lang, 'waitCommand'));

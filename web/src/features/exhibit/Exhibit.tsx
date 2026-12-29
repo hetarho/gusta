@@ -224,10 +224,12 @@ function Unsaved({ lang, sketch, picks: { say, start } }: { lang: Language; sket
 /** How many topics of a view wait for a choice. */
 export const waitingCount = (view?: ExhibitView) => view?.waiting.length ?? 0;
 
-export function Exhibit({ lang, kind, view, failure, picks }: {
+export function Exhibit({ lang, kind, first, view, failure, picks }: {
+  /** The topic to open at, when a link named one. */
+  first?: string;
   lang: Language; kind: ExhibitKind; view?: ExhibitView & { unsaved?: UnsavedSketch[] }; failure?: ExhibitFailure; picks: ExhibitPicks;
 }) {
-  const [slug, setSlug] = useState<string>();
+  const [slug, setSlug] = useState(first);
   const waiting = view?.waiting ?? [];
   // The newest one, until the owner switches. One that was chosen meanwhile gives way to the newest again.
   const topic = waiting.find((other) => other.slug === slug) ?? waiting[0];

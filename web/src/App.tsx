@@ -425,10 +425,10 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       progress={store.progress} picks={recordPicks(view, view.id)}
                       exhibitPicks={exhibitPicks(view, chatView, view.id)} online={state.connection === 'online'}
                       statusTab={store.statusTab} keepStatusTab={store.keepStatusTab}
-                      chat={<>
+                      chat={(link) => <>
                         {tabLine(view)}
                         <ConversationPanel state={state} stream={view.stream} reading={reading}>
-                          <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure}
+                          <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure} link={link}
                             model={room && modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)} yammy={room && (
                               <YammyStart lang={lang} sheet={state.yammy[chatView.stream] ?? null}
                                 working={Boolean(room.yammy)} held={heldReason}

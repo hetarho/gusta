@@ -10,9 +10,13 @@ const TABLE_RULE = /^\s*\|?(?:\s*:?-+:?\s*\|)+(?:\s*:?-+:?)?\s*$/;
 // An escaped character, an inline code span or a pipe: only a pipe on its own splits cells.
 const CELL_PART = /\\.|`[^`\n]+`|\|/g;
 
-export type ChipActions = { copy?: (text: string) => void; fill?: (text: string) => void };
+export type ChipActions = {
+  copy?: (text: string) => void; fill?: (text: string) => void;
+  /** What pressing a link to this address does. Undefined for one that leads nowhere in the app: it stays text. */
+  link?: (address: string) => (() => void) | undefined;
+};
 
-type Span = { kind: 'text' | 'code' | 'strong' | 'link'; text: string };
+type Span = { kind: 'text' | 'code' | 'strong' | 'link'; text: string; address?: string };
 type Align = 'left' | 'center' | 'right' | undefined;
 type Block =
   | { kind: 'code' | 'quote' | 'paragraph'; text: string }
@@ -26,8 +30,8 @@ function spans(text: string): Span[] {
   return text.split(TOKEN).map((part) => {
     if (part.startsWith('`') && part.endsWith('`')) return { kind: 'code', text: part.slice(1, -1) };
     if (part.startsWith('**') && part.endsWith('**')) return { kind: 'strong', text: part.slice(2, -2) };
-    const link = /^\[([^\]]+)\]\([^)]+\)$/.exec(part);
-    return link ? { kind: 'link', text: link[1] } : { kind: 'text', text: part };
+    const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
+    return link ? { kind: 'link', text: link[1], address: link[2] } : { kind: 'text', text: part };
   });
 }
 
@@ -39,14 +43,16 @@ export const listLines = ({ items }: List): string[] =>
   items.flatMap(({ text, lists = [] }) => [plainText(text), ...lists.flatMap(listLines)]);
 
 function inline(text: string, actions?: ChipActions): ReactNode[] {
-  return spans(text).map(({ kind, text: value }, key) => {
+  return spans(text).map(({ kind, text: value, address }, key) => {
     if (kind === 'code') {
       const action = /^\/\w/.test(value) ? actions?.fill : /^gusta\b/.test(value) ? actions?.copy : undefined;
       return action ? <button type="button" className="code-chip" key={key} onClick={() => action(value)}><code>{value}</code></button>
         : <code className="code-chip" key={key}>{value}</code>;
     }
     if (kind === 'strong') return <strong key={key}>{value}</strong>;
-    return kind === 'link' ? <span key={key}>{value}</span> : value;
+    if (kind !== 'link') return value;
+    const follow = address && actions?.link?.(address);
+    return follow ? <button type="button" className="text-link" key={key} onClick={follow}>{value}</button> : <span key={key}>{value}</span>;
   });
 }
 

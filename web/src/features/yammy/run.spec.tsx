@@ -78,7 +78,7 @@ async function mount() {
   const press = (name: string) => act(async () => [...document.querySelectorAll('button')]
     .find((element) => element.textContent === name)!.click());
   return {
-    host, store, posts, hold, talk, press, tellRoom, start: () => act(async () => { start(); }),
+    host, store, posts, say: (data: Parameters<typeof server.say>[2]) => act(async () => server.say(ROOM.stream, talk, data)), hold, talk, press, tellRoom, start: () => act(async () => { start(); }),
     run: () => run,
     shown: () => store.getState().places[ROOM.stream]!.shown,
     show: (id: string) => act(async () => store.showConversation(ROOM.stream, id)),
@@ -137,6 +137,22 @@ it('shows the run that a typed /gusta-yammy started and leaves no message behind
   await act(async () => { await app.store.send(ROOM); });
   expect(app.shown()).toBe(app.run());
   expect(app.store.getState().outbox[`${ROOM.stream}/${app.talk}`] ?? []).toEqual([]);
+});
+
+it('starts a run by /gusta-yammy while a turn works here, and keeps a request about a candidate in the box', async () => {
+  const app = await mount();
+  await app.say({ type: 'ready', waiting: true });
+  await app.say({ type: 'start', text: 'Work', speaker: 'claude' });
+  const type = async (text: string) => {
+    await act(async () => app.store.editDraft(`${ROOM.stream}/${app.talk}`, text));
+    await act(async () => { await app.store.send({ ...ROOM, stream: `${ROOM.stream}/${app.talk}` }); });
+  };
+  await type('/gusta-yammy show the candidates');
+  expect(app.posts.filter(([, { type }]) => type === 'send')).toEqual([]);
+  expect(app.store.getState().drafts[`${ROOM.stream}/${app.talk}`]).toBe('/gusta-yammy show the candidates');
+  await type('/gusta-yammy speed');
+  expect(app.posts.filter(([, { type }]) => type === 'send').map(([, { text }]) => text)).toEqual(['/gusta-yammy speed']);
+  expect(app.shown()).toBe(app.run());
 });
 
 it('does not move the screen when a run starts by itself', async () => {

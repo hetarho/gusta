@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { createPortal } from 'react-dom';
 import type { LiveSource } from '../api/live';
 import type { RecordReads } from '../api/progress';
-import type { ExhibitReads } from '../api/exhibits';
+import { showcaseTopic, type ExhibitReads } from '../api/exhibits';
 import type { ReleaseReads } from '../api/releases';
 import { centreIn } from '../app/reveal';
+import type { ChipActions } from '../chat/format';
 import { Exhibit, useExhibits, waitingCount, type ExhibitPicks } from '../features/exhibit/Exhibit';
 import type { RecordPicks } from '../features/live/Record';
 import { Status } from '../features/status/Status';
@@ -21,7 +22,9 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
   headerButtons: ReactNode;
   /** The chat has a tab line, with buttons of its own. An older server has none. */
   tabbed: boolean;
-  lang: Language; chat: ReactNode; roomId: string; roomState?: string;
+  lang: Language;
+  /** The chat. `link` opens the topic that an address of this room's Showcase view names. */
+  chat: (link: NonNullable<ChipActions['link']>) => ReactNode; roomId: string; roomState?: string;
   progress: RecordReads & ExhibitReads & ReleaseReads & { live: LiveSource };
   /** What the picks of the record in Status lead to (WEB-54). */
   picks: RecordPicks;
@@ -31,6 +34,15 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
   statusTab: () => string | null; keepStatusTab: (tab: string) => void;
 }) {
   const [selected, select] = useState<(typeof views)[number]>('chat');
+  // The topic that a link in the chat named. The switch leads to the newest one again.
+  const [linked, setLinked] = useState<string>();
+  const link = (address: string) => {
+    const topic = showcaseTopic(address, roomId);
+    return topic === undefined ? undefined : () => {
+      setLinked(topic);
+      select('showcase');
+    };
+  };
   const { live } = progress;
   const exhibited = selected === 'sketch' || selected === 'showcase';
   // Read with the room and not only in its views: the words of the switch carry the counts.
@@ -59,7 +71,10 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
           <nav className="room-tabs" aria-label={t(lang, 'roomViews')}>
             <div ref={line} className="room-tabs-line">
               {views.map((view) => (
-                <button key={view} type="button" aria-pressed={selected === view} onClick={() => select(view)}>
+                <button key={view} type="button" aria-pressed={selected === view} onClick={() => {
+                  setLinked(undefined);
+                  select(view);
+                }}>
                   {t(lang, view)}
                   {waiting(view) > 0 && (
                     <span className="view-count">{waiting(view)}<span className="sr-only"> {t(lang, 'exhibitWaiting')}</span></span>
@@ -70,8 +85,8 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
           </nav>
           {selected === 'chat' && !tabbed && headerButtons}
         </>, switchPlace)}
-      {selected === 'chat' && chat}
-      {exhibited && <Exhibit key={selected} lang={lang} kind={selected} view={exhibits?.[selected]} failure={exhibitFailure}
+      {selected === 'chat' && chat(link)}
+      {exhibited && <Exhibit key={selected} lang={lang} kind={selected} first={linked} view={exhibits?.[selected]} failure={exhibitFailure}
         picks={{
           say: (text, conversation) => {
             select('chat');

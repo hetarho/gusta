@@ -13,6 +13,7 @@ import { finishedRequests, requestsOf, RightsCard, RightsCards } from '../featur
 import { finishedPublishes, PublishCard, PublishCards } from '../features/live/PublishCard';
 import { splitKey } from '../api/conversations';
 import { runIn, stepText } from '../features/yammy/message';
+import type { ChipActions } from './format';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
 import { VoiceStatus, VoiceToggle } from '../features/voice/VoiceBar';
@@ -52,11 +53,13 @@ function newestPlace(list: HTMLElement, toEnd: boolean) {
   return answer.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - above;
 }
 
-export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy, model }: {
+export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy, model, link }: {
   store: ReturnType<typeof createStore>; state: State;
   view: View; room?: Room; speech?: Speech; secure: boolean; reduceMotion: boolean; children?: ReactNode; yammy?: ReactNode;
   /** The input box's control of the conversation's tool and model. */
   model?: ReactNode;
+  /** What pressing a link in a message does (WEB-64). */
+  link?: ChipActions['link'];
 }) {
   const { lang } = state;
   // An external session changes no setting and answers no rights request (WEB-32).
@@ -298,7 +301,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           </section>
         )}
         {nothingYet && <EmptyView line={t(lang, 'emptyTalk')} hint={view.id && t(lang, 'emptyTalkRoom')} />}
-        <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, fill: draftCommand }}
+        <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, fill: draftCommand, link }}
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
           withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
           held={held} outgoing={outbox} choose={(text) => andShow(() => void store.choose(view, text))}

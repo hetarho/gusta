@@ -1041,6 +1041,9 @@
   /* A command in the text can be pressed. It is as high as the line and its pressing area is a finger's. */
   button.code-chip { @apply relative inline text-left text-accent; box-shadow: inset 0 0 0 1px var(--color-edge); min-height: 0; line-height: inherit; text-decoration: underline dotted; text-underline-offset: 0.2em; }
   button.code-chip::after { content: ""; @apply absolute inset-x-0; inset-block: calc((1lh - var(--size-touch)) / 2); }
+  /* A link in the text to a view of the room, pressed as a command is. */
+  .text-link { @apply relative inline border-0 bg-transparent p-0 text-left text-accent underline; min-height: 0; line-height: inherit; text-underline-offset: 0.2em; overflow-wrap: anywhere; }
+  .text-link::after { content: ""; @apply absolute inset-x-0; inset-block: calc((1lh - var(--size-touch)) / 2); }
   /* The text goes on: a still mark behind its last word. */
   .written-message > p:last-child::after { content: ""; @apply ml-1 inline-block rounded-full bg-accent align-middle; width: 0.5em; height: 0.5em; }
   .message > .choices { margin-top: calc(var(--spacing) * 3); }
