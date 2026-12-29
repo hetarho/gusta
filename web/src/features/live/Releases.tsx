@@ -21,12 +21,16 @@ export function releaseDay(lang: Language, date: string) {
 export const named = (lang: Language, { name, date }: ReleaseName) => [name, releaseDay(lang, date)].filter(Boolean).join(' · ');
 
 type Read = {
-  record?: ReleaseRecord; settled?: boolean; failure?: { detail: string }; more?: 'loading' | { detail: string };
+  record?: ReleaseRecord;
+  /** The published commit this page knew when it asked for `record`. */
+  commit?: string;
+  settled?: boolean; failure?: { detail: string }; more?: 'loading' | { detail: string };
 };
 export type Releases = Read & { read(): void; loadMore(): void };
 
-/** The record of one room, read again when `roomState` changes and every `refreshMs` while Status is open. */
-export function useReleases(reads: ReleaseReads, roomId: string, roomState: string | undefined, online: boolean): Releases {
+/** The record of one room, read again when `roomState` or the published `commit` changes and every `refreshMs` while Status is open. */
+export function useReleases(reads: ReleaseReads, roomId: string, roomState: string | undefined, commit: string | undefined,
+  online: boolean): Releases {
   const [read, setRead] = useState<Read>({});
   // Reads are numbered: an older answer never replaces a newer one.
   const asked = useRef(0);
@@ -38,10 +42,10 @@ export function useReleases(reads: ReleaseReads, roomId: string, roomState: stri
       if (request !== asked.current) return;
       // What was read stays over a read that failed.
       setRead((before) => 'failure' in answer ? { ...before, settled: true, failure: answer.failure }
-        : 'record' in answer ? { more: before.more, settled: true, record: refreshReleases(before.record, answer.record) }
+        : 'record' in answer ? { more: before.more, settled: true, commit, record: refreshReleases(before.record, answer.record) }
           : { settled: true });
     });
-  }, [reads, roomId]);
+  }, [reads, roomId, commit]);
 
   useEffect(() => {
     if (!online) return;

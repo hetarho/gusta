@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { LIVE_VIEW, stepNames, type LiveChange, type LiveRoom, type LiveSource, type LiveState } from '../../api/live';
-import type { ReleaseRecord } from '../../api/releases';
 import { safeLink } from '../../chat/Report';
 import { fill, t, type Key, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
@@ -44,24 +43,30 @@ function Problem({ lang, live: { state, lastBuild, running, keepsEnding } }: { l
 }
 
 /** The release that runs, and the newest one when that is another. Without a published commit the newest one alone. */
-function Version({ lang, release, runs }: { lang: Language; release?: ReleaseRecord; runs: boolean }) {
-  const { newest, published } = release ?? {};
+function Version({ lang, releases: { record, commit }, runs }: {
+  lang: Language; releases: Releases;
+  /** The published commit of a hosted product. */
+  runs?: string;
+}) {
+  const { newest, published } = record ?? {};
   if (!newest) return null;
   if (!runs) return <p>{named(lang, newest)}</p>;
+  // A record that was asked for before this commit was published names the release of the one before it.
+  if (commit !== runs) return null;
   return <>
     <p>{fill(t(lang, 'releasePublished'), { name: named(lang, published ?? newest) })}</p>
     {published && <p className="text-muted">{fill(t(lang, 'releaseNewer'), { name: named(lang, newest) })}</p>}
   </>;
 }
 
-function Product({ lang, live, href, release }: { lang: Language; live: LiveState; href?: string; release?: ReleaseRecord }) {
+function Product({ lang, live, href, releases }: { lang: Language; live: LiveState; href?: string; releases: Releases }) {
   const { state, hosting, reason, commit, commands, valuesNewer, step } = live;
   const none = hosting && state === 'not set up' && !commit && !commands;
   return (
     <section className="chat-card shadow-(--shadow-lit)" aria-label={t(lang, 'liveProduct')}>
       <div role="status" className="space-y-1">
         <p>{t(lang, none ? 'liveNoProduct' : stateNames[state])}{state === 'publishing' && step && ` · ${t(lang, stepNames[step])}`}</p>
-        <Version lang={lang} release={release} runs={hosting && Boolean(commit)} />
+        <Version lang={lang} releases={releases} runs={hosting ? commit?.id : undefined} />
         {href && <p><strong className="type-heading-3">{new URL(href).host}</strong></p>}
         {commit && <>
           {!href && <p className="text-muted">{t(lang, 'liveNoAddress')}</p>}
@@ -127,7 +132,7 @@ export function Live({ lang, roomId, online, source, releases }: {
       {!online && <p className="chat-card" role="status">{t(lang, 'recordLost')}</p>}
       {failed && <p className="chat-card error" role="alert">{t(lang, 'liveError')}</p>}
       {!shown && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
-      {shown && <Product lang={lang} live={shown} href={href} release={releases.record} />}
+      {shown && <Product lang={lang} live={shown} href={href} releases={releases} />}
       <ReadFailed lang={lang} online={online} failure={releases.failure} read={releases.read} />
       {publishable && (
         <div className="chat-actions mx-3 mt-3 max-w-(--measure) type-secondary">

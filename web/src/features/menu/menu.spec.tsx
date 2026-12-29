@@ -143,6 +143,9 @@ it('opens the past conversations from the header of a chat without a tab line an
   pastButton()!.focus();
   await press(pastButton()!);
   expect(title()).toBe('Past conversations');
+  // The server has no list: the sheet says so and does not wait for one.
+  expect(dialog()!.querySelector('.past-list')!.textContent).toBe('This server keeps no list of past conversations.');
+  expect(dialog()!.querySelector('[role="alert"], [role="status"]')).toBeNull();
   await press(inDialog('Close'));
   expect(document.activeElement).toBe(pastButton());
 });

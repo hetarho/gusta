@@ -125,6 +125,26 @@ it('says on Live that the release record could not be read, reads it again and k
   expect(card()).toContain('Published: 0.3.0');
 });
 
+it('reads the release again when another commit is published, and names none until that answer', async () => {
+  const answers: Record<string, unknown> = { [LIVE]: running, [RELEASES]: answer() };
+  app = await mount({ answers });
+  await app.open(roomView);
+  await app.click('Status');
+  await app.click('Live');
+  expect(card()).toContain('Published: 0.3.0');
+  // A return to an earlier version, in a room whose state does not change.
+  let settle!: (value: unknown) => void;
+  answers[LIVE] = { ...running, commit: { ...running.commit, id: '9b8c7d6e5f40' } };
+  answers[RELEASES] = new Promise((resolve) => { settle = resolve; });
+  const before = asked().length;
+  await app.emit({ stream: roomView.stream, kind: 'live' as never, data: { change: 'published' } });
+  expect(card()).toContain('9b8c7d6');
+  expect(asked()).toHaveLength(before + 1);
+  expect(card()).not.toContain('Published:');
+  await act(async () => settle(answer({ published: { name: '0.2.0', date: '260103' } })));
+  expect(card()).toContain('Published: 0.2.0 · January 3, 2026Newer release: 0.3.0');
+});
+
 it('shows on Change Log the waiting entries with their count, then each release newest first', async () => {
   await openStatus({ [RELEASES]: answer() });
   await app!.click('Change Log');
@@ -144,20 +164,24 @@ it('says in one line that there is no release record', async () => {
 });
 
 it('asks a page at each scroll to the end, three in two scrolls, and keeps them over a change of tab', async () => {
-  // A view taller than what it shows: it is at its end only after a scroll.
-  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(1000);
+  // Each card is 500 high, so a page that arrives moves the end away from where the owner is.
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+    return this.querySelectorAll('.release-record > .chat-card').length * 500;
+  });
   await openStatus({ [RELEASES]: answer({ next: '0.2.0' }),
     [`${RELEASES}?before=0.2.0`]: answer({ releases: [release('0.1.0', '251230')], next: '0.1.0' }),
     [`${RELEASES}?before=0.1.0`]: answer({ releases: [release('0.0.9', '251220')], next: null }) });
   await app!.click('Change Log');
-  expect(asked()).toHaveLength(1);
-  const scroll = () => {
-    Object.defineProperty(view(), 'scrollTop', { value: 950, writable: true, configurable: true });
-    return act(async () => view().dispatchEvent(new Event('scroll', { bubbles: true })));
-  };
-  await scroll();
-  await scroll();
-  expect(asked()).toEqual([RELEASES, `${RELEASES}?before=0.2.0`, `${RELEASES}?before=0.1.0`]);
+  const pages = [RELEASES, `${RELEASES}?before=0.2.0`, `${RELEASES}?before=0.1.0`];
+  expect(asked()).toEqual(pages.slice(0, 1));
+  const scrollToEnd = () => act(async () => {
+    view().scrollTop = view().scrollHeight;
+    view().dispatchEvent(new Event('scroll', { bubbles: true }));
+  });
+  await scrollToEnd();
+  expect(asked()).toEqual(pages.slice(0, 2));
+  await scrollToEnd();
+  expect(asked()).toEqual(pages);
   expect(cards()).toHaveLength(5);
   await app!.click('Progress');
   await app!.click('Change Log');

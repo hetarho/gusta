@@ -1,6 +1,6 @@
 // The room's Status view (WEB-54): one line of tabs over Progress, Live and the Change Log. The release record is read
 // here, so it and the place in the log stay while the view is open.
-import { useId, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { LiveSource } from '../../api/live';
 import type { RecordReads } from '../../api/progress';
 import type { ReleaseReads } from '../../api/releases';
@@ -25,7 +25,9 @@ export function Status({ lang, roomId, roomState, online, source, product, reads
   const [chosen, setChosen] = useState(saved);
   const shown: StatusTab[] = product ? ['progress', 'live', 'changelog'] : ['progress', 'changelog'];
   const tab = shown.find((name) => name === chosen) ?? 'progress';
-  const releases = useReleases(reads, roomId, roomState, online);
+  const commit = useSyncExternalStore(source.subscribe,
+    useCallback(() => source.room(roomId)?.shown?.commit?.id, [source, roomId]));
+  const releases = useReleases(reads, roomId, roomState, commit, online);
   const place = useRef(0);
   return (
     <>

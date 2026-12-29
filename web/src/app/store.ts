@@ -90,8 +90,8 @@ export type HistoryState = {
   /** It was read before, and reading it again failed: what is shown may be behind. */
   behind?: true;
 };
-/** The list of every conversation of a place, as far as it was read. */
-export type PastList = { ids: string[]; next: string | null; state: 'loading' | 'ready' | 'failed' };
+/** The list of every conversation of a place, as far as it was read. `unsupported`: the server has no such list. */
+export type PastList = { ids: string[]; next: string | null; state: 'loading' | 'ready' | 'failed' | 'unsupported' };
 
 export const ownerView = ({ id }: OwnerScreen): View => ({ stream: `screen:${id}`, screen: 'owner', screenId: id });
 // A key names one conversation: `<stream>/<conversation id>`, or the stream alone with a server that has one
@@ -1767,7 +1767,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   /** The list of every conversation of a place from its start, or with `more` its next page. */
   async function loadPast(stream: string, more = false) {
-    if (single || state.phase !== 'home') return;
+    if (state.phase !== 'home') return;
+    // A server with one conversation for each place is known by having no route for the list.
+    if (single) return set({ past: { ...state.past, [stream]: { ids: [], next: null, state: 'unsupported' } } });
     enter(stream);
     const before = state.past[stream];
     if (before?.state === 'loading' || (more && !before?.next)) return;
