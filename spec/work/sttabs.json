@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T07:39:46.537Z",
-  "sourceCommit": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
+  "snapshotAt": "2026-12-29T07:55:11.052Z",
+  "sourceCommit": "7ac4e72fd150846596a33d7ca574e3c01755eb4f",
   "group": {
     "id": "sttabs",
     "branch": "gusta-session-start-sttabsw-69f5114e",
@@ -43,7 +43,7 @@
       "T797",
       "T812"
     ],
-    "runner": {
+    "lastRun": {
       "id": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
       "adapter": "builtin",
       "providers": {
@@ -66,47 +66,14 @@
         }
       ],
       "startedAt": "2026-12-29T07:38:29.342Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "499259b6-f780-462b-b326-91991b5ebb5c",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        },
-        "reviewer": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      },
-      "workers": [
-        {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      ],
-      "startedAt": "2026-12-29T07:23:27.361Z",
-      "stoppedAt": "2026-12-29T07:37:37.370Z",
-      "dispatched": 11,
+      "stoppedAt": "2026-12-29T07:55:10.403Z",
+      "dispatched": 5,
       "outcome": "needs-attention",
       "failures": [
         {
-          "attempt": "93a4f730-a3de-4d34-a585-24caf181da75",
-          "submissionId": "a5f309eb-38d8-4d55-974c-d15e3dc8c9c6",
-          "commit": "a799a0323c6b95a2bebf19c544abe8eb774c7e69",
-          "role": "integration",
-          "error": "통합을 완료하지 못했습니다. 후보 작업 공간을 보존했습니다. work status/recover로 확인하세요."
-        },
-        {
-          "attempt": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+          "attempt": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
           "role": "worker",
-          "error": "T779: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+          "error": "T776: 태스크 result에 limits 기록이 필요합니다."
         }
       ],
       "autopilot": true,
@@ -115,12 +82,12 @@
   },
   "summary": {
     "total": 28,
-    "completed": 10,
-    "remaining": 18,
+    "completed": 12,
+    "remaining": 16,
     "running": 0,
-    "review": 2,
-    "blocked": 0,
-    "unassigned": 16
+    "review": 0,
+    "blocked": 3,
+    "unassigned": 13
   },
   "tasks": [
     {
@@ -128,7 +95,7 @@
       "title": "An inbox line carries a subject, a level the CLI derives, why, result and detail",
       "dep": [],
       "lane": "inbox-core",
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T777",
@@ -137,7 +104,7 @@
         "T776"
       ],
       "lane": "inbox-core",
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T778",
@@ -146,23 +113,7 @@
         "T777"
       ],
       "lane": "inbox-core",
-      "status": "todo"
-    },
-    {
-      "id": "T779",
-      "title": "Every setting has a description of what it is and what a change does",
-      "dep": [],
-      "lane": "settings-text",
-      "status": "ready"
-    },
-    {
-      "id": "T780",
-      "title": "The settings sheets show the registry's description of each key",
-      "dep": [
-        "T779"
-      ],
-      "lane": "settings-text",
-      "status": "ready"
+      "status": "blocked"
     },
     {
       "id": "T782",
@@ -323,6 +274,9 @@
       "submittedBase": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
       "submissionId": "8d3c2725-8fa6-43b6-bbb8-941cedd850be",
       "submittedAt": "2026-12-29T07:38:46.272Z",
+      "integratedCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
+      "integratedAt": "2026-12-29T07:39:47.943Z",
+      "cleanedAt": "2026-12-29T07:49:24.836Z",
       "risk": null,
       "dispatch": {
         "id": "9d8063f2-c33d-402d-b674-2d506194a60a",
@@ -509,6 +463,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-29T07:38:45.621Z",
           "finishedAt": "2026-12-29T07:38:45.984Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-29T07:39:47.164Z",
+          "finishedAt": "2026-12-29T07:39:47.541Z"
         }
       ]
     },
@@ -1050,7 +1011,7 @@
         "499259b6-f780-462b-b326-91991b5ebb5c/worker-1",
         "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-2"
       ],
-      "status": "ready",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-29T07:31:52.645Z",
       "startCommit": "e891ca3566b05a8fa46978211a5236a006598c80",
@@ -1058,19 +1019,35 @@
       "submittedBase": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
       "submissionId": "9f7a01d5-3776-4c04-8a53-80f89ea40c8b",
       "submittedAt": "2026-12-29T07:39:26.710Z",
+      "integratedCommit": "7ac4e72fd150846596a33d7ca574e3c01755eb4f",
+      "integratedAt": "2026-12-29T07:40:47.281Z",
+      "cleanedAt": "2026-12-29T07:49:25.581Z",
       "risk": null,
       "dispatch": {
-        "id": "6fb4c8a9-4165-4f31-bf3a-cd4b3347848b",
+        "id": "5bb27a40-6cec-4fba-b82a-da274ee9e075",
         "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
-        "role": "worker",
-        "slot": 2,
-        "provider": "claude",
-        "model": "sonnet",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
         "status": "finished",
-        "startedAt": "2026-12-29T07:38:31.455Z",
-        "finishedAt": "2026-12-29T07:39:26.743Z",
+        "startedAt": "2026-12-29T07:39:52.709Z",
+        "finishedAt": "2026-12-29T07:40:45.187Z",
         "error": null,
-        "summary": "계획 브랜치와 web-chrome 레인을 합친 상태(8d7a4fa22)에서 영향 검사를 다시 돌렸고 모두 통과했습니다. 호스트가 제출하면 됩니다.\n\n**검증** (`vibe check --tier task`)\n- `npm --prefix web run check`(타입 검사·vitest·빌드)가 통과했습니다.\n- settings·config-cli·orchestrator·web-settings·tui 테스트 79개가 통과했습니다.\n- `gusta lint`가 통과했습니다.\n- 전체 검사는 최종 관문에 넘깁니다.\n\n**바뀐 것**\n- 이번에는 코드를 고치지 않고, T779·T780 결과의 `verified` 줄에 재검사만 덧붙였습니다.\n- 태스크의 인용 줄과 인수 조건 문구는 이번에 손대지 않았습니다. 인수 조건의 체크 표시 `[v]`는 앞서 남긴 그대로입니다."
+        "summary": "커밋 716540b를 ee2259f와 비교해 T779·T780과 관련 SSOT를 검토했습니다. 설정 설명이 웹과 CLI에 표시되며, 이전 리뷰의 일반 출력 누락도 해결됐습니다. 워커의 영향 테스트와 lint 통과 기록을 확인했습니다. 브라우저 확인은 하지 않았고 최종 검증은 조정 호스트에 맡깁니다."
+      },
+      "review": {
+        "id": "d9f5b356-e149-44ac-9b4d-43663e720a18",
+        "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "커밋 716540b를 ee2259f와 비교해 T779·T780과 관련 SSOT를 검토했습니다. 설정 설명이 웹과 CLI에 표시되며, 이전 리뷰의 일반 출력 누락도 해결됐습니다. 워커의 영향 테스트와 lint 통과 기록을 확인했습니다. 브라우저 확인은 하지 않았고 최종 검증은 조정 호스트에 맡깁니다.",
+        "findings": [],
+        "commit": "716540b137fe5ccf8ed05a89f0c8dd4bf58e8dcb",
+        "baseCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
+        "submissionId": "9f7a01d5-3776-4c04-8a53-80f89ea40c8b",
+        "createdAt": "2026-12-29T07:39:51.990Z",
+        "finishedAt": "2026-12-29T07:40:45.157Z"
       },
       "reviewHistory": [
         {
@@ -1127,7 +1104,46 @@
           "startedAt": "2026-12-29T07:39:26.235Z",
           "finishedAt": "2026-12-29T07:39:26.490Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-29T07:40:46.526Z",
+          "finishedAt": "2026-12-29T07:40:46.928Z"
+        }
       ]
+    },
+    {
+      "id": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "group": "sttabs",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "lane": "inbox-core",
+      "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-1",
+      "contributors": [
+        "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-1"
+      ],
+      "status": "blocked",
+      "reason": "T776: 태스크 result에 limits 기록이 필요합니다.",
+      "createdAt": "2026-12-29T07:39:50.310Z",
+      "startCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
+      "dispatch": {
+        "id": "b6c9608f-2db0-4443-8bf2-00f7321537f9",
+        "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-29T07:39:51.318Z",
+        "finishedAt": "2026-12-29T07:55:09.498Z",
+        "error": "T776: 태스크 result에 limits 기록이 필요합니다.",
+        "summary": "T776 구현 완료. `vibe inbox add`는 이제 주제(`--about`)와 `--why`·`--result`·`--detail`(또는 세 줄짜리 `--file`)을 받고, 단계는 CLI가 정한다. 빠지거나 잘못된 부분이 있으면 그 이름, 옵션 넷, 주제 목록을 알리고 거절한다. 단계 없이 저장된 줄은 그대로 읽히고 `none`으로 구분된다. `list`는 `--level`과 단계별 `counts`를 지원하고, status에도 단계와 주제가 나온다. CLI가 스스로 쓰는 줄도 모두 새 형식이다.\n\n검사: `vibe check --tier task`(lint와 영향 테스트 파일 49개)에서 765개 통과, 2개 실패였고 7개는 이름으로 빼고 돌렸다. 이 9개를 격리 환경 설정으로 다시 돌리니 7개는 통과했다. 나머지 2개는 시작 커밋에서도 똑같이 실패한다: `vibe-loop-coord`의 `--wait-event counts only…`, `vibe-loop-continuation`의 `a run that finishes its queue…`. `--wait-event finished`가 `finished`를 돌려주는데 테스트는 `stopped`를 기대한다. 이번 변경과 무관하지만 최종 관문에서 걸리므로 따로 고쳐야 한다. 전체 스위트는 돌리지 않았다.\n\ntouches 밖 수정: 완료기준과 합의된 빈틈 때문에 `src/vibe-loop.mjs`, `src/migrate.mjs`, `src/vibe.mjs`를 고쳤다. `src/work-wait.mjs`(거절되는 `--text`를 안내하던 문구), `src/loop-control.mjs`(80자 알림이 detail을 보여 줌), `src/external-wait.mjs`(until 패턴 공용화)도 고쳤다.\n\n남은 점: FORMAT·단위 계약·스킬 문구는 T789, `docs/cli.md`는 T797까지 옛 `--text` 형식이다. CLI가 스스로 쓰는 줄의 why·result는 cfg.lang이 아니라 영어 고정 문장이다. 임시 파일 정리는 권한이 거절되어 `/tmp/t776*`가 남아 있다."
+      }
     }
   ],
   "history": [
@@ -11293,6 +11309,537 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 822,
+      "at": "2026-12-29T07:39:47.743Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-29T07:39:47.164Z",
+            "finishedAt": "2026-12-29T07:39:47.541Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 823,
+      "at": "2026-12-29T07:39:47.943Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
+        "integratedAt": "2026-12-29T07:39:47.943Z"
+      }
+    },
+    {
+      "sequence": 824,
+      "at": "2026-12-29T07:39:50.310Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+        "group": "sttabs",
+        "taskId": "T776",
+        "tasks": [
+          "T776",
+          "T777",
+          "T778"
+        ],
+        "lane": "inbox-core",
+        "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-1",
+        "contributors": [
+          "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T07:39:50.310Z",
+        "startCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505"
+      }
+    },
+    {
+      "sequence": 825,
+      "at": "2026-12-29T07:39:50.874Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 826,
+      "at": "2026-12-29T07:39:51.318Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "b6c9608f-2db0-4443-8bf2-00f7321537f9",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T07:39:51.318Z"
+        }
+      }
+    },
+    {
+      "sequence": 827,
+      "at": "2026-12-29T07:39:51.385Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "b6c9608f-2db0-4443-8bf2-00f7321537f9",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T07:39:51.318Z"
+        }
+      }
+    },
+    {
+      "sequence": 828,
+      "at": "2026-12-29T07:39:51.990Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "d9f5b356-e149-44ac-9b4d-43663e720a18",
+          "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/reviewer-1",
+          "status": "reviewing",
+          "commit": "716540b137fe5ccf8ed05a89f0c8dd4bf58e8dcb",
+          "baseCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
+          "submissionId": "9f7a01d5-3776-4c04-8a53-80f89ea40c8b",
+          "createdAt": "2026-12-29T07:39:51.990Z"
+        }
+      }
+    },
+    {
+      "sequence": 829,
+      "at": "2026-12-29T07:39:52.709Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5bb27a40-6cec-4fba-b82a-da274ee9e075",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-29T07:39:52.709Z"
+        }
+      }
+    },
+    {
+      "sequence": 830,
+      "at": "2026-12-29T07:39:52.753Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5bb27a40-6cec-4fba-b82a-da274ee9e075",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-29T07:39:52.709Z"
+        }
+      }
+    },
+    {
+      "sequence": 831,
+      "at": "2026-12-29T07:40:45.157Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "d9f5b356-e149-44ac-9b4d-43663e720a18",
+          "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "커밋 716540b를 ee2259f와 비교해 T779·T780과 관련 SSOT를 검토했습니다. 설정 설명이 웹과 CLI에 표시되며, 이전 리뷰의 일반 출력 누락도 해결됐습니다. 워커의 영향 테스트와 lint 통과 기록을 확인했습니다. 브라우저 확인은 하지 않았고 최종 검증은 조정 호스트에 맡깁니다.",
+          "findings": [],
+          "commit": "716540b137fe5ccf8ed05a89f0c8dd4bf58e8dcb",
+          "baseCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
+          "submissionId": "9f7a01d5-3776-4c04-8a53-80f89ea40c8b",
+          "createdAt": "2026-12-29T07:39:51.990Z",
+          "finishedAt": "2026-12-29T07:40:45.157Z"
+        }
+      }
+    },
+    {
+      "sequence": 832,
+      "at": "2026-12-29T07:40:45.187Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "5bb27a40-6cec-4fba-b82a-da274ee9e075",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-29T07:39:52.709Z",
+          "finishedAt": "2026-12-29T07:40:45.187Z",
+          "error": null,
+          "summary": "커밋 716540b를 ee2259f와 비교해 T779·T780과 관련 SSOT를 검토했습니다. 설정 설명이 웹과 CLI에 표시되며, 이전 리뷰의 일반 출력 누락도 해결됐습니다. 워커의 영향 테스트와 lint 통과 기록을 확인했습니다. 브라우저 확인은 하지 않았고 최종 검증은 조정 호스트에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 833,
+      "at": "2026-12-29T07:40:45.325Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 834,
+      "at": "2026-12-29T07:40:47.087Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-29T07:40:46.526Z",
+            "finishedAt": "2026-12-29T07:40:46.928Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 835,
+      "at": "2026-12-29T07:40:47.281Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "7ac4e72fd150846596a33d7ca574e3c01755eb4f",
+        "integratedAt": "2026-12-29T07:40:47.281Z"
+      }
+    },
+    {
+      "sequence": 836,
+      "at": "2026-12-29T07:49:24.100Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 837,
+      "at": "2026-12-29T07:49:24.836Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-29T07:49:24.836Z"
+      }
+    },
+    {
+      "sequence": 838,
+      "at": "2026-12-29T07:49:24.878Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 839,
+      "at": "2026-12-29T07:49:25.581Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-29T07:49:25.581Z"
+      }
+    },
+    {
+      "sequence": 840,
+      "at": "2026-12-29T07:55:09.329Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 841,
+      "at": "2026-12-29T07:55:09.446Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T776: 태스크 result에 limits 기록이 필요합니다."
+      }
+    },
+    {
+      "sequence": 842,
+      "at": "2026-12-29T07:55:09.498Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "b6c9608f-2db0-4443-8bf2-00f7321537f9",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T07:39:51.318Z",
+          "finishedAt": "2026-12-29T07:55:09.498Z",
+          "error": "T776: 태스크 result에 limits 기록이 필요합니다.",
+          "summary": "T776 구현 완료. `vibe inbox add`는 이제 주제(`--about`)와 `--why`·`--result`·`--detail`(또는 세 줄짜리 `--file`)을 받고, 단계는 CLI가 정한다. 빠지거나 잘못된 부분이 있으면 그 이름, 옵션 넷, 주제 목록을 알리고 거절한다. 단계 없이 저장된 줄은 그대로 읽히고 `none`으로 구분된다. `list`는 `--level`과 단계별 `counts`를 지원하고, status에도 단계와 주제가 나온다. CLI가 스스로 쓰는 줄도 모두 새 형식이다.\n\n검사: `vibe check --tier task`(lint와 영향 테스트 파일 49개)에서 765개 통과, 2개 실패였고 7개는 이름으로 빼고 돌렸다. 이 9개를 격리 환경 설정으로 다시 돌리니 7개는 통과했다. 나머지 2개는 시작 커밋에서도 똑같이 실패한다: `vibe-loop-coord`의 `--wait-event counts only…`, `vibe-loop-continuation`의 `a run that finishes its queue…`. `--wait-event finished`가 `finished`를 돌려주는데 테스트는 `stopped`를 기대한다. 이번 변경과 무관하지만 최종 관문에서 걸리므로 따로 고쳐야 한다. 전체 스위트는 돌리지 않았다.\n\ntouches 밖 수정: 완료기준과 합의된 빈틈 때문에 `src/vibe-loop.mjs`, `src/migrate.mjs`, `src/vibe.mjs`를 고쳤다. `src/work-wait.mjs`(거절되는 `--text`를 안내하던 문구), `src/loop-control.mjs`(80자 알림이 detail을 보여 줌), `src/external-wait.mjs`(until 패턴 공용화)도 고쳤다.\n\n남은 점: FORMAT·단위 계약·스킬 문구는 T789, `docs/cli.md`는 T797까지 옛 `--text` 형식이다. CLI가 스스로 쓰는 줄의 why·result는 cfg.lang이 아니라 영어 고정 문장이다. 임시 파일 정리는 권한이 거절되어 `/tmp/t776*`가 남아 있다."
+        }
+      }
+    },
+    {
+      "sequence": 843,
+      "at": "2026-12-29T07:55:10.403Z",
+      "type": "group",
+      "group": "sttabs",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T07:38:29.342Z",
+          "stoppedAt": "2026-12-29T07:55:10.403Z",
+          "dispatched": 5,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+              "role": "worker",
+              "error": "T776: 태스크 result에 limits 기록이 필요합니다."
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]

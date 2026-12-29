@@ -40,13 +40,16 @@ export async function readProjectFiles(root) {
 
 // Pure. `global` is the text of the settings for every project. Without `project`, its files, the rows are those settings.
 export function settingRows({ global, project }, t) {
-  const every = effectiveSettings(global), { settings, errors } = project ? effectiveSettings(project.text, project.state, global) : every
+  // The settings for every project also hold the keys no project file takes.
+  const every = project ? effectiveSettings(global) : effectiveSettings(global, null, null, 'global')
+  const { settings, errors } = project ? effectiveSettings(project.text, project.state, global) : every
   return {
     settings: settings.map(({ key, value, source, note }, index) => {
       const lobbyOnly = Boolean(project) && forServer(key), { kind, values } = kindOf(key)
       const inherited = shown(key, project ? every.settings[index].value : SETTINGS[key].default)
-      return { key, group: SETTINGS[key].group, kind, values, value: lobbyOnly ? inherited : shown(key, value), own: !lobbyOnly && ['file', 'legacy-cfg'].includes(source),
-        inherited, confirm: SETTINGS[key].confirm ? t(...SETTINGS[key].confirm) : null, lobbyOnly, note }
+      const [en, ko] = SETTINGS[key].about
+      return { key, group: SETTINGS[key].group, kind, values, value: lobbyOnly ? inherited : shown(key, value), own: !lobbyOnly && (project ? ['file', 'legacy-cfg'] : ['global']).includes(source),
+        inherited, confirm: SETTINGS[key].confirm ? t(...SETTINGS[key].confirm) : null, lobbyOnly, note, about: { en, ko } }
     }),
     errors,
   }
@@ -129,6 +132,14 @@ export function create({ env, services, deps = {} }) {
     return list(null)
   }
 
+  // A key of this machine alone: no project file takes it, so the check of a project edit does not apply.
+  async function saveMachine({ key, value }) {
+    const { errors } = value === null ? { errors: [] } : parseSettings(`# SETTINGS\n- ${key}: ${value}\n`, undefined, 'global')
+    if (errors.length) throw refuse(400, errors.join('\n'), 'value')
+    await files(() => vibeSettings({ global: true, ...(value === null ? { unset: [key] } : { set: [`${key}=${value}`] }) }))
+    return list(null)
+  }
+
   return {
     /** @returns {Promise<import('./web-contract.mjs').SettingList>} */
     project: async id => list(await rootOf(id)),
@@ -147,6 +158,7 @@ export function create({ env, services, deps = {} }) {
     async saveEvery(body) {
       const { needsYes, ...asked } = await check(body, false)
       if (Object.hasOwn(CONNECTIONS, asked.key)) return inTurn(() => saveConnection(asked))
+      if (SETTINGS[asked.key].globalOnly) return inTurn(() => saveMachine(asked))
       return inTurn(async () => {
         const text = await files(readGlobalSettings)
         const { change, values } = planChange(asked, { text })

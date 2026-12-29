@@ -19,8 +19,10 @@ export type SettingRow = {
   confirm: string | null;
   /** In a project: a setting of the server, which only the lobby changes. */
   lobbyOnly: boolean;
-  /** The registry's own line, for a key the client has no text for. */
+  /** The line of the settings file, in English. */
   note: string;
+  /** What the value is and what a change does, one line of the text per line. */
+  about?: { en: string; ko: string };
 };
 export type SettingList = { settings: SettingRow[]; errors: string[] };
 /** `value` null removes the own value. */
@@ -42,7 +44,8 @@ const isValue = (value: unknown): value is SettingValue => typeof value === 'str
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 
 function readRow(data: unknown): SettingRow | undefined {
-  const { key, group, kind, values, value, own, inherited, confirm, lobbyOnly, note } = (data ?? {}) as Record<string, unknown>;
+  const { key, group, kind, values, value, own, inherited, confirm, lobbyOnly, note, about } = (data ?? {}) as Record<string, unknown>;
+  const { en, ko } = (about ?? {}) as Record<string, unknown>;
   if (typeof key !== 'string' || !key || !contract.settingKinds.includes(kind as string) || !isValue(value) || !isValue(inherited)) {
     return undefined;
   }
@@ -50,6 +53,7 @@ function readRow(data: unknown): SettingRow | undefined {
     key, group: text(group), kind: kind as Kind, value, inherited, own: own === true, lobbyOnly: lobbyOnly === true,
     values: Array.isArray(values) ? values.filter((item) => typeof item === 'string') : null,
     confirm: text(confirm) || null, note: text(note),
+    about: text(en) && text(ko) ? { en: text(en), ko: text(ko) } : undefined,
   };
 }
 
