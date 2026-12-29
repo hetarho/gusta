@@ -947,6 +947,37 @@ test('run 추천은 형식만 오류로 보고(필드 없음·-·done 아카이�
   }
 })
 
+// ARCH-54. Each row: ID, st, lane, dep, touches.
+test('dep 없이 같은 파일을 적은 lane 둘은 검토 후보 한 줄이고, 종료 코드는 그대로다', async () => {
+  const overlaps = async (rows) => {
+    const state = STATE.replace('| T002 | api | ARCH | T001 | todo |', rows.map(([id, st, , dep]) => `| ${id} | api | ARCH | ${dep} | ${st} |`).join('\n'))
+    const tasks = Object.fromEntries(rows.map(([id, st, lane, dep, touches]) => [`${id}.api.md`,
+      T002.replace('T002', id).replace('st:todo', `st:${st}`).replace('dep:T001', `dep:${dep} | touches:${touches} | lane:${lane}`)]))
+    return withFixture({ state, tasks }, async (root) => {
+      const result = await lintSpec({ targetRoot: root })
+      assert.deepEqual([result.ok, result.errors], [true, []])
+      return result.reviewHints.filter((hint) => hint.includes('↔')).map((hint) => hint.split(' — ')[0])
+    })
+  }
+  const said = (left, right, files) => [`${left} ↔ ${right}: dep 없이 같은 파일을 적었습니다: ${files}`]
+  // One line a pair: the tasks that share, every shared file once, test paths and directories included.
+  assert.deepEqual(await overlaps([
+    ['T002', 'todo', 'one', '-', 'src/a.ts spec/STATE.md'], ['T003', 'todo', 'one', '-', 'src/a.ts test/'], ['T004', 'todo', 'one', '-', 'src/b.ts'],
+    ['T005', 'doing@261229.k3f9', 'two', '-', 'src/a.ts test/a.test.ts spec/STATE.md'],
+  ]), said('lane:one (T002 T003)', 'lane:two (T005)', 'src/a.ts test/a.test.ts'))
+  // A task without a lane is its own unit, and a blocked one is open.
+  assert.deepEqual(await overlaps([['T002', 'todo', '-', '-', 'src/a.ts'], ['T003', 'blocked@261229', '-', '-', 'src/a.ts']]), said('T002', 'T003', 'src/a.ts'))
+  // One lane, shared records, no declaration, and an order in either direction or through another unit.
+  for (const rows of [
+    [['T002', 'todo', 'one', '-', 'src/a.ts'], ['T003', 'todo', 'one', '-', 'src/a.ts']],
+    [['T002', 'todo', 'one', '-', 'spec/STATE.md spec/reports/x.md'], ['T003', 'todo', 'two', '-', 'spec/STATE.md spec/reports/x.md']],
+    [['T002', 'todo', 'one', '-', '-'], ['T003', 'todo', 'two', '-', '-']],
+    [['T002', 'todo', 'one', '-', 'src/a.ts'], ['T003', 'todo', 'two', 'T002', 'src/a.ts']],
+    [['T002', 'todo', 'one', 'T003', 'src/a.ts'], ['T003', 'todo', 'two', '-', 'src/a.ts']],
+    [['T002', 'todo', 'one', '-', 'src/a.ts'], ['T003', 'todo', '-', 'T002', 'src/b.ts'], ['T004', 'todo', 'two', 'T003', 'src/a.ts']],
+  ]) assert.deepEqual(await overlaps(rows), [], JSON.stringify(rows))
+})
+
 test('spec/reports/의 파일은 어떤 모습이어도 검사하지 않는다', async () => {
   await withFixture({}, async (root) => {
     const before = await lintSpec({ targetRoot: root })
