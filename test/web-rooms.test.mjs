@@ -1026,6 +1026,7 @@ test('with the two users a room starts its coordinator as the project user and w
 
 test('a project room opens a tool with a sign-in of its own only when the project user is signed in', { skip: process.platform === 'win32' }, async t => {
   const agy = setup(t, { orchestrator: 'agy', ...projectUser(t).options })
+  writeFileSync(path.join(agy.root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: agy\n- agents: agy,claude\n')
   await assert.rejects(agy.rooms.receive(agy.id, { type: 'models' }), /agy.*(not signed in for rooms.*accounts view|작업방용으로 로그인.*계정 화면)/)
   assert.deepEqual(agy.log, [])
   const unset = setup(t, { orchestrator: 'off', ...projectUser(t).options })
@@ -2196,6 +2197,7 @@ test('a room that opens with another tool says so, and one that cannot open has 
   assert.equal((await rooms.model(id)).model, 'opus')
 
   const closed = setup(t, { orchestrator: 'agy', ...(process.platform === 'win32' ? { projectAccess: async () => { throw new Error('no') } } : projectUser(t).options) })
+  writeFileSync(path.join(closed.root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: agy\n- agents: agy,codex,claude\n')
   assert.deepEqual(await closed.rooms.model(closed.id), modelState(null, null, [], { claude: 'not-installed', codex: 'not-installed', ...(process.platform === 'win32' ? {} : { agy: 'signed-out-in-rooms' }) }))
 })
 
@@ -2495,6 +2497,139 @@ test('automatic leaves a tool whose accounts are all at their limit, returns aft
   await full(100, 'codex')
   await turn('six')
   assert.deepEqual([providers().length, received.at(-1).text], [3, 'six'], 'the tool itself says when its limit ends')
+})
+
+// A room of two tools whose stored paces a test sets, in percent a day, by a weekly window that resets in five days.
+async function pacedTools(t, options) {
+  const asked = [], room = twoTools(t, options), day = 86400000
+  const { accountSignIn } = room.context.deps
+  room.context.deps.accountSignIn = (...args) => { asked.push(args[0]); return accountSignIn(...args) }
+  execFileSync('git', ['init', '-q', room.root])
+  const runtime = await limitsRuntime(room.root)
+  return { ...room, asked, providers: () => room.opened().map(({ provider }) => provider),
+    turn: async text => { await room.say(text); room.emit({ type: 'answer', text: 'done' }) },
+    record: async paces => {
+      const resetAt = new Date(Date.now() + 5 * day).toISOString()
+      for (const [tool, pace] of Object.entries(paces)) for (const account of labelsOf(tool)) {
+        await recordUsage(runtime, { tool, account, percent: 100 - pace * 5, resetAt, windows: [{ spanMs: 7 * day, percent: 100 - pace * 5, resetAt }] })
+      }
+    } }
+}
+
+test('automatic leaves a default tool under 7% a day for one with twice its pace, stays there at 8 and returns at 10', async t => {
+  const { id, rooms, opened, providers, asked, turn, record } = await pacedTools(t)
+  await record({ claude: 8, codex: 18 })
+  await turn('one')
+  await record({ claude: 6.5, codex: 12 })
+  await turn('two')
+  assert.deepEqual([providers(), asked], [['claude'], []], 'nothing is asked while no tool has twice the pace')
+  await record({ codex: 14 })
+  await turn('three')
+  assert.deepEqual([providers(), (await rooms.model(id)).tool], [['claude', 'codex'], 'codex'])
+  await record({ claude: 8 })
+  await turn('four')
+  assert.deepEqual(providers(), ['claude', 'codex'])
+  await record({ claude: 10 })
+  await turn('five')
+  assert.deepEqual(providers(), ['claude', 'codex', 'claude'])
+  await record({ claude: 8 })
+  await turn('six')
+  assert.equal(providers().length, 3, 'it returned')
+  assert.equal(new Set(opened().map(({ conversation }) => conversation)).size, 1)
+})
+
+test('a conversation stays on the tool it moved to after a stop and after its engine ended, until the owner sets it to automatic again', async t => {
+  const { id, rooms, engines, emit, providers, say, turn, choose, record } = await pacedTools(t)
+  await record({ claude: 5, codex: 14 })
+  await say('one')
+  await record({ claude: 8 })
+  await rooms.receive(id, { type: 'interrupt' })
+  emit({ type: 'answer', text: 'stopped', error: true })
+  await turn('after the stop')
+  assert.deepEqual(providers(), ['codex'])
+  emit({ type: 'fatal', text: 'ended' })
+  await turn('two')
+  assert.deepEqual([providers(), engines[0].disposed], [['codex', 'codex'], true])
+  await choose(null)
+  await turn('three')
+  assert.equal(providers().at(-1), 'claude')
+})
+
+test('an engine opened for a chosen tool that automatic takes too counts as moved to', async t => {
+  const { providers, turn, choose, record } = await pacedTools(t)
+  await record({ claude: 5, codex: 14 })
+  await choose('codex')
+  await turn('one')
+  await choose(null)
+  await turn('two')
+  await record({ claude: 8 })
+  await turn('three')
+  assert.deepEqual(providers(), ['codex'])
+})
+
+test('a new engine that does not open leaves the conversation on its default tool', async t => {
+  let fails = true
+  const { say, providers, turn, record } = await pacedTools(t, { onOpen: ({ provider }) => { if (provider === 'codex' && fails) throw new Error('no start') } })
+  await record({ claude: 8, codex: 14 })
+  await turn('one')
+  await record({ claude: 5 })
+  await assert.rejects(say('two'), /no start/)
+  fails = false
+  await record({ claude: 8 })
+  await turn('three')
+  assert.deepEqual(providers(), ['claude', 'codex', 'claude'])
+})
+
+test('a turn, a run and an open proposal keep their engine when the default tool falls short', async t => {
+  const { engines, emit, say, providers, record } = await pacedTools(t)
+  await record({ claude: 8, codex: 14 })
+  await say('one')
+  await record({ claude: 5 })
+  await say('passed on')
+  emit({ type: 'answer', text: 'done' })
+  emit({ type: 'run', state: 'working', status: null })
+  await say('how far')
+  emit({ type: 'answer', text: 'plan', approval: { id: 'a' } })
+  emit({ type: 'run', state: 'ended', summary: null })
+  await say('wait')
+  assert.equal(engines.length, 1)
+  emit({ type: 'answer', text: 'done', approval: null })
+  await say('go on')
+  assert.deepEqual(providers(), ['claude', 'codex'])
+})
+
+for (const photos of [false, true]) {
+  test(`what waits ${photos ? 'with' : 'without'} photos goes to the tool with room`, async t => {
+    const given = { entries: [{ id: 'p', text: 'look', images: [{ mediaType: 'image/png' }] }], images: ['staged'] }
+    const { log, engines, received, frames, emit, say, providers, record } = await pacedTools(t, { onReceive: (frame, emit) =>
+      emit(frame.type === 'withdraw' ? { type: 'waiting', id: frame.id, withdrawn: true } : { type: 'start', text: frame.text }) })
+    await record({ claude: 8, codex: 14 })
+    await say('one')
+    if (photos) photoWaits(emit)
+    else emit({ type: 'waiting', id: 'w', text: 'look' })
+    engines[0].given = given
+    await record({ claude: 5 })
+    emit({ type: 'answer', text: 'done' })
+    assert.equal(await log.at(-1)[1].mayDeliver(), false)
+    for (let n = 0; photos ? !engines[1]?.carried : received.at(-1).text !== 'look'; n++) {
+      assert.ok(n < 200, JSON.stringify(frames()))
+      await settled()
+    }
+    assert.deepEqual([providers(), engines.map(({ disposed }) => disposed)], [['claude', 'codex'], [true, false]])
+    if (photos) assert.equal(engines[1].carried, given)
+    // It was remembered as the engine took over.
+    emit({ type: 'answer', text: 'done' })
+    await record({ claude: 8 })
+    await say('next')
+    assert.equal(providers().length, 2)
+  })
+}
+
+test('an orchestrator setting outside the policy gives way to the first signed-in tool of the policy', async t => {
+  const { root, providers, turn } = await pacedTools(t)
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: codex\n')
+  await turn('one')
+  assert.deepEqual(providers(), ['codex'])
 })
 
 test('automatic passes over a tool that the project has no GUSTA for', async t => {
@@ -2987,6 +3122,7 @@ test('a cut turn goes on in the workspace its session started in for a tool that
   ]) {
     const name = JSON.stringify([tool, session, there])
     const { id, root, context, rooms, restart, log, last, emit } = setup(t, { orchestrator: tool, accountSignIn: async () => true })
+    writeFileSync(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n\n- orchestrator: ${tool}\n- agents: agy,claude\n- permission-mode: acceptEdits\n`)
     mkdirSync(path.join(root, '.agents/skills/gusta'), { recursive: true })
     writeFileSync(path.join(root, '.agents/skills/gusta/SKILL.md'), '')
     await rooms.receive(id, { type: 'send', text: 'one' })
