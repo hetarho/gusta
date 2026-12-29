@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| taskenv | srv2304254 | autopilot | 2026-12-29T01:01Z | 2026-12-29T01:04Z | T742 | gusta-session-start-taskenv-3d42e401 | af39eede58aa | dfb810ab69fadb804d85c625 |
+| taskenv | srv2304254 | autopilot | 2026-12-29T01:01Z | 2026-12-29T01:04Z | - | gusta-session-start-taskenv-3d42e401 | 71005487e73c | dfb810ab69fadb804d85c625 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -812,8 +812,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T740 | taskenv | gusta-session-start-taskenv-3d42e401 | 71005487e73c | 2026-12-29T01:04Z |
+| T742 | taskenv | gusta-session-start-taskenv-3d42e401 | 71005487e73c | 2026-12-29T01:04Z |
 
 ## log
+- 261229 T742 done
 - 261229 T740 done
 - 261229 gusta-update-ssot ARCH start
 - 261229 T752 done
@@ -833,4 +835,3 @@ gusta-kind: sessions
 - 261228 T739 done
 - 261228 T739 done
 - 261228 T735 done
-- 261228 T731 done
