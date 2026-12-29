@@ -828,6 +828,7 @@ gusta-kind: sessions
 | T764 | exacc | gusta-session-start-exacc-bb9162b7 | 599520a97d96 | 2026-12-29T03:30Z |
 
 ## log
+- 261229 gusta-update-ssot WEB start
 - 261229 T764 done
 - 261229 T760 done
 - 261229 T761 done
@@ -847,4 +848,3 @@ gusta-kind: sessions
 - 261229 fix web attach: a browser step without an answer no longer leaves an image preparing for ever
 - 261229 fix web composer: a pasted screenshot attaches like a chosen photo
 - 261229 T755 done
-- 261229 T754 done
