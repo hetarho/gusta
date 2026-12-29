@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T14:14Z | T855 | gusta-session-start-yamrun1-bd521590 | 0cd20d68ecde | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T14:14Z | - | gusta-session-start-yamrun1-bd521590 | 0cd20d68ecde | b1a81a369dd0099ed371abba |
 | cutturn | srv2304254 | autopilot | 2026-12-29T14:06Z | 2026-12-29T14:06Z | - | gusta-session-start-cutturn-b03e714b | f776cf09a86e | fa68ee27467d763c648fe7a4 |
 
 ## inbox
@@ -62,8 +62,10 @@ gusta-kind: sessions
 | T839 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a568192cec33 | 2026-12-29T13:53Z |
 | T806 | yamrun1 | gusta-session-start-yamrun1-bd521590 | ae7afd9bc102 | 2026-12-29T13:59Z |
 | T810 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 5919516b63a5 | 2026-12-29T14:06Z |
+| T855 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 0cd20d68ecde | 2026-12-29T14:14Z |
 
 ## log
+- 261229 T855 done
 - 261229 gusta-create-task WEB-9 ARCH-8 ARCH-13 -> T852 T853
 - 261229 ideation chat-cache-clock converted; WEB r101 → T840 T841
 - 261229 gusta-update-ssot WEB ARCH start
@@ -83,4 +85,3 @@ gusta-kind: sessions
 - 261229 T809 done
 - 261229 T829 done
 - 261229 T813 done
-- 261229 T835 done
