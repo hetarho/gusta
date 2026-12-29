@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r99 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r100 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -20,7 +20,7 @@ gusta-first: [1, 2, 5]
   - While that conversation's turn or run works →=ARCH-13 or it needs an answer, the hand-over opens a new conversation in the room and goes there →=WEB-39. The working conversation gets nothing. ← a request must not wait for work it has nothing to do with, and working work is steered in its own conversation →=WEB-3
   - The lobby tells the owner which conversation took the hand-over and whether it was opened for it.
 - WEB-3 [o] The web client has a lobby and one room per project.
-  - Lobby: the owner's conversations with the hyper orchestrator →=WEB-39. A conversation is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15. The owner's own choice for a conversation comes first →=WEB-38.
+  - Lobby: the owner's conversations with the hyper orchestrator →=WEB-39. A conversation is one coordinator session →=ARCH-12, run by the tool that the `orchestrator` setting, the `agents` policy and the stored usage choose →=ARCH-52. The owner's own choice for a conversation comes first →=WEB-38.
   - Room: the project's Chat conversations, each with a coordinator session of its own →=ARCH-12 →=WEB-39. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
   - A room shows messages formatted from text →=ARCH-11, the turn's plan →=ARCH-8, questions with option buttons →=ARCH-23, the run band and its Stop →=ARCH-13, sketches and showcases.
 - WEB-4 [o] Notices reach the lobby without a model call.
@@ -465,7 +465,7 @@ gusta-first: [1, 2, 5]
   - Movement never holds back a press. The focus goes into an opened panel or sheet and returns to what opened it.
   - With reduced motion →~WEB-10 a surface appears by a short fade or at once, and nothing slides, tilts or springs.
 - WEB-38 [o] The owner chooses the orchestrator's tool and model in each conversation of the lobby and of a room, at any time.
-  - The tool is automatic or one tool that can run in that place: installed, signed in, allowed by the `agents` policy →=ARCH-15 and, in a room, usable by a project session →=ARCH-18. Automatic is the default and means the tool that the `orchestrator` setting and the policy choose.
+  - The tool is automatic or one tool that can run in that place: installed, signed in, allowed by the `agents` policy →=ARCH-15 and, in a room, usable by a project session →=ARCH-18. Automatic is the default and means the tool that the `orchestrator` setting, the policy and the stored usage choose →=ARCH-52.
   - The model is automatic or one model that the conversation's tool lists. Automatic is the default and means the tool's own setting.
   - The conversation has no control for the effort. The orchestrator runs at the effort the owner sets for coordinators →=ARCH-15, and without one at the tool's own effort.
   - The control stands in the input box →=WEB-23 of the lobby and of a room's Chat view, before voice mode. It is about the conversation that is shown. ← a mark at the title read as a way to change the project, and other assistants keep the model at the input
@@ -480,7 +480,7 @@ gusta-first: [1, 2, 5]
   - A choice of tool or model applies from the next turn of the same conversation, the coordinator's Yammy turn included. A turn that works is not interrupted and keeps its tool and its model, also for a message passed to it →=ARCH-13. The sheet says so while a turn works.
   - A change of tool continues the conversation from its saved history →=ARCH-12, in a new session of that tool. The sheet says so before the owner chooses. ← a native session belongs to one tool
   - A chosen tool is never left for another tool. When every account of it is at a limit →=ARCH-16 or its sign-in ended, the turn is refused with the reason and the sheet in reach →=WEB-13, and the message returns to the input box →=WEB-35. ← an explicit choice outranks the switch rule
-  - With automatic the conversation moves between tools as the policy's switch rule says →=ARCH-15.
+  - With automatic the conversation moves between tools by the stored usage, between two messages only →=ARCH-52.
   - A change of model keeps the conversation's native session and its history →=ARCH-12. It never starts a new session and never replaces the history with a summary. ← a coordinator that lost the context is worse than one on the wrong model
   - Back to automatic, the session goes on with the model of the tool's own setting, read without a model call. If that cannot be read, it goes on with the model it last ran and the conversation says so. ← a resumed session otherwise stays on its last model (measured 261224 with Claude Code 2.1.357 and codex-cli 0.179.0)
   - Each conversation has a choice of its own, kept on the server. Changing it changes no other conversation. Every paired device shows the same one. It survives a restart and the closing of the tab, and ends when the project is removed. It is never written to a project's SETTINGS.
@@ -998,6 +998,7 @@ gusta-first: [1, 2, 5]
 - external reconnect: session ends by its idle time → external page(Reconnect) → trusted device(notification → confirmation number) → owner(approve ⇒ new session with the same scope | refuse ⇒ code again | no answer ⇒ asks again, 3 in a row ⇒ code again)
 - external rights: external session commands a room ⇒ room marked → project asks → card(always allow not applied) → trusted device answers → trusted device closes the marked conversations and starts a new one ⇒ mark ends
 - orchestrator choice: owner(model control in the input box) → sheet(tool: automatic | one that can run · model: automatic | one of the tool) → kept on the server → next turn(model ⇒ same native session | tool ⇒ new session from the saved history)
+- automatic orchestrator: message → stored usage(default tool short, another with twice its pace | default tool at its limit) → other tool(new session from the saved history) → later message(default tool has room again) ⇒ back
 - entering a conversation: owner(opens | reloads) → newest turns(read fails | no answer ⇒ tried again, says it may be behind) → scrolls back ⇒ earlier turns join above
 - status: turn works → pill(what it does now | steps | Stop) → owner(presses it) → sheet(times | plan | Stop)
 - toast: notice(passing ⇒ leaves | warning that lasts ⇒ rests as a coin → press ⇒ told again → reason gone ⇒ ends)
@@ -1033,6 +1034,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r100 261229 WEB-3✎ WEB-38✎ Automatic moved between tools by the policy's switch rule alone → also by the pace of the accounts →~ARCH-52.
 - r99 261229 WEB-59✎ Only the kept browser keys were named → also the rule for a key that is new, with `gusta:status-tab`.
 - r98 261229 WEB-39✎ Every open question of a delegated run counted as one to the owner → while its coordinator answers, one line says that the coordinator is handling it.
 - r97 261229 WEB-64✎ The tab opened when the agents begin to talk → when the run starts. Added: the request for an improvement without a screen, one notice for each run, a room held between two turns.
