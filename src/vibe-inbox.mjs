@@ -286,14 +286,15 @@ async function undoAnswer(options, target) {
     ...(wrote ? { note: '활동 기록은 20줄만 남으므로, 이 답의 기록에 밀려난 예전 줄은 돌아오지 않습니다.' } : {}), coordination: written.coordination }
 }
 
-// requests: what the answers left for planning. --take gives them as one request text and removes them, in one event.
+// requests: what the answers left for planning, also as one request text: a start previews its run with it before it
+// takes them. --take removes them, in one event, and gives the text of what it removed.
 async function waitingRequests(options, target) {
   const lang = cfgOf(target.text).get('lang')
   const shown = (requests) => requests.map(({ entry, ...request }) => ({ ...request, entry, text: requestText({ ...request, entry }, lang) }))
   const { sessions, coordination } = await target.read()
   if (!options.take) {
     const requests = shown(requestEntries(sessions.requests))
-    return { schemaVersion: 1, ok: true, count: requests.length, requests, coordination }
+    return { schemaVersion: 1, ok: true, count: requests.length, text: takenText(requests, lang), requests, coordination }
   }
   const written = await target.write((current) => applyEvent(current, { type: 'requests-take' }),
     { message: ({ requests }) => takeMessage([...new Set(requests.map(({ answerId }) => answerId))]), flush: 'unregistered' })

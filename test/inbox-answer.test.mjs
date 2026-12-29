@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { answerPlan } from '../src/inbox-answer.mjs'
 import { EMPTY_SESSIONS, applyEvent, inboxEntries, mergeSessions, readSessions } from '../src/coord-doc.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { vibeStatus } from '../src/vibe.mjs'
-import { fixture, git, machines } from './helpers/vibe-fixture.mjs'
+import { execute, fixture, git, machines } from './helpers/vibe-fixture.mjs'
 import { saidText } from './helpers/inbox.mjs'
 
+const bin = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const clock = { coord: { now: () => new Date('2026-10-13T07:44:00Z') } }
 const line = (kind, refs, detail, about = 'upkeep') => `- 261012 ${kind} ${refs}: ${saidText(detail, about)}`
 const until = ' — until@host: `true`'
@@ -101,7 +103,9 @@ test('approve and reject by id are one event each; undo puts the lines back wher
   assert.deepEqual([doc.inbox, doc.requests.length, doc.log], [[lines[0], lines[1], lines[2], lines[4]], 1, []])
   await assert.rejects(run('undo', { answer: approved.answerId }), /이미 되돌린/)
   await assert.rejects(run('undo', { answer: 'deadbeef' }), /그 답이 없습니다/)
+  const waiting = await run('requests')
   const taken = await run('requests', { take: true })
+  assert.equal(taken.text, waiting.text)
   assert.match(taken.text, /^1\. 소유자가 이 결정을 거절했다\..*반영됐다[\s\S]*fourth$/)
   assert.deepEqual([taken.taken, (await inboxOf(root)).requests, (await run('requests', { take: true })).taken], [1, [], 0])
   await assert.rejects(run('undo', { answer: rejected.answerId }), /기획이 이미 가져가/)
@@ -127,8 +131,13 @@ test('a level is answered only after its counts, never level 1 or a line without
 test('a request reaches the other device, and what it took there cannot be taken back here', async (t) => {
   const { a, b } = await machines(t)
   const here = cli(a), there = cli(b)
-  const [id] = await seed(here, [line('parked', 'T001', 'a')])
-  const { answerId } = await there('approve', { id: [id] })
-  assert.deepEqual([(await here('approve', { id: [id] })).entries[0].reason, (await here('requests', { take: true })).taken], ['missing', 1])
+  const [id, other] = await seed(here, [line('parked', 'T001', 'a'), line('suggest', '-', 'b')])
+  const { answerId } = await there('approve', { id: [id, other] })
+  assert.equal((await here('approve', { id: [id] })).entries[0].reason, 'missing')
+  // What a start reads through the CLI, before it takes anything, is the whole request text that taking gives.
+  const read = JSON.parse((await execute(process.execPath, [bin, 'vibe', 'inbox', 'requests', '--target', a])).stdout)
+  assert.match(read.text, /^1\. [\s\S]*\n2\. [\s\S]*suggest/)
+  const taken = await here('requests', { take: true })
+  assert.deepEqual([taken.taken, taken.text], [2, read.text])
   await assert.rejects(there('undo', { answer: answerId }), /기획이 이미 가져가/)
 })
