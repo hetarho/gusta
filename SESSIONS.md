@@ -830,6 +830,7 @@ gusta-kind: sessions
 - 261229 decided WEB-45: 결정함 화면 세부(요청문에 없음) → 단계 없는 옛 줄은 Level 4 뒤의 자기 탭에 모아 `아직 단계가 없음`으로 보이고 전부 승인이 없다. 요청이 쌓이면 개수를 보이고, 누르면 기획 시작 문장이 입력창에 들어간다(보내지 않음) (alt: 옛 줄을 Level 4에 섞는다 | 요청을 따로 보이지 않는다)
 - 261229 decided WEB-44: 설정 설명 글을 어디에 두나 → 설정 레지스트리(src/settings.mjs)에 영어·한국어로 두고 `vibe settings`도 같은 글을 보인다. 웹 클라이언트는 자기 설명 글을 갖지 않는다 (alt: 웹 클라이언트 문자열에 둔다) ← 화면 없이 쓰는 사람도 같은 설명을 받아야 한다(ARCH-43)
 - 261229 decided T786: 태스크를 줄기로 나눈 방식 → 24개(T771~T794), 줄기 7개. core-status·report-readers·inbox-core·settings-text·web-chrome은 바깥 의존 없이 동시에 시작한다. 웹 클라이언트 줄기들은 문자열 파일 하나(web/src/i18n/strings.ts)를 함께 고쳐서 web-chrome 뒤에 web-views가 이어진다 (alt: 문자열을 먼저 한 태스크로 모두 넣는다) ← 뒤 태스크가 필요한 글을 미리 다 알 수 없다
+- 261229 decided T796: 보고서가 쥐고 있던 gusta-self-improve-remote의 주기 상태(마지막 관찰 커밋·시각, 하루 사용 분, 이어 갈 지점)를 어디에 두나 → 그 주기가 이미 쓰는 리뷰 문서 spec/review/<slug>.md의 notes에 둔다. 새 파일은 만들지 않는다 (alt: Git 디렉터리의 실행 기록 | 결정함 줄) ← 실행 기록은 그 기기에만 있고, 리뷰 문서는 원격으로 함께 간다
 
 ## log
 - 261229 sketch yammy-proposals start
