@@ -14,6 +14,7 @@ import { fixture, git } from './helpers/work-fixture.mjs'
 const TOOL = { installed: true, loggedIn: true, models: ['sonnet', 'opus'].map(model => ({ model, efforts: ['low', 'high'], context: null })) }
 const catalog = async () => buildCatalog({ claude: TOOL, codex: { ...TOOL, models: [] } }, ['claude', 'codex'])
 
+const OWNED = 'claude:own,codex:own'
 // models: SETTINGS agents-models, both tools by difficulty unless a test says otherwise.
 async function setup(t, models = 'claude:difficulty,codex:difficulty') {
   const { root, temporary } = await fixture(t)
@@ -218,10 +219,10 @@ test('a scout with no route above the failed one ends with the reason and never 
 })
 
 test('at the tools own setting a failed scout runs on another tool, or once more on the same one, and a named difficulty is refused', async t => {
-  const moved = await repeats(t, [new Error('boom'), 'found'], '-')
+  const moved = await repeats(t, [new Error('boom'), 'found'], OWNED)
   await workScout(moved.options, moved.deps)
   assert.deepEqual(moved.calls.map(call => call.route), [['claude', null, null], ['codex', null, null]])
-  const alone = await repeats(t, [new Error('boom'), 'found'], '-')
+  const alone = await repeats(t, [new Error('boom'), 'found'], OWNED)
   const result = await workScout(alone.options, { ...alone.deps, catalog: async () => buildCatalog({ claude: TOOL }, ['claude']) })
   assert.deepEqual([alone.calls.map(call => call.route), result.summary], [[['claude', null, null], ['claude', null, null]], 'found'])
 
@@ -241,7 +242,7 @@ test('at the tools own setting a failed scout runs on another tool, or once more
   assert.deepEqual([pinned.model, pinned.effort, effort.model, effort.effort, full.model, full.effort, unread.model, unread.effort], ['opus', null, null, 'high', 'opus', 'high', null, null])
   assert.deepEqual(written, [])
   for (const extra of [{}, { providers: 'codex,claude' }, { dryRun: true }]) {
-    const refused = await repeats(t, ['never'], '-')
+    const refused = await repeats(t, ['never'], OWNED)
     await assert.rejects(workScout({ ...refused.options, ...extra, difficulty: 'hard' }, refused.deps), /난이도 hard.*:difficulty/)
     assert.equal(refused.calls.length, 0)
   }
@@ -396,7 +397,7 @@ test('a pinned effort keeps the model the tool would run without it, by difficul
 })
 
 test('at the tools own setting a pinned effort goes with no model, refused only when no listed model takes it', async t => {
-  const { slots } = await pins(t, '-')
+  const { slots } = await pins(t, OWNED)
   assert.deepEqual(await slots({ effort: 'max' }), [['claude', null, 'max']])
   assert.deepEqual(await slots({ effort: 'ultra' }), [['codex', null, 'ultra']])
   await assert.rejects(slots({ effort: 'ultra', provider: 'claude' }), /--effort ultra.*claude의 effort는 low\|medium\|high\|xhigh\|max\./)

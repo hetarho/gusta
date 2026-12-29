@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { compareRuns, compareTaskChecks } from '../src/task-check-compare.mjs'
 import { lastTaskRuns, recordedCheck, runCheck } from '../src/vibe-check.mjs'
-import { worktreeHome } from '../src/work-runtime.mjs'
+import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 
 // check.mjs prints one failed test per name in failing.txt, or only fails when the file says so.
@@ -119,4 +119,26 @@ test('a recorded run keeps what a comparison needs: the command as written, its 
   assert.equal(last.command, 'a\nb'); assert.equal(last.diffBase, 'x')
   assert.deepEqual(recordedCheck('verification-plan:spec/checks.json#task'), { plan: 'spec/checks.json' })
   assert.deepEqual(recordedCheck('npm test'), { command: 'npm test' })
+})
+
+test('the earlier commit runs with the preload of its own test script, and an answer stored without it is not used', async (t) => {
+  const p = await project(t, [], [])
+  const runner = process.env.NODE_TEST_CONTEXT
+  delete process.env.NODE_TEST_CONTEXT
+  t.after(() => { if (runner !== undefined) process.env.NODE_TEST_CONTEXT = runner })
+  const script = (preload) => writeFile(path.join(p.root, 'package.json'), JSON.stringify({ scripts: { test: `node --test --import ./${preload}` } }))
+  await script('earlier.mjs')
+  await writeFile(path.join(p.root, 'earlier.mjs'), 'globalThis.preloaded = true\n')
+  await writeFile(path.join(p.root, 'a.test.mjs'), "import test from 'node:test'\nimport assert from 'node:assert/strict'\ntest('needs the preload', () => assert.equal(globalThis.preloaded, true))\n")
+  await git(p.root, 'add', '-A'); await git(p.root, 'commit', '-qm', 'earlier')
+  const before = await git(p.root, 'rev-parse', 'HEAD')
+  await script('later.mjs')
+  const command = 'node --test a.test.mjs'
+  const file = path.join(runtimeRoot(await inspectWorkspace({ targetRoot: p.root })), 'task-check-answers.json')
+  await mkdir(path.dirname(file), { recursive: true })
+  const stale = [before, command, before].join('\u0000')
+  await writeFile(file, JSON.stringify({ schemaVersion: 1, entries: { [stale]: { ok: false, failedNames: ['needs the preload'] } } }))
+  const run = { ...p.run, command, failedNames: ['needs the preload'], diffBase: before }
+  const answer = await compareTaskChecks({ targetRoot: p.root, runs: [run], before })
+  assert.deepEqual([answer.added, answer.older, answer.notCompared], [[{ command, test: 'needs the preload' }], [], []])
 })

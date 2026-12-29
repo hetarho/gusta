@@ -70,15 +70,15 @@ export function SettingSheet({ lang, sheet, edit, save, close }: {
                       <small><SignInState lang={lang} state={available ? 'in' : 'out'}
                         text={available ? undefined : t(lang, 'checkSignIn')} />{figure && ` · ${figure}`}</small>
                       <select aria-label={fill(t(lang, 'modelFor'), { tool: toolName(tool) })}
-                        // A saved choice can be cleared without a list.
-                        disabled={!available || (!models.length && model === null) || busy} value={chosen ?? ''}
+                        // By difficulty without a list runs the tool's own setting. Any other choice can be changed.
+                        disabled={!available || (!models.length && model === BY_DIFFICULTY) || busy} value={chosen ?? ''}
                         onChange={({ target }) => edit({ models: { ...sheet.models, [tool]: target.value || null } })}>
                         <option value="">{own ? fill(t(lang, 'ownSettingModel'), { model: own.name }) : t(lang, 'ownSetting')}</option>
                         <option value={BY_DIFFICULTY}>{t(lang, 'byDifficulty')}</option>
                         {models.map((value) => <option key={value} value={value}>{names?.[value] ?? value}</option>)}
                         {unlisted && <option value={unlisted}>{gone ? fill(t(lang, 'goneModel'), { model: unlistedName! }) : unlistedName}</option>}
                       </select>
-                      {chosen === BY_DIFFICULTY && <small className="block">{t(lang, 'byDifficultyNote')}</small>}
+                      {chosen === BY_DIFFICULTY && models.length > 0 && <small className="block">{t(lang, 'byDifficultyNote')}</small>}
                       {gone && chosen === gone && <small className="block">{t(lang, 'goneModelNote')}</small>}
                       {unavailable && <small>{t(lang, unavailable)}</small>}
                     </li>

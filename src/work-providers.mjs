@@ -7,7 +7,7 @@ import { readSettings, AGENT_TOOLS } from './settings.mjs'
 import { PROVIDERS } from './providers.mjs'
 import { agentCatalog, capability, costOrder, familyTier, modelFamily } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
-import { BY_DIFFICULTY, OWN_SETTING, effortsFromSettings, modelsFromSettings, parsePreferences, policyFromSettings } from './agent-policy.mjs'
+import { BY_DIFFICULTY, OWN, effortsFromSettings, modelChoice, modelsFromSettings, parsePreferences, policyFromSettings } from './agent-policy.mjs'
 import { claudeEffort } from './agent-adapter.mjs'
 import { agyEffort } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
@@ -121,7 +121,7 @@ function scoutModel(tool, catalog, { model, models, start, open = null }) {
   const chosen = all.find((item) => item.model === models[tool] && !item.superseded)
   if (chosen) return { model: chosen.model, efforts: taken([chosen]) }
   const tierOf = (entry) => familyTier(tool, entry.model).tier
-  const options = models[OWN_SETTING] && !Object.hasOwn(models, tool) ? [] : open ?? catalog.options.filter((option) => option.tool === tool)
+  const options = modelChoice(models, tool) === OWN ? [] : open ?? catalog.options.filter((option) => option.tool === tool)
   if (!options.length) return { model: null, efforts: taken(all) }
   const rank = (option) => [Number(tierOf(option) !== start.tier), Math.abs(option.score - capability(start.tier, start.effort)), costOrder(tierOf(option), option.effort)]
   const [nearest] = [...options].sort((a, b) => rank(a).map((value, index) => value - rank(b)[index]).find(Boolean) ?? 0)
@@ -157,7 +157,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   const given = (route) => effort ? { ...route, effort: RUNS_AS[route.tool]?.(route.effort) ?? route.effort } : route
   // A named tool runs whatever its limit or sign-in record says: routing only fills in its model and effort. A window that
   // is full holds it until the reset.
-  const asNamed = fixed && !accounts().length && !policy.excludedAccounts?.length && (options.model || !models[fixed] || models[fixed] === BY_DIFFICULTY)
+  const asNamed = fixed && !accounts().length && !policy.excludedAccounts?.length && (options.model || [OWN, BY_DIFFICULTY].includes(modelChoice(models, fixed)))
     ? { tool: fixed, model: options.model ?? null, effort: options.effort ?? null, source: 'explicit' } : null
   if (asNamed) {
     const tool = await availableProvider(options, async () => inspection)
@@ -227,7 +227,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   }
   // Its own setting applies no difficulty, and with both a model and an effort pinned no setting would.
   const refuseUnapplied = ({ tool }) => {
-    if (!options.difficulty || (options.model && options.effort) || !models[OWN_SETTING] || Object.hasOwn(models, tool)) return
+    if (!options.difficulty || (options.model && options.effort) || modelChoice(models, tool) !== OWN) return
     if (listing.tools.find((entry) => entry.tool === tool)?.status !== 'ok') return
     throw new SkillPackageError(`${tool}는 도구 자체 설정으로 돌아서 난이도 ${options.difficulty}를 적용할 수 없습니다 — 난이도로 모델을 고르려면 agents-models에 ${tool}:${BY_DIFFICULTY}를 저장하세요.`)
   }

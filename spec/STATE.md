@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 77 | 77 | - | 0 |
+| ARCH | 78 | 78 | - | 0 |
 | WEB | 88 | 88 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -55,13 +55,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T740 | Repair a check that failed before T734 | ARCH | - | todo |
-| T742 | Repair a check that failed before T739 | ARCH | - | todo |
-| T744 | Repair a check that failed before T743 | ARCH | - | todo |
-| T750 | Repair a check that failed before T747 | ARCH | - | todo |
-| T748 | Repair a check that failed before T736 | ARCH | - | todo |
-| T751 | Repair a check that failed before T746 | ARCH | - | todo |
-| T753 | A task check runs its tests with the preload of the test script | ARCH | - | todo |
+| T756 | Delegated sessions run by difficulty by default | ARCH | T754 T755 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -77,9 +71,8 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
-- gusta-implement-task T753
-- gusta-implement-task T742
-- gusta-implement-task T740
+- gusta-implement-task T756
+- gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
 - gusta-implement-task T693

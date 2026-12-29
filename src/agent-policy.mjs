@@ -59,12 +59,19 @@ export function resolvePolicy({ agents, route } = {}) {
 
 // The word in a model's place that routes a tool by its task's run: or the difficulty of the work.
 export const BY_DIFFICULTY = 'difficulty'
+// The word in a model's place that runs a tool at its own setting.
+export const OWN = 'own'
 // The mode beside the models: every tool the setting does not name runs at its own setting. A symbol, so
 // the entries stay the owner's choices alone. A caller that hands plain models routes the rest by difficulty.
 export const OWN_SETTING = Symbol('own-setting')
 
+// What delegated sessions on a tool run as: OWN, BY_DIFFICULTY or one model. A tool not named takes the default of the mode.
+export const modelChoice = (models, tool) => Object.hasOwn(models, tool) ? models[tool] : models[OWN_SETTING] ? OWN : BY_DIFFICULTY
+// Whether the owner chose one model for at least one tool.
+export const namesModel = (models) => Object.values(models).some((choice) => choice !== OWN && choice !== BY_DIFFICULTY)
+
 // SETTINGS `agents-models`: `claude:opus,codex:difficulty` = what each named tool runs in a delegated
-// session: one model, or BY_DIFFICULTY. `-` = no tool named ({}). null = not a value the setting takes.
+// session: one model, BY_DIFFICULTY or OWN. `-` = no tool named ({}). null = not a value the setting takes.
 export function parseModels(value) {
   if (value === '-') return {}
   if (typeof value !== 'string') return null

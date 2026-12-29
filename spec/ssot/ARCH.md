@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r77 | Development and verification rules for the GUSTA kit.
+> r78 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -58,7 +58,7 @@ gusta-first: [1, 3, 5]
   - Scope progress to a single turn. Keep it out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
 - ARCH-9 [o] Edit the `agents` policy and the Yammy scope in a Chat sheet opened from a setting suggestion card.
   - The sheet shows the policy text, its saved interpretation and the tools `gusta agents` reports with sign-in state and known usage. It also shows the five cumulative Yammy scopes with the current one selected.
-  - Each tool in the sheet has a model choice for delegated sessions →=ARCH-15: the tool's own setting, by difficulty, or one model that the tool lists. The tool's own setting is the default.
+  - Each tool in the sheet has a model choice for delegated sessions →=ARCH-15: the tool's own setting, by difficulty, or one model that the tool lists. By difficulty is the default, and the sheet shows it for a tool that no choice is saved for.
   - A model is named with its version, such as `opus 5.6`, wherever the tool reports one. Without a version the name stands alone.
   - The tool's own setting is shown with the model it names, where that can be read without a model call.
   - Save writes `yammy-level` and the model choices to the project SETTINGS, or to global settings when the owner picks all projects. Nothing changes before Save. Cancel returns the request to the composer. ← the policy decides which paid tools run
@@ -153,8 +153,10 @@ gusta-first: [1, 3, 5]
     - A preference for a comparison counts when its first session fixes the combination.
     - The result names the preference, what ran and the reason when they differ. The coordinator tells the owner so in its answer.
   - All sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
-  - The owner chooses per tool the model of delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is the tool's own setting, by difficulty, or one model that the tool lists. It is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
-    - The tool's own setting is the default. ← the owner sets the model once in the tool, and a session that nobody chose a model for runs on it
+  - The owner chooses per tool the model of delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is by difficulty, the tool's own setting, or one model that the tool lists. It is the `agents-models` setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
+    - By difficulty is the default for every tool. The largest models are for the hardest work, named by a task `run:` or an option of the command. ← a model picked once in a tool becomes its own setting: the most expensive model ran all 186 loop units of one account, and the largest all 218 reviews of another tool (measured 261229)
+    - The setting names a tool with `<tool>:own` for its own setting, `<tool>:difficulty` or `<tool>:<model>`. A tool that it does not name runs by difficulty, and `-` names none.
+    - A project or a machine without a saved choice follows the default of the installed version. No update writes a choice for it.
     - At the tool's own setting, a session takes the model and the effort of a preference or of its task `run:` when it runs on the tool that these name. Every other session is given no model and no effort there, also none from its difficulty. An explicit pin on the command still wins. ← without the model the strengths of single models would not be used
     - An owner who wants one model of a tool for all delegated sessions chooses that model.
     - At the tool's own setting, a difficulty that a coordinator names is refused before any session of the command starts, with the setting that would apply it. It is never dropped with a notice alone. ← a named difficulty that changes nothing misleads the coordinator and the owner, and a comparison must be run again
@@ -711,6 +713,7 @@ gusta-first: [1, 3, 5]
   - Limit: a reading lists 5 to 15 items for a task, also for a task whose every implementation passed. Nobody judged how many of those matter.
 
 ## chg
+- r78 261229 ARCH-9✎ ARCH-15✎ Delegated sessions at the tool's own setting unless a choice is saved → by difficulty, with the tool's own setting as a choice named `<tool>:own`.
 - r77 261229 ARCH-41✎ A check command that called `node --test` directly ran without the preload of the `test` script, so tests failed by the accounts and run scope of the host and became repair tasks → such a call gets the preload options of the `test` script, on the commit before the task too.
 - r76 261228 ARCH-8✎ The coordinator wrote the plan's steps and their finished count to a file, and every step counted alike → the coordinator gives the steps with their tasks by a command, the CLI finishes a step from the state of its tasks, short work is no step, and the share done counts tasks.
 - r75 261228 ARCH-33✎ A session's branch with a report commit made after its landing counted as not landed and stayed → a difference in the reports and STATE alone counts as landed for a session, and its worktree and branch go.

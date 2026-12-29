@@ -151,7 +151,7 @@ test('Cancel, Escape and a lost connection return the request to the composer on
 
 const listed = () => info({ tools: [{ ...tools[0], models: ['opus', 'sonnet'], model: 'opus',
   names: { opus: 'opus 5.6', sonnet: 'sonnet' }, own: { model: 'claude-opus-5-6', name: 'opus 5.6' } },
-  { ...tools[1], models: ['gpt'], model: null }, { ...tools[2], models: [], model: null }] })
+  { ...tools[1], models: ['gpt'], model: null }, { ...tools[2], models: [], model: 'difficulty' }] })
 const controls = s => s.$('#setupTools').children.map(row => row.children.find(item => item.tag === 'select'))
 const pick = (select, value) => { select.value = value; select.onchange() }
 
@@ -162,8 +162,10 @@ test('each tool row chooses its own setting, by difficulty or a listed model and
   assert.deepEqual(offered(claude), [['', "Tool's setting (opus 5.6)"], ['difficulty', 'By difficulty'], ['opus', 'opus 5.6'], ['sonnet', 'sonnet']])
   // Without names and an own setting in the payload the list stands as it is.
   assert.deepEqual(offered(codex), [['', "Tool's setting"], ['difficulty', 'By difficulty'], ['gpt', 'gpt']])
-  assert.deepEqual([claude.value, codex.value, agy.value], ['opus', '', ''])
+  assert.deepEqual([claude.value, codex.value, agy.value], ['opus', '', 'difficulty'])
   assert.deepEqual([claude.disabled, codex.disabled, agy.disabled], [false, false, true])
+  // By difficulty without a list, GUSTA has no model to pick.
+  assert.equal($('#setupTools').children[2].children.find(item => item.tag === 'p').hidden, true)
   assert.ok($('#setupAccept').disabled)
   pick(claude, 'sonnet')
   pick(claude, 'opus')
@@ -171,7 +173,7 @@ test('each tool row chooses its own setting, by difficulty or a listed model and
   pick(claude, '')
   pick(codex, 'gpt')
   s.render({ ...s.base, language: 'ko' })
-  assert.deepEqual(controls(s).map(select => select.value), ['', 'gpt', ''])
+  assert.deepEqual(controls(s).map(select => select.value), ['', 'gpt', 'difficulty'])
   s.save()
   const { request, ...saved } = s.saves()[0]
   assert.deepEqual(saved, { type: 'saveSetup', generation: 1, yammyLevel: 'performance', global: false, models: { claude: null, codex: 'gpt' } })
@@ -215,6 +217,18 @@ test('a saved model the tool no longer lists is shown as such, and the tool\'s o
   assert.equal(s.$('#setupAccept').disabled, false)
   s.save()
   assert.deepEqual(s.saves()[0].models, { claude: null, agy: null })
+})
+
+test('the own setting of a tool without a list can be changed, and by difficulty there names no model', () => {
+  const answer = listed()
+  answer.tools[2].model = null
+  const s = sheet({ shown: { ...suggestion, value: 'performance' }, answer })
+  const agy = controls(s)[2]
+  assert.deepEqual([agy.value, agy.disabled], ['', false])
+  pick(agy, 'difficulty')
+  assert.equal(s.$('#setupTools').children[2].children.find(item => item.tag === 'p').hidden, true)
+  s.save()
+  assert.deepEqual(s.saves()[0].models, { agy: 'difficulty' })
 })
 
 test('Cancel discards the model choices', () => {

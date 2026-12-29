@@ -12,9 +12,10 @@ import { fixture } from './helpers/work-fixture.mjs'
 
 const tool = (models, efforts) => ({ installed: true, loggedIn: true, models: models.map((model, priority) => ({ model, efforts, context: null, priority })) })
 const CLAUDE = tool(['haiku', 'sonnet', 'opus'], ['low', 'medium', 'high', 'max']), CODEX = tool(['terra', 'sol'], ['low', 'medium', 'high'])
+const OWNED = 'claude:own,codex:own,agy:own'
 const label = ({ tool, model, effort }) => `${tool}${model ? `/${model}` : ''}${effort ? `@${effort}` : ''}`
 
-// models: SETTINGS agents-models ('-' = both tools at their own setting).
+// models: SETTINGS agents-models (OWNED = every tool at its own setting).
 async function setup(t) {
   const { root } = await fixture(t)
   const settings = (models) => writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: claude,codex\n- agents-models: ${models}\n`)
@@ -26,7 +27,7 @@ async function setup(t) {
 
 test('a scout and a variant run on the preferred route, by difficulty and at the own setting of the tool', async (t) => {
   const { settings, route } = await setup(t)
-  for (const models of ['claude:difficulty,codex:difficulty', '-']) {
+  for (const models of ['claude:difficulty,codex:difficulty', OWNED]) {
     await settings(models)
     for (const role of ['scout', 'variant']) {
       const got = await route({ prefer: 'codex/sol@low,claude/haiku@low' }, role)
@@ -81,7 +82,7 @@ test('with one sign-in a full window holds a tool that the caller names until it
   const full = (own, group) => recordUsage(runtime, { tool: 'agy', percent: own, resetAt: hours(2), groups: [{ id: '3p', percent: group, resetAt: hours(1) }] })
   const held = (options, role, family, count) => assert.rejects(run(options, role), (error) => error.message.startsWith(`agy가 사용량 한도라 지금 실행할 수 없습니다 — ${limitTimes([{ tool: 'agy', account: 'default', family, resetAt: hours(count) }], now)}에`))
   const group = 'haiku+sonnet+opus+fable', other = 'claude-opus-5-5'
-  for (const models of ['agy:difficulty', '-']) {
+  for (const models of ['agy:difficulty', OWNED]) {
     await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: claude,agy\n- agents-models: ${models}\n`)
     for (const [role, more] of [['scout', {}], ['scout', { effort: 'high' }], ['variant', {}], ['reviewer', { effort: 'high' }]]) {
       await full(0, 100)
@@ -92,7 +93,7 @@ test('with one sign-in a full window holds a tool that the caller names until it
       assert.equal((await run({ model: other, ...more }, role)).model, other)
     }
     // Without a model: another one that the tool can choose by difficulty, else the tool's own setting is held.
-    if (models === '-') await held({}, 'scout', undefined, 2)
+    if (models === OWNED) await held({}, 'scout', undefined, 2)
     else assert.equal((await run({})).model, other)
     await full(0, 0)
   }
@@ -185,10 +186,10 @@ test('a pinned effort and a difficulty go with a preference, and neither is refu
   const mixed = { claude: { ...CLAUDE, models: CLAUDE.models.map((entry) => entry.model === 'opus' ? entry : { ...entry, efforts: ['low'] }) } }
   assert.equal(label(await route({ prefer: 'claude/opus', effort: 'max' }, 'scout', { probes: mixed })), 'claude/opus@max')
   // At its own setting a difficulty is refused, unless the session that runs got the model of a preference.
-  await settings('-')
+  await settings(OWNED)
   assert.equal(label(await route({ prefer: 'codex/sol@low', difficulty: 'hard' })), 'codex/sol@low')
   for (const prefer of [undefined, 'codex', 'codex/retired']) await assert.rejects(route({ prefer, difficulty: 'hard' }), /난이도 hard를 적용할 수 없습니다/)
-  await settings('claude:difficulty')
+  await settings('claude:difficulty,codex:own')
   assert.equal(label(await route({ prefer: 'codex', difficulty: 'hard' })), 'claude/opus@high')
 })
 
@@ -220,7 +221,7 @@ test('by the default policy a preference past the switch runs beside a difficult
     assert.deepEqual([label(other), other.preference.passed.map(({ reason }) => reason)], ['codex', ['over-switch']])
   }
   // A third tool takes the difficulty: it runs, not codex before it in the order.
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: agy:difficulty\n')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: agy:difficulty,claude:own,codex:own\n')
   const agy = tool(['gemini-neon', 'claude-opus-5-5'], ['low', 'medium', 'high'])
   const all = { runtime, inspect: async () => ({ providers: ['claude', 'codex', 'agy'].map((provider) => ({ provider, compatible: true })) }), catalog: async () => buildCatalog({ claude: CLAUDE, codex: CODEX, agy }, ['claude', 'codex', 'agy']) }
   for (const role of ['scout', 'variant']) {

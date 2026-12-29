@@ -434,6 +434,24 @@ test('work run --provider: run: 없는 태스크의 워커와 리뷰어도 난�
   assert.deepEqual(ran('reviewer'), { T001: ['codex', 'sol', 'model_reasoning_effort=high'], T002: ['codex', 'terra', 'model_reasoning_effort=high'] })
 })
 
+test('work run --provider: claude:own reads no catalog, and claude:difficulty runs the named tool that the catalog calls signed out', async (t) => {
+  const ran = async (models, catalog) => {
+    const setup = await fixture(t), file = path.join(setup.root, 'spec/tasks/T002.runtime.md')
+    await writeFile(file, (await readFile(file, 'utf8')).replace('lane:-', 'lane:- | run:claude/sonnet@low'))
+    await writeFile(path.join(setup.root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents-models: ${models}\n`)
+    await commit(setup.root, 'plan T002')
+    const { env, log } = await fakeProvider(setup, ['claude', 'codex'], { askDecision: false })
+    const group = await startWork({ ...setup, name: 'named', verify: ['node -e "0"'] })
+    const result = await runWork({ ...setup, work: group.id, provider: 'claude', reviewerProvider: 'claude', env, autopilot: true, pollMs: 20 }, { catalog })
+    assert.equal(result.outcome, 'completed', JSON.stringify(result))
+    const calls = (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((call) => call.role === 'worker')
+    return Object.fromEntries(calls.map(({ taskId, tool, model, effort }) => [taskId, [tool, model ?? null, effort ?? null]]))
+  }
+  const signedOut = () => buildCatalog({ claude: { ...LIMIT_CLAUDE, loggedIn: false }, codex: LIMIT_CODEX }, ['claude', 'codex'])
+  const got = await Promise.all([ran('claude:own', () => assert.fail('no catalog')), ran('claude:difficulty', signedOut)])
+  for (const workers of got) assert.deepEqual(workers, { T001: ['claude', null, null], T002: ['claude', 'sonnet', 'low'] })
+})
+
 // The effort of a run: --effort for both roles, --reviewer-effort over it for reviewers, else SETTINGS agents-efforts.
 test('work run: --reviewer-effort pins the reviewers over --effort, and without an option each role takes its agents-efforts', async (t) => {
   const efforts = async (settings, options) => {

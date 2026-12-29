@@ -55,10 +55,15 @@ test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 
     assert.deepEqual(await pinned({ tasks: 'T003', model: 'haiku', effort: 'low' }, unread), [['T003', 'claude/haiku@low', 'explicit']])
     // The named tool runs even when the catalog says it cannot.
     assert.deepEqual(await pinned({ tasks: 'T003' }, { catalog: () => buildCatalog({ claude: { ...CLAUDE, loggedIn: false }, codex: CODEX }, ['claude', 'codex']) }), [['T003', 'claude', 'explicit']])
+    // claude:own says the same by name.
+    await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: claude:own\n')
+    assert.deepEqual(await pinned({}, unread), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude', 'explicit']])
     // By difficulty: the run: of the task, else a loop unit's start.
     await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n${BY_DIFFICULTY}`)
     assert.deepEqual((await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)).routing.map(({ run, source }) => [run, source]), [['claude/sonnet@high', 'task'], ['codex/sol@high', 'task'], ['claude/opus@high', 'default']])
     assert.deepEqual(await pinned({ tasks: 'T001 T003' }), [['T001', 'claude/sonnet@high', 'explicit'], ['T003', 'claude/opus@high', 'explicit']])
+    // The named tool still runs when the catalog calls it signed out.
+    assert.deepEqual(await pinned({ tasks: 'T001 T003' }, { catalog: () => buildCatalog({ claude: { ...CLAUDE, loggedIn: false }, codex: CODEX }, ['claude', 'codex']) }), [['T001', 'claude/sonnet@high', 'explicit'], ['T003', 'claude', 'explicit']])
     await assert.rejects(vibeLoop({ targetRoot: root, tag: 'route1', model: 'opus', dryRun: true }, deps), /--model은 --provider와 함께/)
     await assert.rejects(vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', effort: 'huge', dryRun: true }, deps), /--effort/)
   }
@@ -380,6 +385,12 @@ test('--prefer with --provider or --model is refused before a unit, and a comman
   // Under the default policy an adapter reads no catalog. A preference needs it.
   const adapted = async (options) => (await vibeLoop({ targetRoot: root, tag: 'pref5', adapter: 'adapter.json', dryRun: true, ...options }, { ...closed, ...(options.prefer ? { catalog: both } : {}) })).routing[0].run
   assert.deepEqual([await adapted({}), await adapted({ prefer: 'codex/terra@low' })], ['claude', 'codex/terra@low'])
+  // A tool by its own word needs none either. One by difficulty does, so that the adapter gets its model.
+  const setting = (models) => writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents-models: ${models}\n`)
+  await setting('claude:own,codex:own')
+  assert.equal(await adapted({}), 'claude')
+  await setting('claude:difficulty,codex:own')
+  assert.equal((await vibeLoop({ targetRoot: root, tag: 'pref5', adapter: 'adapter.json', dryRun: true }, { ...closed, catalog: both })).routing[0].run, 'claude/opus@high')
 })
 
 test('--prefer stays with a detached run and with the line that starts a stopped run again', async (t) => {

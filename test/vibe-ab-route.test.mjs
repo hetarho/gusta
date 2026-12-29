@@ -209,7 +209,7 @@ test('--prefer and --effort on start go to the scaffold session and the variants
 
 test('at the tools own setting a named difficulty stops the first variant before any session', async (t) => {
   const { root, prompt, record, seen, deps } = await compared(t, 'own')
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n- agents-models: claude:own,codex:own\n')
   await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'own setting')
   await abStart({ targetRoot: root, slug: 'own', variants: 2, basePort: 5126, difficulty: 'hard' }, deps)
   await assert.rejects(abRun({ targetRoot: root, slug: 'own', variant: 'a', promptFile: await prompt('a') }, deps), /claude.*난이도 hard.*agents-models에 claude:difficulty/)
