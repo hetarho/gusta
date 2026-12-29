@@ -1468,8 +1468,9 @@ export function create(context) {
       return { conversation: talk.id, opened, admitted: admits(room, talk), ...view(room, talk) }
     },
     // A hand-over (WEB-2). Only its own conversation holds it back. One that stopped opens again. It counts as the owner's.
-    // `author`: PLANNER for a message of the planning agent, see `plan`. No route takes it from a client.
-    send: (id, text, conversation, { author } = {}) => author === PLANNER ? plan(id, text, conversation) : underway({ talk: null }, async way => {
+    // `author`: PLANNER for a message of the planning agent, see `plan`. `fromServer`: the server's own message, such as how a
+    // rights request ended. The owner wrote nothing, so a Yammy run there goes on (ARCH-51). No route takes them from a client.
+    send: (id, text, conversation, { author, fromServer = false } = {}) => author === PLANNER ? plan(id, text, conversation) : underway({ talk: null }, async way => {
       const room = way.room = await roomOf(id), isFree = talk => admits(room, talk)
       let admitted = false, checked
       const talk = await target(room, conversation, async talk => {
@@ -1482,7 +1483,7 @@ export function create(context) {
       })
       const free = () => admitted && isFree(talk)
       if (!free()) return { ok: false, ...view(room, talk) }
-      const own = await takeOver(room, talk)
+      const own = fromServer ? undefined : await takeOver(room, talk)
       for (;;) {
         const session = await arrive(room, talk).catch(error => unlessStale(error, !stands(talk, checked)))
         // Opening can show a question. A run that still works shows when the engine refuses.

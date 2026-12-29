@@ -261,7 +261,7 @@ export async function create(context) {
         if (wait === Infinity) continue
         if (wait) tellLater(project, conversation, wait)
         // A conversation with a turn going takes no other message.
-        else await services.rooms.send(project, rightsMessage(request), conversation ?? undefined)
+        else await services.rooms.send(project, rightsMessage(request), conversation ?? undefined, { fromServer: true })
         break
       }
     } catch (error) {

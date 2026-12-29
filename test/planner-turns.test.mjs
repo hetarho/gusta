@@ -7,6 +7,8 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { openConversation, PLANNER } from '../src/conversations.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
+import { REQUEST } from '../src/host-request-cli.mjs'
+import { create as createRights } from '../src/host-rights.mjs'
 import { allowFrame, filterEvent } from '../src/publish-external-allow.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
 import { projectId } from '../src/web-contract.mjs'
@@ -241,6 +243,35 @@ test('a take-over that fails refuses the message with the reason, and an ended r
   await answers(1)
   const { run, held } = await state()
   assert.deepEqual([run.state, Boolean(run.takenAt), held], ['complete', true, []])
+})
+
+test('the end of a rights request reaches the conversation without taking the run over', async t => {
+  const poll = REQUEST.pollMs
+  REQUEST.pollMs = 5
+  t.after(() => { REQUEST.pollMs = poll })
+  const { id, conversation, context, rooms, plan, say, frames, answers, state } = await talk(t)
+  context.services.rooms = rooms
+  const rights = await createRights(context)
+  t.after(() => rights.dispose())
+  const ask = () => rights.request({ project: id, kind: 'containers', reason: 'Tests need a database.', conversation })
+  // The owner allows the kind for good. The next request passes without the owner.
+  await rights.settle((await rights.answer(id, (await ask()).id, { answer: 'always' })).id, { ok: true, text: 'Ready.' })
+  await answers(1)
+  assert.equal((await plan('Plan it.')).ok, true)
+  await answers(2)
+  const passed = await ask()
+  assert.deepEqual([passed.state, passed.answer], ['allowed', null])
+  await rights.settle(passed.id, { ok: true, text: 'Ready again.' })
+  await answers(3)
+  assert.match(frames('start').at(-1).text, new RegExp(`^Rights request ${passed.id} .*: done`))
+  const { run, held } = await state()
+  assert.deepEqual([run.state, held, frames('notice')], ['working', [conversation], []])
+  // The planning agent still writes there, until the owner does.
+  assert.equal((await plan('Go on.')).ok, true)
+  await answers(4)
+  await say('mine')
+  await answers(5)
+  assert.equal((await state()).run.state, 'taken')
 })
 
 test('without a run the owner\'s message reaches the engine and the coordinator as before', async t => {
