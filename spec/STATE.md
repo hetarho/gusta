@@ -55,7 +55,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T754 | `agents-models` takes `<tool>:own` for the tool's own setting | ARCH | - | todo |
+| T754 | `agents-models` takes `<tool>:own` for the tool's own setting | ARCH | - | doing@261229.diffdef |
 | T755 | The sheet of model choices saves the tool's own setting by its word | ARCH | T754 | todo |
 | T756 | Delegated sessions run by difficulty by default | ARCH | T754 T755 | todo |
 

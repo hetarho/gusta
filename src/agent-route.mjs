@@ -2,7 +2,7 @@ import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { accountKey, BLOCKING, limitHolds, modelGroup } from './provider-limits.mjs'
 import { EFFORTS, parseRun } from './spec-format.mjs'
 import { capability, costOrder, familyTier, modelFamily, modelName, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
-import { BY_DIFFICULTY, OWN_SETTING } from './agent-policy.mjs'
+import { BY_DIFFICULTY, OWN, modelChoice } from './agent-policy.mjs'
 import { AGENT_TOOLS } from './settings.mjs'
 import { SkillPackageError } from './errors.mjs'
 
@@ -83,8 +83,8 @@ const aliasTakes = (alias, model) => model.replace(/\[[\w-]+\]$/, '') === alias 
 const takes = (entry, model) => Boolean(entry?.models?.some((item) => item.model === model || (entry.tool === 'claude' && aliasTakes(item.model, model))))
 // The same as far as the list tells: an unread one tells nothing.
 const mayTake = (entry, model) => !entry?.models?.length || takes(entry, model)
-// Whether delegated sessions on a tool run at its own setting: models carries the mode and does not name it.
-const atOwnSetting = (models, tool) => Boolean(models[OWN_SETTING]) && !Object.hasOwn(models, tool)
+// Whether delegated sessions on a tool run at its own setting.
+const atOwnSetting = (models, tool) => modelChoice(models, tool) === OWN
 const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'model', 'effort'].filter((key) => pattern[key]).map((key) => [key, pattern[key]]))
 
 // role: worker (a loop unit or a work-group worker), reviewer, probe, variant, scout, gaps (a gap reading), coordinator (a Chat
@@ -98,9 +98,9 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // in place of the figure of its account. Missing = what usage carries (routingUsage).
 // pace: { tool or tool/account: number or null } (routingPace), read with usage. It orders the accounts of one tool
 // under the switch, highest first, and never the tools. Missing = the pace on the catalog's account row.
-// models: { tool: model or BY_DIFFICULTY } the owner chose for delegated sessions (modelsFromSettings), with
-// OWN_SETTING when the other tools run at their own setting: no model and no effort but those of a pin, of a
-// preference or of a worker's run: on the tool it names. It decides the model a tool runs, never which tool runs. Only
+// models: { tool: model, BY_DIFFICULTY or OWN } the owner chose for delegated sessions (modelsFromSettings), with
+// OWN_SETTING when the other tools run at their own setting. There a session gets no model and no effort but those of a
+// pin, of a preference or of a worker's run: on the tool it names. It decides the model a tool runs, never which tool runs. Only
 // callers that start such a session pass it.
 // efforts: { role: effort } the owner set (effortsFromSettings). The role's effort replaces that of the run: and
 // of the difficulty on every route, fitted to the model, and never stops a run. A probe takes none.
@@ -145,7 +145,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const openEffort = (reviewing ? startEffort : null) ?? rec?.effort ?? startEffort
   const chosenModels = new Map(), stale = []
   if (role !== 'probe' && !pin.model) for (const [tool, model] of Object.entries(models)) {
-    if (model === BY_DIFFICULTY) continue
+    if (model === BY_DIFFICULTY || model === OWN) continue
     const entry = listed(tool, model)
     if (!catalog || entry) chosenModels.set(tool, { model, effort: pin.effort ?? fitEffort(entry?.efforts, openEffort) })
     // A tool that cannot run anyway has no model list to compare with.

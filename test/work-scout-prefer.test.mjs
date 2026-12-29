@@ -16,7 +16,7 @@ async function setup(t, limits = []) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'scout-prefer-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   await mkdir(path.join(root, 'spec'))
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: codex,agy,claude\n- agents-models: codex:difficulty\n')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: codex,agy,claude\n- agents-models: codex:difficulty,agy:own,claude:own\n')
   const tools = { codex: tool('terra', 'sol'), agy: tool('gemini-helium'), claude: tool('haiku') }
   const order = Object.keys(tools), calls = []
   const deps = {

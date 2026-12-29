@@ -26,7 +26,7 @@ import { pruneWork, dispatchLogDir } from './prune.mjs'
 import { publishWork, publishedLine, snapshotWorkspace, pushSnapshot, remoteLink, remoteTwin } from './work-remote.mjs'
 import { processAlive, atomicJSON, readJSON } from './loop-control.mjs'
 import { keepRunSettings, permissionMode, readSettings, runSettings, AGENT_TOOLS } from './settings.mjs'
-import { effortsFromSettings, modelsFromSettings, policyFromSettings, preferencesOf } from './agent-policy.mjs'
+import { OWN, effortsFromSettings, modelsFromSettings, namesModel, policyFromSettings, preferencesOf } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { startDailyRead } from './usage-read.mjs'
@@ -211,16 +211,17 @@ async function runGroup(options, deps, taken) {
   const mcp = settings['headless-mcp']
   // Every dispatch's tool·model·effort comes from agent-route: the task's run: within the resolved
   // agents policy, a pinned tool (--provider, --providers, --reviewer-provider) narrowed to that tool.
-  // The catalog is read once. Under the default policy, with no model chosen in SETTINGS, a command
-  // adapter needs none without a preference, and a run with every tool pinned reads it for a task without a
-  // run: and for a reviewer (routeNamed).
+  // The catalog is read once. Under the default policy, a command adapter without a
+  // preference needs none while SETTINGS names no tool but at its own setting. With no model chosen there, a
+  // run with every tool pinned reads it for a task without a run: and for a reviewer (routeNamed).
   const policy = policyFromSettings(read.settings)
   if (policy.warning) process.stderr.write(`[work run] ${policy.warning}\n`)
   let catalogRead = null
-  const asWritten = () => !routedConfig(config) && !accounts().length && policy.source === 'default' && !Object.keys(models).length
+  const asWritten = () => !routedConfig(config) && !accounts().length && policy.source === 'default' && !namesModel(models)
+  const allOwn = () => Object.values(models).every((choice) => choice === OWN)
   const loadCatalog = () => catalogRead ??= Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: context.cwd, env: options.env ?? process.env }, { agents: policy.tools.join(',') })))())
   const routeDispatch = async (request) => config.kind === 'builtin' && asWritten() ? routeNamed(request, loadCatalog)
-    : routeAgent({ ...request, catalog: config.kind !== 'builtin' && asWritten() && !request.preferred.length ? null : await loadCatalog() })
+    : routeAgent({ ...request, catalog: config.kind !== 'builtin' && asWritten() && allOwn() && !request.preferred.length ? null : await loadCatalog() })
   const incompatible = config.kind === 'builtin' ? AGENT_TOOLS.filter((tool) => !config.compatible.includes(tool)).map((tool) => ({ tool, reason: 'incompatible' })) : []
   // A usage or rate limit, an overload or a failed sign-in is not a run of the task (maxTaskRuns): the clone's
   // limits.json and this run's signed-out tools steer the next dispatch to another allowed combination.
