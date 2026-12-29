@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r100 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r101 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -789,12 +789,14 @@ gusta-first: [1, 2, 5]
 - WEB-54 [o] Status, the room's fourth view, has three tabs: Progress, Live and Change Log.
   - The tabs stand in one line under the view switch →~WEB-10. Status opens on the tab this device showed last, and on Progress the first time.
   - Every tab is read as the Sketch view is →=WEB-53: without a model call and starting nothing. Only Live's own buttons change something →=WEB-48.
-  - Progress says how much work is left and who works on it.
-    - First the number of tasks left, with how many lanes are at work and how many wait.
-    - One card for each lane that has a task left: its name, its state (at work, in review, waiting or blocked), a bar of its finished share, and `<done> / <all>` with the number left. Tasks without a lane share one card, which shows the number left alone.
-    - A press on a card unfolds the lane's tasks, each with its ID, its title and its state in the words of a lane's state.
+  - Progress lists the work that no session has taken, and says who works on the rest.
+    - First the number of tasks that no session holds →=ARCH-53, with how many of them can start now.
+    - One card for each lane with such a task: its name, how many of these tasks it has and how many can start. Tasks without a lane share one card.
+    - A press on a card unfolds those tasks, each with its ID, its title and its state: it can start, it waits for the files of a session that is named, it waits for another task, or it is blocked.
+    - A task that a session reserved, works on or finished without landing is not listed. Its session's row counts it.
+    - When sessions hold every task left, one line says so.
     - What Progress shows of tasks and lanes is what `vibe status --section progress` gives →=ARCH-43.
-    - Sessions at work: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. Stop stays in the conversation →=ARCH-13.
+    - Sessions at work: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. One that reserved tasks says how many, and how many of them are finished. Stop stays in the conversation →=ARCH-13.
     - Yammy candidates without a choice: one folded line with its count, not shown without one. Each leads to a new conversation →=WEB-27 with a request to show it and choose in the input box. Nothing is sent until the owner sends it.
   - Live is the hosted product →=WEB-48 with the version that runs →=WEB-55.
   - Change Log is the release record →=WEB-55.
@@ -1004,7 +1006,7 @@ gusta-first: [1, 2, 5]
 - toast: notice(passing ⇒ leaves | warning that lasts ⇒ rests as a coin → press ⇒ told again → reason gone ⇒ ends)
 - client build: client(learns the server's version) → same ⇒ goes on | differs ⇒ reloads once, the draft kept
 - exhibit: request that changes a screen → wireframes(Sketch) → owner(swipes | chooses ⇒ message prepared in its conversation | says what to change) → working variants on the go-ahead(Showcase) → owner(chooses) → spec and tasks
-- status: owner(room → Status) → Progress(tasks left | lane ⇒ its tasks | session at work | proposal ⇒ new conversation with the request prepared) | Live(hosted product, version that runs) | Change Log(waiting entries → releases, more at a scroll)
+- status: owner(room → Status) → Progress(tasks no session holds | lane ⇒ those tasks | session at work | proposal ⇒ new conversation with the request prepared) | Live(hosted product, version that runs) | Change Log(waiting entries → releases, more at a scroll)
 - room menu: owner(menu button) → sheet(project settings | learned defaults | inbox) → its sheet
 - settings: owner(room menu → project settings | lobby Settings → GUSTA tab → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
 - inbox: owner(room menu → inbox) → level → entry(why | result | detail) → approve | reject ⇒ answer carried out by the core, next entry | Detail in Chat ⇒ entry into the input box | approve all(level 2 to 4: counts first → yes) → requests wait for the owner's start
@@ -1034,6 +1036,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r101 261229 WEB-54✎ Progress listed every task left with the share each lane has done → only the tasks no session holds, with what can start now. A session's row says how many tasks it reserved and finished.
 - r100 261229 WEB-3✎ WEB-38✎ Automatic moved between tools by the policy's switch rule alone → also by the pace of the accounts →~ARCH-52.
 - r99 261229 WEB-59✎ Only the kept browser keys were named → also the rule for a key that is new, with `gusta:status-tab`.
 - r98 261229 WEB-39✎ Every open question of a delegated run counted as one to the owner → while its coordinator answers, one line says that the coordinator is handling it.

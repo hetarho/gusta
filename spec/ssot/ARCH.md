@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r86 | Development and verification rules for the GUSTA kit.
+> r88 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -77,7 +77,7 @@ gusta-first: [1, 3, 5]
   - A click never runs a command from an answer. ← model output never supplies a command
 - ARCH-12 [o] One Chat conversation is one coordinator session.
   - Every message continues the conversation's native session and is saved in its history. ← what the owner sees as one session must be one
-  - A Yammy run started in the web client has a conversation of its own →=ARCH-50. Its messages come from the owner or from the planning agent →=ARCH-51.
+  - A Yammy run started in the web client has a conversation of its own →=ARCH-50. Its messages come from the owner, the planning agent or the server →=ARCH-51.
   - An approval applies only to the work it named. Local command results stay out of the session until `/share`.
   - A different coordinator tool, or a native session another client made stale, continues from the saved history.
 - ARCH-13 [o] Chat takes the owner's message while a turn or a run works. Stop is never needed to send one.
@@ -369,7 +369,7 @@ gusta-first: [1, 3, 5]
   - A conflict is resolved on the session's own branch, before its merge.
   - Before a merge only the spec lint runs, the tests that a resolved conflict affects, and the comparison of a failed task check →=ARCH-41. No full check and no phase check runs before the closing. ← a full check loads the machine others work on, and only the check of the fixed commit counts →~ARCH-30
   - A session whose work is merged ends, the last one after the closing →~ARCH-30. None waits for another. ← on 261224 a finished session waited 100 of 127 minutes for sessions that still worked, while a full check takes about 6
-  - The coordination branch is pushed at every event. At open and at each task boundary a session reads which tasks the others do and which files those tasks declare. Of its runnable tasks it takes first one that overlaps none of them, and when all overlap, the next in the usual order. ← choosing costs nothing, waiting does
+  - The coordination branch is pushed at every event. At open and at each task boundary a session reads what the others hold, and it starts only a task that they leave free →=ARCH-53.
   - A work group is one session here. Its lanes merge into the group branch, the finished group merges into the integration branch, and the group runs no full check of its own.
   - Yammy candidates and improvement pull requests stay outside until the owner picks them. A picked candidate joins as a session, and a merged pull request arrives with land.
   - Without a remote, or with `session-push` or `coord-push` off, the integration branch stays in this clone and joins the sessions of this device alone. ← limit: nothing of the code leaves the device there
@@ -660,7 +660,10 @@ gusta-first: [1, 3, 5]
     - the open plans with the stage each has reached, in the full output of `vibe status` and in its summary section. The entry skill called with no request names them and their next stage when a plan is open and no task remains, instead of starting execution.
     - the waiting comparisons with what each option says and the provisional pick of a planning agent →=ARCH-51, from `gusta choices`: one reading, which the web backend uses too →~WEB-53. `gusta choices list` keeps the groups and the fields it gives.
     - one branch served as a showcase on this machine, with an end →=ARCH-34. Its public address stays with publishing →~WEB-6.
-    - the progress of a project: the tasks left and, for each lane, its state and how many of its tasks are done, in `vibe status --section progress` →~WEB-54.
+    - the progress of a project, in `vibe status --section progress` →~WEB-54:
+      - the tasks that no session holds →=ARCH-53, by lane, each with its state: it can start, it waits for the files of a named session, it waits for another task, or it is blocked
+      - for each session, how many tasks it reserved and how many of them are finished
+    - the reservation of lanes and tasks for a session, and its release, in `vibe claim` →=ARCH-53.
     - the inbox by level and its two answers, from `vibe inbox` →=ARCH-48 →=ARCH-49 →~WEB-45.
     - what each setting is and what a change of it does, in `vibe settings` →~WEB-44.
   - A branch that the core serves as a showcase:
@@ -806,7 +809,8 @@ gusta-first: [1, 3, 5]
   - Without a host, `/gusta-yammy` is Yammy now in the conversation it is typed in: that session is the coordinator and takes each message of the planning agent from the CLI.
   - Candidates saved by earlier improvement runs stay and are chosen as before →~ARCH-4. No new run makes such candidates.
 - ARCH-51 [o] What the planning agent of a Yammy run writes never counts as the owner's word.
-  - Every message keeps its author: the owner or the planning agent. The author stands in the saved history, in the text a session continues from and after a restart. A message saved without an author is the owner's.
+  - Every message keeps its author: the owner, the planning agent or the server. The author stands in the saved history, in the text a session continues from and after a restart. A message saved without an author is the owner's.
+  - The server is the author of one message alone: the instruction that asks the coordinator of a complete run for the request to the owner →=ARCH-50. It counts neither as the owner's word nor as the planning agent's.
   - The server alone sets the author. A client, a project's file or a session's text cannot name one.
   - The planning agent's pick of a wireframe or a variant is provisional. It is kept apart from the owner's choices.
     - It settles nothing →=ARCH-38: every wireframe and variant stays until the owner chooses, and the planning record does not pass the stage that a choice ends.
@@ -848,8 +852,38 @@ gusta-first: [1, 3, 5]
   - The choice reads stored figures only. It calls no model and no command for usage, and a record that cannot be read leaves the default tool.
   - A conversation with a chosen tool, the terminal Chat and the editor's Chat keep their tool. Their account follows the order above.
   - Delegated sessions keep the order of their tools and accounts →=ARCH-15 →=ARCH-16.
+- ARCH-53 [o] A session reserves all the work it was given at once, and no other session starts a reserved task or a task on the same files.
+  - A reservation names lanes, tasks or both, and belongs to one session. It stands on the coordination branch, so every device sees it.
+    - It is taken whole or not at all. When another session holds a part, it is refused and names the task and its holder.
+    - Of two devices that reserve the same task, the one that reached the remote first keeps it. The other loses that task alone and is told.
+  - Who reserves:
+    - A run with a scope reserves the scope at its start. A lane whose open tasks are all in the scope is reserved as a lane.
+    - A run without a scope reserves only the unit it takes next: a lane, or one task without a lane. ← it would hold every open task and leave nothing to another session
+    - A work group reserves all its tasks as one session.
+    - A session that a person drives reserves by `vibe claim`.
+  - A task added to a reserved lane is held with it. The run need not do it.
+  - A session holds a task when it reserved it, works on it, or finished it and it has not landed.
+  - A task that another session holds is never started. The refusal names the holder.
+  - A task waits for files when an unfinished task of another session declares the same file, or a directory that contains it:
+    - A task at work holds its files before a reserved one. Between two reservations the earlier one holds them.
+    - A reserved task that itself waits for a task of another session holds no file until that task is done. ← the two sessions would wait for each other
+    - A finished task holds no file.
+    - A task that declares no file neither waits for files nor holds any.
+    - The records that every session writes, such as STATE, are never counted.
+  - A run goes on with its other tasks while some wait. When only waiting ones are left, it waits within its deadline without calling a model, then ends and names what it waited for and who held it.
+  - A reservation ends with its session, at `vibe claim --release`, and when its session shows no sign of life for the time after which a claim is stale. A run that waits keeps showing one.
+  - A project whose record holds no reservation works as before. A CLI that does not know reservations keeps the record of them as it finds it.
+- ARCH-54 [o] Planning draws lanes along files, and makes only the tasks of the next stage.
+  - Open tasks that change the same file belong to one lane, where they run one after the other. It holds for a single run as well as for a work group.
+  - Lanes that may run at the same time share no file. A file that several lanes need is changed first, in a task they depend on, or last, in one that depends on them.
+  - A lane too long for one review is cut into two lanes, the second depending on the first.
+  - Two lanes that declare one file without a dependency between them are named as a review candidate by the lint. ← a declaration can be wrong, so it stops nothing
+  - A stage gives a result the owner can use. The later stages of a large request stay in its ideation document without tasks. ← a task written long before its turn describes code that others have changed since
+  - More tasks do not mean more work at the same time. ← measured 261229: of 50 tasks that declare files, 40 were connected through shared ones, and 10 without the ten most shared files
 
 ## chg
+- r88 261229 ARCH-27✎ ARCH-43✎ ARCH-53+ ARCH-54+ A session held one task → it reserves its whole scope. A task on files of another session came last in the order → it waits. Progress listed every task left → those that no session holds. Lanes for work groups alone → drawn along shared files in every planning.
+- r87 261229 ARCH-12✎ ARCH-51✎ The author of a message is the owner or the planning agent → also the server, for the instruction that asks the coordinator for the request to the owner.
 - r86 261229 ARCH-52+ ARCH-15✎ ARCH-16✎ The pace never ordered tools → it moves the orchestrator of an automatic conversation to another tool, and still never a delegated session. Usage read once a day → on the server also every 30 minutes where a command calls no model.
 - r85 261229 ARCH-35✎ Every inbox text in cfg.lang → a text the CLI words itself in Korean or English, English for any other language.
 - r84 261229 ARCH-43✎ ARCH-50✎ ARCH-51✎ A choice was refused in a turn the planning agent started → in the run's conversation until the owner takes it over. Unchanged project → the land branch where the last empty run left it. Added: two reasons a run stops, the planning record's stage during a run.
