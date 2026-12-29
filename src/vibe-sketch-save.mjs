@@ -12,7 +12,7 @@ import { refuseSecrets } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { settleChoice, settleByRecord } from './choices.mjs'
 import { sketchSourceAt, comparisonsNamed } from './choice-catalog.mjs'
-import { refuseHeldRecord } from './yammy-run.mjs'
+import { holdTopics, refuseHeldRecord, releaseTopic } from './yammy-run.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 
 // What a sketch has settled so far, kept where another device finds it. The ideation document is the
@@ -186,7 +186,9 @@ export async function sketchSave(input = {}) {
   if (await designOf(workspace)) fail('이 checkout은 디자인 중입니다(vibe design). 디자인을 마감한 뒤 저장하세요.')
   const text = await readFile(path.join(root, doc), 'utf8').catch(() => null)
   if (text === null) fail(`${doc}가 없습니다. gusta-sketch의 ideation 템플릿을 그 경로로 복사해 지금까지 정한 것을 쓴 뒤 다시 실행하세요.`)
-  await refuseHeldRecord(runtimeRoot(workspace), text, options.env)
+  const runtime = runtimeRoot(workspace)
+  await holdTopics(runtime, [slug], options.env)
+  await refuseHeldRecord(runtime, text, options.env)
   const st = quoteFields(quoteLine(text) ?? '').get('st') ?? '', { stage, pages } = sketchStage(text, slug)
   const state = await readFile(path.join(root, stateFile), 'utf8').catch(() => null)
   if (state === null) fail('spec/STATE.md가 없습니다.')
@@ -214,6 +216,7 @@ export async function sketchSave(input = {}) {
     try { await git(root, ['commit', '--quiet', '-m', `sketch ${slug}: saved after stage ${stage}`, '--', ...paths]) } catch (error) { fail('스케치를 커밋하지 못했습니다.', [String(error.stderr || error.message).trim().slice(-400)]) }
     commit = (await git(root, ['rev-parse', 'HEAD'])).trim()
   }
+  await releaseTopic(runtime, slug, options.env)
   const session = await vibeSession(options)
   // Nothing new and already there: no push. Nothing new but not there: the last commit of this sketch goes again.
   const last = commit ?? (await git(root, ['log', '-1', '--format=%H', '--', doc, folder])).trim()

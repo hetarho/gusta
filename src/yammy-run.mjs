@@ -27,10 +27,10 @@ const short = (text) => [...String(text ?? '').replace(/\s+/g, ' ').trim()].slic
 const runFile = (runtime) => path.join(runtime, 'yammy-run.json')
 
 // run: the last run. earlier: those before it, in short. held: the conversations no owner has taken over since the
-// planning agent wrote there. picks: its provisional picks on topics that still wait, { kind, slug, option }. emptyTip:
-// where land stood at the start of the last run that found nothing. interval: the value last seen by run-due, and when it
-// was first seen.
-const empty = () => ({ schemaVersion: 1, run: null, earlier: [], held: [], picks: [], refused: [], emptyTip: null, interval: null })
+// planning agent wrote there. topics: the names of the plannings and comparisons worked on in those, { conversation, slug }.
+// picks: its provisional picks on topics that still wait, { kind, slug, option }. emptyTip: where land stood at the start
+// of the last run that found nothing. interval: the value last seen by run-due, and when it was first seen.
+const empty = () => ({ schemaVersion: 1, run: null, earlier: [], held: [], topics: [], picks: [], refused: [], emptyTip: null, interval: null })
 
 // A proposal waits until the owner writes in its conversation, closes its tab or refuses it.
 const waits = (run) => run?.state === 'complete' && !run.closed && !run.takenAt && !run.refused
@@ -55,7 +55,7 @@ async function load(runtime) {
     throw error
   })
   if (state && state.schemaVersion !== 1) fail('지원하지 않는 Yammy 실행 기록입니다.', [file])
-  return state ?? empty()
+  return { ...empty(), ...state }
 }
 
 // The file as it reads now. Nothing is written.
@@ -68,6 +68,20 @@ export const heldByPlanner = (state, conversation) => Boolean(conversation) && s
 export async function heldHere(runtime, env = process.env) {
   const conversation = conversationIn(env)
   return Boolean(conversation) && heldByPlanner(await load(runtime), conversation)
+}
+// The topics whose planning record settles nothing yet, for the readers that have no conversation, such as the server start
+// and prune: a record on the planning branch does not say who wrote it. With a run file that cannot be read it is every topic.
+export const heldTopics = (runtime) => load(runtime).then(
+  ({ held, topics }) => new Set(topics.filter(({ conversation }) => held.includes(conversation)).map(({ slug }) => slug)), () => ({ has: () => true }))
+// A command of a held conversation works on these topics.
+export async function holdTopics(runtime, slugs, env = process.env) {
+  if (slugs.length && await heldHere(runtime, env)) await changeYammyRun(runtime, 'hold', { conversation: conversationIn(env), slugs })
+}
+// The owner saved the planning record of a topic in a conversation of their own: it is the owner's word from here on. The save
+// never fails by it.
+export async function releaseTopic(runtime, slug, env = process.env) {
+  if (await heldHere(runtime, env)) return
+  await load(runtime).then(({ topics }) => topics.some((topic) => topic.slug === slug) && changeYammyRun(runtime, 'release', { slug })).catch(() => {})
 }
 // Refuses what only the owner's word may record: a choice, a drop, a taste or a learned default.
 export async function refuseHeld(runtime, env = process.env) {
@@ -113,6 +127,9 @@ const whileWorking = (run, act) => !run ? refuse('no-run') : run.state !== 'work
 // The same for what the planning agent and the code around it do. They name their run by the id of its start: a late call
 // that named the conversation alone would reach the next run there.
 const ofRun = (state, input, act) => input.id ? whileWorking(find(state, input), act) : refuse('no-id')
+function holdTopic(state, conversation, slug) {
+  if (heldByPlanner(state, conversation) && !state.topics.some((topic) => topic.conversation === conversation && topic.slug === slug)) state.topics.push({ conversation, slug })
+}
 // The one pick of a topic becomes `option`. An empty one leaves none.
 function setPick(state, { kind, slug, option }) {
   if (!PICK_KINDS.includes(kind) || typeof slug !== 'string' || !slug) fail(`임시 선택에는 종류(${PICK_KINDS.join('|')})와 비교 이름이 필요합니다.`)
@@ -143,8 +160,8 @@ function seeInterval(state, value, at) {
   if ((state.interval?.value ?? 'off') !== value) state.interval = { value, seenAt: iso(at) }
 }
 
-// What each step does to the record inside its transaction. next, deliver, work, pick and unpick belong to the code around
-// the talk and have no command.
+// What each step does to the record inside its transaction. next, deliver, work, pick, unpick, hold and release belong to
+// the code around the talk and have no command.
 const CHANGES = {
   async start(state, { conversation = null, hours, level, focus = null, interval }, at, facts) {
     if (interval !== undefined) {
@@ -188,7 +205,10 @@ const CHANGES = {
   take(state, input, at) {
     const run = find(state, input), conversation = run?.conversation ?? input.conversation
     if (input.id && !run) return refuse('no-run')
-    if (!run || run === find(state, { conversation })) state.held = state.held.filter((id) => id !== conversation)
+    if (!run || run === find(state, { conversation })) {
+      state.held = state.held.filter((id) => id !== conversation)
+      state.topics = state.topics.filter((topic) => topic.conversation !== conversation)
+    }
     const taken = run?.state === 'working'
     if (taken) end(run, 'taken', at)
     if (run) run.takenAt ??= iso(at)
@@ -223,8 +243,22 @@ const CHANGES = {
   }),
   // The planning agent's pick of a wireframe or a variant. It settles nothing (ARCH-51). By the id of its run while that
   // works, or for a command of the conversation as long as the planning agent holds it.
-  pick: (state, input) => input.id ? ofRun(state, input, () => setPick(state, input))
-    : heldByPlanner(state, input.conversation) ? setPick(state, input) : refuse('not-held'),
+  pick(state, input) {
+    const set = (conversation) => {
+      const result = setPick(state, input)
+      holdTopic(state, conversation, input.slug)
+      return result
+    }
+    return input.id ? ofRun(state, input, (run) => set(run.conversation)) : heldByPlanner(state, input.conversation) ? set(input.conversation) : refuse('not-held')
+  },
+  hold(state, { conversation, slugs }) {
+    for (const slug of slugs) holdTopic(state, conversation, slug)
+    return { ok: true }
+  },
+  release(state, { slug }) {
+    state.topics = state.topics.filter((topic) => topic.slug !== slug)
+    return { ok: true }
+  },
   unpick: (state, { kind, slug }) => setPick(state, { kind, slug }),
   // A work run the run started. A refusal tells the caller that the run has ended.
   work: (state, input) => ofRun(state, input, (run) => {

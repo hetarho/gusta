@@ -29,7 +29,7 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 import { publishComparison, fetchComparison, dropRemote, dropRemoteBranches, publishedTips, remoteRecord, recordBranch, portable, mergeRecord, mergeFeedback } from './vibe-ab-remote.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
 import { conversationIn } from './learned-defaults.mjs'
-import { changeYammyRun, heldHere, refuseHeld } from './yammy-run.mjs'
+import { changeYammyRun, heldHere, holdTopics, refuseHeld } from './yammy-run.mjs'
 
 // A/B comparison: one problem, 2..6 variants, each on its own branch, sibling worktree and
 // port. Sessions build the variants; this host owns the mechanical parts a model should not
@@ -545,6 +545,7 @@ export async function abStart(options = {}, injected = {}) {
   }
   const prep = { setup: options.setup, timeoutMs: options.timeoutMs, copy: deps.copy }
   await commonContext(ctx.root, record)
+  await holdTopics(ctx.runtime, [slug], options.env)
   // start owns the record until it returns; its writes still take the lock so none interleaves with another command's.
   const store = () => locked(ctx, slug, () => save(ctx, record))
   for (const name of ['feedback.json', 'hub.json']) await rm(fileOf(ctx, slug, name), { force: true })

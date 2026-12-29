@@ -12,7 +12,7 @@ import { SkillPackageError } from './errors.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { refuseCommitSecrets } from './secret-guard.mjs'
 import { publishSessionBranch, runRemote } from './session-publish.mjs'
-import { refuseHeldRecord } from './yammy-run.mjs'
+import { holdTopics, refuseHeldRecord } from './yammy-run.mjs'
 
 // Planning documents have one home: the SETTINGS plan branch (unset: land, else the repository
 // default branch). Every checkout merges
@@ -143,21 +143,28 @@ const backupNote = ({ pushed, remote, branch, head, reason }) => pushed
   : `기획 사본을 올리지 못했습니다(${reason}) — 이 기획 커밋은 이 기기에만 있습니다.`
 
 // In a conversation the planning agent of a Yammy run holds, no planning record that settles its topic reaches the planning
-// branch (ARCH-51): the server start and prune read that branch without the conversation and would store its choice. Asked
-// of what the branch would hold (next), so a commit and its correction go up together.
-async function refuseHeldRecords({ root, runtime }, tip, next, env) {
-  const files = (await git(root, ['diff', '--name-only', '--no-renames', '--diff-filter=d', tip, next, '--', 'spec/ideation'])).split('\n')
-  for (const file of files.filter((name) => /^spec\/ideation\/(done\/)?[^/]+\.md$/.test(name))) await refuseHeldRecord(runtime, await git(root, ['show', `${next}:${file}`]), env)
+// branch (ARCH-51): other devices read that branch without the conversation and would store its choice. Asked of what the
+// branch holds after it (next), so a commit and its correction go up together.
+const RECORD = /^spec\/ideation\/(?:done\/)?([^/]+)\.md$/
+const lines = (text) => text.split('\n').filter(Boolean)
+async function refuseHeldRecords({ root, runtime }, files, next, env) {
+  const there = files.length ? lines(await git(root, ['ls-tree', '-r', '--name-only', next, '--', ...files])) : []
+  for (const file of there) await refuseHeldRecord(runtime, await git(root, ['show', `${next}:${file}`]), env)
 }
+// The planning records that differ between two commits, and the topics of those one commit changed.
+const recordsBetween = async (root, from, to) => lines(await git(root, ['diff', '--name-only', '--no-renames', from, to, '--', 'spec/ideation'])).filter((file) => RECORD.test(file))
+const recordsOf = async (root, ref) => lines(await git(root, ['diff-tree', '-r', '--root', '--no-commit-id', '--name-only', '--no-renames', await sha(root, ref), '--', 'spec/ideation'])).flatMap((file) => file.match(RECORD)?.[1] ?? [])
 
 // After a planning commit: replay spec-only commits onto the plan branch (push when it lives
 // on the remote, fast-forward the local branch otherwise), then merge the result back.
 export async function vibePlanPush(options = {}) {
   const context = await planContext(options)
   if (context.yammy) fail('Yammy 기획은 후보에만 저장합니다. vibe yammy save를 사용하세요.')
-  // No planning branch (plan: -): the commit stays on this branch, and its spec/ still leaves the device.
-  if (!context.plan) return preservePlan(context, await sha(context.root, options.commit?.at(-1) ?? 'HEAD'), { schemaVersion: 1, ok: true, pushed: null, reason: 'plan-disabled' })
   const { root, plan } = context
+  // Also for a push that is refused below: a commit made on the planning branch itself is read there already.
+  for (const ref of options.commit ?? ['HEAD']) await holdTopics(context.runtime, await recordsOf(root, ref), options.env)
+  // No planning branch (plan: -): the commit stays on this branch, and its spec/ still leaves the device.
+  if (!plan) return preservePlan(context, await sha(root, options.commit?.at(-1) ?? 'HEAD'), { schemaVersion: 1, ok: true, pushed: null, reason: 'plan-disabled' })
   if (await dirty(root)) fail('커밋하지 않은 변경이 있습니다. 기획 문서를 먼저 커밋하세요.')
   const commits = []
   for (const ref of options.commit ?? ['HEAD']) {
@@ -204,6 +211,8 @@ async function publishPlan(context, commits, env) {
     const open = new Set()
     const leftOpen = () => open.size ? { leftOpen: { tasks: [...open], reason: '코드가 아직 land에 없어 기획 브랜치에는 완료로 올리지 않았습니다. 코드가 land에 반영될 때 완료됩니다.' } } : {}
     const unchanged = async () => {
+      const files = await Promise.all(commits.map(({ parent, commit }) => recordsBetween(root, parent, commit)))
+      await refuseHeldRecords(context, [...new Set(files.flat())], tip.commit, env)
       const receipt = { schemaVersion: 1, ok: true, pushed: null, reason: 'up-to-date', plan, ...leftOpen() }
       const { syncLandedTaste } = await import('./taste.mjs')
       const taste = await syncLandedTaste(context, tip.commit, plan)
@@ -232,7 +241,7 @@ async function publishPlan(context, commits, env) {
       applied += 1
     }
     if (!applied) return unchanged()
-    await refuseHeldRecords(context, tip.commit, current, env)
+    await refuseHeldRecords(context, await recordsBetween(root, tip.commit, current), current, env)
     const duplicates = await duplicateTasks(root, current)
     if (duplicates.length) collision(duplicates)
     let local

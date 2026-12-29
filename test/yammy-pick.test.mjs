@@ -112,7 +112,7 @@ test('a held conversation records no choice, no drop, no taste and no default, a
 })
 
 test('a held planning record is saved with every draft and nothing in it settles the topic, at the server start and in prune alike', async (t) => {
-  const { root, doc, held, untouched } = await project(t)
+  const { root, doc, held, yammy, untouched } = await project(t)
   const head = await git(root, 'rev-parse', 'HEAD')
   for (const settled of [{ stage: 2 }, { stage: 3 }, { stage: 7 }, { st: 'ready@260101' }, { views: '- [o] grid: cards → sample/grid.html' }, { views: '- [x] rows: a table' },
     { prototype: '- [o] a: calm' }, { prototype: '- [x] ab/sample/a and ab/sample/b' }]) {
@@ -131,7 +131,61 @@ test('a held planning record is saved with every draft and nothing in it settles
   await writeFile(doc, record({ stage: 3, prototype: '- [o] a: calm' }).replace('260101', '991231'))
   await git(root, 'commit', '-qam', 'by hand')
   assert.deepEqual(await settleByRecord({ targetRoot: root, env: held.env }), [])
+  assert.deepEqual(await settleByRecord({ targetRoot: root }), [])
+  await yammy('take')
   assert.deepEqual((await settleByRecord({ targetRoot: root })).map(({ slug, selected }) => [slug, selected]), [['sample', ['a']]])
+})
+
+test('a settled record committed on the planning branch itself settles nothing until the owner took over', async (t) => {
+  const { root, runtime, doc, held, yammy, untouched, variants } = await project(t)
+  const commit = async (fields) => {
+    await writeFile(doc, record(fields).replace('260101', '991231'))
+    await git(root, 'commit', '-qam', 'by hand')
+    return git(root, 'rev-parse', 'HEAD')
+  }
+  const clean = async () => {
+    assert.deepEqual(await settleByRecord({ targetRoot: root }), [])
+    await vibePrune({ targetRoot: root, comparisons: true })
+    await untouched()
+  }
+  const commits = []
+  for (const fields of [{ stage: 3 }, { st: 'ready@260101' }, { stage: 2, views: '- [o] grid: cards → sample/grid.html' }, { stage: 3, prototype: '- [o] a: calm' }, { prototype: '- [x] ab/sample/a and ab/sample/b' }]) {
+    commits.push(await commit(fields))
+    // Before any push. The test below looks after a refused one.
+    await clean()
+    await assert.rejects(vibePlanPush({ targetRoot: root, env: held.env }), /its planning record settles nothing/)
+  }
+  await vibePrune({ targetRoot: root })
+  // The end of the run is no word of the owner either.
+  await yammy('stop', { reason: 'owner' })
+  await clean()
+  commits.push(await commit({ views: '- grid and rows are drawn' }))
+  assert.equal((await vibePlanPush({ targetRoot: root, commit: commits, env: held.env })).reason, 'up-to-date')
+  await commit({ stage: 3, prototype: '- [o] a: calm' })
+  await clean()
+  // A run file that cannot be read holds every topic.
+  const file = path.join(runtime, 'yammy-run.json'), text = await readFile(file, 'utf8')
+  await writeFile(file, '{')
+  await clean()
+  await writeFile(file, text)
+  await yammy('take')
+  await vibePrune({ targetRoot: root, comparisons: true })
+  assert.deepEqual(await Promise.all(variants.map(({ path: tree }) => exists(tree))), [true, false])
+})
+
+test('a refused push alone holds the topic of its record, and the record the owner saves elsewhere settles it', async (t) => {
+  const { root, runtime, doc, held, untouched, variants } = await project(t)
+  // As if the comparison and the sketch were the owner's, from before the run.
+  const file = path.join(runtime, 'yammy-run.json')
+  await writeFile(file, JSON.stringify({ ...JSON.parse(await readFile(file, 'utf8')), topics: undefined }))
+  await writeFile(doc, record({ stage: 3, prototype: '- [o] a: calm' }).replace('260101', '991231'))
+  await git(root, 'commit', '-qam', 'by hand')
+  await assert.rejects(vibePlanPush({ targetRoot: root, env: held.env }), /its planning record settles nothing/)
+  await vibePrune({ targetRoot: root, comparisons: true })
+  await untouched()
+  const saved = await sketchSave({ ...held, env: {} })
+  assert.deepEqual(saved.showcase.selected, ['a'])
+  assert.equal(await exists(variants[1].path), false)
 })
 
 test('a settled record committed by hand in a held conversation does not reach the planning branch, so nothing is settled or removed', async (t) => {

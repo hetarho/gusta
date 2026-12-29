@@ -10,6 +10,7 @@ import { atomicJSON, readJSON, processAlive } from './loop-control.mjs'
 import { portable } from './vibe-ab-remote.mjs'
 import { readFeedback, approachLine } from './vibe-ab-hub.mjs'
 import { landedState, worktreeClean } from './landed.mjs'
+import { heldTopics } from './yammy-run.mjs'
 
 export const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const plain = (text, limit = 500) => stripVTControlCharacters(String(text ?? ''))
@@ -154,8 +155,9 @@ const kept = (body, section) => (sections(body).get(section) ?? []).filter(line 
 
 // A sketch is a set of wireframes: planning without one yields no group. While stage 2 is open its drafts are the
 // options. Once that stage ended, the wireframes its record kept are the choice (settledBy: 'record').
+// The record of a topic that the planning agent of a Yammy run holds ends no stage (ARCH-51): every draft stays an option.
 async function sketches(ctx, published) {
-  const { root } = ctx
+  const { root } = ctx, held = await heldTopics(ctx.runtime)
   const { remote, tip, docs, assets } = await ideation(ctx, published)
   const groups = []
   for (const [slug, { blob, body, quote, fields, done }] of docs) {
@@ -166,13 +168,13 @@ async function sketches(ctx, published) {
       const line = views.find(v => v.trim().endsWith('→ ' + slug + '/' + file))
       return plain(line?.replace(/^-\s*\[.\]\s*/, '').split('→')[0]) || file.slice(0, -5)
     }
-    const settled = stageOf(fields) >= 2
+    const settled = stageOf(fields) >= 2 && !held.has(slug)
     let pages
     if (settled) {
       pages = kept(body, 'views').map(line => line.trim().match(/→ (\S+\.html)$/)?.[1])
         .filter(file => file?.startsWith(slug + '/')).map(file => file.slice(slug.length + 1))
     } else {
-      if (!fields.get('st').startsWith('open@')) continue
+      if (!fields.get('st').startsWith('open@') && !held.has(slug)) continue
       const html = [...files.keys()].filter(f => f.endsWith('.html'))
       pages = html.length > 1 ? html.filter(f => f !== 'index.html') : html
     }
@@ -231,14 +233,16 @@ async function writtenAt(root, tip, file, number) {
 // A comparison can have another name than its planning: any record, active or converted, that names its variants by
 // branch settles it (ARCH-38). A kept line wins over every rejected one. Rejected lines drop it only when those of one
 // record name every variant. A line written before the comparison was made was about another one of that name.
+// A record of a topic in `held` says nothing (ARCH-51).
 // → the option ids kept, [] for dropped, or null while it waits.
-async function settledByBranch(root, { tip, docs }, slug, record, options) {
+async function settledByBranch(root, { tip, docs }, slug, record, options, held) {
   const made = Math.floor(Date.parse(record.createdAt) / 1000)
   if (Number.isNaN(made)) return null
   const branches = options.map(({ id }) => ({ id, pattern: new RegExp('(?<![\\p{L}\\p{N}_/-])ab/' + slug + '/' + id + '(?![\\p{L}\\p{N}_/-])', 'u') }))
   const kept = new Set()
   let dropped = false
   for (const [name, doc] of docs) {
+    if (held.has(name)) continue
     const file = 'spec/ideation/' + (doc.done ? 'done/' : '') + name + '.md', rejected = new Set()
     for (const line of prototypeLines(doc.body)) {
       const named = branches.filter(({ pattern }) => pattern.test(line.text))
@@ -329,7 +333,7 @@ async function closedAt(root, tip, closed) {
 
 async function showcases(ctx, published) {
   const { root, runtime, shared } = ctx
-  const groups = [], records = new Map(), planned = await ideation(ctx, published), { docs } = planned
+  const groups = [], records = new Map(), planned = await ideation(ctx, published), { docs } = planned, held = await heldTopics(runtime)
   const hubs = new Map((await liveHubs(ctx)).map(hub => [hub.slug, hub.url]))
   for (const [name, { commit: tip }] of published) {
     const slug = name.match(/^ab\/([^/]+)\/record$/)?.[1]
@@ -374,17 +378,17 @@ async function showcases(ctx, published) {
     const chosen = feedback?.chosen?.variant
     // chosenAt: when the hub noted that choice, from the same feedback that names it.
     const marked = options.some(o => o.id === chosen)
-    const settled = settledShowcase(docs.get(slug), record, options) ?? await settledByBranch(root, planned, slug, record, options)
+    const settled = held.has(slug) ? null : settledShowcase(docs.get(slug), record, options) ?? await settledByBranch(root, planned, slug, record, options, held)
     // Another device can have started a comparison of its own under this name: what stands here says nothing of that one.
-    const held = own?.slug === slug && Boolean(own.variants)
-    const mine = held && own.base === record.base && own.createdAt === record.createdAt
+    const stands = own?.slug === slug && Boolean(own.variants)
+    const mine = stands && own.base === record.base && own.createdAt === record.createdAt
     const here = mine ? await standingTips(root, own) : null
     // What went up last: with the record listed here, or with the one this machine published before the project stopped sharing.
     const last = tip ?? own?.published?.state
     const landed = !settled && mine && await endedByLanding(ctx, own, here, { ...record, tips: last ? parse((await batchShow(root, [last + ':tips.json']))[0]) : {} })
     groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published: listed, hub: hubs.get(slug),
       chosen: marked ? [chosen] : [], ...(marked && feedback.chosen.at ? { chosenAt: feedback.chosen.at } : {}), source: named ?? digest([beforeClose(record), feedback?.chosen, tips]),
-      createdAt: record.createdAt, ...(here ? { tips: here } : {}), ...(held && !mine ? { apart: true } : {}),
+      createdAt: record.createdAt, ...(here ? { tips: here } : {}), ...(stands && !mine ? { apart: true } : {}),
       ...(settled ? { settledBy: 'record', selected: settled } : landed ? { settledBy: 'landed', selected: marked ? [chosen] : [] } : {}) })
   }
   return groups
