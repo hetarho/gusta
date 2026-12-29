@@ -837,8 +837,11 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T781 | work | gusta-session-start-sttabsw-69f5114e | 1c892a86f003 | 2026-12-29T07:17Z |
+| T774 | work | gusta-session-start-sttabsw-69f5114e | ed56d9baa33a | 2026-12-29T07:21Z |
+| T775 | work | gusta-session-start-sttabsw-69f5114e | ed56d9baa33a | 2026-12-29T07:21Z |
 
 ## log
+- 261229 T774 T775 integrated
 - 261229 T781 integrated
 - 261229 fix test: web-kit retries the removal of its temporary project
 - 261229 gusta-update-ssot WEB r98, T815 planned: starts after work group sttabs
@@ -858,4 +861,3 @@ gusta-kind: sessions
 - 261229 T767 done
 - 261229 T766 done
 - 261229 gusta-create-task WEB r92 → T766
-- 261229 T762 done
