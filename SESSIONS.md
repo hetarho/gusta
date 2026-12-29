@@ -19,6 +19,7 @@ gusta-kind: sessions
 - 261229 suggest WEB-64: 외부 접속 화면에는 Yammy 표시가 아직 전달되지 않는다: src/publish-external-allow.mjs의 conversation 필드 목록에 mark가 없다(T804 touches 밖). 추천: 같은 파일을 고치는 T813에 mark 필드와 그 테스트를 더한다
 - 261229 decided ARCH-52 ARCH-16 WEB-38: 요청이 정하지 않은 자동 전환의 세부를 어떻게 할까 → (1) 옮겨 간 도구가 스스로 부족해지면 기본 도구에서 다시 고른다. (2) 한도나 정책의 전환 규칙으로 옮길 때는 부족하지 않은 도구, 하루 여유가 큰 도구, 정책 순서로 고른다. (3) 옮겨 간 도구는 서버가 도는 동안만 기억하고, 재시작하거나 자동으로 되돌리면 기본 도구에서 시작한다. (4) orchestrator가 정책 밖의 도구면 정책의 첫 로그인된 도구를 기본으로 쓴다. (5) 5시간 창이 90% 이상인 계정을 뒤로 미루는 순서는 도구를 직접 고른 대화와 터미널·에디터 Chat의 계정에도 쓴다. (6) 모델 묶음의 창은 지금처럼 한도와 전환 규칙에만 쓴다. (7) 30분 읽기는 서버를 켠 지 30분 뒤부터 하고, 다른 읽기가 도는 중이면 건너뛴다. 대안: 기억을 파일에 저장, 정책 밖의 설정도 그대로 사용, 계정 순서는 자동 대화에만 적용. 이유: 부족한 도구에 머물지 않고, 새 저장 상태 없이 같은 계산 하나를 쓴다.
 - 261229 decided T826: 모든 계정이 전환 규칙을 넘었을 때 5시간 점유와 여유 순서를 적용할까 → 적용한다(fiveHour를 넘긴 코디네이터 호출에만). 대안: 지금처럼 첫 계정. 이유: ARCH-52의 쓸 계정 규칙과 orchestrator-tool의 계산이 같은 계정을 고른다.
+- 261229 parked T804: T804: review findings remain after 2 fix rounds (P2 src/web-rooms.mjs:1444 (T831), P2 src/web-rooms.mjs:1488 (T831)); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
