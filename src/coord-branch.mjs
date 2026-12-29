@@ -70,7 +70,8 @@ const PUSH_RACE = /\[rejected\]|non-fast-forward|fetch first|stale info|cannot l
 // means the remote is neither fetched nor pushed), remote (a name; default origin, else the
 // first remote), timeout (ms, each remote call), record (the JSON file holding the remote backoff;
 // default the clone's shared runtime, null = no backoff). deps: git, gitInput (src/workspace.mjs
-// signatures), remote(cwd, args) for calls that reach the remote, now() → Date, sleep(ms).
+// signatures), remote(cwd, args) for calls that reach the remote, now() → Date, sleep(ms),
+// judge({ theirs, merged, now }) → { text, lost }: what else a merge of the remote's text gives up, before it is committed.
 export async function openCoord(context = {}, deps = {}) {
   const { cwd = process.cwd(), branch = COORD_BRANCH, push = true } = context
   if (!/^[A-Za-z0-9][\w./-]*$/.test(branch) || /\.\.|\/\/|\.lock$|[./]$/.test(branch)) fail(`조정 브랜치 이름이 올바르지 않습니다: ${branch}`)
@@ -278,8 +279,9 @@ export async function openCoord(context = {}, deps = {}) {
       const base = (await git(cwd, ['merge-base', ours, theirs], [1]))?.trim() || null
       const [baseText, ourText, theirText] = await Promise.all([base, ours, theirs].map((commit) => commit ? textAt(commit) : ''))
       const merged = mergeSessions(baseText, ourText, theirText)
-      const commit = await commitText(merged.text, [ours, theirs], `gusta: merge ${remote}/${branch}`)
-      if (await moveRef(commit, ours, attempt)) return { action: 'merge', commit, lost: merged.lost }
+      const judged = await deps.judge?.({ theirs: theirText, merged: merged.text, now: isoMinute(now()) }) ?? { text: merged.text, lost: [] }
+      const commit = await commitText(judged.text, [ours, theirs], `gusta: merge ${remote}/${branch}`)
+      if (await moveRef(commit, ours, attempt)) return { action: 'merge', commit, lost: [...merged.lost, ...judged.lost] }
     }
     return fail(`조정 브랜치 ${branch}에 원격을 ${attempts}회 시도에도 합치지 못했습니다. 다시 실행하세요.`, [detail(refused)])
   }

@@ -260,10 +260,13 @@ test('the answer carries the tasks and lanes that `vibe status --section progres
   const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
   const print = async () => JSON.parse((await execute(process.execPath, [cli, 'vibe', 'status', '--section', 'progress', '--target', root])).stdout)
   const printed = await print()
-  const { remaining, working, waiting, lanes } = answer
-  assert.deepEqual({ remaining, working, waiting, lanes }, printed)
-  assert.deepEqual([remaining, working, waiting, lanes.map(({ lane, state, done, total }) => [lane, state, done, total])],
-    [2, 1, 0, [['a', 'working', 1, 2], [null, 'waiting', null, null]]])
+  // The server passes on the tasks left and the lanes of the core. Its own counts of lanes at work keep their defaults.
+  const shared = ({ remaining, lanes }) => ({ remaining, lanes })
+  assert.deepEqual(shared(answer), shared(printed))
+  assert.deepEqual([answer.remaining, answer.working, answer.waiting], [2, 0, 0])
+  // T002 is night's, and T003 declares the same files.
+  const waits = [{ lane: null, free: 1, ready: 0, tasks: [{ id: 'T003', title: 'example', state: 'files', tag: 'night' }] }]
+  assert.deepEqual(answer.lanes, waits)
 
   // Another clone claims the task without a lane, and the remote holds that. Neither the endpoint nor the CLI
   // fetches it. Once this clone has taken it in, both show it.
@@ -274,11 +277,12 @@ test('the answer carries the tasks and lanes that `vibe status --section progres
   await git(root, 'clone', '-q', remote, other)
   for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false']]) await git(other, 'config', key, value)
   await vibeClaim({ targetRoot: other, tag: 'far', task: 'T003', mode: 'autopilot', host: 'far' })
-  assert.deepEqual([await readLanes(root), await print()], [printed, printed])
+  assert.deepEqual([shared(await readLanes(root)), shared(await print())], [shared(printed), shared(printed)])
   await vibeStatus({ targetRoot: root, section: 'summary' })
   const taken = await readLanes(root)
-  assert.equal(taken.lanes.at(-1).state, 'working')
-  assert.deepEqual(await print(), taken)
+  // night's start never reached the remote, so taking far's in gives it up: T002 is free again and waits for far's files.
+  assert.deepEqual(taken.lanes, [{ lane: 'a', free: 1, ready: 0, tasks: [{ id: 'T002', title: 'example', state: 'files', tag: 'far' }] }])
+  assert.deepEqual(shared(await print()), shared(taken))
 })
 
 test('a project without Git or without spec/ answers no session, no proposal and no task', async t => {
