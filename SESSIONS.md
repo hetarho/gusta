@@ -59,6 +59,7 @@ gusta-kind: sessions
 | T839 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a568192cec33 | 2026-12-29T13:53Z |
 
 ## log
+- 261229 gusta-update-ssot WEB start
 - 261229 T839 done
 - 261229 T838 done
 - 261229 sketch chat-cache-clock start
@@ -78,4 +79,3 @@ gusta-kind: sessions
 - 261229 T801 리뷰 잔여 P1 1건·P2 1건은 소유자 결정으로 메모만 남김: (P1) 에이전트가 직접 커밋한 선택을 소유자가 다른 폴더에서 정정하고 발행이 실패한 뒤 prune이 돌면 고르지 않은 변형의 작업 폴더가 지워질 수 있다 (P2) 이름이 다른 기획 문서로 한 선택은 넘겨받기 전까지 확정되지 않는다 (src/vibe-sketch-save.mjs, src/choice-catalog.mjs)
 - 261229 T800 리뷰 잔여 P2 1건은 소유자 결정으로 메모만 남김: 유일한 계정의 로그인 확인이 실패하면(알 수 없음) 간격 실행이 시작될 수 있다 (src/yammy-run.mjs)
 - 261229 T799 리뷰 잔여 P2 2건은 소유자 결정으로 메모만 남김: Yammy 이전 버전으로 서버를 되돌리면 (1) 기획 에이전트의 메시지가 소유자 것처럼 보이고 (2) 두 작성자가 섞인 끊긴 턴은 소유자가 다시 보내야 한다 (src/web-turns.mjs)
-- 261229 T832 done
