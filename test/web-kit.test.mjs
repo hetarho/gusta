@@ -16,7 +16,8 @@ import { git } from './helpers/vibe-fixture.mjs'
 
 async function project(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-kit-'))
-  t.after(() => rm(root, { recursive: true, force: true }))
+  // Git's own maintenance after a push may still write into the remote while it is removed.
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }))
   return root
 }
 
