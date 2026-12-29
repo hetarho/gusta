@@ -477,6 +477,11 @@ import { ENV } from './env-names.mjs'
  * LIVE.namedTextChars, a name that is no environment variable name, a name twice, or no `about`. A changed list sends the
  * `live` event with the change `values`. No project route takes or answers a value.
  *
+ * `POST /project/runs` tells the end of a `vibe loop` run that a conversation started (ARCH-47). It takes `{run, conversation,
+ * summary}`: the id of the run and the fields `finished`, `inbox`, `leftParked`, `checks` and `next` of finishedSummary
+ * (src/loop-control.mjs). It answers nothing and posts one `done` notice for a run, whose data holds the id as `run`. 400 refuses
+ * a body without these, and 404 a conversation that the token's project does not have.
+ *
  * @typedef {object} LiveValue one environment value of a product, never with its value
  * @property {string} name
  * @property {boolean} saved whether the owner entered a value

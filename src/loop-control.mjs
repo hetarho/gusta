@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import os from 'node:os'
 import path from 'node:path'
-import { ENV, readEnv } from './env-names.mjs'
+import { conversationOfEnv, ENV, readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { git } from './workspace.mjs'
 import { sections, tableRows, INBOX_LINE, TASK_ID } from './spec-format.mjs'
@@ -43,6 +43,20 @@ export const announceSignIn = ({ tool, account }, options) =>
 // A session that ran to its end on an account. `startedAt` (ms) tells the server whether it began after a rejection.
 export const announceSignedIn = ({ tool, account, startedAt }, options) =>
   announceAccounts(project => ({ signedIn: { tool, account: account ?? 'default', startedAt, project } }), options)
+
+// The end of a run reaches the conversation that started it as a notice (ARCH-47). Only a project session has the
+// channel, and its token names the project. A run in a folder of another project is not this conversation's.
+async function announceEnd(state, { finished, inbox, leftParked, checks, next } = {}, { env = process.env, call } = {}) {
+  try {
+    const conversation = conversationOfEnv(env)
+    if (!conversation || !readEnv(env, ENV.token)) return
+    const { CONTRACT, projectId } = await import('./web-contract.mjs')
+    const own = readEnv(env, ENV.project)
+    if (own && own !== projectId((await (await import('./project-registry.mjs')).projectPaths(state.cwd)).root)) return
+    const send = call ?? (await import('./web-project-channel.mjs')).callProject
+    await send(CONTRACT.projectRoutes.runs, { run: state.runId, conversation, summary: { finished, inbox, leftParked, checks, next } }, { env, signal: AbortSignal.timeout(5000) })
+  } catch { /* A stopped, unreachable or older server cannot fail the run. */ }
+}
 
 export const processAlive = (pid) => {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false
@@ -461,11 +475,16 @@ export const judgmentNotice = (unit, task, items) => ({ unit, task: task ?? null
 // At most one finished notice per run: the host on its way out, or the supervisor for a lost host.
 // A write that fails before the outbox record exists releases the claim, so a later close can retry;
 // once the record exists the hook may have run, and the claim stays.
-export async function finishedEvent(directory, state, detail) {
+// The server is told beside it, and nobody waits for that. `told`: the environment and the call to use for it.
+export async function finishedEvent(directory, state, detail, told) {
   const claim = path.join(directory, `finished-${state.runId}.claim`), id = randomUUID()
   try { await (await open(claim, 'wx', 0o600)).close() }
   catch (error) { if (error.code === 'EEXIST') return null; throw error }
-  try { return await loopEvent(directory, state, 'finished', detail, { id }) }
+  try {
+    const event = await loopEvent(directory, state, 'finished', detail, { id })
+    void announceEnd(state, detail, told)
+    return event
+  }
   catch (error) {
     if (await readJSON(path.join(directory, 'notifications', `${id}.json`)).catch(() => null) === null) await rm(claim, { force: true })
     throw error

@@ -9,6 +9,7 @@ import { fixture, git, execute, archiveTask, runEnd } from './helpers/vibe-fixtu
 
 import { atomicJSON, readJSON, watchLoop, acquireLoop, releaseLoop, loopEvent, judgmentItems, foreignTasks, finishedSummary, finishedEvent, waitLoopEvent } from '../src/loop-control.mjs'
 import { appendInbox } from '../src/state-doc.mjs'
+import { projectId } from '../src/web-contract.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 
 import { vibeInbox } from '../src/vibe-inbox.mjs'
@@ -726,6 +727,28 @@ test('a run has exactly one finished notice, whoever closes it', async (t) => {
   assert.equal(await finishedEvent(directory, state, { level: 'failure', status: 'failed', reason: 'host-lost' }), null)
   assert.equal((await readdir(path.join(directory, 'notifications'))).length, 1)
   assert.equal((await finishedEvent(directory, { ...state, runId: 'run-2' }, { level: 'info' })).runId, 'run-2')
+})
+
+test('the server is told of the end of a run of its conversation alone, and the run neither waits for it nor fails', async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'gusta-finished-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const { root } = await fixture(t), calls = [], summary = finishedSummary({ status: 'stopped', reason: 'no-work' })
+  const conversation = '11111111-2222-4333-8444-555555555555'
+  const session = { GUSTA_WEB: '1', GUSTA_WEB_PROJECT_TOKEN: 'token', GUSTA_WEB_CONTROL: 'http://127.0.0.1:1', GUSTA_WEB_CONVERSATION: conversation }
+  const end = (runId, env, call) => finishedEvent(directory, { runId, tag: 'ctrl01', cwd: root }, summary, { env, call })
+  let reached
+  const told = new Promise((resolve) => { reached = resolve })
+  // Outside a conversation, without the channel, or in a folder of another project nothing is sent.
+  const record = async (...args) => { calls.push(args); reached() }
+  await end('run-1', {}, record); await end('run-2', { ...session, GUSTA_WEB_PROJECT_TOKEN: undefined }, record)
+  await end('run-3', { ...session, GUSTA_WEB_PROJECT: 'aaaaaaaaaaaa' }, record)
+  // One that never answers holds nothing back, and one that cannot be reached fails nothing.
+  assert.equal((await end('run-4', session, () => new Promise(() => {}))).type, 'finished')
+  assert.equal((await end('run-5', session, async () => { throw new Error('unreachable') })).type, 'finished')
+  await end('run-6', { ...session, GUSTA_WEB_PROJECT: projectId(root) }, record)
+  await told
+  const { finished, inbox, leftParked, checks, next } = summary
+  assert.deepEqual(calls.map(([route, body]) => [route, body]), [['/project/runs', { run: 'run-6', conversation, summary: { finished, inbox, leftParked, checks, next } }]])
 })
 
 for (const blocked of ['events.jsonl', 'notifications']) test(`a finished notice whose ${blocked} write fails stays retryable, then is sent once`, async (t) => {
