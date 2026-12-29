@@ -69,7 +69,7 @@ test('a tag has one row: its run record before its session row, and none once an
 })
 
 test('status --section progress reads lanes from the task files, live claims and fresh attempts, and prints that alone', async (t) => {
-  const { root } = await fixture(t, 5)
+  const { root } = await fixture(t, 5, { apart: true })
   const lanes = { T001: 'a', T002: 'a', T003: 'b', T004: 'c' }
   for (const [id, lane] of Object.entries(lanes)) {
     const file = path.join(root, `spec/tasks/${id}.example.md`)
@@ -83,12 +83,18 @@ test('status --section progress reads lanes from the task files, live claims and
   await store({ stale: attempt('stale', 'T003', 'b', ago(180)), fresh: attempt('fresh', 'T004', 'c', ago(1)) })
   const { stdout } = await execute(process.execPath, [new URL('../bin/gusta.mjs', import.meta.url).pathname, 'vibe', 'status', '--section', 'progress', '--no-fetch', '--tag', own, '--target', root])
   const progress = JSON.parse(stdout), full = await vibeStatus({ targetRoot: root, fetch: false })
-  assert.deepEqual(Object.keys(progress), ['remaining', 'lanes', 'working', 'waiting'])
-  assert.deepEqual(progress.lanes.map(({ lane, state, done, total, left }) => [lane, state, done, total, left]), [['a', 'working', 1, 2, 1], ['b', 'waiting', 0, 1, 1], ['c', 'working', 0, 1, 1], [null, 'waiting', null, null, 1]])
-  assert.deepEqual([progress.remaining, progress.working, progress.waiting], [full.counts.remaining, 2, 1])
+  assert.deepEqual(Object.keys(progress), ['remaining', 'free', 'ready', 'lanes', 'reservations'])
+  // T002 is own1's, T003 is quiet1's claim gone stale, T004 is a fresh attempt's.
+  const shown = (reading) => reading.lanes.map(({ lane, tasks }) => [lane, tasks.map(({ id, state }) => `${id} ${state}`)])
+  assert.deepEqual(shown(progress), [['b', ['T003 ready']], [null, ['T005 ready']]])
+  assert.deepEqual([progress.remaining, progress.free, progress.ready, progress.reservations], [full.counts.remaining, 2, 2, []])
+  await vibeClaim({ targetRoot: root, tag: own, tasks: 'T005' })
+  const after = await vibeStatus({ targetRoot: root, fetch: false, section: 'progress' })
+  assert.deepEqual([shown(after), after.reservations], [[['b', ['T003 ready']]], [{ tag: own, reserved: 1, finished: 0 }]])
+  await vibeClaim({ targetRoot: root, tag: own, release: true })
   // Records that cannot be read leave their part out.
   await writeFile(path.join(root, '.git/gusta/v1/state.json'), '{')
-  assert.equal((await vibeStatus({ targetRoot: root, fetch: false, section: 'progress' })).lanes[2].state, 'waiting')
+  assert.deepEqual(shown(await vibeStatus({ targetRoot: root, fetch: false, section: 'progress' })), [['b', ['T003 ready']], ['c', ['T004 ready']], [null, ['T005 ready']]])
   // A Markdown entry whose target cannot be read as a file still has its STATE row.
   const unreadable = path.join(root, 'spec/tasks/T003.example.md')
   await rename(unreadable, path.join(root, 'unreadable.md'))
@@ -96,6 +102,6 @@ test('status --section progress reads lanes from the task files, live claims and
   const partial = await vibeStatus({ targetRoot: root, fetch: false, section: 'progress' })
   assert.equal(partial.remaining, progress.remaining)
   assert.deepEqual(partial.lanes.map(({ lane, tasks }) => [lane, tasks.map(({ id }) => id)]), [
-    ['a', ['T002']], ['c', ['T004']], [null, ['T003', 'T005']]
+    ['c', ['T004']], [null, ['T003', 'T005']]
   ])
 })

@@ -15,7 +15,7 @@ import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, h
 import { designOf } from './interactive-state.mjs'
 import { workingTree, checkKey, cachedPass, recordPass, withHeavyLock, readTimings, taskTimingRows, taskCheckSummary } from './check-cache.mjs'
 import { runtimeRoot, readRuntime } from './work-runtime.mjs'
-import { workerBusy } from './work-policy.mjs'
+import { workerBusy, pendingReview, unitTasks } from './work-policy.mjs'
 import { inspectLoop, readJSON, CLEAN_ENDS } from './loop-control.mjs'
 import { projectProgress } from './project-progress.mjs'
 import { stateMergeArgs, mergeCheckout } from './git-merge.mjs'
@@ -36,7 +36,7 @@ import { mergedWork } from './integration-closing.mjs'
 import { openIntegrationBranch, outsideIntegration } from './integration-branch.mjs'
 import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
-import { liveFiles, usualOrder } from './task-choice.mjs'
+import { liveFiles, declaredTouches, usualOrder } from './task-choice.mjs'
 import { OBSERVE_HINT } from './observe.mjs'
 import { heldSecrets, leakedFiles } from './secret-guard.mjs'
 import { publishSessionBranch } from './session-publish.mjs'
@@ -704,20 +704,34 @@ async function unfinishedSessions(workspace, { tag, active, unlanded, open, land
 }
 
 // `vibe status --section progress`: what projectProgress says, from this checkout, the coordination record and the work
-// groups of this machine. It asks no remote, so it says what the Progress tab says (WEB-54). A claim or an attempt that
-// cannot be read is left out.
+// groups of this machine. It asks no remote, so it says what the Progress tab says (WEB-54). A record that cannot be
+// read counts as no hold.
 async function progressSection(workspace, context, root, text, injected) {
-  const claims = async () => {
+  const now = new Date().toISOString()
+  const coordination = async () => {
     const { doc } = await coordView(context, { fetch: false, injected })
-    return (await sessionActivity(context, doc, { fetched: false })).others.filter((row) => !row.stale).map((row) => row.doing)
+    // Live is what a claim calls live: the row's `at` or a fresh snapshot.
+    const sessions = (await sessionActivity(context, doc, { fetched: false })).others.filter((row) => !row.stale)
+    return { doc, sessions }
   }
+  // A work group of this machine is a session at work on the tasks of its busy attempts and of those in review.
   const attempts = async () => {
-    const now = new Date().toISOString()
-    return Object.values((await readRuntime(runtimeRoot(workspace))).attempts).filter((entry) => !workerBusy(entry) || !isStale({ at: entry.heartbeatAt ?? entry.createdAt }, now))
+    const runtime = await readRuntime(runtimeRoot(workspace))
+    return Object.values(runtime.attempts).filter((entry) => workerBusy(entry) ? !isStale({ at: entry.heartbeatAt ?? entry.createdAt }, now) : pendingReview(entry))
+      .flatMap((entry) => unitTasks(entry).map((doing) => ({ tag: runtime.groups[entry.group]?.integrationTag ?? GROUP_TAG, doing, lane: entry.lane ?? null })))
   }
-  const [quotes, done, claimed, attempted] = await Promise.all([taskQuotes(path.join(root, 'spec/tasks')), taskQuotes(path.join(root, 'spec/tasks/done')),
-    context ? claims().catch(() => []) : [], context ? attempts().catch(() => []) : []])
-  return projectProgress({ state: text, quotes, done, claims: claimed, attempts: attempted })
+  const [quotes, done, record, worked] = await Promise.all([taskQuotes(path.join(root, 'spec/tasks')), doneTasks(root),
+    context ? coordination().catch(() => null) : null, context ? attempts().catch(() => []) : []])
+  const doc = record?.doc ?? readSessions(text)
+  const sessions = [...(record?.sessions ?? []), ...worked]
+  const land = context && [context.remote && `refs/remotes/${context.remote}/${context.target ?? context.branch}`, context.branches.land && `refs/heads/${context.branches.land}`]
+  const landed = land ? await landedTasks(root, land).catch(() => new Set()) : new Set()
+  // A task another session holds and this checkout does not list still holds its files.
+  const listed = new Set(tableRows(sections(text).get('tasks')).map(([id]) => id))
+  const unlisted = [...new Set([...sessions.map((row) => row.doing), ...doc.reserved.flatMap((row) => row.tasks)])].filter((id) => TASK_ID.test(id) && !listed.has(id) && !done.has(id))
+  const elsewhere = await readInOrder(unlisted, async (id) => ({ id, files: await declaredTouches(context, id).catch(() => null) }), 4)
+  return projectProgress({ state: text, quotes, done, landed, parked: heldEntries(doc).flatMap((entry) => entry.refs), sessions,
+    reservations: doc.reserved, unlanded: doc.unlanded, elsewhere, now })
 }
 
 // The inbox, whole and by level, and the requests the owner's answers left for the next planning (ARCH-49). requests
