@@ -826,7 +826,10 @@ it('keeps the empty input box within 6rem and its tools at the token sizes', () 
   // The model's word takes at most a third of the box, and a text of several lines leaves it with the tools (WEB-38).
   expect(rule('.tool-row')).toContain('fit-content(33.333%)');
   expect(rule('.composer[data-tall] .tool-row')).toContain('"photo . model voice send"');
-  expect(rule('.model-control > span')).toContain('truncate');
+  // With the time of the prompt cache it takes two fifths. The word is cut and the time is not (WEB-65).
+  expect(rule('.tool-row:has(> .model-control[data-cache])')).toContain('fit-content(40%)');
+  expect(rule('.model-control > .model-word')).toContain('truncate');
+  expect(rule('.cache-clock')).toMatch(/ shrink-0 .*whitespace-nowrap;/);
   expect(rule('.icon')).toContain('size-(--size-icon)');
   expect(rule('.attachments button')).toContain('size-(--size-target)');
   const field = theme.match(/\.composer textarea \{([^}]*)\}/)![1];

@@ -17,12 +17,17 @@ const labels = {
 export const activityLabel = (activity?: string) =>
   activity && Object.hasOwn(labels, activity) ? labels[activity as keyof typeof labels] : 'working';
 
-/** The time, read again every second. */
-export function useNow() {
+/** The time, read again every second or `interval`, and when the page becomes visible again. */
+export function useNow(interval = 1000) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+    const read = () => setNow(Date.now());
+    const timer = setInterval(read, interval);
+    document.addEventListener('visibilitychange', read);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', read);
+    };
+  }, [interval]);
   return now;
 }

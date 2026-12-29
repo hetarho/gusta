@@ -372,7 +372,7 @@ test('a model chosen after a turn has started is for the next turn', async t => 
   await fakeCoordinator(setup.targetRoot, 'codex')
   let models = { claude: 'model-a', codex: 'model-x' }, tool = 'claude', later
   const change = moment => { if (later?.moment === moment) models = later.models }
-  const session = await editorChat({ ...setup, env, provider: 'claude', modelChoice: async () => models,
+  const session = await editorChat({ ...setup, env, provider: 'claude', accepts: ['model'], modelChoice: async () => models,
     emit(event) { setup.emit(event); change(event.type) },
     async selectRoute() { await delay(20); change('route'); return { tool } } })
   t.after(() => session.dispose())
@@ -387,6 +387,8 @@ test('a model chosen after a turn has started is for the next turn', async t => 
   // The route settles the tool after the turn has started.
   tool = 'codex'
   assert.deepEqual(await turn({ moment: 'route', models: { ...models, codex: 'model-y' } }), ['codex', 'model-x'])
+  const { model, tool: ran } = setup.events.findLast(event => event.type === 'answer')
+  assert.deepEqual([ran, model], ['codex', 'model-x'], 'the answer names the tool that ran, not the first one')
   assert.deepEqual(await turn(), ['codex', 'model-y'])
 })
 
