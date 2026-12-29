@@ -196,10 +196,10 @@ export function createChat({ root, project = root, guarded, whole = false, provi
   }
   // For a message of the owner that is sent while it has to wait or be passed: the planning agent leaves now, not once
   // the message is read. null: nothing to take over, so the caller goes on at once. Else a promise that rejects when the
-  // run cannot be ended: the message is then not kept.
-  function claim(text) {
+  // run cannot be ended: the message is then not kept. `images`: how many go with it. Images alone are a message too.
+  function claim(text, images = 0) {
     const message = typedText(text)
-    if (!planner || !message || message.startsWith('/') || !planner.yammy.mayBeHeld(planner.runtime, conversation.id)) return null
+    if (!planner || !message && !images || message.startsWith('/') || !planner.yammy.mayBeHeld(planner.runtime, conversation.id)) return null
     // A message that holds a secret is refused where it is read: it takes nothing over.
     try { guardText(message, checked) } catch { return null }
     return takeOver().catch(error => { throw notSent(error) })

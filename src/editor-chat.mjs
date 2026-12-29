@@ -432,7 +432,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     const entry = { id: randomUUID(), text, images, ...(Number.isSafeInteger(message.key) ? { key: message.key } : {}), ...(line ? { line } : {}) }
     place(entry)
     // The planning agent leaves when the message is sent, not when it is read (ARCH-51).
-    const claim = chat.claim(text)
+    const claim = chat.claim(text, images.length)
     return claim || claims ? takeAfter(entry, claim) : accept(entry)
   }
   // Messages whose take-over is still to come. Later ones go behind them, in the order sent.

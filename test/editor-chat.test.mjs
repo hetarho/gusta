@@ -1813,20 +1813,24 @@ test('a message sent during a turn takes a Yammy run over before it goes on, and
   await start()
   await session.photos('look', 1)
   assert.equal(await held(), false)
+  // Images alone are a message too.
+  await start()
+  await session.photos('', 3)
+  assert.equal(await held(), false)
   await start()
   await Promise.all([session.send('first'), session.send('second')])
   assert.equal(await held(), false)
-  assert.deepEqual(moved(events).map(event => [event.type, event.text]).filter(([, text]) => text), [['waiting', 'look\n[Image 1]'], ['passed', 'first'], ['passed', 'second']])
+  assert.deepEqual(moved(events).map(event => [event.type, event.text]).filter(([, text]) => text), [['waiting', 'look\n[Image 1]'], ['waiting', '[Image 1]'], ['passed', 'first'], ['passed', 'second']])
 
   const record = await readFile(file, 'utf8')
   await writeFile(file, '{')
-  for (const send of [() => session.send('kept back'), () => session.photos('with a photo', 2)]) {
+  for (const send of [() => session.send('kept back'), () => session.photos('with a photo', 2), () => session.photos('', 4)]) {
     const from = events.length
     await send()
     const [waits, gone, notice] = events.slice(from).filter(event => event.type !== 'progress' && !event.read)
     assert.deepEqual(gone, { type: 'waiting', id: waits.id, withdrawn: true, refused: true })
     assert.match(notice.text, /Yammy/)
-    assert.match(waits.text, /^(kept back|with a photo\n\[Image 1\])$/)
+    assert.match(waits.text, /^(kept back|(with a photo\n)?\[Image 1\])$/)
   }
   await writeFile(file, record)
   await session.send('last')
