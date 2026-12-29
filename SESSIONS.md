@@ -34,20 +34,6 @@ gusta-kind: sessions
 - 261229 decided T847: L3 quality ¦ 작업 묶음의 마지막 리뷰 지적을 고칠지 정해야 했습니다. ¦ 드문 경우의 한계로 남기고 지금 동작을 유지합니다. ¦ 원격에 연결되지 않는 동안 배정만 되고 아직 시작하지 않은 태스크는, 다른 기기가 같은 파일을 고치고 있어도 시작할 수 있습니다. 세 조건이 겹쳐야 하고 ARCH-53은 기록을 읽지 못하는 묶음이 계속 일하게 합니다. 대안: 연결이 돌아온 뒤 한 번 더 확인하고 대기시키기.
 - 261229 decided T846: L3 quality ¦ 구현 실행의 마지막 리뷰 지적 두 건 가운데 무엇을 고칠지 정해야 했습니다. ¦ 마감을 막을 수 있는 문제만 고치고, 멈춘 이유의 이름이 달라지는 드문 경우는 그대로 둡니다. ¦ 반영할 브랜치를 정하지 않은 프로젝트에서 다른 세션을 기다리다 끝난 실행이 held-by-others 대신 integration-waiting으로 표시될 수 있습니다. 소유자가 대화에서 고른 안입니다. 대안: 두 지적을 모두 고치기.
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T850 | work | gusta-session-start-lanehold-8ede0841 | a776a40c6821 | 2026-12-29T14:23Z |
-| T842 | work | gusta-session-start-lanehold-8ede0841 | cee8031e6409 | 2026-12-29T16:33Z |
-| T843 | work | gusta-session-start-lanehold-8ede0841 | cee8031e6409 | 2026-12-29T16:33Z |
-| T844 | work | gusta-session-start-lanehold-8ede0841 | cee8031e6409 | 2026-12-29T16:33Z |
-| T845 | work | gusta-session-start-lanehold-8ede0841 | cee8031e6409 | 2026-12-29T16:33Z |
-| T848 | work | gusta-session-start-lanehold-8ede0841 | 3b5a29ea79b8 | 2026-12-29T17:59Z |
-| T849 | work | gusta-session-start-lanehold-8ede0841 | 3b5a29ea79b8 | 2026-12-29T17:59Z |
-| T847 | work | gusta-session-start-lanehold-8ede0841 | daa56ece0491 | 2026-12-29T21:51Z |
-| T846 | work | gusta-session-start-lanehold-8ede0841 | bfc5b23d03f5 | 2026-12-29T21:55Z |
-| T851 | work | gusta-session-start-lanehold-8ede0841 | 8dd9618178db | 2026-12-29T22:01Z |
-
 ## log
 - 261229 sketch delegated-pace: documented as ARCH-52 r93, T869 to T876 and T877; ideation delegated-pace converted; task gaps not run
 - 261229 T851 integrated
