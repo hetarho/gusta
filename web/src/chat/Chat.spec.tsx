@@ -430,6 +430,7 @@ it('keeps what a copy said, and the time left of it, when the text being written
   const whole = code('npm test\n```\n\nThen wait.');
   const ends: [string, ChatFrame[], ChatFrame][] = [
     ['the answer', [], { type: 'answer', text: whole }],
+    ['an answer without the paragraph above the code', [], { type: 'answer', text: '```sh\nnpm test\n```' }],
     ['an answer above an unread message', [{ type: 'passed', id: 'p', text: 'And this' }], { type: 'answered', text: whole }],
     ['the last part of a turn', [
       { type: 'progress', text: 'First.' }, { type: 'answered', text: 'First.' }, { type: 'passed', id: 'p', text: 'And this' }, { type: 'passed', id: 'p', read: true },
@@ -476,6 +477,58 @@ it('keeps what a copy said, and the time left of it, when the text being written
         expect(said(), name).toEqual(['Copied']);
         await pass(COPIED_MS);
         expect(said(), name).toEqual(['']);
+      } finally {
+        vi.useRealTimers();
+        Reflect.deleteProperty(navigator, 'clipboard');
+      }
+    });
+  }
+});
+
+it('keeps what a copy said at the same code block when others around it change (ARCH-11)', async () => {
+  const text = (...codes: string[]) => codes.map((code) => `Next:\n\n\`\`\`\n${code}\n\`\`\``).join('\n\n');
+  // The blocks being written, the pressed one, the blocks of the answer and the one of them that says it.
+  const cases: [string[], number, string[], number][] = [
+    [['ls', 'npm test'], 1, ['npm test'], 0],
+    [['ls', 'npm test'], 0, ['npm test'], -1],
+    [['ls', 'npm test'], 0, ['ls'], 0],
+    [['ls', 'ls -a'], 1, ['ls'], -1],
+    [['ls'], 0, ['ls', 'ls -a', 'ls'], 0],
+    [['ls', 'npm test', 'ls'], 2, ['ls'], 0],
+    [['ls', 'npm te'], 1, ['npm test', 'npm test -w web'], 0],
+    [['ls', 'npm test'], 1, ['pwd', 'ls', 'npm test'], 2],
+  ];
+  for (const [before, pressed, after, says] of cases) {
+    const name = `${before} > ${after}`;
+    await renderApp(async ({ host, store, frame }) => {
+      let written!: () => void;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => new Promise<void>((resolve) => { written = resolve; }) } });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+        const said = () => [...host.querySelectorAll('.code-copied')].map(({ textContent }) => textContent);
+        const press = () => act(async () => host.querySelectorAll<HTMLButtonElement>('.code-copy')[pressed].click());
+        const pass = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
+        const silent = after.map(() => ''), told = after.map((_, at) => (at === says ? 'Copied' : ''));
+        for (const clipboardFirst of [true, false]) {
+          await frame({ type: 'ready' });
+          await frame({ type: 'history', messages: [] });
+          await frame({ type: 'start', text: 'Go' });
+          await frame({ type: 'progress', text: text(...before) });
+          await press();
+          if (clipboardFirst) {
+            await act(async () => written());
+            await pass(COPIED_MS - 1);
+          }
+          await frame({ type: 'answer', text: text(...after) });
+          if (!clipboardFirst) {
+            expect(said(), name).toEqual(silent);
+            await act(async () => written());
+          }
+          expect(said(), name).toEqual(told);
+          await pass(clipboardFirst ? 1 : COPIED_MS);
+          expect(said(), name).toEqual(silent);
+        }
       } finally {
         vi.useRealTimers();
         Reflect.deleteProperty(navigator, 'clipboard');

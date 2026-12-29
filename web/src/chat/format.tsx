@@ -181,38 +181,79 @@ function drawList({ items }: List, key: number, actions?: ChipActions): ReactNod
   })}</Marks>;
 }
 
-/** A code block with its copy button. The button stands beside the part that scrolls. */
+/** A code block with its copy button. The button stands beside the part that scrolls. Its key says which block it is, so what it tells of a copy is of that block. */
 function CodeBlock({ text, copy, lang }: { text: string; copy: (text: string) => Promise<boolean>; lang: Language }) {
-  // The text that was copied. A block still being written goes on from it, or loses the part of its closing fence.
-  // Another block drawn in this place does neither, and never says that it was copied.
-  const [copied, setCopied] = useState<string>();
+  const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const shown = useRef(false);
   useEffect(() => {
     shown.current = true;
     return () => { shown.current = false; clearTimeout(timer.current); };
   }, []);
-  const same = copied !== undefined && (text.startsWith(copied) || copied.startsWith(text));
   const press = async () => {
     const done = await copy(text);
     if (!shown.current) return;
     clearTimeout(timer.current);
-    setCopied(done ? text : undefined);
-    if (done) timer.current = setTimeout(() => setCopied(undefined), COPIED_MS);
+    setCopied(done);
+    if (done) timer.current = setTimeout(() => setCopied(false), COPIED_MS);
   };
   return (
     <div className="code-frame">
       <pre><code>{text}</code></pre>
       <button type="button" className="code-copy" aria-label={t(lang, 'copyCode')} onClick={() => void press()}><CopyIcon /></button>
-      <span className="code-copied" role="status">{same && t(lang, 'codeCopied')}</span>
+      <span className="code-copied" role="status">{copied && t(lang, 'codeCopied')}</span>
     </div>
   );
 }
 
-export function formatText(text: string, actions?: ChipActions): ReactNode[] {
+type Code = { id: number; text: string };
+// What the start of a closing fence leaves at the end of a block still being written.
+const FENCE_START = /^\n?[ \t]*`{0,2}$/;
+
+/** The code blocks of a text. One that the text before it (`was`) held too keeps its id, wherever it stands now. */
+function identify(texts: string[], was: Code[]): Code[] {
+  const last = was.at(-1);
+  // Only the last block can still have been written: it goes on, or loses the start of its closing fence.
+  const goesOn = (old: Code, text = '') => old.text === text ||
+    (old === last && (text.startsWith(old.text) || (old.text.startsWith(text) && FENCE_START.test(old.text.slice(text.length)))));
+  let ids: (number | undefined)[];
+  if (was.length <= texts.length && was.every((old, at) => goesOn(old, texts[at]))) ids = texts.map((_, at) => was[at]?.id);
+  else {
+    // A final answer can leave out what stood above, so equal blocks are paired from the end.
+    const left = [...was];
+    ids = texts.toReversed().map((text) => {
+      const at = left.findLastIndex((old) => old.text === text);
+      return at < 0 ? undefined : left.splice(at, 1)[0].id;
+    }).reverse();
+    if (last && left.includes(last)) {
+      const at = texts.findIndex((text, index) => ids[index] === undefined && goesOn(last, text));
+      if (at >= 0) ids[at] = last.id;
+    }
+  }
+  let next = Math.max(-1, ...was.map(({ id }) => id)) + 1;
+  return texts.map((text, at) => ({ id: ids[at] ?? next++, text }));
+}
+
+const codesOf = (text: string, was: Code[] = []) =>
+  identify(parseText(text).flatMap((block) => (block.kind === 'code' ? [block.text] : [])), was);
+
+/** A text that can change while it is shown, as an answer does until it ends. Its code blocks stay the same ones. */
+export function LiveText({ text, actions }: { text: string; actions?: ChipActions }) {
+  const [drawn, setDrawn] = useState(() => ({ text, codes: codesOf(text) }));
+  let { codes } = drawn;
+  if (drawn.text !== text) {
+    codes = codesOf(text, codes);
+    setDrawn({ text, codes });
+  }
+  return formatText(text, actions, codes);
+}
+
+export function formatText(text: string, actions?: ChipActions, codes = codesOf(text)): ReactNode[] {
+  let code = 0;
   return parseText(text).map((block, key) => {
     if (block.kind === 'code') {
-      return actions?.copy ? <CodeBlock key={key} text={block.text} copy={actions.copy} lang={actions.lang} />
+      const { id } = codes[code++];
+      return actions?.copy ? <CodeBlock key={`code-${id}`} text={block.text} copy={actions.copy} lang={actions.lang} />
         : <pre key={key}><code>{block.text}</code></pre>;
     }
     if (block.kind === 'table') return drawTable(block, key, actions);
