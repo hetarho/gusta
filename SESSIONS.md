@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | lanehold | srv2304254 | autopilot | 2026-12-29T14:16Z | 2026-12-29T14:16Z | - | gusta-session-start-lanehold-8ede0841 | 98c94c34fa2a | 2f43727102109ffadd6057f0 |
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T14:18Z | 2026-12-29T15:11Z | T854 | gusta-session-start-yamrun1-bd521590 | 3b070a6bd03a | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T14:18Z | 2026-12-29T15:12Z | - | gusta-session-start-yamrun1-bd521590 | a74cf280ec69 | b1a81a369dd0099ed371abba |
 | codecopy | srv2304254 | autopilot | 2026-12-29T14:54Z | 2026-12-29T15:11Z | - | gusta-session-start-codecopy-3494739b | f4b79bbf68bd | ef64bbed5f2752a6bb0dab1f |
 
 ## inbox
@@ -90,8 +90,10 @@ gusta-kind: sessions
 | T814 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 30893e969717 | 2026-12-29T15:07Z |
 | T866 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 33ee47203717 | 2026-12-29T15:10Z |
 | T867 | codecopy | gusta-session-start-codecopy-3494739b | f4b79bbf68bd | 2026-12-29T15:11Z |
+| T854 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a74cf280ec69 | 2026-12-29T15:12Z |
 
 ## log
+- 261229 T854 done
 - 261229 T867 done
 - 261229 T866 done
 - 261229 T814 done
@@ -111,4 +113,3 @@ gusta-kind: sessions
 - 261229 T858 done
 - 261229 T841 done
 - 261229 T852 done
-- 261229 T850 integrated
