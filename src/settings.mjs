@@ -22,6 +22,8 @@ const isHostName = value => typeof value === 'string' && value.length <= 253 && 
 const isHost = value => isIP(value) ? !value.includes('%') && !/^[0:.]+$/.test(value) : isHostName(value)
 const integer = (min, max) => ({ values: `integer ${min}-${max}`, accepts: value => /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max })
 
+// `about`, in English and Korean, says to the owner what a value is and what changing it does: at most three lines each,
+// shown by `vibe settings` and the screens (WEB-44). `note` is the line of the settings file.
 // `group` is the purpose a settings screen lists a key under, one of CONTRACT.settingGroups. `server` keys hold for the whole
 // machine, never for one project. `confirm`, in English and Korean, says what a change allows or publishes: a screen saves
 // such a key only after the owner's yes (WEB-44).
@@ -29,87 +31,157 @@ const integer = (min, max) => ({ values: `integer ${min}-${max}`, accepts: value
 // rename reads, removes and keeps from a project session no other (ARCH-42).
 export const SETTINGS = {
   'prune-branches': { group: 'branches', default: true, ...oneOf(true, false),
-    note: 'true = when work ends, delete the branches, worktrees and wip refs the CLI created once their work is merged, and sketch/* reference branches once only done tasks cite them; false = keep them' },
+    note: 'true = when work ends, delete the branches, worktrees and wip refs the CLI created once their work is merged, and sketch/* reference branches once only done tasks cite them; false = keep them',
+    about: ['On: once work is merged, the branches and worktrees GUSTA made for it are deleted.\nOff: they are kept.',
+      '켜면 작업이 합쳐진 뒤 GUSTA가 만든 브랜치와 작업 폴더를 지웁니다.\n끄면 그대로 남습니다.'] },
   land: { group: 'landing', default: '?', required: true, ...branchOr('?', 'current'),
     confirm: ['Finished work is merged into this branch, and is published there while push is on.',
       '끝난 작업이 이 브랜치에 합쳐지고, push가 켜져 있으면 원격의 이 브랜치에 공개됩니다.'],
-    note: 'branch finished work lands on (gusta-start session end, gusta-self-improve-remote, work groups); current = stay on the branch the work was done on' },
+    note: 'branch finished work lands on (gusta-start session end, gusta-self-improve-remote, work groups); current = stay on the branch the work was done on',
+    about: ['The branch finished work goes into. current leaves it on the branch it was done on.\n? is undecided: GUSTA asks before work starts.',
+      '끝난 작업을 넣는 브랜치입니다. current면 작업한 브랜치에 그대로 둡니다.\n?는 미정이며, 작업을 시작하기 전에 묻습니다.'] },
   integration: { group: 'landing', default: 'auto', ...branchOr('auto'),
-    note: 'branch every session starts from and merges finished work into; auto = <land>-next; none while land names no branch' },
+    note: 'branch every session starts from and merges finished work into; auto = <land>-next; none while land names no branch',
+    about: ['The branch every session starts from and collects finished work on before landing.\nauto uses <land>-next. A branch name uses that branch. None while land names no branch.',
+      '모든 세션이 시작하고, 반영 전에 끝난 작업을 모으는 브랜치입니다.\nauto는 <land>-next, 이름을 쓰면 그 브랜치입니다. land에 브랜치가 없으면 쓰지 않습니다.'] },
   'land-via': { group: 'landing', default: 'merge', ...oneOf('merge', 'pr'),
     confirm: ['merge puts finished work into the land branch without a pull request. pr publishes the work branch and opens a pull request.',
       'merge는 끝난 작업을 PR 없이 land 브랜치에 넣습니다. pr은 작업 브랜치를 원격에 공개하고 PR을 엽니다.'],
-    note: 'merge = merge into land (on the remote when push is true); pr = push the work branch and open a PR into land' },
+    note: 'merge = merge into land (on the remote when push is true); pr = push the work branch and open a PR into land',
+    about: ['merge: finished work goes into the land branch without a pull request.\npr: the work branch is published and a pull request is opened.',
+      'merge는 끝난 작업을 PR 없이 land 브랜치에 넣습니다.\npr은 작업 브랜치를 원격에 공개하고 PR을 엽니다.'] },
   push: { group: 'landing', default: false, ...oneOf(true, false),
     confirm: ['When this is on, finished work is published to the land branch of the remote without asking, and its CI runs.',
       '켜면 끝난 작업이 묻지 않고 원격의 land 브랜치에 공개되고 CI가 돕니다.'],
-    note: 'true = push land to the remote once at session end or loop stop (every push runs remote CI)' },
+    note: 'true = push land to the remote once at session end or loop stop (every push runs remote CI)',
+    about: ['On: finished work is published to the remote land branch without asking, and CI runs.\nOff: finished work is not published to the remote land branch.',
+      '켜면 끝난 작업이 묻지 않고 원격의 land 브랜치에 공개되고 CI가 돕니다.\n끄면 끝난 작업을 원격의 land 브랜치에 올리지 않습니다.'] },
   'session-push': { group: 'landing', default: true, ...oneOf(true, false),
     confirm: ['When this is on, work that has not landed is published to a work branch of the remote.',
       '켜면 아직 반영하지 않은 작업도 원격의 작업 브랜치에 공개됩니다.'],
-    note: 'keep finished work on a remote work branch even when push is false. Disable for local-only code. Remote landing and PRs still publish their inputs' },
+    note: 'keep finished work on a remote work branch even when push is false. Disable for local-only code. Remote landing and PRs still publish their inputs',
+    about: ['On: work that has not landed is also kept on a remote work branch (needs coord-push).\nOff: it stays on this machine, unless push or a pull request publishes it.',
+      '켜면 아직 반영하지 않은 작업도 원격 작업 브랜치에 올립니다(coord-push 필요).\n끄면 이 기기에만 남습니다. push나 PR로 공개할 때는 올라갑니다.'] },
   deploy: { group: 'landing', default: '-', ...branchOr('-'),
     confirm: ['The deploy command publishes landed work to this branch, which can release it.',
       '배포 명령이 반영된 작업을 이 브랜치에 공개하며, 그대로 출시될 수 있습니다.'],
-    note: "branch the deploy command (vibe deploy, '배포해줘') fast-forwards to land; - = land is the release branch" },
+    note: "branch the deploy command (vibe deploy, '배포해줘') fast-forwards to land; - = land is the release branch",
+    about: ['The branch the deploy command publishes landed work to, which can release it.\n- means there is no separate one: the land branch is the release branch.',
+      '배포 명령이 반영된 작업을 공개하는 브랜치입니다. 그대로 출시될 수 있습니다.\n-면 따로 두지 않고 land 브랜치가 출시 브랜치입니다.'] },
   plan: { group: 'branches', default: '?', ...branchOr('?', '-'),
-    note: 'planning branch where task IDs and SSOT revs are numbered (vibe plan-sync/plan-push); ? = land when it names a branch, else the repository default branch; - = this checkout only' },
+    note: 'planning branch where task IDs and SSOT revs are numbered (vibe plan-sync/plan-push); ? = land when it names a branch, else the repository default branch; - = this checkout only',
+    about: ['The branch where plans are kept and task and decision numbers are given out.\n? follows land, or the default branch if land names none. - keeps them in this folder.',
+      '기획을 두고 태스크·결정 번호를 매기는 브랜치입니다.\n?면 land(브랜치가 없으면 기본 브랜치)를 따르고, -면 이 작업 폴더에서만 씁니다.'] },
   version: { group: 'landing', default: '?', required: true, ...oneOf('?', 'off', 'auto'),
-    note: 'auto = when vibe push or vibe deploy moves the release branch (deploy, else land) it adds a commit raising the root package.json version: minor when a SSOT decision is new, else patch; a version a person changed stands (the only way to a major); never with land-via pr; off = the CLI never touches the version' },
+    note: 'auto = when vibe push or vibe deploy moves the release branch (deploy, else land) it adds a commit raising the root package.json version: minor when a SSOT decision is new, else patch; a version a person changed stands (the only way to a major); never with land-via pr; off = the CLI never touches the version',
+    about: ['auto: a push or deploy of the release branch raises package.json version (not with pr).\nA new decision raises minor, otherwise patch. off: GUSTA never changes the version.\n? is undecided: GUSTA asks before work starts.',
+      'auto는 출시 브랜치를 올릴 때 package.json 버전을 올립니다(pr 방식은 제외).\n새 결정이 있으면 minor, 아니면 patch입니다. off면 버전을 건드리지 않습니다.\n?는 미정이며, 작업을 시작하기 전에 묻습니다.'] },
   'permission-mode': { group: 'sessions', default: 'bypass', ...oneOf('bypass', 'acceptEdits'),
     confirm: ['bypass lets sessions run any command and use the network without asking. acceptEdits lets them edit files and use the allowed tools without asking.',
       'bypass는 세션이 묻지 않고 모든 명령과 네트워크를 쓰게 합니다. acceptEdits는 파일 수정과 허용된 도구를 묻지 않고 쓰게 합니다.'],
-    note: 'headless sessions the CLI starts to write code (vibe loop units, work run workers, gusta-sketch prototype variants, preflight probe): bypass = no permission prompts or sandbox, network allowed; acceptEdits = edits plus the allow-tool list only, Codex in its workspace-write sandbox (no network)' },
+    note: 'headless sessions the CLI starts to write code (vibe loop units, work run workers, gusta-sketch prototype variants, preflight probe): bypass = no permission prompts or sandbox, network allowed; acceptEdits = edits plus the allow-tool list only, Codex in its workspace-write sandbox (no network)',
+    about: ['bypass: coding sessions run any command and use the network without asking.\nacceptEdits: they edit files and use only the allowed tools without asking.',
+      'bypass는 코드를 쓰는 세션이 묻지 않고 모든 명령과 네트워크를 씁니다.\nacceptEdits는 파일 수정과 허용된 도구만 묻지 않고 씁니다.'] },
   'headless-mcp': { group: 'sessions', default: 'isolate', ...oneOf('isolate', 'inherit'),
-    note: "MCP servers of the headless Claude sessions the CLI starts: isolate = none (no user, account or project .mcp.json servers); inherit = whatever the user's Claude setup loads, for projects whose headless sessions need MCP" },
+    note: "MCP servers of the headless Claude sessions the CLI starts: isolate = none (no user, account or project .mcp.json servers); inherit = whatever the user's Claude setup loads, for projects whose headless sessions need MCP",
+    about: ['isolate: background Claude sessions start without any MCP server.\ninherit: they load the MCP servers of your Claude setup.',
+      'isolate면 뒤에서 도는 Claude 세션이 MCP 서버 없이 시작합니다.\ninherit면 사용 중인 Claude 설정의 MCP 서버를 그대로 불러옵니다.'] },
   'ab-mode': { group: 'sessions', default: 'balanced', ...oneOf('speed', 'balanced', 'tokens'),
-    note: 'prototype comparisons. speed starts independent variants together, balanced also shares selected code excerpts, tokens can wait for a shared file from another variant' },
+    note: 'prototype comparisons. speed starts independent variants together, balanced also shares selected code excerpts, tokens can wait for a shared file from another variant',
+    about: ['How prototype options are built. speed: all start at once, each on its own.\nbalanced: they start together and share code excerpts.\ntokens: an option that reuses a new file of another waits for it.',
+      '비교할 시안을 만드는 방식입니다. speed는 각 안을 따로 동시에 시작합니다.\nbalanced는 공통 코드 일부를 나눠 갖고 함께 시작합니다.\ntokens는 다른 안의 새 파일을 다시 쓰는 안만 기다렸다가 시작합니다.'] },
   'usage-measurement': { group: 'sessions', default: false, ...oneOf(true, false),
-    note: 'true = collect provider-reported CLI adapter usage and enable scoped native Claude start/report hooks; false = no measurement collection (preflight probes and unsupported hosts remain outside scope)' },
+    note: 'true = collect provider-reported CLI adapter usage and enable scoped native Claude start/report hooks; false = no measurement collection (preflight probes and unsupported hosts remain outside scope)',
+    about: ['On: the usage that agent tools report for GUSTA sessions is collected.\nOff: no usage is collected.',
+      '켜면 GUSTA 세션에서 도구가 알려 주는 사용량을 모읍니다.\n끄면 사용량을 모으지 않습니다.'] },
   observe: { group: 'sessions', default: false, ...oneOf(true, false),
-    note: 'true = sessions note what looks slow, costly or confusing (vibe observe add) and the CLI records time and tokens of each loop unit and work session it runs, locally; gusta-self-improve and gusta-improve start from vibe observe show; false = nothing is noted' },
+    note: 'true = sessions note what looks slow, costly or confusing (vibe observe add) and the CLI records time and tokens of each loop unit and work session it runs, locally; gusta-self-improve and gusta-improve start from vibe observe show; false = nothing is noted',
+    about: ['On: slow or confusing spots, time and tokens are noted on this machine for later fixes.\nOff: nothing is noted.',
+      '켜면 느리거나 헷갈린 곳, 걸린 시간과 토큰을 이 기기에 적어 개선에 씁니다.\n끄면 아무것도 적지 않습니다.'] },
   'agent-block': { group: 'sessions', default: '?', required: true, ...oneOf('?', true, false),
-    note: "true = gusta keeps its managed block (between the gusta:begin/gusta:end comments) in this project's CLAUDE.md/AGENTS.md — run gusta agent-block after setting it; false = it never writes those files (gusta agent-block --remove deletes an existing block)" },
+    note: "true = gusta keeps its managed block (between the gusta:begin/gusta:end comments) in this project's CLAUDE.md/AGENTS.md — run gusta agent-block after setting it; false = it never writes those files (gusta agent-block --remove deletes an existing block)",
+    about: ['On: gusta agent-block keeps a GUSTA section in CLAUDE.md and AGENTS.md.\nOff: GUSTA never writes those files. ? is undecided: GUSTA asks before work starts.',
+      '켜면 gusta agent-block이 CLAUDE.md·AGENTS.md에 GUSTA 안내를 넣고 관리합니다.\n끄면 그 파일을 쓰지 않습니다. ?는 미정이며, 작업을 시작하기 전에 묻습니다.'] },
   'auto-call': { group: 'sessions', default: true, ...oneOf(true, false),
-    note: 'with agent-block true: true = the managed block tells a conversation to invoke the gusta skill first for a request that changes the project, never for a question; false = GUSTA skills are opt-in, used only when the message names gusta (/gusta) — run gusta agent-block after changing it' },
+    note: 'with agent-block true: true = the managed block tells a conversation to invoke the gusta skill first for a request that changes the project, never for a question; false = GUSTA skills are opt-in, used only when the message names gusta (/gusta) — run gusta agent-block after changing it',
+    about: ['On: a request to change the project starts GUSTA by itself. Questions do not.\nOff: GUSTA runs only when you name it. Needs agent-block; then run gusta agent-block.',
+      '켜면 프로젝트를 바꾸는 요청에 GUSTA가 알아서 시작하고, 질문에는 나서지 않습니다.\n끄면 gusta를 부를 때만 씁니다. agent-block이 켜져야 하며, 바꾼 뒤 gusta agent-block을 실행하세요.'] },
   coord: { group: 'branches', default: 'gusta', values: '<branch>', accepts: (value) => isBranch(value),
-    note: 'coordination branch: an orphan branch holding SESSIONS.md alone (running sessions and their claims, inbox, log, finished tasks not landed yet); the CLI reads and writes it with Git plumbing — never check it out, merge it or use it for code' },
+    note: 'coordination branch: an orphan branch holding SESSIONS.md alone (running sessions and their claims, inbox, log, finished tasks not landed yet); the CLI reads and writes it with Git plumbing — never check it out, merge it or use it for code',
+    about: ['The separate branch that records running sessions, the inbox and the log. No code.',
+      '실행 중인 세션, 결정함, 기록을 담는 전용 브랜치입니다. 코드는 담지 않습니다.'] },
   'coord-push': { group: 'branches', default: true, ...oneOf(true, false),
     confirm: ['When this is on, the coordination record (running sessions, claims, inbox, log) is published to the remote. While session-push is on too, so is work that has not landed.',
       '켜면 조정 기록(실행 중인 세션·선점·결정함·기록)이 원격에 공개됩니다. session-push도 켜져 있으면 아직 반영하지 않은 작업도 공개됩니다.'],
-    note: 'true = with a remote, push the coordination branch at every event (claim, release, inbox, task done, landed, checkpoint, session start and end) so other machines see work that is not pushed yet; false = this clone only, the remote is neither fetched nor pushed' },
+    note: 'true = with a remote, push the coordination branch at every event (claim, release, inbox, task done, landed, checkpoint, session start and end) so other machines see work that is not pushed yet; false = this clone only, the remote is neither fetched nor pushed',
+    about: ['On: the session record is published to the remote, so other machines see it.\nWith session-push on, work that has not landed is published too.\nOff: the record stays in this copy and is not fetched or pushed.',
+      '켜면 조정 기록이 원격에 공개되어 다른 기기에서도 보입니다.\nsession-push도 켜져 있으면 아직 반영하지 않은 작업도 공개됩니다.\n끄면 기록이 이 복제본에만 남고 원격에서 가져오지도 않습니다.'] },
   'yammy-hours': { group: 'yammy', default: '2', values: 'positive hours', accepts: (value) => /^\d+(?:\.\d+)?$/.test(value) && Number(value) * 3600000 >= 1 && Number(value) * 3600000 < 8e15,
-    note: 'hours per Yammy run including exploration, implementation and review. An explicit duration overrides this run only' },
+    note: 'hours per Yammy run including exploration, implementation and review. An explicit duration overrides this run only',
+    about: ['Hours one Yammy run may take. A duration you give for a run wins.',
+      'Yammy 한 번에 쓸 시간입니다. 실행할 때 시간을 말하면 그 값을 씁니다.'] },
   'yammy-level': { group: 'yammy', default: 'performance', ...oneOf(...YAMMY_LEVELS),
-    note: 'cumulative Yammy scope: performance only, code quality, visual design, user flows, or product planning. An explicit scope overrides this run only. Every candidate still needs a user selection' },
+    note: 'cumulative Yammy scope: performance only, code quality, visual design, user flows, or product planning. An explicit scope overrides this run only. Every candidate still needs a user selection',
+    about: ['How far Yammy looks for improvements. Each step adds to the one before.\nFrom performance (speed only) to product (also product planning).\nYou still pick every candidate.',
+      'Yammy가 개선점을 찾는 범위입니다. 뒤 단계는 앞 단계를 포함합니다.\nperformance는 성능만, 가장 넓은 product는 제품 기획까지 봅니다.\n후보는 언제나 직접 고릅니다.'] },
   agents: { group: 'agents', default: DEFAULT_AGENTS_POLICY, values: `<one-line policy, 1-${MAX_POLICY_LENGTH} characters without "  #", or ${AGENT_TOOLS.join(',')} in order>`, accepts: acceptsPolicy,
-    note: 'natural-language policy for the tools and models of every session gusta starts, saved with its interpretation by gusta agents policy; a comma list means only those tools, in that order' },
+    note: 'natural-language policy for the tools and models of every session gusta starts, saved with its interpretation by gusta agents policy; a comma list means only those tools, in that order',
+    about: ['Which tools and models GUSTA uses for its sessions, in your own words.\nA comma list such as claude,codex uses only those tools, in that order.',
+      'GUSTA가 세션에 어떤 도구와 모델을 쓸지 말로 적은 방침입니다.\nclaude,codex처럼 쉼표로 적으면 그 도구만 그 순서로 씁니다.'] },
   'agents-route': { group: 'agents', default: '-', values: '-|<tools> switch:<1-100 or -> text:<digest>', accepts: (value) => value === '-' || parseRoute(value) !== null,
-    note: 'interpretation of agents, written by the CLI (gusta agents policy --set); it routes only while its digest matches agents' },
+    note: 'interpretation of agents, written by the CLI (gusta agents policy --set); it routes only while its digest matches agents',
+    about: ['How GUSTA read your agents policy. It writes this itself; change agents instead.\nIt is used only while it matches the current policy.',
+      'agents 방침을 GUSTA가 해석한 결과입니다. 직접 고치지 말고 agents를 바꾸세요.\n지금 방침과 맞을 때만 쓰입니다.'] },
   'agents-models': { group: 'agents', default: '-', values: '-|<tool>:<model, difficulty or own>[,...]', accepts: (value) => parseModels(value) !== null,
-    note: 'what each tool runs in delegated sessions (loop units, work workers and reviewers, scouts, variants): <tool>:difficulty = the task run: or the difficulty of the work (the default, also for - and a tool not named), <tool>:own = the own setting of the tool (a session takes the model and the effort of a preference or of its task run: on the tool these name, and none otherwise), <tool>:<model> = that model in place of the one of a task run:; an explicit --model or --effort wins' },
+    note: 'what each tool runs in delegated sessions (loop units, work workers and reviewers, scouts, variants): <tool>:difficulty = the task run: or the difficulty of the work (the default, also for - and a tool not named), <tool>:own = the own setting of the tool (a session takes the model and the effort of a preference or of its task run: on the tool these name, and none otherwise), <tool>:<model> = that model in place of the one of a task run:; an explicit --model or --effort wins',
+    about: ["The model per tool for delegated work. - or <tool>:difficulty follows the difficulty.\n<tool>:own keeps the tool's own setting. <tool>:<model> always uses that model.",
+      '맡긴 작업에 도구별로 쓸 모델입니다. -나 <도구>:difficulty는 난이도를 따릅니다.\n<도구>:own은 도구의 자체 설정을, <도구>:<모델>은 항상 그 모델을 씁니다.'] },
   'agents-efforts': { group: 'agents', default: '-', values: `-|<role>:<effort>[,<role>:<effort>] (roles ${EFFORT_ROLES.join(', ')}; efforts ${EFFORTS.join(', ')})`, accepts: (value) => parseEfforts(value) !== null,
-    note: 'effort of the sessions gusta starts, per role: worker = a loop unit or a work worker, variant = a comparison scaffold and its variants, coordinator = the session of every conversation; - or a role not named = as without the setting; a set role replaces the effort of a task run: or of the difficulty and changes neither the tool nor the model; an effort the model does not take runs as its highest one below; an explicit --effort wins' },
+    note: 'effort of the sessions gusta starts, per role: worker = a loop unit or a work worker, variant = a comparison scaffold and its variants, coordinator = the session of every conversation; - or a role not named = as without the setting; a set role replaces the effort of a task run: or of the difficulty and changes neither the tool nor the model; an effort the model does not take runs as its highest one below; an explicit --effort wins',
+    about: ['How hard each role thinks, such as reviewer:high. A role set here overrides what a task asks.\n- leaves every role to the task and its difficulty.',
+      'reviewer:high처럼 역할별 추론 강도를 정합니다. 정한 역할은 태스크보다 우선합니다.\n-면 모든 역할이 태스크와 난이도를 따릅니다.'] },
   orchestrator: { group: 'agents', default: 'off', ...oneOf('off', ...COORDINATORS), renamed: { google: 'agy', openrouter: 'off' },
-    note: 'terminal coordinator. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents' },
+    note: 'terminal coordinator. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents',
+    about: ['The tool that leads conversations in the terminal.\noff: none is chosen, and the session that calls a skill leads.\nA tool name, such as claude or opencode: that tool leads.',
+      '터미널 대화를 이끄는 도구를 고릅니다.\noff면 따로 정하지 않고, 스킬을 부른 세션이 이끕니다.\nclaude, opencode처럼 도구를 고르면 그 도구가 이끕니다.'] },
   'strengths-renew': { group: 'agents', globalOnly: true, default: true, ...oneOf(true, false),
-    note: 'true = renew the table of model strengths automatically each week on this machine (gusta config --global)' },
+    note: 'true = renew the table of model strengths automatically each week on this machine (gusta config --global)',
+    about: ["On: this machine renews the table of each model's strengths every week.\nOff: it is not renewed by itself.",
+      '켜면 이 기기가 모델별 강점 표를 매주 새로 만듭니다.\n끄면 자동으로 갱신하지 않습니다.'] },
   // The always-on host serves every project on a machine, so its server reads these from the global file.
   'web-bind': { stored: 'hyper-bind', group: 'server', default: '127.0.0.1', values: '<IP literal or host name>', accepts: isHost,
-    note: "address the server's control listener binds (gusta config --global); an all-interfaces address is refused" },
-  'web-port': { stored: 'hyper-port', group: 'server', default: '4600', ...integer(1024, 65535), note: "port of the server's control listener (gusta config --global)" },
+    note: "address the server's control listener binds (gusta config --global); an all-interfaces address is refused",
+    about: ['The address the web server listens on. An address for all interfaces is refused.',
+      '웹 서버가 접속을 받는 주소입니다. 모든 인터페이스를 뜻하는 주소는 쓸 수 없습니다.'] },
+  'web-port': { stored: 'hyper-port', group: 'server', default: '4600', ...integer(1024, 65535), note: "port of the server's control listener (gusta config --global)",
+    about: ['The port the server serves the web screen on.',
+      '서버가 웹 화면을 제공하는 포트입니다.'] },
   'web-hostnames': { stored: 'hyper-hosts', group: 'server', default: '-', values: '-|<host>[,<host>]',
     accepts: value => value === '-' || (typeof value === 'string' && value.split(',').every(host => isHost(host.trim()))),
-    note: "extra host names the server's control plane accepts, for example the private network name; - = none (gusta config --global)" },
-  'publish-preview-port': { stored: 'hyper-preview-port', group: 'server', default: '4601', ...integer(1024, 65535), note: "port of the server's preview listener (gusta config --global)" },
+    note: "extra host names the server's control plane accepts, for example the private network name; - = none (gusta config --global)",
+    about: ['Extra names the web screen answers to, such as a private network name. - is none.',
+      '웹 화면 접속을 추가로 허용할 호스트 이름(예: 사설망 이름)입니다. -면 없습니다.'] },
+  'publish-preview-port': { stored: 'hyper-preview-port', group: 'server', default: '4601', ...integer(1024, 65535), note: "port of the server's preview listener (gusta config --global)",
+    about: ['The port the server serves previews on.',
+      '서버가 미리보기를 보여 주는 포트입니다.'] },
   'publish-external-hostname': { stored: 'hyper-external-host', group: 'server', default: '-', values: '-|<host name>', accepts: value => value === '-' || isHostName(value),
-    note: 'public host name of external access, such as remote.example.com; - = external access is off (gusta config --global)' },
-  'publish-external-port': { stored: 'hyper-external-port', group: 'server', default: '4603', ...integer(1024, 65535), note: "port of the server's external listener, on loopback only (gusta config --global)" },
-  'host-dev-port': { stored: 'hyper-dev-port', group: 'server', default: '4602', ...integer(1024, 65535), note: "port of the server's dev control listener, which serves a change being checked (gusta config --global)" },
+    note: 'public host name of external access, such as remote.example.com; - = external access is off (gusta config --global)',
+    about: ['The public name for reaching the server from outside. - turns outside access off.',
+      '서버에 밖에서 접속할 공개 이름입니다. -면 외부 접속이 꺼집니다.'] },
+  'publish-external-port': { stored: 'hyper-external-port', group: 'server', default: '4603', ...integer(1024, 65535), note: "port of the server's external listener, on loopback only (gusta config --global)",
+    about: ['The port for outside access, open on this machine only.',
+      '외부 접속이 거치는 포트이며, 이 기기 안에서만 열립니다.'] },
+  'host-dev-port': { stored: 'hyper-dev-port', group: 'server', default: '4602', ...integer(1024, 65535), note: "port of the server's dev control listener, which serves a change being checked (gusta config --global)",
+    about: ['The port that serves a change to the server while it is being checked.',
+      '서버의 변경 사항을 확인하는 동안 그 화면을 여는 포트입니다.'] },
   'publish-preview-base': { stored: 'hyper-preview-base', group: 'server', default: '-', values: '-|<host name>', accepts: value => value === '-' || isHostName(value),
-    note: 'public base host of preview addresses, such as preview.example.com; - = previews on the private network only (gusta config --global)' },
+    note: 'public base host of preview addresses, such as preview.example.com; - = previews on the private network only (gusta config --global)',
+    about: ['The public base name of preview addresses. - keeps previews on the private network.',
+      '미리보기 주소의 바탕이 되는 공개 이름입니다. -면 사설망에서만 볼 수 있습니다.'] },
   'host-tools-update': { stored: 'hyper-tools-update', group: 'server', default: 'on', ...oneOf('on', 'off'),
-    note: 'on = the server updates an agent tool (Claude Code, Codex, agy) that stayed behind its newest version; off = it updates none and posts no notice about one, and still shows the versions. The own automatic update of a tool is not affected (gusta config --global)' },
+    note: 'on = the server updates an agent tool (Claude Code, Codex, agy) that stayed behind its newest version; off = it updates none and posts no notice about one, and still shows the versions. The own automatic update of a tool is not affected (gusta config --global)',
+    about: ["on: the server updates agent tools that fell behind their newest version.\noff: it updates none and sends no notice, and still shows the versions.\nA tool's own automatic update is not affected.",
+      'on이면 서버가 최신 버전에 뒤처진 에이전트 도구를 업데이트합니다.\noff면 업데이트하지 않고 알리지도 않으며, 버전은 계속 보여 줍니다.\n도구가 스스로 하는 자동 업데이트에는 영향이 없습니다.'] },
 }
 // The settings screens enumerate this registry. Machine-only CLI keys are available by name.
 const ALL_KEYS = Object.keys(SETTINGS)
@@ -179,13 +251,18 @@ export const lineWarning = ({ file, key, stored, read }, t = english => english)
   : t(`${file}: the line ${key} is not read. The line ${stored} beside it is the one every version reads. Save the setting with gusta config and only that line stays.`,
     `${file}: ${key} 줄은 읽지 않습니다. 모든 버전이 읽는 ${stored} 줄을 씁니다. gusta config로 설정을 저장하면 ${stored} 줄만 남습니다.`)
 
-// STATE cfg push/plan before they moved here (read only while SETTINGS lacks the key; migrate moves them).
-export function legacyCfg(stateText) {
+function stateCfg(stateText) {
   const cfg = new Map()
   for (const line of stateText ? sections(stateText).get('cfg') ?? [] : []) {
     const match = line.match(/^-\s+([\w-]+):\s*([^#]*)/)
     if (match) cfg.set(match[1], match[2].trim())
   }
+  return cfg
+}
+
+// STATE cfg push/plan before they moved here (read only while SETTINGS lacks the key; migrate moves them).
+export function legacyCfg(stateText) {
+  const cfg = stateCfg(stateText)
   return { push: cfg.get('push') ?? null, plan: cfg.get('plan') ?? null }
 }
 
@@ -248,7 +325,7 @@ export function effectiveSettings(text, stateText = null, globalText = null, sco
     const fromLegacy = !fromFile && fallback[key] != null
     const source = fromFile ? fileSource : fromLegacy ? 'legacy-cfg' : Object.hasOwn(inherited, key) ? 'global' : 'default'
     const value = fromFile ? parsed.values[key] : fromLegacy ? fallback[key] : inherited[key] ?? spec.default
-    return { key, value, default: spec.default, source, values: spec.values, note: spec.note }
+    return { key, value, default: spec.default, source, values: spec.values, note: spec.note, about: spec.about }
   })
   // An explicit name that is already another branch's. `auto` is judged where the branch is opened.
   const values = Object.fromEntries(settings.map((entry) => [entry.key, entry.value])), clash = values.integration === 'auto' ? null : integrationClash(branchPlan(values))
@@ -456,8 +533,9 @@ export async function settingsRoot(options) {
 export function configEntries(result, global, t = english => english) {
   return result.settings.filter(entry => !GLOBAL_ONLY.includes(entry.key)).map(entry => ({
     ...entry,
+    // The screen shows the description where a row shows its note, in the language of the screen.
+    note: t(...SETTINGS[entry.key].about),
     ...(entry.key === 'ab-mode' && {
-      note: t('Choose a priority for new prototype comparisons.', '새 프로토타입 비교의 우선순위를 선택하세요.'),
       choiceHints: {
         speed: t('Speed · Start all options independently.', '속도 우선 · 각 안을 독립적으로 동시에 시작합니다.'),
         balanced: t('Balanced · Share code excerpts and start together.', '균형 · 공통 코드 일부를 공유하고 동시에 시작합니다.'),
@@ -609,6 +687,9 @@ async function releaseLegacy(root, unset) {
   await forgetCarried(root, [CFG + 'push', CFG + 'plan', ...Object.keys(moved)])
 }
 
+// `vibe settings` prints one language of each description, the project's cfg.lang. A screen takes both from effectiveSettings.
+const inLanguage = (result, lang) => ({ ...result, settings: result.settings.map(entry => ({ ...entry, about: entry.about[lang === 'ko' ? 1 : 0] })) })
+
 export async function vibeSettings(options = {}) {
   const changes = parseChanges(options), unset = (options.unset ?? []).map(settingName)
   if (options.global) {
@@ -617,7 +698,7 @@ export async function vibeSettings(options = {}) {
     const file = globalSettingsFile()
     const changed = await editSettings(file, changes, unset, true)
     const text = await readGlobalSettings(), result = effectiveSettings(text, null, null, 'global')
-    return { schemaVersion: 1, ok: !result.errors.length, file, ...result, warnings: handWrittenLines(text, file), changed }
+    return { schemaVersion: 1, ok: !result.errors.length, file, ...inLanguage(result), warnings: handWrittenLines(text, file), changed }
   }
   const root = await settingsRoot(options)
   const project = await agentSettingsFolder(root)
@@ -630,5 +711,6 @@ export async function vibeSettings(options = {}) {
     : await edit(root, () => true)
   for (const key of await forgetCarried(root, own)) if (!changed.includes(key)) changed.push(key)
   const result = await resolveSettings(root)
-  return { schemaVersion: 1, ok: !result.errors.length, file: SETTINGS_FILE, ...result, changed }
+  const lang = stateCfg(await readOptional(path.join(root, 'spec/STATE.md'))).get('lang')
+  return { schemaVersion: 1, ok: !result.errors.length, file: SETTINGS_FILE, ...inLanguage(result, lang), changed }
 }

@@ -788,3 +788,34 @@ test('a workspace takes over a host setting of the project file under its former
   assert.deepEqual((await vibeSettings({ root: linked, unset: ['web-port'] })).changed, ['web-port'])
   assert.deepEqual([await carried(), await readSetting({ root: linked }, 'web-port')], [{}, '4600'])
 })
+
+// The keys whose description breaks the limit of WEB-44: none, or more than three lines or 120 characters in a language.
+const badAbout = registry => Object.getOwnPropertyNames(registry).filter(key => {
+  const { about } = registry[key]
+  return !(about?.length === 2 && about.every(text => {
+    const lines = String(text ?? '').split('\n')
+    return lines.length <= 3 && lines.every(line => line.trim() && [...line].length <= 120)
+  }))
+})
+
+test('every key has a description in two languages, at most three lines of 120 characters each', () => {
+  assert.deepEqual(badAbout(SETTINGS), [])
+  const line = 'x'.repeat(120)
+  assert.deepEqual(badAbout({ kept: { about: [`${line}\n${line}\n${line}`, '가'.repeat(120)] }, missing: {}, one: { about: ['a'] },
+    tall: { about: ['a', 'a\nb\nc\nd'] }, wide: { about: [`${line}x`, 'a'] } }), ['missing', 'one', 'tall', 'wide'])
+})
+
+test('vibe settings prints the description in cfg.lang beside the unchanged note, and the screen in its own language', async (t) => {
+  const { root } = await fixture(t, 0)
+  const [english, korean] = SETTINGS.push.about
+  const push = result => result.settings.find(entry => entry.key === 'push')
+  await writeFile(path.join(root, 'spec/STATE.md'), '# STATE\n## cfg\n- lang: ko  # reports\n')
+  const shown = await vibeSettings({ root })
+  assert.deepEqual([push(shown).about, push(shown).note], [korean, SETTINGS.push.note])
+  assert.equal(push(await vibeSettings({ root, global: true })).about, english)
+  await writeFile(path.join(root, 'spec/STATE.md'), '# STATE\n## cfg\n- lang: ja\n')
+  assert.equal(push(await vibeSettings({ root })).about, english)
+  assert.deepEqual(push(effectiveSettings(null)).about, [english, korean])
+  const row = language => configEntries(shown, false, (...texts) => texts[language]).find(entry => entry.key === 'push').note
+  assert.deepEqual([row(0), row(1)], [english, korean])
+})
