@@ -807,6 +807,7 @@ gusta-kind: sessions
 - 261229 suggest T746: docs/design-notes.md의 Chat 진행 문단 두 줄이 T745·T746 뒤의 동작과 다르다: 조정자가 plan.json을 쓴다는 문장과 완료 비율이 계획 단계 수를 기준으로 한다는 문장. 추천: 계획은 vibe turn-plan으로 주고 비율은 단계가 담은 태스크 수(없으면 1)로 센다고 고친다. 두 태스크의 touches 밖이라 고치지 않았다.
 - 261229 suggest ARCH-5: move task check `node --test test/chat-progress.test.mjs test/vibe-loop-turn.test.mjs test/work-run-turn.test.mjs test/vibe-loop-landing.test.mjs` to the final gate (ARCH batch): it averaged 143s over 2 runs
 - 261229 suggest ARCH-5: move task check `node --test test/vibe-loop.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-task-check-publish.test.mjs test/work-groups-runner.test.mjs test/work-groups-lane-runner.test.mjs test/host-launch.test.mjs test/editor-chat.test.mjs` to the final gate (ARCH batch): it averaged 84s over 2 runs
+- 261229 decided ARCH-41 T753: 태스크 검사에 테스트용 깨끗한 환경을 어디서 줄까 → 검사를 실행하는 쪽: 명령 안의 `node --test` 호출에 package `test` 스크립트의 preload 옵션을 붙이고, 태스크 이전 커밋과의 비교도 같은 규칙으로 실행. 기록되는 명령은 쓴 그대로이고 다른 프로젝트의 명령은 preload가 없으면 바뀌지 않음 (alt: 세션 안내 문장만 고침, 빠뜨리면 또 실패 | 실행 쪽에서 `GUSTA_` 값만 지움, 공유 로그인 폴더를 못 막고 `GUSTA_DIFF_BASE`를 쓰는 명령이 깨짐 | `NODE_OPTIONS`로 전달, 테스트가 띄운 자식 프로세스까지 바뀜)
 
 ## unlanded
 | id | tag | branch | commit | at |
