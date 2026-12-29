@@ -35,6 +35,7 @@ afterEach(async () => {
 
 const sectionOf = (host: HTMLElement) => host.querySelector<HTMLElement>('[aria-label="External access"]')!;
 const buttonsOf = (host: HTMLElement) => [...sectionOf(host).querySelectorAll('button')];
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 
 // The harness answers no DELETE, so most cases mount the client on their own transport.
 async function open() {
@@ -67,13 +68,15 @@ async function open() {
   await act(async () => root.render(<App store={store} />));
   const settings = () => openSettings({ host, store }, 'Connection');
   await settings();
-  const button = (name: string) => buttonsOf(host).find((element) => element.textContent === name);
+  // An open sheet is over the card, so its buttons are the ones that can be pressed.
+  const button = (name: string) => [...(dialog() ?? sectionOf(host)).querySelectorAll('button')]
+    .find((element) => element.textContent === name);
   const view = {
     host, store, get, post, del, setItem, settings, button,
     section: () => sectionOf(host),
     text: () => sectionOf(host).textContent!,
     /** The box of the line that names it. */
-    box: (name: string) => [...sectionOf(host).querySelectorAll('label')]
+    box: (name: string) => [...dialog()!.querySelectorAll('label')]
       .find((label) => label.textContent === name)!.querySelector('input')!,
     async click(name: string) {
       const target = button(name);
@@ -81,6 +84,22 @@ async function open() {
       await act(async () => target.click());
     },
     async press(name: string) { await act(async () => view.box(name).click()); },
+    sheet: () => dialog()!.textContent!,
+    title: () => dialog()!.getAttribute('aria-label'),
+    /** Presses the line of the card that starts with this name. */
+    async line(name: string) {
+      const target = buttonsOf(host).find((element) => element.querySelector('.menu-text span')?.textContent === name);
+      if (!target) throw new Error(`There is no line "${name}".`);
+      await act(async () => target.click());
+    },
+    async close() {
+      await act(async () => dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    },
+    /** The server says something else, and the client reads it. */
+    async change(next: Partial<External>) {
+      server = { ...server, ...next };
+      await act(async () => store.externalActions.load());
+    },
     connect: (state: Connection) => act(async () => connection(state)),
     async unmount() {
       await act(async () => root.unmount());
@@ -91,113 +110,232 @@ async function open() {
   return view;
 }
 
-it('issues a code only once a scope is chosen, with the narrowest choices to start from', async () => {
+const lines = (host: HTMLElement) => [...sectionOf(host).querySelectorAll('.menu-text')]
+  .map((line) => [...line.children].map((part) => part.textContent));
+const asks = { id: 'r1', confirm: '582931', device: 'Chrome on Windows', projects: ['sample', 'other'], lobby: true, minutes: 60 };
+const again = { id: 'q1', confirm: '104477', device: 'Safari on iPhone', projects: ['sample'], lobby: false, minutes: 240 };
+
+it('asks the scope in a sheet, with the narrowest choices to start from', async () => {
   const view = await open();
-  const issue = () => view.button('Issue an external code')!;
+  const issue = () => view.button('Make a code')!;
+  const idle = () => [...dialog()!.querySelectorAll('[aria-pressed]')];
+  const lobby = () => dialog()!.querySelector<HTMLButtonElement>('[role="switch"]')!;
+  expect(view.section().querySelectorAll('input, [aria-pressed], [role="switch"]')).toHaveLength(0);
+  expect(view.button('Make a code')).toBeUndefined();
+
+  await view.click('Allow external access');
+  expect(view.title()).toBe('Allow external access');
   expect(issue().disabled).toBe(true);
-  expect([...view.section().querySelectorAll('input')].filter((input) => input.checked).map((input) => input.type))
-    .toEqual(['radio']);
-  expect(view.box('30 minutes').checked).toBe(true);
-  expect(view.box('30 minutes').closest('fieldset')!.querySelector('legend')!.textContent).toBe('Ends after no use for');
-  expect([...view.section().querySelectorAll('input[type="radio"]')].map((input) => input.parentElement!.textContent))
-    .toEqual(['30 minutes', '1 hour', '4 hours', '8 hours', '24 hours']);
+  expect([...dialog()!.querySelectorAll('input')].map((input) => input.checked)).toEqual([false, false, false]);
+  expect(lobby().getAttribute('aria-checked')).toBe('false');
+  expect(idle().map((button) => button.textContent)).toEqual(['30 minutes', '1 hour', '4 hours', '8 hours', '24 hours']);
+  expect(idle().map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false']);
 
   await view.press('Sample project');
   expect(issue().disabled).toBe(false);
   await view.press('Sample project');
   expect(issue().disabled).toBe(true);
-
   await view.press('Other project');
-  await view.click('Issue an external code');
+  await view.click('Make a code');
   expect(view.post).toHaveBeenLastCalledWith('/api/external/code', { projects: ['other'], lobby: false, minutes: 30 });
 
+  // Each opening starts from the first choices, also while a code waits.
+  await view.close();
+  await view.click('Allow external access');
+  expect(issue().disabled).toBe(true);
+  await view.press('Sample project');
   await view.press('Every project');
+  expect(view.box('Sample project').checked).toBe(false);
   expect(view.box('Sample project').disabled).toBe(true);
-  await view.press('Let it read the lobby’s conversation');
-  await view.press('4 hours');
-  await view.click('Issue an external code');
+  await act(async () => lobby().click());
+  await view.click('4 hours');
+  await view.click('Make a code');
   expect(view.post).toHaveBeenLastCalledWith('/api/external/code', { projects: 'all', lobby: true, minutes: 240 });
 });
 
-it('keeps the code in the section until its end, a cancel, its use or leaving the screen', async () => {
+/** Opens the sheet and makes a code for one project. */
+async function makeCode(view: Awaited<ReturnType<typeof open>>) {
+  await view.click('Allow external access');
+  await view.press('Sample project');
+  await view.click('1 hour');
+  await view.click('Make a code');
+  expect(view.sheet()).toContain('40213799');
+}
+
+it('turns the same sheet from the scope into the code and into the approval, and closes it with the answer', async () => {
+  const view = await open();
+  await view.click('Allow external access');
+  const sheet = dialog();
+  await view.close();
+  expect(dialog()).toBeNull();
+  await makeCode(view);
+  const shown = dialog();
+  expect(shown).not.toBe(sheet);
+  expect([...shown!.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
+    '40213799', 'Enter it on the external page. It works once and expires in 2 min.',
+    'Open this address on the other device', 'https://out.example.test', 'Scope: Sample project', 'Ends 1 hour after the last use.',
+  ]);
+
+  await view.change({ code: null, request: asks });
+  expect(dialog()).toBe(shown);
+  expect(document.activeElement).toBe(shown);
+  expect(view.title()).toBe('A device asks to connect');
+  expect([...shown!.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
+    '582931', 'Compare this number with the one on the external screen. Approve only if they match.', 'Chrome on Windows',
+    'Scope: Sample project, Other project', 'The lobby’s conversation is readable.', 'Ends 1 hour after the last use.',
+  ]);
+
+  view.post.mockImplementationOnce(async () => { server.request = null; });
+  await view.click('Approve');
+  expect(view.post).toHaveBeenLastCalledWith('/api/external/requests/r1', { approve: true });
+  expect(dialog()).toBeNull();
+  expect(lines(view.host)).toEqual([]);
+});
+
+it('does not take the request of an earlier code for one of the new code', async () => {
+  server.request = asks;
+  const view = await open();
+  // The list that the client holds is still the one from before the new code.
+  let answer!: () => void;
+  await view.click('Allow external access');
+  await view.press('Sample project');
+  view.get.mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve(structuredClone(server)); }));
+  await view.click('Make a code');
+  expect(view.sheet()).toContain('40213799');
+  await act(async () => answer());
+  expect(view.sheet()).toContain('40213799');
+  expect(lines(view.host)).toEqual([['Show the code again']]);
+});
+
+it('keeps an unused code behind a closed sheet and opens the same digits again', async () => {
+  const view = await open();
+  await makeCode(view);
+  await view.close();
+  expect(view.del).not.toHaveBeenCalled();
+  expect(view.text()).not.toContain('40213799');
+  expect(view.text()).toContain('It expires in 2 min.');
+  await view.line('Show the code again');
+  expect(view.sheet()).toContain('40213799');
+  expect(view.post).toHaveBeenCalledOnce();
+});
+
+it('drops the digits at a cancel, the use, the expiry and on leaving the screen', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   const view = await open();
   const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-  const issue = async () => {
-    await view.click('Issue an external code');
-    expect(view.text()).toContain('40213799');
+  const gone = () => {
+    expect(document.body.textContent).not.toContain('40213799');
+    expect(lines(view.host)).toEqual([]);
   };
-  await view.press('Every project');
 
-  await issue();
-  expect(view.text()).toContain('expires in 2 min');
-  expect(view.button('Cancel the code')).toBeDefined();
+  await makeCode(view);
   expect(JSON.stringify(view.store.getState())).not.toContain('40213799');
   expect(JSON.stringify(view.setItem.mock.calls)).not.toContain('40213799');
-  await pass(60_000);
-  expect(view.text()).toContain('expires in 1 min');
-  await pass(60_000);
-  expect(view.text()).not.toContain('40213799');
-
-  await issue();
   await view.click('Cancel the code');
   expect(view.del).toHaveBeenCalledExactlyOnceWith('/api/external/code');
-  expect(view.text()).not.toContain('40213799');
+  gone();
+  // The choices stay, and nothing says that the time ran out.
+  expect(view.box('Sample project').checked).toBe(true);
+  expect(view.sheet()).not.toContain('The code expired.');
 
-  // The external page used it: the server lists no code any more.
-  await issue();
-  server = { ...server, code: null };
-  await act(async () => view.store.externalActions.load());
-  expect(view.text()).not.toContain('40213799');
+  // Used while the sheet is closed: the request is a line, and nothing opens.
+  await view.click('Make a code');
+  await view.close();
+  await view.change({ code: null, request: asks });
+  expect(document.body.textContent).not.toContain('40213799');
+  expect(dialog()).toBeNull();
+  expect(lines(view.host)).toEqual([['A device asks to connect', 'Chrome on Windows']]);
+  await view.change({ request: null });
 
-  await issue();
+  // Expired while the sheet is closed.
+  await makeCode(view);
+  await view.close();
+  await pass(60_000);
+  expect(view.text()).toContain('It expires in 1 min.');
+  await pass(60_000);
+  gone();
+
+  await makeCode(view);
+  await view.close();
   // The view leaves after its exit animation, which needs the real timers.
   vi.useRealTimers();
   await act(async () => view.store.navigate(null));
   await vi.waitFor(() => expect(view.host.querySelector('[aria-label="External access"]')).toBeNull());
   await view.settings();
-  expect(view.text()).not.toContain('40213799');
+  gone();
 });
 
-it('shows a waiting request with what to compare and sends the answer', async () => {
-  server.request = { id: 'r1', confirm: '582931', device: 'Chrome on Windows', projects: ['sample', 'other'], lobby: true, minutes: 60 };
+it('says that a code expired and makes a new one with the same choices, also after the sheet was opened again', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   const view = await open();
-  const group = view.section().querySelector('[aria-label="A device asks to connect"]')!;
-  expect([...group.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
-    'A device asks to connect', '582931',
-    'Compare this number with the one on the external screen. Approve only if they match.',
-    'Chrome on Windows', 'Ends 1 hour after the last use.', 'Sample project, Other project', 'The lobby’s conversation is readable.',
-  ]);
+  await makeCode(view);
+  await view.close();
+  await view.line('Show the code again');
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  expect(view.sheet()).toContain('expires in 1 min');
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  expect(view.sheet()).not.toContain('40213799');
+  expect(dialog()!.querySelector('[role="status"]')!.textContent).toBe('The code expired.');
+  expect(view.post).toHaveBeenCalledOnce();
+  await view.click('Make a code');
+  expect(view.post).toHaveBeenCalledTimes(2);
+  expect(view.post).toHaveBeenLastCalledWith('/api/external/code', { projects: ['sample'], lobby: false, minutes: 60 });
+  expect(view.sheet()).toContain('40213799');
 
-  // The server keeps the request here, so both answers can be given.
-  view.post.mockResolvedValue(undefined);
-  await view.click('Approve');
-  expect(view.post).toHaveBeenLastCalledWith('/api/external/requests/r1', { approve: true });
-  await view.click('Refuse');
-  expect(view.post).toHaveBeenLastCalledWith('/api/external/requests/r1', { approve: false });
+  // Another trusted device cancelled it: the choices again, without a word of the time.
+  await view.change({ code: null });
+  expect(view.button('Make a code')!.disabled).toBe(false);
+  expect(view.sheet()).not.toContain('The code expired.');
 });
 
-it('shows a waiting reconnect request as a reconnection, with what a code shows, and sends the answer', async () => {
-  server.reconnects = [{ id: 'q1', confirm: '104477', device: 'Safari on iPhone', projects: ['sample'], lobby: false, minutes: 240 }];
+it('shows a request on the card as a line that opens it, a reconnection too, and never opens by itself', async () => {
   const view = await open();
-  expect(view.section().querySelector('[aria-label="A device asks to connect"]')).toBeNull();
-  const group = view.section().querySelector('[aria-label="A device asks to reconnect"]')!;
-  expect([...group.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
-    'A device asks to reconnect', '104477',
-    'Compare this number with the one on the external screen. Approve only if they match.',
-    'Safari on iPhone', 'Ends 4 hours after the last use.', 'Sample project', 'The lobby’s conversation is not readable.',
-  ]);
+  await view.change({ request: asks, reconnects: [again] });
+  expect(dialog()).toBeNull();
+  expect(lines(view.host)).toEqual([['A device asks to connect', 'Chrome on Windows'], ['A device asks to reconnect', 'Safari on iPhone']]);
 
-  view.post.mockResolvedValue(undefined);
-  await view.click('Approve');
-  expect(view.post).toHaveBeenLastCalledWith('/api/external/requests/q1', { approve: true });
+  await view.line('A device asks to reconnect');
+  expect(view.title()).toBe('A device asks to reconnect');
+  expect([...dialog()!.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
+    '104477', 'Compare this number with the one on the external screen. Approve only if they match.', 'Safari on iPhone',
+    'Scope: Sample project', 'The lobby’s conversation is not readable.', 'Ends 4 hours after the last use.',
+  ]);
+  view.post.mockImplementationOnce(async () => { server.reconnects = []; });
   await view.click('Refuse');
   expect(view.post).toHaveBeenLastCalledWith('/api/external/requests/q1', { approve: false });
+  expect(dialog()).toBeNull();
 
-  // The server lists it no more once it is answered.
-  server.reconnects = [];
-  await view.click('Refuse');
-  expect(view.section().querySelector('[aria-label="A device asks to reconnect"]')).toBeNull();
+  await view.line('A device asks to connect');
+  expect(view.sheet()).toContain('582931');
+  await view.close();
+
+  // A request that comes while the scope is shown stays a line, and so does a reconnection while the code is shown.
+  await view.change({ request: null });
+  await view.click('Allow external access');
+  await view.change({ request: asks });
+  expect(view.button('Make a code')).toBeDefined();
+  await view.press('Sample project');
+  await view.click('Make a code');
+  await view.change({ reconnects: [again] });
+  expect(view.sheet()).toContain('40213799');
+});
+
+it('says that a request ended while it is shown, with nothing left to answer', async () => {
+  server.request = asks;
+  const view = await open();
+  await view.line('A device asks to connect');
+  await view.change({ request: null });
+  expect(dialog()!.querySelector('[role="status"]')!.textContent).toBe('This request has ended.');
+  expect(dialog()!.querySelectorAll('button')).toHaveLength(0);
+});
+
+it('closes the sheet when the host name is gone and does not bring it back with the next one', async () => {
+  const view = await open();
+  await view.click('Allow external access');
+  await view.change({ host: null });
+  expect(dialog()).toBeNull();
+  await view.change({ host: 'out.example.test' });
+  expect(dialog()).toBeNull();
 });
 
 it('lists the devices that may reconnect apart from the sessions and removes one or all', async () => {
@@ -267,7 +405,7 @@ it('follows the server’s external event without a reload', async () => {
   await view.emit({ stream: 'system', kind: 'external' as 'domain', data: {} });
   expect(sectionOf(view.host).querySelector('ul[aria-label="Active external sessions"] li')).toBeNull();
   expect(sectionOf(view.host).querySelector('ul[aria-label="Devices that may reconnect"] li')!.textContent).toContain('Safari on iPhone');
-  expect(sectionOf(view.host).querySelector('[aria-label="A device asks to reconnect"]')!.textContent).toContain('104477');
+  expect(lines(view.host)).toEqual([['A device asks to reconnect', 'Safari on iPhone']]);
 });
 
 it('says that external access is off and offers no code', async () => {
@@ -280,17 +418,41 @@ it('says that external access is off and offers no code', async () => {
 });
 
 it('shows a refusal in the server’s words and offers nothing while offline', async () => {
-  server.request = { id: 'r1', confirm: '582931', device: 'Chrome on Windows', projects: 'all', lobby: false, minutes: 30 };
+  server.request = asks;
   server.sessions = [session('s1', 'Safari on iPhone')];
   const view = await open();
+  const refusal = () => dialog()!.querySelector('[role="alert"]')?.textContent;
+  await view.line('A device asks to connect');
   view.post.mockRejectedValueOnce(new HttpError(404, { error: 'The request is no longer waiting.' }));
   await view.click('Approve');
-  expect(view.section().querySelector('[role="alert"]')!.textContent).toBe('The request is no longer waiting.');
-
-  await view.press('Every project');
+  expect(refusal()).toBe('The request is no longer waiting.');
+  expect(view.section().querySelector('[role="alert"]')).toBeNull();
   await view.connect('lost');
-  expect(buttonsOf(view.host).map((button) => button.disabled)).toEqual([true, true, true, true, true, true]);
-  expect([...view.section().querySelectorAll('input')].every((input) => input.matches(':disabled'))).toBe(true);
+  expect([...dialog()!.querySelectorAll('button')].map((button) => button.disabled)).toEqual([true, true]);
+  await view.connect('online');
+  await view.close();
+
+  await view.click('Allow external access');
+  expect(refusal()).toBeUndefined();
+  await view.press('Every project');
+  view.post.mockRejectedValueOnce(new HttpError(409, { error: 'External access is off.' }));
+  await view.click('Make a code');
+  expect(refusal()).toBe('External access is off.');
+  expect(view.box('Every project').checked).toBe(true);
+  await view.connect('lost');
+  expect(view.button('Make a code')!.disabled).toBe(true);
+  await view.connect('online');
+  await view.click('Make a code');
+  view.del.mockRejectedValueOnce(new HttpError(409, { error: 'Try later.' }));
+  await view.click('Cancel the code');
+  expect(refusal()).toBe('Try later.');
+  await view.connect('lost');
+  expect(view.button('Cancel the code')!.disabled).toBe(true);
+  await view.close();
+
+  const sends = ['Disconnect', 'Allow external access', 'End', 'End all'];
+  expect(buttonsOf(view.host).filter((button) => sends.includes(button.textContent!)).map((button) => button.disabled))
+    .toEqual([true, true, true, true]);
 });
 
 it('offers to read the access again when it could not be loaded', async () => {
@@ -299,7 +461,7 @@ it('offers to read the access again when it could not be loaded', async () => {
   expect(view.section().querySelector('[role="alert"]')!.textContent).toBe('Could not load external access.');
   server = on;
   await view.click('Try again');
-  expect(view.button('Issue an external code')).toBeDefined();
+  expect(view.button('Allow external access')).toBeDefined();
 });
 
 it('keeps a session dimmed until its end is refused', async () => {

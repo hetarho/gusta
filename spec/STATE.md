@@ -54,7 +54,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T761 | One sheet issues the external code and answers the request | WEB | - | todo |
 | T762 | Active external sessions are compact cards and the rest is one line each | WEB | T761 | todo |
 | T763 | Adding a device of the owner says what it is and shows its code in a sheet | WEB | T762 | todo |
 | T764 | A worktree that a running sketch server shows from is not removed | ARCH WEB | - | todo |
@@ -75,7 +74,6 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T764
-- gusta-implement-task T761
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
 - gusta-implement-task T724 (the external mark of a room can end: T724 first, then T725)
