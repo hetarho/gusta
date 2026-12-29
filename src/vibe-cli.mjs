@@ -163,7 +163,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 단계 없는 줄의 번역은 <id> <새 본문>(따옴표·| 그대로), JSON {"id","about","why","result","detail"}는
                                                 about으로 단계를 매기고(level은 받지 않는다), about 없이는 단계 있는 줄의 세 부분을 바꾼다.
                                                 결과: replaced(id→newId)·skipped(id·reason·part)
-  vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none] [--no-fetch]   counts는 단계별 수, none은 단계 없이 저장된 줄
+  vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none] [--answers] [--no-fetch]   counts는 단계별 수, none은 단계 없이 저장된 줄.
+                                                --answers는 줄마다 승인·거절이 할 일(answers: leave|request|refused)과 기다리는 요청 수(requests)를 더한다
   vibe inbox approve|reject --id <id> ... [--tag <tag>]
                                                 owner의 답을 모델 없이 처리. decided 승인·suggest 거절은 줄을 지우고 log 한 줄, 나머지는 ## requests에 요청으로 남긴다
                                                 (아무것도 시작하지 않는다). until을 기다리는 waiting 줄은 답을 받지 않는다. 결과의 answerId로 되돌린다
@@ -295,7 +296,7 @@ const allowed = {
   'turn-plan': ['step', 'finish'],
   sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
-const flags = { settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // A preference that cannot be read, or that stands beside a pin of the user, is refused before the command starts.
 const checkPreference = async (options) => { if (options.prefer !== undefined) (await import('./agent-policy.mjs')).preferencesOf(options) }
 // Keep unrelated providers, servers and orchestration code off short command paths.

@@ -322,7 +322,7 @@ npx @haeram/gusta vibe claim --tag a1b2 --task T001 # 조정 브랜치에서 선
 npx @haeram/gusta vibe inbox add --kind decided --ref T012 --about experience --why '<owner가 골라야 하는 이유>' --result '<승인하면 제품이 어떻게 되는지>' --detail '<질문·고른 안·다른 안·이유>'  # 결정함 한 줄 (날짜·단계는 CLI). --tag <tag> 가능
 npx @haeram/gusta vibe inbox add --kind waiting --ref T012 --about quality --file <path> --until '<command>'  # 따옴표가 섞이면 파일에 why:·result:·detail: 세 줄. --until은 parked|waiting의 원인이 사라졌는지 확인하는 명령
 npx @haeram/gusta vibe inbox add --line '<완성된 줄>'  # 이미 완성된 한 줄 (--kind·--ref 없이)
-npx @haeram/gusta vibe inbox list --kind parked --ref T012 --level 1  # 결정함 보기 — 줄마다 id, --level 1|2|3|4|none, --no-fetch 가능
+npx @haeram/gusta vibe inbox list --kind parked --ref T012 --level 1  # 결정함 보기 — 줄마다 id, --level 1|2|3|4|none, --no-fetch 가능. --answers는 승인·거절이 각각 할 일을 줄마다 더함
 npx @haeram/gusta vibe inbox approve --id <id>      # owner의 승인 (--id 여러 번, --tag 가능)
 npx @haeram/gusta vibe inbox reject --id <id>       # owner의 거절
 npx @haeram/gusta vibe inbox approve --level 3 --dry-run  # 단계 전체(2|3|4) 승인: --dry-run은 수만 보여 주고 --yes로 실행, --ids <id,...>는 그 줄만

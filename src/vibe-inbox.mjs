@@ -22,7 +22,7 @@ const fail = (message, details = []) => { throw new SkillPackageError(message, d
 const refuse = (reason, message, details = []) => { throw Object.assign(new SkillPackageError(message, details), { reason }) }
 const KINDS = ['decided', 'parked', 'suggest', 'waiting']
 const STATE = 'spec/STATE.md'
-const USAGE = 'vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] --about <subject> (--why <text> --result <text> --detail <text> | --file <path>) [--until <command>] | vibe inbox resolve (--id <id> ... | --line <line> | --file <path>) [--log <text>] | vibe inbox rewrite --file <path> (한 줄에 `<id> <새 본문>`) | vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none] | vibe inbox approve (--id <id> ... | --level 2|3|4 (--dry-run | --yes | --ids <id,...>)) | vibe inbox reject --id <id> ... | vibe inbox undo --answer <answer-id> | vibe inbox requests [--take]'
+const USAGE = 'vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] --about <subject> (--why <text> --result <text> --detail <text> | --file <path>) [--until <command>] | vibe inbox resolve (--id <id> ... | --line <line> | --file <path>) [--log <text>] | vibe inbox rewrite --file <path> (한 줄에 `<id> <새 본문>`) | vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none] [--answers] | vibe inbox approve (--id <id> ... | --level 2|3|4 (--dry-run | --yes | --ids <id,...>)) | vibe inbox reject --id <id> ... | vibe inbox undo --answer <answer-id> | vibe inbox requests [--take]'
 
 async function readOptional(file) {
   try { return await readFile(file, 'utf8') } catch (error) {
@@ -360,9 +360,9 @@ export async function vibeInbox(options = {}, injected = {}) {
       .map((entry) => sessions.inbox.some((line) => line.trim() === entry.line) ? entry : { ...entry, legacy: true })
     // counts: by level, of what --kind and --ref leave.
     const inbox = options.level === undefined ? found : found.filter((entry) => levelName(entry) === `${options.level}`)
-    const result = { schemaVersion: 1, ok: true, count: inbox.length, counts: Object.fromEntries(levels.map((name) => [name, found.filter((entry) => levelName(entry) === name).length])), inbox, coordination }
+    const result = { schemaVersion: 1, ok: true, count: inbox.length, counts: countByLevel(found), inbox, coordination }
     if (!options.answers) return result
-    // answers: for a caller that shows them (the web client), what each answer would do and how many requests wait.
+    // answers (--answers, and the web client): what each answer would do and how many requests wait.
     const answers = await answersOf(target.root, inbox, sessions)
     return { ...result, inbox: inbox.map((entry) => ({ ...entry, answers: answers.get(entry.id) })), requests: requestEntries(sessions.requests).length }
   }
