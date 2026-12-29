@@ -15,7 +15,7 @@ import { coordFor, coordWrite, coordView, assertCoordinator, assertSessionTag } 
 import { SkillPackageError } from './errors.mjs'
 import { waitText, waitOf } from './external-wait.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
-import { INBOX_LEVELS, INBOX_PARTS, INBOX_SUBJECTS, PART_RULES, PART_SEPARATOR, UNTIL_CLAUSE, gradedText, levelOf, partProblems, readGraded } from './inbox-level.mjs'
+import { INBOX_LEVELS, INBOX_PARTS, INBOX_SUBJECTS, PART_RULES, PART_SEPARATOR, UNTIL_CLAUSE, countByLevel, gradedText, levelName, levelOf, partProblems, readGraded } from './inbox-level.mjs'
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const KINDS = ['decided', 'parked', 'suggest', 'waiting']
@@ -286,14 +286,15 @@ async function undoAnswer(options, target) {
     ...(wrote ? { note: '활동 기록은 20줄만 남으므로, 이 답의 기록에 밀려난 예전 줄은 돌아오지 않습니다.' } : {}), coordination: written.coordination }
 }
 
-// requests: what the answers left for planning. --take gives them as one request text and removes them, in one event.
+// requests: what the answers left for planning, also as one request text: a start previews its run with it before it
+// takes them. --take removes them, in one event, and gives the text of what it removed.
 async function waitingRequests(options, target) {
   const lang = cfgOf(target.text).get('lang')
   const shown = (requests) => requests.map(({ entry, ...request }) => ({ ...request, entry, text: requestText({ ...request, entry }, lang) }))
   const { sessions, coordination } = await target.read()
   if (!options.take) {
     const requests = shown(requestEntries(sessions.requests))
-    return { schemaVersion: 1, ok: true, count: requests.length, requests, coordination }
+    return { schemaVersion: 1, ok: true, count: requests.length, text: takenText(requests, lang), requests, coordination }
   }
   const written = await target.write((current) => applyEvent(current, { type: 'requests-take' }),
     { message: ({ requests }) => takeMessage([...new Set(requests.map(({ answerId }) => answerId))]), flush: 'unregistered' })
@@ -319,10 +320,9 @@ export async function vibeInbox(options = {}, injected = {}) {
     const found = inboxEntries(doc.inbox).filter((entry) => (!options.kind || entry.kind === options.kind) && refs.every((ref) => entry.refs.includes(ref)))
       // legacy: still only in STATE's old inbox — read here, resolved after gusta migrate moves it.
       .map((entry) => sessions.inbox.some((line) => line.trim() === entry.line) ? entry : { ...entry, legacy: true })
-    // counts: by level, of what --kind and --ref leave. none: saved without a level.
-    const levels = [...INBOX_LEVELS.map(String), 'none'], levelName = (entry) => `${entry.level ?? 'none'}`
+    // counts: by level, of what --kind and --ref leave.
     const inbox = options.level === undefined ? found : found.filter((entry) => levelName(entry) === `${options.level}`)
-    return { schemaVersion: 1, ok: true, count: inbox.length, counts: Object.fromEntries(levels.map((name) => [name, found.filter((entry) => levelName(entry) === name).length])), inbox, coordination }
+    return { schemaVersion: 1, ok: true, count: inbox.length, counts: countByLevel(found), inbox, coordination }
   }
   if (options.step === 'add') {
     const partsGiven = ['about', ...INBOX_PARTS].some((name) => options[name] !== undefined)

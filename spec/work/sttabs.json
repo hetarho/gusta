@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T08:54:04.897Z",
-  "sourceCommit": "fd7ee65d4d5aa58f01a5fb894e0b258a02295396",
+  "snapshotAt": "2026-12-29T09:04:48.999Z",
+  "sourceCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
   "group": {
     "id": "sttabs",
     "branch": "gusta-session-start-sttabsw-69f5114e",
@@ -107,12 +107,12 @@
   },
   "summary": {
     "total": 28,
-    "completed": 21,
-    "remaining": 7,
+    "completed": 22,
+    "remaining": 6,
     "running": 2,
     "review": 0,
     "blocked": 0,
-    "unassigned": 5
+    "unassigned": 4
   },
   "tasks": [
     {
@@ -153,16 +153,6 @@
         "T787"
       ],
       "lane": "web-views",
-      "status": "todo"
-    },
-    {
-      "id": "T792",
-      "title": "`vibe status` counts the waiting requests and the start conversation plans them",
-      "dep": [
-        "T773",
-        "T777",
-        "T796"
-      ],
       "status": "todo"
     },
     {
@@ -1302,19 +1292,71 @@
         "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/worker-1"
       ],
       "status": "doing",
-      "reason": null,
+      "reason": "커밋 3a6b19ae에서 진행 상태의 CLI·웹 일치와 결정함의 원격 변경 처리를 수정해야 합니다. 워커의 범위 검사 기록과 제출 커밋의 lint 통과를 확인했습니다. 최종 검증은 조정 호스트에 남깁니다.",
       "createdAt": "2026-12-29T08:39:43.144Z",
       "startCommit": "871cc196776778c5947b940434075b23e5a7c0f4",
+      "submittedBase": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+      "submissionId": "3486f7d0-7fec-4f92-a697-7af2141bf898",
+      "submittedAt": "2026-12-29T09:01:39.618Z",
+      "risk": null,
       "dispatch": {
-        "id": "c1ae29e4-a664-47f4-af55-6f805b6943d3",
+        "id": "c2548ca7-c307-43d1-a30a-5bce8ca190a9",
         "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
         "role": "worker",
         "slot": 1,
         "provider": "claude",
         "model": "opus",
         "status": "running",
-        "startedAt": "2026-12-29T08:45:01.627Z"
+        "startedAt": "2026-12-29T09:04:17.377Z"
       },
+      "reviewHistory": [
+        {
+          "id": "a4454344-91a4-4568-b966-fe2ddbca2573",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `bash -c 'for v in $(env | sed -n \"s/^\\(GUSTA_[A-Z_]*\\)=.*/\\1/p\"); do unset $v; done; node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-inbox.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/publish-external-allow.test.mjs test/publish-external-listener.test.mjs test/host-runtime-rights.test.mjs test/host-dev.test.mjs test/web-server.test.mjs test/surface-boundary.test.mjs $(grep -l \"vibe-inbox.mjs\" test/*.test.mjs | grep -v -e web-inbox -e inbox-answer -e inbox-level | tr \"\\n\" \" \")'` (맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책))",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `bash -c 'for v in $(env | sed -n \"s/^\\(GUSTA_[A-Z_]*\\)=.*/\\1/p\"); do unset $v; done; node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-inbox.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/publish-external-allow.test.mjs test/publish-external-listener.test.mjs test/host-runtime-rights.test.mjs test/host-dev.test.mjs test/web-server.test.mjs test/surface-boundary.test.mjs $(grep -l \"vibe-inbox.mjs\" test/*.test.mjs | grep -v -e web-inbox -e inbox-answer -e inbox-level | tr \"\\n\" \" \")'` (맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책)). These failures are absent on 430dd062d237c0faf7937e743eb5349bfe18d0e2, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "5824125a0a16e7ddcc16199fd458d6dfedadae32",
+          "baseCommit": "430dd062d237c0faf7937e743eb5349bfe18d0e2",
+          "createdAt": "2026-12-29T08:57:47.430Z",
+          "finishedAt": "2026-12-29T08:57:47.430Z",
+          "invalidatedAt": "2026-12-29T08:57:47.618Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "958aecec-3ae9-4966-a9af-4f5a7587cd88",
+          "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 3a6b19ae에서 진행 상태의 CLI·웹 일치와 결정함의 원격 변경 처리를 수정해야 합니다. 워커의 범위 검사 기록과 제출 커밋의 lint 통과를 확인했습니다. 최종 검증은 조정 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/web-inbox.mjs:44",
+              "message": "T783. 결정함을 연 뒤 다른 클론에서 같은 항목에 먼저 답하거나 기획이 요청을 가져가면, 웹은 뒤처진 로컬 기록으로 승인이나 되돌리기를 먼저 저장합니다. 발행 단계에서 원격 기록을 합칠 때 같은 항목의 요청이 중복되거나 기획이 가져간 항목이 결정함에 돌아올 수 있습니다. 코어에서 원격 변경을 반영해 쓰기 조건을 다시 검사하고, 이미 처리된 항목은 건너뛰며 가져간 요청의 되돌리기는 거절하도록 수정해 주세요. 두 클론으로 이 경로를 검증해 주세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/vibe.mjs:716",
+              "message": "T782. 다른 클론의 태스크 선점이 원격에만 있으면 `vibe status --section progress`는 이를 가져와 작업 중으로 표시하지만 웹은 대기로 표시합니다. 제출된 테스트도 이 차이를 예상합니다. 태스크에서 합의한 대로 progress 섹션이 기본적으로 로컬 기록을 읽게 하고, 기존 두 클론 테스트에서 CLI와 웹 응답이 일치하는지 확인해 주세요."
+            }
+          ],
+          "commit": "3a6b19ae9c88ada6a4cde97296f1260f8fc9179d",
+          "baseCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+          "submissionId": "3486f7d0-7fec-4f92-a697-7af2141bf898",
+          "createdAt": "2026-12-29T09:01:40.184Z",
+          "finishedAt": "2026-12-29T09:04:16.908Z",
+          "invalidatedAt": "2026-12-29T09:04:17.062Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
       "steps": [
         {
           "taskId": "T782",
@@ -1327,6 +1369,25 @@
               "finishedAt": "2026-12-29T08:45:01.007Z"
             }
           ]
+        },
+        {
+          "taskId": "T783",
+          "commit": "3a6b19ae9c88ada6a4cde97296f1260f8fc9179d",
+          "at": "2026-12-29T09:01:39.596Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T09:01:39.193Z",
+              "finishedAt": "2026-12-29T09:01:39.417Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-29T09:01:39.193Z",
+          "finishedAt": "2026-12-29T09:01:39.417Z"
         }
       ]
     },
@@ -1355,6 +1416,8 @@
       "submittedBase": "fd7ee65d4d5aa58f01a5fb894e0b258a02295396",
       "submissionId": "d86d0300-3b2b-4dcf-be11-28745ff69de5",
       "submittedAt": "2026-12-29T08:52:55.608Z",
+      "integratedCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+      "integratedAt": "2026-12-29T08:54:06.206Z",
       "risk": null,
       "dispatch": {
         "id": "72af066d-1714-4c85-8c2b-687d2041d929",
@@ -1530,6 +1593,105 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-29T08:52:55.036Z",
           "finishedAt": "2026-12-29T08:52:55.311Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-29T08:54:05.456Z",
+          "finishedAt": "2026-12-29T08:54:05.847Z"
+        }
+      ]
+    },
+    {
+      "id": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "group": "sttabs",
+      "taskId": "T792",
+      "tasks": [
+        "T792"
+      ],
+      "lane": null,
+      "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/worker-2",
+      "contributors": [
+        "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/worker-2"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-29T08:54:08.406Z",
+      "startCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+      "verifiedCommit": "80c5b889e7be36a38d3752a95e92365fae3b0a82",
+      "submittedBase": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+      "submissionId": "7e8cb797-c59d-444e-9b61-cdb644a513a7",
+      "submittedAt": "2026-12-29T09:01:49.456Z",
+      "risk": null,
+      "dispatch": {
+        "id": "1b2fed3f-f9d5-4609-89c0-08334e1e840b",
+        "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "status": "finished",
+        "startedAt": "2026-12-29T09:04:18.590Z",
+        "finishedAt": "2026-12-29T09:04:47.793Z",
+        "error": null,
+        "summary": "T792 커밋 80c5b889를 기준 커밋, 수용 기준 및 SSOT와 대조했습니다. 이전 리뷰에서 지적한 dry-run 요청 원문 누락이 수정됐고, 수정이 필요한 결함은 발견하지 못했습니다. 워커의 검사 근거를 확인했으며 최종 검증은 coordinator host에 남깁니다."
+      },
+      "review": {
+        "id": "8050c2ce-310b-4ea0-be0d-45d727862226",
+        "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T792 커밋 80c5b889를 기준 커밋, 수용 기준 및 SSOT와 대조했습니다. 이전 리뷰에서 지적한 dry-run 요청 원문 누락이 수정됐고, 수정이 필요한 결함은 발견하지 못했습니다. 워커의 검사 근거를 확인했으며 최종 검증은 coordinator host에 남깁니다.",
+        "findings": [],
+        "commit": "80c5b889e7be36a38d3752a95e92365fae3b0a82",
+        "baseCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+        "submissionId": "7e8cb797-c59d-444e-9b61-cdb644a513a7",
+        "createdAt": "2026-12-29T09:04:17.944Z",
+        "finishedAt": "2026-12-29T09:04:47.743Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "bbf4fd70-25e2-41e0-b64c-5257dd46f1ea",
+          "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 46ce1e17의 상태 집계와 워커의 검사 근거를 확인했습니다. 대기 요청을 기획하는 주 경로가 dry-run에 필요한 원문을 얻지 못하므로 수정이 필요합니다. 최종 검증은 coordinator host에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "skills/gusta-start/references/request.md:15",
+              "message": "T792: 대기 요청의 기획을 시작할 때 `vibe inbox requests`의 최상위 `text`로 dry-run하라고 지시하지만, 이 명령의 읽기 결과에는 `text`가 없고 각 요청의 텍스트가 `requests` 배열에 있습니다. 최상위 `text`는 `--take` 결과에만 있으므로 dry-run용 요청 파일을 지시대로 만들 수 없습니다. 요청을 가져가기 전에 읽기 결과에서 전체 요청 원문을 구성하거나 CLI가 동일한 원문을 반환하도록 맞추고, 이 경로를 검증해 주세요."
+            }
+          ],
+          "commit": "46ce1e17d570b8a817941cf81b2eb1a8a8e89909",
+          "baseCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+          "submissionId": "510d7e00-0e87-4e4c-a108-402f2b1c87c5",
+          "createdAt": "2026-12-29T09:00:14.191Z",
+          "finishedAt": "2026-12-29T09:00:47.031Z",
+          "invalidatedAt": "2026-12-29T09:00:47.173Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T792",
+          "commit": "80c5b889e7be36a38d3752a95e92365fae3b0a82",
+          "at": "2026-12-29T09:01:49.432Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T09:01:48.998Z",
+              "finishedAt": "2026-12-29T09:01:49.243Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-29T09:01:48.998Z",
+          "finishedAt": "2026-12-29T09:01:49.243Z"
         }
       ]
     }
@@ -18634,6 +18796,1293 @@
         "T796",
         "T797"
       ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1055,
+      "at": "2026-12-29T08:54:05.994Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "27f03c8d-7050-4457-9c0e-95bfa9145c5b",
+      "taskId": "T797",
+      "tasks": [
+        "T789",
+        "T790",
+        "T791",
+        "T795",
+        "T796",
+        "T797"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-29T08:54:05.456Z",
+            "finishedAt": "2026-12-29T08:54:05.847Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1056,
+      "at": "2026-12-29T08:54:06.207Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "27f03c8d-7050-4457-9c0e-95bfa9145c5b",
+      "taskId": "T797",
+      "tasks": [
+        "T789",
+        "T790",
+        "T791",
+        "T795",
+        "T796",
+        "T797"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+        "integratedAt": "2026-12-29T08:54:06.206Z"
+      }
+    },
+    {
+      "sequence": 1057,
+      "at": "2026-12-29T08:54:08.406Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+        "group": "sttabs",
+        "taskId": "T792",
+        "tasks": [
+          "T792"
+        ],
+        "lane": null,
+        "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/worker-2",
+        "contributors": [
+          "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T08:54:08.406Z",
+        "startCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83"
+      }
+    },
+    {
+      "sequence": 1058,
+      "at": "2026-12-29T08:54:09.024Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1059,
+      "at": "2026-12-29T08:54:09.553Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e6c9e173-8977-4620-afc2-f579e49d76b6",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T08:54:09.553Z"
+        }
+      }
+    },
+    {
+      "sequence": 1060,
+      "at": "2026-12-29T08:54:09.595Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e6c9e173-8977-4620-afc2-f579e49d76b6",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T08:54:09.553Z"
+        }
+      }
+    },
+    {
+      "sequence": 1061,
+      "at": "2026-12-29T08:54:10.214Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1062,
+      "at": "2026-12-29T08:54:10.532Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1063,
+      "at": "2026-12-29T08:54:10.595Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1064,
+      "at": "2026-12-29T08:57:47.452Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "verifying",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "The task added a check failure: `bash -c 'for v in $(env | sed -n \"s/^\\(GUSTA_[A-Z_]*\\)=.*/\\1/p\"); do unset $v; done; node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-inbox.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/publish-external-allow.test.mjs test/publish-external-listener.test.mjs test/host-runtime-rights.test.mjs test/host-dev.test.mjs test/web-server.test.mjs test/surface-boundary.test.mjs $(grep -l \"vibe-inbox.mjs\" test/*.test.mjs | grep -v -e web-inbox -e inbox-answer -e inbox-level | tr \"\\n\" \" \")'` (맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책))",
+        "review": {
+          "id": "a4454344-91a4-4568-b966-fe2ddbca2573",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `bash -c 'for v in $(env | sed -n \"s/^\\(GUSTA_[A-Z_]*\\)=.*/\\1/p\"); do unset $v; done; node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-inbox.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/publish-external-allow.test.mjs test/publish-external-listener.test.mjs test/host-runtime-rights.test.mjs test/host-dev.test.mjs test/web-server.test.mjs test/surface-boundary.test.mjs $(grep -l \"vibe-inbox.mjs\" test/*.test.mjs | grep -v -e web-inbox -e inbox-answer -e inbox-level | tr \"\\n\" \" \")'` (맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책))",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `bash -c 'for v in $(env | sed -n \"s/^\\(GUSTA_[A-Z_]*\\)=.*/\\1/p\"); do unset $v; done; node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-inbox.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/publish-external-allow.test.mjs test/publish-external-listener.test.mjs test/host-runtime-rights.test.mjs test/host-dev.test.mjs test/web-server.test.mjs test/surface-boundary.test.mjs $(grep -l \"vibe-inbox.mjs\" test/*.test.mjs | grep -v -e web-inbox -e inbox-answer -e inbox-level | tr \"\\n\" \" \")'` (맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책)). These failures are absent on 430dd062d237c0faf7937e743eb5349bfe18d0e2, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "5824125a0a16e7ddcc16199fd458d6dfedadae32",
+          "baseCommit": "430dd062d237c0faf7937e743eb5349bfe18d0e2",
+          "createdAt": "2026-12-29T08:57:47.430Z",
+          "finishedAt": "2026-12-29T08:57:47.430Z"
+        }
+      }
+    },
+    {
+      "sequence": 1065,
+      "at": "2026-12-29T08:57:47.492Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "c1ae29e4-a664-47f4-af55-6f805b6943d3",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T08:45:01.627Z",
+          "finishedAt": "2026-12-29T08:57:47.492Z",
+          "error": null,
+          "summary": "T783 구현을 마쳤습니다. 방의 결정함을 이제 단계별로 읽고, 줄마다 승인·거절이 각각 무엇을 하는지도 함께 답합니다. 승인·거절·단계 전체 승인·되돌리기는 코어의 `vibeInbox`가 프로젝트 사용자로 처리합니다.\n\n**검증**: `vibe check --tier task`에서 lint가 통과했고 테스트 468개 중 467개가 통과했습니다. 실패한 1개(`test/work-autopilot.test.mjs`)는 이 세션의 `CLAUDE_CODE_EFFORT_LEVEL` 환경변수를 읽어 생긴 것입니다. 변수를 빼고 그 파일만 다시 돌리니 28개가 모두 통과했습니다. 호스트가 같은 변수가 있는 환경에서 돌리면 다시 실패할 수 있습니다. 전체 `npm run check`, 웹 클라이언트 검사, 빌드, 통합 검증은 최종 관문 몫이라 돌리지 않았습니다.\n\n**touches 밖 변경**: `src/web-contract.json`(경로와 거절 이유)과 `src/vibe-inbox.mjs`(목록에 답의 결과와 요청 수, 되돌리기 거절 이유)를 고쳤습니다. CLI 출력은 그대로입니다.\n\n**남은 점**:\n- **T788 전까지 웹 결정함**: 웹 클라이언트가 아직 옛 방식으로 보내므로 확인은 400으로 거절되고, 종류별 개수도 보이지 않습니다. T788과 함께 반영해야 합니다.\n- **옛 결정함 줄**: `spec/STATE.md`에만 남은 줄은 전에는 웹에서 확인할 수 있었지만, 이제 `gusta migrate`로 옮기기 전에는 답할 수 없습니다. 코어가 그런 줄에 답을 받지 않기 때문입니다."
+        }
+      }
+    },
+    {
+      "sequence": 1066,
+      "at": "2026-12-29T08:57:47.618Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "a4454344-91a4-4568-b966-fe2ddbca2573",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `bash -c 'for v in $(env | sed -n \"s/^\\(GUSTA_[A-Z_]*\\)=.*/\\1/p\"); do unset $v; done; node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-inbox.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/publish-external-allow.test.mjs test/publish-external-listener.test.mjs test/host-runtime-rights.test.mjs test/host-dev.test.mjs test/web-server.test.mjs test/surface-boundary.test.mjs $(grep -l \"vibe-inbox.mjs\" test/*.test.mjs | grep -v -e web-inbox -e inbox-answer -e inbox-level | tr \"\\n\" \" \")'` (맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책))",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `bash -c 'for v in $(env | sed -n \"s/^\\(GUSTA_[A-Z_]*\\)=.*/\\1/p\"); do unset $v; done; node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-inbox.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/publish-external-allow.test.mjs test/publish-external-listener.test.mjs test/host-runtime-rights.test.mjs test/host-dev.test.mjs test/web-server.test.mjs test/surface-boundary.test.mjs $(grep -l \"vibe-inbox.mjs\" test/*.test.mjs | grep -v -e web-inbox -e inbox-answer -e inbox-level | tr \"\\n\" \" \")'` (맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책)). These failures are absent on 430dd062d237c0faf7937e743eb5349bfe18d0e2, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "5824125a0a16e7ddcc16199fd458d6dfedadae32",
+            "baseCommit": "430dd062d237c0faf7937e743eb5349bfe18d0e2",
+            "createdAt": "2026-12-29T08:57:47.430Z",
+            "finishedAt": "2026-12-29T08:57:47.430Z",
+            "invalidatedAt": "2026-12-29T08:57:47.618Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1067,
+      "at": "2026-12-29T08:57:47.909Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "4631a537-515c-4162-9a49-02f7f2ccaa2a",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T08:57:47.909Z"
+        }
+      }
+    },
+    {
+      "sequence": 1068,
+      "at": "2026-12-29T08:57:47.960Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "4631a537-515c-4162-9a49-02f7f2ccaa2a",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T08:57:47.909Z"
+        }
+      }
+    },
+    {
+      "sequence": 1069,
+      "at": "2026-12-29T09:00:12.551Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1070,
+      "at": "2026-12-29T09:00:12.848Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1071,
+      "at": "2026-12-29T09:00:12.914Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1072,
+      "at": "2026-12-29T09:00:13.586Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "46ce1e17d570b8a817941cf81b2eb1a8a8e89909",
+        "submittedBase": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+        "submissionId": "510d7e00-0e87-4e4c-a108-402f2b1c87c5",
+        "submittedAt": "2026-12-29T09:00:13.586Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T792",
+            "commit": "46ce1e17d570b8a817941cf81b2eb1a8a8e89909",
+            "at": "2026-12-29T09:00:13.562Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T09:00:13.107Z",
+                "finishedAt": "2026-12-29T09:00:13.358Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T09:00:13.107Z",
+            "finishedAt": "2026-12-29T09:00:13.358Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1073,
+      "at": "2026-12-29T09:00:13.623Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "e6c9e173-8977-4620-afc2-f579e49d76b6",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T08:54:09.553Z",
+          "finishedAt": "2026-12-29T09:00:13.623Z",
+          "error": null,
+          "summary": "T792 구현을 마쳤고, 태스크 단위 검사·lint·`gusta check`가 통과했습니다. 전체 스위트는 최종 관문에 남겼고, 바뀐 스킬은 모델로 실행해 보지 않았습니다.\n\n- `vibe status`의 전체 출력과 summary에 `counts.requests`와 `counts.inboxLevels`(1~4, none)를 넣었습니다. `counts.inbox`는 숫자 그대로입니다. Git이 없거나 조정 기록을 못 읽으면 `requests`는 null입니다.\n- 인자 없이 `/gusta`를 부르면 기다리는 요청 수를 알리고 기획할지 묻습니다. 하라는 답이 있을 때만 gusta-start가 요청을 가져가며, 시점은 dry-run 통과 뒤 실행 직전입니다.\n- request.md에는 가져온 요청이 인용한 항목에만 해당하는 소유자 결정이라는 줄을 넣었습니다.\n- 보고서 템플릿을 지우고 설치 사본과 lock을 갱신했습니다.\n\n확인해 둘 한계입니다.\n- touches 밖: 단계별 집계 함수를 `src/inbox-level.mjs`로 옮겨 `src/vibe-inbox.mjs`와 함께 쓰고, 테스트 두 파일을 고쳤습니다.\n- 진입 스킬은 4300바이트 상한을 지키려고 yammy 표 칸의 괄호 문구 하나를 지웠습니다.\n- 요청을 가져간 뒤 기획 전에 실행이 멈추면 요청은 기록으로 돌아가지 않고 요청 파일에만 남습니다.\n- `docs/cli.md`에는 새 필드 두 개를 적지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1074,
+      "at": "2026-12-29T09:00:14.191Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "bbf4fd70-25e2-41e0-b64c-5257dd46f1ea",
+          "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+          "status": "reviewing",
+          "commit": "46ce1e17d570b8a817941cf81b2eb1a8a8e89909",
+          "baseCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+          "submissionId": "510d7e00-0e87-4e4c-a108-402f2b1c87c5",
+          "createdAt": "2026-12-29T09:00:14.191Z"
+        }
+      }
+    },
+    {
+      "sequence": 1075,
+      "at": "2026-12-29T09:00:14.866Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "a385593a-42c7-4155-b386-2b63fcbda2ef",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-29T09:00:14.866Z"
+        }
+      }
+    },
+    {
+      "sequence": 1076,
+      "at": "2026-12-29T09:00:14.910Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "a385593a-42c7-4155-b386-2b63fcbda2ef",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-29T09:00:14.866Z"
+        }
+      }
+    },
+    {
+      "sequence": 1077,
+      "at": "2026-12-29T09:00:47.031Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "커밋 46ce1e17의 상태 집계와 워커의 검사 근거를 확인했습니다. 대기 요청을 기획하는 주 경로가 dry-run에 필요한 원문을 얻지 못하므로 수정이 필요합니다. 최종 검증은 coordinator host에 남깁니다.",
+        "review": {
+          "id": "bbf4fd70-25e2-41e0-b64c-5257dd46f1ea",
+          "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 46ce1e17의 상태 집계와 워커의 검사 근거를 확인했습니다. 대기 요청을 기획하는 주 경로가 dry-run에 필요한 원문을 얻지 못하므로 수정이 필요합니다. 최종 검증은 coordinator host에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "skills/gusta-start/references/request.md:15",
+              "message": "T792: 대기 요청의 기획을 시작할 때 `vibe inbox requests`의 최상위 `text`로 dry-run하라고 지시하지만, 이 명령의 읽기 결과에는 `text`가 없고 각 요청의 텍스트가 `requests` 배열에 있습니다. 최상위 `text`는 `--take` 결과에만 있으므로 dry-run용 요청 파일을 지시대로 만들 수 없습니다. 요청을 가져가기 전에 읽기 결과에서 전체 요청 원문을 구성하거나 CLI가 동일한 원문을 반환하도록 맞추고, 이 경로를 검증해 주세요."
+            }
+          ],
+          "commit": "46ce1e17d570b8a817941cf81b2eb1a8a8e89909",
+          "baseCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+          "submissionId": "510d7e00-0e87-4e4c-a108-402f2b1c87c5",
+          "createdAt": "2026-12-29T09:00:14.191Z",
+          "finishedAt": "2026-12-29T09:00:47.031Z"
+        }
+      }
+    },
+    {
+      "sequence": 1078,
+      "at": "2026-12-29T09:00:47.075Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "a385593a-42c7-4155-b386-2b63fcbda2ef",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-29T09:00:14.866Z",
+          "finishedAt": "2026-12-29T09:00:47.075Z",
+          "error": null,
+          "summary": "커밋 46ce1e17의 상태 집계와 워커의 검사 근거를 확인했습니다. 대기 요청을 기획하는 주 경로가 dry-run에 필요한 원문을 얻지 못하므로 수정이 필요합니다. 최종 검증은 coordinator host에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1079,
+      "at": "2026-12-29T09:00:47.173Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "bbf4fd70-25e2-41e0-b64c-5257dd46f1ea",
+            "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 46ce1e17의 상태 집계와 워커의 검사 근거를 확인했습니다. 대기 요청을 기획하는 주 경로가 dry-run에 필요한 원문을 얻지 못하므로 수정이 필요합니다. 최종 검증은 coordinator host에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "skills/gusta-start/references/request.md:15",
+                "message": "T792: 대기 요청의 기획을 시작할 때 `vibe inbox requests`의 최상위 `text`로 dry-run하라고 지시하지만, 이 명령의 읽기 결과에는 `text`가 없고 각 요청의 텍스트가 `requests` 배열에 있습니다. 최상위 `text`는 `--take` 결과에만 있으므로 dry-run용 요청 파일을 지시대로 만들 수 없습니다. 요청을 가져가기 전에 읽기 결과에서 전체 요청 원문을 구성하거나 CLI가 동일한 원문을 반환하도록 맞추고, 이 경로를 검증해 주세요."
+              }
+            ],
+            "commit": "46ce1e17d570b8a817941cf81b2eb1a8a8e89909",
+            "baseCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+            "submissionId": "510d7e00-0e87-4e4c-a108-402f2b1c87c5",
+            "createdAt": "2026-12-29T09:00:14.191Z",
+            "finishedAt": "2026-12-29T09:00:47.031Z",
+            "invalidatedAt": "2026-12-29T09:00:47.173Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1080,
+      "at": "2026-12-29T09:00:47.387Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "2606a421-8c93-4afe-95c5-f9c120beee8b",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T09:00:47.387Z"
+        }
+      }
+    },
+    {
+      "sequence": 1081,
+      "at": "2026-12-29T09:00:47.433Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "2606a421-8c93-4afe-95c5-f9c120beee8b",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T09:00:47.387Z"
+        }
+      }
+    },
+    {
+      "sequence": 1082,
+      "at": "2026-12-29T09:01:38.730Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1083,
+      "at": "2026-12-29T09:01:38.956Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1084,
+      "at": "2026-12-29T09:01:39.020Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1085,
+      "at": "2026-12-29T09:01:39.618Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "steps": [
+          {
+            "taskId": "T782",
+            "commit": "430dd062d237c0faf7937e743eb5349bfe18d0e2",
+            "at": "2026-12-29T08:45:01.228Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T08:45:00.716Z",
+                "finishedAt": "2026-12-29T08:45:01.007Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T783",
+            "commit": "3a6b19ae9c88ada6a4cde97296f1260f8fc9179d",
+            "at": "2026-12-29T09:01:39.596Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T09:01:39.193Z",
+                "finishedAt": "2026-12-29T09:01:39.417Z"
+              }
+            ]
+          }
+        ],
+        "verifiedCommit": "3a6b19ae9c88ada6a4cde97296f1260f8fc9179d",
+        "submittedBase": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+        "submissionId": "3486f7d0-7fec-4f92-a697-7af2141bf898",
+        "submittedAt": "2026-12-29T09:01:39.618Z",
+        "risk": null,
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T09:01:39.193Z",
+            "finishedAt": "2026-12-29T09:01:39.417Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1086,
+      "at": "2026-12-29T09:01:39.648Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "4631a537-515c-4162-9a49-02f7f2ccaa2a",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T08:57:47.909Z",
+          "finishedAt": "2026-12-29T09:01:39.648Z",
+          "error": null,
+          "summary": "T783의 검사 실패를 고쳤습니다. 지적된 명령을 그대로 `vibe check --tier task`로 다시 돌려 lint와 테스트 468개가 모두 통과했습니다.\n\n**원인**: 결정함 코드가 아니라 테스트 환경 문제였습니다. 작업 세션의 `CLAUDE_CODE_EFFORT_LEVEL`이 `test/work-autopilot.test.mjs`의 가짜 작업자에게 전달돼, 값이 없어야 할 자리에 `medium`이 들어갔습니다.\n\n**수정**: 루트 테스트의 환경을 격리하는 `test/helpers/hermetic-env.mjs`에서 이 변수도 지우게 했습니다. 통과한 검사는 이 변수가 설정된 세션에서 돌린 것입니다. 이 파일은 touches 밖이라 태스크 결과의 한계에 적었고, 제품 코드는 바꾸지 않았습니다.\n\n전체 `npm run check`, 웹 클라이언트 검사, 빌드, 통합 검증은 최종 관문 몫이라 돌리지 않았습니다. T788 전까지 웹 결정함의 확인이 거절되는 점과 옛 결정함 줄에 답할 수 없는 점은 그대로입니다."
+        }
+      }
+    },
+    {
+      "sequence": 1087,
+      "at": "2026-12-29T09:01:40.184Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "958aecec-3ae9-4966-a9af-4f5a7587cd88",
+          "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+          "status": "reviewing",
+          "commit": "3a6b19ae9c88ada6a4cde97296f1260f8fc9179d",
+          "baseCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+          "submissionId": "3486f7d0-7fec-4f92-a697-7af2141bf898",
+          "createdAt": "2026-12-29T09:01:40.184Z"
+        }
+      }
+    },
+    {
+      "sequence": 1088,
+      "at": "2026-12-29T09:01:40.797Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "25019d8c-f692-424f-8609-6b472d610696",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-29T09:01:40.797Z"
+        }
+      }
+    },
+    {
+      "sequence": 1089,
+      "at": "2026-12-29T09:01:40.846Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "25019d8c-f692-424f-8609-6b472d610696",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-29T09:01:40.797Z"
+        }
+      }
+    },
+    {
+      "sequence": 1090,
+      "at": "2026-12-29T09:01:48.486Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1091,
+      "at": "2026-12-29T09:01:48.738Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1092,
+      "at": "2026-12-29T09:01:48.799Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1093,
+      "at": "2026-12-29T09:01:49.456Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "7e8cb797-c59d-444e-9b61-cdb644a513a7",
+        "submittedAt": "2026-12-29T09:01:49.456Z",
+        "steps": [
+          {
+            "taskId": "T792",
+            "commit": "80c5b889e7be36a38d3752a95e92365fae3b0a82",
+            "at": "2026-12-29T09:01:49.432Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T09:01:48.998Z",
+                "finishedAt": "2026-12-29T09:01:49.243Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T09:01:48.998Z",
+            "finishedAt": "2026-12-29T09:01:49.243Z"
+          }
+        ],
+        "verifiedCommit": "80c5b889e7be36a38d3752a95e92365fae3b0a82"
+      }
+    },
+    {
+      "sequence": 1094,
+      "at": "2026-12-29T09:01:49.488Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "2606a421-8c93-4afe-95c5-f9c120beee8b",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T09:00:47.387Z",
+          "finishedAt": "2026-12-29T09:01:49.488Z",
+          "error": null,
+          "summary": "리뷰의 P1 지적을 고쳤습니다. `--take` 없이 읽는 `vibe inbox requests`도 이제 최상위 `text`를 돌려주므로, request.md에 적힌 대로 dry-run용 요청 파일을 만들 수 있습니다.\n\n- 이 `text`는 `--take`가 주는 요청 원문과 같은 방식으로 만듭니다(`src/vibe-inbox.mjs`). 스킬 문서는 바꾸지 않았습니다.\n- 테스트에서 요청 두 건을 CLI로 읽은 `text`가 이어서 `--take`한 `text`와 같은지 확인합니다.\n- inbox-answer, inbox-level, vibe-coord, web-inbox 테스트와 lint, `gusta check`가 통과했습니다.\n- 이 경로의 `vibe loop --dry-run`과 바뀐 스킬의 모델 실행은 하지 않았고, 전체 스위트는 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1095,
+      "at": "2026-12-29T09:04:16.908Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "커밋 3a6b19ae에서 진행 상태의 CLI·웹 일치와 결정함의 원격 변경 처리를 수정해야 합니다. 워커의 범위 검사 기록과 제출 커밋의 lint 통과를 확인했습니다. 최종 검증은 조정 호스트에 남깁니다.",
+        "review": {
+          "id": "958aecec-3ae9-4966-a9af-4f5a7587cd88",
+          "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 3a6b19ae에서 진행 상태의 CLI·웹 일치와 결정함의 원격 변경 처리를 수정해야 합니다. 워커의 범위 검사 기록과 제출 커밋의 lint 통과를 확인했습니다. 최종 검증은 조정 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/web-inbox.mjs:44",
+              "message": "T783. 결정함을 연 뒤 다른 클론에서 같은 항목에 먼저 답하거나 기획이 요청을 가져가면, 웹은 뒤처진 로컬 기록으로 승인이나 되돌리기를 먼저 저장합니다. 발행 단계에서 원격 기록을 합칠 때 같은 항목의 요청이 중복되거나 기획이 가져간 항목이 결정함에 돌아올 수 있습니다. 코어에서 원격 변경을 반영해 쓰기 조건을 다시 검사하고, 이미 처리된 항목은 건너뛰며 가져간 요청의 되돌리기는 거절하도록 수정해 주세요. 두 클론으로 이 경로를 검증해 주세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/vibe.mjs:716",
+              "message": "T782. 다른 클론의 태스크 선점이 원격에만 있으면 `vibe status --section progress`는 이를 가져와 작업 중으로 표시하지만 웹은 대기로 표시합니다. 제출된 테스트도 이 차이를 예상합니다. 태스크에서 합의한 대로 progress 섹션이 기본적으로 로컬 기록을 읽게 하고, 기존 두 클론 테스트에서 CLI와 웹 응답이 일치하는지 확인해 주세요."
+            }
+          ],
+          "commit": "3a6b19ae9c88ada6a4cde97296f1260f8fc9179d",
+          "baseCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+          "submissionId": "3486f7d0-7fec-4f92-a697-7af2141bf898",
+          "createdAt": "2026-12-29T09:01:40.184Z",
+          "finishedAt": "2026-12-29T09:04:16.908Z"
+        }
+      }
+    },
+    {
+      "sequence": 1096,
+      "at": "2026-12-29T09:04:16.950Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "25019d8c-f692-424f-8609-6b472d610696",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-29T09:01:40.797Z",
+          "finishedAt": "2026-12-29T09:04:16.950Z",
+          "error": null,
+          "summary": "커밋 3a6b19ae에서 진행 상태의 CLI·웹 일치와 결정함의 원격 변경 처리를 수정해야 합니다. 워커의 범위 검사 기록과 제출 커밋의 lint 통과를 확인했습니다. 최종 검증은 조정 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1097,
+      "at": "2026-12-29T09:04:17.062Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "a4454344-91a4-4568-b966-fe2ddbca2573",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `bash -c 'for v in $(env | sed -n \"s/^\\(GUSTA_[A-Z_]*\\)=.*/\\1/p\"); do unset $v; done; node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-inbox.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/publish-external-allow.test.mjs test/publish-external-listener.test.mjs test/host-runtime-rights.test.mjs test/host-dev.test.mjs test/web-server.test.mjs test/surface-boundary.test.mjs $(grep -l \"vibe-inbox.mjs\" test/*.test.mjs | grep -v -e web-inbox -e inbox-answer -e inbox-level | tr \"\\n\" \" \")'` (맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책))",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `bash -c 'for v in $(env | sed -n \"s/^\\(GUSTA_[A-Z_]*\\)=.*/\\1/p\"); do unset $v; done; node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-inbox.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/publish-external-allow.test.mjs test/publish-external-listener.test.mjs test/host-runtime-rights.test.mjs test/host-dev.test.mjs test/web-server.test.mjs test/surface-boundary.test.mjs $(grep -l \"vibe-inbox.mjs\" test/*.test.mjs | grep -v -e web-inbox -e inbox-answer -e inbox-level | tr \"\\n\" \" \")'` (맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책)). These failures are absent on 430dd062d237c0faf7937e743eb5349bfe18d0e2, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "5824125a0a16e7ddcc16199fd458d6dfedadae32",
+            "baseCommit": "430dd062d237c0faf7937e743eb5349bfe18d0e2",
+            "createdAt": "2026-12-29T08:57:47.430Z",
+            "finishedAt": "2026-12-29T08:57:47.430Z",
+            "invalidatedAt": "2026-12-29T08:57:47.618Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "958aecec-3ae9-4966-a9af-4f5a7587cd88",
+            "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 3a6b19ae에서 진행 상태의 CLI·웹 일치와 결정함의 원격 변경 처리를 수정해야 합니다. 워커의 범위 검사 기록과 제출 커밋의 lint 통과를 확인했습니다. 최종 검증은 조정 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/web-inbox.mjs:44",
+                "message": "T783. 결정함을 연 뒤 다른 클론에서 같은 항목에 먼저 답하거나 기획이 요청을 가져가면, 웹은 뒤처진 로컬 기록으로 승인이나 되돌리기를 먼저 저장합니다. 발행 단계에서 원격 기록을 합칠 때 같은 항목의 요청이 중복되거나 기획이 가져간 항목이 결정함에 돌아올 수 있습니다. 코어에서 원격 변경을 반영해 쓰기 조건을 다시 검사하고, 이미 처리된 항목은 건너뛰며 가져간 요청의 되돌리기는 거절하도록 수정해 주세요. 두 클론으로 이 경로를 검증해 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/vibe.mjs:716",
+                "message": "T782. 다른 클론의 태스크 선점이 원격에만 있으면 `vibe status --section progress`는 이를 가져와 작업 중으로 표시하지만 웹은 대기로 표시합니다. 제출된 테스트도 이 차이를 예상합니다. 태스크에서 합의한 대로 progress 섹션이 기본적으로 로컬 기록을 읽게 하고, 기존 두 클론 테스트에서 CLI와 웹 응답이 일치하는지 확인해 주세요."
+              }
+            ],
+            "commit": "3a6b19ae9c88ada6a4cde97296f1260f8fc9179d",
+            "baseCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+            "submissionId": "3486f7d0-7fec-4f92-a697-7af2141bf898",
+            "createdAt": "2026-12-29T09:01:40.184Z",
+            "finishedAt": "2026-12-29T09:04:16.908Z",
+            "invalidatedAt": "2026-12-29T09:04:17.062Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1098,
+      "at": "2026-12-29T09:04:17.377Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c2548ca7-c307-43d1-a30a-5bce8ca190a9",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T09:04:17.377Z"
+        }
+      }
+    },
+    {
+      "sequence": 1099,
+      "at": "2026-12-29T09:04:17.424Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+      "taskId": "T783",
+      "tasks": [
+        "T782",
+        "T783"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c2548ca7-c307-43d1-a30a-5bce8ca190a9",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T09:04:17.377Z"
+        }
+      }
+    },
+    {
+      "sequence": 1100,
+      "at": "2026-12-29T09:04:17.944Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "8050c2ce-310b-4ea0-be0d-45d727862226",
+          "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+          "status": "reviewing",
+          "commit": "80c5b889e7be36a38d3752a95e92365fae3b0a82",
+          "baseCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+          "submissionId": "7e8cb797-c59d-444e-9b61-cdb644a513a7",
+          "createdAt": "2026-12-29T09:04:17.944Z"
+        }
+      }
+    },
+    {
+      "sequence": 1101,
+      "at": "2026-12-29T09:04:18.590Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "1b2fed3f-f9d5-4609-89c0-08334e1e840b",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-29T09:04:18.590Z"
+        }
+      }
+    },
+    {
+      "sequence": 1102,
+      "at": "2026-12-29T09:04:18.633Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "1b2fed3f-f9d5-4609-89c0-08334e1e840b",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-29T09:04:18.590Z"
+        }
+      }
+    },
+    {
+      "sequence": 1103,
+      "at": "2026-12-29T09:04:47.743Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "8050c2ce-310b-4ea0-be0d-45d727862226",
+          "owner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T792 커밋 80c5b889를 기준 커밋, 수용 기준 및 SSOT와 대조했습니다. 이전 리뷰에서 지적한 dry-run 요청 원문 누락이 수정됐고, 수정이 필요한 결함은 발견하지 못했습니다. 워커의 검사 근거를 확인했으며 최종 검증은 coordinator host에 남깁니다.",
+          "findings": [],
+          "commit": "80c5b889e7be36a38d3752a95e92365fae3b0a82",
+          "baseCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
+          "submissionId": "7e8cb797-c59d-444e-9b61-cdb644a513a7",
+          "createdAt": "2026-12-29T09:04:17.944Z",
+          "finishedAt": "2026-12-29T09:04:47.743Z"
+        }
+      }
+    },
+    {
+      "sequence": 1104,
+      "at": "2026-12-29T09:04:47.793Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "1b2fed3f-f9d5-4609-89c0-08334e1e840b",
+          "runner": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-29T09:04:18.590Z",
+          "finishedAt": "2026-12-29T09:04:47.793Z",
+          "error": null,
+          "summary": "T792 커밋 80c5b889를 기준 커밋, 수용 기준 및 SSOT와 대조했습니다. 이전 리뷰에서 지적한 dry-run 요청 원문 누락이 수정됐고, 수정이 필요한 결함은 발견하지 못했습니다. 워커의 검사 근거를 확인했으며 최종 검증은 coordinator host에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1105,
+      "at": "2026-12-29T09:04:47.980Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
