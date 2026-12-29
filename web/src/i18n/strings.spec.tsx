@@ -94,8 +94,18 @@ it('switches every visible string and keeps the choice on this device', async ()
     await pressTab(app.host, tab);
     expect(english(app.host), tab).toEqual([]);
   }
-  expect(app.host.textContent).toContain('사용하지 않으면 끝나는 시간');
-  expect(app.host.textContent).toContain('마지막 사용 후 30분이 지나면 끝납니다.');
+  // The sheet of external access lies outside the view: the scope, then a waiting approval.
+  const sheet = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+  const close = () => act(async () => sheet().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  await app.click('외부 접속 허용');
+  expect(sheet().textContent).toContain('어떤 프로젝트를 열어 줄까요?');
+  expect(sheet().textContent).toContain('사용하지 않으면 끝나는 시간');
+  expect(english(sheet())).toEqual([]);
+  await close();
+  await act(async () => app!.host.querySelector<HTMLElement>('[aria-label="외부 접속"] .menu-row')!.click());
+  expect(sheet().textContent).toContain('마지막 사용 후 30분이 지나면 끝납니다.');
+  expect(english(sheet())).toEqual([]);
+  await close();
   expect(app.host.textContent).toContain('마지막 사용 후 4시간이 지나면 끝납니다.');
   expect(app.host.textContent).toMatch(/시작: 1\. 5\./);
   await app.open(null);

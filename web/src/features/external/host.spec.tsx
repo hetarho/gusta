@@ -136,7 +136,7 @@ it('shows each step with its state, then the connected name', async () => {
   expect(app.text()).toContain('Open port 443 at your provider.');
   expect(app.button('Disconnect')).toBeDefined();
   // The code form comes with the connected name.
-  expect(app.button('Issue an external code')).toBeDefined();
+  expect(app.button('Allow external access')).toBeDefined();
 });
 
 it('shows the server’s reason for a failed step and what only the owner can do', async () => {
@@ -193,7 +193,7 @@ it('shows a name set by hand as the owner’s channel, with nothing that would c
   expect(app.button('Disconnect')).toBeUndefined();
   expect(app.button('Connect a host name')).toBeUndefined();
   expect(app.section().querySelector('input[type="password"]')).toBeNull();
-  expect(app.button('Issue an external code')).toBeDefined();
+  expect(app.button('Allow external access')).toBeDefined();
 });
 
 it('keeps the token nowhere after a connect', async () => {

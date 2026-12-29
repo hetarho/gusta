@@ -56,7 +56,6 @@ gusta-registered: true
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T759 | A turn that a restart cut goes on also when its project could not be updated | WEB | T758 | todo |
 | T760 | The client drops the button to move now and tells the update of a project by itself | WEB | T757 T758 | todo |
-| T761 | One sheet issues the external code and answers the request | WEB | - | todo |
 | T762 | Active external sessions are compact cards and the rest is one line each | WEB | T761 | todo |
 | T763 | Adding a device of the owner says what it is and shows its code in a sheet | WEB | T762 | todo |
 | T764 | A worktree that a running sketch server shows from is not removed | ARCH WEB | - | todo |
