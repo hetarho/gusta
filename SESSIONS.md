@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T12:17Z | T813 | gusta-session-start-yamrun1-bd521590 | b66ffc06ae26 | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T12:17Z | - | gusta-session-start-yamrun1-bd521590 | b66ffc06ae26 | b1a81a369dd0099ed371abba |
 | paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T12:16Z | - | gusta-session-start-paceorch-5e190400 | 4adb646f3cc6 | 52053a0c8e95b55ccb48deb4 |
 
 ## inbox
@@ -45,8 +45,10 @@ gusta-kind: sessions
 | T833 | paceorch | gusta-session-start-paceorch-5e190400 | d3adf262e4f7 | 2026-12-29T12:11Z |
 | T834 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 97c75ea14507 | 2026-12-29T12:13Z |
 | T835 | paceorch | gusta-session-start-paceorch-5e190400 | 4adb646f3cc6 | 2026-12-29T12:16Z |
+| T813 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b66ffc06ae26 | 2026-12-29T12:17Z |
 
 ## log
+- 261229 T813 done
 - 261229 T835 done
 - 261229 T807 리뷰 잔여 P2 해소: 조정자가 고정 커밋 96bdcaeb8의 사본에서 npm --prefix web run check를 실행해 통과(타입 검사, 테스트 1287개, vite build)
 - 261229 T834 done
@@ -66,4 +68,3 @@ gusta-kind: sessions
 - 261229 plan ARCH r86, WEB r100: the orchestrator of an automatic conversation follows the stored usage (ARCH-52); T825..T829
 - 261229 gusta-update-ssot ARCH WEB start
 - 261229 T804 done
-- 261229 예전 결정함 항목 833개를 소유자 요청으로 삭제(내용은 조정 브랜치 기록 da553cad6에 남음)
