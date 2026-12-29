@@ -832,6 +832,7 @@ gusta-kind: sessions
 - 261229 decided T781: T781: `vibe loop`가 끝날 때의 알림을 어느 태스크에서 만드나 → 새 태스크 T812로 나눈다. T781은 보고서 제거로 닫는다. 이 알림은 전에도 없었다 (alt: T781이 T771을 기다려 한 번에 만든다) ← T781에 필요한 요약은 T771이 만들고, 고칠 파일도 T781 범위 밖이다
 
 ## log
+- 261229 gusta-update-ssot WEB r98, T815 planned: starts after work group sttabs
 - 261229 ideation status-tabs-inbox-levels converted; gusta-create-task ARCH WEB: T771-T797 (ARCH r83, WEB r96), plan pushed
 - 261229 inbox 24eeb7c4 replaced: wrong counts of the gap reading (sttabs)
 - 261229 ideation yammy-proposals converted: ARCH r82, WEB r95, T798-T811
@@ -851,4 +852,3 @@ gusta-kind: sessions
 - 261229 T762 done
 - 261229 gusta-update-ssot WEB start
 - 261229 T764 done
-- 261229 T760 done
