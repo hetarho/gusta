@@ -17,6 +17,7 @@ import { installSkills } from '../src/installer.mjs'
 import { limitsRuntime, readLimits, recordUsage } from '../src/provider-limits.mjs'
 import { startWork, workStatus } from '../src/work-groups.mjs'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
+import { changeYammyRun, readYammyRun } from '../src/yammy-run.mjs'
 import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
 import { filterEvent } from '../src/publish-external-allow.mjs'
 import { conversation as terminalChat } from '../src/tui-chat.mjs'
@@ -1798,6 +1799,42 @@ for (const [how, end] of [['stopped', session => session.receive({ type: 'interr
     assert.ok(saved(events)[0].startsWith(next.slice(0, 11000)))
   })
 }
+
+test('a message sent during a turn takes a Yammy run over before it goes on, and a failed take-over gives it back (ARCH-51)', async t => {
+  const { root, events, open, until, prompts } = await reportingChat(t)
+  const session = await open('new', PASSING)
+  const { conversation } = events.find(event => event.type === 'ready')
+  const turn = session.send('read on')
+  await until(async () => (await prompts()).length === 1)
+  const runtime = await limitsRuntime(root), file = path.join(runtime, 'yammy-run.json')
+  const start = () => changeYammyRun(runtime, 'start', { conversation, hours: 1, level: 'product' }, { facts: { landTip: async () => null } })
+  const held = async () => (await readYammyRun(runtime)).held.includes(conversation)
+  // One that has to wait takes over too, when it is sent.
+  await start()
+  await session.photos('look', 1)
+  assert.equal(await held(), false)
+  await start()
+  await Promise.all([session.send('first'), session.send('second')])
+  assert.equal(await held(), false)
+  assert.deepEqual(moved(events).map(event => [event.type, event.text]).filter(([, text]) => text), [['waiting', 'look\n[Image 1]'], ['passed', 'first'], ['passed', 'second']])
+
+  const record = await readFile(file, 'utf8')
+  await writeFile(file, '{')
+  for (const send of [() => session.send('kept back'), () => session.photos('with a photo', 2)]) {
+    const from = events.length
+    await send()
+    const [waits, gone, notice] = events.slice(from).filter(event => event.type !== 'progress' && !event.read)
+    assert.deepEqual(gone, { type: 'waiting', id: waits.id, withdrawn: true, refused: true })
+    assert.match(notice.text, /Yammy/)
+    assert.match(waits.text, /^(kept back|with a photo\n\[Image 1\])$/)
+  }
+  await writeFile(file, record)
+  await session.send('last')
+  await turn
+  const asked = await prompts()
+  assert.equal(asked.length, 2)
+  assert.doesNotMatch(asked.join(), /kept back|with a photo/)
+})
 
 test('a message waits as before when the turn takes none, even for a client that accepts passed', async t => {
   const { root, events, open, until, prompts, release } = await reportingChat(t)

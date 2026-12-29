@@ -431,8 +431,35 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     const text = typedText(message.text)
     const entry = { id: randomUUID(), text, images, ...(Number.isSafeInteger(message.key) ? { key: message.key } : {}), ...(line ? { line } : {}) }
     place(entry)
+    // The planning agent leaves when the message is sent, not when it is read (ARCH-51).
+    const claim = chat.claim(text)
+    return claim || claims ? takeAfter(entry, claim) : accept(entry)
+  }
+  // Messages whose take-over is still to come. Later ones go behind them, in the order sent.
+  let claims = 0, claimed = Promise.resolve()
+  function takeAfter(entry, claim) {
+    const failed = Promise.resolve(claim).then(() => null, error => error)
+    claims++
+    let accepted
+    claimed = claimed.then(async () => {
+      const error = await failed
+      claims--
+      if (disposed) return
+      // The turn of an accepted message is not awaited here: the next one can be passed to it.
+      if (!error) accepted = accept(entry)
+      else giveBack(entry, error)
+    })
+    return claimed.then(() => accepted)
+  }
+  // A message whose take-over failed is not kept: it returns to its writer, as a withdrawn one, with the reason.
+  function giveBack(entry, error) {
+    announce(entry)
+    send({ type: 'waiting', id: entry.id, withdrawn: true, refused: true })
+    send({ type: 'notice', text: plain(error.message).slice(0, 2400) })
+  }
+  function accept(entry) {
     // Behind a message that waits to be passed it waits too: the session gets them in the order sent.
-    if (images.length || passable().length || !pass(entry)) hold(entry)
+    if (entry.images.length || passable().length || !pass(entry)) hold(entry)
     // Nothing works when the turn of the waiting ones was refused before: this message asks again.
     return deliver()
   }
@@ -559,7 +586,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     return turn(line, { author, message }).then(() => true)
   }
   // Whether a message waits now or is passed to the working turn. A command between turns runs or is refused at once.
-  const queues = text => Boolean(active || (paused() || chat.pending || waiting.length) && !text.trim().startsWith('/'))
+  const queues = text => Boolean(active || (claims || paused() || chat.pending || waiting.length) && !text.trim().startsWith('/'))
   // Why a `send` frame is not taken now, '' for one that says nothing, null for one that is taken.
   // `photos`: the images that came for it.
   function refusal({ text, images: count = 0 }, photos = staged) {

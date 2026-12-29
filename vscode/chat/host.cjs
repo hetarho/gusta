@@ -242,7 +242,9 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
           const entry = state.waiting.find(entry => entry.id === id)
           if (delivered === true && entry) delivering.push(taken ?? { text: entry.text, images: [] })
           state.waiting = others
-          if (taken && withdrawn === true) post({ type: 'restore', generation, ...taken })
+          // A refused message was never kept: it returns also without images (ARCH-51).
+          const back = taken ?? (event.refused === true && entry ? { text: entry.text, images: [] } : undefined)
+          if (back && withdrawn === true) post({ type: 'restore', generation, ...back })
         // The labels of its images stand behind the text.
         } else if (typeof text === 'string' && text && text.length <= 24000 + (event.images > 0 ? IMAGE_LABELS : 0)) {
           if (sentImages.has(key)) waitingImages.set(id, sentImages.get(key))

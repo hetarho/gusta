@@ -247,11 +247,10 @@ test('a message in a conversation of a Yammy run takes the run over before the c
   const working = turn.chat.turn('Start Yammy', undefined, undefined, [], undefined, ready)
   await reached
   await start()
+  await turn.chat.claim('I take it from here')
+  assert.deepEqual(await run(), [false, 'taken'])
+  assert.equal(turn.chat.claim('Once more'), null, 'nothing is left to take over')
   assert.equal(turn.chat.pass('I take it from here'), true)
-  for (let n = 0; (await run())[0]; n++) {
-    assert.ok(n < 500, 'the run was not taken over')
-    await delay(10)
-  }
   answer('ok')
   await working
 
@@ -259,6 +258,7 @@ test('a message in a conversation of a Yammy run takes the run over before the c
   const broken = open()
   await broken.chat.turn('/config')
   await writeFile(path.join(runtime, 'yammy-run.json'), '{')
+  await assert.rejects(turn.chat.claim('During a turn'), error => error.failure?.kind === 'take-over')
   await assert.rejects(broken.chat.turn('/share this'), error => error.failure?.kind === 'take-over' && /Yammy/.test(error.message))
   assert.deepEqual([broken.coordinator.requests, broken.chat.unanswered, broken.chat.history, broken.chat.canShare], [[], undefined, undefined, true])
 })

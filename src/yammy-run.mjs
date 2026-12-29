@@ -1,6 +1,7 @@
 // The one Yammy run of a project (ARCH-50, ARCH-51): its start, conversation, deadline, state and the planning agent's
 // next message, in one file of the clone. Saved candidates of earlier improvement runs are vibe-yammy.mjs's.
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { agentCatalog } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
@@ -63,6 +64,14 @@ export const readYammyRun = async (runtime, { now = Date.now } = {}) => settle(a
 
 // Whether the planning agent holds a conversation: from the start of its run until the owner writes there (ARCH-51).
 export const heldByPlanner = (state, conversation) => Boolean(conversation) && state.held.includes(conversation)
+// Whether there may be something to take over there, for a caller that has to answer at once. A record that cannot be read
+// says yes: the take-over itself tells why.
+export function mayBeHeld(runtime, conversation) {
+  try {
+    const state = JSON.parse(readFileSync(runFile(runtime), 'utf8'))
+    return state.schemaVersion !== 1 || heldByPlanner({ ...empty(), ...state }, conversation)
+  } catch (error) { return error.code !== 'ENOENT' }
+}
 // The same for the conversation a command runs in. A command without one is the owner's. A run file that cannot be read
 // throws, so nothing is recorded there either.
 export async function heldHere(runtime, env = process.env) {

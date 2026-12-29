@@ -1298,4 +1298,9 @@ test('saved messages keep their author, and a refused take-over gives the messag
   engine({ type: 'start', text: '/approve', speaker: null })
   engine({ type: 'answer', text: 'Failed', error: true })
   assert.equal(restored().length, 2)
+  // A message refused during a turn comes back also without images.
+  engine({ type: 'waiting', id: ids[0], text: 'Kept back' })
+  engine({ type: 'waiting', id: ids[0], withdrawn: true, refused: true })
+  assert.deepEqual(restored().at(-1), { text: 'Kept back', images: [] })
+  assert.equal(restored().length, 3)
 })

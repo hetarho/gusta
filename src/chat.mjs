@@ -176,6 +176,8 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     last = visible(text, t)
     return last
   }
+  // Where the Yammy run of the project is recorded, once a message of the owner has looked it up.
+  let planner
   // The owner's word to the coordinator takes the conversation over from the planning agent of a Yammy run (ARCH-51). The
   // web's chat shows whole answers, and its server has done this before a message comes here.
   async function takeOver() {
@@ -183,8 +185,24 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     const { limitsRuntime } = await import('./provider-limits.mjs')
     const runtime = await limitsRuntime(project)
     if (!runtime) return
-    const { changeYammyRun, heldByPlanner, readYammyRun } = await import('./yammy-run.mjs')
-    if (heldByPlanner(await readYammyRun(runtime), conversation.id)) await changeYammyRun(runtime, 'take', { conversation: conversation.id })
+    const yammy = await import('./yammy-run.mjs')
+    planner = { runtime, yammy }
+    if (yammy.heldByPlanner(await yammy.readYammyRun(runtime), conversation.id)) await yammy.changeYammyRun(runtime, 'take', { conversation: conversation.id })
+  }
+  function notSent(error) {
+    const refused = new SkillPackageError(t(`The message was not sent: the Yammy run could not be ended. ${error.message}`, `Yammy 실행을 끝내지 못해 메시지를 보내지 않았습니다. ${error.message}`))
+    refused.failure = { kind: 'take-over' }
+    return refused
+  }
+  // For a message of the owner that is sent while it has to wait or be passed: the planning agent leaves now, not once
+  // the message is read. null: nothing to take over, so the caller goes on at once. Else a promise that rejects when the
+  // run cannot be ended: the message is then not kept.
+  function claim(text) {
+    const message = typedText(text)
+    if (!planner || !message || message.startsWith('/') || !planner.yammy.mayBeHeld(planner.runtime, conversation.id)) return null
+    // A message that holds a secret is refused where it is read: it takes nothing over.
+    try { guardText(message, checked) } catch { return null }
+    return takeOver().catch(error => { throw notSent(error) })
   }
   async function ask(request, shared, signal, yammy = false, images = [], running, onReady, { author = OWNER, again = false } = {}) {
     // First of all: a message that holds a secret is never kept, also when no tool can take it.
@@ -202,9 +220,7 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     if (author === OWNER) await takeOver().catch(error => {
       unanswered = undefined
       if (shared) last = shared
-      const refused = new SkillPackageError(t(`The message was not sent: the Yammy run could not be ended. ${error.message}`, `Yammy 실행을 끝내지 못해 메시지를 보내지 않았습니다. ${error.message}`))
-      refused.failure = { kind: 'take-over' }
-      throw refused
+      throw notSent(error)
     })
     // A turn that goes on after a restart takes the session of the turn that was cut, when its tool is still the same.
     // Otherwise the owner's message starts it as it was sent.
@@ -311,11 +327,7 @@ export function createChat({ root, project = root, guarded, whole = false, provi
   // `line`: what the server told in the conversation right before this message. The session reads it with the message.
   function pass(text, onRead, line) {
     const turn = taking, message = typedText(text)
-    if (!message || message.startsWith('/')) return false
-    // The turn that works can be the one that started the run: the planning agent leaves now, not once the message is read.
-    // A message that holds a secret is refused, so it takes nothing over. After a failure the next turn tries again.
-    if (checked) Promise.resolve().then(() => { guardText(message, checked); return takeOver() }).catch(() => {})
-    if (!turn?.guard) return false
+    if (!turn?.guard || !message || message.startsWith('/')) return false
     guardText(message, turn.guard)
     const at = new Date().toISOString()
     return coordinator.pass?.(message, before => {
@@ -433,6 +445,7 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     // `{ tool, id, plain }`: the next turn goes on in the native session `id` of `tool` (WEB-9).
     // `plain` is sent instead when that tool does not answer the turn or refuses the session.
     resume(given) { resuming = given },
+    claim,
     pass,
     openText,
     endedAnswer,
