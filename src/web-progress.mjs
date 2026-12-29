@@ -1,5 +1,6 @@
-// What Progress shows of a room's project (WEB-54): the tasks left and the lanes, the sessions at work and the Yammy
-// candidates without a choice. It only reads: no model, no session, no remote and no write. It shows no inbox entry.
+// What Progress shows of a room's project (WEB-54): the tasks no session holds, by lane, the sessions at work or with a
+// reservation and the Yammy candidates without a choice. It only reads: no model, no session, no remote and no write.
+// It shows no inbox entry.
 import { readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { openProposals } from './exhibits.mjs'
@@ -57,7 +58,9 @@ async function readWorkers(runtime) {
   const fresh = at => Date.now() - Date.parse(at) < STALE_MINUTES * 60_000
   const runs = runner => Boolean(runner) && ['running', 'heartbeat-stale'].includes(runnerHealth(runner))
   return Object.values(attempts).flatMap(({ group, taskId, status, createdAt, heartbeatAt, dispatch, review }) => {
-    const entry = { tag: group, task: taskId }
+    // A group reserves under its integration tag (ARCH-53), not under its own name.
+    const owner = groups[group]?.integrationTag
+    const entry = { tag: group, task: taskId, ...(owner && { owner }) }
     if (['starting', 'running'].includes(dispatch?.status)) {
       const runner = groups[group]?.runner
       if (runner?.id !== dispatch.runner || !runs(runner)) return []
@@ -95,13 +98,13 @@ export async function readProposals(root) {
   return openProposals((await choices({ targetRoot: root, action: 'list', localOnly: true })).groups)
 }
 
-// The tasks left and the lanes, as `vibe status --section progress` reads them (ARCH-43), without the remote. It runs as
-// the project user when there is one.
+// The tasks no session holds and the reservations, as `vibe status --section progress` reads them (ARCH-43), without
+// the remote. It runs as the project user when there is one.
 export async function readLanes(root) {
   const { vibeStatus } = await import('./vibe.mjs')
-  // A project without spec/STATE.md gets no reading, and so has no task.
-  const { remaining = 0, working = 0, waiting = 0, lanes = [] } = await vibeStatus({ targetRoot: root, section: 'progress' })
-  return { remaining, working, waiting, lanes }
+  // A project without spec/STATE.md gets no reading: its counts are unknown, not 0.
+  const { remaining = null, free = null, ready = null, lanes = [], reservations = [] } = await vibeStatus({ targetRoot: root, section: 'progress' })
+  return { remaining, free, ready, lanes, reservations }
 }
 
 const session = ({ kind, tag, task, question, tool, model, account, startedAt, seenAt }) => ({
@@ -109,7 +112,9 @@ const session = ({ kind, tag, task, question, tool, model, account, startedAt, s
   startedAt: iso(startedAt), seenAt: iso(seenAt),
 })
 
-// Pure: only the named fields leave the project's records.
+// Pure: only the named fields leave the project's records. It adds marks that `reservedSessions` takes off again:
+// `owner`, the tag a work group reserves under; `registered`, a row the coordination record alone gives; `lost`,
+// such a row that is listed only with a reservation.
 export function runningSessions({ others = [], loops = [], workers = [], scouts = [], now }) {
   const known = new Map(loops.map(loop => [loop.tag, loop])), rows = new Map(others.map(row => [row.tag, row]))
   const own = loops.filter(({ lost }) => !lost).flatMap(({ tag, startedAt, heartbeatAt, job }) => {
@@ -117,11 +122,40 @@ export function runningSessions({ others = [], loops = [], workers = [], scouts 
     const loop = session({ ...unit?.route, kind: 'loop', tag, task: unit?.task ?? row?.doing, startedAt, seenAt: latest(heartbeatAt, row?.lastSeen) })
     return job?.role === 'reviewer' ? [loop, session({ ...job.route, kind: 'reviewer', tag, task: job.task, startedAt: job.startedAt, seenAt: heartbeatAt })] : [loop]
   })
-  // Sessions of other machines, and those a person talks to. A row outlives a loop whose host is gone.
-  const registered = others.filter(({ tag, host, stale }) => !stale && (!known.has(tag) || known.get(tag).lost && known.get(tag).host !== host))
-    .map(({ tag, mode, doing, since, at, lastSeen }) => session({ kind: mode === 'autopilot' ? 'loop' : 'session', tag, task: doing, startedAt: since, seenAt: lastSeen ?? at }))
+  // Sessions of other machines, and those a person talks to. A row outlives a loop whose host is gone. The record tells
+  // of a session, not of a running loop, so whatever its mode and its reservation the kind is `session`.
+  const registered = others.filter(({ tag, stale }) => !stale && (!known.has(tag) || known.get(tag).lost))
+    .map(row => {
+      const { tag, doing, since, at, lastSeen } = row
+      const lost = known.has(tag) && known.get(tag).host === row.host
+      return { ...session({ kind: 'session', tag, task: doing, startedAt: since, seenAt: lastSeen ?? at }),
+        registered: true, ...(lost && { lost: true }) }
+    })
+  const grouped = workers.map(({ owner, ...worker }) => ({ ...session(worker), ...(owner && { owner }) }))
   // Its process was alive during this read.
-  return [...own, ...registered, ...workers.map(session), ...scouts.map(scout => session({ ...scout, kind: 'scout', tag: null, seenAt: now }))]
+  return [...own, ...registered, ...grouped, ...scouts.map(scout => session({ ...scout, kind: 'scout', tag: null, seenAt: now }))]
+}
+
+const count = value => Number.isInteger(value) ? value : null
+
+// Pure: the sessions of `runningSessions`, each with what it reserved (ARCH-53). The reservations are the core's, which
+// leaves out those of a session that is gone. Of the rows of one tag the loop takes the counts, else the first.
+export function reservedSessions(rows, reservations = []) {
+  const counts = new Map(reservations.map(row => [row.tag, row]))
+  const tagOf = ({ owner, tag }) => owner ?? tag
+  const working = new Set(rows.filter(({ registered }) => !registered).map(tagOf))
+  // A row of the record stands for its session only when no loop or worker of it is listed.
+  const listed = rows.filter(row => !row.registered || (counts.has(row.tag) ? !working.has(row.tag) : !row.lost))
+  const takers = new Map()
+  for (const row of listed) {
+    const taker = takers.get(tagOf(row))
+    if (!taker || row.kind === 'loop' && taker.kind !== 'loop') takers.set(tagOf(row), row)
+  }
+  return listed.map(row => {
+    const { owner, registered, lost, ...shown } = row
+    const held = takers.get(tagOf(row)) === row ? counts.get(tagOf(row)) : undefined
+    return { ...shown, reserved: count(held?.reserved), finished: count(held?.finished) }
+  })
 }
 
 export function create({ env, journal, services, clock = Date.now, deps = {} }) {
@@ -137,9 +171,10 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
 
   async function read({ id, root }) {
     const at = new Date(clock()).toISOString()
-    const [sessions, proposals, lanes] = await project(root)
+    const [rows, proposals, { reservations, ...tasks }] = await project(root)
+    const sessions = reservedSessions(rows, reservations)
     // A sketch, a comparison and a branch's working screen stand in the exhibits read (WEB-53).
-    return { at, ...lanes, proposals: proposals.filter(({ kind }) => kind === 'yammy'), running: { count: sessions.length, sessions } }
+    return { at, ...tasks, proposals: proposals.filter(({ kind }) => kind === 'yammy'), running: { count: sessions.length, sessions } }
   }
 
   async function limited(entry) {

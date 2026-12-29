@@ -1,4 +1,4 @@
-// The Progress tab of a room's Status (WEB-54): the lanes of the tasks left, then proposals without a choice and the
+// The Progress tab of a room's Status (WEB-54): the tasks that no session holds, then proposals without a choice and the
 // sessions at work, each one folded line with its count. It only reads. A pick opens a new conversation with a request in its input box, and
 // answers, starts, stops and changes nothing.
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -7,7 +7,7 @@ import {
 } from '../../api/progress';
 import { Chevron } from '../../components/Chevron';
 import { ageLabel, fill, t, type Key, type Language } from '../../i18n/strings';
-import { Progress } from '../status/Progress';
+import { Progress, showsProgress } from '../status/Progress';
 
 export const RECORD_VIEW = { refreshMs: 30_000 };
 
@@ -80,10 +80,16 @@ function Row({ action, press, children }: { action?: string; press?: () => void;
 function Session({ lang, row }: { lang: Language; row: RecordSession }) {
   const now = Date.now();
   const started = ageLabel(lang, row.startedAt ?? undefined, now), seen = ageLabel(lang, row.seenAt ?? undefined, now);
+  const { reserved, finished } = row;
   return (
     <Row>
       <strong>{joined(t(lang, sessionKinds[row.kind]), row.tag)}</strong>
       <span className="block">{joined(row.task, row.question)}</span>
+      {reserved !== null && (
+        <span className="block tabular-nums">
+          {finished === null ? fill(t(lang, 'recordReserved'), { n: reserved }) : fill(t(lang, 'recordReservedFinished'), { n: reserved, m: finished })}
+        </span>
+      )}
       <Muted>{joined(row.tool, row.model, started && fill(t(lang, 'recordStarted'), { age: started }),
         seen && fill(t(lang, 'recordSeen'), { age: seen }))}</Muted>
     </Row>
@@ -152,7 +158,7 @@ export function RoomRecord({ lang, roomId, roomState, online, reads, picks = {},
           ))}
         </section>
       )}
-      {settled && !failure && !lines.length && !record?.lanes.length && record?.remaining == null && <p className="mx-3 mt-3 type-secondary text-muted">{t(lang, 'progressEmpty')}</p>}
+      {settled && !failure && !lines.length && !(record && showsProgress(lang, record)) && <p className="mx-3 mt-3 type-secondary text-muted">{t(lang, 'progressEmpty')}</p>}
       {note && settled && lines.length > 0 && <p className="mx-3 mt-3 max-w-(--measure) type-secondary text-muted">{t(lang, 'recordInboxNote')}</p>}
     </div>
   );
