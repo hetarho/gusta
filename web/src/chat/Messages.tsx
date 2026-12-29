@@ -80,13 +80,14 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
   );
 }
 
-/** A message on the owner's side. One of the planning agent stands there too, in its own colour and with its name (WEB-64). */
-const sideOf = (lang: Language, author: Message['author'], more = '') => ({
+/** A message on the owner's side. One of the planning agent stands there too, in its own colour and with its name (WEB-64).
+ * A line of the server stands where its other lines do. */
+const sideOf = (lang: Language, author: Message['author'], more = '') => author === 'server' ? { className: 'message', 'aria-label': t(lang, 'coordinator') } : ({
   className: ['message owner-message', author && 'planner-message', more].filter(Boolean).join(' '),
   'aria-label': t(lang, author ? 'planningAgent' : 'you'),
 });
 const Planner = ({ lang, author }: { lang: Language; author: Message['author'] }) =>
-  author && <div className="planner-mark">{t(lang, 'planningAgent')}</div>;
+  author === 'planner' && <div className="planner-mark">{t(lang, 'planningAgent')}</div>;
 
 /** The time of day an answer was written, in the interface language. '' for a time that cannot be read. */
 export function timeOfDay(at: string, lang: Language) {

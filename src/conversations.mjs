@@ -18,12 +18,14 @@ const ENDED = ['failed', 'stopped', 'cut']
 // The field of an ended turn with the answer text written until then, in the store and in the frames. It is absent
 // when there is none. It is no answer: no session gets it as context.
 export const WRITTEN = 'written'
-// Who wrote a message: the owner, or the planning agent of a Yammy run (ARCH-51). The server alone sets it. `author` is
-// absent for the owner, in the store and in the frames. What is not known never counts as the owner's.
-export const OWNER = 'owner', PLANNER = 'planner'
-export const authorOf = author => author === undefined || author === OWNER ? OWNER : PLANNER
+// Who wrote a message: the owner, the planning agent of a Yammy run (ARCH-51), or the server, which asks the coordinator for
+// the request to the owner (ARCH-50). The server alone sets it. `author` is absent for the owner, in the store and in the
+// frames. What is not known never counts as the owner's.
+export const OWNER = 'owner', PLANNER = 'planner', SERVER = 'server'
+export const authorOf = author => author === undefined || author === OWNER ? OWNER : author === SERVER ? SERVER : PLANNER
 // How the text for a session names them.
-export const AUTHOR_NAMES = Object.freeze({ [OWNER]: 'owner', [PLANNER]: 'planning agent' })
+export const AUTHOR_NAMES = Object.freeze({ [OWNER]: 'owner', [PLANNER]: 'planning agent', [SERVER]: 'server' })
+const others = authors => authors.some(author => author !== OWNER)
 // How long a turn waits for another writer of its conversation before it stays in memory.
 const WRITE_WAIT_MS = 20000
 // A provider without a coordinator today. Its saved turns stay readable; `context()` leaves them out.
@@ -41,19 +43,19 @@ const validDate = at => typeof at === 'string' && Number.isFinite(Date.parse(at)
 // `answer` stay beside it. The last text of an ended turn is the one it was still writing.
 // Each answer of a turn is a part too, with `at`, the time it was written. One that followed the end of background work has
 // no message.
-// A part with a message of the planning agent has `authors`, one for each of its messages. Without it all are the owner's.
+// A part with a message that is not the owner's has `authors`, one for each of its messages. Without it all are the owner's.
 const validParts = parts => Array.isArray(parts) && parts.length > 0 && parts.every(part => Array.isArray(part?.messages) &&
   (part.messages.length > 0 || part.text !== undefined) && part.messages.every(validText) && (part.text === undefined || validText(part.text)) &&
   (part.at === undefined || part.text !== undefined && validDate(part.at)))
 function authorsIn({ messages, authors }) {
   if (authors === undefined || !Array.isArray(messages)) return {}
-  const found = messages.map((_, index) => authors?.[index] === OWNER ? OWNER : PLANNER)
-  return found.includes(PLANNER) ? { authors: found } : {}
+  const found = messages.map((_, index) => authorOf(authors?.[index] ?? null))
+  return others(found) ? { authors: found } : {}
 }
 // The parts of a turn with `authors`, those of its messages in order. A turn of one message has no parts: one that is
 // not the owner's gets a part, with the text written after it.
 export function withAuthors(parts, authors, { messages, text }) {
-  if (!authors.includes(PLANNER)) return parts
+  if (!others(authors)) return parts
   let from = 0
   return (parts ?? [{ messages, ...(text ? { text } : {}) }]).map(part => ({ ...part, ...authorsIn({ messages: part.messages, authors: authors.slice(from, from += part.messages.length) }) }))
 }
@@ -77,6 +79,8 @@ function withParts(parts, { request, text }) {
 // The field `starts` of a turn, in the store alone: when it began, then when the first message of each later part was passed.
 // It places the lines the server told while the turn worked.
 const withStarts = (at, later = []) => [at, ...later].every(validDate) ? { starts: [at, ...later] } : {}
+// The field `message` of a turn: the caller's id of the message that began it, by which the caller finds the turn again.
+const withMessage = message => typeof message === 'string' && uuid.test(message) ? { message } : {}
 const validTitle = title => typeof title === 'string' && title.length <= 80 && clean(title) === title
 const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && validText(turn.request) &&
   !turn.request.trimStart().startsWith('/') && (turn.ended === undefined ? [...AGENT_TOOLS, RETIRED].includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended) && (turn[WRITTEN] === undefined || validText(turn[WRITTEN]))) &&
@@ -135,7 +139,7 @@ async function writeTurns(file, prior, turns) {
   await appendFile(file, turns.map(turn => JSON.stringify(turn) + '\n').join(''), { mode: 0o600 })
 }
 
-// What was said in a turn with a message of the planning agent, by author, or undefined for a turn of the owner alone.
+// What was said in a turn with a message that is not the owner's, by author, or undefined for a turn of the owner alone.
 const saidIn = ({ parts }) => parts?.some(({ authors }) => authors)
   ? byAuthor(parts.flatMap(({ messages }) => messages), parts.flatMap(({ messages, authors }) => authors ?? messages.map(() => OWNER))) : undefined
 // Shortened to `max` in all, with an equal share for each: a long message must not push out the other author's.
@@ -430,13 +434,13 @@ export async function openConversation(root, requested, { limits: chosen, keepId
     }, { wait: WRITE_WAIT_MS }).catch(() => {})
   }
   // `at`: when the turn began.
-  async function append({ user, answer, provider, error, history, at }) {
+  async function append({ user, answer, provider, error, history, at, message }) {
     // history comes only from a successful model response. Never reconstruct
     // it from the rendered answer, which can also contain a local preview.
     const saved = stored(history && { ...history, parts: undefined })
     if (error || !validTurn(saved) || provider !== history.provider || typeof user !== 'string' ||
         typedText(clean(user)) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.shown ?? history.answer)) return
-    const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}), ...withParts(history.parts, { request: shown(saved), text: history.answer }), ...withStarts(at, history.starts) }
+    const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}), ...withMessage(message), ...withParts(history.parts, { request: shown(saved), text: history.answer }), ...withStarts(at, history.starts) }
     await update(turns => {
       const last = answered(turns).at(-1)?.id
       if (turns.some(entry => entry.id === turn.id)) return
@@ -449,10 +453,10 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   // Keeps the owner's message of a turn without a whole answer, and as `written` what was written of it. The caller
   // has checked that text and `parts` for secrets. `at` is when the turn began: the same turn reported twice is kept once.
   // The caller passes only a message that was accepted for sending. `starts`: when each part after the first began.
-  async function appendEnded({ request, at = new Date().toISOString(), ended, written, parts, starts }) {
+  async function appendEnded({ request, at = new Date().toISOString(), ended, written, parts, starts, message: id }) {
     const text = typeof written === 'string' ? clean(written) : ''
     const message = typeof request === 'string' ? typedText(clean(request)) : ''
-    const turn = stored({ id: randomUUID(), at, request: message, ended, ...(text ? { [WRITTEN]: text } : {}), ...withParts(parts, { request: message, text }), ...withStarts(at, starts) })
+    const turn = stored({ id: randomUUID(), at, request: message, ended, ...(text ? { [WRITTEN]: text } : {}), ...withMessage(id), ...withParts(parts, { request: message, text }), ...withStarts(at, starts) })
     if (!ENDED.includes(ended) || !validLine(turn)) return
     await update(turns => turns.some(entry => entry.ended && entry.at === at && entry.request === turn.request) ? undefined : turn)
   }
@@ -507,7 +511,7 @@ export async function openConversation(root, requested, { limits: chosen, keepId
     const start = Math.max(0, end - limit)
     return {
       turns: turns.slice(start, end).map((turn, index) => ({
-        id: turn.id, ...(turn.at ? { at: turn.at } : {}), request: shown(turn),
+        id: turn.id, ...(turn.at ? { at: turn.at } : {}), ...withMessage(turn.message), request: shown(turn),
         ...(turn.ended ? { ended: turn.ended, ...(turn[WRITTEN] ? { [WRITTEN]: turn[WRITTEN] } : {}) } : { provider: turn.provider, answer: turn.answer }),
         ...partsOf(turn, start + index), ...toldAt(start + index),
       })),

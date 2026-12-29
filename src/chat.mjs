@@ -228,8 +228,8 @@ export function createChat({ root, project = root, guarded, whole = false, provi
       try { guard(note); notes += note } catch { /* Never forward a held secret. */ }
     }
     if (running) notes += '\n\n' + runningNote(running, guard)
-    // Once the planning agent wrote in the conversation, each message names its author (ARCH-51). A command stays first.
-    const named = author === PLANNER || history.some(entry => entry.author)
+    // Once another than the owner wrote in the conversation, each message names its author (ARCH-51). A command stays first.
+    const named = author !== OWNER || history.some(entry => entry.author)
     if (taking) taking.named = named
     const put = text => named && !yammy ? [text, shared, signal, history, images, { author, notes, again }]
       : [text + (named ? '\n\nThe owner wrote this command.' : '') + notes, shared, signal, history, images]

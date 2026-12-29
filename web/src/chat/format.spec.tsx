@@ -132,3 +132,10 @@ it('stands a message of the planning agent on the owner\'s side with its name, a
   expect([...again.querySelectorAll('.choices')].map((list) => list.querySelectorAll('.chosen').length)).toEqual([0, 1]);
   expect(answered.querySelector('.owner-message:not(.planner-message)')!.getAttribute('aria-label')).toBe('You');
 });
+
+it('stands a line of the server to the coordinator where its other lines stand, and as nobody\'s message', () => {
+  const page = new JSDOM(renderToStaticMarkup(<Messages lang="en" online actions={{}} withdraw={() => {}} choose={() => {}}
+    conversation={{ ...emptyConversation, messages: [{ who: 'user', text: 'Write the request', author: 'server' }] }} />)).window.document;
+  const line = page.querySelector('.message')!;
+  expect([line.className, line.getAttribute('aria-label'), line.querySelector('.planner-mark')]).toEqual(['message', 'Coordinator', null]);
+});

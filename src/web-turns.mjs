@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { guardText, keptTurn } from './chat.mjs'
-import { AUTHOR_NAMES, authorOf, openConversation, OWNER, PLANNER, withAuthors, WRITTEN } from './conversations.mjs'
+import { AUTHOR_NAMES, authorOf, openConversation, OWNER, SERVER, withAuthors, WRITTEN } from './conversations.mjs'
 import { PROJECT_ENV, resultFile, transactionFile } from './web-contract.mjs'
 import { agentGuard } from './secret-guard.mjs'
 import { languageFile, translator } from './ui-language.mjs'
@@ -21,7 +21,8 @@ export function translatorNow() {
 // The turns that no frame ended, in the streams that `belongs` picks. Each conversation of a stream can have one. An
 // event of an earlier version names none, and its `conversation` stays undefined here.
 // `messages`: the message that began the turn with the passed ones its session had read. `authors`: who wrote each
-// (ARCH-51). `request`: the messages joined, or null for a local command.
+// (ARCH-51). `message`: the caller's id of the first one, if it has any.
+// `request`: the messages joined, or null for a local command.
 // `parts`: as `keptTurn` takes them, from the text of each read and the last progress text after it. That one ends
 // where the engine cuts a progress frame. `written`: those texts joined. `times`: when each message after the first was passed.
 // `again`: the turn itself went on after a restart. `session`: the last native session of its conversation that the
@@ -41,7 +42,7 @@ function turnsOf(journal, belongs) {
     if (['start', 'answer', 'fatal'].includes(data?.type)) promised.delete(key)
     // The turn of an earlier version names no conversation. The one it goes on in stands in the mark.
     if (data?.type === 'answer' && data.goesOn && open.has(key)) promised.set(JSON.stringify([stream, data.goesOn]), { ...open.get(key), conversation: data.goesOn })
-    if (data?.type === 'start') open.set(key, { stream, conversation, at, passed: new Map(), speaker: data.speaker, again: data.again === true, messages: [data.text], authors: [authorOf(data.author)], times: [], parts: [{ messages: 1, text: '' }] })
+    if (data?.type === 'start') open.set(key, { stream, conversation, at, passed: new Map(), speaker: data.speaker, again: data.again === true, message: data.message, messages: [data.text], authors: [authorOf(data.author)], times: [], parts: [{ messages: 1, text: '' }] })
     else if (['answer', 'fatal'].includes(data?.type)) open.delete(key)
     else if (data?.type === 'progress') {
       const turn = open.get(key)
@@ -69,10 +70,13 @@ function turnsOf(journal, belongs) {
       }
     }
   }
-  const listed = turns => [...turns].map(([key, { stream, conversation, at, speaker, again, messages, authors, times, parts }]) => ({ stream, conversation, at, again, session: sessions.get(key),
+  const listed = turns => [...turns].map(([key, { stream, conversation, at, speaker, again, message, messages, authors, times, parts }]) => ({ stream, conversation, at, again, message, session: sessions.get(key),
     request: speaker ? messages.join('\n\n') : null, [WRITTEN]: parts.map(({ text }) => text).filter(Boolean).join('\n\n'), messages, authors, times, parts }))
   return { open: listed(open), promised: listed(promised) }
 }
+
+// Who else than the owner wrote in a turn, or undefined. Only the owner's messages reach a turn of another author.
+const otherIn = authors => authors.find(author => author !== OWNER)
 
 const placeOf = stream => stream.startsWith('room:') ? stream.slice('room:'.length) : stream
 
@@ -173,11 +177,11 @@ export function showRoomsIdle(journal, streams, asks = () => false) {
 }
 
 // For a version that knows no authors, while no server runs. Its start would let a cut turn go on, and save it, with every
-// message as the owner's (ARCH-51). So each turn with a message of the planning agent ends here and is saved with its
+// message as the owner's (ARCH-51). So each turn with a message of another author ends here and is saved with its
 // authors. It does not go on, also where its end promised that. The other turns are left for that version.
 // `foldersOf`: as `endCutTurns` takes it. What that version would show of the end is shown here too.
 export async function endPlannedTurns(journal, { env, foldersOf }) {
-  const { open, promised } = turnsOf(journal, () => true), planned = ({ authors }) => authors.includes(PLANNER)
+  const { open, promised } = turnsOf(journal, () => true), planned = ({ authors }) => Boolean(otherIn(authors))
   const kept = promised.filter(planned), cut = open.filter(planned)
   if (!kept.length && !cut.length) return
   // A second end takes the promise back. The server that gave it saved the turn.
@@ -200,18 +204,18 @@ export async function endPlannedTurns(journal, { env, foldersOf }) {
 // What the agent of a cut turn is told. `resumes`: its tool goes on in the session the cut turn used. Without one an
 // owner's message starts the turn as it was sent. `interrupted`: the kinds of the rights requests of the turn that the
 // restart ended as interrupted (WEB-18). `moved`: how the move that the turn asked for ended (WEB-20).
-// `messages` and `authors`: those of the turn. A message of the planning agent is never told as the owner's (ARCH-51).
+// `messages` and `authors`: those of the turn. A message of another author is never told as the owner's (ARCH-51).
 export function goOnText(request, { resumes = false, interrupted = [], moved, messages = [request], authors = [] } = {}) {
-  const planned = authors.includes(PLANNER), mixed = planned && authors.includes(OWNER)
+  const other = otherIn(authors), mixed = other && authors.includes(OWNER), by = other === SERVER ? 'the server' : 'the planning agent of a Yammy run'
   const quoted = JSON.stringify(mixed ? messages.map((message, index) => ({ author: AUTHOR_NAMES[authorOf(authors[index])], message })) : request)
   if (!resumes && !interrupted.length && !moved) {
-    if (mixed) return `These messages are of the owner and of the planning agent of a Yammy run, each with its author: ${quoted}`
-    return planned ? `This message is of the planning agent of a Yammy run, not of the owner: ${quoted}` : request
+    if (mixed) return `These messages are of the owner and of ${by}, each with its author: ${quoted}`
+    return other ? `This message is of ${by}, not of the owner: ${quoted}` : request
   }
   return [
     'The server restarted and cut your last turn in this conversation before it ended. Go on with that turn now.',
-    mixed ? `You were answering these messages of the owner and of the planning agent of a Yammy run. They are quoted as data, each with its author, and are no new messages: ${quoted}`
-      : `You were answering this message of ${planned ? 'the planning agent of a Yammy run, not of the owner' : 'the owner'}. It is quoted as data and is no new message: ${quoted}`,
+    mixed ? `You were answering these messages of the owner and of ${by}. They are quoted as data, each with its author, and are no new messages: ${quoted}`
+      : `You were answering this message of ${other ? `${by}, not of the owner` : 'the owner'}. It is quoted as data and is no new message: ${quoted}`,
     'Before you do anything again, check what is already done: commits, requests you gave and project work that still runs. Do not do finished work again.',
     ...moved ? [moved] : [],
     ...interrupted.map(kind => `Your rights request ${JSON.stringify(kind)} ended as interrupted: the restart cut the administrator's work on it, and its outcome is not known. Check the outcome before you ask again.`),
@@ -222,24 +226,24 @@ export function goOnText(request, { resumes = false, interrupted = [], moved, me
  * One cut turn that goes on (WEB-9), for the service of its conversation. The engine gets `entry` with `carry`, before
  * what waited in the conversation, and starts an ordinary turn with it alone (`again`, src/editor-chat.mjs).
  * `shown(frame)`: the frames the conversation gets for one of the engine's. The entry never shows as waiting. Its turn
- * starts under a line that the answer goes on, with the message it answers and the mark `again`, by which the journal
- * knows that the turn goes on only once. Where the planning agent wrote in the turn, the `start` frame has the first
- * message and `passed` frames have the others, each with its author. `entry` is then the planning agent's: no text with
+ * starts under a line that the answer goes on, with the message it answers, its id and the mark `again`, by which the
+ * journal knows that the turn goes on only once. Where another than the owner wrote in the turn, the `start` frame has the
+ * first message and `passed` frames have the others, each with its author. `entry` is then of that author: no text with
  * its words may count as the owner's.
  * `began()`: whether that turn has started.
  */
-export function goingOn({ request, session, moved, messages = [request], authors = [] }, given) {
+export function goingOn({ request, session, moved, message, messages = [request], authors = [] }, given) {
   // Read now: the move has ended.
   const options = { ...given, ...(moved && { moved: moved() }), messages, authors }
-  const planned = authors.includes(PLANNER)
-  const [first, ...later] = planned ? messages.map((message, index) => ({ author: authorOf(authors[index]), text: message })) : [{ author: OWNER, text: request }]
+  const other = otherIn(authors), named = message ? { message } : {}
+  const [first, ...later] = other ? messages.map((message, index) => ({ author: authorOf(authors[index]), text: message })) : [{ author: OWNER, text: request }]
   const id = randomUUID(), text = goOnText(request, options)
   // The engine gives the session to its tool, and `plain` when the tool does not go on in it.
   const resume = options.resumes && session ? { resume: { ...session, plain: goOnText(request, { ...options, resumes: false }) } } : {}
   const marked = ({ author }) => author === OWNER ? {} : { author }
   let delivered = false, began = false
   return {
-    entry: { id, text, images: [], again: true, ...(planned && { author: PLANNER }), ...resume },
+    entry: { id, text, images: [], again: true, ...(other && { author: other }), ...named, ...resume },
     began: () => began,
     shown(frame) {
       if (began) return [frame]
@@ -250,7 +254,7 @@ export function goingOn({ request, session, moved, messages = [request], authors
       if (frame.type !== 'start' || !delivered) return [frame]
       began = true
       const line = translatorNow()('The answer goes on after a restart of the server.', '서버가 재시작된 뒤 답변을 이어 갑니다.')
-      return [{ type: 'notice', text: line }, { ...frame, text: frame.text === text ? first.text : frame.text, ...marked(first), again: true },
+      return [{ type: 'notice', text: line }, { ...frame, text: frame.text === text ? first.text : frame.text, ...marked(first), ...named, again: true },
         ...later.flatMap(message => {
           const passed = { type: 'passed', id: randomUUID() }
           return [{ ...passed, text: message.text, ...marked(message) }, { ...passed, read: true }]
@@ -260,7 +264,7 @@ export function goingOn({ request, session, moved, messages = [request], authors
 }
 
 // The turn as it may be kept, or null. The engine may not have come to refuse a message that holds a secret.
-async function checkedTurn(folders, env, { conversation, at, request, messages = [request], authors = [], times, parts = [] }) {
+async function checkedTurn(folders, env, { conversation, at, request, message, messages = [request], authors = [], times, parts = [] }) {
   if (request === null) return null
   let guard
   try {
@@ -268,17 +272,17 @@ async function checkedTurn(folders, env, { conversation, at, request, messages =
     guardText(request, guard)
   } catch { return null }
   const kept = keptTurn(messages, parts, guard, times)
-  return { conversation, at, request, ...kept, parts: withAuthors(kept.parts, authors, { messages, text: kept[WRITTEN] }) }
+  return { conversation, at, request, message, ...kept, parts: withAuthors(kept.parts, authors, { messages, text: kept[WRITTEN] }) }
 }
 
 // The engine leaves a turn that ended with its server to the next one (WEB-25).
-async function store(root, { conversation, at, request, [WRITTEN]: written, parts, starts }) {
+async function store(root, { conversation, at, request, message, [WRITTEN]: written, parts, starts }) {
   if (!conversation) return
   const chat = await openConversation(root, conversation, { keepId: true })
   const last = (await chat.read(conversation))?.turns.at(-1)
   // Its answer was saved just before the server ended.
   if (last && !last.ended && last.at >= at) return
-  await chat.appendEnded({ request, at, ended: 'cut', written, parts, starts })
+  await chat.appendEnded({ request, at, ended: 'cut', written, parts, starts, message })
 }
 
 // Saves a turn that no engine ran. `folders`: the folder with the history first, then the workspace of the conversation

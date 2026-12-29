@@ -19,7 +19,7 @@ import { CONTRACT } from './web-contract.mjs'
 import { isHeld, oneLine } from './web-kit.mjs'
 import { runnerHealth, workRun } from './work-runner.mjs'
 import { readRuntime, runtimeRoot } from './work-runtime.mjs'
-import { inspectWorkspace } from './workspace.mjs'
+import { git, inspectWorkspace } from './workspace.mjs'
 import { changeYammyRun, readYammyRun, vibeYammyRun } from './yammy-run.mjs'
 
 // lookMs: how often a loop asks whether the conversation rests. readMs: how often it reads the run file meanwhile, which a
@@ -32,7 +32,7 @@ const CLI = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
 const placeOf = id => `room:${id}`
-// Whether two texts are the same message: the engine takes control characters and spaces out of what it was given.
+// Whether two texts are the same line of the server: the history takes control characters and spaces out of what it was given.
 const bare = text => String(text ?? '').replace(/[^\p{L}\p{N}]+/gu, '')
 const same = (one, other) => bare(one) === bare(other) && (bare(one) !== '' || String(one).trim() === String(other).trim())
 
@@ -45,13 +45,28 @@ const CHOOSES = /\b(?:show|list|open|choose|pick|select|apply|adopt|drop|discard
 const CHOICE_ALONE = /^(?:show|list|choose|pick|select|apply|adopt|choices|보기|목록|선택|반영)(?:[\s,#]+(?:all|\d+번?|[0-9a-f]{7,40}))*$/iu
 const chooses = text => CANDIDATE_ID.test(text) || CANDIDATE.test(text) && CHOOSES.test(text) || CHOICE_ALONE.test(text)
 
-// The work runs that sessions of the conversation started, with those of `known`, are told to stop. Runs as the project user
-// where there is one. A run that ended is none to stop.
-export async function endWorks(root, conversation, known = []) {
+// The work runs that sessions of the conversation started, with those of `known`.
+async function worksOf(root, conversation, known) {
   const { groups } = await readRuntime(runtimeRoot(await inspectWorkspace({ targetRoot: root })))
-  const works = Object.values(groups).filter(group => (group.conversation === conversation || known.includes(group.id)) && group.runner && runnerHealth(group.runner) === 'running').map(({ id }) => id)
+  return Object.values(groups).filter(group => group.conversation === conversation || known.includes(group.id))
+}
+// They are told to stop. Runs as the project user where there is one. A run that ended is none to stop.
+export async function endWorks(root, conversation, known = []) {
+  const works = (await worksOf(root, conversation, known)).filter(group => group.runner && runnerHealth(group.runner) === 'running').map(({ id }) => id)
   for (const work of works) await workRun({ targetRoot: root, work, stop: true }).catch(error => process.emitWarning(`The work run ${work} was not stopped: ${error.message}`))
   return works
+}
+
+// The branches of those work runs that hold commits of their own. Runs as the project user where there is one.
+export async function workBranches(root, conversation, known = []) {
+  const found = []
+  for (const { branch, baseCommit, status } of await worksOf(root, conversation, known)) {
+    if (!branch || !baseCommit || status === 'pruned') continue
+    // null: the branch is gone.
+    const ahead = await git(root, ['rev-list', '--count', `${baseCommit}..refs/heads/${branch}`, '--'], [128])
+    if (Number(ahead) > 0) found.push(branch)
+  }
+  return found
 }
 
 // One message of the planning agent: `gusta vibe yammy run-next` in a process of its own, as the project user where there is
@@ -178,18 +193,17 @@ export function create(context) {
   const framesOf = ({ project, conversation }) => journal.since(0, [placeOf(project.id)]).filter(event => event.kind === 'frame' && event.conversation === conversation).map(({ data }) => data)
   const history = async ({ project, conversation }) =>
     await (await (deps.openConversation ?? openConversation)(project.root, conversation, { keepId: true })).read(conversation) ?? { turns: [] }
-  const saidIn = turn => [turn.request, ...(turn.parts ?? []).flatMap(({ messages }) => messages)]
-  // Whether a message that `is` finds has reached the coordinator already. A server that ended between the delivery and its
-  // record does not know it otherwise.
-  const isOut = async (entry, is) => framesOf(entry).some(({ type, text }) => type === 'start' && is(text)) || (await history(entry)).turns.some(turn => saidIn(turn).some(is))
+  // Whether the message with this id has reached the coordinator already. A server that ended between the delivery and its
+  // record does not know it otherwise. Never by its text: two messages can say the same.
+  const isOut = async (entry, id) => framesOf(entry).some(({ type, message }) => type === 'start' && message === id) || (await history(entry)).turns.some(({ message }) => message === id)
   // The same for a line of the server.
   const wasTold = async (entry, text) => framesOf(entry).some(frame => frame.type === 'notice' && same(frame.text, text)) ||
     (await history(entry)).turns.some(turn => (turn.told ?? []).some(line => same(line, text)))
 
-  // What the coordinator answered to the message that `is` finds: { text }, { stopped } by the owner, or { failed, kind }. `cut`: a
+  // What the coordinator answered to the message with this id: { text }, { stopped } by the owner, or { failed, kind }. `cut`: a
   // restart ended the turn for good, and `text` says so.
-  async function answerTo(entry, is) {
-    const { turns } = await history(entry), from = turns.findLastIndex(turn => saidIn(turn).some(is))
+  async function answerTo(entry, id) {
+    const { turns } = await history(entry), from = turns.findLastIndex(({ message }) => message === id)
     const mine = from < 0 ? [] : turns.slice(from), last = mine.at(-1)
     if (last?.answer) return { text: cut(mine.map(({ answer }) => answer).filter(Boolean).join('\n\n')) }
     if (last?.ended === 'cut') return { cut: true, text: `(A restart of the server cut this turn, so it has no whole answer.)${last.written ? `\n\n${cut(last.written)}` : ''}` }
@@ -238,6 +252,8 @@ export function create(context) {
     if (entry.tool) await launcher?.ensure(entry.tool)
     entry.tool = null
     if (entry.gone || entry.stopped) return 0
+    // In one step with the mark that `writes` reads: no update begins beside the session, and the session beside none.
+    if (paused() || rooms.changesKit(entry.project.id)) return YAMMY.waitMs
     const { signal } = entry.planner = new AbortController()
     try {
       const receipt = await planner({ root: entry.project.root, id: entry.id, launcher, env, signal })
@@ -247,17 +263,21 @@ export function create(context) {
       return receipt.ok || receipt.reason === 'ended' ? 0 : stopRun(entry, 'error', oneLine(new Error(receipt.message)))
     } catch (error) {
       return signal.aborted ? 0 : stopRun(entry, 'error', oneLine(error))
-    } finally { entry.planner = null }
+    } finally {
+      entry.planner = null
+      // An update of the project's GUSTA can have waited for it (WEB-46).
+      services.kit?.workEnded?.(entry.project.id)
+    }
   }
 
   // Gives the message to the coordinator, once.
   async function say(entry, next) {
-    if (await isOut(entry, text => same(text, next.text))) {
+    if (await isOut(entry, next.id)) {
       await change(entry, 'deliver', { message: next.id })
       return 0
     }
     let sent
-    try { sent = await rooms.send(entry.project.id, next.text, entry.conversation, { author: PLANNER }) } catch (error) {
+    try { sent = await rooms.send(entry.project.id, next.text, entry.conversation, { author: PLANNER, message: next.id }) } catch (error) {
       if (disposed || entry.gone) return END
       return await held(entry) ? YAMMY.heldMs : stopRun(entry, 'error', oneLine(error))
     }
@@ -279,7 +299,7 @@ export function create(context) {
       await look(entry, await read(entry))
     }
     if (!await rest(entry, Date.parse(entry.deadline))) return 0
-    const answer = await answerTo(entry, text => same(text, next.text))
+    const answer = await answerTo(entry, next.id)
     if (answer.stopped) return stopRun(entry, 'owner')
     let { text } = answer
     if (answer.failed) {
@@ -298,13 +318,15 @@ export function create(context) {
 
   // The result is complete: the coordinator is asked for the request to the owner, and its answer is the one question of the run.
   async function request(entry, state, run) {
+    // The owner stopped it meanwhile, and the next step reads that.
+    if (entry.stopped) return 0
     await show(entry, { step: 'asking', shown: true })
-    const topics = await topicsOf(entry, state), showcases = topics?.showcase ?? [], ours = text => String(text ?? '').includes(run.id)
+    const topics = await topicsOf(entry, state), showcases = topics?.showcase ?? []
     if (!run.asked) {
-      if (!entry.stopped && !await isOut(entry, ours)) {
+      if (!await isOut(entry, run.id)) {
         if (!await rest(entry)) return 0
         if (paused()) return YAMMY.waitMs
-        const sent = await rooms.lineOfRun(entry.project.id, requestLine(entry, run, showcases), entry.conversation).catch(error => ({ ok: false, error }))
+        const sent = await rooms.lineOfRun(entry.project.id, requestLine(entry, run, showcases), entry.conversation, run.id).catch(error => ({ ok: false, error }))
         if (entry.gone || disposed) return END
         if (sent.error && await held(entry)) return YAMMY.heldMs
         if (!sent.ok && !sent.error && sent.reason !== 'text') return later(entry, sent)
@@ -313,16 +335,16 @@ export function create(context) {
       return 0
     }
     if (!await rest(entry)) return 0
-    let { text, cut } = await answerTo(entry, ours)
+    let { text, cut } = await answerTo(entry, run.id)
     if (!text || cut) {
       const t = await words()
-      text = `${t(`A result is ready to look at: ${run.title}.`, `확인할 결과가 준비됐습니다: ${run.title}.`)} ${await made(entry, topics)}`
+      text = `${t(`A result is ready to look at: ${run.title}.`, `확인할 결과가 준비됐습니다: ${run.title}.`)} ${await made(entry, topics, run)}`
       if (!await wasTold(entry, text)) await rooms.tell(entry.project.id, text, entry.conversation)
     }
     if (entry.gone) return END
-    // The owner who pressed Stop is there and needs no notice.
-    if (!entry.stopped) await services.notices?.yammy(entry.project.id, { run: run.id, conversation: entry.conversation, text, asks: true })
-    await change(entry, 'note', { told: true })
+    if (entry.stopped) return 0
+    await services.notices?.yammy(entry.project.id, { run: run.id, conversation: entry.conversation, text, asks: true })
+    if (!(await change(entry, 'note', { told: true, state: 'complete' })).ok) return 0
     if (entry.gone) return END
     entry.shown = false
     await ask(entry.project.id, entry.conversation)
@@ -336,15 +358,20 @@ export function create(context) {
   ].join('\n')
 
   // What the run leaves, for a last message that no coordinator writes.
-  async function made(entry, topics) {
-    const t = await words()
-    if (!topics) return t('What it made could not be read.', '만든 것을 읽지 못했습니다.')
-    const names = [...topics.sketch.map(({ title }) => t(`the sketch "${title}"`, `스케치 "${title}"`)), ...topics.showcase.map(topic => {
+  async function made(entry, topics, run) {
+    const t = await words(), branches = await branchesOf(entry, run).catch(error => process.emitWarning(`The branches of a Yammy run could not be read: ${error.message}`))
+    const names = [...(topics?.sketch ?? []).map(({ title }) => t(`the sketch "${title}"`, `스케치 "${title}"`)), ...(topics?.showcase ?? []).map(topic => {
       // Without an address no one can look at it.
       const open = topic.options.length && topic.options.every(({ address }) => address)
       return t(`the showcase ${linked(entry, topic)}`, `쇼케이스 ${linked(entry, topic)}`) + (open ? '' : t(' (unfinished)', ' (미완성)'))
-    })]
-    return names.length ? t(`It leaves: ${names.join(', ')}.`, `남은 것: ${names.join(', ')}.`) : t('Nothing was made.', '만든 것은 없습니다.')
+    }), ...(branches ?? []).map(branch => t(`the branch ${branch}`, `브랜치 ${branch}`))]
+    if (names.length) return t(`It leaves: ${names.join(', ')}.`, `남은 것: ${names.join(', ')}.`)
+    return topics && branches ? t('Nothing was made.', '만든 것은 없습니다.') : t('What it made could not be read.', '만든 것을 읽지 못했습니다.')
+  }
+  // The branches with work of the run: that of the conversation's work folder and those of its work runs.
+  async function branchesOf({ project, conversation }, { works }) {
+    const own = await rooms.branchOf(project.id, conversation)
+    return [...new Set([...(own ? [own] : []), ...await call(workBranches, './web-yammy.mjs', project.root, conversation, works)])]
   }
 
   // The run stopped or found nothing. The turn that works is cut, the work runs end and the last message says why.
@@ -367,7 +394,7 @@ export function create(context) {
         repeat: () => t('This Yammy run stopped because the talk repeated itself or grew too long.', '대화가 되풀이되거나 너무 길어져 이 Yammy 실행을 멈췄습니다.'),
         question: () => t(`This Yammy run stopped at a question that only you can answer: ${detail}`, `소유자만 답할 수 있는 질문이 있어 이 Yammy 실행을 멈췄습니다: ${detail}`),
       }[run.reason] ?? (() => t(`This Yammy run stopped by an error. ${detail}`, `오류로 이 Yammy 실행을 멈췄습니다. ${detail}`))
-      text = `${why().trim()} ${await made(entry, await topicsOf(entry, state))}`
+      text = `${why().trim()} ${await made(entry, await topicsOf(entry, state), run)}`
     }
     if (entry.gone) return END
     if (!await wasTold(entry, text)) await rooms.tell(entry.project.id, text, entry.conversation)
@@ -496,6 +523,8 @@ export function create(context) {
       const entry = [...entries.values()].findLast(({ project: { id }, shown }) => id === project && shown)
       return entry ? { conversation: entry.conversation, deadline: entry.deadline, step: entry.step } : null
     },
+    // The conversation of the run in the project whose planning agent writes now, or null. A run that waits has none.
+    writes: project => [...entries.values()].find(entry => entry.project.id === project && entry.planner)?.conversation ?? null,
     // Whether what happens in the conversation belongs to a run, whose end has a notice of its own.
     speaks: (project, conversation) => Boolean(conversation && find(project, conversation)),
     // Whether a message that is typed in a room starts a run (WEB-28).
@@ -523,11 +552,12 @@ export function create(context) {
     async stop(project, conversation) {
       const entry = find(project, conversation)
       if (!entry?.shown) return false
-      if (entry.step !== 'asking') await change(entry, 'stop', { reason: 'owner' })
+      // Also while the coordinator of a complete run writes the request to the owner.
+      await change(entry, 'stop', { reason: 'owner', asking: true })
       entry.stopped = true
       entry.planner?.abort()
       rooms.halt(project, conversation)
-      if (entry.step !== 'asking') await show(entry, { shown: false })
+      await show(entry, { shown: false })
       wake(entry)
       return true
     },

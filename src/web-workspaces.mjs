@@ -34,7 +34,7 @@ const folderBytes = async folder => Number((await run('du', ['-sk', folder])).st
 // `conversations`: [{ id, busy }] of the room. `busy`: a turn or a run works in it, or a message is on its way or waits
 // to start a turn. A waiting answer keeps nothing. `only`: a conversation's id: no other folder is looked at.
 // `remove: false` only lists. `sizes: false` leaves `bytes` null: measuring is slow.
-// Answers { removed, freed, kept: [{ conversation, path, bytes, age, commits, dirty, own, why }] }. `freed`: the bytes of
+// Answers { removed, freed, kept: [{ conversation, path, bytes, age, commits, dirty, own, branch, why }] }. `freed`: the bytes of
 // the removed ones. `age`: milliseconds since the workspace was made. `dirty`: its changed and untracked files.
 // `own`: the folder is on the branch made for its conversation.
 // `why` it stays: off (SETTINGS prune-branches), unknown (no conversation is known, or Git cannot say), busy,
@@ -92,7 +92,7 @@ export async function sweepWorkspaces({ root, conversations = [], only, remove =
     const dirty = clean ? 0 : await status(tree.path, ['status', '--porcelain', '--untracked-files=all']).then(text => text.split('\n').filter(Boolean).length, () => null)
     const made = await stat(path.join(tree.path, '.git')).then(({ mtimeMs }) => mtimeMs, () => null)
     result.kept.push({ conversation: talks[0]?.id ?? null, path: tree.path, bytes: await measure(tree.path), age: made === null ? null : Math.max(0, now() - made),
-      commits: why === 'sketch' ? 0 : state.commits, dirty, own: named, why })
+      commits: why === 'sketch' ? 0 : state.commits, dirty, own: named, branch: tree.branch ?? null, why })
   }
   return result
 }

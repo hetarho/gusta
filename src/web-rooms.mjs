@@ -8,7 +8,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { accounts, DEFAULT_ACCOUNT, sharedSignIn } from './accounts.mjs'
 import { accountSignIn, agentCatalog } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
-import { openConversation, PLANNER } from './conversations.mjs'
+import { openConversation, PLANNER, SERVER } from './conversations.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
 import { CONTRACT, PROJECT_ENV, projectId, webStateDir } from './web-contract.mjs'
@@ -1373,8 +1373,9 @@ export function create(context) {
   // conversation over, so the message is dropped. `busy`: a turn works, a message waits or a proposal is open.
   // An owner's message on its way counts as one that waits. `paused`: the server is about to restart. A held room and a
   // folder that does not fit refuse it as any message.
-  // `line`: it is the server's own line to the coordinator of a run that is complete, which asks for the request to the owner.
-  const plan = (id, text, conversation, line = false) => underway({ talk: null }, async way => {
+  // `author`: SERVER for the server's own line to the coordinator of a run that is complete, which asks for the request to
+  // the owner. `message`: the id by which the caller finds the message in the journal and in the history.
+  const plan = (id, text, conversation, { author = PLANNER, message } = {}) => underway({ talk: null }, async way => {
     const room = way.room = await roomOf(id), refused = (talk, reason) => ({ ok: false, reason, ...view(room, talk) })
     if (!conversation) throw refuse(404, 'There is no such conversation.')
     let checked
@@ -1389,13 +1390,14 @@ export function create(context) {
       const session = await arrive(room, talk).catch(error => unlessStale(error, !stands(talk, checked)))
       const answer = await inWriting(talk, async () => {
         const state = await (await yammyRun(room))?.read()
+        const line = author === SERVER
         const mine = state && heldByPlanner(state, talk.id) && [state.run, ...line ? state.earlier : []].find(run => run?.conversation === talk.id)
         if (!mine || mine.state !== (line ? 'complete' : 'working')) return refused(talk, 'ended')
         if (holds()) return refused(talk, holds())
         // As in `send`: a turn can have begun and ended while it opened.
         if (!session || talk.session !== session || !stands(talk, checked)) return null
         markFor(room, talk)
-        const { ok, ...now } = await deliver(room, talk, session, { type: 'send', text }, line ? undefined : { author: PLANNER })
+        const { ok, ...now } = await deliver(room, talk, session, { type: 'send', text }, { author, message })
         return ok ? { ok, ...now } : { ok, reason: holds() ?? 'text', ...now }
       })
       if (answer) return answer
@@ -1437,8 +1439,10 @@ export function create(context) {
     return found
   }
   // Whether a turn or a run works in any conversation of the room, or a cut turn is about to go on. One that waits for the
-  // first update of the project does not count: each would wait for the other.
+  // first update of the project does not count: each would wait for the other. The planning agent of a Yammy run counts while
+  // it writes, and not while its run waits for that update.
   const worksIn = async room => [...room.talks.values()].some(talk => busy(talk) || talk.begins || talk.going) || (await runsOf(room.project)).length > 0
+    || Boolean(context.services.yammy?.writes(room.project.id))
 
   // A trusted device started a new conversation: the mark of the room ends unless a commanded conversation is a tab or
   // something in it works.
@@ -1607,7 +1611,15 @@ export function create(context) {
     state: id => roomView(id).state,
     // What a Yammy run asks of its conversation (src/web-yammy.mjs), see `plan` and the functions of these names.
     rests, halt, decline,
-    lineOfRun: (id, text, conversation) => plan(id, text, conversation, true),
+    lineOfRun: (id, text, conversation, message) => plan(id, text, conversation, { author: SERVER, message }),
+    // Whether the files of the project's GUSTA are being changed: no session begins meanwhile.
+    changesKit: id => kitChanging.has(id),
+    // The branch of the conversation's work folder (WEB-41), or null when all of its work has landed. One that the session
+    // switched to another branch counts with that one.
+    async branchOf(id, conversation) {
+      const { kept: [found] } = await sweep(await roomOf(id), { only: conversation, remove: false, sizes: false })
+      return found && (!found.own || found.commits > 0 || found.dirty !== 0) ? found.branch : null
+    },
     // Refuses a run in a held room as a message (WEB-46), and answers the tool that can run now, or null.
     async startable(id) {
       const { project } = await roomOf(id), kit = await refreshKit(project)
@@ -1636,11 +1648,13 @@ export function create(context) {
       const found = new Map([...open, ...[...onWay].filter(({ talk }) => talk)].map(({ room, talk }) => [talk.key, { room, talk }]))
       return [...found.values()].map(({ room, talk }) => ({ project: { id: room.project.id, name: room.project.name }, conversation: talk.id }))
     },
-    // The turns and the stored runs of all projects (WEB-51): [{ kind: 'turn' | 'run', project: { id, name }, conversation }].
+    // The turns, the stored runs and the Yammy runs whose planning agent writes, of all projects (WEB-51):
+    // [{ kind: 'turn' | 'run', project: { id, name }, conversation }].
     async working() {
       const turns = this.answering(false).map(turn => ({ kind: 'turn', ...turn }))
       const runs = await Promise.all((await projects()).map(async project => {
-        const found = await runsOf(project).catch(() => [])
+        const found = await runsOf(project).catch(() => []), planned = context.services.yammy?.writes(project.id)
+        if (planned && !found.includes(planned)) found.push(planned)
         return found.map(conversation => ({ kind: 'run', project: { id: project.id, name: project.name }, conversation }))
       }))
       return [...turns, ...runs.flat()]
@@ -1654,9 +1668,9 @@ export function create(context) {
       return { conversation: talk.id, opened, admitted: admits(room, talk), ...view(room, talk) }
     },
     // A hand-over (WEB-2). Only its own conversation holds it back. One that stopped opens again. It counts as the owner's.
-    // `author`: PLANNER for a message of the planning agent, see `plan`. `fromServer`: the server's own message, such as how a
-    // rights request ended. The owner wrote nothing, so a Yammy run there goes on (ARCH-51). No route takes them from a client.
-    send: (id, text, conversation, { author, fromServer = false } = {}) => author === PLANNER ? plan(id, text, conversation) : underway({ talk: null }, async way => {
+    // `author`: PLANNER for a message of the planning agent, with its id as `message`, see `plan`.
+    // `fromServer`: the server's own message, such as how a rights request ended. The owner wrote nothing, so a Yammy run there goes on (ARCH-51). No route takes them from a client.
+    send: (id, text, conversation, { author, message, fromServer = false } = {}) => author === PLANNER ? plan(id, text, conversation, { message }) : underway({ talk: null }, async way => {
       const room = way.room = await roomOf(id), isFree = talk => admits(room, talk)
       let admitted = false, checked, at
       const talk = await target(room, conversation, async talk => {

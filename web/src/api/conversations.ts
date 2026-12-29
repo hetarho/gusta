@@ -124,7 +124,7 @@ const toldLines = (data: unknown) => {
 function readAuthors(messages: unknown[], data: unknown): Pick<TurnPart, 'authors'> {
   if (!Array.isArray(data)) return {};
   const authors = messages.map((_, index) => authorOf(data[index] ?? null).author ?? 'owner');
-  return authors.includes('planner') ? { authors } : {};
+  return authors.some((author) => author !== 'owner') ? { authors } : {};
 }
 
 // All or none: the joined texts take the place of parts that cannot be read.

@@ -5,13 +5,14 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { openConversation, PLANNER } from '../src/conversations.mjs'
+import { openConversation, PLANNER, SERVER } from '../src/conversations.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
 import { CONTRACT, projectId } from '../src/web-contract.mjs'
 import { createJournal } from '../src/web-journal.mjs'
 import * as noticesModule from '../src/web-notices.mjs'
 import * as roomsModule from '../src/web-rooms.mjs'
 import { askPlanner, create, routes, YAMMY } from '../src/web-yammy.mjs'
+import { openWorkspace } from '../src/work-folder.mjs'
 import { changeYammyRun, readYammyRun } from '../src/yammy-run.mjs'
 import { claudeLine } from './helpers/fake-coordinator.mjs'
 import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
@@ -22,7 +23,7 @@ const LINK = /\[[^\]]*\]\(\/rooms\/[^)]*\)/
 const option = (name, address = `https://p.test/${name}`) => ({ name, ...(address && { address }) })
 
 // A server's services with the real rooms and engine. Its Claude answers each prompt at once, and one with `work on` once it
-// is told to `finish`. `steps`: what the planning agent does in order, each as the CLI leaves it in the run file; a function
+// is told to `finish`. One with `hold on` answers after a restart alone. `steps`: what the planning agent does in order, each as the CLI leaves it in the run file; a function
 // is called with the options of its session, and a list that is empty waits.
 function setup(t, steps = [], { settings = '' } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-web-yammy-'))), root = path.join(base, 'app'), bin = path.join(base, 'bin')
@@ -51,7 +52,8 @@ console.log(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ 
 const answer = result => console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'example-session', result }))
 const link = last.includes('GUSTA server: the Yammy run') && ${LINK}.exec(last)
 if (last.includes('fail now')) process.exit(1)
-if (link) answer('A showcase was made, please check it: ' + link[0])
+if (last.includes('hold on') && !last.includes('The server restarted')) setInterval(() => {}, 1000)
+else if (link) answer('A showcase was made, please check it: ' + link[0])
 else if (last.includes('is complete')) answer('The branch has the measurement.')
 else if (!last.includes('work on') || last.includes('The server restarted')) answer('Done ' + fs.readFileSync(${JSON.stringify(log)}, 'utf8').trim().split('\\n').length + '.')
 else setInterval(() => {}, 1000)
@@ -104,7 +106,7 @@ else setInterval(() => {}, 1000)
     told: () => until(async () => { const { run } = await state(); return run.told && !context.services.yammy.speaks(id, run.conversation) }, 'the run was never told'),
     notices: () => journal.since(0, ['lobby']).filter(({ kind }) => kind === 'notice').map(({ data }) => [data.kind, data.alert, data.summary]),
     talk: async conversation => (await (await openConversation(root, conversation)).read(conversation)).turns
-      .flatMap(turn => [[turn.parts?.[0].authors?.[0] ?? 'server or owner', turn.request], ['coordinator', turn.answer ?? turn.ended]]),
+      .flatMap(turn => [[turn.parts?.[0].authors?.[0] ?? 'owner', turn.request], ['coordinator', turn.answer ?? turn.ended]]),
     record: async conversation => (await context.services.conversations.read(place, conversation)).conversation,
   }
 }
@@ -139,6 +141,7 @@ test('a run goes from the start over talk, pick and showcase to one request with
   const said = await room.talk(talk)
   assert.deepEqual(said.filter((_, index) => index !== 8), [[PLANNER, 'Plan a login page.'], ['coordinator', 'Done 1.'], [PLANNER, 'I pick wireframe b, build the showcase.'], ['coordinator', 'Done 2.'],
     [PLANNER, 'Variant one it is.'], ['coordinator', 'Done 3.'], [PLANNER, 'Take the one that is not there.'], ['coordinator', 'Done 4.'], ['coordinator', `A showcase was made, please check it: ${link}`]])
+  assert.equal(said[8][0], SERVER)
   assert.match(said[8][1], new RegExp(`^GUSTA server: the Yammy run ${run.id} is complete: A login page\\.`))
   assert.deepEqual(run.talk.map(({ by, text }) => [by, text]).slice(0, 2), [['planner', 'Plan a login page.'], ['coordinator', 'Done 1.']])
   assert.deepEqual(room.notices(), [['question', 'question', `A showcase was made, please check it: ${link}`]])
@@ -211,14 +214,106 @@ test('Stop ends the work runs of the conversation and leaves those of others', a
   const room = setup(t, [say('Plan it.')]), { yammy } = await room.start()
   const { conversation: { id: conversation } } = await yammy.start(room.id)
   await room.until(() => room.asked.length === 2)
-  const works = ['mine', 'other'].map(id => ({ id, process: execWait(t) }))
-  const groups = Object.fromEntries(works.map(({ id, process }) => [id, { id, status: 'active', conversation: id === 'mine' ? conversation : 'elsewhere',
-    runner: { id: `run-${id}`, pid: process.pid, host: os.hostname(), startedAt: new Date().toISOString(), heartbeatAt: new Date().toISOString() } }]))
-  writeFileSync(path.join(room.runtime, 'state.json'), JSON.stringify({ schemaVersion: 1, groups, attempts: {}, history: [] }))
+  const works = withWorks(t, room, conversation)
   await yammy.stop(room.id, conversation)
   await room.told()
-  await room.until(() => works[0].process.signalCode)
-  assert.deepEqual(works.map(({ process }) => process.signalCode), ['SIGTERM', null])
+  await room.until(() => works[0].process.signalCode && works[1].process.signalCode)
+  assert.deepEqual(works.map(({ process }) => process.signalCode), ['SIGTERM', 'SIGTERM', null])
+})
+
+// Two work runs of the conversation and one of another, each with a process, and the first with a branch of its own.
+function withWorks(t, room, conversation) {
+  const git = (...args) => execFileSync('git', ['-C', room.root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { encoding: 'utf8' }).trim()
+  const base = git('rev-parse', 'HEAD'), ahead = git('commit-tree', '-p', base, '-m', 'faster', `${base}^{tree}`)
+  git('branch', 'work-mine', ahead)
+  git('branch', 'work-empty', base)
+  git('branch', 'work-other', ahead)
+  const works = ['mine', 'empty', 'other'].map(id => ({ id, process: execWait(t) }))
+  const groups = Object.fromEntries(works.map(({ id, process }) => [id, { id, status: 'active', branch: `work-${id}`, baseCommit: base, conversation: id === 'other' ? 'elsewhere' : conversation,
+    runner: { id: `run-${id}`, pid: process.pid, host: os.hostname(), startedAt: new Date().toISOString(), heartbeatAt: new Date().toISOString() } }]))
+  writeFileSync(path.join(room.runtime, 'state.json'), JSON.stringify({ schemaVersion: 1, groups, attempts: {}, history: [] }))
+  return works
+}
+
+test('Stop while the coordinator writes the request ends the run and its works, and the owner is not asked', async t => {
+  const room = setup(t, [say('Make it faster.'), { action: 'complete', text: 'Faster lists, hold on' }]), { yammy, rooms } = await room.start()
+  const { conversation: { id: conversation } } = await yammy.start(room.id)
+  await room.until(() => room.prompts().length === 2)
+  assert.deepEqual([yammy.now(room.id).step, (await room.state()).run.state], ['asking', 'complete'])
+  const works = withWorks(t, room, conversation)
+  await rooms.receive(room.id, { type: 'stopRun', conversation })
+  assert.equal(yammy.now(room.id), null)
+  await room.told()
+  await room.until(() => works[0].process.signalCode && works[1].process.signalCode)
+  const { run } = await room.state()
+  assert.deepEqual([run.state, run.reason, works[2].process.signalCode, room.notices()], ['stopped', 'owner', null, []])
+  assert.equal(room.frames('notice').at(-1).text, 'The owner stopped this Yammy run. It leaves: the branch work-mine.')
+  assert.notEqual(rooms.state(room.id), 'question')
+  // A restart asks nothing either.
+  await room.start()
+  assert.notEqual(room.services.rooms.state(room.id), 'question')
+  assert.equal(room.frames('notice').length, 1)
+})
+
+test('the last message of a stopped run names the branch of its work folder', async t => {
+  const room = setup(t, [say('Make it faster.')]), { yammy } = await room.start()
+  const { conversation: { id: conversation } } = await yammy.start(room.id)
+  await room.until(() => room.asked.length === 2)
+  const { folder } = await openWorkspace(room.root, conversation)
+  writeFileSync(path.join(folder, 'list.txt'), 'faster')
+  await yammy.stop(room.id, conversation)
+  await room.told()
+  assert.equal(room.frames('notice').at(-1).text, `The owner stopped this Yammy run. It leaves: the branch gusta-chat-${conversation.slice(0, 8)}.`)
+})
+
+test('each message is delivered and answered by its id, also when two say nearly or just the same', async t => {
+  const texts = ['Use foo-bar', 'Use foobar', 'Use foobar'], room = setup(t, [...texts.map(text => say(text)), { action: 'complete', text: 'Names' }]), { yammy } = await room.start()
+  await yammy.start(room.id)
+  await room.told()
+  assert.deepEqual(room.frames('start').slice(0, 3).map(({ text }) => text), texts)
+  assert.deepEqual((await room.state()).run.talk.filter(({ by }) => by === 'coordinator').map(({ text }) => text), ['Done 1.', 'Done 2.', 'Done 3.'])
+})
+
+test('the line that asks for the request stays the server\'s in the history, for the coordinator and over a restart', async t => {
+  const room = setup(t, [say('Make it faster.'), { action: 'complete', text: 'Faster lists, hold on' }])
+  await room.start()
+  const { conversation: { id: conversation } } = await room.services.yammy.start(room.id)
+  await room.until(() => room.prompts().length === 2 && room.journal.since(0, [room.place]).filter(({ kind, data }) => kind === 'session' && data.id).length)
+  assert.match(room.prompts()[1], /^Server: GUSTA server: the Yammy run .* is complete/)
+  await room.start()
+  await room.told()
+  const { run } = await room.state(), lines = room.frames('start').slice(1)
+  assert.deepEqual(lines.map(({ author, message, again }) => [author, message, again]), [[SERVER, run.id, undefined], [SERVER, run.id, true]])
+  assert.match(room.prompts()[2], /^Server: The server restarted.*You were answering this message of the server, not of the owner\./s)
+  const store = await openConversation(room.root, conversation)
+  assert.deepEqual((await store.read(conversation)).turns.map(({ parts }) => parts[0].authors), [[PLANNER], [SERVER], [SERVER]])
+  assert.deepEqual((await store.context(room.root)).history.map(({ author }) => author), ['planning agent', 'server'])
+  assert.deepEqual(room.notices(), [['question', 'question', 'The branch has the measurement.']])
+})
+
+test('no update of the project\'s GUSTA begins while the planning agent writes, nor it during one', async t => {
+  const room = setup(t), { yammy, rooms } = await room.start(), ended = []
+  room.services.kit = { workEnded: id => ended.push(id) }
+  // An install for a tool works: the planning agent waits for its end.
+  let finish
+  const install = rooms.changeKit(room.id, () => new Promise(resolve => { finish = resolve }), 'codex')
+  await room.until(() => finish)
+  const { conversation: { id: conversation } } = await yammy.start(room.id)
+  await delay(100)
+  assert.deepEqual([room.asked.length, await rooms.working()], [0, []])
+  finish('installed')
+  assert.equal(await install, 'installed')
+  await room.until(() => room.asked.length === 1)
+  assert.deepEqual((await rooms.working()).map(({ kind, conversation }) => [kind, conversation]), [['run', conversation]])
+  await assert.rejects(rooms.changeKit(room.id, async () => 'installed', 'codex'), { refused: 'working' })
+  lockKit(room.root, '0.0.1')
+  await assert.rejects(rooms.changeKit(room.id, async () => 'updated'), { refused: 'working' })
+  // What was put off is tried again once it has ended.
+  assert.deepEqual(ended, [])
+  await yammy.stop(room.id, conversation)
+  await room.told()
+  assert.deepEqual([ended.includes(room.id), await rooms.working()], [true, []])
+  assert.equal(await rooms.changeKit(room.id, async () => 'updated'), 'updated')
 })
 
 test('the time limit cuts the turn that works, and the owner gets one notice of a run that ends', async t => {

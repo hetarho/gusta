@@ -1,15 +1,16 @@
 import { readAsked, type AskedDefault } from '../api/asked.ts';
 import type { Attachment, ImageLimit } from '../features/attach/image';
 
-type Planner = 'planner';
-/** The author of a message as the server names it: absent for the owner, and whatever is not the owner is the planning agent. */
-export const authorOf = (author: unknown): { author?: Planner } => author === undefined || author === 'owner' ? {} : { author: 'planner' };
+type Other = 'planner' | 'server';
+/** The author of a message as the server names it: absent for the owner, and what is not known is the planning agent. */
+export const authorOf = (author: unknown): { author?: Other } => author === undefined || author === 'owner' ? {} : { author: author === 'server' ? author : 'planner' };
 
 /** `choices` are the options of a coordinator's question, `several` says that it takes more than one of them (ARCH-23). */
 export type Message = {
   who: string; text: string;
-  /** Written by the planning agent of a Yammy run (ARCH-51): `who` is `user`, and it is never the owner's word. */
-  author?: Planner;
+  /** Written by the planning agent of a Yammy run (ARCH-51), or by the server, which asks the coordinator for something:
+   * `who` is `user`, and it is never the owner's word. */
+  author?: Other;
   choices?: string[]; several?: boolean;
   /** When an answer was written, where a turn has several (ARCH-13). */
   at?: string;
@@ -40,7 +41,7 @@ export type SavedMessage = Message & { written?: string };
  * after reading them and when. An answer that followed the end of background work has no message.
  * `authors`: one for each message, absent where all are the owner's (ARCH-51).
  * `told`: the lines the server told in between, in a saved turn only. */
-export type TurnPart = { messages: string[]; authors?: ('owner' | Planner)[]; text?: string; at?: string; told?: string[] };
+export type TurnPart = { messages: string[]; authors?: ('owner' | Other)[]; text?: string; at?: string; told?: string[] };
 export type Plan = {
   /** `tasks`: how many each step covers. `done`: how many of the current step's are integrated (ARCH-8). */
   plan?: { steps: string[]; completed: number; tasks?: number[]; done?: number };
@@ -52,7 +53,7 @@ export type Plan = {
 export type RunStatus = { deadline?: string | number | null; step?: string; saved?: number; held?: number };
 export type Run = { status?: RunStatus | null; unreadable?: { reason: string }; stopFailed?: boolean; stopReason?: string };
 /** `images`: how many it carries. `photos`: those, once this page has them. Its text then names none. */
-export type Waiting = { id: string; text: string; author?: Planner; images?: number; photos?: Attachment[] };
+export type Waiting = { id: string; text: string; author?: Other; images?: number; photos?: Attachment[] };
 export type RunSummary = { saved?: { title: string }[]; held?: { item: number; reason?: string }[]; unavailable?: boolean; limit?: string };
 type Options = { text: string; options: { label: string; text?: string }[] };
 type Approval = { id: string; action?: string; work?: string; preview?: string };
