@@ -20,6 +20,7 @@ gusta-kind: sessions
 - 261229 decided T802: run-next이 complete·empty·ask와 반복·형식 오류·사용량 한도에서 실행을 직접 끝낼까, 부른 쪽이 run-finish·run-stop을 부르게 할까 → run-next이 끝낸다. 대안: 결과만 돌려주고 부른 쪽이 끝내기. 이유: 실행 수명 주기를 한 곳에 두면 서버와 /gusta-yammy가 같은 규칙을 따른다. 조정자의 답은 --file로 받고 그 답이 직전 메시지의 전달 확인을 겸한다. 대화는 실행 기록 run.talk에 남긴다.
 - 261229 suggest T811: run-next은 기획 에이전트의 임시 선택(pick)을 돌려주기만 하고 기록하지 않는다. 서버에서는 T805가 옵션을 확인해 기록하지만, 서버 없는 /gusta-yammy에는 기록할 코드가 없다. T811 전에 CLI 경로(예: run-next이 옵션을 확인해 기록)를 정해야 한다.
 - 261229 parked T836: T836(T802 리뷰 P1): Yammy 기획 에이전트(planner)는 Codex에서 read-only 샌드박스로 실행되는데, ARCH-31은 읽기 전용 역할 전부를 샌드박스 없이 실행하라고 한다. 보안 정책이라 정하지 않고 지금의 더 엄격한 상태(샌드박스 유지)를 그대로 두었다. 추천안: ARCH-31에 planner 예외를 적는다(소유자 자리에 앉는 세션이라 쓰기를 프롬프트만으로 막지 않는다. user namespace를 막은 호스트에서는 Codex planner가 시작하지 못하므로 다른 도구로 넘어간다). 대안: 예외 없이 ARCH-31대로 샌드박스를 끄고 호스트가 세션 뒤 checkout을 검사한다. 결정되면 /gusta sketch로 ARCH-31을 고친다.
+- 261229 decided T836: T836: 기획 에이전트 세션의 GUSTA 명령 금지를 프롬프트가 아니라 CLI가 강제하게 했다. 세션 환경에 GUSTA_ROLE=planner를 싣고 bin/gusta.mjs가 그 표시가 있으면 모든 명령을 거절한다(대안: Codex 셸 도구 자체를 끄기 — 프로젝트와 Git을 읽지 못하게 되어 버렸다). Codex는 MCP 서버·웹 검색·앱·플러그인·하위 에이전트를 끄고, 끌 수 없는 서버가 남으면 그 도구에서 기획 에이전트를 실행하지 않는다. 모델 목록을 못 읽은 도구는 coordinator 경로 전체(로비·방 포함)에서 자체 설정으로 마지막 순서에 실행된다(ARCH-15).
 
 ## unlanded
 | id | tag | branch | commit | at |
