@@ -64,7 +64,7 @@ export const heldByPlanner = (state, conversation) => Boolean(conversation) && s
 const REFUSED = {
   working: '이미 실행 중인 Yammy가 있습니다. 그 실행이 끝나거나 run-stop으로 멈춘 뒤 시작하세요.',
   proposal: '소유자의 확인을 기다리는 제안이 있습니다.',
-  quota: '허용된 계정이 모두 사용량 한도에 있습니다.',
+  quota: '지금 실행할 수 있는 허용된 계정이 없습니다. 모두 사용량 한도에 있거나 로그인되지 않았습니다.',
   unchanged: '아무것도 찾지 못한 지난 실행 뒤로 land 브랜치가 바뀌지 않았습니다.',
   early: '다음 실행 시각이 아직 되지 않았습니다.',
   off: 'yammy-interval이 off입니다.',
@@ -93,7 +93,8 @@ function onProposal(state, input, act) {
 }
 
 // Whether a run at the interval is due: { due, reason, dueAt }. The blockers come before the time, so that `dueAt` in the
-// past beside another reason than `due` says that a run is put off. facts: quota() and landTip().
+// past beside another reason than `due` says that a run is put off. facts: quota(), routable() and landTip(). routable() asks
+// the tools without a limit on record too, so it comes last: only a run that would start now waits for them.
 async function dueness(state, value, at, facts) {
   const every = yammyIntervalMs(value)
   if (every === null) return { due: false, reason: 'off', dueAt: null }
@@ -101,7 +102,7 @@ async function dueness(state, value, at, facts) {
   const dueAt = Math.max(seenAt, state.run ? Date.parse(state.run.startedAt) : 0) + every
   const unchanged = async () => state.emptyTip !== null && await facts.landTip() === state.emptyTip
   const reason = state.run?.state === 'working' ? 'working' : proposals(state).length ? 'proposal' : !await facts.quota() ? 'quota'
-    : await unchanged() ? 'unchanged' : dueAt > at ? 'early' : 'due'
+    : await unchanged() ? 'unchanged' : dueAt > at ? 'early' : await facts.routable() ? 'due' : 'quota'
   return { due: reason === 'due', reason, dueAt: iso(dueAt) }
 }
 // off is what a file without the record means, so a project that never used the interval gets no file.
@@ -214,16 +215,18 @@ async function landTip({ root, remote, branches }) {
   }
   return null
 }
-// Whether a conversation could start now by the usual routing: false only when usage limits are what stops every tool and
-// account it could run on. Tools that cannot run at all are no lack of quota. The catalog starts the tools' CLIs, so it is
-// read only when a limit holds.
-async function hasQuota({ settings, runtime }, { now, catalog }) {
+// What the accounts allow. routable: whether a conversation could start now by the usual routing, on a tool that is installed
+// and signed in and that no usage limit holds. quota: the same, asked only while a limit holds on an allowed tool, since
+// the catalog starts the tools' CLIs. Each is read once.
+function accountFacts({ settings, runtime }, { now, catalog }) {
   const policy = policyFromSettings(settings.settings)
-  const held = activeLimits(await readLimits(runtime), now()).filter(({ tool }) => policy.tools.includes(tool))
-  if (!held.length) return true
-  const listing = await catalog(policy)
-  const runs = (blocked) => routeAgent({ role: 'coordinator', policy, catalog: listing, blocked }).chosen !== null
-  return runs(limitBlocks(held)) || !runs([])
+  let limits, route
+  const held = () => limits ??= readLimits(runtime).then((store) => activeLimits(store, now()).filter(({ tool }) => policy.tools.includes(tool)))
+  const routable = () => route ??= (async () => {
+    const blocked = limitBlocks(await held())
+    return routeAgent({ role: 'coordinator', policy, catalog: await catalog(policy), blocked }).chosen !== null
+  })()
+  return { routable, quota: async () => !(await held()).length || routable() }
 }
 
 const TARGET = ['id', 'conversation']
@@ -253,8 +256,7 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
 
   const context = await vibeSession({ targetRoot, remote }), { values } = context.settings
   const readCatalog = catalog ?? ((policy) => agentCatalog({ targetRoot: context.root, env }, { agents: policy.tools.join(','), limits: () => null }))
-  let quota
-  const facts = { quota: () => quota ??= hasQuota(context, { now, catalog: readCatalog }), landTip: () => landTip(context) }
+  const facts = { ...accountFacts(context, { now, catalog: readCatalog }), landTip: () => landTip(context) }
   const receipt = ({ ok, ...result }) => ({ schemaVersion: 1, ok, ...result })
   if (step === 'run-status') {
     const read = await readYammyRun(context.runtime, { now })
@@ -266,7 +268,7 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
   if (step === 'run-start') Object.assign(input, { hours: Number(hours ?? values['yammy-hours']), level: level ?? values['yammy-level'], focus: rest.focus?.trim() || null })
   if (step === 'run-due' || rest.interval) {
     input.interval = values['yammy-interval']
-    // Asks for the quota, when it matters, before the transaction: others wait two seconds for that at most.
+    // Asks for the accounts, when they matter, before the transaction: others wait two seconds for that at most.
     await dueness(await readYammyRun(context.runtime, { now }), input.interval, now(), facts)
   }
   return receipt(await changeYammyRun(context.runtime, step.slice('run-'.length), input, { now, facts }))

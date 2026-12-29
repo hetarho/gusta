@@ -67,7 +67,7 @@ gusta-registered: true
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T813 | The reads of a comparison name the planning agent's pick | ARCH WEB | T801 T804 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
-| T821 | Fix review findings of T820 | ARCH | - | todo |
+| T821 | Fix review findings of T820 | ARCH | - | doing@261229.yamrun1 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

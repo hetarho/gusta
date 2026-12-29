@@ -182,14 +182,14 @@ test('a run gives its work runs to a late stop after the next run started', asyn
   assert.equal((await run('status')).run.state, 'working')
 })
 
-test('quota counts the accounts routing could use, and the tools are asked only while a limit holds', async (t) => {
+test('quota counts the accounts routing could use, and the tools are asked only while a limit holds or a run would start', async (t) => {
   const { root, runtime, clock, tools, run, now } = await project(t)
   await vibeSettings({ targetRoot: root, set: ['agents=claude,codex'] })
-  await run('due')
+  const refusing = async () => { throw new Error('no limit holds and no run would start: the tools are not asked') }
+  assert.equal((await vibeYammyRun({ step: 'run-due', targetRoot: root }, { now, env: {}, catalog: refusing })).reason, 'early')
   clock.at += 7 * HOUR
+  assert.equal(await why(run('due')), 'due')
   const limits = (...entries) => writeFile(limitsFile(runtime), JSON.stringify({ schemaVersion: 1, entries: entries.map((entry) => ({ account: 'default', reason: 'usage-limit', resetAt: new Date(clock.at + HOUR).toISOString(), ...entry })) }))
-  const refusing = async () => { throw new Error('no limit holds: the tools are not asked') }
-  assert.equal((await vibeYammyRun({ step: 'run-due', targetRoot: root }, { now, env: {}, catalog: refusing })).reason, 'due')
   await limits({ tool: 'codex' })
   // Claude is allowed and not installed, then signed out, then ready.
   assert.equal(await why(run('due')), 'quota')
@@ -205,6 +205,32 @@ test('quota counts the accounts routing could use, and the tools are asked only 
   assert.equal(await why(run('due')), 'quota')
   tools.codex.accounts[1].loggedIn = true
   assert.equal(await why(run('due')), 'due')
+})
+
+test('no run starts at the interval while no allowed account can run, with or without a limit on record', async (t) => {
+  const { runtime, clock, tools, run } = await project(t)
+  await run('due')
+  clock.at += 7 * HOUR
+  const limit = () => writeFile(limitsFile(runtime), JSON.stringify({ schemaVersion: 1, entries: [{ tool: 'codex', account: 'default', reason: 'usage-limit', resetAt: new Date(clock.at + HOUR).toISOString() }] }))
+  const heldBack = async () => {
+    assert.equal(await why(run('due')), 'quota')
+    const start = await run('start', { interval: true })
+    assert.deepEqual([start.ok, start.reason], [false, 'quota'])
+    assert.equal((await run('status')).run, null)
+  }
+  // Claude runs and is not allowed.
+  tools.claude = CLAUDE
+  tools.codex = { ...CODEX, loggedIn: false, accounts: [{ label: 'default', loggedIn: false }] }
+  await heldBack()
+  await limit()
+  await heldBack()
+  tools.codex = { installed: false }
+  await heldBack()
+  // The limit has passed and the account is signed in again: the run that was put off starts.
+  clock.at += 2 * HOUR
+  await heldBack()
+  tools.codex = CODEX
+  assert.equal((await run('start', { interval: true })).ok, true)
 })
 
 test('a message is delivered once', async (t) => {
