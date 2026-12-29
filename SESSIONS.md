@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T11:41Z | T830 | gusta-session-start-yamrun1-bd521590 | 4e09b0acab31 | b1a81a369dd0099ed371abba |
-| paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T11:38Z | - | gusta-session-start-paceorch-5e190400 | 8864544e03b3 | 52053a0c8e95b55ccb48deb4 |
+| paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T11:45Z | T825 | gusta-session-start-paceorch-5e190400 | 162c0f595ed6 | 52053a0c8e95b55ccb48deb4 |
 
 ## inbox
 - 261229 parked T799: T799: review findings remain after 2 fix rounds (P2 src/web-turns.mjs:279, P2 src/web-turns.mjs:183); decide how to proceed
