@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r88 | Development and verification rules for the GUSTA kit.
+> r89 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -55,7 +55,11 @@ gusta-first: [1, 3, 5]
     - No model is called for it. The titles and the order of the coordinator's steps stay as written.
     - A verification that a delegated session runs names its task in the plan.
     - Failing to write it never fails the delegated work.
-  - Scope progress to a single turn. Keep it out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
+  - Scope progress to a single turn. One turn alone takes over the progress of another: the one that goes on after a restart →~WEB-9 takes that of the turn it goes on with.
+    - It takes the plan with its finished steps, the integrated tasks, the delegated work of that turn that still runs, and the Yammy run and the suggested setting that the cut turn had reported.
+    - Work or a check whose process has ended is not shown as running.
+    - Where that progress is gone the turn starts without it. Nothing is made again at the old place. ← a path that was deleted can belong to somebody else by then
+  - Keep progress out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
 - ARCH-9 [o] Edit the `agents` policy and the Yammy scope in a Chat sheet opened from a setting suggestion card.
   - The sheet shows the policy text, its saved interpretation and the tools `gusta agents` reports with sign-in state and known usage. It also shows the five cumulative Yammy scopes with the current one selected.
   - Each tool in the sheet has a model choice for delegated sessions →=ARCH-15: the tool's own setting, by difficulty, or one model that the tool lists. By difficulty is the default, and the sheet shows it for a tool that no choice is saved for.
@@ -95,8 +99,10 @@ gusta-first: [1, 3, 5]
     - No other state of a turn makes a message wait. ← the owner talks with the coordinator whenever the tool can take the message
     - A session that has answered and stays open for work it started in the background still takes a message. The message is passed to it, or the turn ends at that answer and the message starts the next turn at once.
     - A message sent while the turn starts is passed when the session is ready. A message sent while the turn closes starts the next turn at once.
+    - The first answer of a turn that goes on after a restart →~WEB-9 comes before the messages that waited. They are passed as soon as that turn has answered and waits for background work.
     - A message that waits does not hold a later one: the later message is passed when it can be, after the waiting ones were passed in the order sent.
   - The mark on the message tells the owner which of the two happened.
+  - The session takes messages until it has answered the message that began the turn and none of its background work runs. An answer to background work of an earlier process is not the answer to that message.
   - A session that has answered and waits for work it started in the background is waiting, not answering. Chat names that state, and the time it shows then is the time waited.
   - Each answer of a turn is shown and saved as an answer of its own with the time it was written, in the order written, whether a message or the end of background work brought it. ← reports of different moments joined into one read as one answer that contradicts itself
     - The last answer alone carries the turn's choices.
@@ -882,6 +888,7 @@ gusta-first: [1, 3, 5]
   - More tasks do not mean more work at the same time. ← measured 261229: of 50 tasks that declare files, 40 were connected through shared ones, and 10 without the ten most shared files
 
 ## chg
+- r89 261229 ARCH-8✎ ARCH-13✎ Progress belonged to one turn only → a turn that goes on after a restart takes over that of the cut turn. Also when a session stops taking messages, and when it gets those that waited for a turn that goes on.
 - r88 261229 ARCH-27✎ ARCH-43✎ ARCH-53+ ARCH-54+ A session held one task → it reserves its whole scope. A task on files of another session came last in the order → it waits. Progress listed every task left → those that no session holds. Lanes for work groups alone → drawn along shared files in every planning.
 - r87 261229 ARCH-12✎ ARCH-51✎ The author of a message is the owner or the planning agent → also the server, for the instruction that asks the coordinator for the request to the owner.
 - r86 261229 ARCH-52+ ARCH-15✎ ARCH-16✎ The pace never ordered tools → it moves the orchestrator of an automatic conversation to another tool, and still never a delegated session. Usage read once a day → on the server also every 30 minutes where a command calls no model.

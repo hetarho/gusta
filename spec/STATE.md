@@ -37,8 +37,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 88 | 88 | - | 0 |
-| WEB | 102 | 102 | - | 0 |
+| ARCH | 89 | 89 | - | 0 |
+| WEB | 103 | 103 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -83,6 +83,8 @@ gusta-registered: true
 | T850 | Planning puts tasks on the same files into one lane and makes one stage at a time | ARCH | - | todo |
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
 | T854 | Repair a check that failed before T810 | ARCH | - | todo |
+| T852 | A turn that goes on after a restart takes the waiting messages once it has answered | WEB ARCH | - | todo |
+| T853 | A turn that goes on after a restart shows the plan and the running work of the cut turn | ARCH WEB | T852 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -149,3 +151,4 @@ gusta-registered: true
 - gusta-implement-task T768 (the two dots of the lobby's row on home; independent)
 - gusta-implement-task T798 (Yammy as a planning agent: T798 and T799 first, then T800, then T801 T802 T803; T811 then T814 last)
 - gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
+- gusta-implement-task T852 (a turn that goes on after a restart: T852 first, then T853)
