@@ -106,7 +106,7 @@ it('switches every visible string and keeps the choice on this device', async ()
   expect(sheet().textContent).toContain('마지막 사용 후 30분이 지나면 끝납니다.');
   expect(english(sheet())).toEqual([]);
   await close();
-  expect(app.host.textContent).toContain('마지막 사용 후 4시간이 지나면 끝납니다.');
+  expect(app.host.textContent).toContain('미사용 4시간 후 종료');
   expect(app.host.textContent).toMatch(/시작: 1\. 5\./);
   await app.open(null);
   await app.click('계정');

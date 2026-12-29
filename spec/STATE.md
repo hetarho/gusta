@@ -54,7 +54,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T762 | Active external sessions are compact cards and the rest is one line each | WEB | T761 | todo |
 | T763 | Adding a device of the owner says what it is and shows its code in a sheet | WEB | T762 | todo |
 | T765 | Sketch and Showcase have a previous and a next button | WEB | - | todo |
 
@@ -117,4 +116,4 @@ gusta-registered: true
 - gusta-implement-task T761 (external access in a sheet: T761 first, then T762, T763 last; T764 is independent: a sketch that vanished with its worktree)
 - gusta-implement-task T765 (previous and next button of a sketch and a showcase; independent)
 - gusta-implement-task T766 (the lobby's row on home; independent)
-- gusta-implement-task T762
+- gusta-implement-task T763 T765

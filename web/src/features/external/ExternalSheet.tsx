@@ -4,7 +4,8 @@ import { externalLengths, type ExternalCode, type ExternalGrant } from '../../ap
 import type { Room } from '../../api/transport';
 import { type Language, lengthLabel, t } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
-import { Countdown, idleLine, scopeName } from './ExternalSection';
+import { idleLine, scopeName } from './ExternalCards';
+import { Countdown } from './ExternalSection';
 
 // The whole line presses, not only the mark.
 const ROW = 'flex min-h-(--size-target) items-center gap-3 border-t border-edge py-1';

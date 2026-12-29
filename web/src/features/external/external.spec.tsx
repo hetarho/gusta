@@ -35,6 +35,8 @@ afterEach(async () => {
 
 const sectionOf = (host: HTMLElement) => host.querySelector<HTMLElement>('[aria-label="External access"]')!;
 const buttonsOf = (host: HTMLElement) => [...sectionOf(host).querySelectorAll('button')];
+const lineOf = (host: HTMLElement, name: string) =>
+  buttonsOf(host).find((element) => element.querySelector('.menu-text span')?.textContent === name);
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 
 // The harness answers no DELETE, so most cases mount the client on their own transport.
@@ -86,9 +88,10 @@ async function open() {
     async press(name: string) { await act(async () => view.box(name).click()); },
     sheet: () => dialog()!.textContent!,
     title: () => dialog()!.getAttribute('aria-label'),
+    lineText: (name: string) => lineOf(host, name)?.textContent,
     /** Presses the line of the card that starts with this name. */
     async line(name: string) {
-      const target = buttonsOf(host).find((element) => element.querySelector('.menu-text span')?.textContent === name);
+      const target = lineOf(host, name);
       if (!target) throw new Error(`There is no line "${name}".`);
       await act(async () => target.click());
     },
@@ -110,8 +113,9 @@ async function open() {
   return view;
 }
 
+/** The lines of the code and the requests: all but the one of the address, which a connected host name always has. */
 const lines = (host: HTMLElement) => [...sectionOf(host).querySelectorAll('.menu-text')]
-  .map((line) => [...line.children].map((part) => part.textContent));
+  .map((line) => [...line.children].map((part) => part.textContent)).filter(([name]) => name !== 'External address');
 const asks = { id: 'r1', confirm: '582931', device: 'Chrome on Windows', projects: ['sample', 'other'], lobby: true, minutes: 60 };
 const again = { id: 'q1', confirm: '104477', device: 'Safari on iPhone', projects: ['sample'], lobby: false, minutes: 240 };
 
@@ -338,53 +342,107 @@ it('closes the sheet when the host name is gone and does not bring it back with 
   expect(dialog()).toBeNull();
 });
 
-it('lists the devices that may reconnect apart from the sessions and removes one or all', async () => {
+const cards = (host: HTMLElement) => [...sectionOf(host).querySelectorAll('ul[aria-label="Active external sessions"] > li')];
+const plain = (element: Element) => element.textContent!.replace(/\s+/g, ' ');
+
+it('counts the devices that may reconnect in one line, whose sheet lists them and removes one or all', async () => {
   server.sessions = [session('s1', 'Chrome on Windows')];
-  server.rights = [right('d1', 'Safari on iPhone'), { ...right('d2', 'Firefox on Linux'), projects: ['sample', 'other'], lobby: true }];
   const view = await open();
-  const list = (name: string) => [...view.section().querySelectorAll(`ul[aria-label="${name}"] li`)];
-  const rows = () => list('Devices that may reconnect');
-  expect(list('Active external sessions').map((row) => row.querySelector('p')!.textContent)).toEqual(['Chrome on Windows']);
-  expect([...rows()[0].querySelectorAll('p')].map((line) => line.textContent!.replace(/\s/g, ' '))).toEqual([
-    'Safari on iPhone', 'Sample project', 'The lobby’s conversation is not readable.', 'May reconnect until 1/6, 9:30 AM',
+  expect(view.text()).not.toContain('Devices that may reconnect');
+  await view.change({ rights: [right('d1', 'Safari on iOS'), { ...right('d2', 'Firefox on Linux'), projects: ['sample', 'other'], lobby: true }] });
+  expect(view.lineText('Devices that may reconnect')).toBe('Devices that may reconnect2›');
+  expect(view.text()).not.toContain('Safari on iOS');
+
+  await view.line('Devices that may reconnect');
+  expect(view.title()).toBe('Devices that may reconnect');
+  const rows = () => [...dialog()!.querySelectorAll('li')];
+  expect([...rows()[0].querySelectorAll('p')].map(plain)).toEqual([
+    'Safari on iOS', 'Sample project', 'The lobby’s conversation is not readable.', 'May reconnect until 1/6, 9:30 AM',
   ]);
   expect(rows()[1].textContent).toContain('Firefox on LinuxSample project, Other projectThe lobby’s conversation is readable.');
 
-  server.rights = [server.rights[1]];
+  let answer!: () => void;
+  view.del.mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve(undefined); }));
   await act(async () => rows()[0].querySelector('button')!.click());
   expect(view.del).toHaveBeenLastCalledWith('/api/external/rights/d1');
+  expect(rows().map((row) => row.classList.contains('text-muted'))).toEqual([true, false]);
+  expect([...dialog()!.querySelectorAll('button')].every((button) => button.disabled)).toBe(true);
+  server.rights = [server.rights[1]];
+  await act(async () => answer());
   expect(rows().map((row) => row.querySelector('p')!.textContent)).toEqual(['Firefox on Linux']);
+  expect(document.activeElement).toBe(dialog());
+
+  view.del.mockRejectedValueOnce(new HttpError(409, { error: 'Try later.' }));
+  await view.click('Remove all');
+  expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Try later.');
 
   server.rights = [];
   await view.click('Remove all');
   expect(view.del).toHaveBeenLastCalledWith('/api/external/rights');
+  expect(dialog()).toBeNull();
   expect(view.text()).not.toContain('Devices that may reconnect');
-  expect(view.button('Remove all')).toBeUndefined();
-  // The session is untouched.
-  expect(list('Active external sessions')).toHaveLength(1);
+  // It does not come back by itself with the next device, and the session is untouched.
+  await view.change({ rights: [right('d3', 'Safari on iOS')] });
+  expect(dialog()).toBeNull();
+  expect(cards(view.host)).toHaveLength(1);
 });
 
-it('ends one active session or all of them', async () => {
-  server.sessions = [session('s1', 'Safari on iPhone'), { ...session('s2', 'Firefox on Linux'), projects: 'all', minutes: 240 }];
+it('shows a session as a card of three lines and opens the cut ones by a press', async () => {
+  server.sessions = [{ ...session('s1', 'Safari on iOS'), projects: ['sample', 'other'] },
+    { ...session('s2', 'Firefox on Linux'), projects: 'all', lobby: true, minutes: 240 }];
   const view = await open();
-  const rows = () => [...view.section().querySelectorAll('li')];
-  expect(rows()[0].textContent).toContain('Safari on iPhoneSample project');
-  expect(rows()[0].textContent).toMatch(/Started 1\/5, 9:00\sAM/);
-  expect(rows()[0].textContent).toContain('Ends 30 minutes after the last use.');
-  expect(rows()[1].textContent).toContain('Ends 4 hours after the last use.');
-  // The start is the only clock time.
-  expect(rows()[0].textContent!.match(/\d:\d\d/g)).toEqual(['9:00']);
-  expect(rows()[1].textContent).toContain('Firefox on LinuxEvery project');
+  const body = () => cards(view.host)[0].querySelector('button')!;
+  const three = (card: Element) => [...card.querySelector('button > span')!.children].map(plain);
+  expect(three(cards(view.host)[0])).toEqual([
+    'Safari on iOS', 'Sample project, Other project · Lobby not readable', 'Started 1/5, 9:00 AM · 30 minutes idle limit',
+  ]);
+  expect(three(cards(view.host)[1])).toEqual([
+    'Firefox on Linux', 'Every project · Lobby readable', 'Started 1/5, 9:00 AM · 4 hours idle limit',
+  ]);
+  const cut = () => [...body().querySelectorAll('.truncate')].map((part) => part.textContent);
+  expect(cut()).toContain('Sample project, Other project');
+  expect(body().getAttribute('aria-expanded')).toBe('false');
+  await act(async () => body().click());
+  expect(body().getAttribute('aria-expanded')).toBe('true');
+  expect(cut()).toEqual([]);
+  expect(three(cards(view.host)[0])[1]).toBe('Sample project, Other project · Lobby not readable');
+  await act(async () => body().click());
+  expect(cut()).toContain('Sample project, Other project');
+  expect(view.del).not.toHaveBeenCalled();
+});
 
-  server.sessions = [server.sessions[1]];
-  await act(async () => rows()[0].querySelector('button')!.click());
+it('tells a phone or a tablet from a computer by the label', async () => {
+  const labels = ['Safari on iOS', 'Chrome on Android', 'my IPAD', 'Mobile Safari', 'a tablet', 'Safari on macOS', 'Automobile', 'Unknown browser'];
+  server.sessions = labels.map((label, at) => session(`s${at}`, label));
+  const view = await open();
+  expect(cards(view.host).map((card) => card.querySelector('svg')!.getAttribute('data-device')))
+    .toEqual([...Array(5).fill('handheld'), ...Array(3).fill('computer')]);
+});
+
+it('counts the active sessions, ends one, and ends all from two on', async () => {
+  server.sessions = [session('s1', 'Safari on iOS'), session('s2', 'Firefox on Linux'), session('s3', 'Chrome on Windows')];
+  const view = await open();
+  const count = () => view.section().querySelector('strong')!.textContent;
+  expect(count()).toBe('External access3 active');
+  const end = (at: number) => act(async () => [...cards(view.host)[at].querySelectorAll('button')].at(-1)!.click());
+
+  server.sessions = server.sessions.slice(1);
+  await end(0);
   expect(view.del).toHaveBeenLastCalledWith('/api/external/sessions/s1');
-  expect(rows()).toHaveLength(1);
+  expect(count()).toBe('External access2 active');
 
-  server.sessions = [];
+  let answer!: () => void;
+  view.del.mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve(undefined); }));
   await view.click('End all');
   expect(view.del).toHaveBeenLastCalledWith('/api/external/sessions');
+  expect(cards(view.host).map((card) => card.classList.contains('text-muted'))).toEqual([true, true]);
+  server.sessions = [];
+  await act(async () => answer());
+  expect(count()).toBe('External access0 active');
   expect(view.text()).toContain('No active external sessions.');
+
+  await view.change({ sessions: [session('s4', 'Safari on iOS')] });
+  expect(view.button('End')).toBeDefined();
   expect(view.button('End all')).toBeUndefined();
 });
 
@@ -404,8 +462,7 @@ it('follows the server’s external event without a reload', async () => {
   answers['/api/external'] = { ...on, rights: [right('d1', 'Safari on iPhone')], reconnects: [waiting] };
   await view.emit({ stream: 'system', kind: 'external' as 'domain', data: {} });
   expect(sectionOf(view.host).querySelector('ul[aria-label="Active external sessions"] li')).toBeNull();
-  expect(sectionOf(view.host).querySelector('ul[aria-label="Devices that may reconnect"] li')!.textContent).toContain('Safari on iPhone');
-  expect(lines(view.host)).toEqual([['A device asks to reconnect', 'Safari on iPhone']]);
+  expect(lines(view.host)).toEqual([['A device asks to reconnect', 'Safari on iPhone'], ['Devices that may reconnect']]);
 });
 
 it('says that external access is off and offers no code', async () => {
@@ -419,7 +476,7 @@ it('says that external access is off and offers no code', async () => {
 
 it('shows a refusal in the server’s words and offers nothing while offline', async () => {
   server.request = asks;
-  server.sessions = [session('s1', 'Safari on iPhone')];
+  server.sessions = [session('s1', 'Safari on iPhone'), session('s2', 'Firefox on Linux')];
   const view = await open();
   const refusal = () => dialog()!.querySelector('[role="alert"]')?.textContent;
   await view.line('A device asks to connect');
@@ -450,7 +507,7 @@ it('shows a refusal in the server’s words and offers nothing while offline', a
   expect(view.button('Cancel the code')!.disabled).toBe(true);
   await view.close();
 
-  const sends = ['Disconnect', 'Allow external access', 'End', 'End all'];
+  const sends = ['Allow external access', 'End', 'End all'];
   expect(buttonsOf(view.host).filter((button) => sends.includes(button.textContent!)).map((button) => button.disabled))
     .toEqual([true, true, true, true]);
 });

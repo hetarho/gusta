@@ -3,7 +3,7 @@ import type { ExternalRequest } from '../../api/external';
 import type { Room } from '../../api/transport';
 import { t, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
-import { idleLine, lobbyName, scopeName } from './ExternalSection';
+import { idleLine, lobbyName, scopeName } from './ExternalCards';
 
 export function ExternalAnswer({ lang, online, rooms, request, ended, busy, error, answer }: {
   lang: Language; online: boolean; rooms: Room[]; request: ExternalRequest;

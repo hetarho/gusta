@@ -42,7 +42,8 @@ async function open() {
   await act(async () => root.render(<App store={store} />));
   await openSettings({ host, store }, 'Connection');
   const section = () => host.querySelector('[aria-label="External access"]')!;
-  const dialog = () => host.querySelector<HTMLElement>('[role="dialog"]');
+  // The sheets of the connected name are outside the card.
+  const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
   const button = (name: string) => [...(dialog() ?? section()).querySelectorAll('button')]
     .find((element) => element.textContent === name);
   const field = (name: string) => host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
@@ -132,9 +133,9 @@ it('shows each step with its state, then the connected name', async () => {
   server.host = 'remote.example.com';
   await app.emit(step('address', 'done', { ownerOnly: 'Open port 443 at your provider.' }), 'connected');
   expect(app.steps()).toEqual([]);
-  expect(app.text()).toContain('The external page is open under remote.example.com.');
-  expect(app.text()).toContain('Open port 443 at your provider.');
-  expect(app.button('Disconnect')).toBeDefined();
+  expect(app.button('External addressremote.example.com›')).toBeDefined();
+  expect(app.text()).toMatch(/External addressremote\.example\.com›.*Open port 443 at your provider\.$/);
+  expect(app.button('Disconnect')).toBeUndefined();
   // The code form comes with the connected name.
   expect(app.button('Allow external access')).toBeDefined();
 });
@@ -163,19 +164,38 @@ it('shows the steps the server already holds when the page opens', async () => {
 it('disconnects only after a confirmation that says every external session ends', async () => {
   server = { host: 'remote.example.com', state: 'connected', steps: [] };
   app = await open();
-  expect(app.text()).toContain('The external page is open under remote.example.com.');
+  const address = 'External addressremote.example.com›';
+  await app.click(address);
+  expect(app.dialog()!.getAttribute('aria-label')).toBe('External address');
+  expect(app.dialog()!.querySelector('p')!.textContent).toBe('remote.example.com');
   await app.click('Disconnect');
+  // The question takes the place of the address.
+  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
   expect(app.dialog()!.textContent).toContain('Every external session ends');
   expect(app.del).not.toHaveBeenCalled();
   await app.click('Cancel');
   expect(app.del).not.toHaveBeenCalled();
 
+  await app.click(address);
   await app.click('Disconnect');
   server = structuredClone(none);
   await app.click('Disconnect');
   expect(app.del).toHaveBeenCalledExactlyOnceWith('/api/external/host');
   expect(app.dialog()).toBeNull();
   expect(app.button('Connect a host name')).toBeDefined();
+});
+
+it('closes the sheet of the address when the name is gone and does not bring it back with the next one', async () => {
+  server = { host: 'remote.example.com', state: 'connected', steps: [] };
+  app = await open();
+  await app.click('External addressremote.example.com›');
+  server = structuredClone(none);
+  await act(async () => app.store.externalActions.load());
+  expect(app.dialog()).toBeNull();
+  server = { host: 'next.example.com', state: 'connected', steps: [] };
+  await act(async () => app.store.externalActions.load());
+  expect(app.button('External addressnext.example.com›')).toBeDefined();
+  expect(app.dialog()).toBeNull();
 });
 
 it('offers another disconnect when one did not finish', async () => {
