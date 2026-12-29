@@ -64,6 +64,7 @@ gusta-kind: sessions
 | T810 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 5919516b63a5 | 2026-12-29T14:06Z |
 
 ## log
+- 261229 gusta-create-task WEB-9 ARCH-8 ARCH-13 -> T852 T853
 - 261229 ideation chat-cache-clock converted; WEB r101 → T840 T841
 - 261229 gusta-update-ssot WEB ARCH start
 - 261229 T810 done
@@ -83,4 +84,3 @@ gusta-kind: sessions
 - 261229 T829 done
 - 261229 T813 done
 - 261229 T835 done
-- 261229 T807 리뷰 잔여 P2 해소: 조정자가 고정 커밋 96bdcaeb8의 사본에서 npm --prefix web run check를 실행해 통과(타입 검사, 테스트 1287개, vite build)
