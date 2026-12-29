@@ -25,7 +25,7 @@ const REFUSED = [
   'lobbyModel', 'chooseLobbyModel', 'roomModel', 'chooseRoomModel',
   'openLobbyConversation', 'openRoomConversation', 'lobbyWaiting', 'roomWaiting', 'chooseTheme',
   'roomSettings', 'saveRoomSetting', 'settings', 'saveSetting', 'roomDefaults', 'changeRoomDefault',
-  'roomInbox', 'confirmInboxEntry', 'roomWorkspaces', 'removeRoomWorkspace', 'roomKit', 'changeRoomKit', 'move', 'tools', 'startToolsUpdate',
+  'roomInbox', 'confirmInboxEntry', 'approveInboxLevel', 'undoInboxAnswer', 'roomWorkspaces', 'removeRoomWorkspace', 'roomKit', 'changeRoomKit', 'move', 'tools', 'startToolsUpdate',
   'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveHosts', 'addLiveHost', 'removeLiveHost', 'liveBuild', 'liveOutput',
   'answerLiveRequest',
   // The server serves neither. The contract names their paths while the web client still reads them.

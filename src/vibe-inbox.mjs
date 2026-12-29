@@ -9,7 +9,7 @@ import path from 'node:path'
 import { inspectWorkspace } from './workspace.mjs'
 import { sections, tableRows, parseSsot, yymmdd, INBOX_LINE, SESSION_TAG, TASK_ID } from './spec-format.mjs'
 import { readSessions, applyEvent, inboxEntries, requestEntries, lineId, rewriteLine } from './coord-doc.mjs'
-import { ANSWER_LEVELS, answerMessage, answerPlan, answerRecord, requestText, takeMessage, takenText, undoMessage } from './inbox-answer.mjs'
+import { ANSWERS, ANSWER_LEVELS, answerMessage, answerPlan, answerRecord, requestText, takeMessage, takenText, undoMessage } from './inbox-answer.mjs'
 import { cfgOf, vibeSession } from './vibe.mjs'
 import { coordFor, coordWrite, coordView, assertCoordinator, assertSessionTag } from './vibe-coord.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -219,6 +219,25 @@ async function rewrite(options, target) {
   return { schemaVersion: 1, ok: true, replaced: replaced.map(({ from, ...entry }) => entry), skipped, coordination: written.coordination }
 }
 
+// (sessions) => (entry) => whether the one task the entry names is built: done in this checkout, and not waiting to land.
+async function builtReader(root) {
+  const finished = new Set((await readdir(path.join(root, 'spec/tasks/done')).catch(() => [])).map((name) => name.split('.')[0]))
+  return ({ unlanded }) => ({ refs }) => {
+    const tasks = refs.filter((ref) => TASK_ID.test(ref))
+    return tasks.length !== 1 ? 'unknown' : finished.has(tasks[0]) && !unlanded.some(({ id }) => id === tasks[0]) ? 'built' : 'not-built'
+  }
+}
+// What each answer would do to every entry: id → { approve, reject }, each { outcome, reason, built } without what is
+// empty. A line that only STATE's old inbox holds takes no answer.
+async function answersOf(root, inbox, sessions) {
+  const built = (await builtReader(root))(sessions)
+  const plans = ANSWERS.map((answer) => [answer, answerPlan(inbox, answer, { built })])
+  return new Map(inbox.map((entry, index) => [entry.id, Object.fromEntries(plans.map(([answer, plan]) => {
+    const { outcome, reason, built: mark } = entry.legacy ? { outcome: 'refused', reason: 'legacy' } : plan[index]
+    return [answer, { outcome, ...(reason ? { reason } : {}), ...(mark ? { built: mark } : {}) }]
+  }))]))
+}
+
 // approve · reject: the owner's answer to the named entries, or approve to a whole level (ARCH-49), in one event. What
 // other devices settled is read first. A line that is not there any more is skipped, and the others are still answered.
 async function answerInbox(options, target, injected) {
@@ -231,12 +250,7 @@ async function answerInbox(options, target, injected) {
   if (pinned && !pinned.length) fail('--ids에는 --dry-run이 준 id를 쉼표로 잇습니다.')
   const wanted = [...new Set(level === null ? ids : pinned ?? [])], lang = cfgOf(target.text).get('lang')
   const { doc, sessions, coordination } = await target.read()
-  const finished = new Set((await readdir(path.join(target.root, 'spec/tasks/done')).catch(() => [])).map((name) => name.split('.')[0]))
-  // The one task the entry names: done here, and not waiting to land.
-  const builtIn = ({ unlanded }) => ({ refs }) => {
-    const tasks = refs.filter((ref) => TASK_ID.test(ref))
-    return tasks.length !== 1 ? 'unknown' : finished.has(tasks[0]) && !unlanded.some(({ id }) => id === tasks[0]) ? 'built' : 'not-built'
-  }
+  const builtIn = await builtReader(target.root)
   const legacy = new Set(doc.inbox.filter((line) => !sessions.inbox.includes(line)).map(lineId))
   const plan = (current) => {
     const all = inboxEntries(current.inbox), inLevel = (entry) => level === null || `${entry.level}` === level
@@ -269,16 +283,18 @@ async function answerInbox(options, target, injected) {
     ...(planned.skipped.some(({ reason }) => reason === 'legacy') ? { hint: 'legacy 줄은 spec/STATE.md의 옛 inbox에 있습니다 — gusta migrate로 조정 브랜치로 옮긴 뒤 답하세요.' } : {}), coordination: written.coordination }
 }
 
-// undo: the lines of one answer return to the inbox and its requests go, unless a planning took one of them.
+// undo: the lines of one answer return to the inbox and its requests go, unless a planning took one of them. A refusal
+// carries `reason`: gone (no such answer), taken or undone.
 async function undoAnswer(options, target) {
   const id = `${options.answer ?? ''}`
   if (!/^[0-9a-f]{8}$/.test(id)) fail('되돌릴 답을 --answer <answer-id>로 지정하세요(approve·reject 결과의 answerId).', [USAGE])
   await target.read()
+  const refuse = (reason, message) => { throw Object.assign(new SkillPackageError(message, [id]), { reason }) }
   const written = await target.write(async (current, { commit }) => {
     const record = answerRecord(await target.messages(id, commit), id)
-    if (!record) fail('조정 브랜치에 그 답이 없습니다.', [id])
-    if (record.state === 'taken') fail('이 답의 요청을 기획이 이미 가져가 되돌리지 않습니다. 바꿀 것은 /gusta sketch에서 정하세요.', [id])
-    if (record.state === 'undone') fail('이미 되돌린 답입니다.', [id])
+    if (!record) refuse('gone', '조정 브랜치에 그 답이 없습니다.')
+    if (record.state === 'taken') refuse('taken', '이 답의 요청을 기획이 이미 가져가 되돌리지 않습니다. 바꿀 것은 /gusta sketch에서 정하세요.')
+    if (record.state === 'undone') refuse('undone', '이미 되돌린 답입니다.')
     return { ...applyEvent(current, { type: 'inbox-undo', id, ...record }), wrote: record.log.length }
   }, { message: undoMessage(id), flush: 'unregistered' })
   const { restored = [], requests, logged, wrote } = written.value
@@ -322,7 +338,11 @@ export async function vibeInbox(options = {}, injected = {}) {
     // counts: by level, of what --kind and --ref leave. none: saved without a level.
     const levels = [...INBOX_LEVELS.map(String), 'none'], levelName = (entry) => `${entry.level ?? 'none'}`
     const inbox = options.level === undefined ? found : found.filter((entry) => levelName(entry) === `${options.level}`)
-    return { schemaVersion: 1, ok: true, count: inbox.length, counts: Object.fromEntries(levels.map((name) => [name, found.filter((entry) => levelName(entry) === name).length])), inbox, coordination }
+    const result = { schemaVersion: 1, ok: true, count: inbox.length, counts: Object.fromEntries(levels.map((name) => [name, found.filter((entry) => levelName(entry) === name).length])), inbox, coordination }
+    if (!options.answers) return result
+    // answers: for a caller that shows them (the web client), what each answer would do and how many requests wait.
+    const answers = await answersOf(target.root, inbox, sessions)
+    return { ...result, inbox: inbox.map((entry) => ({ ...entry, answers: answers.get(entry.id) })), requests: requestEntries(sessions.requests).length }
   }
   if (options.step === 'add') {
     const partsGiven = ['about', ...INBOX_PARTS].some((name) => options[name] !== undefined)
