@@ -1,3 +1,5 @@
+import { WORK_KINDS } from './work-ranking.mjs'
+
 export const TASK_ID = /^T\d{3,}$/
 export const TASK_ST = /^(todo|doing@\d{6}(\.[A-Za-z0-9]{2,8})?|done@\d{6}|blocked@\d{6})$/
 
@@ -84,6 +86,10 @@ export const parseRun = (value) => {
   const match = runValue(value)?.match(RUN)
   return match ? { tool: match[1], model: match[2], effort: match[3] } : null
 }
+
+// A task's `kind:` — the kind of work it is (ARCH-52). orchestrate is no kind of a task.
+export const TASK_KINDS = WORK_KINDS.filter((kind) => kind !== 'orchestrate')
+export const kindValue = (value) => value && value !== '-' ? value : null
 
 // A Git branch name as SETTINGS and documents write it: the shape `git check-ref-format --branch`
 // accepts, checked without Git.

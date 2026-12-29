@@ -5,6 +5,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { lintSpec } from '../src/spec-lint.mjs'
+import { WORK_KINDS } from '../src/work-ranking.mjs'
 
 const STATE = `# STATE
 > control tower
@@ -918,6 +919,21 @@ test('explore 태스크는 시간 제한 형식과 exit 줄이 필수다', async
     const { errors } = await lintSpec({ targetRoot: root })
     assert.ok(errors.some((error) => /explore 형식 오류/.test(error)), errors.join('\n'))
   })
+})
+
+test('kind는 orchestrate를 뺀 작업 종류와 -만 통과하고, 필드가 없어도 태스크는 유효하다', async () => {
+  const withKind = (value) => T002.replace('dep:T001', `dep:T001 | kind:${value}`)
+  const allowed = WORK_KINDS.filter((kind) => kind !== 'orchestrate')
+  assert.equal(allowed.length, 6)
+  for (const content of [T002, ...[...allowed, '-'].map(withKind)]) {
+    await withFixture({ tasks: { 'T002.api.md': content } }, async (root) => assert.deepEqual((await lintSpec({ targetRoot: root })).errors, [], content))
+  }
+  for (const value of ['orchestrate', 'design', 'Code', '<kind> or -']) {
+    await withFixture({ tasks: { 'T002.api.md': withKind(value) } }, async (root) => {
+      const { errors } = await lintSpec({ targetRoot: root })
+      assert.deepEqual(errors, [`tasks/T002.api.md: kind 형식 오류: ${value} (${allowed.join('|')}|-)`], value)
+    })
+  }
 })
 
 test('run 추천은 형식만 오류로 보고(필드 없음·-·done 아카이브는 통과), todo의 테스트 아닌 touches 5개 초과는 검토 후보다', async () => {
