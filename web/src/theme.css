@@ -601,6 +601,9 @@
   .tab-row { @apply mb-3 flex shrink-0 gap-1 rounded-xl border border-edge bg-canvas p-1; }
   .tab-row button { @apply flex-1 rounded-lg px-2 type-secondary text-muted; overflow-wrap: anywhere; }
   .tab-row button[aria-selected="true"] { @apply font-semibold; }
+  /* Each tab is at least as wide as its words, and the row scrolls sideways where they do not fit. */
+  .tab-row.one-line { @apply relative overflow-x-auto overflow-y-hidden overscroll-x-contain; touch-action: pan-x; scrollbar-width: none; }
+  .tab-row.one-line button { @apply whitespace-nowrap -outline-offset-2; flex: 1 0 auto; }
   .notice-view { @apply flex min-h-44 flex-col; }
   /* As wide as the panel, where a card that leaves is cut off. The space below shows the edges of the cards behind. */
   .notice-stack { @apply relative isolate -mx-4 flex min-h-0 grow flex-col px-4 pb-4; overflow-x: clip; }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { readReleases, refreshReleases, releasesPath } from '../../api/releases';
@@ -63,6 +64,30 @@ it('opens Status on Progress the first time, and then on the tab this device sho
   await app!.unmount();
   await openStatus({}, { storage: device({ 'gusta:status-tab': 'no such tab' }) });
   expect(chosen()).toBe('Progress');
+});
+
+it('scrolls the tab line to the chosen tab where the three do not fit, by a press, by a key and when it opens', async () => {
+  // Three tabs of 200 in a line that shows 300: a phone of 320 CSS px with text twice as large.
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+  vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+    return [...this.parentElement?.children ?? []].indexOf(this) * 200;
+  });
+  const storage = device();
+  await openStatus({ [RELEASES]: answer() }, { storage });
+  const row = () => app!.host.querySelector<HTMLElement>('.tab-row')!;
+  expect(row().scrollLeft).toBe(0);
+  await app!.click('Live');
+  expect(row().scrollLeft).toBe(150);
+  await act(async () => row().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+  expect([chosen(), document.activeElement!.textContent, row().scrollLeft]).toEqual(['Change Log', 'Change Log', 350]);
+  await press(viewWord('Chat'));
+  await press(viewWord('Status'));
+  expect([chosen(), row().scrollLeft]).toEqual(['Change Log', 350]);
+  const theme = readFileSync('src/theme.css', 'utf8');
+  expect(row().className).toContain('one-line');
+  expect(theme).toMatch(/\.tab-row\.one-line \{ @apply relative overflow-x-auto [^}]*touch-action: pan-x;/);
+  expect(theme).toMatch(/\.tab-row\.one-line button \{ @apply whitespace-nowrap [^}]*flex: 1 0 auto;/);
 });
 
 it('gives an external session no Live tab, and neither reads nor writes the stored tab', async () => {

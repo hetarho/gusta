@@ -4,6 +4,7 @@ import type { LiveSource } from '../api/live';
 import type { RecordReads } from '../api/progress';
 import type { ExhibitReads } from '../api/exhibits';
 import type { ReleaseReads } from '../api/releases';
+import { centreIn } from '../app/reveal';
 import { Exhibit, useExhibits, waitingCount, type ExhibitPicks } from '../features/exhibit/Exhibit';
 import type { RecordPicks } from '../features/live/Record';
 import { Status } from '../features/status/Status';
@@ -38,11 +39,8 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
   // An external session reads Progress and Change Log and nothing of the hosted product (WEB-32).
   const product = useSyncExternalStore(live.subscribe, live.offered);
   const line = useRef<HTMLDivElement>(null);
-  // Only the switch scrolls: `scrollIntoView` would also move the view that slides in around it.
   function reveal() {
-    const row = line.current;
-    const view = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (row && view) row.scrollLeft = Math.max(0, view.offsetLeft - (row.clientWidth - view.offsetWidth) / 2);
+    centreIn(line.current, line.current?.querySelector<HTMLElement>('[aria-pressed="true"]'));
   }
   const counts = `${waiting('sketch')}/${waiting('showcase')}`;
   useLayoutEffect(reveal, [selected, switchPlace, lang, counts]);

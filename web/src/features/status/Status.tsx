@@ -31,7 +31,7 @@ export function Status({ lang, roomId, roomState, online, source, product, reads
   const place = useRef(0);
   return (
     <>
-      <TabRow id={id} label={t(lang, 'status')} className="mx-2 mt-3 mb-1 whitespace-nowrap" chosen={tab}
+      <TabRow id={id} label={t(lang, 'status')} className="mx-2 mt-3 mb-1" oneLine chosen={tab}
         choose={(name) => {
           setChosen(name);
           keep(name);
