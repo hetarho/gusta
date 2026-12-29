@@ -34,8 +34,8 @@ const roomLink = id => id ? `/rooms/${encodeURIComponent(id)}` : null
 // An earlier version posted a notice for an ordinary answer too. A run's end has an alert.
 // Neither the list nor an event stream shows such a one (WEB-4).
 export const isHiddenNotice = ({ stream, kind, data }) => stream === 'lobby' && kind === 'notice' && data?.kind === 'done' && !data.alert
-// The journal of an earlier version has notices that link a report. It stays as it is.
-function withoutReport(event) {
+// The journal of an earlier version has notices that link a report. It stays as it is, and what goes out leaves the link out.
+export function withoutReport(event) {
   if (!event.data?.links?.report) return event
   const { report, ...links } = event.data.links
   return { ...event, data: { ...event.data, links } }
