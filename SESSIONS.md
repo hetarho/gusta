@@ -839,8 +839,13 @@ gusta-kind: sessions
 | T781 | work | gusta-session-start-sttabsw-69f5114e | 1c892a86f003 | 2026-12-29T07:17Z |
 | T774 | work | gusta-session-start-sttabsw-69f5114e | ed56d9baa33a | 2026-12-29T07:21Z |
 | T775 | work | gusta-session-start-sttabsw-69f5114e | ed56d9baa33a | 2026-12-29T07:21Z |
+| T784 | work | gusta-session-start-sttabsw-69f5114e | e891ca3566b0 | 2026-12-29T07:31Z |
+| T785 | work | gusta-session-start-sttabsw-69f5114e | e891ca3566b0 | 2026-12-29T07:31Z |
+| T794 | work | gusta-session-start-sttabsw-69f5114e | e891ca3566b0 | 2026-12-29T07:31Z |
+| T786 | work | gusta-session-start-sttabsw-69f5114e | e891ca3566b0 | 2026-12-29T07:31Z |
 
 ## log
+- 261229 T784 T785 T794 T786 integrated
 - 261229 T774 T775 integrated
 - 261229 T781 integrated
 - 261229 fix test: web-kit retries the removal of its temporary project
@@ -860,4 +865,3 @@ gusta-kind: sessions
 - 261229 T763 done
 - 261229 T767 done
 - 261229 T766 done
-- 261229 gusta-create-task WEB r92 → T766
