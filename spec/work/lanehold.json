@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T17:49:36.202Z",
-  "sourceCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+  "snapshotAt": "2026-12-29T17:50:03.444Z",
+  "sourceCommit": "c0cf7267fc8876c018a2adaa44a9828159066cab",
   "group": {
     "id": "lanehold",
     "branch": "gusta-session-start-lanehold-8ede0841",
@@ -26,7 +26,7 @@
       "T851"
     ],
     "lastRun": {
-      "id": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+      "id": "39cbc197-c3b5-435f-9596-0446ee9bc927",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -47,19 +47,15 @@
           "version": null
         }
       ],
-      "startedAt": "2026-12-29T17:19:52.830Z",
-      "stoppedAt": "2026-12-29T17:49:35.580Z",
-      "dispatched": 9,
+      "startedAt": "2026-12-29T17:50:02.010Z",
+      "stoppedAt": "2026-12-29T17:50:02.887Z",
+      "dispatched": 0,
       "outcome": "needs-attention",
       "failures": [
         {
           "attempt": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
           "role": "worker",
-          "error": "T849: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
-        },
-        {
-          "attempt": "983ce60c-ea86-48ae-99ee-d3d289949a07",
-          "error": "review retry limit"
+          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
         }
       ],
       "autopilot": true,
@@ -988,12 +984,13 @@
         "T849"
       ],
       "lane": "hold-web",
-      "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-2",
+      "owner": "39cbc197-c3b5-435f-9596-0446ee9bc927/worker-1",
       "contributors": [
-        "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-2"
+        "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-2",
+        "39cbc197-c3b5-435f-9596-0446ee9bc927/worker-1"
       ],
       "status": "blocked",
-      "reason": "T849: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+      "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요.",
       "createdAt": "2026-12-29T17:19:55.243Z",
       "startCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
       "dispatch": {
@@ -10099,6 +10096,146 @@
             {
               "attempt": "983ce60c-ea86-48ae-99ee-d3d289949a07",
               "error": "review retry limit"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1657,
+      "at": "2026-12-29T17:50:01.050Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1658,
+      "at": "2026-12-29T17:50:02.041Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "39cbc197-c3b5-435f-9596-0446ee9bc927",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T17:50:02.010Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1659,
+      "at": "2026-12-29T17:50:02.163Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "39cbc197-c3b5-435f-9596-0446ee9bc927/worker-1",
+        "contributors": [
+          "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-2",
+          "39cbc197-c3b5-435f-9596-0446ee9bc927/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 1660,
+      "at": "2026-12-29T17:50:02.265Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+      }
+    },
+    {
+      "sequence": 1661,
+      "at": "2026-12-29T17:50:02.887Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "39cbc197-c3b5-435f-9596-0446ee9bc927",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T17:50:02.010Z",
+          "stoppedAt": "2026-12-29T17:50:02.887Z",
+          "dispatched": 0,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+              "role": "worker",
+              "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
             }
           ],
           "autopilot": true,
