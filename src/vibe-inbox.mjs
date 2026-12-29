@@ -130,41 +130,71 @@ async function backend(options, command, injected) {
     write: (mutate, settings) => coordWrite(context, mutate, { tag: options.tag ?? null, injected, ...settings }) }
 }
 
-// rewrite: the texts of saved lines are replaced (a translation the owner asked for), all in one
-// write. The file holds one entry per line, `<id> <new text>`: the id is the first word and the
-// rest of the line is the text as it stands, so quotes and | need no escaping. The new text of a line with
-// a level is `<why> ¦ <result> ¦ <detail>`. Only the text changes; an until clause is the saved one
-// whatever the new text holds, since the loop host runs it.
-// The new text of a line with a level is its three parts, checked like new ones; the level and the subject stay.
-function rewrittenParts({ subject }, text) {
-  const parts = text.split(PART_SEPARATOR).map((part) => part.trim())
-  if (parts.length !== INBOX_PARTS.length) return ''
-  const named = Object.fromEntries(INBOX_PARTS.map((name, index) => [name, parts[index]])), { missing, wrong } = partProblems(named)
-  return missing.length || wrong.length ? '' : gradedText(subject, named)
+// rewrite: saved lines are replaced in one write, on the owner's request: a translation, or the grading of lines saved
+// without a level (ARCH-48). The file holds one entry per line, in one of two forms. `<id> <new text>`, for a line without
+// a level: the rest of the line is the text as it stands, so quotes and | need no escaping, and the line gets no level.
+// Or one JSON object, `{"id","about","why","result","detail"}`: `about` grades a line without a level; without it, the
+// three parts replace those of a graded line, whose level and subject stay. An until clause is the saved one whatever the
+// new text holds, since the loop host runs it.
+const REWRITE_FORM = `\`<id> <새 본문>\` 또는 {"id","about",${INBOX_PARTS.map((name) => `"${name}"`).join(',')}} JSON`
+const ROW_KEYS = ['id', 'about', ...INBOX_PARTS]
+const LINE_ID = /^[0-9a-f]{8}$/
+// bad: why this line of the file is skipped before any saved line is looked at. row: its number, where it gives no id.
+function rewriteRow(line, row) {
+  if (!line.startsWith('{')) {
+    const [, id, text = ''] = line.match(/^([0-9a-f]{8})(?:\s+(.*))?$/) ?? fail(`rewrite 항목은 한 줄에 ${REWRITE_FORM}입니다(id는 vibe inbox list의 8자).`, [line])
+    return { id, text }
+  }
+  let fields
+  try { fields = JSON.parse(line) } catch { return { id: null, bad: { reason: 'format', part: 'json', row } } }
+  const id = LINE_ID.test(fields.id) ? fields.id : null
+  if (!id) return { id, bad: { reason: 'format', part: 'id', row } }
+  // Above all `level`: it follows from the subject.
+  const unknown = Object.keys(fields).find((name) => !ROW_KEYS.includes(name))
+  if (unknown !== undefined) return { id, bad: { reason: 'key', part: unknown } }
+  const odd = ROW_KEYS.find((name) => fields[name] !== undefined && typeof fields[name] !== 'string')
+  return odd ? { id, bad: { reason: 'format', part: odd } } : { id, fields }
 }
-function rewritten(line, text) {
+// The new words of a saved line from the parts of a JSON entry: { words }, or why not.
+function regraded(entry, { about, ...given }) {
+  if (about !== undefined && entry.level) return { reason: 'graded' }
+  const subject = entry.level ? entry.subject : about
+  if (levelOf(subject) === null) return { reason: 'format', part: 'about' }
+  const parts = Object.fromEntries(INBOX_PARTS.map((name) => [name, given[name]?.trim() ?? '']))
+  const { missing, wrong } = partProblems(parts)
+  // Each sentence of `wrong` starts with the name of its part.
+  const part = missing[0] ?? wrong[0]?.match(/^[a-z]+/)[0]
+  return part ? { reason: 'format', part } : { words: gradedText(subject, parts) }
+}
+// The same from free text, which gives no level and takes none away.
+function retexted(entry, text) {
+  const words = text.replace(UNTIL_CLAUSE, '').trim()
+  // A clause the saved line never had would turn the line into a wait.
+  if (entry.level || !words || text.includes(PART_SEPARATOR) || (!waitOf(entry) && waitOf({ text }))) return { reason: 'format' }
+  return { words }
+}
+function rewritten(line, { text, fields }) {
   const [entry] = inboxEntries([line])
   const saved = waitOf(entry)
-  const words = entry.level ? rewrittenParts(entry, text.replace(UNTIL_CLAUSE, '')) : text.replace(UNTIL_CLAUSE, '').trim()
-  const next = rewriteLine(line, `${words}${saved ? entry.text.slice(saved.what.length) : ''}`)
-  // A clause the saved line never had would turn the line into a wait.
-  if (!next || !words || (!saved && waitOf({ text }))) return { reason: 'format' }
+  const made = fields ? regraded(entry, fields) : retexted(entry, text)
+  if (!made.words) return made
+  const next = rewriteLine(line, `${made.words}${saved ? entry.text.slice(saved.what.length) : ''}`)
+  if (!next) return { reason: 'format' }
   // The finished line is read the way the loop host reads it: text that holds a clause
   // before its end would run another command on another host.
   const wait = waitOf(inboxEntries([next])[0])
   if (wait?.host !== saved?.host || wait?.command !== saved?.command) return { reason: 'format' }
-  // A line without a level gets none here: only a named subject gives one.
-  if (!entry.level && readGraded(next.match(INBOX_LINE)[4]).level) return { reason: 'format' }
   return next === line.trim() ? { reason: 'unchanged' } : { next }
 }
 async function rewrite(options, target) {
-  if (options.file === undefined) fail('바꿀 줄을 --file <path>로 지정하세요: 한 줄에 `<id> <새 본문>`.', [USAGE])
-  const entries = (await body({ file: options.file })).split('\n').filter((line) => line.trim()).map((line) => line.trim().match(/^([0-9a-f]{8})(?:\s+(.*))?$/) ?? fail('rewrite 항목은 `<id> <새 본문>` 한 줄입니다(id는 vibe inbox list의 8자).', [line]))
-    .map(([, id, text = '']) => ({ id, text }))
-  if (!entries.length) fail('--file에 항목이 없습니다: 한 줄에 `<id> <새 본문>`.')
-  const twice = [...new Set(entries.map((entry) => entry.id).filter((id, index, ids) => ids.indexOf(id) !== index))]
+  if (options.file === undefined) fail(`바꿀 줄을 --file <path>로 지정하세요: 한 줄에 ${REWRITE_FORM}.`, [USAGE])
+  const entries = (await body({ file: options.file })).split('\n').map((line, index) => [line.trim(), index + 1]).filter(([line]) => line).map(([line, row]) => rewriteRow(line, row))
+  if (!entries.length) fail(`--file에 항목이 없습니다: 한 줄에 ${REWRITE_FORM}.`)
+  const twice = [...new Set(entries.map((entry) => entry.id).filter((id, index, ids) => id && ids.indexOf(id) !== index))]
   if (twice.length) fail('같은 id가 두 번 있습니다. 기록하지 않았습니다.', twice)
-  for (const entry of entries) await refuseSecrets(target.root, entry.text, 'inbox 줄')
+  for (const { text, fields } of entries) {
+    for (const value of fields ? [fields.about, ...INBOX_PARTS.map((name) => fields[name])] : [text]) if (value) await refuseSecrets(target.root, value, 'inbox 줄')
+  }
   let replaced = []
   let skipped = []
   const written = await target.write((current) => {
@@ -172,17 +202,20 @@ async function rewrite(options, target) {
     const taken = new Set(saved.map((line) => line.trim()))
     replaced = []
     skipped = []
-    for (const { id, text } of entries) {
+    for (const row of entries) {
+      const { id, bad } = row
+      if (bad) { skipped.push({ id, ...bad }); continue }
       const line = saved.find((entry) => lineId(entry) === id)
-      const { next, reason } = line ? rewritten(line, text) : { reason: 'missing' }
-      if (!next || taken.has(next)) { skipped.push({ id, reason: reason ?? 'duplicate' }); continue }
+      const { next, reason, part } = line ? rewritten(line, row) : { reason: 'missing' }
+      if (!next || taken.has(next)) { skipped.push({ id, reason: reason ?? 'duplicate', ...(part ? { part } : {}) }); continue }
       taken.add(next)
       replaced.push({ id, newId: lineId(next), line: next, from: line })
     }
     return replaced.length ? applyEvent(current, { type: 'inbox-rewrite', lines: replaced.map(({ from, line }) => ({ line: from, next: line })) }) : { text: current, changed: false }
   }, { message: `gusta${options.tag ? ` ${options.tag}` : ''}: inbox rewrite`, flush: 'unregistered' })
-  // missing: settled or changed since it was read (or still only in STATE's old inbox). format: the
-  // new text makes no inbox line. unchanged: the same text. duplicate: another line already says it.
+  // missing: settled or changed since it was read (or still only in STATE's old inbox). format: the new text makes no
+  // line, and part names what is wrong. key: part is a key the CLI does not take. graded: `about` for a line that has a
+  // level. unchanged: the same text. duplicate: another line already says it.
   return { schemaVersion: 1, ok: true, replaced: replaced.map(({ from, ...entry }) => entry), skipped, coordination: written.coordination }
 }
 

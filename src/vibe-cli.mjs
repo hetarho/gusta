@@ -159,7 +159,10 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 형식과, 참조한 태스크·결정·문서가 이 checkout에 있는지를 쓰는 시점에 검사한다
   vibe inbox resolve (--id <id> ... | --line <line> | --file <lines>) [--log <text>] [--tag <tag>]
                                                 owner가 확인한 줄 삭제(+ --log 한 줄). id는 list·add·status가 준다
-  vibe inbox rewrite --file <path> [--tag <tag>]   저장된 줄의 본문만 한 번에 바꾼다. 파일은 한 줄에 <id> <새 본문>(따옴표·| 그대로), 단계가 있는 줄은 <id> <why> ¦ <result> ¦ <detail>. 결과: replaced(id→newId)·skipped(id·reason)
+  vibe inbox rewrite --file <path> [--tag <tag>]   저장된 줄의 본문만 한 번에 바꾼다(번역, 단계 없는 줄의 등급 매기기). 파일은 한 줄에 하나:
+                                                단계 없는 줄의 번역은 <id> <새 본문>(따옴표·| 그대로), JSON {"id","about","why","result","detail"}는
+                                                about으로 단계를 매기고(level은 받지 않는다), about 없이는 단계 있는 줄의 세 부분을 바꾼다.
+                                                결과: replaced(id→newId)·skipped(id·reason·part)
   vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none] [--no-fetch]   counts는 단계별 수, none은 단계 없이 저장된 줄
   vibe inbox approve|reject --id <id> ... [--tag <tag>]
                                                 owner의 답을 모델 없이 처리. decided 승인·suggest 거절은 줄을 지우고 log 한 줄, 나머지는 ## requests에 요청으로 남긴다

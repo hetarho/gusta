@@ -5,8 +5,9 @@ import test from 'node:test'
 import { CLI_LINE_NAMES, INBOX_PART, INBOX_SUBJECTS, cliLine, gradedText, levelOf, partProblems, readGraded } from '../src/inbox-level.mjs'
 import { EMPTY_SESSIONS, applyEvent, inboxEntries, mergeSessions, readSessions } from '../src/coord-doc.mjs'
 import { waitOf } from '../src/external-wait.mjs'
-import { vibeStatus } from '../src/vibe.mjs'
+import { vibeSession, vibeStatus } from '../src/vibe.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
+import { coordWrite } from '../src/vibe-coord.mjs'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 
 const at = { coord: { now: () => new Date('2026-10-13T07:44:00Z') } }
@@ -96,9 +97,42 @@ test('list filters and counts by level, status carries the level, and a rewrite 
   assert.equal((await vibeStatus({ targetRoot: root, section: 'inbox' })).inbox[0].detail, parts.detail)
 
   const file = path.join(temporary, 'rewrite.txt')
-  const rewrite = async (text) => { await writeFile(file, `${wait.id} ${text}\n`); return vibeInbox({ targetRoot: root, step: 'rewrite', file }, at) }
-  for (const text of ['비용이 든다', 'a ¦ b', `a ¦ ${'x'.repeat(INBOX_PART.max + 1)} ¦ c`]) assert.deepEqual((await rewrite(text)).skipped, [{ id: wait.id, reason: 'format' }])
-  const { replaced: [next] } = await rewrite('비용이 든다 ¦ 빌드가 빨라진다 ¦ 큰 러너 (대안: 작은 러너)')
+  const rewrite = async (row) => { await writeFile(file, `${row}\n`); return vibeInbox({ targetRoot: root, step: 'rewrite', file }, at) }
+  const json = (own) => JSON.stringify({ id: wait.id, why: '비용이 든다', result: '빌드가 빨라진다', detail: '큰 러너 (대안: 작은 러너)', ...own })
+  // The free text form is for a line without a level.
+  assert.deepEqual((await rewrite(`${wait.id} 비용이 든다`)).skipped, [{ id: wait.id, reason: 'format' }])
+  assert.deepEqual((await rewrite(json({ why: 'x'.repeat(INBOX_PART.max + 1) }))).skipped, [{ id: wait.id, reason: 'format', part: 'why' }])
+  const { replaced: [next] } = await rewrite(json())
   assert.equal(next.line, `- 261013 parked T001: L1 cost ¦ 비용이 든다 ¦ 빌드가 빨라진다 ¦ 큰 러너 (대안: 작은 러너)${wait.line.slice(wait.line.indexOf(' — until@'))}`)
   assert.notEqual(next.newId, wait.id)
+})
+
+test('one rewrite file grades and translates saved lines, skips each line it cannot take and keeps everything but the text', async (t) => {
+  const { root, temporary } = await fixture(t)
+  const file = path.join(temporary, 'grade.txt'), clause = ' — until@host: `test -f done`'
+  const old = [`- 261001 parked T001 ARCH-1: needs a runner | paid${clause}`, '- 261002 suggest -: tidy', '- 261003 decided T002: a (alt: b)', '- 261004 decided T003: kept (alt: redo)']
+  const graded = `- 261005 decided T001: ${gradedText('speed', parts)}`
+  await writeFile(path.join(root, 'spec/STATE.md'), `${await git(root, 'show', 'HEAD:spec/STATE.md')}\n`)
+  // Lines of before the levels get in as another version left them.
+  const context = await vibeSession({ targetRoot: root })
+  await coordWrite(context, (current) => ({ text: [...old, graded].reduce((text, line) => applyEvent(text, { type: 'inbox-add', line }).text, current) }))
+  const listed = (await vibeInbox({ targetRoot: root, step: 'list', level: 'none' })).inbox
+  assert.deepEqual(listed.map(({ line }) => line), old)
+  const [wait, tidy, choice, kept] = listed.map(({ id }) => id), [{ id: done }] = (await vibeInbox({ targetRoot: root, step: 'list', level: '3' })).inbox
+  const run = async (...rows) => { await writeFile(file, rows.map((row) => typeof row === 'string' ? row : JSON.stringify(row)).join('\n')); return vibeInbox({ targetRoot: root, step: 'rewrite', file }, at) }
+  const before = await git(root, 'rev-list', '--count', 'gusta')
+  const result = await run({ id: wait, about: 'cost', ...parts }, `${tidy} 정리 (대안: 유지)`, '', { id: choice, about: 'cost', ...parts, level: '4' }, '{"id":',
+    { id: kept, about: 'money', ...parts }, { id: done, about: 'record', ...parts }, { id: 'deadbeef', about: 'cost', ...parts })
+  assert.deepEqual(result.skipped, [{ id: choice, reason: 'key', part: 'level' }, { id: null, reason: 'format', part: 'json', row: 5 },
+    { id: kept, reason: 'format', part: 'about' }, { id: done, reason: 'graded' }, { id: 'deadbeef', reason: 'missing' }])
+  assert.deepEqual(result.replaced.map(({ id, line }) => [id, line]), [[wait, `- 261001 parked T001 ARCH-1: ${gradedText('cost', parts)}${clause}`], [tidy, '- 261002 suggest -: 정리 (대안: 유지)']])
+  assert.equal(Number(await git(root, 'rev-list', '--count', 'gusta')) - Number(before), 1)
+  const tip = await git(root, 'rev-parse', 'gusta')
+  const refused = await run({ id: kept, ...parts }, { id: kept, about: 'cost', ...parts, why: '' }, { id: choice, about: 'cost', ...parts, detail: 'a ¦ b' })
+    .then(() => null, (error) => error.message)
+  assert.match(refused, /같은 id/)
+  assert.deepEqual((await run({ id: kept, ...parts }, { id: choice, about: 'cost', ...parts, detail: 'a ¦ b' }, { id: 7 })).skipped,
+    [{ id: kept, reason: 'format', part: 'about' }, { id: choice, reason: 'format', part: 'detail' }, { id: null, reason: 'format', part: 'id', row: 3 }])
+  for (const text of ['L1 cost ¦ a ¦ b ¦ c', 'a ¦ b', `text${clause}`]) assert.deepEqual((await run(`${kept} ${text}`)).skipped, [{ id: kept, reason: 'format' }])
+  assert.equal(await git(root, 'rev-parse', 'gusta'), tip)
 })

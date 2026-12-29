@@ -816,6 +816,7 @@ test('vibe CLI: inbox·log·claim은 JSON을 출력하고 거절된 선점은 �
   assert.deepEqual([invalid.code, invalid.json.ok], [1, false])
   assert.match(invalid.json.details[0], /T999/)
   const listed = await run('inbox', 'list', '--kind', 'decided', '--no-fetch')
+  assert.deepEqual((await run('inbox', 'list', '--level', 'none', '--json', '--no-fetch')).json.inbox, [])
   assert.deepEqual(listed.json.inbox.map((entry) => entry.id), [added.json.id])
   const resolved = await run('inbox', 'resolve', '--id', added.json.id, '--log', 'inbox confirmed')
   assert.deepEqual([resolved.code, resolved.json.resolved.length, resolved.json.logged], [0, 1, true])
