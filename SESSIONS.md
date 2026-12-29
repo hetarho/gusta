@@ -24,7 +24,6 @@ gusta-kind: sessions
 - 261229 decided T805: 조정자의 턴이 사용량 한도로 실패하면 다른 허용된 계정이나 도구가 남아 있는 동안 Yammy 실행을 이어 가고, 남지 않으면 한도를 이유로 멈춥니다. 서버가 재시작하면 이 서버에서 시작한 실행만 이어 가고, 명령으로 다른 곳에서 시작한 실행은 건드리지 않습니다.
 - 261229 decided T838: L4 record ¦ ARCH-51은 메시지의 작성자를 소유자와 기획 에이전트 둘로만 적고 있어, 서버의 지시를 누구의 것으로 저장할지 정해야 했다 ¦ Yammy 실행의 마지막 요청 지시가 기록과 화면에서 소유자의 말이 아니라 서버의 줄로 보인다 ¦ 질문: 서버 지시의 작성자. 고른 안: server를 새 작성자로 둔다. 다른 안: 기획 에이전트로 저장. 이유: 보낸 쪽이 틀리게 표시되지 않는다. 다음 기획에서 ARCH-51에 한 줄을 더하면 문서와 맞는다
 - 261229 decided ARCH-51 ARCH-12 T839: L4 record ¦ 누구의 말로 세는지는 소유자의 규칙(ARCH-51)인데, T838이 규칙에 없던 server 작성자를 먼저 코드에 넣어 문서와 어긋나 있었다 ¦ 서버가 조정자에게 확인 요청문을 청하는 지시 하나만 서버의 말로 저장되고, 소유자의 말로도 기획 에이전트의 말로도 세지 않는다 ¦ 질문: 서버 지시의 작성자를 규칙에 둘까. 고른 안: ARCH-51과 ARCH-12에 server를 셋째 작성자로 적었다(ARCH r87). 쓰는 곳은 그 지시 하나로 한정했다. 다른 안: 기획 에이전트의 말로 저장하도록 코드를 되돌리기. 이유: 보낸 쪽이 틀리게 표시되지 않고 소유자의 말을 보호하는 규칙은 그대로다. T838의 같은 항목도 이 답으로 끝난다
-- 261229 parked T805: T805: review findings remain after 2 fix rounds (P2 src/web-yammy.mjs:348, P2 src/web-rooms.mjs:1247); decide how to proceed
 - 261229 decided T853 ARCH-8: L2 experience ¦ 재시작 뒤 이어진 턴에 끊긴 턴의 진행을 어떻게 잇는지는 요청이 정하지 않았고, 진행 파일이 서버에 남는 시간이 달라집니다. ¦ 재시작 뒤 이어진 답변에서 이전 계획과 끝낸 단계, 아직 도는 맡긴 작업이 다시 보입니다. ¦ 선택: 끊긴 턴의 진행 폴더를 지우지 않고 이어진 턴이 그대로 넘겨받는다(이름에 대화 ID를 넣고 소유자·권한을 확인). 이미 도는 loop를 바꾸지 않아도 되기 때문이다. 대안: 대화별 기록을 따로 두고 읽기 — 도는 명령이 두 번째 위치를 알아야 해서 고르지 않았다. 영향: 소유자가 Stop한 턴의 폴더도 그 대화의 다음 턴까지 임시 폴더에 남는다. 조정자 도구가 바뀌었거나 세션을 잇지 못하면 이전 진행 없이 시작한다.
 - 261229 suggest ARCH-8: L2 experience ¦ 턴이 끝난 뒤에도 도는 실행을 다음 턴이 보여 주려면 진행 기록의 범위를 턴에서 대화로 넓혀야 해서 이번 수정에 넣지 않았습니다. ¦ 같은 대화에서 새 메시지를 보내도 앞 턴이 시작해 아직 도는 작업의 진행이 계속 보입니다. ¦ 이번 태스크는 재시작 뒤 이어진 턴만 다룬다. 보통의 다음 턴은 새 폴더로 시작하므로 앞 턴의 loop 진행이 보이지 않는다. 하려면 ARCH-8의 '진행은 한 턴의 것' 규칙을 바꾸고, 지난 계획과 도는 작업을 나누고, 폴더를 지우는 시점을 새로 정해야 한다. 추천: 이번 수정을 써 본 뒤 따로 기획한다.
 - 261229 suggest ARCH-5: move task check `node --test test/agent-adapter.test.mjs test/chat-progress.test.mjs test/chat-work-folder-secrets.test.mjs test/chat.test.mjs test/chat-yammy.test.mjs test/command-spelling.test.mjs test/conversations.test.mjs test/coordinator-effort.test.mjs test/editor-chat-throttle.test.mjs test/editor-chat.test.mjs test/host-bridges.test.mjs test/host-launch.test.mjs test/host-promote.test.mjs test/host-rights.test.mjs test/host-runtime-rights.test.mjs test/host-tools-service.test.mjs test/host-upgrade.test.mjs test/message-author.test.mjs test/no-hyper-name.test.mjs test/own-model.test.mjs test/planner-turns.test.mjs test/publish-external-allow.test.mjs test/publish-live-hostnames.test.mjs test/publish-live.test.mjs test/surface-boundary.test.mjs test/tui-coordinator.test.mjs test/tui-conversations.test.mjs test/vscode-chat.test.mjs test/web-conversations.test.mjs test/web-conversations-start.test.mjs test/web-kit.test.mjs test/web-lobby.test.mjs test/web-notices.test.mjs test/web-progress.test.mjs test/web-project-channel.test.mjs test/web-rooms.test.mjs test/web-turns-answers.test.mjs test/web-turns-go-on.test.mjs test/web-workspaces.test.mjs test/work-monitor.test.mjs test/yammy-run.test.mjs test/yammy-pick.test.mjs test/context-budget.test.mjs` to the final gate (ARCH batch): it averaged 69s over 3 runs
@@ -89,6 +88,7 @@ gusta-kind: sessions
 | T854 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a74cf280ec69 | 2026-12-29T15:12Z |
 
 ## log
+- 261229 T805 리뷰 잔여 2건은 소유자 결정으로 메모로 남긴다: P2 마지막 답이 뜬 직후 Stop하면 확인 요청과 중지 안내가 함께 남는다(src/web-yammy.mjs). P2 보류된 방에서 Yammy 대화의 탭을 닫고 폴더 삭제를 확인하면 미반영 작업이 지워질 수 있다(src/web-rooms.mjs).
 - 261229 T802 리뷰 잔여 2건은 소유자 결정으로 메모로 남긴다: P1 Codex planner가 GUSTA_ROLE을 지우면 GUSTA 명령을 부를 수 있다(샌드박스가 쓰기·네트워크를 막음, src/agent-adapter.mjs, bin/gusta.mjs). P2 --strict-mcp-config가 없는 Claude CLI는 MCP를 끄지 못한 채 planner로 쓰일 수 있다.
 - 261229 ARCH-31 planner 예외: 소유자가 샌드박스를 켜기로 정했다(ARCH r92). 샌드박스가 없는 호스트에서는 Codex를 건너뛴다.
 - 261229 fix chat progress: a test run of a delegated session no longer writes its fixture tasks into the turn's plan
@@ -108,4 +108,3 @@ gusta-kind: sessions
 - 261229 T861 done
 - 261229 T860 done
 - 261229 T859 done
-- 261229 T853 done
