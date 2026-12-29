@@ -236,7 +236,7 @@ The right to reconnect ends, and the device starts with a code again, after: **L
 
 ### What it allows and where it stops
 
-In a room in scope you see the tabs and the list of past conversations. You can read them, send a message with images into any of them, answer a question, choose on a plan, press Stop, start a new conversation, run Yammy, and read reports and preview addresses. The page has no control to close a tab or to choose a model. From outside, a preview address opens only with a connected preview domain.
+In a room in scope you see the tabs and the list of past conversations. You can read them, send a message with images into any of them, answer a question, choose on a plan, press Stop, start a new conversation, run Yammy, and see preview addresses. The page has no control to close a tab or to choose a model. From outside, a preview address opens only with a connected preview domain.
 
 - **The lobby is read-only.** You see the room list with each room's state and the notices of the rooms in scope. The lobby's open conversations appear as tabs only if the code allowed it, without an input box, a list of past ones or a new-conversation button; its closed ones never appear. It takes no message, hand-over or button.
 - **A room out of scope does not exist** for the session: it is in no list, notice, preview or event. Notices about accounts, sign-ins, your screens and the server are not shown either.
@@ -549,7 +549,7 @@ sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bi
 
 #### 할 수 있는 것과 한계
 
-범위 안의 방에는 탭과 지난 대화 목록이 보입니다. 대화를 읽고, 어느 대화에든 이미지를 포함한 메시지를 보내고, 질문에 답하고, 계획에서 선택하고, 중지·새 대화·Yammy 실행을 하고, 보고서와 미리보기 주소를 볼 수 있습니다. 탭을 닫거나 모델을 고르는 버튼은 없습니다. 밖에서는 미리보기 도메인을 연결해야 미리보기 주소가 열립니다.
+범위 안의 방에는 탭과 지난 대화 목록이 보입니다. 대화를 읽고, 어느 대화에든 이미지를 포함한 메시지를 보내고, 질문에 답하고, 계획에서 선택하고, 중지·새 대화·Yammy 실행을 하고, 미리보기 주소를 볼 수 있습니다. 탭을 닫거나 모델을 고르는 버튼은 없습니다. 밖에서는 미리보기 도메인을 연결해야 미리보기 주소가 열립니다.
 
 - **로비는 읽기 전용입니다.** 범위 안 방의 목록과 방마다의 상태, 알림이 보입니다. 로비의 열린 대화는 코드에서 허용한 경우에만 탭으로 보이며, 입력란·지난 대화 목록·새 대화 버튼은 없습니다. 닫은 로비 대화는 보이지 않습니다. 메시지·작업 넘기기·버튼은 받지 않습니다.
 - **범위 밖의 방은 세션에 없는 방입니다.** 목록·알림·미리보기·이벤트 어디에도 나오지 않습니다. 계정·로그인·소유자 화면·서버에 관한 알림도 보이지 않습니다.
