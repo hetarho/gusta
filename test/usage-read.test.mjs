@@ -53,7 +53,7 @@ test('a refresh asks each Antigravity account under its own profile and stores p
   const text = await readFile(limitsFile(runtime), 'utf8'), { at, ...kept } = JSON.parse(text).usage['agy/team']
   assert.ok(Number.isFinite(Date.parse(at)))
   assert.deepEqual(kept, { percent: 40, resetAt: reset, windows: [{ spanMs: week, percent: 40, resetAt: reset }],
-    groups: [{ id: '3p', families: ['haiku', 'sonnet', 'opus', 'fable'], percent: 0, resetAt: null, windows: [{ spanMs: week, percent: 0, resetAt: null }] }] })
+    groups: [{ id: '3p', families: ['haiku', 'sonnet', 'opus', 'fable', 'gpt'], percent: 0, resetAt: null, windows: [{ spanMs: week, percent: 0, resetAt: null }] }] })
   assert.doesNotMatch(text, /example\.test|plan|acct-1/)
 })
 
