@@ -331,15 +331,27 @@ export function accountPace(store, tool, account = DEFAULT_ACCOUNT, now = Date.n
   const unused = 100 - longest.percent
   return { pace: unused / (left / PACE_UNIT_MS), unused, resetAt: longest.resetAt }
 }
-// The pace number of every account, keyed like routingUsage. null = no pace.
-export function routingPace(store, tools, now) {
-  const pace = Object.fromEntries(tools.map(tool => [tool, accountPace(store, tool, DEFAULT_ACCOUNT, now)?.pace ?? null]))
+// The used share of an account's whole-tool window of five hours while that window runs, the fullest of several. null
+// without one.
+export function fiveHourShare(store, tool, account = DEFAULT_ACCOUNT, now = Date.now()) {
+  const seen = usageSeen(store, tool, account)
+  if (!validUsage(seen)) return null
+  const running = usageWindows(seen.windows).filter((window) => window.spanMs === FIVE_HOURS_MS && countsUntil(window.resetAt, seen.at) > now)
+  return running.length ? Math.max(...running.map((window) => window.percent)) : null
+}
+// What `read(tool, account)` gives for every account, keyed by tool for the default one and by <tool>/<account>.
+function perAccount(store, tools, read) {
+  const figures = Object.fromEntries(tools.map(tool => [tool, read(tool, DEFAULT_ACCOUNT)]))
   for (const key of Object.keys(store?.usage ?? {})) {
     const [tool, account] = key.split('/')
-    if (account) pace[key] = accountPace(store, tool, account, now)?.pace ?? null
+    if (account) figures[key] = read(tool, account)
   }
-  return pace
+  return figures
 }
+// The pace number of every account, keyed like routingUsage. null = no pace.
+export const routingPace = (store, tools, now) => perAccount(store, tools, (tool, account) => accountPace(store, tool, account, now)?.pace ?? null)
+// The five-hour share of every account, keyed like routingPace. null = no running window of five hours.
+export const routingFiveHour = (store, tools, now) => perAccount(store, tools, (tool, account) => fiveHourShare(store, tool, account, now))
 // The percent a session counts by: that of the group of its model, else the account's figure. null without one.
 export function modelShare(store, tool, model, now = Date.now(), account = DEFAULT_ACCOUNT) {
   const group = modelGroup(tool, model)
@@ -359,11 +371,7 @@ export function routingGroups(store, now) {
 // The figure of every account. It carries routingGroups as `groups`, out of its keys, so that every dispatch that hands
 // it to routeAgent hands in both.
 export function routingUsage(store, tools, now) {
-  const usage = Object.fromEntries(tools.map(tool => [tool, usageShare(store, tool, now)]))
-  for (const key of Object.keys(store?.usage ?? {})) {
-    const [tool, account] = key.split('/')
-    if (account) usage[key] = usageShare(store, tool, now, account)
-  }
+  const usage = perAccount(store, tools, (tool, account) => usageShare(store, tool, now, account))
   return Object.defineProperty(usage, 'groups', { value: routingGroups(store, now) })
 }
 
@@ -394,7 +402,7 @@ export function activeLimits(store, now) {
 // it, so the accounts are ordered by the pace of now and not by the one on the catalog's rows.
 export function routingLimits(store, tools, now) {
   const usage = routingUsage(store, tools, now)
-  return { held: activeLimits(store, now), usage, groups: usage.groups, pace: routingPace(store, tools, now) }
+  return { held: activeLimits(store, now), usage, groups: usage.groups, pace: routingPace(store, tools, now), fiveHour: routingFiveHour(store, tools, now) }
 }
 const modelsOf = ({ family, families, own }) => ({ ...(family ? { family } : {}), ...(families ? { families } : {}), ...(own ? { own } : {}) })
 // The store after a usage or rate limit: the reset the tool named, else a guess that doubles while the

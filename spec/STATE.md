@@ -69,7 +69,7 @@ gusta-registered: true
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T813 | The reads of a comparison name the planning agent's pick | ARCH WEB | T801 T804 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
-| T825 | One pure rule chooses the tool of an automatic conversation | ARCH | - | todo |
+| T825 | One pure rule chooses the tool of an automatic conversation | ARCH | - | doing@261229.paceorch |
 | T826 | A coordinator's account follows the current pace and the five-hour share | ARCH | T825 | todo |
 | T827 | The lobby's automatic conversation follows the pace rule | ARCH WEB | T825 T826 | todo |
 | T828 | A room's automatic conversation follows the pace rule | ARCH WEB | T825 T826 | todo |

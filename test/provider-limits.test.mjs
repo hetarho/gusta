@@ -4,7 +4,7 @@ import path from 'node:path'
 import { TIERS } from '../src/agent-catalog.mjs'
 import { routeAgent } from '../src/agent-route.mjs'
 import { classifyFailure, parseResetText, parseFailure, failureLine, noteLimit, activeLimits, limitBlocks, earliestReset, firstRelease, limitHolds, readLimits, recordLimit, limitHint, fallbackNote,
-  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, PACE_UNIT_MS, accountPace, routingPace, routingLimits, reportedUsage, recordUsage, recordUsages, routingGroups, routingUsage, usageShare, usageStatement, limitStore } from '../src/provider-limits.mjs'
+  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, PACE_UNIT_MS, accountPace, routingPace, routingLimits, reportedUsage, recordUsage, recordUsages, fiveHourShare, routingFiveHour, routingGroups, routingUsage, usageShare, usageStatement, limitStore } from '../src/provider-limits.mjs'
 import { accountStatement } from '../src/usage-read.mjs'
 // The fullest window alone, as the switch rule reads it.
 const reportedFigure = (...args) => { const seen = reportedUsage(...args); return seen && { percent: seen.percent, resetAt: seen.resetAt } }
@@ -500,4 +500,28 @@ test('a limit that an agy session met holds the group of its model alone', async
   // A limit on the own group is a second one. Both hold until their resets.
   assert.equal((await recordLimit('runtime', { ...met(null), account: 'team' }, { fs, now })).own, true)
   assert.deepEqual([(await readLimits('runtime', { fs })).entries.length, await all()], [2, [false, false, false, false]])
+})
+
+test('the five-hour share is the percent of the running window of five hours, and no other window gives one', () => {
+  const now = at(10, 13, 10), hour = 3600000, fiveHours = 5 * hour, week = 7 * 24 * hour
+  const window = (spanMs, percent, resetAt = iso(now + hour)) => ({ spanMs, percent, resetAt })
+  const figure = (...windows) => ({ percent: 95, resetAt: iso(now + 24 * hour), at: iso(now), windows })
+  const store = limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage: {
+    'claude/default': figure(window(fiveHours, 40), window(week, 95)),
+    'claude/weekly': figure(window(week, 95)),
+    'claude/bare': { percent: 95, resetAt: null, at: iso(now) },
+    'claude/open': figure(window(fiveHours, 30, null)),
+    'claude/twice': figure(window(fiveHours, 20), window(fiveHours, 70)),
+    'agy/default': { ...figure(window(fiveHours, 15)), groups: [{ id: '3p', percent: 99, resetAt: iso(now + hour), windows: [window(fiveHours, 99)] }] },
+  } }))
+  assert.equal(fiveHourShare(store, 'claude', 'default', now), 40)
+  assert.equal(fiveHourShare(store, 'claude', 'twice', now), 70, 'the fullest of several')
+  assert.equal(fiveHourShare(store, 'agy', 'default', now), 15, 'a window of a group of models does not count')
+  for (const account of ['weekly', 'bare', 'none']) assert.equal(fiveHourShare(store, 'claude', account, now), null, account)
+  assert.equal(fiveHourShare(store, 'claude', 'default', now + hour), null, 'after its reset')
+  // A window without a reset counts as long as its figure does.
+  assert.deepEqual([fiveHourShare(store, 'claude', 'open', now + USAGE_TTL_MS - 1), fiveHourShare(store, 'claude', 'open', now + USAGE_TTL_MS)], [30, null])
+  const shares = { claude: 40, codex: null, agy: 15, 'claude/default': 40, 'claude/weekly': null, 'claude/bare': null, 'claude/open': 30, 'claude/twice': 70, 'agy/default': 15 }
+  assert.deepEqual(routingFiveHour(store, ['claude', 'codex', 'agy'], now), shares)
+  assert.deepEqual(routingLimits(store, ['claude', 'codex', 'agy'], now).fiveHour, shares)
 })
