@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r93 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r94 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -22,7 +22,7 @@ gusta-first: [1, 2, 5]
 - WEB-3 [o] The web client has a lobby and one room per project.
   - Lobby: the owner's conversations with the hyper orchestrator →=WEB-39. A conversation is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15. The owner's own choice for a conversation comes first →=WEB-38.
   - Room: the project's Chat conversations, each with a coordinator session of its own →=ARCH-12 →=WEB-39. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
-  - A room shows messages formatted from text →=ARCH-11, the turn's plan →=ARCH-8, questions with option buttons →=ARCH-23, the run band and its Stop →=ARCH-13, reports, sketches and showcases.
+  - A room shows messages formatted from text →=ARCH-11, the turn's plan →=ARCH-8, questions with option buttons →=ARCH-23, the run band and its Stop →=ARCH-13, sketches and showcases.
 - WEB-4 [o] Notices reach the lobby without a model call.
   - A notice is posted only for what the owner has to know:
     - a room asks the owner a question, as a notification counts one →=WEB-34
@@ -34,7 +34,7 @@ gusta-first: [1, 2, 5]
     - an agent tool stays behind its newest version or stops working after an update →~WEB-51
   - None is posted for an answer that ends a turn without one of these, or for a turn the owner stopped. That answer stays an unread result of its room →~WEB-10. ← a notice for every answer buries the ones the owner has to act on
   - A notice of such an answer that was posted earlier is not shown.
-  - A notice carries the project, the conversation with its title, the status, a short summary taken from the turn's end or the run's receipt and report, and links to the conversation, the report and the sketches and showcases. A notice that comes from no conversation links to the room.
+  - A notice carries the project, the conversation with its title, the status, a short summary taken from the turn's end or the run's receipt, and links to the conversation and the sketches and showcases. The notice of a run that ended says what the run ended with →=ARCH-47. A notice that comes from no conversation links to the room.
   - The hyper orchestrator's model is called only for an owner message in the lobby, a button on one of the owner's screens →~WEB-19 or an allowed rights request →~WEB-18. ← no quota is spent while waiting
 - WEB-5 [o] The server has three planes, control, preview and external, and nothing crosses between them.
   - The control plane carries the web client, the lobby, rooms, reports and project management. It listens only on the address the owner sets and defaults to loopback. GUSTA never opens it to the public internet. A private network the owner runs carries it to the phone and supplies HTTPS in front of it. The control plane accepts only the host names the owner lists.
@@ -97,7 +97,7 @@ gusta-first: [1, 2, 5]
   - A requirement that is due only after a later event is not an open owner step: preparing containers is due after an approved container request →~WEB-18.
   - Run on a prepared server, `gusta vps` shows the server's status in the terminal screen.
   - A check command reports each requirement as ready, missing or owner-only without a model call.
-  - Preparation never writes a credential to a project folder, the spec or a report.
+  - Preparation never writes a credential to a project folder or the spec.
 - WEB-9 [o] The hyper orchestrator runs as a service of a dedicated service user →=ARCH-18.
   - The owner starts it from the terminal screen that `gusta` opens or with `gusta hyper start` in the root folder. Starting shows the control address and how to pair a device.
   - It survives the terminal closing and a reboot. One hyper orchestrator runs per server.
@@ -128,7 +128,7 @@ gusta-first: [1, 2, 5]
     - The row never shows the text of a notice. ← a line about a project was read as the lobby's own conversation
     - The title, the time and the dots follow the events while home is open.
     - An external session's row counts only the conversations the session may read →=WEB-32.
-  - A room opens full-screen with four views: Chat, Sketch, Showcase →=WEB-53 and Live →=WEB-48 →=WEB-54.
+  - A room opens full-screen with four views: Chat, Sketch, Showcase →=WEB-53 and Status →=WEB-54.
     - The views are one switch in the room's header: a low groove with a word for each view, the chosen one in gold. It does not look like the conversation tabs →~WEB-39.
     - Where the header is too narrow for everything, the room's name keeps room for its first letters and the switch scrolls sideways to the chosen view. The buttons keep their size.
     - Where larger text or a very narrow window leaves less beside them than the word of one view, the header gets a second line. The switch stands in it, and after the switch the button for a new conversation where the header has one →~WEB-27. Back, the name and the menu stay in the first line. ← every view and every button stays in use at a larger text size
@@ -173,11 +173,11 @@ gusta-first: [1, 2, 5]
   - The site has no warning colour and no positive colour. The client keeps a warning tone and a positive tone of its own. The warning tone is not close to the gold. The positive tone is a calm green that suits the warm surfaces.
   - Text keeps a contrast of at least 4.5:1 (WCAG AA) against what lies under it, measured at the lightest and the darkest spot of an image or a light under it. The label of a disabled control is exempt.
   - Type uses open-source typefaces bundled with the client →=ARCH-17: one for text that covers Korean and Latin, and one monospaced for code.
-  - Text follows the text size setting of the device and the browser. Every view, sheet and panel takes its text from one scale, Live →=WEB-48 included. ← sizes that differ between the views look unfinished
+  - Text follows the text size setting of the device and the browser. Every view, sheet and panel takes its text from one scale, Status →=WEB-54 included. ← sizes that differ between the views look unfinished
     | Step | CSS px at the default setting / line height | Used for |
     |---|---|---|
     | display | 20 / 1.3, serif | the title of a sheet and of a page, the line of an empty view |
-    | first heading | 18 / 1.35 | the first heading of an answer or a report |
+    | first heading | 18 / 1.35 | the first heading of an answer |
     | second heading | 16 / 1.4 | the title of a header, a count |
     | third heading | 15 / 1.6 | the title of a card or a row |
     | body | 15 / 1.6 | what is read, and an option to choose |
@@ -309,10 +309,10 @@ gusta-first: [1, 2, 5]
   - The button stands in the Chat view only: after the tabs. ← it stands with the tabs it adds to
   - A Chat view without a tab line has it in the header left of the menu button →~WEB-43, or after the switch in a header of two lines →=WEB-10.
   - The other views →~WEB-10 have no such button: from there the owner goes to Chat first. ← a second press is accepted there
-  - A new conversation started from another view →~WEB-43 →~WEB-53 →~WEB-54 shows the Chat view.
+  - A new conversation started from another view →~WEB-53 →~WEB-54 shows the Chat view.
   - It is there also while a turn or a run of the room works →=ARCH-13. A run belongs to its conversation: its band and its Stop stay with it.
   - Open questions, approvals and waiting messages stay in their own conversation.
-  - Starting one calls no model →~WEB-4 and deletes nothing. The project's files, branches, tasks, reports and previews do not change.
+  - Starting one calls no model →~WEB-4 and deletes nothing. The project's files, branches, tasks and previews do not change.
   - What is always allowed →~WEB-18 stays the room's.
   - Every paired device →=WEB-5 may start one, as in the lobby. No other right is added.
 - WEB-28 [o] The owner starts a Yammy run in a room from a button directly above the input box.
@@ -342,7 +342,7 @@ gusta-first: [1, 2, 5]
   - No part of a notice is cut off or covered. A long one scrolls inside its card, and the list scrolls inside the panel. The panel stays inside the screen and clear of the safe areas at every screen size and text size →~WEB-15.
   - It closes with its close button, a press outside it, a push upwards or Escape.
   - A card and an opened row name the conversation by its title when the notice has one.
-  - A link to a conversation, a room, a report or the accounts view opens that view and closes the panel. A conversation whose tab is closed opens as a tab →=WEB-39. A link to a sketch or a showcase opens its address and leaves the panel open.
+  - A link to a conversation, a room or the accounts view opens that view and closes the panel. A conversation whose tab is closed opens as a tab →=WEB-39. A link to a sketch or a showcase opens its address and leaves the panel open.
   - The panel never opens by itself. ← it would cover the conversation and the input box
   - Using it calls no model →~WEB-4 and changes nothing on the server.
   - The upgrade notice →~WEB-21 keeps its place in the lobby and is not in the panel.
@@ -379,7 +379,7 @@ gusta-first: [1, 2, 5]
   - The external page keeps nothing on the device but the session's cookie and the reconnect mark →=ARCH-22: no saved draft, no offline copy and no home-screen install.
 - WEB-32 [o] An external session reads the lobby and commands only the rooms in its scope.
   - Lobby: the room list with each room's state and the time of its last chat →=WEB-10, and the room notices →=WEB-29, for the rooms in scope. The lobby's open conversations are shown only to a session issued with the lobby readable, and its closed ones to none. The lobby takes no message, no hand-over and no button from an external session.
-  - A room in scope: its conversations, open and past →=WEB-39 →=WEB-40, a message with images into any of them, an answer to a question, the choice on a plan the room asks about, Stop, a new conversation →=WEB-27, a Yammy run →=WEB-28, its sketches and showcases →=WEB-53, its sessions and reports →=WEB-54 and its previews' addresses.
+  - A room in scope: its conversations, open and past →=WEB-39 →=WEB-40, a message with images into any of them, an answer to a question, the choice on a plan the room asks about, Stop, a new conversation →=WEB-27, a Yammy run →=WEB-28, its sketches and showcases →=WEB-53, its progress and its release record →=WEB-54 →=WEB-55 and its previews' addresses.
   - Never from an external session:
     - accounts and sign-ins
     - the preview domain and the external host name
@@ -504,6 +504,7 @@ gusta-first: [1, 2, 5]
   - A question of a delegated work run belongs to the conversation that started the run. One whose conversation is not known belongs to the conversation used last.
 - WEB-40 [o] The owner finds and reads every past conversation of the lobby and of a room in the web client.
   - A button at the end of the tab line, always in that place, opens a sheet of the web client that lists every conversation, open or closed, the one used last first. The sheet loads more as the owner scrolls. The browser's own windows are not used.
+  - A Chat view without a tab line has the button in its header →~WEB-43.
   - A row shows the title, the time of the last message and, when there is one, the state of the conversation →=WEB-39.
   - The button carries a mark while a closed conversation needs an answer or has an unread result.
   - Pressing a row shows the conversation from its newest message. Earlier messages load as the owner scrolls up, to the first one.
@@ -522,7 +523,6 @@ gusta-first: [1, 2, 5]
   - A session that a conversation delegates to works in a worktree of its own →~ARCH-33. It needs no work folder of the conversation.
   - A commit in a work folder is pushed to its branch on the remote as it is made, when SETTINGS `session-push` is on. ← work not landed must outlive the server
   - The setting sheet →~WEB-11 reads and changes the settings of the project's folder in every conversation. ← settings belong to the project
-  - A report is looked up in the work folder of its conversation first, then in the project's folder.
   - The server removes a work folder, and its branch here and on the remote, once all of these hold →=ARCH-33:
     - its work has landed and it holds no changed and no untracked file
     - no turn or run works in it
@@ -533,16 +533,19 @@ gusta-first: [1, 2, 5]
   - The room lists the work folders that hold work not landed, each with its conversation, its size, its age and what has not landed: commits, changed files or both. The owner removes one there. Before it goes the room names what is lost and waits for the owner's yes.
   - A project without a commit has no work folder. Its one conversation changes files in the project's folder, and a message into a further conversation is refused with that reason and returns to the input box →=WEB-35.
 - WEB-42 [x] A room's Progress view: a dashboard of what waits for the owner's choice, what can start, what runs and what is finished.
-- WEB-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
-  - The sheet lists a new conversation →=WEB-27, project settings →=WEB-44, the learned defaults →=WEB-56, the inbox →=WEB-45, a Yammy run →=WEB-28 and past conversations →=WEB-40, in this order.
-  - The menu button shows a mark while the inbox holds an entry that waits for the owner's answer, and the inbox row shows how many.
-  - In a Chat view without a tab line the header has one more button, for a new conversation →=WEB-27. It keeps no other button for what the sheet lists. The button at the end of the tab line →~WEB-40 and the Yammy button above the input box →~WEB-28 stay.
+- WEB-43 [o] A room's header has one menu button at its top right, and the sheet it opens lists what has no button of its own.
+  - The sheet lists project settings →=WEB-44, the learned defaults →=WEB-56 and the inbox →=WEB-45, in this order.
+  - A new conversation →=WEB-27, a Yammy run →=WEB-28 and the past conversations →=WEB-40 are not in the sheet. Each has its own button in the Chat view, and from another view the owner goes to Chat first. ← a row that repeats a button made the sheet long
+  - The menu button shows a mark while the inbox holds a level 1 entry →=ARCH-48 or an entry that waits for the owner's answer, and the inbox row shows how many level 1 entries wait.
+  - In a Chat view without a tab line the header has two more buttons: for a new conversation →=WEB-27 and for the past conversations →=WEB-40. It keeps no button for what the sheet lists.
   - An action that cannot run now is shown dimmed with its reason, as on its own button.
   - An external session's sheet lists only what its allow-list names →=WEB-32.
   - The lobby has no menu button. Its Settings holds what belongs to every project →=WEB-44.
 - WEB-44 [o] The owner reads and changes every GUSTA setting in the web client, for one project in its room and for every project in the lobby.
   - Project settings is a tall sheet over the conversation, opened from the room's menu →~WEB-43. The lobby's Settings has a GUSTA settings part with the values that hold for every project.
-  - Both show every key of the settings registry (`src/settings.mjs`), grouped by purpose, each with its name, one line on what it does and its key.
+  - Both show every key of the settings registry (`src/settings.mjs`), grouped by purpose, each with its name, its key and a description.
+  - The description says what the value is and what changes when it is changed, in at most three lines. One line is enough where it says both, and a key with a fixed set of values says what each value does. ← a name and one line did not tell what a change would do
+  - The description is the registry's own text in the client's two languages →~WEB-11, and `vibe settings` shows the same one →=ARCH-43. The client holds no description of its own.
   - A key with a fixed set of values is a group of buttons with the current one marked as chosen →~WEB-15. An on or off key is a switch. Any other key is a field with a Save button.
   - A change is saved at the press and the row shows that it was saved. A refused value leaves the old one and shows the reason →=WEB-35.
   - A project row that has no value of its own shows the value for every project and says so. A row with its own value has a way back to the value for every project.
@@ -553,14 +556,21 @@ gusta-first: [1, 2, 5]
   - A new session and a new workspace →=WEB-41 start with the settings saved in the project's folder, committed or not. A project session gets the values for every project from the server. ← what the sheet shows is what runs
   - Reading and saving call no model →~WEB-4.
   - Only a trusted device reads or changes settings. An external session never does →=WEB-32.
-- WEB-45 [o] The owner reads a project's inbox in its room and settles an entry there.
+- WEB-45 [o] The owner settles a project's inbox in its room by level, one entry at a time.
   - The inbox is a tall sheet over the conversation, opened from the room's menu →~WEB-43. It is read from the project's coordination record as the second user →=ARCH-18, without a model call →~WEB-4.
-  - A group of buttons filters by kind with the count of each: all, waiting for an answer, parked, decided and suggested. Entries are newest first and more load as the owner scrolls.
-  - A row shows the kind unless the chosen filter already says it, the tasks and decisions it names, its day and its text. A long text is cut and opens whole at a press.
-  - Confirm on a decided, parked or suggested row takes the entry out of the inbox and leaves one line in the project's log. It asks nothing more and can be taken back until the sheet closes.
-  - Answer on a waiting row, and Change on a decided one, close the sheet and put the entry's text into the input box of the open conversation. Nothing is sent until the owner sends it. ← a decision changes through the coordinator and the spec, never through a button
-  - No button settles several entries at once.
-  - A failed read keeps what was shown and says why →=WEB-13.
+  - A line of tabs chooses the level →=ARCH-48, each with its count: Level 1 to Level 4. The sheet opens on the first level that holds an entry. One line under the tabs says what the level is about.
+  - Lines without a level have a tab of their own after Level 4, shown only while there is one. It says that they are not graded yet and how the owner asks for the grading →=ARCH-48.
+  - One entry is shown large: its level, why it needs a choice, what the product becomes, and below them the detail with the tasks and decisions it names, its kind and its day. ← a list of cut lines could not be judged
+  - Before a press the entry says in one sentence each what Approve and what Reject do for this entry →=ARCH-49.
+  - Three buttons stand under the entry: Approve, Reject and Detail in Chat.
+    - Approve and Reject send the answer →=ARCH-49 and show the next entry. Neither starts a model call.
+    - Detail in Chat closes the sheet and puts the entry into the input box of the open conversation. Nothing is sent until the owner sends it, and the entry stays in the inbox.
+    - An entry that takes no answer →=ARCH-49 shows Approve and Reject dimmed with the reason.
+  - Previous and Next move through the entries of the level without an answer, and the place among them is shown (`1 / 14`). Entries are newest first.
+  - Levels 2 to 4 have Approve all. A press first says how many entries stay as they are and how many become requests, and acts only at the owner's yes. Level 1 and the lines without a level have no such button.
+  - An answer can be taken back until the sheet closes, for one entry or for a level →=ARCH-49.
+  - While requests wait →=ARCH-49 the sheet says how many. A press puts the start of their planning into the input box of the open conversation, and nothing is sent until the owner sends it.
+  - A failed read keeps what was shown and says why →=WEB-13. A refused answer leaves the entry and says why →=WEB-35.
   - Only a trusted device opens the inbox. An external session never does →=WEB-32.
 - WEB-46 [o] The server brings every project's older GUSTA to its own version by itself, and a room takes no new work while its project's GUSTA is missing or older.
   - After each start of prod, once the start check of a move is over →=WEB-20, the server updates every project whose GUSTA is older than its own, without a press and without a model call →~WEB-4. ← one update of the server must not cost the owner a press in each project
@@ -573,7 +583,7 @@ gusta-first: [1, 2, 5]
   - A turn that a restart cut goes on also in a room that is still held because its GUSTA is older, once the first try has ended, failed or been put off, with the GUSTA the project has →=WEB-9. Neither the project nor its folder is checked for that turn. ← it began with that GUSTA, and an update that cannot run must not stop work that ran
   - Missing means the project has no GUSTA installed. Older means its installed GUSTA is of an earlier version than the GUSTA the server runs. A project whose GUSTA is newer than the server's is not held, and the room says that the server is behind →~WEB-21 in a resting warning →=WEB-49.
   - The state is read when the room opens, when the server starts and after the server's GUSTA changed →=WEB-21, without a model call →~WEB-4.
-  - A held room opens as always: its conversations, Sketch, Showcase and Live are read. In place of the input box a card says which of the two it is, both versions when older, and has one button: Install or Update.
+  - A held room opens as always: its conversations, Sketch, Showcase and Status are read. In place of the input box a card says which of the two it is, both versions when older, and has one button: Install or Update.
   - While held, nothing new starts in any conversation of the room apart from a cut turn that goes on: no message, no first message of a new conversation, no Yammy run. A message that arrives anyway is refused with the reason and returns to the input box →=WEB-35.
   - A turn or a run that works is never stopped. The button is dimmed with that reason until it has ended.
   - A room that is not held still takes a message only when the folder of its conversation →=WEB-41 has GUSTA for the conversation's tool and none older than the server's. The server installs nothing there. ← a coordinator without the skills works past the spec
@@ -625,8 +635,8 @@ gusta-first: [1, 2, 5]
   - A read of the conversation that fails, or that has no answer within the limit, is tried again by itself, without waiting for a new event. While it fails a toast →=WEB-49 says that the conversation may be behind, and what was shown stays.
   - None of this calls a model →~WEB-4.
 
-- WEB-48 [o] A room hosts the project's product on the server itself, under host names of the owner's, in its Live view.
-  - Live is the room's fourth view, after Showcase →=WEB-10. Reading it calls no model →~WEB-4.
+- WEB-48 [o] A room hosts the project's product on the server itself, under host names of the owner's, in the Live tab of its Status view.
+  - Live is the second tab of Status, the room's fourth view →=WEB-54. Reading it calls no model →~WEB-4.
   - What is hosted is the project's release branch at one commit: the branch of the `deploy` setting, else the land branch.
   - The product is one process without administrator rights →=ARCH-18. The project's coordinator supplies the command that builds it and the command that serves it, when the owner first asks to host, and they are kept for the project. A project without both has no hosted product and the view says how to ask for one.
     - The serve command binds to 127.0.0.1 on `$PORT` only. It gets the saved environment values and nothing of a project session's environment.
@@ -664,7 +674,7 @@ gusta-first: [1, 2, 5]
     - A publishing with a needed value still empty is not refused. The publish button and a publish card say how many needed values are empty. ← the list can be wrong, and the owner decides
     - A value is kept on the server only. The web client lists the names and never shows a value again. The owner replaces or removes one.
     - A changed value applies from the next publishing, and the view says so while what runs is older than the values.
-    - The build and the product's process get the values. No project session, prompt, report, notice or log gets them, and a build record shows a saved value masked.
+    - The build and the product's process get the values. No project session, prompt, notice or log gets them, and a build record shows a saved value masked.
     - The product runs as the same user as project sessions →~ARCH-18, so a session working in a project on the same server could read the values from the running product. The values sheet says so. ← every project runs as one user without administrator rights
   - The values sheet lists each value on one line: its name, needed or optional, and empty or saved. The values the project named come first, then the ones the owner added.
     - A press on a line shows that value alone, with the other lines dimmer: what it is, the form of a value, what happens without it, and the field. ← what a value is must be read before it is typed
@@ -676,7 +686,7 @@ gusta-first: [1, 2, 5]
     - rows that open sheets →~WEB-24: host names, environment values with the count of needed values still empty, earlier versions and build records
     - open and stop
   - A press is shown at once as in progress and as done only after the server confirms →=WEB-37.
-  - An external session neither sees the Live view nor changes anything of it, and the server refuses its request →=WEB-32. It sees a publish card without its buttons and without the commands.
+  - An external session neither sees the Live tab nor changes anything of it, and the server refuses its request →=WEB-32. It sees a publish card without its buttons and without the commands.
   - Removing the project →~WEB-7 stops its product and removes its host names' DNS records and certificates, its kept versions and its saved values.
   - The first version has one product per project. It has no second environment, no publishing on landing, no host name in another zone, and no database or other service started beside the process.
 - WEB-49 [o] A passing notice or a warning about a conversation is a toast and takes no room in the content.
@@ -772,26 +782,33 @@ gusta-first: [1, 2, 5]
   - A held room →=WEB-46 shows both views and offers no pick that starts work.
   - While a view is open it is read again when the room's state changes and at least once a minute. A failed read keeps what was shown and says why →=WEB-13.
   - An external session reads both views of a room in its scope and nothing of another room →=WEB-32. Its picks do what that session may do in the room.
-- WEB-54 [o] Under the hosted product, Live lists what else the project has done: its proposals without a choice, the sessions at work and its reports.
-  - They are read as the Sketch view is →=WEB-53: without a model call, starting nothing and changing nothing.
-  - Yammy candidates without a choice: each leads to a new conversation →=WEB-27 with a request to show it and choose in the input box. Nothing is sent until the owner sends it.
-  - Sessions at work: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. Stop stays in the conversation →=ARCH-13.
-  - Reports: every report of the project's folder and of the workspaces of its conversations →=WEB-41, newest first, each once. A row shows its title, its time and the first lines of its result, and pressing it opens the whole report. More rows load as the owner scrolls. ← a whole report is long, and the owner looks for what happened
-  - A link to a report →=WEB-29 opens Live with that report open.
-  - Each of the three is one folded line with its count, and a part without a row is not shown. ← Live is first the hosted product
-  - No view of the room lists tasks or counts inbox entries. Questions and rights requests stand in their conversations →=WEB-39 and the inbox opens from the menu →=WEB-45. ← a list that only grows hides whose turn it is
-  - Live is of one room. No view gathers the sessions or reports of every project.
-  - An external session reads these of a room in its scope →=WEB-32, and none of its picks opens the inbox.
+- WEB-54 [o] Status, the room's fourth view, has three tabs: Progress, Live and Change Log.
+  - The tabs stand in one line under the view switch →~WEB-10. Status opens on the tab this device showed last, and on Progress the first time.
+  - Every tab is read as the Sketch view is →=WEB-53: without a model call and starting nothing. Only Live's own buttons change something →=WEB-48.
+  - Progress says how much work is left and who works on it.
+    - First the number of tasks left, with how many lanes are at work and how many wait.
+    - One card for each lane that has a task left: its name, its state (at work, in review, waiting or blocked), a bar of its finished share, and `<done> / <all>` with the number left. Tasks without a lane share one card.
+    - A press on a card unfolds the lane's tasks, each with its ID, its title and its state.
+    - What Progress shows of tasks and lanes is what `vibe status --section progress` gives →=ARCH-43.
+    - Sessions at work: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. Stop stays in the conversation →=ARCH-13.
+    - Yammy candidates without a choice: one folded line with its count, not shown without one. Each leads to a new conversation →=WEB-27 with a request to show it and choose in the input box. Nothing is sent until the owner sends it.
+  - Live is the hosted product →=WEB-48 with the version that runs →=WEB-55.
+  - Change Log is the release record →=WEB-55.
+  - A tab with nothing to show says so in one line: no task left, no hosted product, no release record.
+  - Progress counts no inbox entry. Questions and rights requests stand in their conversations →=WEB-39 and the inbox opens from the menu →=WEB-45.
+  - Status is of one room. No view gathers the progress or the sessions of every project.
+  - An external session reads Progress and Change Log of a room in its scope →=WEB-32, never Live →=WEB-48, and none of its picks opens the inbox.
 
-- WEB-55 [o] Live opens with one line of the product's releases: its current version, its state and how many entries wait.
-  - It is read from the project's release record →!ARCH-37 as the Sketch view is →=WEB-53: without a model call, starting nothing and changing nothing. The waiting part is the land branch's, the releases are the release branch's.
-  - The line stands at the top of Live, above the hosted product →~WEB-48. It shows the name and date of the newest release, and `waiting <n>` while entries wait.
-  - Where the room hosts the product, the line also names the release that is published, when it is not the newest. It is read from the record of the published commit.
-  - Pressing the line opens the record: the waiting entries first, then every release, newest first, each with its name, its date and its entries. More releases load as the owner scrolls.
-  - A project without a record has no line.
-  - The line and the opened record start no release and publish nothing. A release stays a request in a conversation, and publishing stays the owner's press →=WEB-48.
+- WEB-55 [o] The Change Log tab →=WEB-54 is the project's release record, and the Live tab names the version that runs.
+  - Both are read from the project's release record →!ARCH-37 without a model call, starting nothing and changing nothing. The waiting part is the land branch's, the releases are the release branch's.
+  - Change Log: first the entries that wait for the next release, with their count. Then every release, newest first, each with its name, its date and its entries.
+  - More releases load as the owner scrolls. The whole record is never loaded at once.
+  - An entry is written at each release by the rule of the release record →=ARCH-37. The tab rewrites nothing.
+  - Live: the card of the hosted product →~WEB-48 shows its state, the name and the date of the release that is published, and its address. The release is read from the record of the published commit. Where a newer release exists the card names it too.
+  - In a room that hosts no product Live shows the newest release of the record with its date.
+  - The tabs start no release and publish nothing. A release stays a request in a conversation, and publishing stays the owner's press →=WEB-48.
   - No branch and no commit is shown, and no state of CI or of a package registry. ← reading them needs a service outside the project
-  - An external session reads the line and the record of a room in its scope →=WEB-32.
+  - An external session reads Change Log of a room in its scope →=WEB-32.
 
 - WEB-56 [o] A room asks about a candidate with one card in the conversation, and lists the learned defaults and the candidates in a sheet of the menu. →=ARCH-39
   - The card:
@@ -925,6 +942,11 @@ gusta-first: [1, 2, 5]
   - The devices that may reconnect are one line with their number. It opens a sheet that lists them as WEB-52 says. Without such a device there is no line.
   - The address of a connected host name is one line that opens a sheet with the host name and Disconnect.
   - Adding a device of the owner →=WEB-5 has a card of its own, named for the owner's own device. It says that the device is registered for lasting use on the private network, unlike external access. Its button opens a sheet that shows the pairing code and the time it has left. Closing that sheet drops the digits, and the next opening makes a new code. ← a button that only said Get a code did not tell which of the two codes it gives
+- WEB-63 [o] The sign that a row opens something or that a line unfolds is one drawn chevron. ← the text signs `›` and `⌄` looked squashed and differed with the font
+  - It is one component of the web client: a line drawn in the colour of the text beside it →~WEB-15, sized with that text.
+  - It points right on a row that opens a view or a sheet. It points down on a line that unfolds and up while that line is open.
+  - No text sign stands for it anywhere in the client, the content signs of the theme's style sheet included.
+  - A screen reader passes over it: the row or the button carries the name and whether it is open.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta vps`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -932,7 +954,7 @@ gusta-first: [1, 2, 5]
 - add: owner(Git URL | folder under the root) → clone(fails ⇒ reason, nothing registered) → GUSTA lacking for the coordinator's tool ⇒ install and commit(fails ⇒ folder as before, reason in the answer) → registered → room(GUSTA missing ⇒ held)
 - command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request | last conversation works ⇒ new conversation) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a sketch or a showcase)
 - notifications: owner(Settings, turns on → browser permission) → room(question | rights request | run ended | turn failed) | external device(reconnect request) → device(client in the foreground ⇒ none) → owner presses → room
-- notices: lobby(notice line) → panel from the top(unread stack | all by day) → owner(moves away ⇒ read | marks all read | room | report | accounts | sketch or showcase | close)
+- notices: lobby(notice line) → panel from the top(unread stack | all by day) → owner(moves away ⇒ read | marks all read | room | accounts | sketch or showcase | close)
 - press: owner(presses) → shown at once(done | in progress) → server(taken ⇒ mark leaves | refused ⇒ taken back with the reason | connection lost ⇒ decided after reconnecting)
 - preview: sketch or comparison served | branch's working screen asked → public address → hung in Sketch or Showcase → open while there is something to look at(choice recorded | comparison or planning dropped | branch landed or gone | server gone | land branch unopened for 24 hours | owner closes ⇒ closed, worktree removed, room told)
 - domain: owner enters the DNS token → server(DNS record → certificate → preview base) → previews open under the owner's domain
@@ -940,7 +962,7 @@ gusta-first: [1, 2, 5]
 - screens: owner asks | agent proposes → change on dev → owner(keep ⇒ prod | drop) → prod(fails to start ⇒ returns)
 - upgrade: owner(presses update | asks) → new base on dev → additions migrated one by one → every addition kept as is ⇒ prod | report → owner(keep ⇒ prod | drop)
 - move: move that restarts prod → a project's GUSTA is being written(⇒ waits for its end) → open turns cut → restart → start check → older projects updated → cut turns go on → waiting messages delivered → result in the lobby
-- live: owner(room → Live) → publish(release branch tip) → build → start beside the old one(answers ⇒ takes over | fails ⇒ old one stays, reason shown, notice) → address(under the preview base | owner's host name)
+- live: owner(room → Status → Live) → publish(release branch tip) → build → start beside the old one(answers ⇒ takes over | fails ⇒ old one stays, reason shown, notice) → address(under the preview base | owner's host name)
 - live from the room: owner asks in the room → coordinator asks(commit | changed commands) → publish card(publish | not now) → owner presses on a trusted device ⇒ live
 - live values: coordinator names values(name | what it is | needed or optional) → Live(waiting for a value, count of needed ones empty) → owner(values sheet → one value alone → value) → next publishing
 - live host name: owner(Live → host names → name inside the saved token's zone) → server(DNS record → certificate → route) → the product answers under it
@@ -959,10 +981,10 @@ gusta-first: [1, 2, 5]
 - toast: notice(passing ⇒ leaves | warning that lasts ⇒ rests as a coin → press ⇒ told again → reason gone ⇒ ends)
 - client build: client(learns the server's version) → same ⇒ goes on | differs ⇒ reloads once, the draft kept
 - exhibit: request that changes a screen → wireframes(Sketch) → owner(swipes | chooses ⇒ message prepared in its conversation | says what to change) → working variants on the go-ahead(Showcase) → owner(chooses) → spec and tasks
-- record: owner(room → Live) → proposal ⇒ new conversation with the request prepared | session at work | report ⇒ whole report
-- room menu: owner(menu button) → sheet(new conversation | project settings | inbox | Yammy | past conversations) → its sheet or action
+- status: owner(room → Status) → Progress(tasks left | lane ⇒ its tasks | session at work | proposal ⇒ new conversation with the request prepared) | Live(hosted product, version that runs) | Change Log(waiting entries → releases, more at a scroll)
+- room menu: owner(menu button) → sheet(project settings | learned defaults | inbox) → its sheet
 - settings: owner(room menu → project settings | lobby Settings → GUSTA tab → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
-- inbox: owner(room menu → inbox) → kind → row(confirm ⇒ out of the inbox, one log line | answer or change ⇒ text into the input box)
+- inbox: owner(room menu → inbox) → level → entry(why | result | detail) → approve | reject ⇒ answer carried out by the core, next entry | Detail in Chat ⇒ entry into the input box | approve all(level 2 to 4: counts first → yes) → requests wait for the owner's start
 - kit update: prod starts → start check over → each project with an older GUSTA(work going ⇒ after its end) → updated without a press → cut turns go on(update fails ⇒ go on too, card with the reason and the button)
 - kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → local land branch moves on to the remote one → success ⇒ commit on the folder's branch and the land branch(already the same there ⇒ no commit), input box | failure ⇒ reason, card stays
 - tool kit: owner chooses a tool → sends a message → no GUSTA for it in the folder and on the land branch ⇒ card above the input box → owner presses Install for the tool(work going ⇒ dimmed) → run without a model → commit reaches the land branch → workspace takes the files → the message is sent(fails ⇒ reason on the card, message stays)
@@ -980,14 +1002,16 @@ gusta-first: [1, 2, 5]
 - A saved environment value never leaves the server and is never shown, logged or put in a prompt.
 - A project session names environment values and never enters, reads or removes one.
 - A screen definition never runs code.
-- No credential, pairing secret, external code, session token or audio is written to the spec, a report, a notice or a log.
+- No credential, pairing secret, external code, session token or audio is written to the spec, a notice or a log.
 - No model is called while waiting.
 - No conversation is removed or shortened without the owner's command.
 - A held room starts no session but the one of a turn that a restart cut, and installing or updating a project's GUSTA stops no work and overwrites no uncommitted change.
 - A setting changes in the web client only by the owner's press on a trusted device.
+- An answer in the inbox calls no model and starts no session.
 - Two conversations never write in the same project folder.
 
 ## chg
+- r94 261229 WEB-3✎ WEB-4✎ WEB-8✎ WEB-10✎ WEB-15✎ WEB-27✎ WEB-29✎ WEB-32✎ WEB-40✎ WEB-41✎ WEB-43✎ WEB-44✎ WEB-45✎ WEB-46✎ WEB-48✎ WEB-54✎ WEB-55✎ WEB-63+ The view Live → Status with the tabs Progress, Live and Change Log. Reports and their links → none. The inbox as a list by kind with Confirm → one entry at a time by level with Approve, Reject and Detail in Chat. Six menu rows → three. One line for a setting → a description of up to three lines. The text signs `›` and `⌄` → one drawn chevron.
 - r93 261229 WEB-10✎ WEB-29✎ The dot on the lobby's row stood for an unread notice → it stands for an unread result of a lobby conversation, and an unread notice has a second dot in the positive tone. The unread dot in the list of all notices: accent → the notice dot.
 - r92 261229 WEB-10✎ The lobby's row on home showed the summary of the newest project notice → it shows the title and the time of the lobby's last conversation, and a dot while a notice is unread.
 - r91 261229 WEB-53✎ Moving between options by a swipe or a mark alone → also by a previous and a next button at the ends of the line of marks.

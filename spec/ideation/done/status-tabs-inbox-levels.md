@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION status-tabs-inbox-levels
-> st:ready@261229 | stage:3 | The owner sees where the project stands in three tabs and settles the inbox by level
+> st:converted@261229 | stage:3 | The owner sees where the project stands in three tabs and settles the inbox by level
 
 ## vision
 The owner said on 261229: a report is not something a person can read; judge whether it is worth keeping for search, and drop it if not. Files are kept only where they raise quality. The inbox is too hard to read and to judge.
@@ -21,6 +21,7 @@ Measured on 261229 in this project: 97 reports, 16 MB on disk. Their `decided` s
 - [o] An entry begins with why it needs a choice and what the product becomes, with the detail below
 - [o] Three answers: approve, reject, detail in Chat. Approve all for one level, never for level 1
 - [o] Guards for the answers ← accepted with the choice of b-one on 261229: the CLI puts cost, deletion, privacy and security at level 1 whatever the session says; reject on a decided line that is already built makes a request to change it; approve all first says how many stay as they are and how many become new tasks, and can be taken back; the saved lines are graded once by a session
+- [o] Tasks are written by the strongest model of the account with the most quota left, and implementation goes to fitting agents ← the owner asked for this on 261229; each task names its `run:`
 
 ## shape
 - flow: Status → Progress | Live | Change Log; menu → inbox → level → approve | reject | Chat
@@ -34,9 +35,8 @@ Measured on 261229 in this project: 97 reports, 16 MB on disk. Their `decided` s
 - -
 
 ## domains
-- [o] ARCH: session reports removed, level and wording of an inbox line
-- [o] WEB: WEB-43, WEB-44, WEB-45, WEB-48, WEB-54, WEB-55
+- [o] ARCH: session reports removed, level and wording of an inbox line (ARCH-47, ARCH-48, ARCH-49) →ARCH
+- [o] WEB: WEB-43, WEB-44, WEB-45, WEB-48, WEB-54, WEB-55, and the chevron as WEB-63 →WEB
 
 ## open
-- Which inbox layout? → b-one
-- Tasks are written by the strongest model of the account with the most quota left, and implementation goes to fitting agents ← the owner asked for this on 261229
+- -
