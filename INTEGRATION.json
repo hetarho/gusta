@@ -2050,8 +2050,8 @@
   },
   "gate": {
     "token": "4e29e061-8b94-4845-bc9b-23dd1fb88495",
-    "owner": "web-paste-image",
-    "ownerId": "4204f02d49ee6d6f53d0c131",
+    "owner": "diffdef",
+    "ownerId": "47127f2271cdfe07fb16d105",
     "via": "merge",
     "land": "develop",
     "base": "9a3f79158bb8ce35a1c6adafa0cac74d7f3e32b0",
@@ -2066,7 +2066,7 @@
       "pid": 2009055
     },
     "phase": "verified",
-    "signal": "2026-12-29T02:45:27.200Z",
+    "signal": "2026-12-29T02:45:36.397Z",
     "cohort": [
       {
         "id": "47127f2271cdfe07fb16d105",
@@ -2185,6 +2185,13 @@
     "ciCommands": [],
     "landings": [
       "17629da8e139e70acef62963d77965ab5d2fdf51"
+    ],
+    "adopted": [
+      {
+        "from": "web-paste-image",
+        "by": "diffdef",
+        "at": "2026-12-29T02:45:36.397Z"
+      }
     ]
   },
   "history": [
