@@ -300,3 +300,17 @@ test('A different default provider previews the old chat and keeps a home reques
   await choose(first, /Prior discussion/)
   assert.match(first.page.content, /Continue discussion/)
 })
+
+test('Chat names the planning agent of a Yammy run on its messages (ARCH-51)', async t => {
+  const { root, temporary } = await project(t)
+  const { env } = await fakeCoordinator(temporary, 'codex')
+  const store = await openConversation(root)
+  for (const [request, authors] of [['The owner asks'], ['The agent asks', ['planner']]]) {
+    const history = { id: randomUUID(), previous: (await store.context(root)).last, provider: 'codex', request, answer: 'Answered', ...(authors ? { parts: [{ messages: [request], authors, text: 'Answered' }] } : {}) }
+    await store.append({ user: request, answer: 'Answered', provider: 'codex', history })
+  }
+  const ui = await createMenu({ targetRoot: root, env })
+  await press(ui, 'return')
+  assert.match(ui.page.content, /› (You|나) +The owner asks/)
+  assert.match(ui.page.content, /› (planning agent|기획 에이전트) +The agent asks/)
+})

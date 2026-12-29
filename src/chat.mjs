@@ -6,8 +6,7 @@ import { conversationGuard } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings } from './settings.mjs'
 import { translator } from './ui-language.mjs'
-
-export const yammyCommand = /^\/gusta-yammy(?=\s|$)/u
+import { yammyCommand } from './yammy-command.mjs'
 
 function help(t, inline) {
   return [
@@ -176,6 +175,34 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     last = visible(text, t)
     return last
   }
+  // Where the Yammy run of the project is recorded, once a message of the owner has looked it up.
+  let planner
+  // The owner's word to the coordinator takes the conversation over from the planning agent of a Yammy run (ARCH-51). The
+  // web's chat shows whole answers, and its server has done this before a message comes here.
+  async function takeOver() {
+    if (whole || !conversation?.id) return
+    const { limitsRuntime } = await import('./provider-limits.mjs')
+    const runtime = await limitsRuntime(project)
+    if (!runtime) return
+    const yammy = await import('./yammy-run.mjs')
+    planner = { runtime, yammy }
+    if (yammy.heldByPlanner(await yammy.readYammyRun(runtime), conversation.id)) await yammy.changeYammyRun(runtime, 'take', { conversation: conversation.id })
+  }
+  function notSent(error) {
+    const refused = new SkillPackageError(t(`The message was not sent: the Yammy run could not be ended. ${error.message}`, `Yammy 실행을 끝내지 못해 메시지를 보내지 않았습니다. ${error.message}`))
+    refused.failure = { kind: 'take-over' }
+    return refused
+  }
+  // For a message of the owner that is sent while it has to wait or be passed: the planning agent leaves now, not once
+  // the message is read. null: nothing to take over, so the caller goes on at once. Else a promise that rejects when the
+  // run cannot be ended: the message is then not kept. `images`: how many go with it. Images alone are a message too.
+  function claim(text, images = 0) {
+    const message = typedText(text)
+    if (!planner || !message && !images || message.startsWith('/') || !planner.yammy.mayBeHeld(planner.runtime, conversation.id)) return null
+    // A message that holds a secret is refused where it is read: it takes nothing over.
+    try { guardText(message, checked) } catch { return null }
+    return takeOver().catch(error => { throw notSent(error) })
+  }
   async function ask(request, shared, signal, yammy = false, images = [], running, onReady, { author = OWNER, again = false } = {}) {
     // First of all: a message that holds a secret is never kept, also when no tool can take it.
     const guard = checked = await conversationGuard({ root, project, guarded, env })
@@ -188,6 +215,12 @@ export function createChat({ root, project = root, guarded, whole = false, provi
       unanswered = undefined
       fail(t('Choose a coordinator first.', '대화할 조정자를 먼저 선택하세요.'))
     }
+    // Before the message goes out and is saved. A failure refuses it, because the planning agent could still write.
+    if (author === OWNER) await takeOver().catch(error => {
+      unanswered = undefined
+      if (shared) last = shared
+      throw notSent(error)
+    })
     // A turn that goes on after a restart takes the session of the turn that was cut, when its tool is still the same.
     // Otherwise the owner's message starts it as it was sent.
     const resumed = resuming
@@ -228,8 +261,8 @@ export function createChat({ root, project = root, guarded, whole = false, provi
       try { guard(note); notes += note } catch { /* Never forward a held secret. */ }
     }
     if (running) notes += '\n\n' + runningNote(running, guard)
-    // Once the planning agent wrote in the conversation, each message names its author (ARCH-51). A command stays first.
-    const named = author === PLANNER || history.some(entry => entry.author)
+    // Once another than the owner wrote in the conversation, each message names its author (ARCH-51). A command stays first.
+    const named = author !== OWNER || history.some(entry => entry.author)
     if (taking) taking.named = named
     const put = text => named && !yammy ? [text, shared, signal, history, images, { author, notes, again }]
       : [text + (named ? '\n\nThe owner wrote this command.' : '') + notes, shared, signal, history, images]
@@ -411,6 +444,7 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     // `{ tool, id, plain }`: the next turn goes on in the native session `id` of `tool` (WEB-9).
     // `plain` is sent instead when that tool does not answer the turn or refuses the session.
     resume(given) { resuming = given },
+    claim,
     pass,
     openText,
     endedAnswer,

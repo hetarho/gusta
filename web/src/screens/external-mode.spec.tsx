@@ -148,7 +148,7 @@ it('keeps a room in scope with its commands and no setting', async () => {
   const line = app.host.querySelector('.conversation-heading p')!;
   expect(line.textContent).toBe('Idle');
   expect(line.querySelector('button')).toBeNull();
-  for (const name of ['Start Yammy', 'Approve', 'Decline', 'The first', 'Attach photos', 'Send',
+  for (const name of ['Yammy now', 'Approve', 'Decline', 'The first', 'Attach photos', 'Send',
     'Chat', 'Showcase', 'Status']) expect(buttons(), name).toContain(name);
   expect(buttons()).not.toContain('Room menu');
   // One sketch of the room waits: the word of its view carries the count.
@@ -163,11 +163,11 @@ it('keeps a room in scope with its commands and no setting', async () => {
   expect(app.host.querySelector('[role="alert"], .always-allowed')).toBeNull();
 
   // Yammy asks the room for no setting: every scope is offered, the narrowest and shortest chosen.
-  await app.click('Start Yammy');
+  await app.click('Yammy now');
   expect(app.post).not.toHaveBeenCalled();
   expect(document.querySelectorAll('[role="dialog"] input[type="radio"]')).toHaveLength(9);
   await pressIn('Start');
-  expect(app.post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'send', text: '/gusta-yammy 1h level:performance' });
+  expect(app.post).toHaveBeenCalledWith('/api/rooms/sample/yammy', { hours: 1, level: 'performance' });
 
   await press(viewTab('Sketch'));
   expect(app.host.querySelector<HTMLAnchorElement>('.exhibit a')!.href).toBe('https://topic.example.test/a.html');

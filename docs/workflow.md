@@ -19,7 +19,7 @@ GUSTA는 제품을 만드는 프로덕트 엔지니어를 위한 kit입니다. �
 사용자 명령은 `/gusta`와 `/gusta-yammy` 두 개입니다(Codex는 `$gusta`·`$gusta-yammy`).
 
 - `/gusta`와 `/gusta 남은 작업 해줘`는 남은 구현을 찾습니다. “남은 작업 알아서 해줘”도 기존 작업을 실행합니다.
-- `/gusta-yammy`는 [정해진 시간과 범위 안에서 개선안을 모읍니다](self-improve.md). 기존 `/gusta 알아서 해줘`도 같은 흐름입니다. 검토를 마친 개선안 중 사용자가 고른 것만 반영합니다.
+- `/gusta-yammy`는 [기획 에이전트가 제안 하나를 만드는 실행](self-improve.md)을 바로 시작합니다. 기존 `/gusta 알아서 해줘`도 같은 흐름입니다. 간격은 `yammy-interval`(기본 `off`)로 정하고, 실행의 대화에 글을 쓰면 넘겨받습니다. 사용자가 채택한 것만 반영합니다.
 - 새 요구사항은 함께 기획해 결정과 태스크까지 만듭니다. “지금 바로 구현해줘”를 덧붙이면 필요한 기획을 첫 단위에 맡기고 이어서 구현합니다.
 - 목적이 갈릴 때만 `vibe status --section route`로 맥락을 확인하고 원하는 결과를 한 번 묻습니다. 스킬 이름을 직접 지정해도 됩니다.
 
@@ -38,7 +38,8 @@ Claude Code의 `/` 메뉴와 Codex의 `$` 목록에는 두 진입점만 보입�
 | `gusta-doc-review` | SSOT 정리 | 편집자 | 기존 SSOT를 의미 보존 원칙 아래 정리 — 복합 결정 분해, 과거 흔적·중복 제거. 정책이 바뀌어야 하는 문제는 `gusta-update-ssot`로 넘김 | 다듬어진 `spec/ssot/*.md` (rev 불변) |
 | `gusta-create-narrative` | spec을 이야기로 읽기 | 작가 | spec 전체를 사람이 읽기 좋은 한국어 이야기로 엮음 | `spec/NARRATIVE.md` |
 | `gusta-improve` | 측정해서 고르는 큰 리팩터링·개선 | 큰 개선 진행자 | 대상(지시, 없으면 `vibe observe show`·보류 review finding·parked) → 가설 2~3개와 모델 없이 재는 지표로 거르기 → 기준선+가설 변형 worktree → 같은 작업을 번갈아 반복 실행(`vibe ab bench`) → 비교표, 고른 안은 review 문서에 근거와 함께 → gusta-sketch 태스크화 | review 문서 + 측정 수치 |
-| `gusta-yammy` → `gusta-self-improve` | “알아서 해줘”·자율 개선 | 개선 조정자 | 탐색·구현·독립 검토를 예산 안에서 반복하고 사용자가 고른 안만 통합 브랜치에 병합 | `yammy/<tag>/<번호>` 원격 작업 사본·검토 근거 |
+| `gusta-yammy` | “알아서 해줘”·자율 개선 | Yammy 실행의 조정자 | 기획 에이전트와 대화해 제안 하나를 동작하는 결과까지 만들고 봐 달라고 함. 채택한 것만 반영 | 기획 기록·와이어프레임·실행의 브랜치 |
+| `gusta-self-improve` | 저장된 후보 고르기 | 선택 진행자 | 이전 실행이 저장한 후보 중 사용자가 고른 안만 검증해 반영 | `yammy/<tag>/<번호>` 원격 작업 사본·검토 근거 |
 | `gusta-self-improve-remote` | 알아서 찾아 고치기 — PR | 개선 조정자 | 실행 기록·코드·업무 흐름에서 문제 발견 → 제한된 측정·구현 → 별도 세션 검토 → PR. 큰 변화는 사람 판단 | 기존 review·task + 개선 PR |
 | `gusta-create-toolkit` | 툴킷 만들기 | 툴킷 저작자 | 이 프로젝트의 시행착오(`toolkit harvest`)를 교훈 기록으로 정리해 사용자가 고른 것만, 처음 하는 세션이 헤매지 않을 태스크 템플릿으로 새로 씀. lint → 패키지만 받은 새 세션의 읽기 → verify로 확인. 이 프로젝트는 읽기만 함(공통 규칙 없음) | 툴킷 패키지 폴더(`toolkit.json`·템플릿·files) |
 | `gusta-init` | 첫 설정 | 설정 인터뷰 | 브랜치 전략(개발 브랜치를 운영하는지 — land·병합 방식·push·배포 브랜치·기획 브랜치), 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록 중 미정인 것만 묻고 저장. 다른 스킬도 미정이면 먼저 이리로 보냄 | `spec/SETTINGS.md` |
@@ -226,8 +227,8 @@ gusta vibe ab run compare --all --prompt-dir approaches --share a:c:src/normaliz
 ```text
 /gusta   → 남은 구현을 찾아 실행
 /gusta 남은 작업 해줘   → 남은 구현을 찾아 실행
-/gusta-yammy   → 설정 시간과 범위에서 개선 후보 만들기
-/gusta-yammy 1번과 3번만 반영해줘   → 고른 두 후보만 검증해 반영
+/gusta-yammy   → 설정 시간과 범위에서 제안 하나 만들기
+/gusta-yammy 1번과 3번만 반영해줘   → 이전에 저장된 후보 중 두 개만 검증해 반영
 /gusta 목록에 필터가 필요해   → 함께 기획해 결정과 태스크 저장
 /gusta 필터를 바로 구현해줘   → 첫 단위에서 필요한 기획을 갱신하고 바로 구현
 /gusta <slug> 기획 이어가기   → 기획한 주제로 돌아가기

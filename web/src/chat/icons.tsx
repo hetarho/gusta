@@ -31,6 +31,14 @@ export const NewConversationIcon = () => <Icon><path d="M12 5v14M5 12h14" /></Ic
 
 export const CloseIcon = () => <Icon><path d="m6 6 12 12M18 6 6 18" /></Icon>;
 
+/** Two sheets, one over the other. */
+export const CopyIcon = () => (
+  <Icon>
+    <rect x="9" y="9" width="12" height="12" rx="2" />
+    <path d="M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2" />
+  </Icon>
+);
+
 /** A conversation. */
 export const TalkIcon = () => <Icon><path d="M20 15a3 3 0 0 1-3 3h-6l-5 3.5V18a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3z" /></Icon>;
 

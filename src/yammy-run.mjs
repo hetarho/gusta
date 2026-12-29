@@ -1,6 +1,7 @@
 // The one Yammy run of a project (ARCH-50, ARCH-51): its start, conversation, deadline, state and the planning agent's
 // next message, in one file of the clone. Saved candidates of earlier improvement runs are vibe-yammy.mjs's.
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { agentCatalog } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
@@ -63,6 +64,14 @@ export const readYammyRun = async (runtime, { now = Date.now } = {}) => settle(a
 
 // Whether the planning agent holds a conversation: from the start of its run until the owner writes there (ARCH-51).
 export const heldByPlanner = (state, conversation) => Boolean(conversation) && state.held.includes(conversation)
+// Whether there may be something to take over there, for a caller that has to answer at once. A record that cannot be read
+// says yes: the take-over itself tells why.
+export function mayBeHeld(runtime, conversation) {
+  try {
+    const state = JSON.parse(readFileSync(runFile(runtime), 'utf8'))
+    return state.schemaVersion !== 1 || heldByPlanner({ ...empty(), ...state }, conversation)
+  } catch (error) { return error.code !== 'ENOENT' }
+}
 // The same for the conversation a command runs in. A command without one is the owner's. A run file that cannot be read
 // throws, so nothing is recorded there either.
 export async function heldHere(runtime, env = process.env) {
@@ -160,8 +169,8 @@ function seeInterval(state, value, at) {
   if ((state.interval?.value ?? 'off') !== value) state.interval = { value, seenAt: iso(at) }
 }
 
-// What each step does to the record inside its transaction. next, deliver, work, pick, unpick, hold and release belong to
-// the code around the talk and have no command.
+// What each step does to the record inside its transaction. next, answer, deliver, note, work, pick, unpick, hold and release
+// belong to the code around the talk and have no command.
 const CHANGES = {
   async start(state, { conversation = null, hours, level, focus = null, interval }, at, facts) {
     if (interval !== undefined) {
@@ -174,13 +183,13 @@ const CHANGES = {
     if (heldByPlanner(state, conversation)) return refuse('held', find(state, { conversation }))
     if (state.run) {
       // With its works: the caller may stop them only after the next run started.
-      const { id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works } = state.run
-      const runs = [{ id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works }, ...state.earlier]
+      const { id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works, asked, settled, told } = state.run
+      const runs = [{ id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works, asked, settled, told }, ...state.earlier]
       state.earlier = runs.filter((run, index) => waits(run) || index < YAMMY_RUN.earlier)
     }
     state.run = { id: randomUUID(), conversation, startedAt: iso(at), deadline: iso(at + hours * 3600000), hours, level, focus,
       state: 'working', reason: null, detail: null, endedAt: null, title: null, closed: false, takenAt: null, refused: false,
-      landTip: await facts.landTip(), works: [], next: null }
+      landTip: await facts.landTip(), works: [], next: null, talk: [] }
     if (conversation) state.held.push(conversation)
     return { ok: true, run: state.run }
   },
@@ -190,15 +199,17 @@ const CHANGES = {
     return { ok: true, run }
   }),
   // The work runs the run started are in `run.works`: the caller stops them. A run that stopped already gives them again.
-  // The owner alone stops the run of a conversation without its id.
+  // The owner alone stops the run of a conversation without its id. `asking`: the coordinator of a complete run still writes
+  // the request to the owner, as the server alone knows. A run whose request is settled is over.
   stop(state, input, at) {
     if (!input.id && input.reason !== 'owner') return refuse('no-id')
     const run = find(state, input)
     if (run?.state === 'stopped') return { ok: true, run }
-    return whileWorking(run, () => {
+    const stop = () => {
       end(run, 'stopped', at, { reason: input.reason, detail: short(input.detail) || null })
       return { ok: true, run }
-    })
+    }
+    return input.asking && run?.state === 'complete' && !run.settled && !run.told && !run.takenAt ? stop() : whileWorking(run, stop)
   },
   // The owner wrote in the conversation. It is theirs from here on, also when its run ended before or is not on record.
   // A take-over that names an earlier run leaves the conversation to the run that started there after it.
@@ -231,16 +242,37 @@ const CHANGES = {
     seeInterval(state, interval, at)
     return { ok: true, ...await dueness(state, interval, at, facts) }
   },
-  // The planning agent's next message. One that is not delivered yet is given again and never replaced.
+  // The planning agent's next message. One that is not delivered yet is given again and never replaced. `talk` keeps
+  // every message of the run with who wrote it: the planning agent or the coordinator.
   next: (state, input, at) => ofRun(state, input, (run) => {
-    if (!run.next || run.next.delivered) run.next = { id: randomUUID(), text: input.text, at: iso(at), delivered: false }
+    if (!run.next || run.next.delivered) {
+      run.next = { id: randomUUID(), text: input.text, ...(input.pick ? { pick: input.pick } : {}), at: iso(at), delivered: false }
+      run.talk = [...run.talk ?? [], { by: 'planner', text: input.text }]
+    }
     return { ok: true, next: run.next }
+  }),
+  // The coordinator's answer to the last message, which it has therefore read. Without a text nothing changes.
+  answer: (state, input) => ofRun(state, input, (run) => {
+    if (input.text && run.next) run.next.delivered = true
+    if (input.text) run.talk = [...run.talk ?? [], { by: 'coordinator', text: input.text }]
+    return { ok: true, run }
   }),
   deliver: (state, input) => ofRun(state, input, (run) => {
     if (run.next?.id !== input.message || run.next.delivered) return refuse('no-message', run)
     run.next.delivered = true
     return { ok: true, next: run.next }
   }),
+  // What was done for a run that ended, each once over a restart. `asked`: the coordinator got the line that asks it for the
+  // request to the owner. `settled`: that request goes out now, and no Stop comes before it any more. `told`: the
+  // conversation has its last message, and the owner the notice of it. `state`: the run ended so for the caller. One that
+  // was stopped meanwhile has another last message.
+  note(state, input) {
+    const run = input.id ? find(state, input) : null
+    if (!run) return refuse('no-run')
+    if (input.state && run.state !== input.state) return refuse('ended', run)
+    for (const mark of ['asked', 'settled', 'told']) if (input[mark]) run[mark] = true
+    return { ok: true, run }
+  },
   // The planning agent's pick of a wireframe or a variant. It settles nothing (ARCH-51). By the id of its run while that
   // works, or for a command of the conversation as long as the planning agent holds it.
   pick(state, input) {
@@ -319,8 +351,9 @@ export function refuseRunOptions(options) {
   if (extra.length) fail(`vibe yammy ${options.step ?? ''}에 쓸 수 없는 옵션입니다: ${extra.map((name) => `--${name}`).join(', ')}`)
 }
 
-export async function vibeYammyRun(options = {}, { now = Date.now, env = process.env, catalog } = {}) {
+export async function vibeYammyRun(options = {}, { now = Date.now, env = process.env, catalog, ...deps } = {}) {
   const { step, targetRoot, remote, json, ...rest } = options
+  if (step === 'run-next') return (await import('./yammy-planner.mjs')).yammyNext(options, { now, env, catalog, ...deps })
   if (!Object.hasOwn(STEPS, step)) fail(`vibe yammy ${Object.keys(STEPS).join('|')}`)
   const extra = Object.keys(rest).filter((name) => !STEPS[step].includes(name))
   if (extra.length) fail(`vibe yammy ${step}에 쓸 수 없는 옵션입니다: ${extra.map((name) => `--${name}`).join(', ')}`)

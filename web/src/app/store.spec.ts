@@ -800,39 +800,6 @@ it('empties one room from its stream’s ready and empty history and leaves anot
   expect(store.getState().drafts).toMatchObject(Object.fromEntries(streams.map((stream) => [stream, `Draft of ${stream}`])));
 });
 
-// A room with an earlier conversation, and posts that answer when the test says so.
-async function startingAnew() {
-  let emit!: Parameters<Transport['events']>[2];
-  let connection!: Parameters<Transport['events']>[3];
-  const answers: { path: string; body: unknown; resolve: () => void; reject: (error: Error) => void }[] = [];
-  const post = vi.fn((path: string, body: unknown) => new Promise((resolve, reject) => {
-    answers.push({ path, body, resolve: () => resolve({}), reject });
-  }));
-  let now = 0;
-  const store = createStore({
-    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true }
-      : path === '/api/rooms' ? [{ id: 'one', name: 'One', state: 'idle', status: '' }] : []) as T,
-    post: post as Transport['post'],
-    del: async () => { throw new HttpError(404, null); },
-    events: (_streams, _id, onEvent, onState) => { emit = onEvent; connection = onState; onState('online'); return () => {}; },
-  }, undefined, { clock: () => now });
-  await store.start();
-  const view = { id: 'one', stream: 'room:one' };
-  let id = 0;
-  const frame = (data: ChatFrame) => emit({ id: ++id, stream: view.stream, kind: 'frame', data });
-  frame({ type: 'history', messages: [{ who: 'user', text: 'Earlier' }] });
-  return {
-    store, view, frame, post, answers, connection: (state: Parameters<typeof connection>[0]) => connection(state),
-    advance: (ms: number) => { now += ms; },
-    send(text: string) {
-      store.editDraft(view.stream, text);
-      return store.send(view);
-    },
-    shown: () => shownConversation(store.getState(), view.stream)!.messages.map(({ text }) => text),
-    posted: () => answers.map(({ path, body }) => (body as { text?: string }).text ?? path.split('/').at(-1)),
-  };
-}
-
 // A page on a server with several conversations per place. A request can be held or refused by its path.
 async function conversing({ external, storage, streams = ['lobby', 'room:one'], prepare, older, client, answers = {} }: {
   external?: boolean | { lobby: boolean }; storage?: Pick<Storage, 'getItem' | 'setItem'>; streams?: string[];
@@ -2300,35 +2267,6 @@ it('writes nothing about conversations on the device of an external session', as
   expect(setItem).not.toHaveBeenCalled();
 });
 
-it('keeps a Yammy message marked after a lost answer, then lets it leave the input box alone and reopens its sheet', async () => {
-  vi.useFakeTimers();
-  try {
-    const { store, frame, answers, view, advance } = await startingAnew();
-    const openSheet = () => {
-      void store.openYammy(view);
-      const { request } = answers.at(-1)!.body as { request: number };
-      answers.at(-1)!.resolve();
-      frame({ type: 'setup', request, result: { levels: ['ux'], yammyLevel: 'ux' } });
-    };
-    const choices = { hours: 2, level: 'ux', text: 'speed' };
-    openSheet();
-    void store.startYammy(view, choices);
-    expect(store.getState().yammy).toEqual({});
-    answers.at(-1)!.reject(new Error('cut off'));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(store.getState().outbox[view.stream]).toMatchObject([{ state: 'unsure', origin: 'yammy' }]);
-    advance(OUTBOX.settleMs);
-    await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
-    expect(store.getState()).toMatchObject({
-      outbox: {}, drafts: { [view.stream]: '' }, yammy: { [view.stream]: { choices } },
-    });
-    // The echo that comes late says that the run was taken after all.
-    frame({ type: 'start', text: '/gusta-yammy 2h level:ux\nspeed' });
-    expect(store.getState().yammy).toEqual({});
-    expect(store.getState().drafts[view.stream]).toBe('');
-  } finally { vi.useRealTimers(); }
-});
-
 const external = {
   none: { plane: 'external', state: 'none', language: 'en' },
   waiting: {
@@ -3094,30 +3032,6 @@ it('returns a command with its reason when no frame comes in time, and does not 
   await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
   expect(post).toHaveBeenCalledOnce();
   expect(await send('/status')).toBe(true);
-});
-
-it('keeps a Yammy run behind a message whose turn has not shown, then reopens its sheet with the choices', async () => {
-  const { store, frame, answers, posted, send, view } = await startingAnew();
-  frame({ type: 'ready', waiting: true });
-  void store.openYammy(view);
-  const { request } = answers[0]!.body as { request: number };
-  answers[0]!.resolve();
-  frame({ type: 'setup', request, result: { levels: ['ux'], yammyLevel: 'ux' } });
-  const sent = send('Start a turn');
-  await settled();
-  answers.at(-1)!.resolve();
-  expect(await sent).toBe(true);
-  const before = posted().length;
-  const choices = { hours: 2, level: 'ux', text: 'speed' };
-  const run = store.startYammy(view, choices);
-  await settled();
-  expect(posted()).toHaveLength(before);
-  frame({ type: 'start', text: 'Start a turn' });
-  await run;
-  expect(posted()).toHaveLength(before);
-  expect(store.getState()).toMatchObject({
-    outbox: {}, drafts: { [view.stream]: '' }, yammy: { [view.stream]: { choices, error: { text: expect.stringMatching(/working/) } } },
-  });
 });
 
 it('leaves no command behind whose notice came before the answer', async () => {

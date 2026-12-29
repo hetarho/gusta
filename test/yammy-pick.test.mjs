@@ -4,6 +4,7 @@ import { mkdir, readFile, rm, writeFile, access } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
+import { buildCatalog } from '../src/agent-catalog.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { abKeep, abStart, abStop } from '../src/vibe-ab.mjs'
 import { choices, settleByRecord } from '../src/choices.mjs'
@@ -74,6 +75,35 @@ test('a pick in the conversation of a run is provisional, and every wireframe, v
   // An empty option removes the pick.
   assert.equal((await say({ option: '' })).pick, null)
   assert.deepEqual(await picks(), [{ kind: 'showcase', slug: 'sample', option: 'b' }])
+  await untouched()
+})
+
+test('without a server run-next records the pick of a message once it is answered, when its option is in a topic of the run', async (t) => {
+  const { root, runtime, picks, untouched } = await project(t)
+  const { run: { id } } = await readYammyRun(runtime), file = path.join(runtime, 'answer.txt')
+  await writeFile(file, 'Done.')
+  let count = 0
+  const next = async (pick, options = {}) => {
+    const receipt = await vibeYammyRun({ step: 'run-next', targetRoot: root, id, ...options }, { env: {}, isolate: async () => [], flags: async () => [],
+      catalog: async (policy) => buildCatalog({ codex: { installed: true, loggedIn: true, models: [{ model: 'one', efforts: ['high'] }] } }, policy.tools),
+      inspect: async () => ({ providers: [{ provider: 'codex', compatible: true }] }), taste: async () => ({ vision: [], project: [], global: [] }),
+      execute: async () => ({ action: 'say', text: `message ${++count}`, pick, reason: 'next' }) })
+    assert.equal(receipt.action, 'say', JSON.stringify(receipt))
+  }
+  await next({ kind: 'sketch', slug: 'sample', option: 'Grid' })
+  // Not answered yet: the coordinator may not have read it.
+  assert.deepEqual(await picks(), [])
+  await next({ kind: 'showcase', slug: 'sample', option: 'b' }, { file })
+  assert.deepEqual(await picks(), [{ kind: 'sketch', slug: 'sample', option: 'grid' }])
+  await next({ kind: 'showcase', slug: 'sample', option: 'f' }, { file })
+  const both = [{ kind: 'sketch', slug: 'sample', option: 'grid' }, { kind: 'showcase', slug: 'sample', option: 'b' }]
+  assert.deepEqual(await picks(), both)
+  // An option that is not there, then a topic of the owner's own.
+  await next({ kind: 'sketch', slug: 'sample', option: 'rows' }, { file })
+  assert.deepEqual(await picks(), both)
+  await changeYammyRun(runtime, 'release', { slug: 'sample' })
+  await next(null, { file })
+  assert.deepEqual(await picks(), both)
   await untouched()
 })
 

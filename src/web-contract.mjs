@@ -102,12 +102,24 @@ import { ENV } from './env-names.mjs'
  *
  * An external session does not reach the route and gets no event (WEB-32).
  *
+ * @typedef {{conversation: string, deadline: string, step: string}} YammyNow the Yammy run that works in a room (WEB-64). `deadline`:
+ *   ISO time of its time limit. `step`: one of CONTRACT.yammySteps. A client shows its band and its Stop by it, which is the
+ *   frame `stopRun` with that `conversation`. The conversation is `working` meanwhile, and `idle` while the run waits in a
+ *   held room: the update of the project's GUSTA does not wait for it.
+ *   `POST /api/rooms/:id/yammy` with `{ hours?, level?, text? }` starts one and answers the ConversationPage of its new
+ *   conversation. `hours`: one of CONTRACT.yammyHours or the project's `yammy-hours`, which is also meant without it. `text`:
+ *   as long as a message may be. A refusal carries `reason`, one of CONTRACT.yammyRefusals: `value` (400), `failed` (424, and
+ *   409 in a project without Git), and with 409 `held`, `quota` (no allowed account can run now) and `working`, with the
+ *   `conversation` of that run. The frame `send` with `/gusta-yammy <text>` does the same and answers the state of the room with
+ *   its `yammy`.
+ *   The coordinator's request links the Showcase view as `/rooms/<room id>?view=showcase&topic=<slug>`.
+ *
  * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the
  *   one used last without it. An id of no conversation of the room is refused with 404 where a client sends it.
- * @property {() => Promise<{id: string, name: string, state: RoomState, status: string, kit: KitState | null, lastChat: string | null, result: number | null}[]>} list
+ * @property {() => Promise<{id: string, name: string, state: RoomState, status: string, kit: KitState | null, yammy: YammyNow | null, lastChat: string | null, result: number | null}[]>} list
  *   `lastChat`: ISO time of the newest message of the room (WEB-10), null without one or when its conversations cannot be
  *   read. `result`: event id of the newest ended turn or run of the room's conversations, null without one. The `rooms`
- *   event carries neither: a client reads the list again after one.
+ *   event carries neither: a client reads the list again after one. It carries `yammy`, null without a run that works.
  * @property {(id: string) => RoomState} state the most urgent one of its conversations, as in `list`
  * @property {(id: string) => Promise<KitState | null>} kit reads the project's GUSTA again
  * @property {<T>(id: string, change: (kit: KitState | null, tool?: string) => Promise<T>, tool?: string) => Promise<T>} changeKit
@@ -165,7 +177,7 @@ import { ENV } from './env-names.mjs'
  * @property {string} [answer]
  * @property {'failed' | 'stopped' | 'cut'} [ended]
  * @property {string} [written] of an ended turn: the answer text written until then. Its `answer` frame has it too.
- * @property {{messages: string[], authors?: ('owner' | 'planner')[], text?: string, at?: string, told?: string[]}[]} [parts] of a turn whose session read more than one message
+ * @property {{messages: string[], authors?: ('owner' | 'planner' | 'server')[], text?: string, at?: string, told?: string[]}[]} [parts] of a turn whose session read more than one message
  *   or answered more than once: the messages it read together, then what it wrote after reading them, if anything, and
  *   `at`, when (ARCH-13). An answer that followed the end of background work has no message. While the turn works, the frame
  *   `answered` { text, at } tells each answer that ends before the turn does, and later `progress` frames have only the text after it. The last `text` of an ended turn is
@@ -173,9 +185,12 @@ import { ENV } from './env-names.mjs'
  *   turn works, the `passed` frame with `read` has as `written` what was written since the read before it, and later
  *   `progress` frames have only the text after it. A saved turn of one message has them too when the server told a line while it
  *   worked: `told` has the lines told after the messages of the part, shown between them and `text` (WEB-48).
- *   So has one whose message the planning agent of a Yammy run wrote (ARCH-51): `authors` has the author of each message of
- *   the part. Without it all are the owner's. The `start`, `passed` and `waiting` frames that carry the text of a message
- *   have its `author`, absent for the owner. The server alone sets it.
+ *   So has one whose message the planning agent of a Yammy run wrote (ARCH-51), or the server itself, which asks for the
+ *   request to the owner (ARCH-50): `authors` has the author of each message of the part. Without it all are the owner's.
+ *   The `start`, `passed` and `waiting` frames that carry the text of a message have its `author`, absent for the owner. The
+ *   server alone sets it.
+ * @property {string} [message] the id that the server gave the message of another author that began the turn. The `start`
+ *   frame has it too.
  * @property {string[]} [told] the lines the server told between the turn before and this one, shown before it (WEB-48)
  *
  * @typedef {{conversations: ConversationRecord[], next: string | null, last: string | null, at: number}} ConversationList
@@ -218,6 +233,10 @@ import { ENV } from './env-names.mjs'
  *   the tool reported one. `model` and a ModelRequest keep the tool's own name.
  * @property {{model: string, name: string}} [ran] the model of the last turn of `tool` since the server started, as its
  *   `answer` frame named it, and what a screen shows for it
+ *
+ * @typedef {{at: number, minutes: number, least?: true}} PromptCache how long the next message still reads the prompt cache
+ *   (WEB-65). An `answer` frame has it as `cache`, only beside its `model` and only when it is known. `at`: the time of the
+ *   tool's last response in ms. `least`: the lifetime is at least `minutes`, else it is `minutes`. No external session gets it.
  *
  * @typedef {object} Account one row of `GET /api/accounts` and of `POST /api/accounts/refresh` (WEB-10). The first
  *   asks each account by its tool's command that calls no model. The second reads every account once (ARCH-16), and a

@@ -100,7 +100,7 @@ export function create(context) {
     asked.add(id)
     return starts
   }
-  // `<project id>/<run id>` of each loop run whose end was told.
+  // `<project id>/<run id>` of each loop run and each Yammy run whose end was told.
   const endedRuns = new Set()
   for (const event of journal.since(0)) {
     if (event.stream === 'lobby' && event.kind === 'notice' && event.data?.run) endedRuns.add(`${event.data.project?.id}/${event.data.run}`)
@@ -220,7 +220,8 @@ export function create(context) {
     return true
   }
 
-  async function handle(event) {
+  // `planned`: the event belongs to a Yammy run, which has one notice of its own at its end (WEB-64).
+  async function handle(event, planned) {
     if (event.stream === 'system') {
       const data = event.data ?? {}
       if (event.kind === 'accounts') endRejected(data)
@@ -306,11 +307,16 @@ export function create(context) {
       if (state.active) { state.turnNotice = true; alert = 'failed' }
       kind = 'stopped'; text = frame.text
     } else return
+    if (planned) return
     const project = await services.projects?.find(id)
     if (project) await post(project, kind, text, event.at, { conversation: event.conversation, alert })
   }
   const enqueue = task => { queue = queue.then(task).catch(error => { process.emitWarning(`Notice processing failed: ${error.message}`) }) }
-  const unsubscribe = journal.subscribe(event => enqueue(() => handle(event)))
+  // Asked at the event: when its turn in the queue comes, the run can have ended.
+  const unsubscribe = journal.subscribe(event => {
+    const planned = event.kind === 'frame' && event.stream.startsWith('room:') && Boolean(services.yammy?.speaks(event.stream.slice(5), event.conversation))
+    enqueue(() => handle(event, planned))
+  })
   const signInCheck = setInterval(() => {
     if (services.accounts && rejected.size) enqueue(async () => { for (const entry of [...rejected.values()]) await signedInAgain(entry) })
   }, NOTICE.signInCheckMs)
@@ -339,6 +345,19 @@ export function create(context) {
         endedRuns.add(key)
       })
       await queue
+    },
+    // A Yammy run ended (WEB-64), told once for each run. `asks`: it is complete and `text` is its request to the owner, a
+    // question of the room. Otherwise it stopped. Throws when the notice could not be posted.
+    async yammy(project, { run, conversation, text, asks = false }) {
+      const room = await services.projects?.find(project), key = `${room?.id}/${run}`
+      if (!room) return
+      enqueue(async () => {
+        if (endedRuns.has(key)) return
+        await post(room, asks ? 'question' : 'done', summary(text), new Date((context.clock ?? Date.now)()).toISOString(), { conversation, alert: asks ? 'question' : 'ended', run })
+        endedRuns.add(key)
+      })
+      await queue
+      if (!endedRuns.has(key)) throw new Error('The notice of the Yammy run was not posted.')
     },
     async list(after = 0) { await queue; return journal.since(after, ['lobby']).filter(event => event.kind === 'notice' && !isHiddenNotice(event)).map(withoutReport) },
     async dispose() { if (!disposed) { disposed = true; clearInterval(signInCheck); unsubscribe(); await queue } },

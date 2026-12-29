@@ -1,15 +1,16 @@
 import { readAsked, type AskedDefault } from '../api/asked.ts';
 import type { Attachment, ImageLimit } from '../features/attach/image';
 
-type Planner = 'planner';
-/** The author of a message as the server names it: absent for the owner, and whatever is not the owner is the planning agent. */
-export const authorOf = (author: unknown): { author?: Planner } => author === undefined || author === 'owner' ? {} : { author: 'planner' };
+type Other = 'planner' | 'server';
+/** The author of a message as the server names it: absent for the owner, and what is not known is the planning agent. */
+export const authorOf = (author: unknown): { author?: Other } => author === undefined || author === 'owner' ? {} : { author: author === 'server' ? author : 'planner' };
 
 /** `choices` are the options of a coordinator's question, `several` says that it takes more than one of them (ARCH-23). */
 export type Message = {
   who: string; text: string;
-  /** Written by the planning agent of a Yammy run (ARCH-51): `who` is `user`, and it is never the owner's word. */
-  author?: Planner;
+  /** Written by the planning agent of a Yammy run (ARCH-51), or by the server, which asks the coordinator for something:
+   * `who` is `user`, and it is never the owner's word. */
+  author?: Other;
   choices?: string[]; several?: boolean;
   /** When an answer was written, where a turn has several (ARCH-13). */
   at?: string;
@@ -40,7 +41,7 @@ export type SavedMessage = Message & { written?: string };
  * after reading them and when. An answer that followed the end of background work has no message.
  * `authors`: one for each message, absent where all are the owner's (ARCH-51).
  * `told`: the lines the server told in between, in a saved turn only. */
-export type TurnPart = { messages: string[]; authors?: ('owner' | Planner)[]; text?: string; at?: string; told?: string[] };
+export type TurnPart = { messages: string[]; authors?: ('owner' | Other)[]; text?: string; at?: string; told?: string[] };
 export type Plan = {
   /** `tasks`: how many each step covers. `done`: how many of the current step's are integrated (ARCH-8). */
   plan?: { steps: string[]; completed: number; tasks?: number[]; done?: number };
@@ -52,7 +53,7 @@ export type Plan = {
 export type RunStatus = { deadline?: string | number | null; step?: string; saved?: number; held?: number };
 export type Run = { status?: RunStatus | null; unreadable?: { reason: string }; stopFailed?: boolean; stopReason?: string };
 /** `images`: how many it carries. `photos`: those, once this page has them. Its text then names none. */
-export type Waiting = { id: string; text: string; author?: Planner; images?: number; photos?: Attachment[] };
+export type Waiting = { id: string; text: string; author?: Other; images?: number; photos?: Attachment[] };
 export type RunSummary = { saved?: { title: string }[]; held?: { item: number; reason?: string }[]; unavailable?: boolean; limit?: string };
 type Options = { text: string; options: { label: string; text?: string }[] };
 type Approval = { id: string; action?: string; work?: string; preview?: string };
@@ -61,6 +62,8 @@ export type SettingSuggestion = {
   /** The message a coordinator received: saving runs it again. */
   request: string;
 };
+/** How long the next message still reads the prompt cache (WEB-65). `at`: the time of the tool's last response in ms. */
+export type PromptCache = { at: number; minutes: number; least?: true };
 export type SetupReply = { request: number; result?: unknown; error?: string; saved?: boolean };
 
 export type Conversation = {
@@ -87,6 +90,8 @@ export type Conversation = {
   /** The tool of the latest turn that named one, and the model that the latest answer reported. */
   speaker?: string;
   ran?: { model: string; tool?: string };
+  /** Of the latest answer, with the model and the tool of that answer: a cache belongs to one model. */
+  cache?: PromptCache & { model: string; tool?: string };
   suggestion?: SettingSuggestion;
   /** The candidate an answer asked about (WEB-56). It waits for a press, whatever is sent meanwhile. */
   learned?: AskedDefault;
@@ -115,7 +120,9 @@ export type ChatFrame =
   | { type: 'plan'; snapshot: Plan }
   /** A turn without a whole answer: `written` is its kept text. `stopped` comes from a room, `cut` from a restart. */
   | { type: 'answer'; text: string; choices?: string[]; several?: boolean; error?: boolean; written?: string; stopped?: boolean; cut?: boolean;
-    parts?: TurnPart[]; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; learned?: unknown; model?: string }
+    parts?: TurnPart[]; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; learned?: unknown; model?: string;
+    /** The tool that ran `model`. The `start` frame of a lobby can name an earlier one. */
+    tool?: string; cache?: PromptCache }
   | ({ type: 'setup' } & SetupReply)
   | { type: 'questions'; questions: Conversation['questions'] }
   | ({ type: 'run'; state: string; summary?: RunSummary } & Run);
@@ -205,6 +212,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       if (frame.updated && !(state.active && last?.who === 'user' && last.text === '/clear')) return state;
       // An empty conversation has no run or model of its own: an earlier one's card and last model leave.
       return { ...state, messages: frame.messages.flatMap(({ author, ...message }) => withKeptText({ ...message, ...authorOf(author) })), partial: '', ran: frame.messages.length ? state.ran : undefined,
+        cache: frame.messages.length ? state.cache : undefined,
         showRunSummary: frame.messages.length > 0 && state.showRunSummary };
     }
     case 'start': {
@@ -270,9 +278,12 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       messages = unmarked([...messages, ...state.messages.slice(unread)], 'keep');
       // What voice mode reads: the options follow the text as a list.
       const spoken = choices ? `${frame.text}\n\n${choices.map((option) => `- ${option}`).join('\n')}` : frame.text;
+      // An answer of an earlier server names no tool.
+      const ran = frame.model ? { model: frame.model, tool: frame.tool ?? state.speaker } : undefined;
       return { ...state, partial: '', active: false, turn: undefined, approval: frame.approval,
         error: frame.error ? frame.text : undefined, suggestion: suggestionOf(frame.setting, state.asked), learned: learnedOf(frame.learned) ?? state.learned,
-        messages, returned: undefined, ran: frame.model ? { model: frame.model, tool: state.speaker } : state.ran,
+        messages, returned: undefined, ran: ran ?? state.ran,
+        cache: frame.cache && ran ? { ...frame.cache, ...ran } : undefined,
         finished, reply: shown ? { turn: finished, text: spoken } : state.reply };
     }
     case 'questions':

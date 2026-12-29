@@ -159,6 +159,17 @@ function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind
   );
 }
 
+function PastWords({ lang, row }: { lang: Language; row: PastExhibit }) {
+  return (
+    <div className="view-words">
+      <strong>{row.title}</strong>
+      <p className="type-secondary text-muted">
+        {[row.day, row.chosen ?? (row.dropped ? t(lang, 'exhibitDropped') : null)].filter(Boolean).join(' · ')}
+      </p>
+    </div>
+  );
+}
+
 function Past({ lang, kind, rows, start }: { lang: Language; kind: ExhibitKind; rows: PastExhibit[]; start?: (text: string) => void }) {
   const [open, setOpen] = useState(false);
   if (!rows.length) return null;
@@ -173,12 +184,7 @@ function Past({ lang, kind, rows, start }: { lang: Language; kind: ExhibitKind; 
           {rows.map((row) => (
             <li key={row.slug}>
               <div className="view-row">
-                <div className="view-words">
-                  <strong>{row.title}</strong>
-                  <p className="type-secondary text-muted">
-                    {[row.day, row.chosen ?? (row.dropped ? t(lang, 'exhibitDropped') : null)].filter(Boolean).join(' · ')}
-                  </p>
-                </div>
+                <PastWords lang={lang} row={row} />
                 {/* A chosen wireframe that no working variants were made of yet. */}
                 {start && kind === 'sketch' && row.chosen && row.showcase === false && (
                   <div className="chat-actions shrink-0">
@@ -224,14 +230,20 @@ function Unsaved({ lang, sketch, picks: { say, start } }: { lang: Language; sket
 /** How many topics of a view wait for a choice. */
 export const waitingCount = (view?: ExhibitView) => view?.waiting.length ?? 0;
 
-export function Exhibit({ lang, kind, view, failure, picks }: {
+export function Exhibit({ lang, kind, first, view, failure, picks }: {
+  /** The topic that a link named. One that no longer waits is never replaced by another that does. */
+  first?: string;
   lang: Language; kind: ExhibitKind; view?: ExhibitView & { unsaved?: UnsavedSketch[] }; failure?: ExhibitFailure; picks: ExhibitPicks;
 }) {
-  const [slug, setSlug] = useState<string>();
+  const [slug, setSlug] = useState(first);
   const waiting = view?.waiting ?? [];
   // The newest one, until the owner switches. One that was chosen meanwhile gives way to the newest again.
-  const topic = waiting.find((other) => other.slug === slug) ?? waiting[0];
-  const next = () => setSlug(waiting[(waiting.indexOf(topic!) + 1) % waiting.length].slug);
+  const named = waiting.find((other) => other.slug === slug);
+  const lost = Boolean(view) && first !== undefined && slug === first && !named;
+  const settled = lost ? view!.past.find((row) => row.slug === first) : undefined;
+  const topic = named ?? (lost ? undefined : waiting[0]);
+  // From a link without a waiting topic it leads to the newest one.
+  const next = () => setSlug(waiting[topic ? (waiting.indexOf(topic) + 1) % waiting.length : 0].slug);
   const { start } = picks;
   return (
     <div className="chat-scroll exhibit" data-kind={kind}>
@@ -242,9 +254,15 @@ export function Exhibit({ lang, kind, view, failure, picks }: {
       )}
       {!view && !failure && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
       {kind === 'sketch' && view?.unsaved?.map((sketch) => <Unsaved key={sketch.slug} lang={lang} sketch={sketch} picks={picks} />)}
-      {waiting.length > 1 && (
+      {lost && (
+        <section className="chat-card mx-0 shrink-0" role="status">
+          <p>{t(lang, settled ? 'exhibitLinkPast' : 'exhibitLinkGone')}</p>
+          {settled && <PastWords lang={lang} row={settled} />}
+        </section>
+      )}
+      {waiting.length > (lost ? 0 : 1) && (
         <button type="button" className="exhibit-several" onClick={next}>
-          {fill(t(lang, 'exhibitSeveral'), { count: waiting.length })}
+          {waiting.length === 1 ? t(lang, 'exhibitOneWaits') : fill(t(lang, 'exhibitSeveral'), { count: waiting.length })}
           <Chevron direction="right" />
         </button>
       )}
@@ -253,7 +271,7 @@ export function Exhibit({ lang, kind, view, failure, picks }: {
           <Topic key={topic.slug} lang={lang} kind={kind} topic={topic} picks={picks} />
         </section>
       )}
-      {view && !topic && (
+      {view && !waiting.length && (
         <section className="empty-talk exhibit-empty">
           <div className="exhibit-frame" aria-hidden="true" />
           <p className="empty-line">{t(lang, words[kind].empty)}</p>

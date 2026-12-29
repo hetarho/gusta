@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CONTRACT } from '../src/web-contract.mjs'
-import { allowOwn, allowFrame, allowRoute, filterAnswer, filterEvent, streamsFor } from '../src/publish-external-allow.mjs'
+import { allowOwn, allowFrame, allowRoute, filterAnswer, filterEvent, filterRefusal, streamsFor } from '../src/publish-external-allow.mjs'
 
 const GRANT = { id: 's', projects: new Set(['a']), lobby: false }
 const READER = { ...GRANT, lobby: true }
@@ -10,7 +10,7 @@ const YES = { action: true, marks: true }, ACTS = { action: true, marks: false }
 
 // Every route of the contract is in one of the two lists, so a new one fails until it is decided here.
 const ALLOWED = {
-  events: QUIET, rooms: QUIET, roomFrame: QUIET, newRoomConversation: YES,
+  events: QUIET, rooms: QUIET, roomFrame: QUIET, newRoomConversation: YES, startYammy: YES,
   roomConversations: QUIET, roomConversation: QUIET, lobbyConversations: QUIET, lobbyConversation: QUIET,
   roomProgress: QUIET, roomExhibits: QUIET, roomReleases: QUIET,
   notices: QUIET, previews: QUIET, rights: QUIET, theme: QUIET, liveRequests: QUIET,
@@ -73,6 +73,15 @@ test('progress answers expose named fields, those of lanes and their tasks, and 
   })
   // An older production server, asked by a development one, answers without the proposals.
   assert.deepEqual(filterAnswer('roomProgress', { at: 'now', running: { count: 0, sessions: [] } }, GRANT), { at: 'now', proposals: [], running: { count: 0, sessions: [] } })
+})
+
+test('a room, a started run and its refusal show the fields of the run alone', () => {
+  const yammy = { conversation: 'c', deadline: 'T', step: 'looking' }, secret = { account: 'hidden' }
+  const base = { id: 'a', name: 'A', state: 'working', status: '' }
+  assert.deepEqual(filterAnswer('rooms', [{ ...base, yammy: { ...yammy, ...secret } }, { ...base, yammy: null }, { ...base, id: 'b', yammy }], GRANT), [{ ...base, yammy }, { ...base, yammy: null }])
+  assert.deepEqual(filterAnswer('roomFrame', { state: 'idle', status: '', yammy: { ...yammy, ...secret }, ...secret }, GRANT), { state: 'idle', status: '', yammy })
+  assert.deepEqual(filterRefusal('startYammy', { reason: 'working', conversation: 'c', state: 's', ...secret }), { reason: 'working', conversation: 'c' })
+  assert.deepEqual(filterRefusal('roomFrame', { reason: 'working', state: 's', status: '', ...secret }), { state: 's', status: '' })
 })
 
 test('local, project, asset and unknown paths are refused', () => {
@@ -257,7 +266,7 @@ test('the lobby conversation needs the grant, and no frame shows accounts or set
   assert.deepEqual(filterEvent(event('lobby', 'frame', frame, 1, 'c'), READER, OPEN).data, frame)
   const cut = (stream, data) => filterEvent(event(stream, 'frame', data, 1, 'c'), READER, OPEN)?.data
   for (const stream of ['lobby', 'room:a']) {
-    assert.deepEqual(cut(stream, { type: 'answer', text: 't', error: true, approval: null, setting: { key: 'agents' }, learned: { id: 'c', line: 'l', days: [] }, failure: { account: 'secret' } }),
+    assert.deepEqual(cut(stream, { type: 'answer', text: 't', error: true, approval: null, setting: { key: 'agents' }, learned: { id: 'c', line: 'l', days: [] }, model: 'm', tool: 'codex', cache: { at: 1, minutes: 60 }, failure: { account: 'secret' } }),
       { type: 'answer', text: 't', error: true, approval: null })
     const ended = { type: 'answer', text: 'Request stopped.', error: true, stopped: true, written: 'Half', parts: [{ messages: ['q'], text: 'Half' }] }
     assert.deepEqual(cut(stream, { ...ended, model: 'secret' }), ended)

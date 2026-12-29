@@ -156,6 +156,7 @@ it('names the planning agent of a Yammy run the same live, replayed and read fro
       parts: [{ messages: ['A'], authors: ['planner'], text: 'Drawing' }, { messages: ['Stop there'], text: 'Stopped' }] },
   ];
   expect(marks(read(turns))).toEqual(marks(shown));
+  expect(marks(read([{ id: 'c', request: 'Ask', provider: 'claude', answer: 'Look.', parts: [{ messages: ['Ask'], authors: ['server'], text: 'Look.' }] }]))).toEqual([['Ask', 'server']]);
   // The answer of the last turn once more, whether or not its frame names the authors.
   expect(marks(read(turns, [{ id: 8, data: live[5] }]))).toEqual(marks(shown));
   expect(marks(read(turns.slice(0, 1), [{ id: 8, data: { type: 'answer', text: 'Which one?', choices: ['A', 'B'] } }])))

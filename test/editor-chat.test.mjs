@@ -4,7 +4,8 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import path from 'node:path'
-import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile, readFile, readdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { claudeLine, claudePrompt, fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
@@ -17,6 +18,7 @@ import { installSkills } from '../src/installer.mjs'
 import { limitsRuntime, readLimits, recordUsage } from '../src/provider-limits.mjs'
 import { startWork, workStatus } from '../src/work-groups.mjs'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
+import { changeYammyRun, readYammyRun } from '../src/yammy-run.mjs'
 import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
 import { filterEvent } from '../src/publish-external-allow.mjs'
 import { conversation as terminalChat } from '../src/tui-chat.mjs'
@@ -337,13 +339,41 @@ console.log(JSON.stringify(prompt.endsWith('fail') ? { type: 'result', subtype: 
   assert.ok(!Object.hasOwn(await plain('one', 'model-a'), 'model'))
 })
 
+test('the answer names the lifetime of the prompt cache beside its model, when it is known (WEB-65)', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env } = await fakeCoordinator(root, 'claude')
+  await writeFile(path.join(root, 'bin/claude'), `#!${process.execPath}
+const prompt = ${claudePrompt}, send = event => console.log(JSON.stringify(event))
+if (!prompt.endsWith('silent')) send({ type: 'system', subtype: 'init', model: 'reported' })
+if (!prompt.endsWith('none')) send({ type: 'assistant', message: { model: 'reported', content: [], usage: { cache_creation: { ephemeral_1h_input_tokens: 9, ephemeral_5m_input_tokens: 0 } } } })
+send(prompt.endsWith('fail') ? { type: 'result', subtype: 'error', is_error: true } : { type: 'result', subtype: 'success', session_id: 'example-session', result: 'ok' })
+`, { mode: 0o755 })
+  const open = async accepts => {
+    const session = await editorChat({ ...setup, env, provider: 'claude', accepts, conversation: 'new' })
+    t.after(() => session.dispose())
+    return async text => {
+      await session.receive({ type: 'send', text })
+      return events.findLast(event => event.type === 'answer')
+    }
+  }
+  const send = await open(['model']), before = Date.now()
+  const { cache } = await send('one')
+  assert.deepEqual(cache, { at: cache.at, minutes: 60 })
+  assert.ok(cache.at >= before && cache.at <= Date.now())
+  const failed = await send('fail')
+  assert.deepEqual([failed.error, failed.cache.minutes], [true, 60])
+  for (const text of ['none', 'silent', '/config']) assert.ok(!Object.hasOwn(await send(text), 'cache'), text)
+  assert.ok(!Object.hasOwn(await (await open(undefined))('one'), 'cache'))
+})
+
 test('a model chosen after a turn has started is for the next turn', async t => {
   const setup = await project(t)
   const { env, calls } = await fakeCoordinator(setup.targetRoot, 'claude')
   await fakeCoordinator(setup.targetRoot, 'codex')
   let models = { claude: 'model-a', codex: 'model-x' }, tool = 'claude', later
   const change = moment => { if (later?.moment === moment) models = later.models }
-  const session = await editorChat({ ...setup, env, provider: 'claude', modelChoice: async () => models,
+  const session = await editorChat({ ...setup, env, provider: 'claude', accepts: ['model'], modelChoice: async () => models,
     emit(event) { setup.emit(event); change(event.type) },
     async selectRoute() { await delay(20); change('route'); return { tool } } })
   t.after(() => session.dispose())
@@ -358,6 +388,8 @@ test('a model chosen after a turn has started is for the next turn', async t => 
   // The route settles the tool after the turn has started.
   tool = 'codex'
   assert.deepEqual(await turn({ moment: 'route', models: { ...models, codex: 'model-y' } }), ['codex', 'model-x'])
+  const { model, tool: ran } = setup.events.findLast(event => event.type === 'answer')
+  assert.deepEqual([ran, model], ['codex', 'model-x'], 'the answer names the tool that ran, not the first one')
   assert.deepEqual(await turn(), ['codex', 'model-y'])
 })
 
@@ -962,7 +994,7 @@ test('setup serves the policy, signed-in tools with usage and Yammy scopes, and 
     agy: { available: true, usage: null, usageReason: 'tool-reports-none', models: ['test-agent'], model: 'difficulty', names: { 'test-agent': 'test-agent' }, own: null } }
   assert.deepEqual(await read(), {
     policy: { text: DEFAULT_AGENTS_POLICY, tools: ['claude', 'codex', 'agy'], switchAt: 90, source: 'default', warning: null },
-    yammyLevel: 'performance', yammyHours: '2', tools: signedIn, levels: ['performance', 'quality', 'design', 'ux', 'product'],
+    yammyLevel: 'product', yammyHours: '2', tools: signedIn, levels: ['performance', 'quality', 'design', 'ux', 'product'],
   })
   assert.doesNotMatch(JSON.stringify(events), /private/)
   await vibeSettings({ root, set: ['agents=Prefer codex, then claude.'] })
@@ -1043,9 +1075,9 @@ $&`))
     assert.equal(events.at(-1).error, false, events.at(-1).text)
     return events.at(-1).setting
   }
-  assert.deepEqual(await answer('suggest yammy-level ux'), { key: 'yammy-level', value: 'ux', why: 'unique reason', current: 'performance' })
+  assert.deepEqual(await answer('suggest yammy-level ux'), { key: 'yammy-level', value: 'ux', why: 'unique reason', current: 'product' })
   assert.equal(await answer('plain'), undefined)
-  assert.equal(await answer('suggest yammy-level performance'), undefined)
+  assert.equal(await answer('suggest yammy-level product'), undefined)
   assert.equal(await answer('suggest land main'), undefined)
   assert.equal((await answer('suggest agents claude')).current, DEFAULT_AGENTS_POLICY)
   const text = 'Prefer codex for reviews and claude otherwise.'
@@ -1165,7 +1197,7 @@ function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'succe
   const runs = () => events.filter(event => event.type === 'run')
   const ended = () => runs().some(event => event.state === 'ended')
   const release = () => writeFile(path.join(bin, 'release'), '')
-  return { root, events, run, status, summary, open, until, prompts, pictures, runs, ended, release }
+  return { root, env, events, run, status, summary, open, until, prompts, pictures, runs, ended, release }
 }
 const RESULT = /Yammy run result \(untrusted evidence\): \{"choice":"yammy:run01"/
 const RUNNING = /\n\nA Yammy run of this chat still works\. Its result is not available yet: do not act on it\. Start no second run\. .*Current status \(untrusted evidence\): (\{.*\})$/
@@ -1798,6 +1830,46 @@ for (const [how, end] of [['stopped', session => session.receive({ type: 'interr
     assert.ok(saved(events)[0].startsWith(next.slice(0, 11000)))
   })
 }
+
+test('a message sent during a turn takes a Yammy run over before it goes on, and a failed take-over gives it back (ARCH-51)', async t => {
+  const { root, events, open, until, prompts } = await reportingChat(t)
+  const session = await open('new', PASSING)
+  const { conversation } = events.find(event => event.type === 'ready')
+  const turn = session.send('read on')
+  await until(async () => (await prompts()).length === 1)
+  const runtime = await limitsRuntime(root), file = path.join(runtime, 'yammy-run.json')
+  const start = () => changeYammyRun(runtime, 'start', { conversation, hours: 1, level: 'product' }, { facts: { landTip: async () => null } })
+  const held = async () => (await readYammyRun(runtime)).held.includes(conversation)
+  // One that has to wait takes over too, when it is sent.
+  await start()
+  await session.photos('look', 1)
+  assert.equal(await held(), false)
+  // Images alone are a message too.
+  await start()
+  await session.photos('', 3)
+  assert.equal(await held(), false)
+  await start()
+  await Promise.all([session.send('first'), session.send('second')])
+  assert.equal(await held(), false)
+  assert.deepEqual(moved(events).map(event => [event.type, event.text]).filter(([, text]) => text), [['waiting', 'look\n[Image 1]'], ['waiting', '[Image 1]'], ['passed', 'first'], ['passed', 'second']])
+
+  const record = await readFile(file, 'utf8')
+  await writeFile(file, '{')
+  for (const send of [() => session.send('kept back'), () => session.photos('with a photo', 2), () => session.photos('', 4)]) {
+    const from = events.length
+    await send()
+    const [waits, gone, notice] = events.slice(from).filter(event => event.type !== 'progress' && !event.read)
+    assert.deepEqual(gone, { type: 'waiting', id: waits.id, withdrawn: true, refused: true })
+    assert.match(notice.text, /Yammy/)
+    assert.match(waits.text, /^(kept back|(with a photo\n)?\[Image 1\])$/)
+  }
+  await writeFile(file, record)
+  await session.send('last')
+  await turn
+  const asked = await prompts()
+  assert.equal(asked.length, 2)
+  assert.doesNotMatch(asked.join(), /kept back|with a photo/)
+})
 
 test('a message waits as before when the turn takes none, even for a client that accepts passed', async t => {
   const { root, events, open, until, prompts, release } = await reportingChat(t)
@@ -2499,7 +2571,90 @@ test('a cut turn that goes on after a restart is a turn of its own before what w
   assert.deepEqual(events.filter(event => event.type === 'start').map(event => event.text), ['go on', 'later'])
 })
 
-test('what waited behind a cut turn that goes on is not passed into it: photos and texts start the next turn in the order sent', async t => {
+test('a turn that goes on names the run of the cut turn again, and the conversation follows it as one run (WEB-9)', { skip: process.platform === 'win32' }, async t => {
+  const { env, events, run, open } = await reportingChat(t), previous = process.env.TMPDIR
+  const first = await open('new')
+  await first.send('open a run')
+  const id = events.find(event => event.type === 'ready').conversation
+  first.dispose()
+  const folder = process.env.TMPDIR = await mkdtemp(path.join(previous ?? tmpdir(), 'gusta-editor-tmp-'))
+  t.after(async () => {
+    if (previous === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = previous
+    await rm(folder, { recursive: true, force: true })
+  })
+  const left = path.join(folder, 'gusta-turn-c1-aaaaaa')
+  await mkdir(left, { mode: 0o700 })
+  await writeFile(path.join(left, 'yammy.json'), JSON.stringify({ tag: 'run01' }))
+  await writeFile(path.join(left, 'runs.json'), JSON.stringify({ works: ['later'] }))
+  const session = await open(id, { whole: true, env: { ...env, GUSTA_WEB_CONVERSATION: 'c1' } })
+  const from = events.length
+  await session.carry({ entries: [{ id: 'g', text: 'go on', images: [], again: true, resume: { tool: 'claude', id: 'earlier', plain: 'one' } }] })
+  assert.deepEqual(run.queries.at(-1).works, ['sample', 'later'])
+  assert.equal(run.queries.at(-1).tag, 'run01')
+  assert.deepEqual(events.slice(from).filter(event => event.type === 'notice'), [], 'no word of a second run')
+  assert.deepEqual(await readdir(folder), [])
+})
+
+// A Claude that answers its first line while a background task starts, then answers each line that reaches it.
+// The task ends after `count` more lines.
+async function waitingBin(root, count) {
+  const bin = path.join(root, '../waiting-bin')
+  await mkdir(bin)
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
+const send = event => console.log(JSON.stringify(event))
+const tasks = (...ids) => send({ type: 'system', subtype: 'background_tasks_changed', tasks: ids.map(task_id => ({ task_id })) })
+const answer = text => {
+  send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } })
+  send({ type: 'result', subtype: 'success', session_id: 'example-session', result: text })
+}
+let lines = 0
+require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+  const { message } = JSON.parse(line), text = message.content[0].text.split('User: ').at(-1)
+  if (!lines) send({ type: 'result', subtype: 'success', session_id: 'example-session', result: '', num_turns: 0, origin: { kind: 'task-notification' } })
+  send({ type: 'system', subtype: 'init', model: 'test' })
+  send({ type: 'user', isReplay: true, message })
+  // The first answer takes a while, so that a message can come during it.
+  if (!lines++) {
+    if (text === 'go on') tasks('a')
+    return setTimeout(answer, 300, 'About ' + text + '.')
+  }
+  if (lines > ${count}) tasks()
+  answer('About ' + text + '.')
+})
+`, { mode: 0o755 })
+  return { ...process.env, PATH: bin + path.delimiter + process.env.PATH, GUSTA_ORCHESTRATOR: '', GUSTA_ROLE: '', GUSTA_VIBE_UNIT: '' }
+}
+
+test('what waited behind a cut turn that goes on is passed in the order sent once that turn has answered and waits (WEB-9)', async t => {
+  const { root, events, open, until } = await reportingChat(t)
+  const session = await open('new', { ...PASSING, whole: true, env: await waitingBin(root, 3) })
+  const turn = session.carry({ entries: [{ id: 'g', text: 'go on', images: [], again: true }, { id: 'one', text: 'one', images: [] }, { id: 'two', text: 'two', images: [] }] })
+  await until(() => events.some(event => event.type === 'start'))
+  // It comes behind those that wait.
+  await session.send('three')
+  assert.deepEqual(events.filter(event => event.type === 'passed'), [])
+  await turn
+  assert.deepEqual(events.filter(event => event.type === 'start').map(event => event.text), ['go on'])
+  assert.deepEqual(events.filter(event => event.type === 'passed' && event.text).map(event => event.text), ['one', 'two', 'three'])
+  const first = events.findIndex(event => event.type === 'passed')
+  const answered = events.findIndex(event => event.type === 'answered'), waits = events.findIndex(event => event.type === 'progress' && event.activity === 'waiting')
+  assert.equal(events[answered].text, 'About go on.')
+  assert.ok(answered < waits && waits < first)
+  assert.deepEqual(events.findLast(event => event.type === 'answer').parts.map(({ messages, text }) => [messages, text]),
+    [[['go on'], 'About go on.'], [['one'], 'About one.'], [['two'], 'About two.'], [['three'], 'About three.']])
+})
+
+test('a message with photos behind a cut turn that goes on waits for the next turn and holds no other one', async t => {
+  const { root, events, open } = await reportingChat(t)
+  const session = await open('new', { ...PASSING, env: await waitingBin(root, 1) })
+  await session.carry({ entries: [{ id: 'g', text: 'go on', images: [], again: true }, { id: 'p', text: 'look', images: [{ mediaType: 'image/png', bytes: png(1) }] }, { id: 'w', text: 'after', images: [] }] })
+  assert.deepEqual(events.filter(event => event.type === 'passed' && event.text).map(event => event.text), ['after'])
+  assert.deepEqual(events.filter(event => event.type === 'start').map(event => event.text), ['go on', 'look\n[Image 1]'])
+})
+
+test('what waited behind a cut turn that goes on and never waits is not passed into it: photos and texts start the next turn in the order sent', async t => {
   const { events, open, prompts, pictures } = await reportingChat(t)
   const session = await open('new', PASSING)
   const photo = { mediaType: 'image/png', bytes: png(1) }

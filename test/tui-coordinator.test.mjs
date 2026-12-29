@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -331,12 +331,18 @@ async function played(t, { provider = 'claude', env = {}, ...options } = {}) {
     child.stdin.setEncoding('utf8').on('data', chunk => { input += chunk })
     const end = code => { child.stdout.end(); child.stderr.end(); child.emit('close', code) }
     child.kill = () => end(null)
+    let repeated = false
     const turn = {
       args, end, closed: () => child.stdin.writableEnded,
       get written() { return input.trim().split('\n').map(line => JSON.parse(line).message.content[0].text) },
       send: async event => { child.stdout.write(JSON.stringify(event) + '\n'); await tick(); await tick() },
-      read: (...texts) => turn.send({ type: 'user', isReplay: true, message: { role: 'user', content: texts.map(text => ({ type: 'text', text })) } }),
-      result: (result, extra) => turn.send({ type: 'result', subtype: 'success', session_id: 's1', result, ...extra }),
+      read: (...texts) => (repeated = true) && turn.send({ type: 'user', isReplay: true, message: { role: 'user', content: texts.map(text => ({ type: 'text', text })) } }),
+      // Claude repeats the prompt before it answers it, also when the request fails.
+      result: async (result, extra) => {
+        if (!repeated) await turn.read(turn.written[0])
+        await turn.answer(result, extra)
+      },
+      answer: (result, extra) => turn.send({ type: 'result', subtype: 'success', session_id: 's1', result, ...extra }),
     }
     turns.push(turn)
     started(turn)
@@ -481,6 +487,95 @@ test('the session to resume belongs to one turn: after a turn that stops before 
   assert.equal(await answer, 'done')
 })
 
+test('the turn after `resume` alone takes over the progress of the cut turn, and only an aborted turn leaves it (WEB-9)', { skip: process.platform === 'win32' }, async t => {
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-tmp-')), previous = process.env.TMPDIR
+  process.env.TMPDIR = folder
+  t.after(async () => {
+    if (previous === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = previous
+    await rm(folder, { recursive: true, force: true })
+  })
+  const left = async () => (await readdir(folder)).filter(name => name.startsWith('gusta-turn-'))
+  const options = { access: 'bypass', onPlan() {}, env: { GUSTA_WEB_CONVERSATION: 'c1' } }
+  // Each engine is that of a server that starts anew.
+  const cut = async () => {
+    const { start } = await played(t, options), stop = new AbortController()
+    const { answer } = await start('one', stop.signal)
+    stop.abort()
+    await assert.rejects(answer)
+    return left()
+  }
+  const first = await cut()
+  assert.equal(first.length, 1)
+  assert.match(first[0], /^gusta-turn-c1-/)
+  const { chat, store, start } = await played(t, options)
+  chat.resume({ tool: 'claude', id: 'earlier', plain: 'one' })
+  const { turn, answer } = await start('Go on.')
+  assert.deepEqual(await left(), first)
+  await turn.result('went on', { session_id: 'earlier' })
+  turn.end(0)
+  await answer
+  assert.deepEqual(await left(), [], 'it ended by itself')
+  store.last = chat.history.id
+  // The next turn of that engine is an ordinary one, and so is one whose session its tool refuses.
+  const stop = new AbortController(), second = await start('two', stop.signal)
+  stop.abort()
+  await assert.rejects(second.answer)
+  const [kept] = await left()
+  const third = await start('three')
+  assert.equal((await left()).length, 1)
+  assert.notEqual((await left())[0], kept)
+  await third.turn.result('more', { session_id: 'earlier' })
+  third.turn.end(0)
+  await third.answer
+  const [refused] = await cut(), other = await played(t, options)
+  other.chat.resume({ tool: 'claude', id: 'gone', plain: 'one' })
+  const going = await other.start('Go on.')
+  assert.deepEqual(await left(), [refused])
+  const again = other.next()
+  going.turn.end(1)
+  const fresh = await again
+  await tick()
+  assert.equal((await left()).length, 1)
+  assert.notEqual((await left())[0], refused)
+  await fresh.result('anew', { session_id: 'fresh' })
+  fresh.end(0)
+  await going.answer
+  assert.deepEqual(await left(), [])
+})
+
+test('a tool that refuses the session takes back the progress of the cut turn that was already shown (WEB-9)', { skip: process.platform === 'win32' }, async t => {
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-tmp-')), previous = process.env.TMPDIR
+  process.env.TMPDIR = folder
+  t.after(async () => {
+    if (previous === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = previous
+    await rm(folder, { recursive: true, force: true })
+  })
+  const left = path.join(folder, 'gusta-turn-c1-aaaaaa')
+  await mkdir(left, { mode: 0o700 })
+  await writeFile(path.join(left, 'turn-plan.json'), JSON.stringify({ steps: ['Look', 'Build'], tasks: [[], []], finished: [1], integrated: [] }))
+  await writeFile(path.join(left, 'setting.json'), JSON.stringify({ key: 'yammy-level', value: 'design', why: 'Wider' }))
+  const shown = []
+  let polled
+  const first = new Promise(resolve => { polled = resolve })
+  const { chat, start, next } = await played(t, { access: 'bypass', env: { GUSTA_WEB_CONVERSATION: 'c1' }, onPlan: snapshot => { shown.push(snapshot); polled() } })
+  chat.resume({ tool: 'claude', id: 'gone', plain: 'one' })
+  const { turn, answer } = await start('Go on.')
+  await first
+  assert.deepEqual(shown[0].plan.steps, ['Look', 'Build'])
+  assert.equal(shown[0].setting.key, 'yammy-level')
+  const again = next()
+  turn.end(1)
+  const fresh = await again
+  await tick()
+  assert.deepEqual(shown.slice(1), [{ plan: null, work: null, check: null, setting: null, delegated: [] }], 'before the new attempt works')
+  await fresh.result('anew', { session_id: 'fresh' })
+  fresh.end(0)
+  await answer
+  assert.equal(shown.length, 2)
+})
+
 test('a session of another tool is not resumed: the owner\'s message starts the turn as it was sent', async t => {
   const { chat, start } = await played(t)
   chat.resume({ tool: 'codex', id: 'other', plain: 'one' })
@@ -601,6 +696,95 @@ test('a result that ends the turn sends no waiting frame', async t => {
   turn.end(0)
   assert.equal(await answer, 'done')
   assert.ok(seen.includes('answering') && !seen.includes('waiting'))
+})
+
+// The order of Claude Code 2.1.358 (docs/design-notes.md, Chat): the end of a command of the earlier process has a result
+// of its own before the prompt is repeated.
+async function leftover(turn, text = '') {
+  await turn.send({ type: 'system', subtype: 'task_notification', task_id: 'old', status: 'stopped' })
+  await turn.send(begins)
+  if (text) await turn.send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } })
+  await turn.answer(text, { num_turns: 0, origin: { kind: 'task-notification' } })
+  await turn.send(begins)
+}
+
+test('the answer to a command that an earlier process left is not the answer to the prompt (ARCH-13)', async t => {
+  const seen = []
+  const { chat, start } = await played(t, { progress: (text, activity) => seen.push(activity) })
+  chat.resume({ tool: 'claude', id: 's1', plain: 'one' })
+  const { turn, answer } = await start('one')
+  await leftover(turn)
+  assert.equal(turn.closed(), false)
+  assert.ok(!seen.includes('waiting'))
+  await turn.read(turn.written[0])
+  await turn.send(running('a'))
+  await turn.answer('started')
+  assert.equal(turn.closed(), false)
+  assert.equal(seen.at(-1), 'waiting')
+  let reads = 0
+  assert.equal(await chat.pass('meanwhile', () => reads++), true)
+  await turn.send(begins)
+  await turn.read('User: meanwhile')
+  await turn.answer('noted')
+  assert.deepEqual([reads, turn.closed(), seen.at(-1)], [1, false, 'waiting'])
+  // One background task follows another.
+  await turn.send(running())
+  await turn.send(begins)
+  await turn.send(running('b'))
+  await turn.answer('a is done')
+  assert.deepEqual([turn.closed(), seen.at(-1)], [false, 'waiting'])
+  await turn.send(running())
+  await turn.send(begins)
+  await turn.answer('b is done')
+  assert.equal(turn.closed(), true)
+  turn.end(0)
+  assert.equal(await answer, 'started\n\nnoted\n\na is done\n\nb is done')
+})
+
+test('a turn behind such a command closes at the result of the prompt, or 5 s after its last background task', async t => {
+  const { chat, start } = await played(t)
+  chat.resume({ tool: 'claude', id: 's1', plain: 'one' })
+  const { turn, answer } = await start('one')
+  await leftover(turn)
+  await turn.read(turn.written[0])
+  await turn.answer('done')
+  assert.equal(turn.closed(), true)
+  turn.end(0)
+  assert.equal(await answer, 'done')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const silent = await start('two')
+  await leftover(silent.turn)
+  // The settling time never ends a turn whose prompt is unread.
+  await silent.turn.send(running())
+  t.mock.timers.tick(60_000)
+  assert.equal(silent.turn.closed(), false)
+  await silent.turn.read(silent.turn.written[0])
+  await silent.turn.send(running('a'))
+  await silent.turn.answer('started')
+  await silent.turn.send(running())
+  t.mock.timers.tick(4999)
+  assert.equal(silent.turn.closed(), false)
+  t.mock.timers.tick(1)
+  assert.equal(silent.turn.closed(), true)
+  silent.turn.end(0)
+  assert.equal(await silent.answer, 'started')
+})
+
+test('text written about such a command is an answer of its own (ARCH-13)', async t => {
+  const seen = []
+  const { chat, coordinator, start } = await played(t, { progress: (...frame) => seen.push(frame) })
+  chat.resume({ tool: 'claude', id: 's1', plain: 'one' })
+  const { turn, answer } = await start('one')
+  await leftover(turn, 'It was stopped.')
+  assert.equal(seen.filter(frame => frame[3]).length, 1, 'the answer has ended')
+  await turn.read(turn.written[0])
+  await turn.send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'done' } } })
+  assert.equal(seen.at(-1)[2], 'done')
+  await turn.answer('done')
+  turn.end(0)
+  assert.equal(await answer, 'It was stopped.\n\ndone')
+  assert.deepEqual(coordinator.answers.map(({ text }) => text), ['It was stopped.', 'done'])
+  assert.ok(coordinator.answers.every(({ at }) => at))
 })
 
 test('a turn ends at its result when its background work ended before, and without a word about that work', async t => {

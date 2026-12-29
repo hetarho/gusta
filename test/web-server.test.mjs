@@ -582,6 +582,30 @@ test('prod updates the projects once the move is over, before the rooms deliver,
   }
 })
 
+test('the interval of Yammy begins in prod alone, after the runs of before and the updates, and ends with the server', async t => {
+  for (const instance of ['prod', 'dev']) {
+    const steps = [], tries = new Map()
+    let resumed
+    const services = {
+      projects: { create: () => ({}) }, conversations: { create: () => ({}) },
+      rooms: { create: () => ({ answering: () => [], deliverKept: async () => {} }) },
+      kit: { create: () => ({ updateOlder: async () => tries }) },
+    }
+    const modules = {
+      './web-yammy.mjs': { routes: () => [], create: () => ({ resume: () => new Promise(resolve => { resumed = resolve }), dispose: () => { steps.push('talk ends') } }) },
+      './host-yammy.mjs': { create: () => ({ begin: async given => { steps.push(given === tries ? 'checks begin' : 'checks without the updates') }, dispose: () => { steps.push('timer ends') } }) },
+    }
+    const loadModule = async specifier => modules[specifier] ?? services[Object.keys(SERVICES).find(name => SERVICES[name] === specifier)] ?? null
+    const { server } = await start(t, { instance, settings: { 'host-dev-port': '0' }, deps: { loadModule, updateProjects: true, createDevOwner: async () => ({}) } })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(steps, [])
+    resumed?.()
+    await new Promise(resolve => setImmediate(resolve))
+    await server.close()
+    assert.deepEqual(steps, instance === 'prod' ? ['checks begin', 'timer ends', 'talk ends'] : [])
+  }
+})
+
 test('a start where the projects cannot be updated still delivers what waited', async t => {
   const steps = []
   const rooms = { create: () => ({ answering: () => [], deliverKept: async tries => { steps.push(tries) } }) }

@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r90 | Development and verification rules for the GUSTA kit.
+> r92 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -78,6 +78,10 @@ gusta-first: [1, 3, 5]
     - A table wider than the conversation is scrolled sideways inside its own frame. The conversation itself never scrolls sideways. ← rows stay comparable on a phone
     - Text that has pipes without the rule line under a header stays a paragraph.
   - Show inline code as a chip. Emphasize `gusta` commands and slash commands. A shell command chip copies the command. A slash command chip puts it in the composer.
+  - In the web client a fenced code block of a conversation has a copy button that floats at its top right corner. A press copies the whole text that the block shows, unchanged.
+    - The button is always in sight, on a touch screen too. It keeps its place while the code scrolls sideways, and it covers no code.
+    - It says "Copied" for a moment, only after the copy succeeded. That word alone may lie over the code while it shows. A failed copy never looks like a success.
+    - A view that is given no copy action draws no button.
   - A click never runs a command from an answer. ← model output never supplies a command
 - ARCH-12 [o] One Chat conversation is one coordinator session.
   - Every message continues the conversation's native session and is saved in its history. ← what the owner sees as one session must be one
@@ -408,13 +412,15 @@ gusta-first: [1, 3, 5]
   - `land-via: pr`: the closing opens one pull request from the verified candidate and ends without waiting for the merge. While it is open, the next closing moves the same pull request forward.
   - `push: false`: the landing moves land on the device that closed and nowhere else. The other devices get the landed commit through the integration branch, and their land follows once the owner pushes it. ← limit: the owner publishes land by hand there
 - ARCH-31 [o] A delegated session that only reads runs in Codex without Codex's operating-system sandbox.
-  - It covers every role the CLI starts that does not write: reviewers and scouts now, and any such role added later. It holds on every host and with every `permission-mode`. ← on a host that forbids unprivileged user namespaces the sandbox cannot start, and the reader then cannot read even the commit it reviews
+  - It covers every role the CLI starts that does not write: reviewers and scouts now, and any such role added later, except the planning agent. It holds on every host and with every `permission-mode`. ← on a host that forbids unprivileged user namespaces the sandbox cannot start, and the reader then cannot read even the commit it reviews
   - The session never asks for approval. Its prompt tells it to edit nothing, change no Git state and update no runtime. ← nobody is there to answer
   - The host checks what a reader left, whichever tool ran it.
     - `vibe loop`: files a reviewer changed are set aside on a local ref and its verdict counts. When it made a commit or switched the branch, the host keeps that on a local ref, returns the checkout to the reviewed commit and branch, and reports the review as not run.
     - `work run`: a review whose own worktree has changed files or another commit is rejected.
     - `work scout`: when HEAD or the files differ after the scout, its result names the difference. The host reverts nothing. ← the owner and other sessions may write in the same checkout meanwhile
   - Limit: the host sees the checkout only. Nothing but the prompt stops a Codex reader from using the network, pushing or writing elsewhere on the machine.
+  - The planning agent of a Yammy run →~ARCH-51 runs in Codex only inside Codex's read-only sandbox. ← it sits in the owner's seat with nobody watching, and a prompt alone does not keep it from writing
+    - Before each of its sessions the CLI checks that the sandbox starts and refuses a write. Where it does not, Codex is passed over and another allowed tool takes the session.
   - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
 - ARCH-32 [o] A hosted product →~WEB-48 runs in service units of its own and is reached through the preview listener.
   - One module holds one record per project in the server's state, written atomically: the build and serve commands, the kept versions each with its commit, worktree, port and serve command, which one is published, whether the owner stopped it, and the host names.
@@ -892,6 +898,8 @@ gusta-first: [1, 3, 5]
   - More tasks do not mean more work at the same time. ← measured 261229: of 50 tasks that declare files, 40 were connected through shared ones, and 10 without the ten most shared files
 
 ## chg
+- r92 261229 ARCH-31✎ Every reading role ran in Codex without its sandbox → the planning agent of a Yammy run runs there only inside it, and Codex is passed over where the sandbox does not hold.
+- r91 261229 ARCH-11✎ A fenced code block was only shown → it has a copy button in the web client.
 - r90 261229 ARCH-53✎ ARCH-54✎ A directory counted one way → both ways. Added: when a run without a scope and a work group give their reservation up, a group without a readable record, a new task on the files of a lane at work.
 - r89 261229 ARCH-8✎ ARCH-13✎ Progress belonged to one turn only → a turn that goes on after a restart takes over that of the cut turn. Also when a session stops taking messages, and when it gets those that waited for a turn that goes on.
 - r88 261229 ARCH-27✎ ARCH-43✎ ARCH-53+ ARCH-54+ A session held one task → it reserves its whole scope. A task on files of another session came last in the order → it waits. Progress listed every task left → those that no session holds. Lanes for work groups alone → drawn along shared files in every planning.

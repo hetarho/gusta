@@ -23,9 +23,10 @@ function element(tag, text, className) {
 let answerable = []
 function options({ choices, several }, later) {
   const box = element('div', null, 'options')
-  const answer = later.find(item => item.who === 'user')?.text.trim()
+  // What another than the owner wrote answers nothing (ARCH-51).
+  const answer = later.find(item => item.who === 'user' && !item.author)?.text.trim()
   const lines = several ? answer?.split('\n').map(line => line.trim()) ?? [] : [answer]
-  const ticked = new Set(), open = !later.length
+  const ticked = new Set(), open = later.every(item => item.author)
   const mark = (button, option, chosen) => {
     button.textContent = (chosen ? '✓ ' : '') + option
     button.className = chosen ? 'chosen' : ''
@@ -65,9 +66,11 @@ function renderMessages() {
   thread.dataset.revision = String(state.revision)
   answerable = []
   for (const [index, item] of state.messages.entries()) {
-    const mine = item.who === 'user'
+    // The planning agent of a Yammy run stands on the owner's side with its name. A line of the server does not.
+    const mine = item.who === 'user' && item.author !== 'server'
     const row = element('article', null, mine ? 'mine' : item.error ? 'error' : '')
     if (!mine) row.append(element('strong', names[item.who] || retired[item.who] || 'GUSTA'))
+    if (item.author === 'planner') row.append(element('strong', t('planning agent', '기획 에이전트')))
     if (mine || item.error || !names[item.who]) row.append(item.text)
     else markdown(row, item.text)
     if (item.choices) row.append(...options(item, state.messages.slice(index + 1)))

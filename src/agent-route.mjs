@@ -89,7 +89,7 @@ const atOwnSetting = (models, tool) => modelChoice(models, tool) === OWN
 const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'model', 'effort'].filter((key) => pattern[key]).map((key) => [key, pattern[key]]))
 
 // role: worker (a loop unit or a work-group worker), reviewer, probe, variant, scout, gaps (a gap reading), coordinator (a Chat
-// conversation or the lobby: never a model or an effort by difficulty).
+// conversation, the lobby or the planning agent of a Yammy run: never a model or an effort by difficulty).
 // difficulty: simple, normal or hard, in place of the role's start when there is no run:.
 // recommended: the task's run: (string or parsed), recovery: a unit recovering that task (blocked,
 // split, continuation, gate or CI repair) never drops below what it would get otherwise.
@@ -477,9 +477,9 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   // together (stable sorts, the last rule first).
   if (defaulted) candidates.sort((a, b) => Number(other(b)) - Number(other(a)))
   // A tool whose models could not be read still runs, behind the readable ones: also the author's, and also one
-  // without the class of a reviewer.
+  // without the class of a reviewer. A coordinator's runs at its own setting like every tool of its.
   const least = lacks.size ? Math.min(...lacks.values()) : 0
-  if (defaulted && wanted) scope.filter((tool) => stateOf(tool) === 'unknown').forEach((tool) => add(first(tool), undefined, least))
+  if (defaulted) scope.filter((tool) => stateOf(tool) === 'unknown').forEach((tool) => add(first(tool), undefined, least))
   if (!candidates.length) return result([], 'none', skipped)
   if (defaulted) candidates.sort((a, b) => lacks.get(a) - lacks.get(b) || behind(a, b))
   const [chain, source] = escalate(candidates, pinned ? 'explicit' : !rec ? 'default' : why === 'not-in-policy' ? why : available && same(candidates[0], settle(available)) ? 'task' : 'nearest')

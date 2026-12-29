@@ -8,7 +8,7 @@
 
 - **Ctrl+N**으로 새 대화를 만들고 **Ctrl+R**로 이전 대화를 엽니다. **Ctrl+P**로 제공자를 변경하면 같은 기기의 같은 프로젝트에서 대화 목록과 문답을 유지합니다. 캐시는 이어지지 않으며 다음 질문을 보낼 때 최근 문답이 전달됩니다. 새 대화를 열면 이전 문답은 전달하지 않습니다.
 - **Tab**으로 채팅 메뉴를 열고 **Ctrl+G**로 구현을 맡기세요. 작업 범위를 확인한 다음 실제 배정을 승인합니다. [터미널 안내](terminal.md)
-- **Choices**에서 스케치, 쇼케이스, Yammy 후보를 고르세요. 맞는 안이 없으면 직접 묻거나 모두 버리고 새 후보를 받거나 기획을 끝낼 수 있습니다. 다른 기기에서는 같은 저장소의 **Choices**를 새로 고치거나 `gusta choices serve`로 브라우저를 여세요. [동기화와 정리](choices.md)
+- **Choices**에서 스케치, 쇼케이스, 이전 실행이 저장한 Yammy 후보를 고르세요. 맞는 안이 없으면 직접 묻거나 모두 버리고 새 후보를 받거나 기획을 끝낼 수 있습니다. 다른 기기에서는 같은 저장소의 **Choices**를 새로 고치거나 `gusta choices serve`로 브라우저를 여세요. [동기화와 정리](choices.md)
 - 새 버전이 있으면 홈에 **F2** 안내가 나타납니다. 업데이트를 선택하면 지원되는 전역 npm 설치를 갱신합니다. 적용하려면 `gusta`를 다시 실행하세요. `GUSTA_NO_UPDATE_CHECK=1`로 조회를 끌 수 있습니다.
 
 터미널에서 `npm install -g @haeram/gusta@latest` 후 `gusta`를 실행하세요. [VS Code 확장](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta)에서는 **GUSTA: Install or Update Global CLI**를 선택하세요. 처음에 언어와 도구, 권한을 고르고 `gusta setup`으로 다시 설정합니다.
@@ -110,7 +110,7 @@ gusta work run --work feature --providers agy,codex --reviewer-provider claude -
 - 자연어로 질문하거나 기획·조사·구현·검토를 요청한다. 조정자가 GUSTA 진입 스킬로 할 일을 고른다. 바이패스 권한의 조정자는 하위 에이전트를 띄우기 전 범위와 사용량을 밝히고 답을 기다린다. 모델이 셸 명령이나 검증 명령을 대화 명령으로 지정할 수 없다.
 - `/agents`, `/board [묶음]`, `/status [묶음]`, `/monitor [묶음] [태스크]`는 로컬 조회다. `/reply <묶음> <태스크> <답변>`과 `/stop <묶음>`은 미리보기를 보여 주고, `/approve`로 한 번 실행하거나 `/cancel`로 버린다. VS Code에서는 승인과 취소 버튼을 사용한다.
 - 대화 하나는 조정자 세션 하나다. `/gusta-yammy`를 포함한 모든 메시지가 그 세션을 이어 가고 대화 기록에 남는다. 조정자를 바꾸거나 다른 클라이언트 때문에 세션이 낡으면 저장한 기록에서 잇는다. 설정은 사용자가 대화에서 요청할 때만 바꾼다.
-- VS Code에서 대화가 시작한 Yammy 실행이 아직 도는 동안에는 입력창 대신 상태 띠(마감 시각·저장·보류 후보 수·현재 단계)와 **Stop**을 보인다. 대화를 다시 열어도 같다. Stop은 Yammy 실행을 닫고 그 실행이 시작한 작업을 멈추며 저장한 후보는 남긴다. 실행이 끝나면 요약 카드를 보이고, 다음 메시지가 그 결과를 조정자에게 전한다. 기다리는 동안 모델은 부르지 않는다.
+- VS Code에서 대화가 `vibe yammy open`으로 다시 연 이전 후보 실행이 아직 도는 동안에는 입력창 대신 상태 띠(마감 시각·저장·보류 후보 수·현재 단계)와 **Stop**을 보인다. 대화를 다시 열어도 같다. Stop은 Yammy 실행을 닫고 그 실행이 시작한 작업을 멈추며 저장한 후보는 남긴다. 실행이 끝나면 요약 카드를 보이고, 다음 메시지가 그 결과를 조정자에게 전한다. 기다리는 동안 모델은 부르지 않는다.
 - 탐색과 작업을 맡은 도구는 모두 프로젝트를 직접 읽는다. 실행기는 백그라운드에서 돌고 대화를 종료해도 유지된다.
 - 조정자에는 입력한 질문과 최근 대화를 보낸다. 로컬 조회와 실행 결과는 `/share [질문]`으로 직전 결과를 직접 공유할 때만 조정자에게 전달한다. 공유 전에 표시된 내용을 확인한다.
 - `/usage`는 조정자의 정상 응답 수를 보여 준다. `/clear`는 메모리 대화와 대기 중인 제안을 지운다. `/help`로 명령을 확인하고 `/exit`로 마친다. 터미널에서 Ctrl+C로 진행 중인 모델 요청을 중단할 수 있다. 승인 없이 끝난 제안은 폐기한다.
@@ -580,7 +580,7 @@ npx @haeram/gusta toolkit status
 
 ## Yammy
 
-새 개선안을 찾으려면 VS Code의 **GUSTA Chat → Yammy**를 누르거나, Claude Code에서 `/gusta-yammy`, Codex에서 `$gusta-yammy`를 입력하세요. [시간과 범위 지정](self-improve.md#yammy로-후보-만들기)
+Yammy 실행 하나는 기획 에이전트가 제안 하나를 만든 뒤 봐 달라고 합니다. 바로 시작하려면 웹 클라이언트의 **Yammy now**, VS Code의 **GUSTA Chat → Yammy**를 누르거나, Claude Code에서 `/gusta-yammy`, Codex에서 `$gusta-yammy`를 입력하세요. 간격으로 시작하려면 늘 켜진 서버에서 `gusta config --set yammy-interval=1d`처럼 정하세요(기본 `off`). 실행의 대화에 글을 쓰면 넘겨받습니다. [실행, 간격, 넘겨받기](self-improve.md#yammy로-제안-받기)
 
 터미널에서 `orchestrator`를 `claude` 또는 `codex`로 설정하고 프로젝트에 스킬을 설치했다면 다음처럼 요청할 수 있습니다. `gusta run`은 요청을 기본 진입 스킬에 전달하고, 이 스킬은 첫 단어 `yammy`를 보고 나머지 요청을 Yammy에 넘깁니다.
 
@@ -588,7 +588,16 @@ npx @haeram/gusta toolkit status
 gusta run -- "yammy 30분 동안 시작 속도를 개선해 줘"
 ```
 
-아래는 실행을 재개하거나(다른 기기에서도) 검토된 후보를 고를 때 쓰는 명령입니다. 원래 checkout에서 실행하며 각 후보의 작업은 응답의 `targetRoot`에서 진행합니다.
+실행의 수명 주기 명령입니다. 보통은 스킬과 서버가 부릅니다.
+
+```bash
+npx @haeram/gusta vibe yammy run-start --hours 1.5 --json   # 바로 시작
+npx @haeram/gusta vibe yammy run-status --json              # 실행, 기다리는 제안, 간격
+npx @haeram/gusta vibe yammy run-take --id <run> --json     # 소유자가 넘겨받음
+npx @haeram/gusta vibe yammy run-stop --id <run> --reason owner --json
+```
+
+아래는 이전 실행이 저장한 후보를 이어서 처리하거나(다른 기기에서도) 고를 때 쓰는 명령입니다. 원래 checkout에서 실행하며 각 후보의 작업은 응답의 `targetRoot`에서 진행합니다.
 
 ```bash
 npx @haeram/gusta vibe yammy open --tag trial01 --hours 1.5 --json
@@ -603,7 +612,7 @@ npx @haeram/gusta vibe yammy journal --file <name.jsonl> --json
 ```
 
 - `open`은 같은 tag면 원래 예산으로 재개합니다. `status`의 `remainingMs`·`canStart`로 새 배정 여부를 판단합니다. 보류한 초안은 `next --reason '<이유>'`로 남깁니다.
-- 작업 폴더 준비에 실패하면 `prepare-failed`가 남고 새 작업을 배정하거나 저장할 수 없습니다. 준비 명령을 고친 뒤 새 tag로 시작하세요. 마감 뒤에는 새 후보를 시작할 수 없지만, 이미 검토한 결과는 실행을 닫기 전까지 저장할 수 있습니다.
+- 작업 폴더 준비에 실패하면 `prepare-failed`가 남고 새 작업을 배정하거나 저장할 수 없습니다. 준비 명령을 고친 뒤 새 실행을 시작하세요. 마감 뒤에는 새 후보를 시작할 수 없지만, 이미 검토한 결과는 실행을 닫기 전까지 저장할 수 있습니다.
 - `save`의 [검토 JSON](../skills/gusta-self-improve/references/workflow.md)은 실제로 검토한 후보의 HEAD와 일치해야 합니다. 원격 실패는 `save --tag <tag>`로 같은 커밋을 재시도합니다.
 - `open`·`next`·`save`·`close`는 끝날 때마다 실행 기록과 미검토 후보의 커밋을 원격 `refs/gusta/yammy/<tag>/`에 올리고 `published`로 알립니다. 실패(`push-failed`)는 `next`의 명령으로 다시 올립니다. 실행 기록이 없는 기기에서는 `open --tag <같은 tag>`가 원격 사본을 받아 이어 갑니다. tag는 `list`의 `runs`에 있습니다(후보 목록과 따로 나옵니다). `remote-ahead`는 다른 기기가 더 진행했다는 뜻이며 `open`으로 먼저 받습니다. 미검토 커밋 없이 `close`하면 사본을 지우고 `remoteCopy.removed`로 알립니다.
 - `journal`은 [실험 기록](../skills/gusta-self-improve-remote/references/experiments.md)을 원격 `refs/gusta/journal/<파일 이름>`과 맞춥니다. 이 기기에 없는 줄은 받고 새 줄은 올립니다.

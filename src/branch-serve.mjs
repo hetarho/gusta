@@ -11,6 +11,7 @@ import { promisify } from 'node:util'
 import { SkillPackageError, permitted } from './errors.mjs'
 import { worktreeClean } from './landed.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
+import { bornAt } from './process-identity.mjs'
 import { readSetting } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 import { runtimeRoot, worktreeHome } from './work-runtime.mjs'
@@ -78,9 +79,6 @@ async function stopGroup(pid) {
   }
   return true
 }
-
-// When Linux started a process, in its own count. null on another platform, and for one that is gone.
-const bornAt = pid => readFile(`/proc/${pid}/stat`, 'utf8').then(text => text.slice(text.lastIndexOf(')') + 2).split(' ')[19], () => null)
 
 // Whether the process of a record still runs. After a restart, or with time, its number is another process's.
 export async function running({ pid, born, startedAt }) {

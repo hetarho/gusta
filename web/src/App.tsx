@@ -259,9 +259,6 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     openView({ stream: lobbyStream });
     void store.openSetting({ stream: lobbyStream }, key);
   }
-  // A run on its way counts: a second one is not started beside it.
-  const yammyWorking = Boolean(chatView && (isWorking(shownConversation(state, view!.stream), chatRoom)
-    || state.outbox[chatView.stream]?.some(({ origin }) => origin === 'yammy')));
   function pastOf(stream: string) {
     return {
       state, stream, load: (more: boolean) => void store.loadPast(stream, more),
@@ -428,15 +425,17 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       progress={store.progress} picks={recordPicks(view, view.id)}
                       exhibitPicks={exhibitPicks(view, chatView, view.id)} online={state.connection === 'online'}
                       statusTab={store.statusTab} keepStatusTab={store.keepStatusTab}
-                      chat={<>
+                      chat={(link) => <>
                         {tabLine(view)}
                         <ConversationPanel state={state} stream={view.stream} reading={reading}>
-                          <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure}
+                          <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure} link={link}
                             model={room && modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)} yammy={room && (
                               <YammyStart lang={lang} sheet={state.yammy[chatView.stream] ?? null}
-                                working={yammyWorking} held={heldReason}
-                                online={state.connection === 'online'} dev={state.dev} sending={state.sending}
-                                open={() => openYammy(view, chatView)} start={(choices) => void store.startYammy(chatView, choices)}
+                                working={Boolean(room.yammy)} held={heldReason}
+                                online={state.connection === 'online'} dev={state.dev}
+                                open={() => openYammy(view, chatView)}
+                                show={() => { if (room.yammy) void store.openLinked(view.stream, room.yammy.conversation); }}
+                                start={(choices) => void store.startYammy(chatView, choices, () => hasPanel(view.stream))}
                                 close={() => store.closeYammy(chatView.stream)} />)} />
                         </ConversationPanel>
                       </>} />

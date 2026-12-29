@@ -276,19 +276,6 @@ it('ends voice mode with the change of the tab and reads no old answer aloud', a
   expect(speak).not.toHaveBeenCalled();
 });
 
-it('dims the Yammy button for the shown conversation only', async () => {
-  const { server, ids } = twoTabs(ROOM.stream);
-  server.say(ROOM.stream, ids[0], { type: 'start', text: 'Work', speaker: 'claude' });
-  app = await mount(server);
-  await app.open(ROOM);
-  const yammy = () => app.host.querySelector('.yammy-button')!;
-  expect(yammy().hasAttribute('aria-disabled')).toBe(false);
-  await app.press(app.tab('First'));
-  expect(yammy().getAttribute('aria-disabled')).toBe('true');
-  await app.press(app.tab('Second'));
-  expect(yammy().hasAttribute('aria-disabled')).toBe(false);
-});
-
 it.each(places)('enters %s at the tab this device showed last, else at the conversation used last', async (_name, view) => {
   const { server } = twoTabs(view.stream);
   const storage = memory();

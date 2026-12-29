@@ -51,6 +51,15 @@ export type ExhibitReads = { exhibits(roomId: string): Promise<ExhibitsAnswer> }
 
 export const exhibitsPath = (roomId: string) => routes.roomExhibits.path.replace(':id', encodeURIComponent(roomId));
 
+/** The topic that an address of the room's Showcase view names, as the request of a Yammy run links it (WEB-64). */
+export function showcaseTopic(address: string, roomId: string): string | undefined {
+  let url: URL;
+  try { url = new URL(address, window.location.href); } catch { return undefined; }
+  if (url.origin !== window.location.origin || url.pathname !== `/rooms/${encodeURIComponent(roomId)}`
+    || url.searchParams.get('view') !== 'showcase') return undefined;
+  return url.searchParams.get('topic') || undefined;
+}
+
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
 const texts = (value: unknown) => (Array.isArray(value) ? value.filter(isText) : []);
 const textOr = <T>(value: unknown, other: T) => (isText(value) ? value : other);

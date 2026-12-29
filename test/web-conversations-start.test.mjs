@@ -17,7 +17,7 @@ import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { modelState } from './helpers/model-state.mjs'
 import { CURRENT_KIT, lockKit } from './helpers/kit.mjs'
 
-// These servers hold project folders that are not Git checkouts, and their tests are not about the removal: its pass is replaced, so it reads no project and no real temporary folder.
+// The tests of these servers are not about the removal of workspaces: its pass is replaced, so it reads no project and no real temporary folder.
 const NO_SWEEP = { workspaces: async () => null, removal: async () => null, removeDeadFolders: async () => 0 }
 
 const SETTINGS = {
@@ -49,6 +49,8 @@ async function machine(t) {
     lockKit(folder)
     writeFileSync(path.join(folder, 'spec/SETTINGS.md'), PROJECT_SETTINGS)
     execFileSync('git', ['init', '-q', folder])
+    // A checkout with a commit, as a project has: the server's check of the Yammy interval reads it and logs a line where it cannot (ARCH-50).
+    execFileSync('git', ['-C', folder, '-c', 'user.name=T', '-c', 'user.email=t@example.test', 'commit', '-q', '--allow-empty', '-m', 'init'])
     await registerProject({ targetRoot: folder, exact: true, mark: false })
   }
   mkdirSync(path.join(process.env.XDG_CONFIG_HOME, 'gusta'), { recursive: true })
@@ -206,8 +208,8 @@ test('the first start on the files of 0.25.7 shows the conversations, and the fi
   }
   assert.deepEqual(await get('/api/rooms'), [
     // The status is the last progress of the turn that went on.
-    { id: old.app, name: 'app', state: 'idle', status: 'partial', kit: CURRENT_KIT, ...await newest(old.app) },
-    { id: old.web, name: 'web', state: 'locked', status: '#1 · saved 0 · held 0', kit: CURRENT_KIT, ...await newest(old.web) },
+    { id: old.app, name: 'app', state: 'idle', status: 'partial', kit: CURRENT_KIT, yammy: null, ...await newest(old.app) },
+    { id: old.web, name: 'web', state: 'locked', status: '#1 · saved 0 · held 0', kit: CURRENT_KIT, yammy: null, ...await newest(old.web) },
   ])
 
   for (const [name, place] of Object.entries(base(old))) {

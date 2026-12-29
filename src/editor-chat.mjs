@@ -5,7 +5,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
 import { ACTIVITIES } from './chat-activity.mjs'
 import { hideChoices, showChoices } from './chat-frames.mjs'
-import { typedText, yammyCommand } from './chat.mjs'
+import { typedText } from './chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, validChatModel } from './providers.mjs'
@@ -16,10 +16,11 @@ import { ownSetting } from './own-model.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { translator } from './ui-language.mjs'
-import { CONVERSATION_LIMITS, openConversation, OWNER, PLANNER, WRITTEN } from './conversations.mjs'
+import { authorOf, CONVERSATION_LIMITS, openConversation, OWNER, WRITTEN } from './conversations.mjs'
 import { readLimits } from './provider-limits.mjs'
 import { inspectProviders } from './work-providers.mjs'
 import { runState, stopRun, runSummary, failureReason, RUN_POLL_MS } from './chat-yammy.mjs'
+import { yammyCommand } from './yammy-command.mjs'
 
 export const editorProviders = AGENT_TOOLS
 const plain = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
@@ -71,6 +72,7 @@ export async function checkChatFolder(requested, cwd) {
 // `several`: ticking and one Send for a question that takes several options. It counts only beside `choices`.
 // `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
 // `model`: the model a turn ran, in its `answer` frame when it is known (WEB-38).
+//   With it comes `cache`, how long the next message still reads the prompt cache (WEB-65, src/prompt-cache.mjs).
 // `runs`: the client places the questions of work runs itself (WEB-39): the `questions` frame has `runs`.
 // `modelChoice()` and `storedLimits()`: see src/embedded-chat.mjs.
 // `mayDeliver()`: asked before a turn starts with the messages that waited. Unless it resolves to true, none starts.
@@ -114,7 +116,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   if (access !== undefined && (!AGENT_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
   const { skill } = provider && !instructions ? await coordinatorSkill(root, provider) : {}
   let active, approval, suggestion = null, disposed = false
-  let painted = 0, shown, ranModel, turnModels
+  let painted = 0, shown, ranModel, ranCache, turnModels
   const send = event => { if (!disposed) emit(event) }
   const shows = name => Array.isArray(accepts) && accepts.includes(name)
   const buttons = shows('choices'), ticks = shows('several'), passes = shows('passed'), namesModel = shows('model')
@@ -139,7 +141,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   function turnMessages({ request, provider = 'assistant', answer, ended, told, [WRITTEN]: written, parts = [{ messages: [request], text: ended ? written : answer }] }) {
     const last = parts.findLastIndex(({ text }) => text)
     return [...toldMessages(told), ...parts.flatMap(({ messages, authors = [], text, at, told }, index) => {
-      const said = messages.map((message, index) => ({ who: 'user', text: message, ...(authors[index] === PLANNER ? { author: PLANNER } : {}) })), lines = toldMessages(told)
+      const said = messages.map((message, index) => ({ who: 'user', text: message, ...(authorOf(authors[index]) === OWNER ? {} : { author: authors[index] }) })), lines = toldMessages(told)
       // Only the last answer has the turn's choices (ARCH-13).
       if (!ended || index < parts.length - 1) return [...said, ...lines, ...(text ? [{ who: provider, text: index < last ? listed(text) : text, ...(at ? { at } : {}) }] : [])]
       // The lines stand above the text, so it is a message of its own. So is the text of a part that no message brought.
@@ -190,7 +192,12 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     const rest = PROGRESS_MS - (clock.now() - painted)
     if (activity !== shown || rest <= 0) {
       dropHeld()
-      return paint(text, activity, open)
+      paint(text, activity, open)
+      if (activity === 'waiting' && holding) {
+        holding = false
+        passWaiting()
+      }
+      return
     }
     held = [text, activity, open]
     if (trailing) return
@@ -222,7 +229,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     send({ type: 'plan', snapshot })
   }
   const chat = embeddedChat({ root, project: home, guarded, whole, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, storedLimits, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
-    onModel: name => { ranModel = name }, onSession: whole ? onSession : undefined, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
+    onModel: name => { ranModel = name }, onCache: cache => { ranCache = cache }, onSession: whole ? onSession : undefined, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
   const initial = await history()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
@@ -415,6 +422,8 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   let waiting = []
   // The working turn is a cut one that goes on after a restart.
   let goingOn = false
+  // That turn has not answered and waited for background work yet: what waits stays behind its first answer (WEB-9).
+  let holding = false
   const fits = entries => entries.map(entry => entry.text).join('\n\n').length <= MESSAGE_LIMIT
   const tooMuch = () => t('Waiting messages can contain up to 24,000 characters in total.', '대기 중인 메시지는 모두 합쳐 24,000자까지 보낼 수 있습니다.')
   // The working turn's own message and those passed to its session, in the order sent.
@@ -431,8 +440,35 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     const text = typedText(message.text)
     const entry = { id: randomUUID(), text, images, ...(Number.isSafeInteger(message.key) ? { key: message.key } : {}), ...(line ? { line } : {}) }
     place(entry)
+    // The planning agent leaves when the message is sent, not when it is read (ARCH-51).
+    const claim = chat.claim(text, images.length)
+    return claim || claims ? takeAfter(entry, claim) : accept(entry)
+  }
+  // Messages whose take-over is still to come. Later ones go behind them, in the order sent.
+  let claims = 0, claimed = Promise.resolve()
+  function takeAfter(entry, claim) {
+    const failed = Promise.resolve(claim).then(() => null, error => error)
+    claims++
+    let accepted
+    claimed = claimed.then(async () => {
+      const error = await failed
+      claims--
+      if (disposed) return
+      // The turn of an accepted message is not awaited here: the next one can be passed to it.
+      if (!error) accepted = accept(entry)
+      else giveBack(entry, error)
+    })
+    return claimed.then(() => accepted)
+  }
+  // A message whose take-over failed is not kept: it returns to its writer, as a withdrawn one, with the reason.
+  function giveBack(entry, error) {
+    announce(entry)
+    send({ type: 'waiting', id: entry.id, withdrawn: true, refused: true })
+    send({ type: 'notice', text: plain(error.message).slice(0, 2400) })
+  }
+  function accept(entry) {
     // Behind a message that waits to be passed it waits too: the session gets them in the order sent.
-    if (images.length || passable().length || !pass(entry)) hold(entry)
+    if (entry.images.length || passable().length || !pass(entry)) hold(entry)
     // Nothing works when the turn of the waiting ones was refused before: this message asks again.
     return deliver()
   }
@@ -471,10 +507,10 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     waiting = waiting.filter(other => other !== entry)
     send({ type: 'waiting', id: entry.id, withdrawn: true })
   }
-  // Called whenever the session may take what waits: once it is ready, and when a message in front was withdrawn.
-  // A cut turn that goes on takes none of it: what waited then starts the next turn, in the order sent (WEB-9).
+  // Called whenever the session may take what waits: once it is ready, when a message in front was withdrawn, and when a
+  // cut turn that goes on first waits for background work. If that turn never does, what waits starts the next one.
   function passWaiting() {
-    if (goingOn) return
+    if (holding) return
     for (const entry of passable()) if (!pass(entry, () => leave(entry))) return
   }
   // Ends the exchange of the turn: what its session has not read waits, in the order sent.
@@ -535,12 +571,12 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     }
     // A cut turn that goes on after a restart of the server is a turn of its own, before what waited (WEB-9). So are the
     // messages of another author: the owner's words and the planning agent's never become one message (ARCH-51).
-    const { again, author } = waiting[0], other = waiting.findIndex(entry => entry.author !== author)
+    const { again, author, message: waited } = waiting[0], other = waiting.findIndex(entry => entry.author !== author)
     const delivered = again ? [waiting[0]] : other < 0 ? waiting : waiting.slice(0, other), images = []
     waiting = waiting.slice(delivered.length)
     // The labels count through the whole turn.
     const line = delivered.map(entry => withLabels(entry.text, entry.images.length, images.push(...entry.images) - entry.images.length)).join('\n\n')
-    await turn(line, { images, delivered, author, takenOver: delivered.some(({ line }) => line) })
+    await turn(line, { images, delivered, author, message: waited, takenOver: delivered.some(({ line }) => line) })
   }
   let staged = []
   function attach(message) {
@@ -551,15 +587,15 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       send({ type: 'notice', text: t('Could not attach this image. Paste it again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })
     }
   }
-  // A message of the planning agent (ARCH-51). It starts a turn or is refused to the caller alone, with false: it answers no
-  // proposal, runs no command, waits for nothing and reaches no turn that works.
-  function plan({ type, text }) {
+  // A message of the planning agent (ARCH-51), or a line of the server to the coordinator. It starts a turn or is refused to
+  // the caller alone, with false: it answers no proposal, runs no command, waits for nothing and reaches no turn that works.
+  function plan({ type, text }, { author, message }) {
     const line = type === 'send' && typeof text === 'string' ? typedText(plain(text)) : ''
     if (!line || line.startsWith('/') || line.length > MESSAGE_LIMIT || disposed || active || paused() || chat.pending || waiting.length) return false
-    return turn(line, { author: PLANNER }).then(() => true)
+    return turn(line, { author, message }).then(() => true)
   }
   // Whether a message waits now or is passed to the working turn. A command between turns runs or is refused at once.
-  const queues = text => Boolean(active || (paused() || chat.pending || waiting.length) && !text.trim().startsWith('/'))
+  const queues = text => Boolean(active || (claims || paused() || chat.pending || waiting.length) && !text.trim().startsWith('/'))
   // Why a `send` frame is not taken now, '' for one that says nothing, null for one that is taken.
   // `photos`: the images that came for it.
   function refusal({ text, images: count = 0 }, photos = staged) {
@@ -608,24 +644,25 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     return turn(line, { approved: line === '/approve' ? approval : null, expectedDecision: message.expectedDecision, images, takenOver: Boolean(takeOver) })
   }
   // `takenOver`: the owner's message ended the Yammy run here. The line of `receive` says so in place of its status.
-  async function turn(line, { approved = null, expectedDecision, images = [], delivered = [], author = OWNER, takenOver = false }) {
+  // `message`: see `receive`.
+  async function turn(line, { approved = null, expectedDecision, images = [], delivered = [], author = OWNER, message, takenOver = false }) {
     const fromCoordinator = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || yammyCommand.test(line)
     const speaker = fromCoordinator ? provider : null
     active = new AbortController()
     painted = 0
-    shown = ranModel = undefined
+    shown = ranModel = ranCache = undefined
     suggestion = null
     reported = null
     interrupted = false
     sent = [{ text: line, read: true }]
-    goingOn = delivered[0]?.again === true
+    goingOn = holding = delivered[0]?.again === true
     const { signal } = active, at = new Date().toISOString()
     // The turn keeps the choices it starts with, whatever it waits for before its tool runs (WEB-38).
     turnModels = fromCoordinator ? modelChoice?.() : undefined
     turnModels?.catch(() => {}) // A failure is reported when the turn takes them.
     for (const { id } of delivered) send({ type: 'waiting', id, delivered: true })
-    // The caller names the authors of a cut turn that goes on (`goingOn` in src/web-turns.mjs).
-    send({ type: 'start', text: line, speaker, ...(author === OWNER || goingOn ? {} : { author }) })
+    // The caller names the authors and the id of a cut turn that goes on (`goingOn` in src/web-turns.mjs).
+    send({ type: 'start', text: line, speaker, ...(goingOn ? {} : { ...(author === OWNER ? {} : { author }), ...(message ? { message } : {}) }) })
     let text, setting, card, failure, started, followed, ended, written, parts, error = false
     try {
       if (fromCoordinator && locked()) {
@@ -638,7 +675,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       text = await chat.turn(line, signal, expectedDecision, images, followed && !takenOver ? run : undefined, passWaiting, author === OWNER ? undefined : { author, again: goingOn }).finally(dropHeld)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
-        else await conversation.append({ user: chat.history?.request ?? line, answer: text, provider: chat.provider, history: chat.history, at })
+        else await conversation.append({ user: chat.history?.request ?? line, answer: text, provider: chat.provider, history: chat.history, at, message })
         send({ type: 'history', updated: true, ...await history() })
       }
       if (whole) parts = answeredParts(chat.parts)
@@ -657,7 +694,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       started = await startedRun(followed)
       takeBack()
       goingOn = false
-      if (whole && ended && chat.unanswered) await conversation.appendEnded({ request: chat.unanswered, at, ended, written, parts, starts: chat.starts })
+      if (whole && ended && chat.unanswered) await conversation.appendEnded({ request: chat.unanswered, at, ended, written, parts, starts: chat.starts, message })
       active = null
     }
     // Keep the run before anything else can arrive. Without a new run, a message moves past an ended one
@@ -667,7 +704,8 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     else if (passed) run = null
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
-    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel } : {}), ...(setting ? { setting } : {}), ...(card ? { learned: card } : {}),
+    // `tool` is the one that answered: the lobby's route can leave the one this engine started with.
+    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel, tool: chat.provider, ...(ranCache ? { cache: ranCache } : {}) } : {}), ...(setting ? { setting } : {}), ...(card ? { learned: card } : {}),
       // Why the tool failed, for a client that acts on it. The message of the tool stays out.
       ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })
@@ -691,9 +729,10 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     // `message`: a client's frame. The second argument is the server's own: `author` of a message that is not the owner's,
     // `takeOver`, the line that the server just told in the conversation because this message of the owner took it over
     // from the planning agent (ARCH-51), and `photos`: what `secure` gave for this message, from this
-    // engine or an earlier one. A message of the planning agent resolves to whether it started a turn.
-    async receive(message, { author, takeOver, photos } = {}) {
-      if (author === PLANNER) return plan(message)
+    // engine or an earlier one. A message of another author resolves to whether it started a turn. The `start` frame and the
+    // saved turn of such a one have its `message`, an id of the caller's.
+    async receive(message, { author, message: id, takeOver, photos } = {}) {
+      if (authorOf(author) !== OWNER) return plan(message, { author, message: id })
       if (disposed) return
       if (Object.hasOwn(message, 'author')) return send({ type: 'notice', text: t('A message cannot name its author.', '메시지는 작성자를 지정할 수 없습니다.') })
       if (message.type === 'language') {

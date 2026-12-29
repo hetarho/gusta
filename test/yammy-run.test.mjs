@@ -42,6 +42,25 @@ test('two starts at the same moment give one run, and the second is told of the 
   assert.deepEqual([won.run.hours, won.run.level, Date.parse(won.run.deadline) - Date.parse(won.run.startedAt)], [2, 'design', 2 * HOUR])
 })
 
+test('a complete run is stopped only while its request to the owner is written, as the server says', async (t) => {
+  const { run, inner, now, runtime } = await project(t), state = async () => (await readYammyRun(runtime, { now })).run.state
+  await run('start', { conversation: ONE })
+  await run('finish', { state: 'complete', title: 'Login' })
+  assert.equal((await run('stop', { reason: 'owner' })).reason, 'ended', 'a proposal that waits is no working run')
+  assert.equal((await inner('stop', { reason: 'owner', asking: true })).ok, true)
+  assert.equal(await state(), 'stopped')
+  // The last message of a complete run is not noted for one that was stopped meanwhile.
+  assert.equal((await inner('note', { told: true, state: 'complete' })).reason, 'ended')
+  await run('start', { conversation: TWO })
+  await run('finish', { state: 'complete', title: 'Login' })
+  // The request goes out from here on, so a Stop is too late.
+  assert.equal((await inner('note', { settled: true, state: 'complete' })).ok, true)
+  assert.equal((await inner('stop', { reason: 'owner', asking: true })).reason, 'ended')
+  assert.equal((await inner('note', { told: true, state: 'complete' })).ok, true)
+  assert.equal((await inner('stop', { reason: 'owner', asking: true })).reason, 'ended')
+  assert.equal(await state(), 'complete')
+})
+
 test('the options of one run go before the settings', async (t) => {
   const { run } = await project(t)
   const { run: made } = await run('start', { hours: '0.5', level: 'ux', focus: ' the start screen ' }, { GUSTA_WEB_CONVERSATION: ONE })

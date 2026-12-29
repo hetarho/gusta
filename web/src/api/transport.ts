@@ -15,7 +15,10 @@ export type Room = {
   lastChat?: string | null;
   /** Event id of the newest ended turn or run, null without one. Absent from a server that does not tell it. */
   result?: number | null;
+  /** The Yammy run that works in the room (WEB-64). `step`: one of the contract's `yammySteps`. */
+  yammy?: YammyNow | null;
 };
+export type YammyNow = { conversation: string; deadline: string; step: string };
 export type Notice = {
   project: { id: string; name: string } | null;
   summary: string;

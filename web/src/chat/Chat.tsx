@@ -12,6 +12,8 @@ import { AlwaysAllowed } from '../features/rights/AlwaysAllowed';
 import { finishedRequests, requestsOf, RightsCard, RightsCards } from '../features/rights/RightsCards';
 import { finishedPublishes, PublishCard, PublishCards } from '../features/live/PublishCard';
 import { splitKey } from '../api/conversations';
+import { runIn, stepText } from '../features/yammy/message';
+import type { ChipActions } from './format';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
 import { VoiceStatus, VoiceToggle } from '../features/voice/VoiceBar';
@@ -51,11 +53,13 @@ function newestPlace(list: HTMLElement, toEnd: boolean) {
   return answer.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - above;
 }
 
-export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy, model }: {
+export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy, model, link }: {
   store: ReturnType<typeof createStore>; state: State;
   view: View; room?: Room; speech?: Speech; secure: boolean; reduceMotion: boolean; children?: ReactNode; yammy?: ReactNode;
   /** The input box's control of the conversation's tool and model. */
   model?: ReactNode;
+  /** What pressing a link in a message does (WEB-64). */
+  link?: ChipActions['link'];
 }) {
   const { lang } = state;
   // An external session changes no setting and answers no rights request (WEB-32).
@@ -176,6 +180,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const outbox = state.outbox[view.stream];
   const sendError = state.messageErrors[view.stream] || state.sendError;
   const locked = room?.state === 'locked' || Boolean(run);
+  // The Yammy run of this conversation, until it ends or the owner writes here (WEB-28).
+  const yammyRun = runIn(room, splitKey(view.stream).id);
+  const banded = locked || Boolean(yammyRun);
   // A held room starts nothing new (WEB-46): the card takes the input box's place.
   const project = view.id;
   const kit = kitOf(room);
@@ -196,7 +203,15 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     store.editDraft(view.stream, current.trim() ? current.replace(/\n$/, '') + '\n' + command : command);
   };
   const fill = (text: string) => store.editDraft(view.stream, text);
-  const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}); };
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Refused, or a page without a clipboard.
+      return false;
+    }
+  };
   const suggestion = !external && !kitHeld && !locked && !conversation.active && !conversation.approval && state.connection === 'online'
     ? conversation.suggestion : undefined;
   const sheet = state.sheet?.stream === view.stream ? state.sheet : undefined;
@@ -229,7 +244,12 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   };
   // A room has one line above its input box: the Yammy button or the run that works, the resting warnings and the status. The lobby has no
   // such line, so there the last two float over the end of the conversation.
-  const band = locked && !pressed.includes('dismissRun') && viewOnly(<RunBand lang={lang} run={run} disabled={blocked}
+  const step = yammyRun && stepText(yammyRun.step);
+  const band = yammyRun ? viewOnly(<RunBand lang={lang} title={t(lang, 'yammyWorking')} disabled={blocked}
+    run={{ status: { deadline: yammyRun.deadline, step: step && t(lang, step) } }}
+    stopping={pressed.includes('stopRun')} error={pressError('stopRun', 'stopError')}
+    stop={() => void store.postFrame(view, { type: 'stopRun' })} dismiss={() => {}} />)
+    : locked && !pressed.includes('dismissRun') && viewOnly(<RunBand lang={lang} run={run} disabled={blocked}
     stopping={pressed.includes('stopRun')}
     error={pressError('stopRun', 'stopError') ?? pressError('dismissRun', 'closeError') ?? stopError}
     stop={() => void store.postFrame(view, { type: 'stopRun' })}
@@ -289,7 +309,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           </section>
         )}
         {nothingYet && <EmptyView line={t(lang, 'emptyTalk')} hint={view.id && t(lang, 'emptyTalkRoom')} />}
-        <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, fill: draftCommand }}
+        <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, lang, fill: draftCommand, link }}
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
           withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
           held={held} outgoing={outbox} choose={(text) => andShow(() => void store.choose(view, text))}
@@ -345,11 +365,11 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       {above === 'loading' && <Toast lang={lang}>{t(lang, 'earlierLoading')}</Toast>}
       </div>
       {/* Only the change around the run band moves: a box that grows while typing must not stretch. */}
-      <motion.div ref={input} layout={!reduceMotion} layoutDependency={locked} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
+      <motion.div ref={input} layout={!reduceMotion} layoutDependency={banded} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
         {(boxTaken || kitHeld) && boxError && <p className="error" role="alert">
           {typeof boxError === 'string' ? boxError : t(lang, 'sendError')}
         </p>}
-        {yammy ? <div className="foot-line" data-run={locked || undefined}>{locked ? band : yammy}{status}</div> : band}
+        {yammy ? <div className="foot-line" data-run={banded || undefined}>{banded ? band : yammy}{status}</div> : band}
         {project && viewOnly(<KitCard lang={lang} kit={kit} change={state.kits[project]} result={state.kitResults[project]}
           lacks={lacks?.tool} starting={Boolean(lacks ? lacks.starting : state.kitStarting[project])}
           refusal={lacks ? lacks.refusal : state.kitRefusals[project]} working={roomWorks}

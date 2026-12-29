@@ -674,7 +674,7 @@ test('the sweep keeps a workspace for each condition that does not hold, and say
   await git(root, 'checkout', '-q', 'spec/SETTINGS.md')
 
   await write('new.txt', '', folder)
-  assert.deepEqual(await kept('dirty'), { conversation: b, path: folder, bytes: 2048, age: (await kept('dirty')).age, commits: 0, dirty: 1, own: true, why: 'dirty' })
+  assert.deepEqual(await kept('dirty'), { conversation: b, path: folder, bytes: 2048, age: (await kept('dirty')).age, commits: 0, dirty: 1, own: true, branch, why: 'dirty' })
   await rm(path.join(folder, 'new.txt'))
   await write('b.txt', 'changed\n', folder)
   assert.equal((await kept('dirty')).dirty, 1)

@@ -60,10 +60,10 @@ const buttons = () => [...host().querySelectorAll('.exhibit button, .exhibit a')
 const reads = () => app!.get.mock.calls.filter(([path]) => path === EXHIBITS).length;
 
 /** A room whose first conversation is a tab and whose second one is closed. */
-async function start({ sketch = NONE as unknown, showcase = NONE as unknown, session, room = {}, made = false }:
-  { sketch?: unknown; showcase?: unknown; session?: unknown; room?: Record<string, unknown>; made?: boolean } = {}) {
+async function start({ sketch = NONE as unknown, showcase = NONE as unknown, session, room = {}, made = false, said = 'One' }:
+  { sketch?: unknown; showcase?: unknown; session?: unknown; room?: Record<string, unknown>; made?: boolean; said?: string } = {}) {
   const server = conversationServer([lobbyStream, roomView.stream], { pageSize: 9 });
-  const open = server.add(roomView.stream, [['First', 'One']]);
+  const open = server.add(roomView.stream, [['First', said]]);
   const closed = server.add(roomView.stream, [['Second', 'Two']], false);
   let answer: unknown = { sketch, showcase };
   if (made) answer = { sketch: { waiting: [{ ...LIST, conversation: closed }, OLDER], past: PAST }, showcase };
@@ -466,7 +466,45 @@ it('does not say to ask for an option to be opened again where no option of the 
 it('has every text of the views in both languages', () => {
   for (const key of ['sketch', 'showcase', 'exhibitChoose', 'exhibitChange', 'exhibitPrevious', 'exhibitNext', 'exhibitStartSketch', 'exhibitStartShowcase',
     'exhibitNotServed', 'exhibitNotServedAsk', 'requestExhibitChoose', 'requestSketch',
-    'exhibitPreviewOnly', 'exhibitUnsaved', 'exhibitToConversation', 'requestSketchSave'] as const) {
+    'exhibitPreviewOnly', 'exhibitUnsaved', 'exhibitToConversation', 'requestSketchSave',
+    'exhibitOneWaits', 'exhibitLinkPast', 'exhibitLinkGone'] as const) {
     expect(t('ko', key)).not.toBe(t('en', key));
   }
+});
+
+it('opens the topic that a link in a message names, and leaves a link that leads elsewhere as text', async () => {
+  const to = (id: string) => `/rooms/${encodeURIComponent(id)}?view=showcase&topic=entry`;
+  await start({ showcase: { waiting: [LIST, OLDER], past: [] },
+    said: `Please check [Entry](${to(project.id)}), [Other](${to('other')}) and [Page](https://example.test/).` });
+  const links = () => [...host().querySelectorAll<HTMLElement>('.message .text-link')];
+  expect(links().map((link) => link.textContent)).toEqual(['Entry']);
+  await press(links()[0]);
+  expect(pressed()).toContain('Showcase');
+  expect(host().querySelector('.exhibit-topic')!.getAttribute('aria-label')).toBe('Entry screen');
+  // The switch leads to the newest one again.
+  await press(tab('Chat'));
+  await press(tab('Showcase'));
+  expect(host().querySelector('.exhibit-topic')!.getAttribute('aria-label')).toBe('List layout');
+});
+
+it('shows the record of a linked topic that was settled, says when it is gone, and never exhibits another one in its place', async () => {
+  const settled = { ...PAST[1], slug: 'entry', title: 'Entry screen' };
+  const { tell } = await start({ showcase: { waiting: [LIST], past: [settled] },
+    said: `Please check [Entry](/rooms/${encodeURIComponent(project.id)}?view=showcase&topic=entry).` });
+  const follow = () => press(host().querySelector('.message .text-link'));
+  const topic = () => host().querySelector('.exhibit-topic')?.getAttribute('aria-label');
+  const status = () => host().querySelector('.exhibit [role="status"]')?.textContent;
+  await follow();
+  expect(topic()).toBeUndefined();
+  expect(status()).toBe(`${t('en', 'exhibitLinkPast')}Entry screen2025-12-30 · a`);
+  await app!.click(t('en', 'exhibitOneWaits'));
+  expect([topic(), status()]).toEqual(['List layout', undefined]);
+  // Neither waiting nor among the past ones: its preview was closed.
+  await press(tab('Chat'));
+  tell({ sketch: NONE, showcase: { waiting: [LIST], past: [] } });
+  await follow();
+  expect([topic(), status()]).toEqual([undefined, t('en', 'exhibitLinkGone')]);
+  // The switch leaves the link, also from the view itself.
+  await press(tab('Showcase'));
+  expect([topic(), status()]).toEqual(['List layout', undefined]);
 });

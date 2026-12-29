@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 90 | 90 | - | 0 |
+| ARCH | 92 | 92 | - | 0 |
 | WEB | 104 | 104 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -55,15 +55,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T802 | A planning agent session writes the next message | ARCH | T800 T789 | todo |
-| T805 | The server holds the talk of a Yammy run | ARCH WEB | T802 T803 T804 T801 | todo |
-| T806 | The server starts a due Yammy run | ARCH WEB | T805 | todo |
-| T808 | Yammy now opens the conversation of the run | WEB | T805 T807 | todo |
-| T810 | The editor and the terminal chat name the planning agent | ARCH | T805 T803 | todo |
-| T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
-| T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
-| T840 | An answer carries the lifetime of its prompt cache | WEB ARCH | - | todo |
-| T841 | The model control shows the time left of the prompt cache | WEB ARCH | T840 | todo |
 | T842 | The coordination record keeps the reservations of a session | ARCH | - | todo |
 | T843 | One rule says which tasks are free and what the others wait for | ARCH | T842 | todo |
 | T844 | `vibe claim` reserves lanes and tasks, and no session starts what another holds | ARCH | T843 | todo |
@@ -73,10 +64,8 @@ gusta-registered: true
 | T848 | The server answers Progress with free tasks and reservations | WEB ARCH | T845 T808 T809 T813 | todo |
 | T849 | The Progress tab shows only the work nobody has taken | WEB | T848 T808 T809 | todo |
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
-| T854 | Repair a check that failed before T810 | ARCH | - | todo |
-| T852 | A turn that goes on after a restart takes the waiting messages once it has answered | WEB ARCH | - | todo |
-| T853 | A turn that goes on after a restart shows the plan and the running work of the cut turn | ARCH WEB | T852 | todo |
 | T868 | Repair a check that failed before T845 | ARCH | - | todo |
+| T857 | Repair a check that failed before T856 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -94,7 +83,7 @@ gusta-registered: true
 | lanehold | 2 | 7 | 1 | 6 | 0 | 0 | 4 | 2026-12-29T15:59:37.588Z | [history](work/lanehold.json) |
 
 ## next
-- gusta-implement-task T802
+- gusta-implement-task T842
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
@@ -144,4 +133,3 @@ gusta-registered: true
 - gusta-implement-task T825 (the orchestrator changes its tool by the stored usage: T825 first, then T826, then T827 and T828; T829 is independent)
 - gusta-implement-task T842 (reservations: T842 to T845 in order, T850 beside them; T846 and T847 after T844; the web tasks T848 T849 and the guides T851 after the Yammy tasks)
 - gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
-- gusta-implement-task T852 (a turn that goes on after a restart: T852 first, then T853)

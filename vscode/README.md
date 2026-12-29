@@ -16,15 +16,19 @@ Ask the coordinator in chat to implement tasks. **Tasks** shows what is left and
 
 ## Find improvements with Yammy
 
-Click **Yammy** next to the coordinator in Chat. For a missing skill, choose your coordinator and use **Actions → Install skills** in that chat. Review the project root and installation plan, then retry your message. For Antigravity you can also run `gusta install --agent agy` at the project root.
+Click **Yammy** next to the coordinator in Chat and send. A planning agent takes your seat, works one proposal into a running result and then asks you to look. Nothing is adopted until you say so. For a missing skill, choose your coordinator and use **Actions → Install skills** in that chat. Review the project root and installation plan, then retry your message. For Antigravity you can also run `gusta install --agent agy` at the project root.
 
 Your selected **Claude**, **Codex** or **Antigravity (agy)** model coordinates Yammy. Set **Config → agents** for subagents. GUSTA routes research, implementation and independent review using the project's tool order, availability and task recommendations.
 
 - Choose **Edit** or **Bypass** access for the coordinator.
 
-Enter a time limit or focus, such as “Look for slow startup code for 30 minutes”, and press **Enter**. Send an empty request to use **Config → yammy-hours** and **yammy-level**. Click **Yammy** again to turn it off before sending. It switches off after one request.
+**Start at once:** enter a time limit or focus, such as “Look for slow startup code for 30 minutes”, and press **Enter**. Send an empty request to use **Config → yammy-hours** and **yammy-level**. Click **Yammy** again to turn it off before sending. It switches off after one request.
 
-Yammy uses a separate session, so include the full request and keep chat connected while the agents work. Project settings can allow agents to push separate candidate branches. Review the results in **Choices** and decide which to apply.
+**Set an interval:** `yammy-interval` (`6h`, `3d`; `off` by default) starts runs by itself on the always-on server (`gusta vps`), not in VS Code. Each run uses provider quota for up to `yammy-hours`.
+
+**Take over:** write in the run's conversation at any time, without stopping the response. The planning agent leaves when you send and does not return. The message itself can show as Waiting until the response ends.
+
+Candidates that earlier runs saved stay in **Choices**, where you decide which to apply.
 
 ## Choose what to keep
 
@@ -71,7 +75,7 @@ Open **Coordinator**, pick Claude, Codex or Antigravity (agy) and choose a model
 
 For every coordinator, review **Coordinator access** and select **Apply**. The suggested mode follows the project's `permission-mode` setting, which defaults to **Bypass**. In bypass mode the coordinator can run commands, change Git branches and edit files directly without individual approval. It can access files outside the project and the network. Use bypass only in a trusted, isolated environment. **Edit** limits execution to Claude's `acceptEdits`, Codex's `workspace-write` or agy's sandboxed `accept-edits`. **Read only** keeps the coordinator read-only. To change it, open the coordinator button below the input; its tooltip shows the current mode. Starting research, implementation or review agents needs **Bypass**; with **Edit** or **Read only** the coordinator tells you so. This choice does not change worker permissions.
 
-Use **Enter** to send, **Shift+Enter** for a new line and the stop button to interrupt a response. You can keep sending while a response or a Yammy run works. A message sent during a response goes to the working session at once when the tool takes input (Claude): it shows as **Passed on**, then as **Read**, and cannot be withdrawn. Otherwise it shows as **Waiting** until the response ends, and **Withdraw** takes it back. A message with images always waits, and **Withdraw** puts its text and images back into the message box. Commands cannot be sent during a response. During a Yammy run the coordinator answers at once, with the run’s status above the message box. Sending while working, with or without images, needs the same support in GUSTA on the project machine. When the coordinator asks a question with a few answers, press a button to send that answer or type your own. Paste or drop up to four images into the message box, as in the agent CLIs: they go to the coordinator with that message, named `[Image 1]` and so on in the transcript. Images too large for one message are scaled down first. Sending images needs GUSTA 0.24.1 or later on the project machine.
+Use **Enter** to send, **Shift+Enter** for a new line and the stop button to interrupt a response. You can keep sending while a response works. A message sent during a response goes to the working session at once when the tool takes input (Claude): it shows as **Passed on**, then as **Read**, and cannot be withdrawn. Otherwise it shows as **Waiting** until the response ends, and **Withdraw** takes it back. A message with images always waits, and **Withdraw** puts its text and images back into the message box. Commands cannot be sent during a response. While an earlier candidate run that was resumed still works after a response, the coordinator answers at once, with the run’s status above the message box. Sending while working, with or without images, needs the same support in GUSTA on the project machine. When the coordinator asks a question with a few answers, press a button to send that answer or type your own. Paste or drop up to four images into the message box, as in the agent CLIs: they go to the coordinator with that message, named `[Image 1]` and so on in the transcript. Images too large for one message are scaled down first. Sending images needs GUSTA 0.24.1 or later on the project machine.
 
 Use **New chat** to start a separate conversation. In **Chat history**, type part of a title and press **Enter** to open a single match. Use **↓** and **↑** to move between the search box and results, then **Enter** to open the focused chat.
 
