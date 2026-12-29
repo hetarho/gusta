@@ -1,15 +1,13 @@
-// A room's Live view (WEB-48): the project's product, alone at the top, the press that publishes under it and the rows
-// that open its sheets. Under them stands the record of the room (WEB-54), and above them the release line (WEB-55).
-import { useCallback, useEffect, useId, useState, useSyncExternalStore } from 'react';
+// The Live tab of a room's Status (WEB-48, WEB-55): the card of the project's product with the version that runs, the
+// press that publishes under it and the rows that open its sheets.
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { LIVE_VIEW, stepNames, type LiveChange, type LiveRoom, type LiveSource, type LiveState } from '../../api/live';
-import type { RecordReads } from '../../api/progress';
-import type { ReleaseReads } from '../../api/releases';
-import { safeLink, type ReportLoader } from '../../chat/Report';
+import type { ReleaseRecord } from '../../api/releases';
+import { safeLink } from '../../chat/Report';
 import { fill, t, type Key, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
-import { RoomRecord, type RecordPicks } from './Record';
-import { ReleaseLine, ReleaseView, useReleases } from './Releases';
+import { named } from './Releases';
 import { LiveSheet, sheetNames, when, type SheetName } from './Sheets';
 
 const stateNames = {
@@ -45,12 +43,25 @@ function Problem({ lang, live: { state, lastBuild, running, keepsEnding } }: { l
   );
 }
 
-function Product({ lang, live, href }: { lang: Language; live: LiveState; href?: string }) {
+/** The release that runs, and the newest one when that is another. Without a published commit the newest one alone. */
+function Version({ lang, release, runs }: { lang: Language; release?: ReleaseRecord; runs: boolean }) {
+  const { newest, published } = release ?? {};
+  if (!newest) return null;
+  if (!runs) return <p>{named(lang, newest)}</p>;
+  return <>
+    <p>{fill(t(lang, 'releasePublished'), { name: named(lang, published ?? newest) })}</p>
+    {published && <p className="text-muted">{fill(t(lang, 'releaseNewer'), { name: named(lang, newest) })}</p>}
+  </>;
+}
+
+function Product({ lang, live, href, release }: { lang: Language; live: LiveState; href?: string; release?: ReleaseRecord }) {
   const { state, hosting, reason, commit, commands, valuesNewer, step } = live;
+  const none = hosting && state === 'not set up' && !commit && !commands;
   return (
     <section className="chat-card shadow-(--shadow-lit)" aria-label={t(lang, 'liveProduct')}>
       <div role="status" className="space-y-1">
-        <p>{t(lang, stateNames[state])}{state === 'publishing' && step && ` · ${t(lang, stepNames[step])}`}</p>
+        <p>{t(lang, none ? 'liveNoProduct' : stateNames[state])}{state === 'publishing' && step && ` · ${t(lang, stepNames[step])}`}</p>
+        <Version lang={lang} release={release} runs={hosting && Boolean(commit)} />
         {href && <p><strong className="type-heading-3">{new URL(href).host}</strong></p>}
         {commit && <>
           {!href && <p className="text-muted">{t(lang, 'liveNoAddress')}</p>}
@@ -73,16 +84,15 @@ function Refusal({ lang, refusal, of }: { lang: Language; refusal: LiveRoom['ref
   </p>;
 }
 
-export function Live({ lang, roomId, roomState, online, source, product, reads, report, openReport, loadReport, picks }: {
-  lang: Language; roomId: string; roomState?: string; online: boolean; source: LiveSource;
-  /** false where the hosted product is not read: the record stands alone. */
-  product: boolean;
-  reads: RecordReads & ReleaseReads; report?: string; openReport: (name?: string) => void; loadReport: ReportLoader; picks?: RecordPicks;
+export function Live({ lang, roomId, online, source, release }: {
+  lang: Language; roomId: string; online: boolean; source: LiveSource;
+  /** The room's release record, where the project has one. */
+  release?: ReleaseRecord;
 }) {
   const { shown, failed, stale, changing: pressed, refusal } = useSyncExternalStore(source.subscribe,
     useCallback(() => source.room(roomId), [source, roomId])) ?? {};
   useEffect(() => {
-    if (!online || !product) return;
+    if (!online) return;
     const read = () => { if (document.visibilityState !== 'hidden') source.load(roomId); };
     source.load(roomId);
     const timer = setInterval(read, LIVE_VIEW.refreshMs);
@@ -92,7 +102,7 @@ export function Live({ lang, roomId, roomState, online, source, product, reads, 
       clearInterval(timer);
       document.removeEventListener('visibilitychange', read);
     };
-  }, [source, roomId, online, product]);
+  }, [source, roomId, online]);
   const changing = pressed ?? shown?.changing;
   // A press publishes the branch as it is then, so an old count would promise fewer commits than go out.
   const ahead = online && !failed && !stale ? shown?.ahead ?? null : null;
@@ -112,24 +122,12 @@ export function Live({ lang, roomId, roomState, online, source, product, reads, 
   // It holds back no press: the list can be wrong, and the owner decides.
   const empty = shown?.neededEmpty ?? 0;
   const emptyLine = fill(t(lang, 'liveValueNeededEmpty'), { n: empty });
-  const releases = useReleases(reads, roomId, roomState, online);
-  // With its room, as a sheet is.
-  const [recordOf, setRecordOf] = useState<string>();
-  const releasesId = useId();
-
-  // One work at a time: the opened record takes the view under the line. A report that is asked for comes first.
-  if (recordOf === roomId && releases.record && !report) {
-    return <ReleaseView lang={lang} online={online} releases={releases} close={() => setRecordOf(undefined)} />;
-  }
-
   return (
-    <RoomRecord lang={lang} roomId={roomId} roomState={roomState} online={online} reads={reads} report={report}
-      openReport={openReport} loadReport={loadReport} picks={picks} note={product}>
-      <ReleaseLine lang={lang} record={releases.record} open={false} controls={releasesId} toggle={() => setRecordOf(roomId)} />
-      {product && <>
+    <div className="chat-scroll">
+      {!online && <p className="chat-card" role="status">{t(lang, 'recordLost')}</p>}
       {failed && <p className="chat-card error" role="alert">{t(lang, 'liveError')}</p>}
       {!shown && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
-      {shown && <Product lang={lang} live={shown} href={href} />}
+      {shown && <Product lang={lang} live={shown} href={href} release={release} />}
       {publishable && (
         <div className="chat-actions mx-3 mt-3 max-w-(--measure) type-secondary">
           <PendingButton lang={lang} pending={publishing} type="button" className="primary w-full justify-center"
@@ -161,11 +159,10 @@ export function Live({ lang, roomId, roomState, online, source, product, reads, 
         </div>
       )}
       <Refusal lang={lang} refusal={refusal} of={(change) => change !== 'publish'} />
-      </>}
       {/* Outside the view, which slides. */}
-      {product && shown && sheet && createPortal(<LiveSheet key={sheet} name={sheet} lang={lang} roomId={roomId} online={online}
+      {shown && sheet && createPortal(<LiveSheet key={sheet} name={sheet} lang={lang} roomId={roomId} online={online}
         source={source} shown={shown} changing={changing ?? undefined} blocked={blocked} progress={progress} refusal={refusal}
         close={() => setOpened(undefined)} />, document.body)}
-    </RoomRecord>
+    </div>
   );
 }

@@ -8,7 +8,6 @@ import { mount, project, roomView } from '../../test/harness';
 
 const LIVE = `/api/rooms/${project.id}/live`;
 const RELEASES = `/api/rooms/${project.id}/releases`;
-const RECORD = `/api/rooms/${project.id}/progress`;
 
 let app: Awaited<ReturnType<typeof mount>> | undefined;
 afterEach(async () => {
@@ -30,93 +29,136 @@ const answer = (over: object = {}) => ({
 });
 
 const view = () => app!.host.querySelector<HTMLElement>('.chat-scroll')!;
-const line = () => view().querySelector<HTMLButtonElement>('.release-line button');
+const card = () => view().querySelector('section')!.textContent;
 const cards = () => [...view().querySelectorAll('.release-record > .chat-card')].map(({ textContent }) => textContent);
 const press = (element: Element | null) => act(async () => (element as HTMLElement).click());
+const viewWord = (name: string) => [...app!.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
+  .find((button) => button.textContent === name)!;
+const tabs = () => [...app!.host.querySelectorAll<HTMLButtonElement>('.tab-row [role="tab"]')];
+const chosen = () => tabs().find((tab) => tab.getAttribute('aria-selected') === 'true')!.textContent;
+const asked = () => app!.get.mock.calls.map(([path]) => String(path)).filter((path) => path.startsWith(RELEASES));
 
-async function openLive(answers: Record<string, unknown>, language = 'en') {
-  app = await mount({ answers: { [LIVE]: running, ...answers }, language });
-  await app.open(roomView);
-  await app.click(language === 'ko' ? '라이브' : 'Live');
+/** A device's storage that keeps what is written. */
+function device(stored: Record<string, string> = {}) {
+  const values = new Map(Object.entries(stored));
+  return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
 }
 
-it('opens Live with one line above the hosted product: the newest release, its date and what waits', async () => {
-  await openLive({ [RELEASES]: answer() });
-  expect(view().firstElementChild!.contains(line())).toBe(true);
-  expect(view().querySelectorAll('.release-line')).toHaveLength(1);
-  expect(line()!.textContent).toBe('0.3.0 · January 5, 2026waiting 2›');
-  expect(line()!.compareDocumentPosition(view().querySelector('section')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(line()!.getAttribute('aria-expanded')).toBe('false');
+async function openStatus(answers: Record<string, unknown>, options: Parameters<typeof mount>[0] = {}) {
+  app = await mount({ ...options, answers: { [LIVE]: running, ...answers } });
+  await app.open(roomView);
+  await app.click(options.language === 'ko' ? '상태' : 'Status');
+}
+
+it('opens Status on Progress the first time, and then on the tab this device showed last', async () => {
+  const storage = device();
+  await openStatus({ [RELEASES]: answer() }, { storage });
+  expect(tabs().map((tab) => tab.textContent)).toEqual(['Progress', 'Live', 'Change Log']);
+  expect(chosen()).toBe('Progress');
+  await app!.click('Change Log');
+  expect(storage.getItem('gusta:status-tab')).toBe('changelog');
+  await press(viewWord('Chat'));
+  await press(viewWord('Status'));
+  expect(chosen()).toBe('Change Log');
+  await app!.unmount();
+  await openStatus({}, { storage: device({ 'gusta:status-tab': 'no such tab' }) });
+  expect(chosen()).toBe('Progress');
 });
 
-it('says waiting only while entries wait', async () => {
-  await openLive({ [RELEASES]: answer({ waiting: [] }) });
-  expect(line()!.textContent).toBe('0.3.0 · January 5, 2026›');
+it('gives an external session no Live tab, and neither reads nor writes the stored tab', async () => {
+  const storage = { getItem: vi.fn((key: string) => key === 'gusta:status-tab' ? 'live' : null), setItem: vi.fn() };
+  await openStatus({ [RELEASES]: answer(), '/api/session':
+    { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, language: 'en' } }, { storage });
+  expect(tabs().map((tab) => tab.textContent)).toEqual(['Progress', 'Change Log']);
+  expect(chosen()).toBe('Progress');
+  await app!.click('Change Log');
+  expect(storage.getItem.mock.calls.map(([key]) => key)).not.toContain('gusta:status-tab');
+  expect(storage.setItem.mock.calls.map(([key]) => key)).not.toContain('gusta:status-tab');
+  expect(app!.get.mock.calls.map(([path]) => path)).not.toContain(LIVE);
 });
 
-it('names the published release when it is not the newest', async () => {
-  await openLive({ [RELEASES]: answer({ published: { name: '0.2.0', date: '260103' } }) });
-  expect(line()!.textContent).toContain('Published: 0.2.0 · January 3, 2026');
-});
-
-it('has no line without a record, on a server without the read and after a read that failed', async () => {
-  await openLive({ [RELEASES]: { record: false, newest: null, published: null, waiting: [], releases: [], next: null } });
-  expect(line()).toBeNull();
+it('names on the Live card the published release with its date, and a newer one when there is one', async () => {
+  await openStatus({ [RELEASES]: answer() });
+  await app!.click('Live');
+  for (const said of ['Running', 'app.example.test', '3f2a91c', 'Published: 0.3.0 · January 5, 2026']) expect(card()).toContain(said);
+  expect(card()).not.toContain('Newer release');
   expect(view().firstElementChild!.tagName).toBe('SECTION');
   await app!.unmount();
-  await openLive({});
-  expect(line()).toBeNull();
-  await app!.unmount();
-  await openLive({ [RELEASES]: { releases: 'no answer' } });
-  expect(line()).toBeNull();
+  await openStatus({ [RELEASES]: answer({ published: { name: '0.2.0', date: '260103' } }) });
+  await app!.click('Live');
+  expect(card()).toContain('Published: 0.2.0 · January 3, 2026Newer release: 0.3.0 · January 5, 2026');
 });
 
-it('opens the record alone under the line: the waiting entries, then each release newest first', async () => {
-  await openLive({ [RELEASES]: answer(), [RECORD]: { at: '', proposals: [{ kind: 'yammy', id: 'y', title: 'Y' }], running: { sessions: [] } } });
-  await press(line());
-  expect(line()!.getAttribute('aria-expanded')).toBe('true');
-  expect(view().firstElementChild!.contains(line())).toBe(true);
+it('shows the newest release and its date in a room that hosts no product', async () => {
+  await openStatus({ [LIVE]: { ...running, state: 'not set up', running: false, addresses: [], commands: false, commit: null, ahead: null },
+    [RELEASES]: answer() });
+  await app!.click('Live');
+  expect(card()).toContain('No hosted product.');
+  expect(card()).toContain('0.3.0 · January 5, 2026');
+  expect(card()).not.toContain('Published');
+});
+
+it('shows on Change Log the waiting entries with their count, then each release newest first', async () => {
+  await openStatus({ [RELEASES]: answer() });
+  await app!.click('Change Log');
   expect(cards()).toEqual([
     'Waiting for the next release (2)A list that waits · T009Another one',
     '0.3.0January 5, 2026Change of 0.3.0 · T001A small fix',
     '0.2.0January 3, 2026Change of 0.2.0 · T001A small fix',
   ]);
-  // The product and the folded lines are not beside it, and nothing here starts a release or publishes.
-  expect(view().querySelector('button.primary')).toBeNull();
-  expect(view().querySelector('.record')).toBeNull();
-  expect([...view().querySelectorAll('button')]).toEqual([line()]);
+  expect(view().querySelector('button')).toBeNull();
   expect(app!.post).not.toHaveBeenCalled();
-  await press(line());
-  expect(view().querySelector('.release-record')).toBeNull();
-  expect(view().querySelector('button.primary')).not.toBeNull();
-  expect(view().querySelector('.record')).not.toBeNull();
 });
 
-it('loads more releases at the end of the record, and offers a failed page again', async () => {
+it('says in one line that there is no release record', async () => {
+  await openStatus({ [RELEASES]: { record: false, newest: null, published: null, waiting: [], releases: [], next: null } });
+  await app!.click('Change Log');
+  expect(view().textContent).toBe('No release record.');
+});
+
+it('asks a page at each scroll to the end, three in two scrolls, and keeps them over a change of tab', async () => {
+  // A view taller than what it shows: it is at its end only after a scroll.
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(1000);
+  await openStatus({ [RELEASES]: answer({ next: '0.2.0' }),
+    [`${RELEASES}?before=0.2.0`]: answer({ releases: [release('0.1.0', '251230')], next: '0.1.0' }),
+    [`${RELEASES}?before=0.1.0`]: answer({ releases: [release('0.0.9', '251220')], next: null }) });
+  await app!.click('Change Log');
+  expect(asked()).toHaveLength(1);
+  const scroll = () => {
+    Object.defineProperty(view(), 'scrollTop', { value: 950, writable: true, configurable: true });
+    return act(async () => view().dispatchEvent(new Event('scroll', { bubbles: true })));
+  };
+  await scroll();
+  await scroll();
+  expect(asked()).toEqual([RELEASES, `${RELEASES}?before=0.2.0`, `${RELEASES}?before=0.1.0`]);
+  expect(cards()).toHaveLength(5);
+  await app!.click('Progress');
+  await app!.click('Change Log');
+  expect(cards()).toHaveLength(5);
+  expect(asked()).toHaveLength(3);
+});
+
+it('offers a failed page again', async () => {
   const older = `${RELEASES}?before=0.2.0`;
-  await openLive({ [RELEASES]: answer({ next: '0.2.0' }) });
+  await openStatus({ [RELEASES]: answer({ next: '0.2.0' }) });
   // jsdom lays nothing out: the view is at its end at once.
   app!.get.mockImplementationOnce(async () => { throw new HttpError(424, { error: 'The release record could not be read: gone', reason: 'failed' }); });
-  await press(line());
-  expect(app!.get.mock.calls.filter(([path]) => path === older)).toHaveLength(1);
+  await app!.click('Change Log');
+  expect(asked().filter((path) => path === older)).toHaveLength(1);
   expect(view().querySelector('[role="alert"]')!.textContent).toBe('The release record could not be read: gone');
-  expect(cards()).toHaveLength(4);
   app!.get.mockImplementationOnce(async () => answer({ releases: [release('0.1.0', '251230')], next: null }));
-  await press([...view().querySelectorAll('button')].find(({ textContent }) => textContent === 'Try again')!);
+  await app!.click('Try again');
   expect(cards().at(-1)).toBe('0.1.0December 30, 2025Change of 0.1.0 · T001A small fix');
   expect(view().querySelector('[role="alert"]')).toBeNull();
-  expect(app!.get.mock.calls.filter(([path]) => String(path).startsWith(`${RELEASES}?`))).toHaveLength(2);
 });
 
 it('has the texts in Korean', async () => {
-  await openLive({ [RELEASES]: answer({ published: { name: '0.2.0', date: '260103' }, releases: [] }) }, 'ko');
-  expect(line()!.textContent).toBe('0.3.0 · 2026년 1월 5일배포된 버전: 0.2.0 · 2026년 1월 3일대기 2›');
-  await press(line());
+  await openStatus({ [RELEASES]: answer({ published: { name: '0.2.0', date: '260103' } }) }, { language: 'ko' });
+  expect(tabs().map((tab) => tab.textContent)).toEqual(['진행', '라이브', '변경 기록']);
+  await app!.click('라이브');
+  expect(card()).toContain('배포된 버전: 0.2.0 · 2026년 1월 3일새 릴리스: 0.3.0 · 2026년 1월 5일');
+  await app!.click('변경 기록');
   expect(view().querySelector('.release-record')!.getAttribute('aria-label')).toBe('릴리스 기록');
-  expect(view().querySelector('h3')!.textContent).toBe('다음 릴리스를 기다리는 항목 (2)');
-  await app!.unmount();
-  await openLive({ [RELEASES]: answer({ newest: null, releases: [] }) }, 'ko');
-  expect(line()!.textContent).toBe('아직 릴리스가 없습니다대기 2›');
 });
 
 it('trusts no field of another type and keeps loaded releases over a newly read first page', () => {
@@ -132,12 +174,15 @@ it('trusts no field of another type and keeps loaded releases over a newly read 
   expect(names(refreshReleases(shown, page(['9', '8'], '8')))).toEqual(['9', '8']);
 });
 
-it('answers the read in the mock, a page at a time, and no record for a project without a product', async () => {
+it('answers the read in the mock a page at a time, without a published release where nothing is hosted', async () => {
   const transport = createMockTransport(createEngine('default'));
   const first = readReleases(await transport.get(releasesPath('shop')));
   if (!first || first === 'none') throw new Error('The mock has no record for its hosted project.');
   expect(first.releases).toHaveLength(2);
   const second = readReleases(await transport.get(releasesPath('shop', first.next!)));
   expect(second !== 'none' && second?.releases[0].name).not.toBe(first.releases[1].name);
-  expect(readReleases(await transport.get(releasesPath('no-such-project')))).toBe('none');
+  const projects = Object.keys(createEngine('default').getState().rooms);
+  const unhosted = projects.find((project) => !createEngine('default').getState().live[project]);
+  if (unhosted) expect(readReleases(await transport.get(releasesPath(unhosted)))).toMatchObject({ published: null, newest: { name: '0.4.0' } });
+  await expect(transport.get(releasesPath('no-such-project'))).rejects.toMatchObject({ status: 404 });
 });

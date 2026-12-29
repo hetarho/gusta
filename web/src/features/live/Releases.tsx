@@ -1,7 +1,6 @@
-// The release line at the top of Live and the record it opens (WEB-55): the newest release with its date, the published
-// one when it is another, and `waiting <n>` while entries wait. Opened, the waiting entries come first and then every
-// release, newest first. It only reads: nothing here starts a release or publishes.
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+// The release record (WEB-55): what the Change Log shows, and the names that the card of the hosted product takes from
+// it. It only reads: nothing here starts a release or publishes.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import {
   appendReleases, refreshReleases, type ReleaseEntry, type ReleaseName, type ReleaseReads, type ReleaseRecord,
 } from '../../api/releases';
@@ -19,12 +18,14 @@ export function releaseDay(lang: Language, date: string) {
     ? at.toLocaleDateString(lang, { year: 'numeric', month: 'long', day: 'numeric' }) : date;
 }
 
-const named = (lang: Language, { name, date }: ReleaseName) => [name, releaseDay(lang, date)].filter(Boolean).join(' · ');
+export const named = (lang: Language, { name, date }: ReleaseName) => [name, releaseDay(lang, date)].filter(Boolean).join(' · ');
 
-type Read = { record?: ReleaseRecord; more?: 'loading' | { detail: string } };
-export type Releases = Read & { loadMore(): void };
+type Read = {
+  record?: ReleaseRecord; settled?: boolean; failure?: { detail: string }; more?: 'loading' | { detail: string };
+};
+export type Releases = Read & { read(): void; loadMore(): void };
 
-/** The record of one room, read again when `roomState` changes and every `refreshMs` while Live is open. */
+/** The record of one room, read again when `roomState` changes and every `refreshMs` while Status is open. */
 export function useReleases(reads: ReleaseReads, roomId: string, roomState: string | undefined, online: boolean): Releases {
   const [read, setRead] = useState<Read>({});
   // Reads are numbered: an older answer never replaces a newer one.
@@ -36,8 +37,9 @@ export function useReleases(reads: ReleaseReads, roomId: string, roomState: stri
     void reads.releases(roomId).then((answer) => {
       if (request !== asked.current) return;
       // What was read stays over a read that failed.
-      setRead((before) => 'failure' in answer ? before
-        : 'record' in answer ? { ...before, record: refreshReleases(before.record, answer.record) } : {});
+      setRead((before) => 'failure' in answer ? { ...before, settled: true, failure: answer.failure }
+        : 'record' in answer ? { more: before.more, settled: true, record: refreshReleases(before.record, answer.record) }
+          : { settled: true });
     });
   }, [reads, roomId]);
 
@@ -56,33 +58,14 @@ export function useReleases(reads: ReleaseReads, roomId: string, roomState: stri
     void reads.releases(roomId, next).then((answer) => {
       paging.current = false;
       setRead((before) => 'failure' in answer ? { ...before, more: answer.failure } : {
+        ...before, more: undefined,
         // A first page that was read meanwhile can have replaced the releases this one follows.
         record: 'record' in answer && before.record?.next === next ? appendReleases(before.record, answer.record) : before.record,
       });
     });
   }, [reads, roomId, next]);
 
-  return { ...read, loadMore };
-}
-
-/** The line. It is absent without a record. */
-export function ReleaseLine({ lang, record, open, controls, toggle }: {
-  lang: Language; record?: ReleaseRecord; open: boolean; controls: string; toggle: () => void;
-}) {
-  if (!record) return null;
-  const { newest, published, waiting } = record;
-  return (
-    <div className="release-line mx-3 mt-3 max-w-(--measure)">
-      <button type="button" className="menu-row" aria-expanded={open} aria-controls={controls} onClick={toggle}>
-        <span className="menu-text">
-          <strong>{newest ? named(lang, newest) : t(lang, 'releaseNone')}</strong>
-          {published && <span className="block type-secondary text-muted">{fill(t(lang, 'releasePublished'), { name: named(lang, published) })}</span>}
-        </span>
-        {waiting.length > 0 && <span className="type-secondary text-muted tabular-nums">{fill(t(lang, 'releaseWaiting'), { n: waiting.length })}</span>}
-        <span className="chevron" aria-hidden="true">{open ? '⌄' : '›'}</span>
-      </button>
-    </div>
-  );
+  return { ...read, read: first, loadMore };
 }
 
 const Entries = ({ entries }: { entries: ReleaseEntry[] }) => (
@@ -95,55 +78,60 @@ const Entries = ({ entries }: { entries: ReleaseEntry[] }) => (
   </ul>
 );
 
-/** The opened record. It takes the view under the line, and its end asks for more releases. */
-export function ReleaseList({ lang, id, online, releases: { record, more, loadMore }, near }: {
-  lang: Language; id: string; online: boolean; releases: Releases;
-  /** Whether the view is scrolled close to its end. */
-  near: () => boolean;
+/** The Change Log tab: the waiting entries, then the releases newest first. Its end asks for more of them. */
+export function ChangeLog({ lang, online, releases: { record, settled, failure, more, read, loadMore }, place }: {
+  lang: Language; online: boolean; releases: Releases;
+  /** Where the owner left the log. */
+  place: MutableRefObject<number>;
 }) {
-  const next = record?.next;
-  // A page that does not fill the view brings no scroll event. A failed page waits for its button.
-  useEffect(() => { if (online && next && !more && near()) loadMore(); }, [online, next, more, near, loadMore]);
-  if (!record) return null;
-  return (
-    <section id={id} className="release-record mx-3 max-w-(--measure)" aria-label={t(lang, 'releaseRecord')}>
-      {record.waiting.length > 0 && (
-        <div className="chat-card mx-0">
-          <h3 className="type-heading-3">{fill(t(lang, 'releaseWaitingTitle'), { n: record.waiting.length })}</h3>
-          <Entries entries={record.waiting} />
-        </div>
-      )}
-      {record.releases.map((release) => (
-        <div key={release.name} className="chat-card mx-0">
-          <h3 className="type-heading-3">{release.name}</h3>
-          <p className="type-secondary text-muted">{releaseDay(lang, release.date)}</p>
-          <Entries entries={release.entries} />
-        </div>
-      ))}
-      {more === 'loading' && <p role="status" className="mt-3 type-secondary text-muted">{t(lang, 'loading')}</p>}
-      {more && more !== 'loading' && (
-        <div className="chat-card mx-0">
-          <p className="error" role="alert">{more.detail || t(lang, 'releaseError')}</p>
-          <div className="chat-actions"><button type="button" disabled={!online} onClick={loadMore}>{t(lang, 'retry')}</button></div>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** The scrolling view of the opened record: the line, and the record alone under it. */
-export function ReleaseView({ lang, online, releases, close }: { lang: Language; online: boolean; releases: Releases; close: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const id = useId();
   const near = useCallback(() => {
     const view = box.current;
     return Boolean(view) && view!.scrollHeight - view!.clientHeight - view!.scrollTop <= NEAR_END;
   }, []);
-  const { more, loadMore } = releases;
+  useLayoutEffect(() => { box.current!.scrollTop = place.current; }, []);
+  const next = record?.next;
+  // A page that does not fill the view brings no scroll event. A failed page waits for its button.
+  useEffect(() => { if (online && next && !more && near()) loadMore(); }, [online, next, more, near, loadMore]);
+  const empty = record ? !record.waiting.length && !record.releases.length : settled && !failure;
   return (
-    <div key="releases" ref={box} className="chat-scroll" onScroll={() => { if (online && !more && near()) loadMore(); }}>
-      <ReleaseLine lang={lang} record={releases.record} open controls={id} toggle={close} />
-      <ReleaseList lang={lang} id={id} online={online} releases={releases} near={near} />
+    <div ref={box} className="chat-scroll" onScroll={({ currentTarget }) => {
+      place.current = currentTarget.scrollTop;
+      if (online && !more && near()) loadMore();
+    }}>
+      {!online && <p className="chat-card" role="status">{t(lang, 'recordLost')}</p>}
+      {!settled && online && <p className="mx-3 mt-3 type-secondary text-muted" role="status">{t(lang, 'loading')}</p>}
+      {!record && failure && (
+        <div className="chat-card">
+          <p className="error" role="alert">{failure.detail || t(lang, 'releaseError')}</p>
+          {online && <div className="chat-actions"><button type="button" onClick={read}>{t(lang, 'retry')}</button></div>}
+        </div>
+      )}
+      {empty && <p className="mx-3 mt-3 type-secondary text-muted">{t(lang, 'changeLogEmpty')}</p>}
+      {record && (
+        <section className="release-record mx-3 max-w-(--measure)" aria-label={t(lang, 'releaseRecord')}>
+          {record.waiting.length > 0 && (
+            <div className="chat-card mx-0">
+              <h3 className="type-heading-3">{fill(t(lang, 'releaseWaitingTitle'), { n: record.waiting.length })}</h3>
+              <Entries entries={record.waiting} />
+            </div>
+          )}
+          {record.releases.map((release) => (
+            <div key={release.name} className="chat-card mx-0">
+              <h3 className="type-heading-3">{release.name}</h3>
+              <p className="type-secondary text-muted">{releaseDay(lang, release.date)}</p>
+              <Entries entries={release.entries} />
+            </div>
+          ))}
+          {more === 'loading' && <p role="status" className="mt-3 type-secondary text-muted">{t(lang, 'loading')}</p>}
+          {more && more !== 'loading' && (
+            <div className="chat-card mx-0">
+              <p className="error" role="alert">{more.detail || t(lang, 'releaseError')}</p>
+              <div className="chat-actions"><button type="button" disabled={!online} onClick={loadMore}>{t(lang, 'retry')}</button></div>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

@@ -31,7 +31,7 @@ import { UnsavedConfirmations } from './features/inbox/UnsavedConfirmations';
 import { kitReason } from './features/kit/KitCard';
 import { RoomMenu } from './features/menu/RoomMenu';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
-import { yammyReason, YammyStart } from './features/yammy/YammyStart';
+import { YammyStart } from './features/yammy/YammyStart';
 import { Chat } from './chat/Chat';
 import type { Speech } from './features/voice/speech';
 
@@ -147,7 +147,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       if (window.history.state?.hyperView === null) window.history.replaceState({ hyperView: next }, '');
       else window.history.pushState({ hyperView: next }, '');
       store.navigate(next);
-    } else if (conversation && !next.report && !hasPanel(next.stream)) {
+    } else if (conversation && !hasPanel(next.stream)) {
       // The room is in front at another of its views: the conversation is in its chat.
       turn((before) => ({ view: current, times: (before?.view === current ? before.times : 0) + 1 }));
     }
@@ -269,12 +269,11 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   // A run on its way counts: a second one is not started beside it.
   const yammyWorking = Boolean(chatView && (isWorking(shownConversation(state, view!.stream), chatRoom)
     || state.outbox[chatView.stream]?.some(({ origin }) => origin === 'yammy')));
-  function pastOf(stream: string, before?: () => void) {
+  function pastOf(stream: string) {
     return {
       state, stream, load: (more: boolean) => void store.loadPast(stream, more),
       workspaces: store.workspaceActions,
       show: (id: string) => {
-        before?.();
         // An external session opens no tab (WEB-32), and without a connection none can be opened: the conversation is only read.
         if (external || reasonNotToStart) store.showConversation(stream, id);
         else void store.openConversation(stream, id);
@@ -305,6 +304,12 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     }
     // An external session starts one too: its allow-list names it for every room it sees (WEB-32).
     return room && <NewConversation lang={lang} reason={newReason} start={() => startInRoom(view, room.id)} />;
+  }
+  // A chat without a tab line has in its header what stands at the two ends of that line (WEB-43).
+  function headerButtons(view: View) {
+    // An external session only reads the lobby (WEB-32).
+    if (view.stream === lobbyStream && external) return null;
+    return <>{newConversation(view)}<PastConversations {...pastOf(view.stream)} /></>;
   }
   function tabLine(view: View) {
     const { stream } = view;
@@ -372,20 +377,18 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         {fill(t(lang, 'upgradeTo'), { version: offered })}
                       </PendingButton>
                     )}
-                    {view.stream === lobbyStream && !state.places[lobbyStream] && newConversation(view)}
+                    {view.stream === lobbyStream && !state.places[lobbyStream] && headerButtons(view)}
                     {view.id && <div className="heading-views flex min-w-0" ref={(place) => { if (place) setSwitchPlace(place); }} />}
-                    {room && chatView && (
-                      <RoomMenu lang={lang} external={Boolean(external)}
-                        newReason={newReason} startNew={() => startInRoom(view, room.id)}
+                    {/* An external session would find the sheet empty (WEB-32). */}
+                    {room && chatView && !external && (
+                      <RoomMenu lang={lang}
                         settings={{ project: room.id, online: state.connection === 'online', actions: store.settingActions,
                           openSetting: (key) => openRoomSetting(view, chatView, key) }}
                         learned={{ list: state.learned[room.id], actions: store.defaultActions }}
                         inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
                           waiting: state.inboxWaiting[room.id], unsaved: state.inboxUnsaved[room.id],
                           asked: inboxAsked?.room === room.id ? inboxAsked.kind : null, opened: () => askInbox(null),
-                          quote: (text) => quoteInRoom(view, chatView, text) }}
-                        yammyReason={yammyReason(lang, state.dev, yammyWorking, heldReason)} openYammy={() => openYammy(view, chatView)}
-                        past={pastOf(view.stream, () => showChat(view))} />
+                          quote: (text) => quoteInRoom(view, chatView, text) }} />
                     )}
                   </header>
                   {view.screen === 'settings' ? (
@@ -423,11 +426,11 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     <Accounts lang={lang} accounts={state.accounts} failed={state.accountsError}
                       online={state.connection === 'online'} load={store.loadAccounts} actions={store.accountActions} />
                   ) : view.id && chatView ? (
-                    <Room key={`${view.stream}#${toChat}`} switchPlace={switchPlace} newConversation={newConversation(view)}
+                    <Room key={`${view.stream}#${toChat}`} switchPlace={switchPlace} headerButtons={headerButtons(view)}
                       tabbed={Boolean(state.places[view.stream])} lang={lang} roomId={view.id} roomState={room?.state}
-                      requestedReport={toChat ? undefined : view.report} loadReport={store.loadReport}
                       progress={store.progress} picks={recordPicks(view, view.id)}
                       exhibitPicks={exhibitPicks(view, chatView, view.id)} online={state.connection === 'online'}
+                      statusTab={store.statusTab} keepStatusTab={store.keepStatusTab}
                       chat={<>
                         {tabLine(view)}
                         <ConversationPanel state={state} stream={view.stream} reading={reading}>

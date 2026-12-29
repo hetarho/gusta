@@ -56,7 +56,7 @@ it.each([['older', older, OLDER, 'Update'], ['missing', missing, MISSING, 'Insta
     expect(cardButtons().map((button) => button.textContent)).toEqual([action]);
     expect(cardButtons()[0].disabled).toBe(false);
     expect(app!.host.textContent).toContain('An earlier answer');
-    for (const view of ['Sketch', 'Live']) {
+    for (const view of ['Sketch', 'Status']) {
       expect(app!.button(view)!.disabled).toBe(false);
       await app!.click(view);
       expect(app!.button(view)!.getAttribute('aria-pressed')).toBe('true');

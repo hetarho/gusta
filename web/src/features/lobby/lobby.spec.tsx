@@ -94,7 +94,7 @@ async function open(options: Parameters<typeof mount>[0] = {}) {
 
 it.each([
   ['right after the tabs', true],
-  ['at the end of the header of a server without tabs', false],
+  ['before the past ones in the header of a server without tabs', false],
 ])('has the button %s in every state and none in accounts, settings and owner screens', async (_name, tabs) => {
   const server = conversationServer([lobbyStream]);
   server.add(lobbyStream, [['Earlier', 'Answer']]);
@@ -102,7 +102,11 @@ it.each([
   const inPlace = () => {
     expect(app!.host.querySelectorAll('[aria-label="New conversation"]')).toHaveLength(1);
     if (tabs) expect(app!.host.querySelector('.tab-window')!.nextElementSibling!.firstElementChild).toBe(app!.button());
-    else expect([...app!.header().querySelectorAll('button')].at(-1)).toBe(app!.button());
+    else {
+      const [plus, past] = [...app!.header().querySelectorAll('button')].slice(-2);
+      expect(plus).toBe(app!.button());
+      expect(past.getAttribute('aria-label')).toBe('Past conversations');
+    }
   };
   inPlace();
   await app!.frame({ type: 'start', text: 'work' });
@@ -210,24 +214,3 @@ it('draws the icon at the input box’s icon and pressing sizes', async () => {
   expect(theme).toMatch(/^ *\.icon \{ @apply size-\(--size-icon\)/m);
 });
 
-it('shows the Chat view of a room from its other views, also when the room was opened at a report', async () => {
-  const server = conversationServer([lobbyStream, ROOM.stream]);
-  server.add(ROOM.stream, [['Earlier', 'Answer']]);
-  await open({ server });
-  const tab = (name: string) => [...app!.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
-    .find((element) => element.textContent === name)!;
-  await app!.open({ ...ROOM, report: 'a-report' });
-  expect(tab('Live').getAttribute('aria-pressed')).toBe('true');
-  for (const from of ['Live', 'Sketch', 'Live']) {
-    await app!.press(tab(from));
-    expect(app!.host.querySelector('[role="tablist"]')).toBeNull();
-    // There the header has no plus: the menu's row starts one.
-    expect(app!.button()).toBeFalsy();
-    await app!.press(app!.header().querySelector<HTMLButtonElement>('[aria-label="Room menu"]')!);
-    await app!.press([...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] .menu-row')]
-      .find((row) => row.querySelector('.menu-name')!.textContent === 'New conversation')!);
-    expect(tab('Chat').getAttribute('aria-pressed')).toBe('true');
-    expect(app!.host.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('New conversation');
-  }
-  expect(app!.posted(ROOM_ROUTE)).toHaveLength(1);
-});

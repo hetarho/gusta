@@ -1,6 +1,5 @@
 // The parts of one notice that both tabs of the panel draw: who it is about, its text and its links.
 import type { ReactNode } from 'react';
-import { reportName } from '../../api/reports';
 import { roomStream, type Notice } from '../../api/transport';
 import type { View } from '../../app/store';
 import { safeLink } from '../../chat/Report';
@@ -77,7 +76,6 @@ export function NoticeText({ notice, lang, follow }: { notice: Notice; lang: Lan
     id: project.id, stream: roomStream(project.id), title: project.name,
     ...(typeof conversation?.id === 'string' ? { conversation: conversation.id } : {}),
   };
-  const report = reportName(links?.report);
   const previews = (links?.previews ?? []).flatMap((preview) => {
     const { url, name } = typeof preview === 'string' ? { url: preview, name: undefined } : preview;
     const href = safeLink(url);
@@ -103,7 +101,6 @@ export function NoticeText({ notice, lang, follow }: { notice: Notice; lang: Lan
           {settings && (
             <button type="button" onClick={() => follow(notice, { stream: 'settings', screen: 'settings', tab: settingsTab })}>{t(lang, 'settings')}</button>
           )}
-          {view && report && <button type="button" onClick={() => follow(notice, { ...view, report })}>{t(lang, 'report')}</button>}
           {previews.map(({ href, name }, index) => (
             <a key={index} href={href} target="_blank" rel="noopener noreferrer" draggable={false} onClick={() => follow(notice)}>{name}</a>
           ))}

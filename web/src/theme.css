@@ -989,8 +989,6 @@
   .message :is(h2, h3, h4, h5) { text-wrap: balance; }
   .message :is(h2, h3) { @apply type-heading-1; }
   .message h4 { @apply type-heading-2; }
-  /* The name of a report's file is what it is looked up by. Its own first heading is its title. */
-  .message .report-name { @apply type-caption font-normal text-muted; letter-spacing: normal; }
   .message h5 { @apply type-heading-3; }
   .message > :is(h2, h3, h4):not(:first-child) { margin-top: calc(var(--spacing) * 5); }
   .message > h5:not(:first-child) { margin-top: calc(var(--spacing) * 4); }
@@ -1142,6 +1140,8 @@
     .conversation-heading .room-tabs button { flex-grow: 1; }
   }
   .tab-new .tool, .tab-end .tool { background-color: transparent; }
+  /* In a header the button for the past conversations stands without the strip of the tab line. */
+  .conversation-heading .tab-end { min-height: 0; background-image: none; }
 
   /* A row of the record in Live and of the past topics of Sketch and Showcase: a title, what stands beside it, and its one button at the right. */
   .chat-card .view-list { @apply list-none pl-0; }
