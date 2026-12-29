@@ -4,7 +4,7 @@ import { lstat, mkdtemp, open, readdir, rename, rm, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { settingSuggestion, turnProgress } from './chat-frames.mjs'
-import { agentGuard } from './secret-guard.mjs'
+import { conversationGuard } from './secret-guard.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
 
 export const planInstruction = 'For each multi-step request, publish a short user-facing plan before work and update it after each step and before long checks. Overwrite $GUSTA_CHAT_PROGRESS/plan.json with JSON {"steps":["first step","next step"],"completed":0}. Use 2–12 concise titles in the user’s language and the count of finished steps in order. No secrets, logs or commands. The folder changes each turn. Skip if unavailable or denied. Never request more access for progress.'
@@ -34,9 +34,10 @@ const worksOf = value => Array.isArray(value?.works) && value.works.length <= wo
 
 // A turn has its own private directory on the project machine. The coordinator writes plan.json
 // and setting.json, its CLI commands yammy.json and runs.json. Simultaneous checks, loops and work runs each own one other file.
+// `guarded()`: see conversationGuard in src/secret-guard.mjs.
 // `launcher` starts the coordinator as another user, who gets the directory for the turn.
-export async function watchTurn({ root, project = root, env, signal, notify, launcher, interval = 1000 }) {
-  const guard = await agentGuard([project, root], env)
+export async function watchTurn({ root, project = root, guarded, env, signal, notify, launcher, interval = 1000 }) {
+  const guard = await conversationGuard({ root, project, guarded, env })
   const directory = await mkdtemp(path.join(tmpdir(), 'gusta-turn-'))
   const discard = async () => {
     await launcher?.take(directory)

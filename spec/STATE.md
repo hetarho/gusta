@@ -65,7 +65,6 @@ gusta-registered: true
 | T746 | The plan sheet and the pill of the web client show the share of the work that is done | WEB | T745 | todo |
 | T745 | The coordinator gives a turn's plan by a command and the CLI finishes its steps | ARCH | T747 | todo |
 | T747 | Delegated commands tell a turn which tasks are integrated | ARCH | - | todo |
-| T749 | Fix review findings of T736 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -81,7 +80,6 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
-- gusta-implement-task T749
 - gusta-implement-task T737
 - gusta-implement-task T740
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)

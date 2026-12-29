@@ -269,13 +269,14 @@ function writtenText(now = () => new Date().toISOString()) {
 // `launcher` (src/host-launch.mjs) starts every turn as the project user of a host.
 // `project`: the folder whose settings say how agents run. A new native session runs there, and one that `resume` gives
 // goes on in `root`, a worktree of it when the session started there (WEB-41).
+// `guarded()`: see conversationGuard in src/secret-guard.mjs.
 // `progress` gets the text of the turn so far, the activity, and of that text what was written after the last read message
 // or the last answer. Its fourth argument is true when an answer has just ended and the turn goes on: `parts` has it.
 // `now()`: the time, as it is saved.
 // `onModel` gets the model of the running turn when it is known, `notify` a line for the owner alone:
 // it can name the tool and its model.
 // `onSession(id)` hears the ID of the native session as soon as the tool names it, and nothing when it is cleared.
-export function cliCoordinator({ root, project = root, provider, model, account, access = 'plan', skill, instructions, env, progress, conversation: saved, onPlan, onModel, onSession, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user, now }) {
+export function cliCoordinator({ root, project = root, guarded, provider, model, account, access = 'plan', skill, instructions, env, progress, conversation: saved, onPlan, onModel, onSession, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user, now }) {
   const t = translator(language)
   // The service user has administrator rights, and a project session must never get them (ARCH-18).
   if (!launcher && readEnv(env, PROJECT_ENV.token) && (user ?? userInfo().username) === HOST_USERS.service) throw new SkillPackageError(`A project session does not start as ${HOST_USERS.service}.`)
@@ -409,7 +410,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     return own ?? undefined
   }
   async function run(prompt, signal, yammy, denial, attached) {
-    const tracker = writes && onPlan ? await watchTurn({ root: place, project, env, signal, notify: onPlan, launcher }).catch(() => null) : null
+    const tracker = writes && onPlan ? await watchTurn({ root: place, project, guarded, env, signal, notify: onPlan, launcher }).catch(() => null) : null
     try {
       const instructions = tracker && !session ? planInstruction + '\n' + settingInstruction + '\n' : ''
       const model = await turnModel(signal)

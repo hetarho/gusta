@@ -79,7 +79,7 @@ export async function checkChatFolder(requested, cwd) {
 // for a turn that works. The caller asks for it with `carry()` when that is over.
 // `project`: the folder the conversation belongs to, when its coordinator runs in another one, `targetRoot`: its
 // history, stored run and settings are used (WEB-41).
-// `guarded()`: see src/chat.mjs.
+// `guarded()`: see conversationGuard in src/secret-guard.mjs.
 // `keepId`: see openConversation in src/conversations.mjs.
 // `onSession({ tool, id })`: see src/embedded-chat.mjs. A `whole` Chat alone tells it, and it alone gives the `resume` of a carried
 // entry that goes on after a restart to its tool (WEB-9, `goingOn` in src/web-turns.mjs).
@@ -204,6 +204,9 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   const yammy = { runState, stopRun, runSummary, pollMs: RUN_POLL_MS, ...deps }
   let run = null, reported = null, interrupted = false, timer, runQueue = Promise.resolve()
   const locked = () => run?.state === 'working'
+  // Where a run belongs, with every folder whose secrets its card may not show.
+  const runPlace = async () => ({ root, project: home, guarded: await guarded?.() ?? [], env })
+  const runFailure = error => runPlace().then(place => failureReason(error, place)).catch(() => '')
   const inOrder = task => runQueue = runQueue.then(task).catch(() => {})
   const onPlan = ({ yammy: started, ...snapshot }) => {
     if (!active || active.signal.aborted) return
@@ -248,9 +251,9 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
         current.unreadable = undefined
         return run === current && shown() !== before
       }
-      summary = await yammy.runSummary({ root, project: home, tag, works, env })
+      summary = await yammy.runSummary({ ...await runPlace(), tag, works })
     } catch (error) {
-      current.unreadable = { reason: await failureReason(error, { root, project: home, env }) || t('Unknown error', '알 수 없는 오류') }
+      current.unreadable = { reason: await runFailure(error) || t('Unknown error', '알 수 없는 오류') }
       return run === current && shown() !== before
     }
     if (run !== current) return false
@@ -271,7 +274,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       await yammy.stopRun({ root, tag, works })
       current.stopFailed = false
     } catch (error) {
-      const reason = await failureReason(error, { root, project: home, env })
+      const reason = await runFailure(error)
       current.stopFailed = true
       current.stopReason = reason
       send({ type: 'notice', text: reason ? t(`Could not stop the Yammy run: ${reason}`, `Yammy 실행을 중단하지 못했습니다: ${reason}`)
