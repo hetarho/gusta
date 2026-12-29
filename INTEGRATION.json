@@ -2281,7 +2281,43 @@
       "landed": "bffb0a502b280af4b2723f3d4fe540f1da96528e"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "0e3d64e3-4674-4cf3-8834-a0d938dc4148",
+    "owner": "paceorch",
+    "ownerId": "52053a0c8e95b55ccb48deb4",
+    "via": "merge",
+    "land": "develop",
+    "base": "bffb0a502b280af4b2723f3d4fe540f1da96528e",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "7ac0d844b8b78c2568122dd69e20623d7d3bed8e"
+    },
+    "at": "2026-12-29T12:22:29.459Z",
+    "deadline": "2026-12-29T13:22:18.840Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3125679
+    },
+    "phase": "preparing",
+    "signal": "2026-12-29T12:22:29.459Z",
+    "cohort": [
+      {
+        "id": "52053a0c8e95b55ccb48deb4",
+        "tag": "paceorch",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-paceorch-5e190400",
+        "head": "7ac0d844b8b78c2568122dd69e20623d7d3bed8e",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "b846fd83-8c94-4235-84d8-77cf01920662",
