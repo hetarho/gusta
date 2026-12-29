@@ -5729,6 +5729,8 @@
       "at": "2026-12-27T12:05:07.885Z"
     }
   },
-  "releaseNotes": {},
+  "releaseNotes": {
+    "T869": "모델 강점표 갱신이 작업 종류별 모델 순위 점수를 함께 계산해 저장하고, gusta agents strengths에서 순위와 복원을 함께 보여 줍니다."
+  },
   "codeNotes": {}
 }
