@@ -55,7 +55,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
 | T854 | Repair a check that failed before T810 | ARCH | - | todo |
 | T842 | The coordination record keeps the reservations of a session | ARCH | - | todo |
 | T843 | One rule says which tasks are free and what the others wait for | ARCH | T842 | todo |
@@ -85,7 +84,6 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 
 ## next
-- gusta-implement-task T814
 - gusta-implement-task T842
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
