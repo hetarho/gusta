@@ -32,14 +32,13 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
-| chat-cache-clock | open@261229 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 88 | 88 | - | 0 |
-| WEB | 101 | 101 | - | 0 |
+| WEB | 102 | 102 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -71,6 +70,8 @@ gusta-registered: true
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T813 | The reads of a comparison name the planning agent's pick | ARCH WEB | T801 T804 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
+| T840 | An answer carries the lifetime of its prompt cache | WEB ARCH | - | todo |
+| T841 | The model control shows the time left of the prompt cache | WEB ARCH | T840 | todo |
 | T842 | The coordination record keeps the reservations of a session | ARCH | - | todo |
 | T843 | One rule says which tasks are free and what the others wait for | ARCH | T842 | todo |
 | T844 | `vibe claim` reserves lanes and tasks, and no session starts what another holds | ARCH | T843 | todo |
@@ -147,3 +148,4 @@ gusta-registered: true
 - gusta-implement-task T765 (previous and next button of a sketch and a showcase; independent)
 - gusta-implement-task T768 (the two dots of the lobby's row on home; independent)
 - gusta-implement-task T798 (Yammy as a planning agent: T798 and T799 first, then T800, then T801 T802 T803; T811 then T814 last)
+- gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
