@@ -2243,8 +2243,8 @@
       "host": "srv2304254",
       "pid": 2279481
     },
-    "phase": "checking",
-    "signal": "2026-12-29T10:05:30.991Z",
+    "phase": "verified",
+    "signal": "2026-12-29T10:14:58.239Z",
     "cohort": [
       {
         "id": "e83f20eecc0df62df427419c",
@@ -2285,13 +2285,13 @@
       {
         "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
         "schemaVersion": 1,
-        "ok": false,
-        "exitCode": 1,
+        "ok": true,
+        "exitCode": 0,
         "cached": false,
         "timedOut": false,
         "cancelled": false,
         "stale": false,
-        "ms": 521711,
+        "ms": 564762,
         "scope": {
           "TIER": "batch",
           "DIFF_BASE": "890d9a4bf5dc20ff28bd6ce10dc7b65e62be154b",
@@ -2299,24 +2299,20 @@
           "TASKS": ""
         },
         "stage": "alpha",
-        "commit": "b145d4930d7766d6be7df8d2d0b184afcb8a8cf5",
-        "tree": "3bbac028c5b459f416ed710c79b51b10e0729ad5",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-1991abe8-20e3-45dc-aaa8-175e05689ad0.log",
+        "commit": "74e9f10d54314d68070d60442da1486b61cef6fa",
+        "tree": "510c680e57f4cfd68d49acdaca248ec3f1003236",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-cd4140b7-0fda-46cb-868e-09c3300ef292.log",
         "tail": [
-          "      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {",
-          "    generatedMessage: true,",
-          "    code: 'ERR_ASSERTION',",
-          "    actual: false,",
-          "    expected: true,",
-          "    operator: '==',",
-          "    diff: 'simple'",
-          "  }"
+          "> node ./bin/gusta.mjs validate --allow-empty",
+          "",
+          "Validated 24 skills",
+          "",
+          "> @haeram/gusta@0.33.0 pack:check",
+          "> node ./scripts/assert-pack.mjs",
+          "",
+          "npm 패키지 검증 완료: 436개 파일, 9,912,008 bytes"
         ],
-        "failedTests": [
-          "✖ all orchestration entrypoints gate native baseline and completion reporting on the setting (5.048518ms)",
-          "✖ standalone brief contains exact cited blocks, freshness, touches and runnable tiers only (133.695424ms)"
-        ],
-        "failure": "assertion",
+        "failedTests": [],
         "cleanup": {
           "scope": "process-group",
           "signalled": false,
@@ -2372,6 +2368,49 @@
           }
         ],
         "at": "2026-12-29T10:03:55.353Z"
+      },
+      {
+        "candidate": "74e9f10d54314d68070d60442da1486b61cef6fa",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": true,
+            "exitCode": 0,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 564762,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "890d9a4bf5dc20ff28bd6ce10dc7b65e62be154b",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "74e9f10d54314d68070d60442da1486b61cef6fa",
+            "tree": "510c680e57f4cfd68d49acdaca248ec3f1003236",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-cd4140b7-0fda-46cb-868e-09c3300ef292.log",
+            "tail": [
+              "> node ./bin/gusta.mjs validate --allow-empty",
+              "",
+              "Validated 24 skills",
+              "",
+              "> @haeram/gusta@0.33.0 pack:check",
+              "> node ./scripts/assert-pack.mjs",
+              "",
+              "npm 패키지 검증 완료: 436개 파일, 9,912,008 bytes"
+            ],
+            "failedTests": [],
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-29T10:14:58.239Z"
       }
     ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-04aad0ba-6b8c-4323-9e0d-73121fe60ce5",
