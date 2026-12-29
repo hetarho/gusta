@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T12:46Z | T809 | gusta-session-start-yamrun1-bd521590 | f233aa5eafed | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T12:48Z | - | gusta-session-start-yamrun1-bd521590 | 0b02410698c6 | b1a81a369dd0099ed371abba |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -39,8 +39,10 @@ gusta-kind: sessions
 | T832 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 6bab8e789843 | 2026-12-29T12:09Z |
 | T834 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 97c75ea14507 | 2026-12-29T12:13Z |
 | T813 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b66ffc06ae26 | 2026-12-29T12:17Z |
+| T809 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 0b02410698c6 | 2026-12-29T12:48Z |
 
 ## log
+- 261229 T809 done
 - 261229 T829 done
 - 261229 T813 done
 - 261229 T835 done
@@ -60,4 +62,3 @@ gusta-kind: sessions
 - 261229 T825 done
 - 261229 T830 done
 - 261229 plan ARCH r86, WEB r100: the orchestrator of an automatic conversation follows the stored usage (ARCH-52); T825..T829
-- 261229 gusta-update-ssot ARCH WEB start
