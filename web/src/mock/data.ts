@@ -493,22 +493,20 @@ export function runReport(id: string, at: number, room: Room, steps: string[], c
   };
 }
 
-const task = (id: string, title: string, state: string) => ({ id, title, state });
-/** The answer of the progress read (WEB-54): a lane at work, one in review, one waiting and the tasks without a lane. */
+const task = (id: string, title: string, state: string, tag?: string) => ({ id, title, state, ...(tag && { tag }) });
+/** The answer of the progress read (WEB-54): free tasks in every state, some without a lane, beside the three open tasks that a session reserved. */
 export const progressRecord = {
   at: new Date(MOCK_START).toISOString(),
-  remaining: 6, working: 1, waiting: 1,
+  remaining: 8, free: 5, ready: 2,
   lanes: [
-    { lane: 'checkout', state: 'working', done: 3, total: 5, left: 2,
-      tasks: [task('T041', '장바구니 수량 바꾸기', 'working'), task('T042', '결제 실패 안내', 'waiting')] },
-    { lane: 'search', state: 'review', done: 1, total: 2, left: 1, tasks: [task('T043', '검색어 자동 완성', 'review')] },
-    { lane: 'settings', state: 'waiting', done: 0, total: 2, left: 2,
-      tasks: [task('T044', '알림 설정 화면', 'waiting'), task('T045', '언어 선택', 'waiting')] },
-    { lane: null, state: 'waiting', done: null, total: null, left: 1, tasks: [task('T046', '문서 오타 고치기', 'waiting')] },
+    { lane: 'search', free: 2, ready: 1, tasks: [task('T044', '검색어 자동 완성', 'ready'), task('T045', '검색 결과 정렬', 'waiting')] },
+    { lane: 'settings', free: 2, ready: 0, tasks: [task('T046', '알림 설정 화면', 'files', 'checkout'), task('T047', '언어 선택', 'blocked')] },
+    { lane: null, free: 1, ready: 1, tasks: [task('T048', '문서 오타 고치기', 'ready')] },
   ],
   proposals: [],
   running: { count: 1, sessions: [{ kind: 'worker', tag: 'checkout', task: 'T041', question: null, tool: 'claude',
-    model: null, account: null, startedAt: new Date(ago(40)).toISOString(), seenAt: new Date(ago(1)).toISOString() }] },
+    model: null, account: null, startedAt: new Date(ago(40)).toISOString(), seenAt: new Date(ago(1)).toISOString(),
+    reserved: 4, finished: 1 }] },
 };
 
 const releaseNames = ['0.4.0', '0.3.1', '0.3.0', '0.2.0', '0.1.0'];

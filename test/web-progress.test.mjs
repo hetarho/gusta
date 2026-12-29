@@ -12,7 +12,7 @@ import { COORD_BRANCH, openCoord } from '../src/coord-branch.mjs'
 import { EMPTY_SESSIONS } from '../src/coord-doc.mjs'
 import { openProposals } from '../src/exhibits.mjs'
 import { CONTRACT } from '../src/web-contract.mjs'
-import { create, PROGRESS, readLanes, readProposals, readRegistered, readSessions, routes, runningSessions } from '../src/web-progress.mjs'
+import { create, PROGRESS, readLanes, readProposals, readRegistered, readSessions, reservedSessions, routes, runningSessions } from '../src/web-progress.mjs'
 import { routes as roomRoutes } from '../src/web-rooms.mjs'
 import { SESSION_ACTIVE_HEADER } from '../src/state-doc.mjs'
 import { archiveTask, fixture, git } from './helpers/vibe-fixture.mjs'
@@ -20,7 +20,8 @@ import { archiveTask, fixture, git } from './helpers/vibe-fixture.mjs'
 const execute = promisify(execFile)
 const AT = '2026-01-01T00:00:00.000Z', NOW = Date.parse(AT)
 const none = { question: null, tool: null, model: null, account: null }
-const NO_TASKS = { remaining: 0, working: 0, waiting: 0, lanes: [] }
+const NO_TASKS = { remaining: null, free: null, ready: null, lanes: [] }
+const UNRESERVED = { reserved: null, finished: null }
 
 // Whatever the read may not use throws when it is touched: the inbox, the conversations and the rights requests.
 const untouched = name => new Proxy({}, { get: (target, key) => { throw new Error(`${name}.${String(key)} was read`) } })
@@ -58,7 +59,7 @@ test('the route answers the Yammy candidates and the sessions, and nothing of br
     at: AT,
     ...NO_TASKS,
     proposals: [{ kind: 'yammy', id: 'yammy:a', title: 'title yammy' }],
-    running: { count: 1, sessions },
+    running: { count: 1, sessions: sessions.map(row => ({ ...row, ...UNRESERVED })) },
   })
   await assert.rejects(get('b'), { statusCode: 404 })
 })
@@ -119,7 +120,7 @@ const at = minute => `2026-01-01T00:${minute}:00.000Z`
 
 test('running sessions come from the coordination record, the loops, the work groups and the scouts, each once', () => {
   const route = { tool: 'claude', model: 'opus', effort: 'high', account: 'work' }
-  const sessions = runningSessions({
+  const sessions = reservedSessions(runningSessions({
     now: at(50),
     others: [row('unit', { doing: 'T001' }), row('review', { doing: 'T002', stale: true }), row('away', { host: 'two', doing: 'T003' }), row('person', { mode: 'pair' }), row('gone'), row('quiet', { stale: true })],
     loops: [
@@ -129,18 +130,49 @@ test('running sessions come from the coordination record, the loops, the work gr
     ],
     workers: [{ kind: 'worker', tag: 'group', task: 'T004', tool: 'codex', startedAt: AT, seenAt: at(40) }],
     scouts: [{ question: 'Where?', tool: 'claude', model: 'haiku', account: null, startedAt: AT, pid: 1 }],
-  })
+  }))
   const known = { question: null, tool: 'claude', model: 'opus', account: 'work' }
   assert.deepEqual(sessions, [
     { kind: 'loop', tag: 'unit', task: 'T001', ...known, startedAt: AT, seenAt: at(30) },
     { kind: 'loop', tag: 'review', task: 'T002', ...none, startedAt: AT, seenAt: at(30) },
     { kind: 'reviewer', tag: 'review', task: 'T002', ...known, startedAt: at(25), seenAt: at(30) },
-    { kind: 'loop', tag: 'away', task: 'T003', ...none, startedAt: AT, seenAt: at(20) },
+    { kind: 'session', tag: 'away', task: 'T003', ...none, startedAt: AT, seenAt: at(20) },
     { kind: 'session', tag: 'person', task: null, ...none, startedAt: AT, seenAt: at(20) },
     { kind: 'worker', tag: 'group', task: 'T004', ...none, tool: 'codex', startedAt: AT, seenAt: at(40) },
     { kind: 'scout', tag: null, task: null, question: 'Where?', tool: 'claude', model: 'haiku', account: null, startedAt: AT, seenAt: at(50) },
-  ])
+  ].map(row => ({ ...row, ...UNRESERVED })))
   assert.ok(sessions.every(({ kind }) => CONTRACT.progressKinds.includes(kind)))
+})
+
+test('each session gets its reservation, and one that only holds one is listed too', () => {
+  const rows = runningSessions({
+    now: at(50),
+    others: [row('night'), row('idle'), row('person', { mode: 'pair' }), row('gone'), row('lost'), row('away', { host: 'two' }), row('old', { stale: true }),
+      row('int'), row('int2', { doing: 'T009' })],
+    loops: [
+      { tag: 'night', startedAt: AT, heartbeatAt: at(30), job: { role: 'reviewer', task: 'T002', startedAt: at(25) } },
+      { tag: 'gone', host: 'one', lost: true }, { tag: 'lost', host: 'one', lost: true },
+    ],
+    workers: [{ kind: 'worker', tag: 'group', owner: 'int', task: 'T004', startedAt: AT, seenAt: at(40) }, { kind: 'worker', tag: 'group', owner: 'int', task: 'T005', startedAt: AT, seenAt: at(40) }],
+  })
+  const reservations = ['night', 'idle', 'person', 'gone', 'away', 'old', 'int', 'no-row'].map((tag, index) => ({ tag, reserved: index + 1, finished: 0 }))
+  const sessions = reservedSessions(rows, [...reservations, { tag: 'int2' }])
+  assert.deepEqual(sessions.map(({ kind, tag, reserved, finished }) => [kind, tag, reserved, finished]), [
+    ['loop', 'night', 1, 0], ['reviewer', 'night', null, null],
+    ['session', 'idle', 2, 0], ['session', 'person', 3, 0], ['session', 'gone', 4, 0],
+    // Another machine's reservation is no sign of a running loop either.
+    ['session', 'away', 5, 0],
+    // A count that is not given is null.
+    ['session', 'int2', null, null],
+    // The group's own row gives way to its workers.
+    ['worker', 'group', 7, 0], ['worker', 'group', null, null],
+  ])
+  // A release ends the reservation alone: the kind of a session stays. A loop whose host is gone leaves the list.
+  const kinds = list => list.filter(({ tag }) => ['night', 'idle', 'person', 'away', 'int2'].includes(tag)).map(({ kind, tag }) => [kind, tag])
+  const released = reservedSessions(rows)
+  assert.deepEqual(kinds(released), kinds(sessions))
+  assert.deepEqual([released.some(({ tag }) => tag === 'gone'), released.every(({ reserved }) => reserved === null)], [false, true])
+  assert.ok(sessions.every(entry => Object.keys(entry).length === 11 && !['owner', 'registered', 'lost'].some(mark => mark in entry)))
 })
 
 test('a proposal is listed until something is selected or it is discarded', () => {
@@ -225,8 +257,8 @@ test('the sessions of the coordination record are read without its inbox, the ta
   await writeFile(path.join(root, 'spec/STATE.md'), (await readFile(path.join(root, 'spec/STATE.md'), 'utf8')).replace(/^\| T\d+ .*\n/gm, ''))
   await rm(path.join(root, 'spec/tasks'), { recursive: true })
   const sessions = await readSessions(root)
-  assert.deepEqual(sessions.map(({ kind, tag, task }) => [kind, tag, task]), [['loop', 'night', 'T001']])
-  assert.deepEqual(Object.keys(sessions[0]).sort(), ['account', 'kind', 'model', 'question', 'seenAt', 'startedAt', 'tag', 'task', 'tool'])
+  assert.deepEqual(sessions.map(({ kind, tag, task }) => [kind, tag, task]), [['session', 'night', 'T001']])
+  assert.deepEqual(Object.keys(reservedSessions(sessions)[0]).sort(), ['account', 'finished', 'kind', 'model', 'question', 'reserved', 'seenAt', 'startedAt', 'tag', 'task', 'tool'])
 
   // An inbox line that only STATE holds makes the full view ask the record for its history. The session read never does.
   await writeFile(path.join(root, 'spec/STATE.md'), `${await readFile(path.join(root, 'spec/STATE.md'), 'utf8')}\n## inbox\n- 260101 parked T001: old\n`)
@@ -260,13 +292,21 @@ test('the answer carries the tasks and lanes that `vibe status --section progres
   const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
   const print = async () => JSON.parse((await execute(process.execPath, [cli, 'vibe', 'status', '--section', 'progress', '--target', root])).stdout)
   const printed = await print()
-  // The server passes on the tasks left and the lanes of the core. Its own counts of lanes at work keep their defaults.
-  const shared = ({ remaining, lanes }) => ({ remaining, lanes })
+  // The server passes on the counts and the lanes of the core.
+  const shared = ({ remaining, free, ready, lanes }) => ({ remaining, free, ready, lanes })
   assert.deepEqual(shared(answer), shared(printed))
-  assert.deepEqual([answer.remaining, answer.working, answer.waiting], [2, 0, 0])
+  assert.deepEqual([answer.remaining, answer.free, answer.ready], [2, 1, 0])
   // T002 is night's, and T003 declares the same files.
   const waits = [{ lane: null, free: 1, ready: 0, tasks: [{ id: 'T003', title: 'example', state: 'files', tag: 'night' }] }]
   assert.deepEqual(answer.lanes, waits)
+  assert.deepEqual(answer.running.sessions.map(({ tag, reserved, finished }) => [tag, reserved, finished]), [['night', null, null]])
+  await vibeClaim({ targetRoot: root, tag: 'night', tasks: ['T002'] })
+  const reserved = await create(context).progress('a')
+  assert.deepEqual(reserved.running.sessions.map(({ tag, reserved, finished }) => [tag, reserved, finished]), [['night', 1, 0]])
+  assert.deepEqual((await print()).reservations, [{ tag: 'night', reserved: 1, finished: 0 }])
+  await vibeClaim({ targetRoot: root, tag: 'night', release: true })
+  const released = await create(context).progress('a')
+  assert.deepEqual([reserved, released].map(({ running }) => running.sessions.map(({ kind, tag }) => [kind, tag])), [[['session', 'night']], [['session', 'night']]])
 
   // Another clone claims the task without a lane, and the remote holds that. Neither the endpoint nor the CLI
   // fetches it. Once this clone has taken it in, both show it.
@@ -290,6 +330,6 @@ test('a project without Git or without spec/ answers no session, no proposal and
   t.after(() => rm(root, { recursive: true, force: true }))
   for (const step of [() => {}, () => git(root, 'init', '-q')]) {
     await step()
-    assert.deepEqual([await readSessions(root), await readProposals(root), await readLanes(root)], [[], [], NO_TASKS])
+    assert.deepEqual([await readSessions(root), await readProposals(root), await readLanes(root)], [[], [], { ...NO_TASKS, reservations: [] }])
   }
 })

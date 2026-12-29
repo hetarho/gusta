@@ -57,9 +57,7 @@ gusta-registered: true
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T846 | A run reserves its scope, passes over held tasks and waits without a model | ARCH | T844 | todo |
 | T847 | A work group reserves its tasks as one session | ARCH | T844 | todo |
-| T848 | The server answers Progress with free tasks and reservations | WEB ARCH | T845 T808 T809 T813 | todo |
-| T849 | The Progress tab shows only the work nobody has taken | WEB | T848 T808 T809 | todo |
-| T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
+| T851 | The guides state how a session reserves | ARCH | T811 T814 T845 T846 T847 T850 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 
 ## work
@@ -75,7 +73,7 @@ gusta-registered: true
 | onebrand | 4 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-12-28T16:29:26.210Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
-| lanehold | 2 | 7 | 5 | 2 | 0 | 0 | 2 | 2026-12-29T17:19:04.276Z | [history](work/lanehold.json) |
+| lanehold | 2 | 10 | 7 | 3 | 0 | 0 | 2 | 2026-12-29T17:59:22.720Z | [history](work/lanehold.json) |
 
 ## next
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
