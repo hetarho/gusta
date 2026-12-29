@@ -440,6 +440,28 @@ export async function limitsRuntime(cwd) {
   const common = (await git(cwd, ['rev-parse', '--git-common-dir']).catch(() => ''))?.trim()
   return common ? path.join(path.resolve(cwd, common), 'gusta', 'v1') : null
 }
+// The limits record of the project at `root`, null outside Git. On a server with the two users it is read as the project
+// user, whose file it is (ARCH-18).
+export async function projectLimits(root) {
+  const runtime = await limitsRuntime(root)
+  return runtime ? readLimits(runtime) : null
+}
+// Several records as one: of two figures of one account, and of two limits on one target, the later one stands.
+export function latestLimits(stores) {
+  const usage = Object.create(null), limits = new Map()
+  const time = entry => Date.parse(entry.at ?? entry.since ?? entry.resetAt)
+  for (const store of stores) {
+    for (const [key, entry] of Object.entries(store?.usage ?? {})) {
+      const id = key.includes('/') ? key : accountKey(key)
+      if (!usage[id] || time(entry) >= time(usage[id])) usage[id] = entry
+    }
+    for (const entry of store?.entries ?? []) {
+      const id = limitKey(entry), previous = limits.get(id)
+      if (!previous || time(entry) >= time(previous)) limits.set(id, entry)
+    }
+  }
+  return { usage, entries: [...limits.values()] }
+}
 async function writeStore(runtime, store, fs) {
   await fs.mkdir(runtime, { recursive: true })
   const temporary = path.join(runtime, `limits.${randomUUID()}.tmp`)
