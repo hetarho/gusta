@@ -2204,11 +2204,11 @@
       "branch": "gusta-session-start-yamrun1-bd521590",
       "head": "a70d20398a91712a4880eeb5bdb2f10da6112bc5",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T14:16:56.800Z",
+      "status": "paused",
+      "at": "2026-12-29T14:16:58.751Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "unfinished"
+      "reason": "session-ended"
     },
     "38b3c8d1828c3daa28f4b8d9": {
       "id": "38b3c8d1828c3daa28f4b8d9",
