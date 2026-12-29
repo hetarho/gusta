@@ -248,7 +248,7 @@ export function create(context) {
   function talkOf(room, id) {
     if (!room.talks.has(id)) room.talks.set(id, {
       id, key: `${room.project.id}/${id}`, status: '', session: null,
-      turn: false, locked: false, approval: false, questions: false, seen: false, stopped: false, interrupted: false,
+      turn: false, locked: false, approval: false, choices: false, questions: false, seen: false, stopped: false, interrupted: false,
       // The number of turns that began since the room was opened.
       began: 0,
     })
@@ -286,7 +286,7 @@ export function create(context) {
     }
     if (talk.stopped) return 'stopped'
     if (talk.locked) return 'locked'
-    if ((talk.approval || talk.questions) && !talk.seen) return 'question'
+    if ((talk.approval || talk.choices || talk.questions) && !talk.seen) return 'question'
     return talk.turn ? 'working' : 'idle'
   }
 
@@ -456,7 +456,7 @@ export function create(context) {
         talk.interrupted = false
         // The engine reports a run again only when its status changes.
         if (!talk.locked) talk.status = ''
-        talk.approval = false
+        talk.approval = talk.choices = false
         // Open questions wait behind the new turn and count again after it.
         talk.seen = true
         // Only the coordinator speaks for an account. A local command has no speaker.
@@ -482,6 +482,8 @@ export function create(context) {
         // Not now: the engine first starts the turn of what waits in it.
         if (held.first(talk.key)) setImmediate(() => giveHeld(talk.key))
         talk.approval = frame.approval || false
+        // Its option buttons ask the owner (WEB-34) until the next turn. No engine is needed for them, so `drop` keeps them.
+        talk.choices = !frame.error && Boolean(frame.choices?.length)
         talk.seen = false
         // Now, before the engine starts its next turn with what waits.
         carryWaiting(room, talk, session)
@@ -799,6 +801,9 @@ export function create(context) {
       { type: 'answer', text: error.outside ?? error.message, error: true, approval: null, canShare: false }]) {
       journal.append(room.place, 'frame', frame, talk.id)
     }
+    // The message stands after the question, whose buttons have gone.
+    talk.choices = false
+    settle(room, talk)
     await foldersOf(room.project, talk.id).then(folders => saveCutTurn(folders, env, { conversation: talk.id, at, request: text }))
       .catch(error => process.emitWarning(`A waiting message could not be saved: ${error.code ?? error.name}`))
   }

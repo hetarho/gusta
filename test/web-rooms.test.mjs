@@ -1369,6 +1369,17 @@ test('a question the coordinator of its run answers marks nothing until the run 
   // A proposal to the owner keeps its mark beside a handled question.
   emit({ type: 'answer', approval: { id: 'p' } })
   assert.deepEqual(await report(run('a', true)), [{ count: 0, handled: ['a'] }, 'question', 'question'])
+  // So do option buttons, also when the handled question comes, changes or goes, until the next turn starts.
+  emit({ type: 'start' })
+  emit({ type: 'answer', text: 'Which one?', choices: ['A', 'B'] })
+  assert.deepEqual([(await records())[0].state, rooms.state(id)], ['question', 'question'])
+  assert.deepEqual(await report(run('a', true), run('b', true)), [{ count: 0, handled: ['a', 'b'] }, 'question', 'question'])
+  assert.deepEqual(await report(run('a', true), run('b', false)), [{ count: 1, handled: ['a'], work: 'b' }, 'question', 'question'])
+  assert.deepEqual(await report(run('a', true)), [{ count: 0, handled: ['a'] }, 'question', 'question'])
+  emit({ type: 'start' })
+  assert.equal(rooms.state(id), 'working')
+  emit({ type: 'answer', text: 'done' })
+  assert.deepEqual([(await records())[0].state, rooms.state(id)], ['idle', 'idle'])
 })
 
 test('a new conversation keeps what is always allowed', async t => {
