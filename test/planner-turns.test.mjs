@@ -245,6 +245,31 @@ test('a take-over that fails refuses the message with the reason, and an ended r
   assert.deepEqual([run.state, Boolean(run.takenAt), held], ['complete', true, []])
 })
 
+for (const external of [false, true]) {
+  test(`the first accepted message of the owner from ${external ? 'an external' : 'a trusted'} device ends the mark of the tab`, async t => {
+    const room = setup(t), rooms = room.start(), { conversations } = room.context.services, place = `room:${room.id}`
+    const { id: conversation } = await conversations.startRun(place)
+    await room.run(conversation)
+    const mark = async () => (await conversations.read(place, conversation)).conversation.mark
+    assert.equal((await rooms.send(room.id, 'Plan it.', conversation, { author: PLANNER })).ok, true)
+    await room.answers(1)
+    await rooms.send(room.id, 'The server says so.', conversation, { fromServer: true })
+    await room.answers(2)
+    assert.equal(await mark(), 'yammy')
+    const say = () => rooms.receive(room.id, { type: 'send', text: 'mine', conversation }, { external })
+    const good = readFileSync(room.runFile, 'utf8')
+    writeFileSync(room.runFile, '{')
+    await assert.rejects(say(), { statusCode: 409 })
+    assert.equal(await mark(), 'yammy')
+    writeFileSync(room.runFile, good)
+    await say()
+    await room.answers(3)
+    assert.equal(await mark(), null)
+    await conversations.dispose()
+    assert.equal(room.context.journal.since(0, [place]).findLast(({ kind, data }) => kind === 'conversations' && data.id === conversation).data.mark, null)
+  })
+}
+
 test('the end of a rights request reaches the conversation without taking the run over', async t => {
   const poll = REQUEST.pollMs
   REQUEST.pollMs = 5

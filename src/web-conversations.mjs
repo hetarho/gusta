@@ -10,6 +10,8 @@ import { CONTRACT, webStateDir } from './web-contract.mjs'
 const LOBBY = 'lobby', ROOM = 'room:'
 export const PAGE = { default: 40, max: 100 }
 const TITLE_CHARS = 80
+// The mark of the conversation of a Yammy run until the owner writes there (WEB-64).
+const YAMMY = 'yammy'
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 // Frames that hold until the next of their kind, whatever turn they came in.
 const STANDING = ['ready', 'plan', 'questions', 'run']
@@ -36,8 +38,9 @@ function titleOf(text) {
  */
 export function createConversations({ dir, journal, store, fs = nodeFs, clock = Date.now }) {
   const file = path.join(dir, 'conversations.json')
-  // Place → { tabs: [{ id, at }], last, folder, derived }. `derived`: read from the files of an earlier version and
-  // not changed since. Only a changed place is written, so the earlier files count until then.
+  // Place → { tabs: [{ id, at }], last, folder, marks, derived }. `marks`: conversation id → its mark, closed ones too.
+  // `derived`: read from the files of an earlier version and not changed since. Only a changed place is written, so the
+  // earlier files count until then.
   const places = new Map()
   // Place → conversation id → what the journal and the callers say about it. None of it is stored.
   const known = new Map()
@@ -57,7 +60,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
 
   function restore() {
     const earlier = (place, id, at) => {
-      if (isId(id)) places.set(place, { tabs: [{ id, at: new Date(at).toISOString() }], last: id, folder: id, derived: true })
+      if (isId(id)) places.set(place, { tabs: [{ id, at: new Date(at).toISOString() }], last: id, folder: id, marks: {}, derived: true })
     }
     const lobby = load(path.join(dir, 'lobby', 'conversation.json')), rooms = load(path.join(dir, 'rooms.json'))
     earlier(LOBBY, lobby.data?.conversation, lobby.at)
@@ -67,6 +70,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       places.set(place, {
         tabs: saved.tabs.filter(tab => isId(tab?.id) && Number.isFinite(Date.parse(tab.at))).map(({ id, at }) => ({ id, at })),
         last: isId(saved.last) ? saved.last : null, folder: isId(saved.folder) ? saved.folder : null,
+        marks: Object.fromEntries(Object.entries(saved.marks ?? {}).filter(([id, mark]) => isId(id) && mark === YAMMY)),
       })
     }
   }
@@ -82,10 +86,11 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
   }
 
   function placeOf(place) {
-    if (!places.has(place)) places.set(place, { tabs: [], last: null, folder: null })
+    if (!places.has(place)) places.set(place, { tabs: [], last: null, folder: null, marks: {} })
     return places.get(place)
   }
   const tabOf = (place, id) => places.get(place)?.tabs.find(tab => tab.id === id)
+  const markOf = (place, id) => places.get(place)?.marks[id] ?? null
 
   function entryOf(place, id) {
     if (!known.has(place)) known.set(place, new Map())
@@ -102,6 +107,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
     return {
       id: entry.id, title: entry.stored?.title ?? entry.first ?? '', state: entry.state, status: entry.status,
       open: Boolean(tab), at: times.at(-1) ?? tab?.at ?? new Date(clock()).toISOString(), result: entry.result,
+      mark: markOf(place, entry.id),
     }
   }
 
@@ -239,24 +245,31 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
     const { conversations } = await saved.list({ limit: Infinity })
     const stored = conversations.find(entry => entry.id === id)
     const live = known.get(place)?.get(id)
-    if (!stored && !tabOf(place, id) && (!live || live.state === 'idle')) throw missing()
+    // The first message of a run can still come after its tab was closed.
+    if (!stored && !tabOf(place, id) && !markOf(place, id) && (!live || live.state === 'idle')) throw missing()
     const entry = entryOf(place, id)
     if (stored) Object.assign(entry, { stored, loaded: true })
     else entry.loaded = true
     return { saved, entry }
   }
 
+  // Whether it can be given to who asks for a new conversation. One of a Yammy run never can, also before its first message.
   const empty = (place, id) => {
     const entry = entryOf(place, id)
-    return entry.loaded && !entry.stored && !entry.first && !entry.sending && entry.state === 'idle'
+    return !markOf(place, id) && entry.loaded && !entry.stored && !entry.first && !entry.sending && entry.state === 'idle'
+  }
+
+  function addTab(place) {
+    const id = randomUUID()
+    placeOf(place).tabs.push({ id, at: new Date(clock()).toISOString() })
+    entryOf(place, id).loaded = true
+    return id
   }
 
   function addEmpty(place) {
-    const now = placeOf(place), id = randomUUID()
-    now.tabs.push({ id, at: new Date(clock()).toISOString() })
+    const now = placeOf(place), id = addTab(place)
     now.last = id
     now.folder ??= id
-    entryOf(place, id).loaded = true
     return id
   }
 
@@ -345,7 +358,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       if (open === at >= 0) return record(place, entry)
       if (open) {
         now.tabs.push({ id, at: new Date(clock()).toISOString() })
-        now.last ??= id
+        if (!markOf(place, id)) now.last ??= id
       } else {
         const unused = empty(place, id)
         // The last tab is already the empty conversation that closing it would open.
@@ -354,7 +367,8 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
         // Nothing was written there, so the next conversation can have the project folder.
         if (unused && now.folder === id) now.folder = null
         if (!now.tabs.length) announce(place, addEmpty(place))
-        else if (now.last === id) now.last = now.tabs.at(-1).id
+        // What names no conversation goes to the last one, and that is never the one of a run.
+        else if (now.last === id) now.last = now.tabs.findLast(tab => !markOf(place, tab.id))?.id ?? null
       }
       save(place)
       announce(place, id)
@@ -381,6 +395,22 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       save(place)
       for (const changed of [...taken, id]) announce(place, changed)
       return record(place, entryOf(place, id))
+    },
+
+    async startRun(place) {
+      await storeOf(place)
+      const id = addTab(place)
+      placeOf(place).marks[id] = YAMMY
+      save(place)
+      announce(place, id)
+      return record(place, entryOf(place, id))
+    },
+
+    unmark(place, id) {
+      if (!markOf(place, id)) return
+      delete placeOf(place).marks[id]
+      save(place)
+      announce(place, id)
     },
 
     async resolve(place, id) {

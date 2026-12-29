@@ -1223,18 +1223,20 @@ export function create(context) {
   }
 
   // Before the owner's message is accepted: the conversation is the owner's from here on, and a Yammy run there has ended.
-  // Answers { takeOver }, the line that tells the coordinator so, or undefined where the planning agent holds nothing. A
-  // failure refuses the message, because the planning agent could still write.
+  // Its tab loses the mark of the run in the same step (WEB-64). Answers { takeOver }, the line that tells the coordinator so,
+  // or undefined where the planning agent holds nothing. A failure refuses the message, because the planning agent could still write.
   const takeOver = (room, talk) => inWriting(talk, async () => {
     const t = translator(await readUiLanguage())
-    let run
+    let run, planned
     try {
       const yammy = await yammyRun(room)
-      if (!yammy || !heldByPlanner(await yammy.read(), talk.id)) return undefined
-      ;({ run } = await yammy.take(talk.id))
+      planned = Boolean(yammy) && heldByPlanner(await yammy.read(), talk.id)
+      if (planned) ({ run } = await yammy.take(talk.id))
     } catch (error) {
       throw refuse(409, t(`The message was not taken: the Yammy run could not be ended. ${oneLine(error)}`, `Yammy 실행을 끝내지 못해 메시지를 받지 않았습니다. ${oneLine(error)}`), view(room, talk))
     }
+    conversations.unmark(room.place, talk.id)
+    if (!planned) return undefined
     // The start tells two runs of one conversation apart: the same line is kept once.
     const began = run ? ` (${run.startedAt.slice(0, 16).replace('T', ' ')} UTC)` : ''
     const line = t(`The owner took over this conversation and its Yammy run${began} has ended. Work runs it started go on until the owner stops them.`,

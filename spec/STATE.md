@@ -55,7 +55,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T802 | A planning agent session writes the next message | ARCH | T800 T789 | todo |
-| T804 | A conversation is opened for a run and marked until the owner writes | WEB | T803 T783 T800 | todo |
 | T805 | The server holds the talk of a Yammy run | ARCH WEB | T802 T803 T804 T801 | todo |
 | T806 | The server starts a due Yammy run | ARCH WEB | T805 | todo |
 | T807 | The web client marks the planning agent and its tab | WEB ARCH | T804 T784 T799 T803 | todo |
@@ -81,7 +80,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 
 ## next
-- gusta-implement-task T804
+- gusta-implement-task T807
 - gusta-implement-task T802
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)

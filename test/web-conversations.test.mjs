@@ -168,6 +168,45 @@ test('a new conversation replaces an empty tab it passes over, with its project 
   assert.deepEqual([count(first.id, false), count(second.id, false), count(third.id, true)], [1, 1, 1])
 })
 
+test('a run gets a marked conversation of its own beside an open empty one, and moves nothing else', async t => {
+  const { start: serve } = await server(t)
+  const { service, announced } = serve(), tabs = async () => (await service.list(ROOM, { open: true })).conversations.map(({ id }) => id)
+  const blank = await service.create(ROOM), run = await service.startRun(ROOM), next = await service.startRun(ROOM)
+  assert.deepEqual([blank.mark, run.mark, run.open, run.title], [null, 'yammy', true, ''])
+  assert.deepEqual([await tabs(), service.last(ROOM), service.folder(ROOM)], [[blank.id, run.id, next.id], blank.id, blank.id])
+  // An ordinary press takes the empty one again. Without one it opens another, and the marked ones stay tabs.
+  assert.equal((await service.create(ROOM)).id, blank.id)
+  const other = await service.create(ROOM, { passOver: () => true })
+  assert.deepEqual([await tabs(), other.mark, service.last(ROOM), service.folder(ROOM)], [[run.id, next.id, other.id], null, other.id, other.id])
+  // With the tabs of runs alone, a message that names no conversation goes to none of them.
+  await service.setOpen(ROOM, other.id, false)
+  assert.deepEqual([await tabs(), service.last(ROOM), service.folder(ROOM)], [[run.id, next.id], null, null])
+  await assert.rejects(service.startRun('room:gone'), notFound)
+  assert.equal((await announced()).filter(({ data }) => data.id === run.id && data.mark === 'yammy').length, 1)
+})
+
+test('the mark of a run stays through reading, closing and a new start, and ends once for every device', async t => {
+  const { start: serve } = await server(t)
+  const first = serve(), { id } = await first.service.startRun(ROOM)
+  await first.service.read(ROOM, id)
+  // Closed before its first message, as the only tab: the run goes on, and an ordinary empty tab opens.
+  assert.deepEqual([await first.service.setOpen(ROOM, id, false)].map(({ open, mark }) => [open, mark]), [[false, 'yammy']])
+  const [blank] = (await first.service.list(ROOM, { open: true })).conversations
+  assert.deepEqual([blank.mark, first.service.last(ROOM)], [null, blank.id])
+  await first.service.dispose()
+
+  const second = serve()
+  assert.equal((await second.service.read(ROOM, id)).conversation.mark, 'yammy')
+  assert.deepEqual([(await second.service.setOpen(ROOM, id, true)).mark, second.service.last(ROOM)], ['yammy', blank.id])
+  const before = second.journal.since(0).at(-1).id
+  second.service.unmark(ROOM, id)
+  second.service.unmark(ROOM, id)
+  assert.deepEqual((await second.announced()).filter(event => event.id > before && event.data.id === id).map(({ data }) => [data.state, data.mark]).at(-1), ['idle', null])
+
+  const { service } = serve()
+  assert.deepEqual((await service.list(ROOM, { open: true })).conversations.map(record => [record.id, record.mark]), [[blank.id, null], [id, null]])
+})
+
 test('the first start takes the conversation of each place from the earlier files and leaves them unchanged', async t => {
   const { start: serve, write, dir, root } = await server(t)
   const { id: lobby } = await stored(root, 'hello')
