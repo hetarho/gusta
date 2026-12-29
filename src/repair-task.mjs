@@ -9,10 +9,11 @@ import { sections, tableRows } from './spec-format.mjs'
 export const oneSpaced = (text) => text.trim().replace(/\s+/g, ' ')
 
 // The failures of a comparison in one line, by command: `npm test` (first test; second test). Pure.
-export function failureText(failures, limit = 10) {
+export function failureText(failures, limit = 10, lang = 'en') {
+  const [more, unnamed] = lang === 'ko' ? [(n) => `외 ${n}개`, '출력에 실패한 테스트 이름이 없다'] : [(n) => `and ${n} more`, 'its output names no test']
   const by = new Map()
   for (const { command, test } of failures) by.set(command, [...(by.get(command) ?? []), ...(test ? [test] : [])])
-  return [...by].map(([command, tests]) => `\`${command}\` (${tests.length ? `${tests.slice(0, limit).join('; ')}${tests.length > limit ? `; and ${tests.length - limit} more` : ''}` : 'its output names no test'})`).join(', ').replace(/\s+/g, ' ')
+  return [...by].map(([command, tests]) => `\`${command}\` (${tests.length ? `${tests.slice(0, limit).join('; ')}${tests.length > limit ? `; ${more(tests.length - limit)}` : ''}` : unnamed})`).join(', ').replace(/\s+/g, ' ')
 }
 
 // One line for each failure. A host keeps nothing in memory over a restart, so it and another session find

@@ -28,7 +28,7 @@ test('a repair unit cut until its task is parked leaves the failure on record', 
   const result = await loop()
   const parked = (await vibeInbox({ targetRoot: result.cwd, step: 'list' })).inbox.filter(({ kind }) => kind === 'parked')
   assert.deepEqual([result.error, parked.length], [null, 1])
-  assert.match(parked[0].text, /단위 세션이 끝내지 못하고 멈췄다.* a task check it broke still fails at [0-9a-f]{40}/)
+  assert.match(parked[0].text, /단위 세션이 끝내지 못하고 멈췄다.* 태스크가 깨뜨린 검사가 아직 실패한다 \[task-check@[0-9a-f]{40}\].*\[merge-hold@/)
   assert.deepEqual([result.integration.held, await shows('delivery-next', 'T002.txt')], [{ reason: 'task-check', task: 'T001' }, null])
 })
 

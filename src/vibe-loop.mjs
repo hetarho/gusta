@@ -50,7 +50,7 @@ import { openIntegration } from './integration-gate.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
 import { failedGateChecks, holdIntegration, releaseTaskFiles, unreachable } from './loop-integration.mjs'
 import { publishSessionBranch } from './session-publish.mjs'
-import { openIntegrationBranch, reviewRepair, REVIEW_REMAINS, checkRemains } from './integration-branch.mjs'
+import { openIntegrationBranch, reviewRepair, reviewRemains, checkRemains, mergeHold, heldCommit } from './integration-branch.mjs'
 import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, withRecord } from './loop-remote.mjs'
 import { hostWaits, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
 import { openSecretGuard } from './secret-guard.mjs'
@@ -1113,7 +1113,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       reviewRounds.set(origin, round)
       if (round > REVIEW_FIX_ROUNDS) {
         entry.parked = true
-        await addLine('reviewRemains', 'parked', [origin], `${origin}: ${REVIEW_REMAINS} ${REVIEW_FIX_ROUNDS} fix rounds (${blocking.map((finding) => `${finding.priority} ${finding.where}`).join(', ').slice(0, 160)}); decide how to proceed`)
+        const where = blocking.map((finding) => `${finding.priority} ${finding.where}`).join(', ').slice(0, 160)
+        await addLine('reviewRemains', 'parked', [origin], [`${origin}: findings remain after ${REVIEW_FIX_ROUNDS} fix rounds of the review (${where}); decide how to proceed [${reviewRemains(origin)}]`,
+          `${origin}: 리뷰 수리를 ${REVIEW_FIX_ROUNDS}번 한 뒤에도 지적이 남았다(${where}). 어떻게 이어 갈지 정해야 한다 [${reviewRemains(origin)}]`])
           .catch((caught) => event('inbox-error', { error: caught.message }))
       } else {
         const notes = [`Review of ${taskId} (${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}, ${route}): ${String(receipt.result.summary).replace(/\s+/g, ' ').slice(0, 300)}`,
@@ -1269,19 +1271,24 @@ export async function vibeLoop(options = {}, injected = {}) {
     await event('leftover-adopted', { task: last.task, ref: leftover.ref, files: leftover.fileCount, from: previous.runId ?? null })
     return leftover
   }
-  // What the inbox line of a task that stops with a failure it added, or one nobody compared, says, or null.
-  // Its claim no longer holds the merge then, whichever way it stopped: unfinishedWork reads this line instead.
+  // What the inbox line of a task that stops with a failure it added, or one nobody compared, says, as [English,
+  // Korean], or null. Its claim no longer holds the merge then, whichever way it stopped: unfinishedWork reads this line
+  // instead.
   const brokenCheck = (id) => {
     const { base: from, broken } = checkGates.get(id) ?? {}
     if (!broken) return null
-    const { commit, failures, unknown } = broken
-    // unfinishedWork finds the commit by checkRemains, so a line without an added failure carries those words too.
-    const cause = [...(failures ? [`${checkRemains(commit)}: ${failures}. These failures are absent on ${from.slice(0, 12)}, the commit before the task.`] : []),
-      ...(unknown ? [`failed check not compared with the commit before the task: ${unknown}. The task may have added that failure${failures ? '' : `, so it is held as if ${checkRemains(commit)}`}.`] : [])].join(' ')
-    return `${cause} Nothing of session ${options.tag} merges until this line is resolved: repair the failure on its branch first, or resolve it to accept the failure.`
+    const { commit, failures, failuresKo = failures, unknown } = broken, before = from.slice(0, 12)
+    // unfinishedWork finds the commit by checkRemains, so a line without an added failure carries it too.
+    const held = checkRemains(commit), hold = mergeHold(options.tag)
+    return [[...(failures ? [`A check the task broke still fails [${held}]: ${failures}. These failures are absent on ${before}, the commit before the task.`] : []),
+      ...(unknown ? [`A failed check was not compared with the commit before the task: ${unknown}. The task may have added that failure${failures ? '' : `, so it is held [${held}]`}.`] : []),
+      `Nothing of session ${options.tag} merges until this line is resolved [${hold}]: repair the failure on its branch first, or resolve it to accept the failure.`].join(' '),
+    [...(failures ? [`태스크가 깨뜨린 검사가 아직 실패한다 [${held}]: ${failuresKo}. 태스크 전 커밋 ${before}에는 없던 실패다.`] : []),
+      ...(unknown ? [`실패한 검사를 태스크 전 커밋과 비교하지 못했다: ${unknown}. 태스크가 만든 실패일 수 있다${failures ? '' : `. 그래서 병합을 보류한다 [${held}]`}.`] : []),
+      `이 줄을 해소하기 전에는 세션 ${options.tag}의 작업이 합쳐지지 않는다 [${hold}]. 그 브랜치에서 먼저 실패를 고치거나, 줄을 해소해 실패를 받아들인다.`].join(' ')]
   }
   // The open lines that hold the merge of this session for a failed check of the task.
-  const brokenLines = async (id) => (await inboxNow()).filter((entry) => entry.refs.includes(id) && entry.text.includes(checkRemains('')) && entry.text.includes(`Nothing of session ${options.tag} merges`))
+  const brokenLines = async (id) => (await inboxNow()).filter((entry) => entry.refs.includes(id) && heldCommit(entry.text, options.tag))
   const settleBroken = async (lines, log) => {
     if (lines.length) await deps.inbox({ targetRoot: root, step: 'resolve', tag: options.tag, id: lines.map((entry) => entry.id), log })
   }
@@ -1289,7 +1296,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // whichever run that happens. suggest: the line holds the merge, not the task, which still has to be repaired.
   const recordBroken = async (id, kind = 'suggest') => {
     const text = brokenCheck(id)
-    if (text && !(await brokenLines(id)).some((entry) => entry.text.includes(checkRemains(checkGates.get(id).broken.commit)))) await addLine('brokenCheck', kind, [id], text)
+    if (text && !(await brokenLines(id)).some((entry) => heldCommit(entry.text, options.tag) === checkGates.get(id).broken.commit)) await addLine('brokenCheck', kind, [id], text)
   }
   // A unit can give the claim back itself: a replan puts the task to todo behind another one.
   const claimed = async (id) => tableRows(sections(await readFile(stateFile, 'utf8')).get('tasks') ?? [])
@@ -1300,7 +1307,8 @@ export async function vibeLoop(options = {}, injected = {}) {
     const remains = brokenCheck(id), older = remains ? await brokenLines(id) : []
     const said = why ?? [`units kept ending before finishing it, after a continuation and a split${snapshot ? `; last attempt kept at ${snapshot.ref}` : ''}. Needs a smaller split or a longer --timeout-ms.`,
       `이어서 하기와 나누기 뒤에도 단위 세션이 끝내지 못하고 멈췄다${snapshot ? `(마지막 시도는 ${snapshot.ref}에 있다)` : ''}. 더 작게 나누거나 --timeout-ms를 늘려야 한다.`]
-    const text = `${inLang(said, await ownerLang())}${remains ? ` ${remains}` : ''}`.replace(/\s+/g, ' ').trim()
+    const lang = await ownerLang()
+    const text = `${inLang(said, lang)}${remains ? ` ${inLang(remains, lang)}` : ''}`.replace(/\s+/g, ' ').trim()
     // One line in the owner's inbox on the coordination branch: no file changes, nothing to commit.
     await addLine(line, 'parked', [id], text)
     await settleBroken(older, `${id} parked: its line names the task check it broke`)
@@ -1550,11 +1558,11 @@ export async function vibeLoop(options = {}, injected = {}) {
     const held = added.length > 0 || unknowns.length > 0, repair = added.length > 0 && !repairs
     await event('task-check', { task: id, before: from, added, older, notCompared, next: !held ? 'merge' : repair ? 'repair' : 'parked' })
     if (!held) return { held: false, notes }
-    const failures = added.length ? failureText(added) : ''
+    const failures = added.length ? failureText(added) : '', failuresKo = added.length ? failureText(added, 10, 'ko') : ''
     if (failures) notes.push(`failure added by the task: ${failures}`)
     // The commit that holds the failure: while the integration branch lacks it, a parked task holds the merge.
     const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
-    checkGates.get(id).broken = { commit: head, failures, unknown: unknowns.join(', ') }
+    checkGates.get(id).broken = { commit: head, failures, failuresKo, unknown: unknowns.join(', ') }
     const files = await reopenTaskFiles(root, id, options.tag, before, yymmdd(new Date(deps.now())))
     await git(root, ['add', '-A', '--', ...files])
     await git(root, ['commit', '--quiet', '--only', '-m', `vibe ${options.tag}: reopen ${id} (${failures ? 'a task check it broke' : 'a failed task check not compared'})`, '--', ...files])
