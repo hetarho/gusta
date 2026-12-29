@@ -2024,8 +2024,8 @@
       "branch": "gusta-session-start-diffdef-4c774364",
       "head": "ac4ba2922803a8c68b298af590e3f08553fc8865",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T02:45:55.651Z",
+      "status": "paused",
+      "at": "2026-12-29T02:45:57.327Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
