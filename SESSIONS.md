@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T10:35Z | T821 | gusta-session-start-yamrun1-bd521590 | 301ada497610 | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T10:37Z | - | gusta-session-start-yamrun1-bd521590 | 4ad943f85736 | b1a81a369dd0099ed371abba |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -857,8 +857,10 @@ gusta-kind: sessions
 | T800 | yamrun1 | gusta-session-start-yamrun1-bd521590 | afc1d9df649a | 2026-12-29T10:26Z |
 | T819 | qcoord | gusta-session-start-qcoord-f6edf71b | f5248de7ed7f | 2026-12-29T10:29Z |
 | T820 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 601dc35388d5 | 2026-12-29T10:31Z |
+| T821 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 4ad943f85736 | 2026-12-29T10:37Z |
 
 ## log
+- 261229 T821 done
 - 261229 T815: 남은 리뷰 지적 2건은 드물고 잃는 것이 없어 알려진 한계로 남김
 - 261229 T820 done
 - 261229 T819 done
@@ -878,4 +880,3 @@ gusta-kind: sessions
 - 261229 T776 T777 T778 integrated
 - 261229 T779 T780 integrated
 - 261229 T771 T772 T773 integrated
-- 261229 T784 T785 T794 T786 integrated
