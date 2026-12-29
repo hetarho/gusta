@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r78 | Development and verification rules for the GUSTA kit.
+> r79 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -444,6 +444,7 @@ gusta-first: [1, 3, 5]
   - An integration candidate has also landed when the integration branch holds its commits →~ARCH-30. ← a failed closing leaves its repairs there, and the candidate adds nothing
   - Never removed:
     - a worktree with a changed or untracked file, or one in which a session, a turn or a run works
+    - a worktree from which a running sketch server shows wireframes →~ARCH-40 ← the files are ignored by Git, so the worktree looks clean, and a sketch that waits for the owner's choice would answer not found
     - a branch or a worktree GUSTA did not create ← it can hold someone's work
     - a candidate or a variant that neither the owner nor ARCH-38 has settled →~WEB-6 ← the owner chooses what is adopted
     - a remote branch whose tip moved since GUSTA pushed it
@@ -459,6 +460,7 @@ gusta-first: [1, 3, 5]
 - ARCH-34 [o] No process and no temporary folder outlives the work it was started for.
   - A process GUSTA starts to ask a tool something (version, model list, sign-in state) has a time limit. At the limit it is ended, and killed when it has not ended two seconds later. ← a signal that can be ignored leaves it alive for days
   - A server GUSTA starts for looking (sketch, comparison variant, preview) has an end: a recorded choice, a landing, a stop, or a time limit of its own →=WEB-6.
+    - The landing of a sketch's planning commit is no end of its server. ← the commit lands when the sketch is saved, before the owner has chosen
   - A temporary folder is removed by what made it, on success and on failure. At its start the hyper server removes GUSTA's temporary folders whose process no longer runs. ← a killed process removes nothing
   - A test removes its fixture folders and ends every process it started, also when it fails. A fixture process ends by itself when the test that started it is gone. ← measured 261226: 95 fixture processes held about 5 G on a server where sessions run the suite, and two test files removed no folder
 - ARCH-35 [o] The text of an inbox line is in the owner's language, cfg.lang.
@@ -713,6 +715,7 @@ gusta-first: [1, 3, 5]
   - Limit: a reading lists 5 to 15 items for a task, also for a task whose every implementation passed. Nobody judged how many of those matter.
 
 ## chg
+- r79 261229 ARCH-33✎ ARCH-34✎ A landed worktree was removed while a sketch server showed wireframes from it → it stays until that server ends.
 - r78 261229 ARCH-9✎ ARCH-15✎ Delegated sessions at the tool's own setting unless a choice is saved → by difficulty, with the tool's own setting as a choice named `<tool>:own`.
 - r77 261229 ARCH-41✎ A check command that called `node --test` directly ran without the preload of the `test` script, so tests failed by the accounts and run scope of the host and became repair tasks → such a call gets the preload options of the `test` script, on the commit before the task too.
 - r76 261228 ARCH-8✎ The coordinator wrote the plan's steps and their finished count to a file, and every step counted alike → the coordinator gives the steps with their tasks by a command, the CLI finishes a step from the state of its tasks, short work is no step, and the share done counts tasks.

@@ -31,15 +31,14 @@ gusta-registered: true
 | chat-surfaces-freeze | open@261228 |
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
-| external-access-flow | open@261229 |
 | exhibit-next-button | open@261229 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 78 | 78 | - | 0 |
-| WEB | 89 | 89 | - | 0 |
+| ARCH | 79 | 79 | - | 0 |
+| WEB | 90 | 90 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -60,6 +59,10 @@ gusta-registered: true
 | T758 | The server updates each project's older GUSTA by itself after its start | WEB | - | todo |
 | T759 | A turn that a restart cut goes on also when its project could not be updated | WEB | T758 | todo |
 | T760 | The client drops the button to move now and tells the update of a project by itself | WEB | T757 T758 | todo |
+| T761 | One sheet issues the external code and answers the request | WEB | - | todo |
+| T762 | Active external sessions are compact cards and the rest is one line each | WEB | T761 | todo |
+| T763 | Adding a device of the owner says what it is and shows its code in a sheet | WEB | T762 | todo |
+| T764 | A worktree that a running sketch server shows from is not removed | ARCH WEB | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -117,3 +120,4 @@ gusta-registered: true
 - gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)
 - gusta-implement-task T739 (a conversation without a folder of its own: T739 first, then T736, T737, T738 last; T735 and T741 are independent)
 - gusta-implement-task T747 (a turn's plan by a command that shows the share done: T747 first, then T745, T746 last)
+- gusta-implement-task T761 (external access in a sheet: T761 first, then T762, T763 last; T764 is independent: a sketch that vanished with its worktree)
