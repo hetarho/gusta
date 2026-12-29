@@ -833,7 +833,13 @@ gusta-kind: sessions
 - 261229 suggest WEB-43: T785: 작업이 도는 동안에는 메뉴에서도 Yammy를 시작할 수 없다. 그때 Yammy 버튼 자리를 실행 줄이 차지하는데 그대로 둘까 → 추천: 그대로 둔다 (alt: 흐린 버튼과 이유를 함께 보인다)
 - 261229 decided T786: Status의 마지막 탭을 기억하는 새 브라우저 키 이름은 → `gusta:status-tab`. 이전 버전에 없던 키라 옛 이름을 함께 쓰지 않는다 (alt: `hyper:status-tab`으로 바꿔 옛 목록에 넣는다)
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T781 | work | gusta-session-start-sttabsw-69f5114e | 1c892a86f003 | 2026-12-29T07:17Z |
+
 ## log
+- 261229 T781 integrated
 - 261229 fix test: web-kit retries the removal of its temporary project
 - 261229 gusta-update-ssot WEB r98, T815 planned: starts after work group sttabs
 - 261229 ideation status-tabs-inbox-levels converted; gusta-create-task ARCH WEB: T771-T797 (ARCH r83, WEB r96), plan pushed
@@ -853,4 +859,3 @@ gusta-kind: sessions
 - 261229 T766 done
 - 261229 gusta-create-task WEB r92 → T766
 - 261229 T762 done
-- 261229 gusta-update-ssot WEB start
