@@ -151,9 +151,9 @@ export async function shareStrengths({ env = process.env, deps = {} }) {
   try {
     const users = await access({ env })
     if (!users) return false
-    const { schemaVersion, date, entries } = await readStrengths()
+    const { schemaVersion, date, entries, ranking } = await readStrengths()
     const { code } = await within(users.as([path.join(users.copy, 'bin/node'), path.join(users.copy, 'gusta/bin/gusta.mjs'), 'agents', 'strengths', 'take'],
-      { input: JSON.stringify({ schemaVersion, date, entries }), timeout: shareMs }), shareMs)
+      { input: JSON.stringify({ schemaVersion, date, entries, ranking }), timeout: shareMs }), shareMs)
     if (code !== 0) throw new Error(`exit code ${code}`)
     return true
   } catch (error) {

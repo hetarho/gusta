@@ -21,6 +21,7 @@ import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 import { collectRankings, SOURCES } from './strengths-sources.mjs'
 import { finishUsageRun, usageRun } from './usage-measurement.mjs'
 import { inspectProviders } from './work-providers.mjs'
+import { changedRankingKinds, workRanking } from './work-ranking.mjs'
 
 // The renewal of the machine's strengths table (ARCH-45): collected rankings, one session without tools that words
 // them, and the checks that decide whether its answer replaces the table.
@@ -32,13 +33,14 @@ const SESSION_MS = 10 * 60_000
 const LOCK_MS = 3 * 3_600_000
 const REASON_LIMIT = 300
 
-// The machine's file: { schemaVersion, date, entries, previous, digest, checkedAt, triedAt, failure, changes }.
-// date, entries: the renewed table. previous: { date, entries } before it, null when there is none to bring back.
+// The machine's file: { schemaVersion, date, entries, ranking, previous, digest, checkedAt, triedAt, failure, changes }.
+// date, entries: the renewed table. ranking: { date, scores } per kind of work, null when absent. previous:
+// { date, entries, ranking } before the last renewal that changed the table, null when there is none to bring back.
 // digest: the figures of the last renewal. triedAt: the start of the last try. checkedAt: the end of the last one that
-// did not fail. failure: { reason, retryAt }. changes: { at, models: [{ family, version, before }] } of the last
-// renewal, where before holds the values that changed and is null for a new entry. restoredAt in it: the table before
-// that renewal was brought back, and models is empty.
-const EMPTY = { schemaVersion: SHIPPED_STRENGTHS.schemaVersion, date: null, entries: [], previous: null, digest: null, checkedAt: null, triedAt: null, failure: null, changes: null }
+// did not fail. failure: { reason, retryAt }. changes: { at, models: [{ family, version, before }], ranking: [kind] }
+// of the last renewal, where before holds the values that changed and is null for a new entry. restoredAt in it: the
+// table before that renewal was brought back, and models is empty.
+const EMPTY = { schemaVersion: SHIPPED_STRENGTHS.schemaVersion, date: null, entries: [], ranking: null, previous: null, digest: null, checkedAt: null, triedAt: null, failure: null, changes: null }
 const iso = at => new Date(at).toISOString()
 
 // The record of the renewals. null: none was tried, or the file cannot be read.
@@ -222,18 +224,27 @@ async function renew({ cwd, env }, deps) {
     const catalog = await listModels({ targetRoot: folder, env }, { agents: policy.text, limits: async () => limitsDirectory ? readLimits(limitsDirectory) : null })
     const { rows, digest } = await collect(catalog)
     if (!rows.length) throw new SkillPackageError('No ranking names a model that the tools list')
-    if ((await readRenewal())?.digest === digest) {
-      await update(record => ({ ...record, checkedAt: iso(now()), failure: null }))
-      return { status: 'same-figures' }
-    }
     const before = await readStrengths()
+    const scores = workRanking(rows, before.entries)
+    const rankingChanges = changedRankingKinds(before.ranking.scores, scores)
+    const nextRanking = today => ({ date: today > before.ranking.date ? today : before.ranking.date, scores })
+    if ((await readRenewal())?.digest === digest) {
+      const ended = iso(now())
+      await update(record => ({ ...record, ranking: nextRanking(ended.slice(0, 10)), checkedAt: ended, failure: null }))
+      return { status: 'same-figures', rankingChanges }
+    }
     const { route, answer } = await ask(renewalPrompt(rows, before.entries), { folder, env, policy, values, catalog, limitsDirectory }, deps)
     const ended = iso(now()), today = ended.slice(0, 10)
     // Never older than the table it replaces, which a clock or a time zone behind the shipped one could make it.
     const date = today > before.date ? today : before.date
     const { entries, models } = renewedTable(answer, { rows, entries: before.entries, date })
-    await update(record => ({ ...record, date, entries, previous: { date: record.date, entries: record.entries }, digest, checkedAt: ended, failure: null, changes: { at: ended, models } }))
-    return { status: 'renewed', date, ranOn: runLabel(route), changes: models }
+    await update(record => ({
+      ...record, date, entries, ranking: nextRanking(today),
+      previous: { date: record.date, entries: record.entries, ranking: record.ranking ?? null },
+      digest, checkedAt: ended, failure: null,
+      changes: { at: ended, models, ranking: rankingChanges },
+    }))
+    return { status: 'renewed', date, ranOn: runLabel(route), changes: models, rankingChanges }
   } finally { await rm(folder, { recursive: true, force: true }) }
 }
 
@@ -260,7 +271,10 @@ export async function renewStrengths({ cwd = process.cwd(), env = process.env } 
 // the figures of the renewal that was taken back do not renew the table again.
 export const restoreStrengths = (deps = {}) => alone(async () => {
   const at = iso((deps.now ?? Date.now)())
-  const restored = await update(record => record?.previous ? { ...record, ...record.previous, previous: null, changes: { ...record.changes, models: [], restoredAt: at } } : null)
+  const restored = await update(record => record?.previous
+    ? { ...record, date: record.previous.date, entries: record.previous.entries, ranking: record.previous.ranking ?? null,
+        previous: null, changes: { ...record.changes, models: [], ranking: [], restoredAt: at } }
+    : null)
   return { status: restored ? 'restored' : 'nothing' }
 }, deps)
 

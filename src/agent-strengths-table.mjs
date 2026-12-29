@@ -1,3 +1,5 @@
+import { workRanking } from './work-ranking.mjs'
+
 // The entry date is when the advice was written. Each figure keeps its board's own date.
 const date = '2026-12-28'
 const arena = { source: 'arena', date: '2026-12-23' }
@@ -12,25 +14,7 @@ const text = { ...arena, board: 'text', date: '2026-12-24' }
 const search = { ...arena, board: 'search', date: '2026-11-19' }
 const terminal = { source: 'terminal-bench', board: 'Terminal-Bench 4.1', date: '2026-12-27' }
 
-export const SHIPPED_STRENGTHS = {
-  schemaVersion: 1,
-  date,
-  sources: [
-    {
-      id: 'arena', name: 'Arena', url: 'https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset',
-      credit: 'Leaderboard Dataset, selected overall ranks', date,
-      license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-    },
-    {
-      id: 'terminal-bench', name: terminal.board, url: 'https://www.tbench.ai/?version=4.1',
-      credit: 'Individual scores for coding tasks', date: terminal.date,
-    },
-    {
-      id: 'artificial-analysis', name: 'Artificial Analysis', url: 'https://artificialanalysis.ai/',
-      credit: 'Speed, cost, documents and factual accuracy', date,
-    },
-  ],
-  entries: [
+const entries = [
     {
       family: 'fable', version: '5.2', date,
       good: 'best in agent work, tool use and following directions',
@@ -198,5 +182,29 @@ export const SHIPPED_STRENGTHS = {
         { ...terminal, value: 56.4, effort: 'max' },
       ],
     },
+]
+
+const shippedRows = entries.flatMap(({ family, version, figures }) =>
+  figures.filter(({ rank }) => rank !== undefined).map(figure => ({ ...figure, family, version })))
+
+export const SHIPPED_STRENGTHS = {
+  schemaVersion: 1,
+  date,
+  sources: [
+    {
+      id: 'arena', name: 'Arena', url: 'https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset',
+      credit: 'Leaderboard Dataset, selected overall ranks', date,
+      license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    },
+    {
+      id: 'terminal-bench', name: terminal.board, url: 'https://www.tbench.ai/?version=4.1',
+      credit: 'Individual scores for coding tasks', date: terminal.date,
+    },
+    {
+      id: 'artificial-analysis', name: 'Artificial Analysis', url: 'https://artificialanalysis.ai/',
+      credit: 'Speed, cost, documents and factual accuracy', date,
+    },
   ],
+  entries,
+  ranking: { date, scores: workRanking(shippedRows, entries) },
 }

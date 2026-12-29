@@ -13,6 +13,7 @@ import { readLimits } from '../src/provider-limits.mjs'
 import { applySettings } from '../src/settings.mjs'
 import { collectRankings } from '../src/strengths-sources.mjs'
 import { readRenewal, renewalDue, renewStrengths, RENEW_EVERY_MS, restoreStrengths, RETRY_AFTER_MS, startRenewal } from '../src/strengths-renew.mjs'
+import { workRanking } from '../src/work-ranking.mjs'
 
 const NOW = Date.parse('2027-01-10T09:00:00.000Z'), DAY = 86_400_000
 const probe = (...models) => ({ installed: true, loggedIn: true, models: models.map(model => ({ model, efforts: ['low', 'high', 'max'] })) })
@@ -233,11 +234,79 @@ test('the command shows the last try, its changes and credit, and restore brings
   // The last try is told apart from the restore before it.
   later(DAY)
   assert.equal((await renew()).status, 'same-figures')
-  assert.deepEqual([sessions.length, await readStrengths()], [1, shipped])
+  const sameTable = await readStrengths()
+  assert.deepEqual([sessions.length, sameTable.date, sameTable.entries], [1, shipped.date, shipped.entries])
+  assert.equal(sameTable.ranking.date, '2027-01-12')
   const after = await cli()
   for (const part of [/^Last try · 2027-01-12 .* · the figures were those of the last renewal$/m, restored]) assert.match(after, part)
   assert.doesNotMatch(after, /Changed by the last renewal/)
   await assert.rejects(cli('undo'), error => error.details[0].includes('Unknown command'))
+})
+
+test('renewal saves the ranking on same-figures, keeps it on failed collection, and ignores session text', async t => {
+  const { renew, sessions, later } = await machine(t)
+  // Full Arena boards for opus and astra so multiple kinds get scores, while the session only cites one board per model.
+  const full = (opusAgent, astraAgent) => catalog => collectRankings(catalog, { fetch: async url => {
+    const board = new URL(url).searchParams.get('config')
+    const byBoard = {
+      agent: [row('Claude Opus 5.6 (High)', opusAgent), row('GPT-6.3 Astra (Max)', astraAgent)],
+      agent_task_outcome: [row('Claude Opus 5.6 (High)', 2), row('GPT-6.3 Astra (Max)', 4)],
+      agent_tool_efficiency: [row('Claude Opus 5.6 (High)', 3), row('GPT-6.3 Astra (Max)', 5)],
+      agent_steerability: [row('Claude Opus 5.6 (High)', 4), row('GPT-6.3 Astra (Max)', 2)],
+      webdev: [row('Claude Opus 5.6 (High)', 3), row('GPT-6.3 Astra (Max)', 1)],
+      text: [row('Claude Opus 5.6 (High)', 5), row('GPT-6.3 Astra (Max)', 1)],
+      document: [row('Claude Opus 5.6 (High)', 8), row('GPT-6.3 Astra (Max)', 1)],
+      search: [row('Claude Opus 5.6 (High)', 6), row('GPT-6.3 Astra (Max)', 4)],
+    }
+    const rows = byBoard[board] ?? [row('Someone Else', 1)]
+    return Response.json({ rows, num_rows_total: rows.length })
+  } })
+
+  // Session writes completely different advice texts and cites only one figure: scores still come from all collected rows.
+  const first = await renew({ collect: full(1, 10), execute: async call => {
+    sessions.push(call)
+    return { entries: [{ ...OPUS, good: 'first text choice', weak: 'very slow', fits: 'everything' }] }
+  } })
+  assert.equal(first.status, 'renewed')
+  assert.ok(Array.isArray(first.rankingChanges))
+  const expected = workRanking((await full(1, 10)(buildCatalog(PROBES))).rows, shipped.entries)
+  const afterFirst = await readStrengths()
+  assert.deepEqual(afterFirst.ranking, { date: '2027-01-10', scores: expected })
+
+  // A different session text on the exact same figures produces the exact same scores.
+  await rm(strengthsFile(), { force: true })
+  const alt = await renew({ collect: full(1, 10), execute: async call => {
+    sessions.push(call)
+    return { entries: [{ ...OPUS, good: 'totally different words', weak: 'none at all', fits: 'nothing much' }] }
+  } })
+  assert.equal(alt.status, 'renewed')
+  assert.deepEqual((await readStrengths()).ranking.scores, expected)
+
+  // Same figures later: no session runs, ranking is recomputed with the new date, and no restore point is created.
+  const previousBefore = (await readRenewal()).previous
+  const sessionsBefore = sessions.length
+  later(RENEW_EVERY_MS)
+  const same = await renew({ collect: full(1, 10) })
+  assert.deepEqual(same, { status: 'same-figures', rankingChanges: [] })
+  assert.equal(sessions.length, sessionsBefore)
+  assert.deepEqual((await readStrengths()).ranking, { date: '2027-01-17', scores: expected })
+  assert.deepEqual((await readRenewal()).previous, previousBefore)
+
+  // Failed collection keeps the ranking before it untouched.
+  later(DAY)
+  const failed = await renew({ collect: async () => { throw new Error('Arena agent: HTTP 503') } })
+  assert.equal(failed.status, 'failed')
+  assert.deepEqual((await readStrengths()).ranking, { date: '2027-01-17', scores: expected })
+
+  // A renewal that flips model order reports the changed kinds.
+  later(DAY)
+  const flipped = await renew({ collect: full(30, 1) })
+  assert.equal(flipped.status, 'renewed')
+  assert.ok(flipped.rankingChanges.includes('review'), JSON.stringify(flipped.rankingChanges))
+  assert.ok(flipped.rankingChanges.includes('orchestrate'), JSON.stringify(flipped.rankingChanges))
+  assert.ok(flipped.rankingChanges.includes('search'), JSON.stringify(flipped.rankingChanges))
+  assert.match(await cli(), /Ranking order changed: .*orchestrate.*review.*search/)
+  assert.match(await cli('renew', { renew: async () => ({ status: 'same-figures', rankingChanges: ['code'] }) }), /No session ran[\s\S]*Ranking order changed: code\./)
 })
 
 test('a second renewal ends at once, and the lock of a dead process does not hold', async t => {
