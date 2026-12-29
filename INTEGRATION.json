@@ -1984,10 +1984,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-dc510594-88398459",
-      "head": "f80fe02c09f0bcb9e3abdbc1e62dda9e311f559c",
+      "head": "991a6c054e8d74f562ac44b93274bcf7341fb0e5",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-29T00:37:40.348Z",
+      "at": "2026-12-29T00:37:45.736Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
@@ -2011,7 +2011,7 @@
       "pid": 781699
     },
     "phase": "failed",
-    "signal": "2026-12-29T00:37:40.348Z",
+    "signal": "2026-12-29T00:37:45.736Z",
     "cohort": [
       {
         "id": "7e1bba74403acb01d4089ccb",
