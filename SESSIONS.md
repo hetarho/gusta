@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| exacc | srv2304254 | autopilot | 2026-12-29T03:20Z | 2026-12-29T03:33Z | T762 | gusta-session-start-exacc-bb9162b7 | 544f5002a03a | 4ef6319ac49e55843fe7c396 |
+| exacc | srv2304254 | autopilot | 2026-12-29T03:20Z | 2026-12-29T03:36Z | - | gusta-session-start-exacc-bb9162b7 | 544f5002a03a | 4ef6319ac49e55843fe7c396 |
 | lobbyrow | srv2304254 | autopilot | 2026-12-29T03:32Z | 2026-12-29T03:32Z | - | gusta-session-start-lobbyrow-456ee52c | 94aadf897036 | 98414f75fa79b4c91ae80760 |
 
 ## inbox
@@ -827,8 +827,10 @@ gusta-kind: sessions
 | T761 | exacc | gusta-session-start-exacc-bb9162b7 | 490492ca5046 | 2026-12-29T03:24Z |
 | T760 | autoupd | gusta-session-start-autoupd-e394d1df | 8f8a06c89a9e | 2026-12-29T03:29Z |
 | T764 | exacc | gusta-session-start-exacc-bb9162b7 | 599520a97d96 | 2026-12-29T03:30Z |
+| T762 | exacc | gusta-session-start-exacc-bb9162b7 | 544f5002a03a | 2026-12-29T03:36Z |
 
 ## log
+- 261229 T762 done
 - 261229 gusta-update-ssot WEB start
 - 261229 T764 done
 - 261229 T760 done
@@ -848,4 +850,3 @@ gusta-kind: sessions
 - 261229 sketch project-kit-auto-update start
 - 261229 fix web attach: a browser step without an answer no longer leaves an image preparing for ever
 - 261229 fix web composer: a pasted screenshot attaches like a chosen photo
-- 261229 T755 done
