@@ -37,7 +37,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 79 | 79 | - | 0 |
-| WEB | 92 | 92 | - | 0 |
+| WEB | 93 | 93 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -54,6 +54,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
+| T768 | The lobby's row has one dot for an unread result and another for an unread notice | WEB | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -112,4 +113,4 @@ gusta-registered: true
 - gusta-implement-task T747 (a turn's plan by a command that shows the share done: T747 first, then T745, T746 last)
 - gusta-implement-task T761 (external access in a sheet: T761 first, then T762, T763 last; T764 is independent: a sketch that vanished with its worktree)
 - gusta-implement-task T765 (previous and next button of a sketch and a showcase; independent)
-- gusta-implement-task T766 (the lobby's row on home; independent)
+- gusta-implement-task T768 (the two dots of the lobby's row on home; independent)
