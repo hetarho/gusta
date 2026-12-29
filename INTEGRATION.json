@@ -2309,10 +2309,11 @@
       "branch": "gusta-session-start-cacheclk-00b09666",
       "head": "800b7ecd0007b484574fe4949b36d7b75ee74ff8",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T14:32:43.414Z",
+      "status": "paused",
+      "at": "2026-12-29T14:32:45.247Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "2f43727102109ffadd6057f0": {
       "id": "2f43727102109ffadd6057f0",
