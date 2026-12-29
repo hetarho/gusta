@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r97 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r98 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -503,6 +503,8 @@ gusta-first: [1, 2, 5]
   - Which tabs are open, their order and the state of each conversation are kept by the server. Every paired device shows the same ones, and they survive a restart →=WEB-9.
   - Which tab is shown and which results were read are the device's →~WEB-29. Entering shows the tab the device showed last, or else the conversation used last.
   - A question of a delegated work run belongs to the conversation that started the run. One whose conversation is not known belongs to the conversation used last.
+    - While that run is alive and its coordinator answers for the owner →=ARCH-13, the question is the coordinator's. The conversation shows one line saying that the coordinator is handling it, with the name of the run and no count. The tab, the lobby and the room show no question mark for it, and it posts no notice →~WEB-4 and no notification →~WEB-34. ← the owner saw a question mark and a count with nothing to answer
+    - Once the run has ended or stopped with the question open, or when the run leaves its questions to the owner, it counts as a question to the owner.
 - WEB-40 [o] The owner finds and reads every past conversation of the lobby and of a room in the web client.
   - A button at the end of the tab line, always in that place, opens a sheet of the web client that lists every conversation, open or closed, the one used last first. The sheet loads more as the owner scrolls. The browser's own windows are not used.
   - A Chat view without a tab line has the button in its header →~WEB-43.
@@ -1030,6 +1032,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r98 261229 WEB-39✎ Every open question of a delegated run counted as one to the owner → while its coordinator answers, one line says that the coordinator is handling it.
 - r97 261229 WEB-64✎ The tab opened when the agents begin to talk → when the run starts. Added: the request for an improvement without a screen, one notice for each run, a room held between two turns.
 - r96 261229 WEB-44✎ WEB-54✎ WEB-55✎ Every fixed value described → up to four, else the set and its two ends. The card of tasks without a lane: bar and count → the number left alone. No commit on any tab → none on Change Log.
 - r95 261229 WEB-28✎ WEB-44✎ WEB-53✎ WEB-64+ The button Yammy sent a message into the shown conversation → Yammy now opens a conversation of its own for the run, and the interval opens the same. Added: the marked tab, the mark on a planning agent's message and pick, the interval in project settings.
