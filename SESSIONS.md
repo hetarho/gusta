@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| exacc | srv2304254 | autopilot | 2026-12-29T03:20Z | 2026-12-29T03:47Z | T765 | gusta-session-start-exacc-bb9162b7 | 45e64d3b462d | 4ef6319ac49e55843fe7c396 |
+| exacc | srv2304254 | autopilot | 2026-12-29T03:20Z | 2026-12-29T03:49Z | - | gusta-session-start-exacc-bb9162b7 | d1417c2e7f61 | 4ef6319ac49e55843fe7c396 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -825,8 +825,10 @@ gusta-kind: sessions
 | T766 | lobbyrow | gusta-session-start-lobbyrow-456ee52c | 983bc4d798e5 | 2026-12-29T03:40Z |
 | T767 | exacc | gusta-session-start-exacc-bb9162b7 | 6f815a5eff12 | 2026-12-29T03:41Z |
 | T763 | exacc | gusta-session-start-exacc-bb9162b7 | 552fa25484fb | 2026-12-29T03:45Z |
+| T765 | exacc | gusta-session-start-exacc-bb9162b7 | d1417c2e7f61 | 2026-12-29T03:49Z |
 
 ## log
+- 261229 T765 done
 - 261229 T763 done
 - 261229 T767 done
 - 261229 T766 done
@@ -846,4 +848,3 @@ gusta-kind: sessions
 - 261229 fix web: the back button always leaves the project for home, also after moving inside a showcase
 - 261229 sketch external-access-flow start
 - 261229 gusta-create-task WEB r89 -> T757 T758 T759 T760
-- 261229 T756 done
