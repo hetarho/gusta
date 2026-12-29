@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| autoupd | srv2304254 | autopilot | 2026-12-29T02:51Z | 2026-12-29T03:09Z | T758 | gusta-session-start-autoupd-e394d1df | c9fa3898c4fd | 19a1b296b02edef28b8872c2 |
+| autoupd | srv2304254 | autopilot | 2026-12-29T02:51Z | 2026-12-29T03:14Z | - | gusta-session-start-autoupd-e394d1df | d76689ac5172 | 19a1b296b02edef28b8872c2 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -820,8 +820,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T757 | autoupd | gusta-session-start-autoupd-e394d1df | fdcb59819069 | 2026-12-29T03:04Z |
+| T758 | autoupd | gusta-session-start-autoupd-e394d1df | d76689ac5172 | 2026-12-29T03:14Z |
 
 ## log
+- 261229 T758 done
 - 261229 sketch exhibit-next-button start
 - 261229 ideation external-access-flow converted; T761-T764 created
 - 261229 gusta-update-ssot WEB ARCH start
@@ -841,4 +843,3 @@ gusta-kind: sessions
 - 261229 T753 done
 - 261229 ARCH r77, T753 planned; T740 T742 T744 T748 T750 T751 closed as not needed
 - 261229 T751 done
-- 261229 T750 done
