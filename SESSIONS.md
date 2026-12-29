@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T11:31Z | T824 | gusta-session-start-yamrun1-bd521590 | f4907e142094 | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T11:33Z | - | gusta-session-start-yamrun1-bd521590 | f4907e142094 | b1a81a369dd0099ed371abba |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -862,8 +862,10 @@ gusta-kind: sessions
 | T822 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 2c90451415e6 | 2026-12-29T10:54Z |
 | T823 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 12d5c669a8ba | 2026-12-29T11:07Z |
 | T803 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b4bfcc4e96ff | 2026-12-29T11:27Z |
+| T824 | yamrun1 | gusta-session-start-yamrun1-bd521590 | f4907e142094 | 2026-12-29T11:33Z |
 
 ## log
+- 261229 T824 done
 - 261229 T803 done
 - 261229 T823 done
 - 261229 T822 done
@@ -883,4 +885,3 @@ gusta-kind: sessions
 - 261229 T812 integrated
 - 261229 T782 T783 integrated
 - 261229 T793 integrated
-- 261229 T792 integrated
