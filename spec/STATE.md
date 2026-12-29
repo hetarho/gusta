@@ -32,6 +32,7 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | status-tabs-inbox-levels | ready@261229 |
+| yammy-proposals | open@261229 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
