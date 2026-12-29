@@ -81,6 +81,7 @@ gusta-registered: true
 | T849 | The Progress tab shows only the work nobody has taken | WEB | T848 T808 T809 | todo |
 | T850 | Planning puts tasks on the same files into one lane and makes one stage at a time | ARCH | - | todo |
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
+| T854 | Repair a check that failed before T810 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
