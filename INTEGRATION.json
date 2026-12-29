@@ -2330,10 +2330,11 @@
       "branch": "gusta-session-start-lanehold-8ede0841",
       "head": "35d13903b1afffd1f833e731c519be154efceb7b",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T22:05:51.972Z",
+      "status": "paused",
+      "at": "2026-12-29T22:05:53.585Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "ef64bbed5f2752a6bb0dab1f": {
       "id": "ef64bbed5f2752a6bb0dab1f",
@@ -2372,7 +2373,43 @@
       "landed": "55cd48cc9c7d7ab89bd88853f66ee65e27c3b8b8"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "0b4a18e2-0810-4b3a-9dd8-cc1a084bc6e1",
+    "owner": "lanehold",
+    "ownerId": "2f43727102109ffadd6057f0",
+    "via": "merge",
+    "land": "develop",
+    "base": "67652191e39f41d4e87448e5d800a038420e6d9c",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "35d13903b1afffd1f833e731c519be154efceb7b"
+    },
+    "at": "2026-12-29T22:05:53.585Z",
+    "deadline": "2026-12-29T23:05:46.040Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3499887
+    },
+    "phase": "preparing",
+    "signal": "2026-12-29T22:05:53.585Z",
+    "cohort": [
+      {
+        "id": "2f43727102109ffadd6057f0",
+        "tag": "lanehold",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-lanehold-8ede0841",
+        "head": "35d13903b1afffd1f833e731c519be154efceb7b",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "e5a2a158-1a9a-424b-8214-4f8534c3e6c9",
