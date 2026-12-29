@@ -107,13 +107,19 @@ async function ask(prompt, { root, runtime, settings, deadline }, { now, env, ca
     const { chosen, skipped } = routeAgent({ role: 'coordinator', policy, catalog: listing, usage, pace, efforts, blocked: [...out, ...limitBlocks(held)] })
     if (!chosen) throw Object.assign(new SkillPackageError(`No allowed tool can run the planning agent: ${skipped.map(({ option, reason }) => `${runLabel(option)} ${reason}`).join(', ') || 'none is installed and signed in'}`), { noRoute: true })
     const { tool, model, effort, account } = chosen, on = { tool, account: account ?? DEFAULT_ACCOUNT }
-    const timeoutMs = Math.min(YAMMY_TALK.sessionMs, deadline - now())
-    if (timeoutMs <= 0) throw Object.assign(new SkillPackageError('The time limit of the run passed before a session could start.'), { late: true })
+    // What is left of the run, read again after each check that waits for the tool: the session starts with it.
+    const left = () => {
+      const ms = Math.min(YAMMY_TALK.sessionMs, deadline - now())
+      if (ms <= 0) throw Object.assign(new SkillPackageError('The time limit of the run passed before a session could start.'), { late: true })
+      return ms
+    }
+    left()
     const isolation = await isolate(tool, { account, cwd: root, env })
     if (!isolation) { out.push({ ...on, reason: 'incompatible' }); continue }
-    const job = { schemaVersion: 1, role: 'planner', workspace: root, prompt, timeoutMs, ...(account ? { account } : {}) }
+    const options = [...await flags(tool, { cwd: root, env }), ...isolation]
+    const job = { schemaVersion: 1, role: 'planner', workspace: root, prompt, timeoutMs: left(), ...(account ? { account } : {}) }
     try {
-      return await execute({ provider: tool, model: model ?? undefined, effort: effort ?? null, job, env, flags: [...await flags(tool, { cwd: root, env }), ...isolation], log: () => {} })
+      return await execute({ provider: tool, model: model ?? undefined, effort: effort ?? null, job, env, flags: options, log: () => {} })
     } catch (error) {
       const { failure } = error
       if (!LIMIT_KINDS.includes(failure?.kind)) throw error

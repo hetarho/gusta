@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { executeAgentAdapter, plannerFlags, providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
+import { executeAgentAdapter, plannerFlags, secondTryMs, providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { SkillPackageError } from '../src/errors.mjs'
 import { vibeSettings } from '../src/settings.mjs'
@@ -161,6 +161,21 @@ test('the time limit of the run comes before what a session ends with, and no se
   over.push(late(limit('codex')), say('Too late.'))
   const stopped = await over.next()
   assert.deepEqual([stopped.action, stopped.reason, over.calls.length], ['stop', 'time-limit', 1])
+  // The check of the tool takes time too: the session gets what is left after it, and none starts when the limit passed
+  // during it.
+  const waits = (ms) => ({ isolate: async () => { waits.clock.at += ms; return [] } })
+  const checked = await ending(null, waits(4 * MINUTE))
+  waits.clock = checked.clock
+  checked.clock.at = checked.deadline - 10 * MINUTE
+  checked.push(say('Go on.'))
+  assert.equal((await checked.next()).action, 'say')
+  assert.deepEqual(checked.calls.map(({ job }) => job.timeoutMs), [6 * MINUTE])
+  const passed = await ending(null, waits(2 * MINUTE))
+  waits.clock = passed.clock
+  passed.clock.at = passed.deadline - MINUTE
+  passed.push(say('Too late.'))
+  const cut = await passed.next()
+  assert.deepEqual([cut.action, cut.reason, passed.calls.length], ['stop', 'time-limit', 0])
 })
 
 test('a tool that cannot keep the session to reading is passed over', async (t) => {
@@ -233,13 +248,43 @@ test('the gusta CLI refuses every command of the planning agent\'s session', asy
   // Codex: a server that would stay, or a CLI that cannot be asked, keeps the planning agent off the tool.
   const stub = (body) => writeFile(path.join(root, 'codex'), `#!${process.execPath}\n${body}`, { mode: 0o755 })
   const env = { ...process.env, PATH: root }
-  await stub(`const off=process.argv.some(a=>a.startsWith('mcp_servers='));console.log(JSON.stringify(off?[{name:'notes',enabled:false}]:[{name:'notes',enabled:true}]))`)
-  assert.deepEqual(await plannerFlags('codex', { env, cwd: root }), ['-c', 'mcp_servers={"notes"={enabled=false}}'])
-  await stub(`console.log(JSON.stringify([{name:'notes',enabled:true}]))`)
+  // The stub answers `mcp list` with one server and runs the command of `sandbox` as `mode` says: refused (the write
+  // fails), open (the command runs unsandboxed) or down (the sandbox does not start).
+  const codex = (listed, mode) => stub(`const args=process.argv.slice(2),at=args.indexOf('sandbox')
+if(at<0){const off=args.some(a=>a.startsWith('mcp_servers='));console.log(JSON.stringify(${listed}))}
+else if('${mode}'==='down')process.exit(1)
+else if('${mode}'==='refused')process.exit(require('node:child_process').spawnSync(args[at+2],['-e','process.exit(0)']).status)
+else process.exit(require('node:child_process').spawnSync(args[at+2],args.slice(at+3)).status)`)
+  const switched = `[{name:'notes',enabled:!off}]`, off = ['-c', 'mcp_servers={"notes"={enabled=false}}']
+  await codex(switched, 'refused')
+  assert.deepEqual(await plannerFlags('codex', { env, cwd: root }), off)
+  await codex(`[{name:'notes',enabled:true}]`, 'refused')
   assert.equal(await plannerFlags('codex', { env, cwd: root }), null)
+  // The mark is one the session's shell can drop, so Codex runs the planning agent only where its sandbox starts and
+  // refuses a write.
+  for (const mode of ['down', 'open']) {
+    await codex(switched, mode)
+    assert.equal(await plannerFlags('codex', { env, cwd: root }), null, mode)
+  }
   await stub(`process.exit(2)`)
   assert.equal(await plannerFlags('codex', { env, cwd: root }), null)
   assert.deepEqual(await plannerFlags('claude', { env, cwd: root }), [])
+  // agy: a server or a plugin that is switched on keeps the planning agent off the tool.
+  const agy = (mcp) => writeFile(path.join(root, 'agy'), `#!${process.execPath}\nconsole.log(process.argv[2]==='mcp'?${JSON.stringify(mcp)}:'No plugins installed.')`, { mode: 0o755 })
+  await agy('No MCP servers configured.')
+  assert.deepEqual(await plannerFlags('agy', { env, cwd: root }), [])
+  await agy('NAME STATE\nnotes stdio disabled')
+  assert.deepEqual(await plannerFlags('agy', { env, cwd: root }), [])
+  await agy('NAME STATE\nnotes stdio enabled')
+  assert.equal(await plannerFlags('agy', { env, cwd: root }), null)
+})
+
+test('the second try of a session never takes more than what is left of its time', () => {
+  const MINUTE = 60000
+  // A corrected answer: ten minutes at most. A session sent back to its work: the time of the first try.
+  assert.deepEqual([secondTryMs(false, 30 * MINUTE), secondTryMs(false, undefined), secondTryMs(true, 30 * MINUTE), secondTryMs(true, undefined)], [10 * MINUTE, 10 * MINUTE, 30 * MINUTE, undefined])
+  // The planning agent, also after agy ended its run at a command: the rest of its time bounds both.
+  assert.deepEqual([secondTryMs(true, 15 * MINUTE, 2 * MINUTE), secondTryMs(false, 15 * MINUTE, 2 * MINUTE), secondTryMs(false, 15 * MINUTE, 12 * MINUTE)], [2 * MINUTE, 2 * MINUTE, 10 * MINUTE])
 })
 
 test('a malformed answer goes back to the same session once with the error and then fails as a format error', async (t) => {

@@ -468,12 +468,37 @@ const probeOf = (provider, { account, env, cwd }) => (args) => {
   probe.child.stdin.end()
   return probe
 }
-// The flags that keep the owner's MCP servers out of the planning agent's session on Codex, for providerArguments. null: a
-// server would stay or this Codex cannot switch the other tools off, so the planning agent must not run there. Claude
-// leaves its servers out by its own flag, and agy runs in plan access. It asks the CLI and calls no model.
+// agy has no option that leaves its servers out, and a plugin can bring one: none may be switched on.
+async function agyServersOff(ask) {
+  for (const kind of ['mcp', 'plugin']) {
+    const [first, ...rows] = (await ask([kind, 'list'])).stdout.trim().split('\n')
+    if (rows.length ? !rows.every((row) => /^\S+\s+\S+\s+disabled\b/.test(row)) : !/^No [\w ]+\.$/.test(first)) return false
+  }
+  return true
+}
+// Whether Codex's sandbox starts on this host and refuses a write: a command under `codex sandbox` must run and fail to
+// make a file. The planning agent's shell runs inside that sandbox, which the session cannot leave or change.
+async function codexSandboxHolds(ask) {
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'gusta-sandbox-')), file = path.join(folder, 'written')
+  try {
+    await ask(['sandbox', '--', process.execPath, '-e', `try{require('node:fs').writeFileSync(${JSON.stringify(file)},'')}catch{process.exit(0)}process.exit(1)`])
+    return !await stat(file).then(() => true, () => false)
+  } finally { await rm(folder, { recursive: true, force: true }) }
+}
+// The flags that keep the planning agent's session to reading on this CLI and account, for providerArguments. null: that
+// cannot be shown here, so the planning agent must not run there. It asks the CLI and calls no model.
+// Codex: every MCP server is switched off, and its sandbox must hold: the mark in the environment (providerEnvironment)
+// is one the session's shell can drop, and the sandbox is what then refuses every write and the network.
+// agy: plan access allows the reading commands alone (READ_COMMANDS), and no MCP server or plugin may be switched on.
+// Claude leaves its servers out by its own flag and runs the allowed reading commands alone.
 export async function plannerFlags(provider, { account, env = process.env, cwd } = {}) {
-  if (provider !== 'codex') return []
-  try { return await codexServersOff(probeOf(provider, { account, env, cwd }), CODEX_PLANNER_OFF) } catch { return null }
+  if (provider === 'claude') return []
+  const ask = probeOf(provider, { account, env, cwd })
+  try {
+    if (provider === 'agy') return await agyServersOff(ask) ? [] : null
+    const flags = await codexServersOff(ask, CODEX_PLANNER_OFF)
+    return flags && await codexSandboxHolds(ask) ? flags : null
+  } catch { return null }
 }
 
 // The flags that keep the owner's MCP servers out of a strengths session on this CLI and account, for
@@ -485,11 +510,7 @@ export async function strengthsFlags(provider, { account, env = process.env, cwd
     const help = await ask(PROVIDERS[provider].help)
     if (!BARE_OPTIONS[provider].every((option) => (help.stdout + help.stderr).includes(option))) return null
     if (provider === 'codex') return await codexServersOff(ask, CODEX_NO_TOOLS)
-    // agy has no option that leaves its servers out, and a plugin can bring one: none may be switched on.
-    if (provider === 'agy') for (const kind of ['mcp', 'plugin']) {
-      const [first, ...rows] = (await ask([kind, 'list'])).stdout.trim().split('\n')
-      if (rows.length ? !rows.every((row) => /^\S+\s+\S+\s+disabled\b/.test(row)) : !/^No [\w ]+\.$/.test(first)) return null
-    }
+    if (provider === 'agy' && !await agyServersOff(ask)) return null
     return []
   } catch { return null }
 }
@@ -501,8 +522,8 @@ export async function strengthsFlags(provider, { account, env = process.env, cwd
 export function providerArguments(provider, role, files, model, { allowTools = [], resume = null, session = null, permissionMode = 'acceptEdits', flags = [], headlessMcp = 'isolate', effort = null } = {}) {
   const writes = WRITES.includes(role), bare = role === 'strengths', planner = role === 'planner'
   // Codex's sandbox cannot start where the host forbids user namespaces, and a reader must still read. The planning agent
-  // of a Yammy run stands in for the owner, so its sandbox keeps it from writing (ARCH-51). Its shell stays for reading:
-  // the gusta CLI refuses a session of this role itself (providerEnvironment).
+  // of a Yammy run stands in for the owner, so its sandbox keeps it from writing (ARCH-51) and it runs only where that
+  // sandbox holds (plannerFlags). Its shell stays for reading.
   const sandbox = writes ? 'workspace-write' : bare || planner ? 'read-only' : 'danger-full-access'
   if (!['acceptEdits', 'bypass'].includes(permissionMode) || (!writes && permissionMode === 'bypass')) fail('지원하지 않는 permission mode입니다.')
   if (provider === 'codex') {
@@ -535,6 +556,13 @@ export function providerArguments(provider, role, files, model, { allowTools = [
 // A result whose JSON breaks the schema's rules after the work is done goes back to the same
 // session once, with the rejection: the work stays and only the answer is corrected.
 const REPAIR_MS = 10 * 60 * 1000
+// The time of the second try. goOn: the session goes back to its work and gets the time of the first try again, a
+// corrected answer gets REPAIR_MS at most. left: what a session with a fixed end has left (the planning agent), which
+// bounds both.
+export const secondTryMs = (goOn, timeoutMs, left = Infinity) => {
+  const most = Math.min(goOn ? timeoutMs ?? Infinity : Math.min(timeoutMs ?? REPAIR_MS, REPAIR_MS), left)
+  return Number.isFinite(most) ? most : undefined
+}
 const repairPrompt = (error) => `The host rejected your final JSON: ${error.message}${error.details?.length ? ` (${error.details.join('; ')})` : ''}. Your work is already in the workspace: do not edit files or change Git (a read-only command such as git rev-parse HEAD is fine). Return only the corrected final JSON matching the output schema, every other field as before.`
 // agy ends a headless run at the first command it may not run, before the answer.
 const deniedPrompt = (role) => `A command you ran is not allowed in this session and ended your run. Do not run it again.${WRITES.includes(role) ? '' : ` ${readOnlyNote}`} Finish the assignment with what you have and return only the final JSON matching the output schema.`
@@ -720,7 +748,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
       // The planning agent's time is what is left of its run: the second try takes the rest of it and never more.
       const left = job.role === 'planner' && job.timeoutMs ? job.timeoutMs - (Date.now() - started) : Infinity
       if (left <= 0) throw error
-      returned = await read(await launch(error.denied ? deniedPrompt(job.role) : error.work ? resumePrompt() : repairPrompt(error), resume, goOn ? job.timeoutMs : Math.min(job.timeoutMs ?? REPAIR_MS, REPAIR_MS, left)), true)
+      returned = await read(await launch(error.denied ? deniedPrompt(job.role) : error.work ? resumePrompt() : repairPrompt(error), resume, secondTryMs(goOn, job.timeoutMs, left)), true)
       returned.repaired = error.message
     }
     succeeded = true
