@@ -9,7 +9,8 @@ import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { sections, repeatedSections, tableRows, quoteLine, quoteFields, splitRefs, TASK_ID, TASK_ST, EXPLORE, exploreValue, EXIT_LINE, EFFORTS, RUN, runValue, refValue, isBranch, kitValue, parseKitRef, SESSION_TAG, ISO_UTC, INBOX_LINE, parseSsot, references, refId } from './spec-format.mjs'
 import { touchesErrors, isTestPath, TASK_BUDGET } from './work-policy.mjs'
-import { dependencyErrors, laneErrors, laneValue } from './task-graph.mjs'
+import { dependencyErrors, laneErrors, laneValue, unitKey, byId } from './task-graph.mjs'
+import { declaredFiles, sharedFiles } from './task-choice.mjs'
 import { parseSettings } from './settings.mjs'
 import { lintKits, readKits } from './toolkit-doc.mjs'
 import { parseReleases } from './release-doc.mjs'
@@ -324,6 +325,38 @@ function renameChecks({ renamed, ssotInfo, live, warnings }) {
   }
 }
 
+// Two units (a lane, or a task without one) that declare one file and may run at the same time
+// (ARCH-54). A unit starts only after its outside deps are integrated, so a dependency path between
+// the units, either way and through others, puts them in order. touches: open task ID → declared files.
+function unorderedOverlaps({ touches, lanes, graph }) {
+  const unitOf = (id) => unitKey(id, lanes.get(id))
+  const units = new Map()
+  for (const id of [...touches.keys()].sort(byId)) units.set(unitOf(id), [...(units.get(unitOf(id)) ?? []), id])
+  const waitsFor = new Map()
+  for (const [id, deps] of graph) waitsFor.set(unitOf(id), [...(waitsFor.get(unitOf(id)) ?? []), ...deps.map(unitOf)])
+  const reached = new Map([...units.keys()].map((unit) => {
+    const seen = new Set([unit])
+    for (const next of seen) for (const dep of waitsFor.get(next) ?? []) seen.add(dep)
+    return [unit, seen]
+  }))
+  const filesOf = (ids) => ids.flatMap((id) => touches.get(id) ?? [])
+  const hints = []
+  const entries = [...units]
+  for (const [index, [left, leftIds]] of entries.entries()) {
+    for (const [right, rightIds] of entries.slice(index + 1)) {
+      if (reached.get(left).has(right) || reached.get(right).has(left)) continue
+      const files = sharedFiles(filesOf(leftIds), filesOf(rightIds))
+      if (!files.length) continue
+      const name = (unit, ids) => {
+        const sharing = ids.filter((id) => sharedFiles(touches.get(id), files).length).join(' ')
+        return unit.startsWith('lane:') ? `${unit} (${sharing})` : sharing
+      }
+      hints.push(`${name(left, leftIds)} ↔ ${name(right, rightIds)}: dep 없이 같은 파일을 적었습니다: ${files.join(' ')} — 한 lane에 두거나 dep으로 순서를 정합니다(gusta-create-task 3절).`)
+    }
+  }
+  return hints
+}
+
 export async function lintSpec({ targetRoot, readSource } = {}) {
   const specRoot = path.join(path.resolve(targetRoot ?? process.cwd()), 'spec')
   const errors = []
@@ -567,6 +600,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   if (taskIds.size !== taskRows.length) errors.push('STATE tasks 표에 중복된 task ID가 있습니다.')
   const taskGraph = new Map()
   const taskLanes = new Map()
+  const openTouches = new Map()
   const activeBaseByDomain = new Map()
   const fileByTaskId = new Map()
   for (const file of (await listIfExists(path.join(specRoot, 'tasks'))).filter((f) => f.endsWith('.md'))) {
@@ -648,6 +682,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
     const deps = splitRefs(fields.get('dep'))
     taskGraph.set(id, deps)
     taskLanes.set(id, laneValue(fields.get('lane')))
+    if (!st?.startsWith('done@')) openTouches.set(id, declaredFiles(fields.get('touches')))
     if ([...new Set(deps)].sort().join(' ') !== [...new Set(splitRefs(depCell))].sort().join(' ')) {
       warnings.push(`${id}: 파일 dep과 STATE dep이 다릅니다 — 두 문서의 의존성을 일치시키세요.`)
     }
@@ -712,6 +747,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   }
   errors.push(...dependencyErrors(taskGraph, doneIds))
   errors.push(...laneErrors(taskLanes, taskGraph))
+  reviewHints.push(...unorderedOverlaps({ touches: openTouches, lanes: taskLanes, graph: taskGraph }))
   // Both legacy STATE and task files may be read by clients during migration.
   // Reject a cycle in either view, without duplicating identical diagnostics.
   const stateGraph = new Map(taskRows.map(([id, , , deps]) => [id, splitRefs(deps)]))

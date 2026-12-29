@@ -1,0 +1,1272 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-29T14:23:14.227Z",
+  "sourceCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+  "group": {
+    "id": "lanehold",
+    "branch": "gusta-session-start-lanehold-8ede0841",
+    "status": "active",
+    "createdAt": "2026-12-29T14:16:45.843Z",
+    "limits": {
+      "workers": 2,
+      "reviewers": 1,
+      "maxPending": 8
+    },
+    "review": "all",
+    "taskScope": [
+      "T842",
+      "T843",
+      "T844",
+      "T845",
+      "T846",
+      "T847",
+      "T850"
+    ],
+    "runner": {
+      "id": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-29T14:16:55.424Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    }
+  },
+  "summary": {
+    "total": 7,
+    "completed": 1,
+    "remaining": 6,
+    "running": 4,
+    "review": 0,
+    "blocked": 0,
+    "unassigned": 2
+  },
+  "tasks": [
+    {
+      "id": "T842",
+      "title": "The coordination record keeps the reservations of a session",
+      "dep": [],
+      "lane": "hold-core",
+      "status": "doing"
+    },
+    {
+      "id": "T843",
+      "title": "One rule says which tasks are free and what the others wait for",
+      "dep": [
+        "T842"
+      ],
+      "lane": "hold-core",
+      "status": "doing"
+    },
+    {
+      "id": "T844",
+      "title": "`vibe claim` reserves lanes and tasks, and no session starts what another holds",
+      "dep": [
+        "T843"
+      ],
+      "lane": "hold-core",
+      "status": "doing"
+    },
+    {
+      "id": "T845",
+      "title": "`vibe status --section progress` lists the tasks no session holds",
+      "dep": [
+        "T844"
+      ],
+      "lane": "hold-core",
+      "status": "doing"
+    },
+    {
+      "id": "T846",
+      "title": "A run reserves its scope, passes over held tasks and waits without a model",
+      "dep": [
+        "T844"
+      ],
+      "lane": "hold-loop",
+      "status": "todo"
+    },
+    {
+      "id": "T847",
+      "title": "A work group reserves its tasks as one session",
+      "dep": [
+        "T844"
+      ],
+      "lane": "hold-group",
+      "status": "todo"
+    }
+  ],
+  "attempts": [
+    {
+      "id": "57945fef-6939-44d8-b51f-d14836decdec",
+      "group": "lanehold",
+      "taskId": "T843",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "lane": "hold-core",
+      "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/worker-1",
+      "contributors": [
+        "e37e98fd-07c7-4068-a4a4-6738c227f771/worker-1"
+      ],
+      "status": "doing",
+      "reason": null,
+      "createdAt": "2026-12-29T14:16:55.663Z",
+      "startCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+      "dispatch": {
+        "id": "8cdbea8d-280e-45c1-ba6d-d9d2fbee4b62",
+        "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-29T14:22:30.859Z"
+      },
+      "steps": [
+        {
+          "taskId": "T842",
+          "commit": "6a4e8501200f62c6593fd3671501082930a97f0b",
+          "at": "2026-12-29T14:22:30.450Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T14:22:29.978Z",
+              "finishedAt": "2026-12-29T14:22:30.236Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "group": "lanehold",
+      "taskId": "T850",
+      "tasks": [
+        "T850"
+      ],
+      "lane": "hold-planning",
+      "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/worker-2",
+      "contributors": [
+        "e37e98fd-07c7-4068-a4a4-6738c227f771/worker-2"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-29T14:16:58.181Z",
+      "startCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+      "verifiedCommit": "13fdf14042ad6abcafd518b6429c6136a6acc93a",
+      "submittedBase": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+      "submissionId": "d07df723-8c34-45eb-beee-9ac1118749f1",
+      "submittedAt": "2026-12-29T14:21:23.641Z",
+      "risk": null,
+      "dispatch": {
+        "id": "b7dcdff7-08ab-48c9-8a57-da54b7b82db9",
+        "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "status": "finished",
+        "startedAt": "2026-12-29T14:21:24.604Z",
+        "finishedAt": "2026-12-29T14:23:13.266Z",
+        "error": null,
+        "summary": "T850의 고정 커밋 `13fdf14042`를 승인합니다. 이전 지적대로 `st: todo`여도 활성 배정이 있는 lane을 보호하고, 새 태스크는 별도 lane에서 기존 lane의 완료를 기다리도록 안내합니다. 기획은 다음 사용 가능 단계까지만 태스크화하며, lint는 의존 관계 없이 파일을 공유하는 lane 쌍을 종료 코드에 영향 없이 검토 후보로 표시합니다. 작업자 로그에서 영향 테스트 88개 통과를 확인했고, 제출 커밋의 lint도 통과했습니다. 최종 검증은 조정자 호스트가 담당합니다."
+      },
+      "review": {
+        "id": "b53d771a-405a-42b2-91d0-d4ce541971f9",
+        "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T850의 고정 커밋 `13fdf14042`를 승인합니다. 이전 지적대로 `st: todo`여도 활성 배정이 있는 lane을 보호하고, 새 태스크는 별도 lane에서 기존 lane의 완료를 기다리도록 안내합니다. 기획은 다음 사용 가능 단계까지만 태스크화하며, lint는 의존 관계 없이 파일을 공유하는 lane 쌍을 종료 코드에 영향 없이 검토 후보로 표시합니다. 작업자 로그에서 영향 테스트 88개 통과를 확인했고, 제출 커밋의 lint도 통과했습니다. 최종 검증은 조정자 호스트가 담당합니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "skills/gusta-create-task/references/lanes.md:10",
+            "message": "T850 참고 사항. `vibe status --json`의 `others`에는 `stale: true`인 세션도 남습니다. 오래된 `doing` 기록만 남은 `todo` 태스크를 진행 중으로 분류하면 별도 lane과 의존성이 불필요하게 생길 수 있습니다."
+          }
+        ],
+        "commit": "13fdf14042ad6abcafd518b6429c6136a6acc93a",
+        "baseCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+        "submissionId": "d07df723-8c34-45eb-beee-9ac1118749f1",
+        "createdAt": "2026-12-29T14:21:24.011Z",
+        "finishedAt": "2026-12-29T14:23:13.221Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "13c594e9-0e25-4fa2-b2f4-e72de59c5eaf",
+          "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T850 제출 커밋 `385450dca9`의 lint 동작은 수용 기준에 부합합니다. 작업자 로그에서 영향 테스트 3개 파일의 통과를 확인했고, 제출 커밋의 lint도 통과했습니다. 진행 중인 lane을 판별하는 기획 지침은 수정이 필요합니다. 최종 검증은 조정자 호스트가 담당합니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "skills/gusta-create-task/references/lanes.md:7",
+              "message": "T850의 지침은 파일이 겹치는 태스크가 모두 `todo`면 기존 lane에 새 태스크를 넣도록 합니다. 이 배정의 `work board`에서도 작업 중인 lane의 태스크가 `st: todo`, `runtimeStatus: doing`으로 표시됩니다. 이 상태에서 새 태스크를 같은 lane에 넣으면 기존 배정에는 포함되지 않고, 두 lane을 합치면서 배정된 태스크의 `lane:`을 바꾸면 제출 검증이 실패합니다. 겹치는 파일을 찾은 뒤 lane 전체의 진행 상태와 `work board`의 활성 배정을 먼저 확인하도록 명시하세요. 진행 중인 lane에 걸리는 새 태스크는 별도 lane에 두고 기존 lane의 마지막 태스크에 `dep`을 걸어야 합니다."
+            }
+          ],
+          "commit": "385450dca9e9448abb215d6c8afeea5e84014ed3",
+          "baseCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+          "submissionId": "ba0df4e7-2308-4036-b2a7-d8eb30428afb",
+          "createdAt": "2026-12-29T14:18:49.542Z",
+          "finishedAt": "2026-12-29T14:20:47.314Z",
+          "invalidatedAt": "2026-12-29T14:20:47.561Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T850",
+          "commit": "13fdf14042ad6abcafd518b6429c6136a6acc93a",
+          "at": "2026-12-29T14:21:23.613Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T14:21:23.070Z",
+              "finishedAt": "2026-12-29T14:21:23.401Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-29T14:21:23.070Z",
+          "finishedAt": "2026-12-29T14:21:23.401Z"
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "sequence": 1338,
+      "at": "2026-12-29T14:16:45.893Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "lanehold",
+        "branch": "gusta-session-start-lanehold-8ede0841",
+        "status": "preparing",
+        "createdAt": "2026-12-29T14:16:45.843Z",
+        "limits": {
+          "workers": 4,
+          "reviewers": 1,
+          "maxPending": 8
+        },
+        "review": "all",
+        "taskScope": [
+          "T842",
+          "T843",
+          "T844",
+          "T845",
+          "T846",
+          "T847",
+          "T850"
+        ]
+      }
+    },
+    {
+      "sequence": 1339,
+      "at": "2026-12-29T14:16:45.970Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 1340,
+      "at": "2026-12-29T14:16:46.185Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "limits": {
+          "workers": 2,
+          "reviewers": 1,
+          "maxPending": 8
+        }
+      }
+    },
+    {
+      "sequence": 1341,
+      "at": "2026-12-29T14:16:55.446Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T14:16:55.424Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1342,
+      "at": "2026-12-29T14:16:55.663Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "57945fef-6939-44d8-b51f-d14836decdec",
+        "group": "lanehold",
+        "taskId": "T842",
+        "tasks": [
+          "T842",
+          "T843",
+          "T844",
+          "T845"
+        ],
+        "lane": "hold-core",
+        "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/worker-1",
+        "contributors": [
+          "e37e98fd-07c7-4068-a4a4-6738c227f771/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T14:16:55.663Z",
+        "startCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3"
+      }
+    },
+    {
+      "sequence": 1343,
+      "at": "2026-12-29T14:16:56.159Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1344,
+      "at": "2026-12-29T14:16:57.938Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7a01b278-1ee3-4ba3-8055-c15598ab8ab1",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T14:16:57.938Z"
+        }
+      }
+    },
+    {
+      "sequence": 1345,
+      "at": "2026-12-29T14:16:58.003Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7a01b278-1ee3-4ba3-8055-c15598ab8ab1",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T14:16:57.938Z"
+        }
+      }
+    },
+    {
+      "sequence": 1346,
+      "at": "2026-12-29T14:16:58.181Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+        "group": "lanehold",
+        "taskId": "T850",
+        "tasks": [
+          "T850"
+        ],
+        "lane": "hold-planning",
+        "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/worker-2",
+        "contributors": [
+          "e37e98fd-07c7-4068-a4a4-6738c227f771/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T14:16:58.181Z",
+        "startCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3"
+      }
+    },
+    {
+      "sequence": 1347,
+      "at": "2026-12-29T14:16:58.694Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1348,
+      "at": "2026-12-29T14:16:59.024Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "af554474-c86c-4afa-9c33-a173513a1396",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T14:16:59.024Z"
+        }
+      }
+    },
+    {
+      "sequence": 1349,
+      "at": "2026-12-29T14:16:59.085Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "af554474-c86c-4afa-9c33-a173513a1396",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T14:16:59.024Z"
+        }
+      }
+    },
+    {
+      "sequence": 1350,
+      "at": "2026-12-29T14:18:48.130Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1351,
+      "at": "2026-12-29T14:18:48.416Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1352,
+      "at": "2026-12-29T14:18:48.494Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1353,
+      "at": "2026-12-29T14:18:49.205Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "385450dca9e9448abb215d6c8afeea5e84014ed3",
+        "submittedBase": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+        "submissionId": "ba0df4e7-2308-4036-b2a7-d8eb30428afb",
+        "submittedAt": "2026-12-29T14:18:49.205Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T850",
+            "commit": "385450dca9e9448abb215d6c8afeea5e84014ed3",
+            "at": "2026-12-29T14:18:49.175Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:18:48.713Z",
+                "finishedAt": "2026-12-29T14:18:48.974Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T14:18:48.713Z",
+            "finishedAt": "2026-12-29T14:18:48.974Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1354,
+      "at": "2026-12-29T14:18:49.250Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "af554474-c86c-4afa-9c33-a173513a1396",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T14:16:59.024Z",
+          "finishedAt": "2026-12-29T14:18:49.250Z",
+          "error": null,
+          "summary": "T850 구현을 마쳤습니다.\n\n- gusta-create-task 3절: 새 태스크의 touches를 서로, 그리고 열린 태스크와 비교해 같은 파일이면 한 lane에 둡니다(단독 실행도 같음). 쓸 수 있는 다음 단계 하나만 태스크로 만들고, 뒤 단계는 ideation의 shape에 남깁니다.\n- lanes.md: 모두 todo일 때, 진행 중일 때, 겹치는 lane 둘, 너무 긴 lane, 여러 lane이 쓰는 파일, explore의 처리 규칙을 담았습니다.\n- lint: dep 순서 없이 같은 파일을 적은 단위 쌍을 검토 후보로 쌍마다 한 줄씩, 태스크 ID와 파일을 붙여 알립니다. STATE·reports는 빼고, 종료 코드는 바뀌지 않습니다.\n- 설치 사본과 .gusta-lock.json을 갱신했습니다.\n\n검증: `vibe check --tier task`가 통과했습니다(spec-lint·skill-rules·context-budget 테스트 88개, gusta lint, gusta check). 관련 테스트 묶음 117개도 따로 돌려 통과했습니다.\n\n한계:\n- 다른 단위를 거치는 dep 경로도 순서가 있는 것으로 봅니다. 단위는 바깥 dep이 모두 통합된 뒤 시작하기 때문입니다.\n- 이 저장소의 열린 태스크에서 겹치는 쌍 9개가 검토 후보로 나왔고, 정리는 기획에 남깁니다.\n- 전체 스위트는 돌리지 않았습니다(최종 관문 몫)."
+        }
+      }
+    },
+    {
+      "sequence": 1355,
+      "at": "2026-12-29T14:18:49.542Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "13c594e9-0e25-4fa2-b2f4-e72de59c5eaf",
+          "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+          "status": "reviewing",
+          "commit": "385450dca9e9448abb215d6c8afeea5e84014ed3",
+          "baseCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+          "submissionId": "ba0df4e7-2308-4036-b2a7-d8eb30428afb",
+          "createdAt": "2026-12-29T14:18:49.542Z"
+        }
+      }
+    },
+    {
+      "sequence": 1356,
+      "at": "2026-12-29T14:18:50.090Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "de5d50fb-594f-445a-b495-2d2d0f334bfe",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-29T14:18:50.090Z"
+        }
+      }
+    },
+    {
+      "sequence": 1357,
+      "at": "2026-12-29T14:18:50.147Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "de5d50fb-594f-445a-b495-2d2d0f334bfe",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-29T14:18:50.090Z"
+        }
+      }
+    },
+    {
+      "sequence": 1358,
+      "at": "2026-12-29T14:20:47.314Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T850 제출 커밋 `385450dca9`의 lint 동작은 수용 기준에 부합합니다. 작업자 로그에서 영향 테스트 3개 파일의 통과를 확인했고, 제출 커밋의 lint도 통과했습니다. 진행 중인 lane을 판별하는 기획 지침은 수정이 필요합니다. 최종 검증은 조정자 호스트가 담당합니다.",
+        "review": {
+          "id": "13c594e9-0e25-4fa2-b2f4-e72de59c5eaf",
+          "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T850 제출 커밋 `385450dca9`의 lint 동작은 수용 기준에 부합합니다. 작업자 로그에서 영향 테스트 3개 파일의 통과를 확인했고, 제출 커밋의 lint도 통과했습니다. 진행 중인 lane을 판별하는 기획 지침은 수정이 필요합니다. 최종 검증은 조정자 호스트가 담당합니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "skills/gusta-create-task/references/lanes.md:7",
+              "message": "T850의 지침은 파일이 겹치는 태스크가 모두 `todo`면 기존 lane에 새 태스크를 넣도록 합니다. 이 배정의 `work board`에서도 작업 중인 lane의 태스크가 `st: todo`, `runtimeStatus: doing`으로 표시됩니다. 이 상태에서 새 태스크를 같은 lane에 넣으면 기존 배정에는 포함되지 않고, 두 lane을 합치면서 배정된 태스크의 `lane:`을 바꾸면 제출 검증이 실패합니다. 겹치는 파일을 찾은 뒤 lane 전체의 진행 상태와 `work board`의 활성 배정을 먼저 확인하도록 명시하세요. 진행 중인 lane에 걸리는 새 태스크는 별도 lane에 두고 기존 lane의 마지막 태스크에 `dep`을 걸어야 합니다."
+            }
+          ],
+          "commit": "385450dca9e9448abb215d6c8afeea5e84014ed3",
+          "baseCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+          "submissionId": "ba0df4e7-2308-4036-b2a7-d8eb30428afb",
+          "createdAt": "2026-12-29T14:18:49.542Z",
+          "finishedAt": "2026-12-29T14:20:47.314Z"
+        }
+      }
+    },
+    {
+      "sequence": 1359,
+      "at": "2026-12-29T14:20:47.388Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "de5d50fb-594f-445a-b495-2d2d0f334bfe",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-29T14:18:50.090Z",
+          "finishedAt": "2026-12-29T14:20:47.388Z",
+          "error": null,
+          "summary": "T850 제출 커밋 `385450dca9`의 lint 동작은 수용 기준에 부합합니다. 작업자 로그에서 영향 테스트 3개 파일의 통과를 확인했고, 제출 커밋의 lint도 통과했습니다. 진행 중인 lane을 판별하는 기획 지침은 수정이 필요합니다. 최종 검증은 조정자 호스트가 담당합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1360,
+      "at": "2026-12-29T14:20:47.561Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "13c594e9-0e25-4fa2-b2f4-e72de59c5eaf",
+            "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T850 제출 커밋 `385450dca9`의 lint 동작은 수용 기준에 부합합니다. 작업자 로그에서 영향 테스트 3개 파일의 통과를 확인했고, 제출 커밋의 lint도 통과했습니다. 진행 중인 lane을 판별하는 기획 지침은 수정이 필요합니다. 최종 검증은 조정자 호스트가 담당합니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "skills/gusta-create-task/references/lanes.md:7",
+                "message": "T850의 지침은 파일이 겹치는 태스크가 모두 `todo`면 기존 lane에 새 태스크를 넣도록 합니다. 이 배정의 `work board`에서도 작업 중인 lane의 태스크가 `st: todo`, `runtimeStatus: doing`으로 표시됩니다. 이 상태에서 새 태스크를 같은 lane에 넣으면 기존 배정에는 포함되지 않고, 두 lane을 합치면서 배정된 태스크의 `lane:`을 바꾸면 제출 검증이 실패합니다. 겹치는 파일을 찾은 뒤 lane 전체의 진행 상태와 `work board`의 활성 배정을 먼저 확인하도록 명시하세요. 진행 중인 lane에 걸리는 새 태스크는 별도 lane에 두고 기존 lane의 마지막 태스크에 `dep`을 걸어야 합니다."
+              }
+            ],
+            "commit": "385450dca9e9448abb215d6c8afeea5e84014ed3",
+            "baseCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+            "submissionId": "ba0df4e7-2308-4036-b2a7-d8eb30428afb",
+            "createdAt": "2026-12-29T14:18:49.542Z",
+            "finishedAt": "2026-12-29T14:20:47.314Z",
+            "invalidatedAt": "2026-12-29T14:20:47.561Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1361,
+      "at": "2026-12-29T14:20:47.963Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7aea5a4c-4175-43e3-b97f-242ea5aa3324",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T14:20:47.963Z"
+        }
+      }
+    },
+    {
+      "sequence": 1362,
+      "at": "2026-12-29T14:20:48.082Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7aea5a4c-4175-43e3-b97f-242ea5aa3324",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T14:20:47.963Z"
+        }
+      }
+    },
+    {
+      "sequence": 1363,
+      "at": "2026-12-29T14:21:22.281Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1364,
+      "at": "2026-12-29T14:21:22.700Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1365,
+      "at": "2026-12-29T14:21:22.829Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1366,
+      "at": "2026-12-29T14:21:23.641Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "d07df723-8c34-45eb-beee-9ac1118749f1",
+        "submittedAt": "2026-12-29T14:21:23.641Z",
+        "steps": [
+          {
+            "taskId": "T850",
+            "commit": "13fdf14042ad6abcafd518b6429c6136a6acc93a",
+            "at": "2026-12-29T14:21:23.613Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:21:23.070Z",
+                "finishedAt": "2026-12-29T14:21:23.401Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T14:21:23.070Z",
+            "finishedAt": "2026-12-29T14:21:23.401Z"
+          }
+        ],
+        "verifiedCommit": "13fdf14042ad6abcafd518b6429c6136a6acc93a"
+      }
+    },
+    {
+      "sequence": 1367,
+      "at": "2026-12-29T14:21:23.686Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "7aea5a4c-4175-43e3-b97f-242ea5aa3324",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T14:20:47.963Z",
+          "finishedAt": "2026-12-29T14:21:23.685Z",
+          "error": null,
+          "summary": "리뷰 지적(P2)을 `lanes.md`에서 고쳤습니다.\n\n- 파일이 겹치는 태스크를 찾으면 lane을 정하기 전에 그 lane의 모든 태스크가 진행 중인지 먼저 확인합니다.\n- 다음 중 하나면 진행 중으로 봅니다: STATE의 st가 todo가 아님, `work board`의 `runtimeStatus`에 값이 있음(배정된 태스크도 st는 todo로 남는다고 적음), `vibe status`의 `others`에서 다른 세션이 하고 있음.\n- 진행 중인 lane은 태스크와 `lane:`을 바꾸지 않습니다. 새 태스크는 별도 lane에 두고 그 lane의 마지막 태스크에 dep을 겁니다.\n- lane 둘은 둘 다 진행 중이 아닐 때만 합칩니다. 한쪽만 진행 중이면 다른 쪽이 그 lane에 dep을 겁니다.\n- 설치 사본, `.gusta-lock.json`, 태스크 result를 갱신했습니다. 코드는 바꾸지 않았습니다.\n\n검증: `vibe check --tier task`가 통과했습니다(spec-lint·skill-rules·context-budget 테스트 88개, gusta lint, gusta check). 안내한 명령의 필드는 현재 작업 묶음의 실제 출력으로 확인했습니다. 전체 스위트는 돌리지 않았습니다(최종 관문 몫)."
+        }
+      }
+    },
+    {
+      "sequence": 1368,
+      "at": "2026-12-29T14:21:24.011Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "b53d771a-405a-42b2-91d0-d4ce541971f9",
+          "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+          "status": "reviewing",
+          "commit": "13fdf14042ad6abcafd518b6429c6136a6acc93a",
+          "baseCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+          "submissionId": "d07df723-8c34-45eb-beee-9ac1118749f1",
+          "createdAt": "2026-12-29T14:21:24.011Z"
+        }
+      }
+    },
+    {
+      "sequence": 1369,
+      "at": "2026-12-29T14:21:24.604Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b7dcdff7-08ab-48c9-8a57-da54b7b82db9",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-29T14:21:24.604Z"
+        }
+      }
+    },
+    {
+      "sequence": 1370,
+      "at": "2026-12-29T14:21:24.688Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b7dcdff7-08ab-48c9-8a57-da54b7b82db9",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-29T14:21:24.604Z"
+        }
+      }
+    },
+    {
+      "sequence": 1371,
+      "at": "2026-12-29T14:22:29.398Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1372,
+      "at": "2026-12-29T14:22:29.694Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1373,
+      "at": "2026-12-29T14:22:29.778Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T842",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1374,
+      "at": "2026-12-29T14:22:30.477Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T843",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T843",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T842",
+            "commit": "6a4e8501200f62c6593fd3671501082930a97f0b",
+            "at": "2026-12-29T14:22:30.450Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:22:29.978Z",
+                "finishedAt": "2026-12-29T14:22:30.236Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1375,
+      "at": "2026-12-29T14:22:30.526Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T843",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "7a01b278-1ee3-4ba3-8055-c15598ab8ab1",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T14:16:57.938Z",
+          "finishedAt": "2026-12-29T14:22:30.526Z",
+          "error": null,
+          "summary": "T842 구현을 마쳤습니다. SESSIONS.md에 세션별 예약을 담는 `## reserved` 섹션이 생겼고, 두 기기가 쓴 기록은 사람 손 없이 합쳐집니다.\n\n- 예약: `reserve`는 lane과 태스크를 통째로 예약하거나 거절합니다. 거절하면 태스크, 쥔 세션, 이유(`claimed` → `unlanded` → `reserved` 순)를 알리고 본문은 바꾸지 않습니다. `claimTask`도 다른 살아 있는 세션이 예약한 태스크를 거절합니다.\n- 해제: 태스크 없는 `release`는 세션 행과 예약을 함께 지웁니다. 죽은 세션의 예약은 그 태스크를 가져가는 쪽이 통째로 풀고 log에 한 줄을 남깁니다.\n- 병합: 원격의 예약이 남고, 진 세션은 겹친 태스크만 잃으며 `lost`로 압니다. 같은 세션의 예약은 합집합과 이른 시각으로 합칩니다.\n\n검증: `vibe check --tier task`로 lint와 테스트 파일 15개(280개 테스트)를 돌려 모두 통과했습니다. 전체 스위트는 돌리지 않았고 공동 최종 관문에 남깁니다.\n\n기획 문구보다 더한 것:\n- 예약만 끝내는 `unreserve` 사건을 넣었습니다. T844의 `vibe claim --release`에 필요한데 T844의 touches에는 `src/coord-doc.mjs`가 없습니다.\n- 병합 때 원격에서 이미 작업 중이거나 끝난 태스크도 예약에서 빠집니다.\n- 죽었다고 보고 푼 예약도 그 세션이 그사이 살아 있었으면 병합 때 되살립니다.\n- `reserve`는 가져가는 태스크에 남은 죽은 세션의 선점도 풉니다.\n\n`src/state-doc.mjs`는 ID별 행 병합이 예약 규칙에 맞지 않아 고치지 않았습니다. `readSessions` 결과에 `reserved`가 늘어 `test/migrate.test.mjs`의 기대값 한 줄도 고쳤습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1376,
+      "at": "2026-12-29T14:22:30.859Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T843",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8cdbea8d-280e-45c1-ba6d-d9d2fbee4b62",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T14:22:30.859Z"
+        }
+      }
+    },
+    {
+      "sequence": 1377,
+      "at": "2026-12-29T14:22:30.911Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T843",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8cdbea8d-280e-45c1-ba6d-d9d2fbee4b62",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T14:22:30.859Z"
+        }
+      }
+    },
+    {
+      "sequence": 1378,
+      "at": "2026-12-29T14:23:13.221Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "b53d771a-405a-42b2-91d0-d4ce541971f9",
+          "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T850의 고정 커밋 `13fdf14042`를 승인합니다. 이전 지적대로 `st: todo`여도 활성 배정이 있는 lane을 보호하고, 새 태스크는 별도 lane에서 기존 lane의 완료를 기다리도록 안내합니다. 기획은 다음 사용 가능 단계까지만 태스크화하며, lint는 의존 관계 없이 파일을 공유하는 lane 쌍을 종료 코드에 영향 없이 검토 후보로 표시합니다. 작업자 로그에서 영향 테스트 88개 통과를 확인했고, 제출 커밋의 lint도 통과했습니다. 최종 검증은 조정자 호스트가 담당합니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "skills/gusta-create-task/references/lanes.md:10",
+              "message": "T850 참고 사항. `vibe status --json`의 `others`에는 `stale: true`인 세션도 남습니다. 오래된 `doing` 기록만 남은 `todo` 태스크를 진행 중으로 분류하면 별도 lane과 의존성이 불필요하게 생길 수 있습니다."
+            }
+          ],
+          "commit": "13fdf14042ad6abcafd518b6429c6136a6acc93a",
+          "baseCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+          "submissionId": "d07df723-8c34-45eb-beee-9ac1118749f1",
+          "createdAt": "2026-12-29T14:21:24.011Z",
+          "finishedAt": "2026-12-29T14:23:13.221Z"
+        }
+      }
+    },
+    {
+      "sequence": 1379,
+      "at": "2026-12-29T14:23:13.266Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "b7dcdff7-08ab-48c9-8a57-da54b7b82db9",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-29T14:21:24.604Z",
+          "finishedAt": "2026-12-29T14:23:13.266Z",
+          "error": null,
+          "summary": "T850의 고정 커밋 `13fdf14042`를 승인합니다. 이전 지적대로 `st: todo`여도 활성 배정이 있는 lane을 보호하고, 새 태스크는 별도 lane에서 기존 lane의 완료를 기다리도록 안내합니다. 기획은 다음 사용 가능 단계까지만 태스크화하며, lint는 의존 관계 없이 파일을 공유하는 lane 쌍을 종료 코드에 영향 없이 검토 후보로 표시합니다. 작업자 로그에서 영향 테스트 88개 통과를 확인했고, 제출 커밋의 lint도 통과했습니다. 최종 검증은 조정자 호스트가 담당합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1380,
+      "at": "2026-12-29T14:23:13.476Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    }
+  ]
+}

@@ -72,7 +72,6 @@ gusta-registered: true
 | T847 | A work group reserves its tasks as one session | ARCH | T844 | todo |
 | T848 | The server answers Progress with free tasks and reservations | WEB ARCH | T845 T808 T809 T813 | todo |
 | T849 | The Progress tab shows only the work nobody has taken | WEB | T848 T808 T809 | todo |
-| T850 | Planning puts tasks on the same files into one lane and makes one stage at a time | ARCH | - | todo |
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
 | T854 | Repair a check that failed before T810 | ARCH | - | todo |
 | T852 | A turn that goes on after a restart takes the waiting messages once it has answered | WEB ARCH | - | todo |
@@ -91,6 +90,7 @@ gusta-registered: true
 | onebrand | 4 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-12-28T16:29:26.210Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
+| lanehold | 2 | 7 | 1 | 6 | 4 | 0 | 0 | 2026-12-29T14:23:14.227Z | [history](work/lanehold.json) |
 
 ## next
 - gusta-implement-task T802
