@@ -74,6 +74,7 @@ gusta-registered: true
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
 | T854 | Repair a check that failed before T810 | ARCH | - | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
+| T867 | Fix review findings of T864 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -90,6 +91,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 
 ## next
+- gusta-implement-task T867
 - gusta-implement-task T842
 - gusta-implement-task T852 (a turn that goes on after a restart: T852 first, then T853)
 - gusta-implement-task T802
