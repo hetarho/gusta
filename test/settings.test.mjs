@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { SETTINGS, parseSettings, effectiveSettings, applySettings, carrySessionSettings, carrySettings, configEntries, RUN_KEYS, handOverSettings, handWrittenLines, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList, projectSettingsEdit, writeSettings } from '../src/settings.mjs'
-import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, OWN_SETTING, EFFORT_ROLES, effortsFromSettings, modelsFromSettings, parseEfforts, parseModels } from '../src/agent-policy.mjs'
+import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, EFFORT_ROLES, effortsFromSettings, modelsFromSettings, parseEfforts, parseModels } from '../src/agent-policy.mjs'
 import { MIGRATIONS, migrateSpec, formatDrift, changesSince, packageVersions } from '../src/migrate.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
@@ -73,7 +73,7 @@ test('agents-models: 도구마다 모델 하나나 difficulty만 받고 그 밖�
   for (const value of ['?', '', 'opus', 'claude', 'claude:', ':opus', 'gemini:pro', 'claude:opus,claude:sonnet', 'gemini:difficulty', 'claude:difficulty,claude:opus', 'difficulty', 'claude:opus,', 'claude:opus, codex:sol', 'claude/opus', 'claude:opus@high', '-,claude:opus']) assert.match(read(value).errors[0] ?? '', /^agents-models: /, value)
   assert.deepEqual([parseModels('-'), parseModels('codex:gpt-5.9:fast,claude:opus'), parseModels('claude:opus,claude:opus'), parseModels(undefined)], [{}, { codex: 'gpt-5.9:fast', claude: 'opus' }, null, null])
   assert.deepEqual([modelsFromSettings(effectiveSettings(null).settings), modelsFromSettings(effectiveSettings('# SETTINGS\n- agents-models: claude:opus,codex:difficulty\n').settings)],
-    [{ [OWN_SETTING]: true }, { claude: 'opus', codex: 'difficulty', [OWN_SETTING]: true }])
+    [{}, { claude: 'opus', codex: 'difficulty' }])
 })
 
 test('레지스트리의 모든 키는 FORMAT의 Settings 절에 정의돼 있다 (CLAUDE.md 원칙 4)', async () => {

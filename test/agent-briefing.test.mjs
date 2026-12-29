@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { agentBriefing, BRIEFING_AGE_MS, BRIEFING_LENGTH, briefingCLI, briefingText } from '../src/agent-briefing.mjs'
 import { accountUsageReport, agentCatalog, SIGNED_OUT_FOR_PROJECTS } from '../src/agent-catalog.mjs'
-import { OWN_SETTING, resolvePolicy } from '../src/agent-policy.mjs'
+import { parseModels, resolvePolicy } from '../src/agent-policy.mjs'
 import { routeAgent } from '../src/agent-route.mjs'
 import { readStrengths, strengthsFile } from '../src/agent-strengths.mjs'
 import { strengthsCLI } from '../src/agent-strengths-cli.mjs'
@@ -100,7 +100,7 @@ test('an account past the switch is behind the others, and still can run when no
   const policy = resolvePolicy({}), out = (name) => tool(name, [account('default', false)])
   const check = async (tools, rows) => {
     const usage = Object.fromEntries(rows.map((entry) => [`${entry.tool}/${entry.label}`, entry.usage]))
-    return { data: await brief({ policy, tools, rows }), chosen: routeAgent({ policy, usage, catalog: { tools, options: [] }, models: { [OWN_SETTING]: true } }).chosen.tool }
+    return { data: await brief({ policy, tools, rows }), chosen: routeAgent({ policy, usage, catalog: { tools, options: [] }, models: parseModels('claude:own,codex:own,agy:own') }).chosen.tool }
   }
   const only = await check([tool('claude'), out('codex'), out('agy')], [row('claude', 'default', 95)])
   assert.equal(only.chosen, 'claude')

@@ -77,7 +77,7 @@ test('a coordinator that may start sessions delegates through the CLI and names 
   // ARCH-14: both kinds of writing coordinator may change the model choices on the owner's ask.
   for (const { prompt } of [bypass, edits]) assert.match(prompt, marking)
   assert.match((await conversation(t, { access: 'plan' }))[0].prompt, marking)
-  for (const { prompt } of [bypass, edits]) assert.match(prompt, /only when the user asks in this chat: .*`agents-models` \(`-` = the own setting of the tool, .*`<tool>:difficulty` = .*`<tool>:<model>` = one model.*Report the old and new values\./)
+  for (const { prompt } of [bypass, edits]) assert.match(prompt, /only when the user asks in this chat: .*`agents-models` \(`<tool>:difficulty` = .*also for `-`.*`<tool>:own` = the own setting of the tool; `<tool>:<model>` = one model.*Report the old and new values\./)
 })
 
 // ARCH-45, ARCH-15

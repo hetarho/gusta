@@ -98,10 +98,10 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // in place of the figure of its account. Missing = what usage carries (routingUsage).
 // pace: { tool or tool/account: number or null } (routingPace), read with usage. It orders the accounts of one tool
 // under the switch, highest first, and never the tools. Missing = the pace on the catalog's account row.
-// models: { tool: model, BY_DIFFICULTY or OWN } the owner chose for delegated sessions (modelsFromSettings), with
-// OWN_SETTING when the other tools run at their own setting. There a session gets no model and no effort but those of a
-// pin, of a preference or of a worker's run: on the tool it names. It decides the model a tool runs, never which tool runs. Only
-// callers that start such a session pass it.
+// models: { tool: model, BY_DIFFICULTY or OWN } the owner chose for delegated sessions (modelsFromSettings). A tool
+// not named runs by difficulty. At OWN a session gets no model and no effort but those of a pin, of a preference or
+// of a worker's run: on the tool it names. It decides the model a tool runs, never which tool runs. Only callers that
+// start such a session pass it.
 // efforts: { role: effort } the owner set (effortsFromSettings). The role's effort replaces that of the run: and
 // of the difficulty on every route, fitted to the model, and never stops a run. A probe takes none.
 // agents: a caller's plain tool list instead of a policy; a pin may leave it.
