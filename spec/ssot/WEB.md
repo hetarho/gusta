@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r100 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r103 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -110,6 +110,8 @@ gusta-first: [1, 2, 5]
     - The turn goes on in the same session of its tool, told that a restart cut it and which message it was answering. Work done before the cut is not done again. ← the same message sent as a new one repeats what was already done
     - A turn cut before its session existed starts with the owner's message as it was sent.
     - It begins after the start check of a move is over →=WEB-20 and after its project's own update has ended or could not run →=WEB-46, before the messages that waited in its conversation →=ARCH-13.
+    - The messages that waited are passed to its session in the order sent once it has answered and waits for work it started in the background. When it ends without such a wait, they start the next turn.
+    - It shows the progress of the cut turn again: the plan with its finished steps and the delegated work that still runs →=ARCH-8.
     - Until it begins it is shown as cut with that reason, never as working. When it begins the conversation says that the answer goes on after a restart.
     - A turn goes on once. One that a stop or a restart ends again stays cut, and the owner's next message there is taken as usual. ← a turn that brings the server down must not start again and again
     - A turn the owner stopped and a turn that failed do not go on.
@@ -470,7 +472,7 @@ gusta-first: [1, 2, 5]
   - The conversation has no control for the effort. The orchestrator runs at the effort the owner sets for coordinators →=ARCH-15, and without one at the tool's own effort.
   - The control stands in the input box →=WEB-23 of the lobby and of a room's Chat view, before voice mode. It is about the conversation that is shown. ← a mark at the title read as a way to change the project, and other assistants keep the model at the input
     - It is a word with a small mark that it can be pressed: the chosen model, the chosen tool where no model is chosen, and automatic where neither is.
-    - It takes at most a third of the box's width and its word is shortened from its end. Its pressing area follows →=WEB-23.
+    - It takes at most a third of the box's width, or two fifths while it shows the time left of the prompt cache →=WEB-65. Its word is shortened from its end, the time never. Its pressing area follows →=WEB-23.
     - The title in the header is a name only. It has no mark and opens nothing.
     - The room's views without an input box →~WEB-10 have no control.
   - The sheet it opens names at its top, in this order, the conversation's tool, the chosen model, and the room's status, which can be the latest text of its work. In the lobby the server's version stands in the last place. The control has the same words for a screen reader. ← under the title they took a second line of the header and were cut off on a phone
@@ -789,12 +791,14 @@ gusta-first: [1, 2, 5]
 - WEB-54 [o] Status, the room's fourth view, has three tabs: Progress, Live and Change Log.
   - The tabs stand in one line under the view switch →~WEB-10. Status opens on the tab this device showed last, and on Progress the first time.
   - Every tab is read as the Sketch view is →=WEB-53: without a model call and starting nothing. Only Live's own buttons change something →=WEB-48.
-  - Progress says how much work is left and who works on it.
-    - First the number of tasks left, with how many lanes are at work and how many wait.
-    - One card for each lane that has a task left: its name, its state (at work, in review, waiting or blocked), a bar of its finished share, and `<done> / <all>` with the number left. Tasks without a lane share one card, which shows the number left alone.
-    - A press on a card unfolds the lane's tasks, each with its ID, its title and its state in the words of a lane's state.
+  - Progress lists the work that no session has taken, and says who works on the rest.
+    - First the number of tasks that no session holds →=ARCH-53, with how many of them can start now.
+    - One card for each lane with such a task: its name, how many of these tasks it has and how many can start. Tasks without a lane share one card.
+    - A press on a card unfolds those tasks, each with its ID, its title and its state: it can start, it waits for the files of a session that is named, it waits for another task, or it is blocked.
+    - A task that a session reserved, works on or finished without landing is not listed. Its session's row counts it.
+    - When sessions hold every task left, one line says so.
     - What Progress shows of tasks and lanes is what `vibe status --section progress` gives →=ARCH-43.
-    - Sessions at work: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. Stop stays in the conversation →=ARCH-13.
+    - Sessions at work: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. One that reserved tasks says how many, and how many of them are finished. Stop stays in the conversation →=ARCH-13.
     - Yammy candidates without a choice: one folded line with its count, not shown without one. Each leads to a new conversation →=WEB-27 with a request to show it and choose in the input box. Nothing is sent until the owner sends it.
   - Live is the hosted product →=WEB-48 with the version that runs →=WEB-55.
   - Change Log is the release record →=WEB-55.
@@ -969,6 +973,23 @@ gusta-first: [1, 2, 5]
   - The interval →=ARCH-50 runs in prod alone →~WEB-20. A held room →=WEB-46 starts no run, and the run that was due starts at the first check after the room is free. A run whose room becomes held between two turns waits, its time limit goes on, and the update does not wait for it. ← each would wait for the other
   - A restart of the server continues a run that has time left, without sending a message twice.
   - An external session with the room in its scope reads the conversation, starts a run and takes one over as the owner does →=WEB-32.
+- WEB-65 [o] The model control →=WEB-38 always shows how long the next message still reads the prompt cache, where that time is known. ← a message after it writes the whole conversation again, and the owner could not see when that happens
+  - The time stands beside the control's word as whole minutes left, rounded down, with a small ring that empties. Under one minute it says so.
+  - It is counted from the last response of the tool in the conversation and starts again with each answer. It is hidden while a turn of this conversation works, not while another conversation of the room does.
+  - What is known depends on the tool that ran the last turn:
+    | tool | lifetime | shown | after it |
+    |---|---|---|---|
+    | Claude | one hour or five minutes, as the tool's own usage reports for that turn, or for the last turn of the session that reported one where this one wrote nothing to the cache | the minutes | a dashed ring and the word expired |
+    | Codex, a model of GPT-5.6 or later | at least 30 minutes | the minutes, marked as about | nothing: the cache may still be there |
+    | Codex, any other or an unknown model | not known | nothing | nothing |
+    | agy | none promised | nothing | nothing |
+  - With 10 minutes or less left, and never before a fifth of the lifetime is left where that is shorter, the time takes the warning colour. The minutes beside it say the same without the colour.
+  - After a reload it is shown as long as the server's journal still has the last answer.
+  - Nothing is shown when the server does not know the time, or when the owner chose another tool or model than the one that ran. It is back when the choice is, or with the next answer. ← a cache belongs to one model
+  - Pressing the control opens its sheet as before. While a time is known, the sheet also has the time left, the time since the last response, the lifetime, and in a few words what a message before and after it does.
+  - A screen reader finds the time in the control's name, after the words that WEB-38 gives it. It is not announced as it counts.
+  - It is an estimate and holds nothing back: Send works the same after it. No message is sent to keep a cache alive →=WEB-4.
+  - An external session →=WEB-32 does not get it, as it gets no tool and no model.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta vps`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -1001,10 +1022,11 @@ gusta-first: [1, 2, 5]
 - automatic orchestrator: message → stored usage(default tool short, another with twice its pace | default tool at its limit) → other tool(new session from the saved history) → later message(default tool has room again) ⇒ back
 - entering a conversation: owner(opens | reloads) → newest turns(read fails | no answer ⇒ tried again, says it may be behind) → scrolls back ⇒ earlier turns join above
 - status: turn works → pill(what it does now | steps | Stop) → owner(presses it) → sheet(times | plan | Stop)
+- prompt cache: answer ends → time left counts down beside the model → owner sends(in time ⇒ cache read, counted again | expired ⇒ the conversation is written again)
 - toast: notice(passing ⇒ leaves | warning that lasts ⇒ rests as a coin → press ⇒ told again → reason gone ⇒ ends)
 - client build: client(learns the server's version) → same ⇒ goes on | differs ⇒ reloads once, the draft kept
 - exhibit: request that changes a screen → wireframes(Sketch) → owner(swipes | chooses ⇒ message prepared in its conversation | says what to change) → working variants on the go-ahead(Showcase) → owner(chooses) → spec and tasks
-- status: owner(room → Status) → Progress(tasks left | lane ⇒ its tasks | session at work | proposal ⇒ new conversation with the request prepared) | Live(hosted product, version that runs) | Change Log(waiting entries → releases, more at a scroll)
+- status: owner(room → Status) → Progress(tasks no session holds | lane ⇒ those tasks | session at work | proposal ⇒ new conversation with the request prepared) | Live(hosted product, version that runs) | Change Log(waiting entries → releases, more at a scroll)
 - room menu: owner(menu button) → sheet(project settings | learned defaults | inbox) → its sheet
 - settings: owner(room menu → project settings | lobby Settings → GUSTA tab → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
 - inbox: owner(room menu → inbox) → level → entry(why | result | detail) → approve | reject ⇒ answer carried out by the core, next entry | Detail in Chat ⇒ entry into the input box | approve all(level 2 to 4: counts first → yes) → requests wait for the owner's start
@@ -1034,6 +1056,9 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r103 261229 WEB-9✎ The messages that waited came after the whole turn that goes on → once it has answered and waits for background work. That turn also shows the progress of the cut one.
+- r102 261229 WEB-65+ WEB-38✎ The model control showed a word only → also the time left of the prompt cache, in up to two fifths of the box.
+- r101 261229 WEB-54✎ Progress listed every task left with the share each lane has done → only the tasks no session holds, with what can start now. A session's row says how many tasks it reserved and finished.
 - r100 261229 WEB-3✎ WEB-38✎ Automatic moved between tools by the policy's switch rule alone → also by the pace of the accounts →~ARCH-52.
 - r99 261229 WEB-59✎ Only the kept browser keys were named → also the rule for a key that is new, with `gusta:status-tab`.
 - r98 261229 WEB-39✎ Every open question of a delegated run counted as one to the owner → while its coordinator answers, one line says that the coordinator is handling it.
