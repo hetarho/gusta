@@ -38,6 +38,16 @@ const html = (text: string) => renderToStaticMarkup(<>{formatText(text)}</>);
 const drawn = (text: string) => html(text)
   .replace(/^.*?<table>/, '').replace(/<\/table>.*$/, '').replace(/ scope="col"/g, '');
 
+it('gives a code block a copy button in the language of the client, and only with a copy action (ARCH-11)', () => {
+  const draw = (lang: 'en' | 'ko') => new JSDOM(renderToStaticMarkup(<>{formatText('```sh\nnpm te', { copy: async () => true, lang })}</>)).window.document;
+  const frame = draw('en').querySelector('.code-frame')!;
+  expect([...frame.children].map(({ tagName }) => tagName)).toEqual(['PRE', 'BUTTON', 'SPAN']);
+  expect(frame.querySelector('pre')!.innerHTML).toBe('<code>npm te</code>');
+  expect(frame.querySelector('button')!.getAttribute('aria-label')).toBe('Copy code');
+  expect(draw('ko').querySelector('button')!.getAttribute('aria-label')).toBe('코드 복사');
+  expect(renderToStaticMarkup(<>{formatText('```sh\nnpm te', { fill: () => {} })}</>)).toBe('<pre><code>npm te</code></pre>');
+});
+
 it('nests a list by its indent, of either kind and also after an empty line', () => {
   expect(html('- a\n  - b\n    1. c\n    2. d\n  - e\n- f')).toBe(
     '<ul><li>a<ul><li>b<ol><li>c</li><li>d</li></ol></li><li>e</li></ul></li><li>f</li></ul>');

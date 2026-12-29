@@ -196,7 +196,15 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     store.editDraft(view.stream, current.trim() ? current.replace(/\n$/, '') + '\n' + command : command);
   };
   const fill = (text: string) => store.editDraft(view.stream, text);
-  const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}); };
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Refused, or a page without a clipboard.
+      return false;
+    }
+  };
   const suggestion = !external && !kitHeld && !locked && !conversation.active && !conversation.approval && state.connection === 'online'
     ? conversation.suggestion : undefined;
   const sheet = state.sheet?.stream === view.stream ? state.sheet : undefined;
@@ -289,7 +297,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           </section>
         )}
         {nothingYet && <EmptyView line={t(lang, 'emptyTalk')} hint={view.id && t(lang, 'emptyTalkRoom')} />}
-        <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, fill: draftCommand }}
+        <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, lang, fill: draftCommand }}
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
           withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
           held={held} outgoing={outbox} choose={(text) => andShow(() => void store.choose(view, text))}

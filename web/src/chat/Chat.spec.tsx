@@ -8,6 +8,7 @@ import { createStore } from '../app/store';
 import { HttpError, type RoomState, type ServerEvent, type Transport } from '../api/transport';
 import { emptyConversation, reduceConversation, type ChatFrame } from './reduce';
 import { mount, roomView } from '../test/harness';
+import { COPIED_MS } from './format';
 import { timeOfDay } from './Messages';
 
 const project = { id: 'sample', name: 'Sample project' };
@@ -359,6 +360,68 @@ it('appends a slash command to the draft without sending it', async () => {
     await act(async () => host.querySelector<HTMLButtonElement>('.code-chip')!.click());
     expect(host.querySelector('textarea')?.value).toBe('Unfinished draft\n/monitor sample-plan');
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+it('copies a whole code block and says so for a moment, only after the copy succeeded (ARCH-11)', async () => {
+  await renderApp(async ({ host, store, frame }) => {
+    const writeText = vi.fn(async (_text: string) => {});
+    const clipboard = (value: unknown) => Object.defineProperty(navigator, 'clipboard', { configurable: true, value });
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      clipboard({ writeText });
+      await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+      await frame({ type: 'answer', text: 'Run `gusta check`:\n\n```js\nif (a) {\n\n\tb(" c ");\n}\n```\n\n```\nsecond\n```' });
+      const buttons = () => [...host.querySelectorAll<HTMLButtonElement>('.code-frame > button')];
+      const said = () => [...host.querySelectorAll('.code-frame > [role="status"]')].map(({ textContent }) => textContent);
+      const press = (at: number) => act(async () => buttons()[at].click());
+      const pass = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
+      expect(buttons().map(({ ariaLabel }) => ariaLabel)).toEqual(['Copy code', 'Copy code']);
+      expect(said()).toEqual(['', '']);
+
+      await press(0);
+      expect(writeText.mock.calls).toEqual([['if (a) {\n\n\tb(" c ");\n}']]);
+      expect(said()).toEqual(['Copied', '']);
+      // A second press starts the time again.
+      await pass(COPIED_MS - 1);
+      await press(0);
+      await pass(COPIED_MS - 1);
+      expect(said()).toEqual(['Copied', '']);
+      await pass(1);
+      expect(said()).toEqual(['', '']);
+
+      await act(async () => host.querySelector<HTMLButtonElement>('button.code-chip')!.click());
+      expect(writeText).toHaveBeenLastCalledWith('gusta check');
+
+      // A refused copy takes back the word of the one before it.
+      await press(1);
+      expect(said()).toEqual(['', 'Copied']);
+      writeText.mockRejectedValue(new Error('refused'));
+      await press(1);
+      expect(said()).toEqual(['', '']);
+      clipboard(undefined);
+      await press(0);
+      await act(async () => host.querySelector<HTMLButtonElement>('button.code-chip')!.click());
+      expect(said()).toEqual(['', '']);
+
+      // A copy that ends after its block went away sets nothing and starts no time.
+      let end!: () => void;
+      clipboard({ writeText: () => new Promise<void>((resolve) => { end = resolve; }) });
+      await press(0);
+      await act(async () => store.navigate({ stream: 'lobby' }));
+      expect(buttons()).toEqual([]);
+      const timers = vi.getTimerCount();
+      await act(async () => end());
+      expect(vi.getTimerCount()).toBe(timers);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      process.off('unhandledRejection', unhandled);
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
   });
 });
 

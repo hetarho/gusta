@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { t, type Language } from '../i18n/strings';
+import { CopyIcon } from './icons';
 
 const TOKEN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\n]+\))/g;
 // The indent says how deep an item stands.
@@ -10,7 +12,12 @@ const TABLE_RULE = /^\s*\|?(?:\s*:?-+:?\s*\|)+(?:\s*:?-+:?)?\s*$/;
 // An escaped character, an inline code span or a pipe: only a pipe on its own splits cells.
 const CELL_PART = /\\.|`[^`\n]+`|\|/g;
 
-export type ChipActions = { copy?: (text: string) => void; fill?: (text: string) => void };
+/** How long a block says that it was copied. */
+export const COPIED_MS = 2000;
+
+/** What a press in a text does. A copy tells whether it succeeded, and the code blocks say so in the language given with it. */
+export type ChipActions = { fill?: (text: string) => void }
+  & ({ copy?: undefined } | { copy: (text: string) => Promise<boolean>; lang: Language });
 
 type Span = { kind: 'text' | 'code' | 'strong' | 'link'; text: string };
 type Align = 'left' | 'center' | 'right' | undefined;
@@ -42,7 +49,7 @@ function inline(text: string, actions?: ChipActions): ReactNode[] {
   return spans(text).map(({ kind, text: value }, key) => {
     if (kind === 'code') {
       const action = /^\/\w/.test(value) ? actions?.fill : /^gusta\b/.test(value) ? actions?.copy : undefined;
-      return action ? <button type="button" className="code-chip" key={key} onClick={() => action(value)}><code>{value}</code></button>
+      return action ? <button type="button" className="code-chip" key={key} onClick={() => void action(value)}><code>{value}</code></button>
         : <code className="code-chip" key={key}>{value}</code>;
     }
     if (kind === 'strong') return <strong key={key}>{value}</strong>;
@@ -174,9 +181,37 @@ function drawList({ items }: List, key: number, actions?: ChipActions): ReactNod
   })}</Marks>;
 }
 
+/** A code block with its copy button. The button stands beside the part that scrolls. */
+function CodeBlock({ text, copy, lang }: { text: string; copy: (text: string) => Promise<boolean>; lang: Language }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => { shown.current = false; clearTimeout(timer.current); };
+  }, []);
+  const press = async () => {
+    const done = await copy(text);
+    if (!shown.current) return;
+    clearTimeout(timer.current);
+    setCopied(done);
+    if (done) timer.current = setTimeout(() => setCopied(false), COPIED_MS);
+  };
+  return (
+    <div className="code-frame">
+      <pre><code>{text}</code></pre>
+      <button type="button" className="code-copy" aria-label={t(lang, 'copyCode')} onClick={() => void press()}><CopyIcon /></button>
+      <span className="code-copied" role="status">{copied && t(lang, 'codeCopied')}</span>
+    </div>
+  );
+}
+
 export function formatText(text: string, actions?: ChipActions): ReactNode[] {
   return parseText(text).map((block, key) => {
-    if (block.kind === 'code') return <pre key={key}><code>{block.text}</code></pre>;
+    if (block.kind === 'code') {
+      return actions?.copy ? <CodeBlock key={key} text={block.text} copy={actions.copy} lang={actions.lang} />
+        : <pre key={key}><code>{block.text}</code></pre>;
+    }
     if (block.kind === 'table') return drawTable(block, key, actions);
     if (block.kind === 'quote') return <blockquote key={key}>{inline(block.text, actions)}</blockquote>;
     if (block.kind === 'heading') {
