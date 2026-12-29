@@ -13,7 +13,7 @@ import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 
 test('설정: 파일·키가 없으면 기본값, 잘못된 값은 오류로 남고 읽는 쪽은 추측하지 않는다', async (t) => {
   assert.deepEqual(effectiveSettings(null).settings.map(({ key, value, source }) => [key, value, source]),
-    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['integration', 'auto', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'product', 'default'], ['yammy-interval', 'off', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['agents-models', '-', 'default'], ['agents-efforts', '-', 'default'], ['orchestrator', 'off', 'default'], ['web-bind', '127.0.0.1', 'default'], ['web-port', '4600', 'default'], ['web-hostnames', '-', 'default'], ['publish-preview-port', '4601', 'default'], ['publish-external-hostname', '-', 'default'], ['publish-external-port', '4603', 'default'], ['host-dev-port', '4602', 'default'], ['publish-preview-base', '-', 'default'], ['host-tools-update', 'on', 'default']])
+    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['integration', 'auto', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'product', 'default'], ['yammy-interval', 'off', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['agents-models', '-', 'default'], ['agents-efforts', '-', 'default'], ['agents-min-pace', '7', 'default'], ['orchestrator', 'off', 'default'], ['web-bind', '127.0.0.1', 'default'], ['web-port', '4600', 'default'], ['web-hostnames', '-', 'default'], ['publish-preview-port', '4601', 'default'], ['publish-external-hostname', '-', 'default'], ['publish-external-port', '4603', 'default'], ['host-dev-port', '4602', 'default'], ['publish-preview-base', '-', 'default'], ['host-tools-update', 'on', 'default']])
   // 조정 브랜치: 이름만 받고(끄는 값·미정 없음) gusta-init이 묻지 않는다.
   assert.deepEqual([SETTINGS.coord.required, SETTINGS['coord-push'].required, SETTINGS.coord.values, SETTINGS['coord-push'].values], [undefined, undefined, '<branch>', 'true|false'])
   assert.deepEqual(parseSettings('# SETTINGS\n- coord: team/sessions\n- coord-push: false\n'), { values: { coord: 'team/sessions', 'coord-push': false }, errors: [], unknown: [] })
@@ -65,6 +65,14 @@ test('agents-efforts: 역할마다 에포트 하나만 받고 모르는 역할·
   assert.deepEqual([effortsFromSettings(effectiveSettings(null).settings), effortsFromSettings(effectiveSettings('# SETTINGS\n- agents-efforts: scout:low\n').settings), effortsFromSettings([{ key: 'agents-efforts', value: 'bad' }])], [{}, { scout: 'low' }, {}])
   assert.equal(effectiveSettings(null).settings.find((entry) => entry.key === 'agents-efforts').value, '-')
   assert.ok(RUN_KEYS.includes('agents-efforts'))
+})
+
+test('agents-min-pace: defaults to 7, takes any number from 0 up and refuses a negative or non-numeric value', () => {
+  const read = (value) => parseSettings(`# SETTINGS\n- agents-min-pace: ${value}\n`)
+  assert.equal(effectiveSettings(null).settings.find((entry) => entry.key === 'agents-min-pace').value, '7')
+  for (const value of ['0', '7', '6.5', '120']) assert.deepEqual(read(value), { values: { 'agents-min-pace': value }, errors: [], unknown: [] })
+  for (const value of ['-1', '-0.5', 'seven', '7%', '7,5', '.5', '1e3', 'NaN', 'Infinity', '9'.repeat(400), '-', '?', '']) assert.match(read(value).errors[0], /^agents-min-pace: /, value)
+  assert.ok(RUN_KEYS.includes('agents-min-pace'))
 })
 
 test('agents-models: 도구마다 모델 하나나 difficulty만 받고 그 밖의 모양은 거절한다', () => {

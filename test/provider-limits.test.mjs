@@ -226,6 +226,20 @@ test('Antigravity: the windows of its own models are the account\'s figure and p
     { percent: 10, resetAt: late, windows: [{ spanMs: 7 * day, percent: 0, resetAt: null }, { spanMs: null, percent: 10, resetAt: late }] })
 })
 
+test('a model of a group with its own window has the pace of that window, and a call without a model answers as before', () => {
+  const now = at(10, 13, 10), day = 86400000, week = iso(now + 5 * day), late = iso(now + 2 * day)
+  const store = (...answer) => limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage: { 'agy/team': { ...reportedUsage('agy', agyAnswer(...answer), now), at: iso(now) } } }))
+  const own = [agyBucket('gemini-weekly', 'weekly', 0.5, week)], pace = (from, model, time = now) => accountPace(from, 'agy', 'team', time, model)
+  const both = store(own, [agyBucket('3p-weekly', 'weekly', 0.25, late), agyBucket('3p-5h', '5h', 0.125, iso(now + 3600000))])
+  const account = { pace: 10, unused: 50, resetAt: week }
+  for (const model of ['claude-opus-5-6', 'gpt-oss-120b']) assert.deepEqual(pace(both, model), { pace: 12.5, unused: 25, resetAt: late }, model)
+  for (const model of [undefined, null, 'gemini-4-neon', 'unheard']) assert.deepEqual(pace(both, model), account, String(model))
+  assert.deepEqual(accountPace(both, 'agy', 'team', now), account)
+  // The figure of the account never stands in for a group without a current one.
+  assert.equal(pace(store(own), 'claude-opus-5-6'), null)
+  assert.deepEqual([pace(both, 'claude-opus-5-6', now + 2 * day), pace(both, null, now + 2 * day).unused], [null, 50])
+})
+
 test('Antigravity: a group GUSTA does not know, a bucket without a fraction and any other answer give no figure', () => {
   const now = at(10, 13, 10), week = iso(now + 5 * 86400000), full = agyBucket('new-weekly', 'weekly', 0, week)
   for (const event of [agyAnswer([full]), agyAnswer([agyBucket('gemini-weekly', 'weekly', undefined, week)]), agyAnswer([agyBucket('3p-weekly', 'weekly', 0, week)]), agyAnswer([null, {}]), agyAnswer(), {}, null, 'text',

@@ -322,10 +322,13 @@ const usageGroups = (tool, list) => Object.entries(USAGE_GROUPS[tool] ?? {}).fla
 })
 // An account's pace as { pace, unused, resetAt }: the unused percent of its longest window per PACE_UNIT_MS left
 // until that window resets. null without a current figure, without stored windows, or when the longest window
-// (a window of unknown span never is) has no reset ahead.
-export function accountPace(store, tool, account = DEFAULT_ACCOUNT, now = Date.now()) {
-  if (usageShare(store, tool, now, account) === null) return null
-  const longest = usageWindows(usageSeen(store, tool, account).windows).filter((window) => window.spanMs).reduce((a, b) => a && a.spanMs >= b.spanMs ? a : b, null)
+// (a window of unknown span never is) has no reset ahead. With the model of a group, the windows of that group count
+// in place of the account's.
+export function accountPace(store, tool, account = DEFAULT_ACCOUNT, now = Date.now(), model = null) {
+  if (modelShare(store, tool, model, now, account) === null) return null
+  const seen = usageSeen(store, tool, account), id = modelGroup(tool, model)
+  const { windows } = id ? usageGroups(tool, seen.groups).find((group) => group.id === id) : seen
+  const longest = usageWindows(windows).filter((window) => window.spanMs).reduce((a, b) => a && a.spanMs >= b.spanMs ? a : b, null)
   const left = longest?.resetAt ? Date.parse(longest.resetAt) - now : 0
   if (!(left > 0)) return null
   const unused = 100 - longest.percent

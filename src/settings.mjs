@@ -166,6 +166,10 @@ export const SETTINGS = {
     note: 'effort of the sessions gusta starts, per role: worker = a loop unit or a work worker, variant = a comparison scaffold and its variants, coordinator = the session of every conversation; - or a role not named = as without the setting; a set role replaces the effort of a task run: or of the difficulty and changes neither the tool nor the model; an effort the model does not take runs as its highest one below; an explicit --effort wins',
     about: ['How hard each role thinks, such as reviewer:high. A role set here overrides what a task asks.\n- leaves every role to the task and its difficulty.',
       'reviewer:high처럼 역할별 추론 강도를 정합니다. 정한 역할은 태스크보다 우선합니다.\n-면 모든 역할이 태스크와 난이도를 따릅니다.'] },
+  'agents-min-pace': { group: 'agents', default: '7', values: 'percent a day, 0 or more', accepts: (value) => /^\d+(?:\.\d+)?$/.test(value) && Number.isFinite(Number(value)),
+    note: 'an account whose unused share of its longest usage window comes to less than this percent for each day until the reset gets no session while another one can run; 0 = no account is left out for it',
+    about: ['Accounts with less usage left per day than this percent are passed over.\nWhen every account is below it, the one with the most left runs.\n0 passes over none for this reason.',
+      '하루에 쓸 수 있는 남은 사용량이 이 %보다 적은 계정은 건너뜁니다.\n모든 계정이 이보다 적으면 가장 많이 남은 계정을 씁니다.\n0이면 이 이유로 건너뛰지 않습니다.'] },
   orchestrator: { group: 'agents', default: 'off', ...oneOf('off', ...COORDINATORS), renamed: { google: 'agy', openrouter: 'off' },
     note: 'terminal coordinator. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents',
     about: ['The tool that leads conversations in the terminal.\noff: none is chosen, and the session that calls a skill leads.\nA tool name, such as claude or opencode: that tool leads.',
@@ -428,7 +432,7 @@ export async function readGlobalSettings() {
 export const SETTINGS_PROJECT = 'GUSTA_SETTINGS_PROJECT'
 // How agents run is the project's choice of now. A worktree has it as old as its branch, so in every worktree of the
 // repository these keys are read and saved in the project's folder. The other keys stay with the branch.
-const AGENT_KEYS = ['permission-mode', 'headless-mcp', 'yammy-hours', 'yammy-level', 'yammy-interval', 'agents', 'agents-route', 'agents-models', 'agents-efforts']
+const AGENT_KEYS = ['permission-mode', 'headless-mcp', 'yammy-hours', 'yammy-level', 'yammy-interval', 'agents', 'agents-route', 'agents-models', 'agents-efforts', 'agents-min-pace']
 
 async function agentSettingsFolder(root) {
   const project = process.env[SETTINGS_PROJECT]
@@ -577,7 +581,7 @@ export function configEntries(result, global, t = english => english) {
 }
 
 // The entries a run started with. Set by a command of that run, they count in place of the current ones (WEB-44).
-export const RUN_KEYS = ['agents', 'agents-route', 'agents-models', 'agents-efforts']
+export const RUN_KEYS = ['agents', 'agents-route', 'agents-models', 'agents-efforts', 'agents-min-pace']
 let runEntries = null
 export const runSettings = () => runEntries && [...runEntries.values()]
 export function keepRunSettings(entries) { runEntries = new Map(entries.filter(({ key }) => RUN_KEYS.includes(key)).map(entry => [entry.key, entry])) }
