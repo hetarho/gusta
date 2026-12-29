@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261229-lobbydot
-> mode:autopilot | host:srv2304254 | from:2026-12-29T04:55:58.204Z | to:2026-12-29T05:10:16.222Z | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-29T04:55:58.204Z | to:- | push:develop
 
 ## done
 - planning T768: completed · claude[claude2]/opus@medium (43c5b435599e)
