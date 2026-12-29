@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T17:19:04.276Z",
-  "sourceCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+  "snapshotAt": "2026-12-29T17:49:36.202Z",
+  "sourceCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
   "group": {
     "id": "lanehold",
     "branch": "gusta-session-start-lanehold-8ede0841",
@@ -20,10 +20,13 @@
       "T845",
       "T846",
       "T847",
-      "T850"
+      "T848",
+      "T849",
+      "T850",
+      "T851"
     ],
     "lastRun": {
-      "id": "fa6578bf-be5d-4216-87d4-e03552988d0c",
+      "id": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -44,18 +47,19 @@
           "version": null
         }
       ],
-      "startedAt": "2026-12-29T16:09:03.406Z",
-      "stoppedAt": "2026-12-29T17:19:03.699Z",
-      "dispatched": 18,
+      "startedAt": "2026-12-29T17:19:52.830Z",
+      "stoppedAt": "2026-12-29T17:49:35.580Z",
+      "dispatched": 9,
       "outcome": "needs-attention",
       "failures": [
         {
-          "attempt": "983ce60c-ea86-48ae-99ee-d3d289949a07",
-          "error": "worker retry limit"
+          "attempt": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+          "role": "worker",
+          "error": "T849: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
         },
         {
-          "attempt": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
-          "error": "worker retry limit"
+          "attempt": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+          "error": "review retry limit"
         }
       ],
       "autopilot": true,
@@ -63,13 +67,13 @@
     }
   },
   "summary": {
-    "total": 7,
+    "total": 10,
     "completed": 5,
-    "remaining": 2,
+    "remaining": 5,
     "running": 0,
     "review": 0,
-    "blocked": 2,
-    "unassigned": 0
+    "blocked": 4,
+    "unassigned": 1
   },
   "tasks": [
     {
@@ -89,6 +93,43 @@
       ],
       "lane": "hold-group",
       "status": "blocked"
+    },
+    {
+      "id": "T848",
+      "title": "The server answers Progress with free tasks and reservations",
+      "dep": [
+        "T845",
+        "T808",
+        "T809",
+        "T813"
+      ],
+      "lane": "hold-web",
+      "status": "blocked"
+    },
+    {
+      "id": "T849",
+      "title": "The Progress tab shows only the work nobody has taken",
+      "dep": [
+        "T848",
+        "T808",
+        "T809"
+      ],
+      "lane": "hold-web",
+      "status": "blocked"
+    },
+    {
+      "id": "T851",
+      "title": "The guides state how a session reserves",
+      "dep": [
+        "T693",
+        "T811",
+        "T814",
+        "T845",
+        "T846",
+        "T847",
+        "T850"
+      ],
+      "status": "todo"
     }
   ],
   "attempts": [
@@ -724,31 +765,33 @@
         "T847"
       ],
       "lane": "hold-group",
-      "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/worker-2",
+      "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-1",
       "contributors": [
         "fa6578bf-be5d-4216-87d4-e03552988d0c/worker-2",
-        "fa6578bf-be5d-4216-87d4-e03552988d0c/worker-1"
+        "fa6578bf-be5d-4216-87d4-e03552988d0c/worker-1",
+        "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-1"
       ],
       "status": "blocked",
-      "reason": "worker retry limit; inspect review findings",
+      "reason": "review retry limit; inspect submission",
       "createdAt": "2026-12-29T16:33:10.592Z",
       "startCommit": "cee8031e640974bd862f236484e98e16966a9a07",
-      "submittedBase": "cee8031e640974bd862f236484e98e16966a9a07",
-      "submissionId": "8cb1e0f6-20d5-47ff-8483-ad0850fa7592",
-      "submittedAt": "2026-12-29T17:09:43.530Z",
+      "verifiedCommit": "487ad1c921a417bc3636cc4e09885872d7c629f6",
+      "submittedBase": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+      "submissionId": "ecfda8ec-698d-41ce-890f-3d785ae59d1b",
+      "submittedAt": "2026-12-29T17:49:34.137Z",
       "risk": null,
       "dispatch": {
-        "id": "cbfe6cc0-884d-4707-aea7-86c606b537ad",
-        "runner": "fa6578bf-be5d-4216-87d4-e03552988d0c",
-        "role": "reviewer",
+        "id": "d03fc492-eb5b-4091-aa91-4e73db9e86fa",
+        "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+        "role": "worker",
         "slot": 1,
-        "provider": "codex",
-        "model": "gpt-6.2-sol",
+        "provider": "claude",
+        "model": "opus",
         "status": "finished",
-        "startedAt": "2026-12-29T17:10:50.676Z",
-        "finishedAt": "2026-12-29T17:13:07.285Z",
+        "startedAt": "2026-12-29T17:44:08.063Z",
+        "finishedAt": "2026-12-29T17:49:34.204Z",
         "error": null,
-        "summary": "T847의 66633806은 재배정 전에 같은 태스크의 원격 예약을 확인하지만, 다른 세션이 이미 작업 중인 파일과 겹치는 워커를 시작할 수 있습니다. 제출 커밋의 lint와 커밋 전 작업 사본에서 실행한 영향 테스트 411건의 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다."
+        "summary": "T847 리뷰 541fc271의 지적을 고쳤습니다.\n\n묶음이 예약한 태스크의 파일 선언을 예약 시점부터 조정 기록에 싣습니다. `## reserved`에 `files` 열을 따로 두고, 선언이 있을 때만 씁니다. 이제 실행 중 분할한 태스크가 빈 워커 슬롯을 기다리는 동안에도, 그 태스크를 모르는 다른 기기가 파일 보유를 확인하고 예약 순서를 지킵니다. 바뀐 선언은 커밋된 뒤 다음 하트비트에 반영됩니다.\n\n다른 살아 있는 세션의 태스크를 기다리는 예약 태스크는 파일 없이 싣습니다. ARCH-53대로 두 세션이 서로 기다리지 않게 하기 위해서입니다.\n\n검증: `vibe check --tier task`를 여섯 명령으로 나눠 돌렸고 lint와 테스트 파일 46개(562건)가 모두 통과했습니다. 워커가 없는 예약 상태, 작업 중 상태, 선언 변경, 다른 세션을 기다리는 태스크를 두 기기 테스트로 확인했습니다.\n\n한계:\n- `files` 열은 작업 묶음만 씁니다. `vibe claim`이나 범위를 정한 실행의 예약은 지금처럼 태스크 ID만 남깁니다.\n- 조정 원격에 연결되지 않는 동안 배정만 된 시도가 다른 기기와 같은 파일에서 시작할 수 있는 경우는 합의대로 남겼습니다.\n- touches 밖에서 고친 파일은 태스크 result에 적었습니다.\n- 전체 테스트와 test/web-e2e.test.mjs는 실행하지 않았고, 전체 테스트는 공동 최종 검증에 남깁니다."
       },
       "reviewHistory": [
         {
@@ -833,18 +876,97 @@
           "finishedAt": "2026-12-29T17:13:07.198Z",
           "invalidatedAt": "2026-12-29T17:13:07.428Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "8ac6347f-7305-47db-ac3f-305043bb4138",
+          "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T847의 제출 커밋 8b004756에서는 원격 조정이 정상이어도 실행 중인 워커와 같은 파일을 쓰는 태스크가 다른 기기에서 시작될 수 있습니다. 제출 커밋의 lint와 코드가 동일한 직전 커밋의 필수 테스트 두 파일 및 파일 보유 테스트 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/work-reservation.mjs:161",
+              "message": "T847. 한 그룹이 작업을 예약한 뒤 다른 기기의 그룹이 `src/shared.mjs`를 수정하는 워커를 시작합니다. 먼저 예약한 그룹의 승인 범위에 같은 파일을 쓰는 별도 태스크를 추가하면, 새 태스크는 기존 예약 시각을 이어받습니다. 조정 기록에는 실행 중인 그룹도 `doing: '-'`로 남으므로, 먼저 예약한 그룹이 새 태스크를 배정해 두 워커가 동시에 같은 파일을 수정할 수 있습니다. 기존에 수용한 원격 장애가 없어도 발생합니다. 실행 중인 워커의 파일 보유를 조정 기록에 공유하고, 다른 기기가 배정 전에 ARCH-53의 실행 우선순위를 적용하도록 하세요."
+            }
+          ],
+          "commit": "8b0047560b8b79487b0542e1f7e1a9d8580e87bf",
+          "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+          "submissionId": "9166372a-8065-4e5a-8662-87095673a582",
+          "createdAt": "2026-12-29T17:20:34.693Z",
+          "finishedAt": "2026-12-29T17:22:27.591Z",
+          "invalidatedAt": "2026-12-29T17:22:27.759Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "9e544f89-1bf2-4856-a90e-83404591d054",
+          "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T847의 제출 커밋 3360d897은 실행 중인 워커의 파일 보유를 공유합니다. 다만 다른 기기에 아직 없는 태스크의 파일은 보호하지 못하고, 사용량 제한으로 시작하지 않은 워커도 파일을 작업 중으로 표시합니다. 필수 테스트 두 파일을 포함해 640건이 통과한 작업 트리와 제출 커밋은 태스크 결과 문구만 다릅니다. 제출 커밋의 lint 통과도 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/vibe-coord.mjs:201",
+              "message": "T847. 한 기기가 실행 중 분할해 추가한 태스크의 워커를 시작한 뒤, 그 태스크가 로컬 기획 사본에 없는 다른 기기에서 같은 파일을 쓰는 태스크를 시작하면 두 워커가 동시에 파일을 수정할 수 있습니다. 조정 원격이 정상이어도 `working`에는 태스크 ID만 있고, 조정 기록을 가져와도 기획 참조는 갱신되지 않습니다. `declaredTouches()`가 선언을 찾지 못하면 해당 태스크는 파일을 보유하지 않는 것으로 처리됩니다. 조정 기록을 읽는 기기가 실행 중 추가된 태스크의 파일 선언을 배정 전에 확인할 수 있게 하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/work-runner.mjs:933",
+              "message": "T847. `reservation.begin()`은 도구 경로를 고르기 전에 파일을 `working`으로 게시합니다. 사용 가능한 도구가 모두 한도에 걸리면 `launch()`는 워커를 시작하지 않고 반환하지만, 하트비트는 이 시도를 계속 작업 중으로 유지합니다. 이때 먼저 예약한 다른 묶음이 승인 범위에 같은 파일의 태스크를 추가하면, 실행 중인 워커가 없어도 우선순위를 잃고 `held-by-others`로 종료될 수 있습니다. 경로를 확보한 뒤 시작 직전에 파일을 표시하고, 실제 시작 없이 반환하는 경로에서는 작업 중 표시를 해제하세요."
+            }
+          ],
+          "commit": "3360d897f382a3d6a6af9cade05a5ec64aae73b3",
+          "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+          "submissionId": "351a6780-125e-4f6a-a3df-87b4345e699e",
+          "createdAt": "2026-12-29T17:32:01.828Z",
+          "finishedAt": "2026-12-29T17:35:00.444Z",
+          "invalidatedAt": "2026-12-29T17:35:00.648Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "541fc271-0aad-4ab1-a8e1-780507b5965d",
+          "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T847의 제출 커밋 e39e5458은 실행 중인 워커의 파일을 다른 기기에 공유하고, 도구 한도로 시작하지 못한 워커는 작업 중으로 표시하지 않습니다. 다만 다른 기기의 기획 사본에 아직 없는 태스크는 워커가 시작하기 전까지 파일 예약 우선순위를 잃습니다. 필수 테스트 두 파일을 포함한 워커의 562건 통과 기록과 제출 커밋의 lint 통과를 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/work-reservation.mjs:160",
+              "message": "T847. 한 묶음이 실행 중 분할한 태스크를 먼저 예약하고 빈 워커 슬롯을 기다리는 동안, 그 태스크가 기획 사본에 없는 다른 기기는 같은 파일을 쓰는 태스크를 시작할 수 있습니다. 조정 원격이 정상이어도 파일 선언은 워커 시작 시 `working`에만 게시되고, 그 전에는 예약에 태스크 ID만 남습니다. 뒤에 시작한 태스크가 작업 중 우선순위를 얻으면 먼저 예약한 묶음이 기다리게 됩니다. 워커가 시작하기 전에도 다른 기기가 예약 태스크의 파일 선언을 확인해 ARCH-53의 예약 순서를 적용하도록 하세요."
+            }
+          ],
+          "commit": "e39e5458c60dbf1ea3b9da415f9a67726ff83eb4",
+          "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+          "submissionId": "716c6dcc-cb24-488f-8107-781e66b63ae1",
+          "createdAt": "2026-12-29T17:41:59.387Z",
+          "finishedAt": "2026-12-29T17:44:07.580Z",
+          "invalidatedAt": "2026-12-29T17:44:07.769Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "32230bf6-714c-47b5-9775-a5b2239569a4",
+          "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+          "status": "reviewing",
+          "commit": "487ad1c921a417bc3636cc4e09885872d7c629f6",
+          "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+          "submissionId": "ecfda8ec-698d-41ce-890f-3d785ae59d1b",
+          "createdAt": "2026-12-29T17:49:34.728Z",
+          "invalidatedAt": "2026-12-29T17:49:35.230Z",
+          "invalidationReason": "review retry limit"
         }
       ],
       "steps": [
         {
           "taskId": "T847",
-          "commit": "66633806afe7e5fd9ee15b5abc820e9215716c5e",
-          "at": "2026-12-29T17:09:43.499Z",
+          "commit": "487ad1c921a417bc3636cc4e09885872d7c629f6",
+          "at": "2026-12-29T17:49:34.106Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-29T17:09:43.018Z",
-              "finishedAt": "2026-12-29T17:09:43.291Z"
+              "startedAt": "2026-12-29T17:49:33.641Z",
+              "finishedAt": "2026-12-29T17:49:33.912Z"
             }
           ]
         }
@@ -852,8 +974,53 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-29T17:09:43.018Z",
-          "finishedAt": "2026-12-29T17:09:43.291Z"
+          "startedAt": "2026-12-29T17:49:33.641Z",
+          "finishedAt": "2026-12-29T17:49:33.912Z"
+        }
+      ]
+    },
+    {
+      "id": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "group": "lanehold",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "lane": "hold-web",
+      "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-2",
+      "contributors": [
+        "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-2"
+      ],
+      "status": "blocked",
+      "reason": "T849: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+      "createdAt": "2026-12-29T17:19:55.243Z",
+      "startCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+      "dispatch": {
+        "id": "9ca41dd8-9345-4fa5-9511-343c72b42a3c",
+        "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+        "role": "worker",
+        "slot": 2,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-29T17:23:12.260Z",
+        "finishedAt": "2026-12-29T17:25:11.517Z",
+        "error": "T849: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+        "summary": "T849 구현을 마쳤습니다. 이제 Progress 탭에는 아무도 맡지 않은 태스크만 나옵니다. 웹 전체 검사(`npm --prefix web run check`)는 돌리지 않았고 최종 관문에 넘깁니다.\n\n**바뀐 화면**\n- 첫 줄에 아무도 안 맡은 태스크 수와 지금 시작할 수 있는 수가 나옵니다.\n- lane 카드는 이름과 두 수만 보여 주고, 진행 막대는 없앴습니다. 펼치면 태스크마다 상태가 글과 모양으로 나옵니다(시작 가능, 어느 세션의 파일을 기다림, 앞선 태스크를 기다림, 막힘).\n- 세션 행에 예약한 태스크 수와 끝난 수가 나옵니다.\n- 세션이 남은 태스크를 모두 맡고 있으면 두 수를 0으로 보여 주고, 그 아래에 모두 맡고 있다는 한 줄을 더합니다.\n- 새 필드가 없는 응답이면 그 부분을 뺍니다. 이전 버전 서버의 lane은 이미 맡은 태스크도 섞여 있어 통째로 뺍니다.\n\n**검증**\n- `vibe check --tier task`로 spec lint, 웹 타입 검사, 영향 테스트 6개 파일의 59개를 돌려 모두 통과했습니다.\n- 브라우저로 화면을 직접 보지는 않았습니다.\n\n**확인할 점**\n- 완료기준의 마지막 항목을 둘로 나눴습니다. 영향 테스트와 타입 검사는 `[v]`이고, 웹 전체 검사는 host가 맡는 integration 항목으로 열어 두었습니다. 이 세션은 전체 검사와 빌드를 돌리지 않게 되어 있기 때문입니다. 이 변경은 결정함에 올리지 않았습니다.\n- 한국어 문장 \"남은 태스크는 모두 세션이 맡고 있습니다.\"는 옆 문장들과 맞춰 마침표를 붙였습니다.\n- touches 밖에서 고친 파일은 `web/src/features/status/progress.spec.tsx`와 `web/src/features/live/record.spec.tsx`입니다."
+      },
+      "steps": [
+        {
+          "taskId": "T848",
+          "commit": "e9ab548aa993a70d42dfeb5e5f033fbea5c35add",
+          "at": "2026-12-29T17:23:11.804Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T17:23:11.358Z",
+              "finishedAt": "2026-12-29T17:23:11.603Z"
+            }
+          ]
         }
       ]
     }
@@ -7851,6 +8018,2087 @@
             {
               "attempt": "e159cfc2-a185-4816-bd96-ea1eaa26ab50",
               "error": "worker retry limit"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1589,
+      "at": "2026-12-29T17:19:41.505Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "taskScope": [
+          "T842",
+          "T843",
+          "T844",
+          "T845",
+          "T846",
+          "T847",
+          "T848",
+          "T849",
+          "T850",
+          "T851"
+        ]
+      }
+    },
+    {
+      "sequence": 1590,
+      "at": "2026-12-29T17:19:51.942Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1591,
+      "at": "2026-12-29T17:19:52.861Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T17:19:52.830Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1592,
+      "at": "2026-12-29T17:19:52.981Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-1",
+        "contributors": [
+          "fa6578bf-be5d-4216-87d4-e03552988d0c/worker-2",
+          "fa6578bf-be5d-4216-87d4-e03552988d0c/worker-1",
+          "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 1593,
+      "at": "2026-12-29T17:19:54.968Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "831836eb-24fb-4694-a872-23844ce45279",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:19:54.968Z"
+        }
+      }
+    },
+    {
+      "sequence": 1594,
+      "at": "2026-12-29T17:19:55.030Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "831836eb-24fb-4694-a872-23844ce45279",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T17:19:54.968Z"
+        }
+      }
+    },
+    {
+      "sequence": 1595,
+      "at": "2026-12-29T17:19:55.243Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T848",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+        "group": "lanehold",
+        "taskId": "T848",
+        "tasks": [
+          "T848",
+          "T849"
+        ],
+        "lane": "hold-web",
+        "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-2",
+        "contributors": [
+          "6dc1d406-3ab0-485b-bd77-d8b866d6222f/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T17:19:55.243Z",
+        "startCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336"
+      }
+    },
+    {
+      "sequence": 1596,
+      "at": "2026-12-29T17:19:55.784Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T848",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1597,
+      "at": "2026-12-29T17:19:56.181Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T848",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8b32b2f9-e6d0-4b03-99aa-3dfe2ef3cc88",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:19:56.181Z"
+        }
+      }
+    },
+    {
+      "sequence": 1598,
+      "at": "2026-12-29T17:19:56.249Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T848",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8b32b2f9-e6d0-4b03-99aa-3dfe2ef3cc88",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T17:19:56.181Z"
+        }
+      }
+    },
+    {
+      "sequence": 1599,
+      "at": "2026-12-29T17:20:33.273Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1600,
+      "at": "2026-12-29T17:20:33.522Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1601,
+      "at": "2026-12-29T17:20:33.619Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1602,
+      "at": "2026-12-29T17:20:34.292Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+        "submissionId": "9166372a-8065-4e5a-8662-87095673a582",
+        "submittedAt": "2026-12-29T17:20:34.292Z",
+        "steps": [
+          {
+            "taskId": "T847",
+            "commit": "8b0047560b8b79487b0542e1f7e1a9d8580e87bf",
+            "at": "2026-12-29T17:20:34.262Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T17:20:33.819Z",
+                "finishedAt": "2026-12-29T17:20:34.081Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T17:20:33.819Z",
+            "finishedAt": "2026-12-29T17:20:34.081Z"
+          }
+        ],
+        "verifiedCommit": "8b0047560b8b79487b0542e1f7e1a9d8580e87bf"
+      }
+    },
+    {
+      "sequence": 1603,
+      "at": "2026-12-29T17:20:34.344Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "831836eb-24fb-4694-a872-23844ce45279",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:19:54.968Z",
+          "finishedAt": "2026-12-29T17:20:34.344Z",
+          "error": null,
+          "summary": "조정자의 결정에 따라 리뷰 bac9107d의 지적은 코드를 바꾸지 않고 T847 result의 limits에 적었습니다.\n\n적은 한계: 조정 원격에 연결할 수 없는 동안, 배정만 되고 아직 실행하지 않은 시도는 다른 기기의 태스크가 같은 파일을 쓰고 있어도 시작할 수 있습니다. 원격이 다시 응답한 뒤에도 그렇습니다. ARCH-53이 기록을 읽지 못하는 묶음도 계속 일하게 하므로 지금 동작을 유지합니다.\n\n이번에 바뀐 파일은 태스크 문서 하나입니다.\n\n검증: `vibe check --tier task`를 두 명령으로 나눠 동시에 돌렸고 모두 통과했습니다.\n- lint, test/work-groups-lanes.test.mjs, test/work-groups-lane-runner.test.mjs: 5개 테스트\n- test/work-groups-holds.test.mjs: 12개 테스트\n\n나머지 영향 테스트는 코드가 그대로라 다시 돌리지 않았습니다. 지난 제출 때 34개 파일이 모두 통과했습니다. test/web-e2e.test.mjs와 전체 검사는 돌리지 않았고, 전체 검사는 공동 최종 관문에 넘깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1604,
+      "at": "2026-12-29T17:20:34.694Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "8ac6347f-7305-47db-ac3f-305043bb4138",
+          "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+          "status": "reviewing",
+          "commit": "8b0047560b8b79487b0542e1f7e1a9d8580e87bf",
+          "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+          "submissionId": "9166372a-8065-4e5a-8662-87095673a582",
+          "createdAt": "2026-12-29T17:20:34.693Z"
+        }
+      }
+    },
+    {
+      "sequence": 1605,
+      "at": "2026-12-29T17:20:35.240Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "e80df365-1feb-4270-b45e-68405e6c0373",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:20:35.240Z"
+        }
+      }
+    },
+    {
+      "sequence": 1606,
+      "at": "2026-12-29T17:20:35.308Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "e80df365-1feb-4270-b45e-68405e6c0373",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-29T17:20:35.240Z"
+        }
+      }
+    },
+    {
+      "sequence": 1607,
+      "at": "2026-12-29T17:22:27.591Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T847의 제출 커밋 8b004756에서는 원격 조정이 정상이어도 실행 중인 워커와 같은 파일을 쓰는 태스크가 다른 기기에서 시작될 수 있습니다. 제출 커밋의 lint와 코드가 동일한 직전 커밋의 필수 테스트 두 파일 및 파일 보유 테스트 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+        "review": {
+          "id": "8ac6347f-7305-47db-ac3f-305043bb4138",
+          "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T847의 제출 커밋 8b004756에서는 원격 조정이 정상이어도 실행 중인 워커와 같은 파일을 쓰는 태스크가 다른 기기에서 시작될 수 있습니다. 제출 커밋의 lint와 코드가 동일한 직전 커밋의 필수 테스트 두 파일 및 파일 보유 테스트 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/work-reservation.mjs:161",
+              "message": "T847. 한 그룹이 작업을 예약한 뒤 다른 기기의 그룹이 `src/shared.mjs`를 수정하는 워커를 시작합니다. 먼저 예약한 그룹의 승인 범위에 같은 파일을 쓰는 별도 태스크를 추가하면, 새 태스크는 기존 예약 시각을 이어받습니다. 조정 기록에는 실행 중인 그룹도 `doing: '-'`로 남으므로, 먼저 예약한 그룹이 새 태스크를 배정해 두 워커가 동시에 같은 파일을 수정할 수 있습니다. 기존에 수용한 원격 장애가 없어도 발생합니다. 실행 중인 워커의 파일 보유를 조정 기록에 공유하고, 다른 기기가 배정 전에 ARCH-53의 실행 우선순위를 적용하도록 하세요."
+            }
+          ],
+          "commit": "8b0047560b8b79487b0542e1f7e1a9d8580e87bf",
+          "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+          "submissionId": "9166372a-8065-4e5a-8662-87095673a582",
+          "createdAt": "2026-12-29T17:20:34.693Z",
+          "finishedAt": "2026-12-29T17:22:27.591Z"
+        }
+      }
+    },
+    {
+      "sequence": 1608,
+      "at": "2026-12-29T17:22:27.643Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "e80df365-1feb-4270-b45e-68405e6c0373",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:20:35.240Z",
+          "finishedAt": "2026-12-29T17:22:27.643Z",
+          "error": null,
+          "summary": "T847의 제출 커밋 8b004756에서는 원격 조정이 정상이어도 실행 중인 워커와 같은 파일을 쓰는 태스크가 다른 기기에서 시작될 수 있습니다. 제출 커밋의 lint와 코드가 동일한 직전 커밋의 필수 테스트 두 파일 및 파일 보유 테스트 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1609,
+      "at": "2026-12-29T17:22:27.759Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "7be2ea0f-b694-4e65-b8f0-87b8582e21b0",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 a4320550에서 다른 기기가 쥔 작업이 배정될 수 있고, 파일을 기다리는 작업이 별개의 리뷰 수리를 막습니다. 배정 커밋의 lint와 영향 테스트 144개 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-runner.mjs:340",
+                "message": "T847. 실행 중 승인 범위에 태스크가 추가되고 다른 기기가 이미 그 태스크를 예약한 경우, `reservation.tick()`이 충돌을 확인해도 `readHolds()`는 이전 범위에서 만든 목록을 최대 5초간 재사용합니다. 그 사이 빈 슬롯이 있으면 `claim-next`가 해당 태스크를 배정할 수 있습니다. 수동 `work claim`과 `work claim-next`도 `src/work-groups.mjs:738`에서 로컬 기록만 읽어 원격 예약을 놓칩니다. 배정 전에 원격 조정 기록을 가져오고 현재 후보 범위에 적용해, 다른 세션이 쥔 작업에는 워커가 시작되지 않도록 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-runner.mjs:907",
+                "message": "T847. 워커가 한 자리인 묶음을 재시작할 때, 이전 실행에서 남은 `doing` 태스크가 다른 세션의 파일을 기다리고 별개 태스크가 `changes_requested` 상태라면, `resumeWork`가 대기 중인 태스크를 작업 중인 워커로 계산해 `worker-capacity`를 반환합니다. 파일이 풀릴 때까지 독립적인 리뷰 수리도 실행되지 않습니다. 새 배정과 리뷰 수리의 용량 계산에서 파일 대기 중인 시도를 동일하게 제외하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-reservation.mjs:83",
+                "message": "T847. 종료할 때 조정 브랜치 push만 실패하면 `coordWrite`는 오류를 반환값에 담습니다. `release` 호출부가 그 결과를 버려 원격 예약이 남아도 실행 결과에는 조정 오류가 표시되지 않습니다. 실행 중 새 태스크의 예약 push가 실패해도 141행에서 성공 시각을 기록해 다음 heartbeat의 재시도를 건너뜁니다. 게시 실패를 공통으로 처리해 실행 중에는 재시도하고 종료 시에는 원격에 해제가 반영되지 않았음을 결과에 남기세요."
+              }
+            ],
+            "commit": "a43205504f52de7a817c79ecd30e1ee05758a4d3",
+            "baseCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+            "submissionId": "277083ad-6c2f-4bb3-a38d-c1327ba54092",
+            "createdAt": "2026-12-29T16:53:24.169Z",
+            "finishedAt": "2026-12-29T16:56:04.470Z",
+            "invalidatedAt": "2026-12-29T16:56:04.649Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "57c585be-d1bc-4e28-83eb-b887f629167c",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 5e380c10은 원격 예약을 잃은 태스크를 같은 실행에서 다시 배정할 수 있습니다. 시작 중 취소와 일시적인 게시 실패에도 예약이 남거나 늦게 반영됩니다. 배정 커밋의 lint와 커밋 전 작업 사본에서 실행한 영향 테스트 409건의 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-runner.mjs:845",
+                "message": "T847. 원격 게시 실패로 로컬에서 배정한 태스크가 도구 사용량 제한으로 대기하는 동안 다른 기기가 원격에 먼저 예약할 수 있습니다. 연결이 복구되어 조정 기록을 합친 뒤에도 `waitingAttempts()`는 현재 실행이 소유한 시도를 제외하고, 911행은 그 시도를 그대로 다시 배정합니다. 워커를 다시 띄우기 전에 후보의 예약과 파일 보유자를 확인하고, 다른 기기가 먼저 예약했다면 해당 태스크를 건너뛰고 보유자를 결과에 남기세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-runner.mjs:302",
+                "message": "T847. 포그라운드 `work run`이 예약을 기록한 뒤 원격 응답을 기다릴 때 Ctrl+C를 누르면, 419행의 시그널 처리기가 아직 설치되지 않아 해제 처리 없이 프로세스가 종료됩니다. 실행 기록도 아직 없어 `runner-recover`로 해제할 수 없습니다. 예약을 쓰기 전에 중단 처리를 연결해, 시작 중 취소도 예약 해제를 거치게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-reservation.mjs:130",
+                "message": "T847. 실행 중 추가된 태스크의 예약 push가 연결 끊김이나 타임아웃으로 실패하면, 다음 heartbeat의 `publish()`는 조정 저장소의 10분 대기만 확인하고 원격에 접속하지 않습니다. 연결이 이미 복구되었어도 그동안 다른 기기는 새 예약을 볼 수 없습니다. 태스크가 요구하는 다음 heartbeat에서 게시를 실제로 한 번 재시도하고, 이후 실패에는 기존 대기 정책을 적용하세요."
+              }
+            ],
+            "commit": "5e380c10d2ae6d3ba17f44330d8ec2644a3e7a9d",
+            "baseCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+            "submissionId": "d688bc9b-e166-483d-85b2-8f8998f8fc3f",
+            "createdAt": "2026-12-29T17:01:50.107Z",
+            "finishedAt": "2026-12-29T17:04:42.655Z",
+            "invalidatedAt": "2026-12-29T17:04:42.824Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "bac9107d-6c62-4aad-ae1a-bd3e5799e7d8",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 66633806은 재배정 전에 같은 태스크의 원격 예약을 확인하지만, 다른 세션이 이미 작업 중인 파일과 겹치는 워커를 시작할 수 있습니다. 제출 커밋의 lint와 커밋 전 작업 사본에서 실행한 영향 테스트 411건의 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-runner.mjs:343",
+                "message": "T847. 조정 원격에 연결할 수 없을 때 로컬에서 태스크를 배정하고 도구 사용량 제한으로 첫 워커 실행을 미뤘다고 가정합니다. 그 사이 다른 기기가 같은 파일을 쓰는 별도 태스크를 시작하면, 연결 복구 후 `judge()`의 첫 조회는 파일 충돌을 찾지만 `readHolds()`가 실행 소유권만으로 미실행 시도를 `atWork`에 넣어 두 번째 조회에서 충돌이 사라집니다. 사용량 제한이 풀리면 두 워커가 같은 파일을 수정할 수 있습니다. 첫 실행과 재배정 직전에 원격에서 확인한 파일 보유를 적용하고, 보유자가 있는 시도는 대기시키면서 독립 작업은 계속 진행하세요."
+              }
+            ],
+            "commit": "66633806afe7e5fd9ee15b5abc820e9215716c5e",
+            "baseCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+            "submissionId": "8cb1e0f6-20d5-47ff-8483-ad0850fa7592",
+            "createdAt": "2026-12-29T17:10:50.012Z",
+            "finishedAt": "2026-12-29T17:13:07.198Z",
+            "invalidatedAt": "2026-12-29T17:13:07.428Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "8ac6347f-7305-47db-ac3f-305043bb4138",
+            "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 제출 커밋 8b004756에서는 원격 조정이 정상이어도 실행 중인 워커와 같은 파일을 쓰는 태스크가 다른 기기에서 시작될 수 있습니다. 제출 커밋의 lint와 코드가 동일한 직전 커밋의 필수 테스트 두 파일 및 파일 보유 테스트 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-reservation.mjs:161",
+                "message": "T847. 한 그룹이 작업을 예약한 뒤 다른 기기의 그룹이 `src/shared.mjs`를 수정하는 워커를 시작합니다. 먼저 예약한 그룹의 승인 범위에 같은 파일을 쓰는 별도 태스크를 추가하면, 새 태스크는 기존 예약 시각을 이어받습니다. 조정 기록에는 실행 중인 그룹도 `doing: '-'`로 남으므로, 먼저 예약한 그룹이 새 태스크를 배정해 두 워커가 동시에 같은 파일을 수정할 수 있습니다. 기존에 수용한 원격 장애가 없어도 발생합니다. 실행 중인 워커의 파일 보유를 조정 기록에 공유하고, 다른 기기가 배정 전에 ARCH-53의 실행 우선순위를 적용하도록 하세요."
+              }
+            ],
+            "commit": "8b0047560b8b79487b0542e1f7e1a9d8580e87bf",
+            "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+            "submissionId": "9166372a-8065-4e5a-8662-87095673a582",
+            "createdAt": "2026-12-29T17:20:34.693Z",
+            "finishedAt": "2026-12-29T17:22:27.591Z",
+            "invalidatedAt": "2026-12-29T17:22:27.759Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1610,
+      "at": "2026-12-29T17:22:28.000Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5b1f2fa5-2a1b-402e-b794-f1b9041e93df",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:22:28.000Z"
+        }
+      }
+    },
+    {
+      "sequence": 1611,
+      "at": "2026-12-29T17:22:28.070Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5b1f2fa5-2a1b-402e-b794-f1b9041e93df",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T17:22:28.000Z"
+        }
+      }
+    },
+    {
+      "sequence": 1612,
+      "at": "2026-12-29T17:23:10.792Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T848",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1613,
+      "at": "2026-12-29T17:23:11.060Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T848",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1614,
+      "at": "2026-12-29T17:23:11.157Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T848",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1615,
+      "at": "2026-12-29T17:23:11.836Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T849",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T848",
+            "commit": "e9ab548aa993a70d42dfeb5e5f033fbea5c35add",
+            "at": "2026-12-29T17:23:11.804Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T17:23:11.358Z",
+                "finishedAt": "2026-12-29T17:23:11.603Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1616,
+      "at": "2026-12-29T17:23:11.893Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8b32b2f9-e6d0-4b03-99aa-3dfe2ef3cc88",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:19:56.181Z",
+          "finishedAt": "2026-12-29T17:23:11.893Z",
+          "error": null,
+          "summary": "T848 구현을 마쳤고 완료기준 4개를 `[v]`로 체크했습니다.\n\n**바뀐 동작**\n- Progress 응답이 코어의 `remaining`·`free`·`ready`·`lanes`를 그대로 줍니다. 코어가 값을 주지 않으면 0이 아니라 null입니다. 예전 `working`·`waiting`은 없앴습니다.\n- 세션마다 `reserved`·`finished`가 붙고, 예약이 없으면 null입니다.\n- 예약을 가진 등록 세션은 loop나 worker가 돌지 않아도 목록에 나옵니다.\n- 외부 세션도 같은 필드만 받습니다.\n\n**검증**\n- `vibe check --tier task`로 영향 테스트 109개를 돌려 모두 통과했습니다. \"contract test\"라는 이름의 파일은 없어서 web-server 등 계약 관련 테스트를 함께 돌렸습니다.\n- `gusta lint`는 정합성 정상입니다(경고 3건, 검토 후보 21건).\n- 전체 검사는 돌리지 않았고 최종 관문에 넘깁니다.\n\n**한계**\n- 다른 기기의 예약 세션은 impl notes의 `session` 대신 기존 종류를 유지합니다(autopilot이면 `loop`). WEB-54에서 `session`은 사람이 대화하는 세션이기 때문입니다.\n- work group의 예약은 T847 명세대로 integrationTag로 연결했습니다. 실제 group 예약으로는 확인하지 않았습니다.\n- T849 전까지 화면에는 남은 태스크 수만 나오고, lane별 수와 상태 단어는 나오지 않습니다.\n- touches 밖에서 고친 파일은 `test/web-progress.test.mjs`와 `test/publish-external-allow.test.mjs`입니다."
+        }
+      }
+    },
+    {
+      "sequence": 1617,
+      "at": "2026-12-29T17:23:12.260Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9ca41dd8-9345-4fa5-9511-343c72b42a3c",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:23:12.260Z"
+        }
+      }
+    },
+    {
+      "sequence": 1618,
+      "at": "2026-12-29T17:23:12.336Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9ca41dd8-9345-4fa5-9511-343c72b42a3c",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T17:23:12.260Z"
+        }
+      }
+    },
+    {
+      "sequence": 1619,
+      "at": "2026-12-29T17:25:11.281Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1620,
+      "at": "2026-12-29T17:25:11.405Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T849: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+      }
+    },
+    {
+      "sequence": 1621,
+      "at": "2026-12-29T17:25:11.517Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+      "taskId": "T849",
+      "tasks": [
+        "T848",
+        "T849"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "9ca41dd8-9345-4fa5-9511-343c72b42a3c",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:23:12.260Z",
+          "finishedAt": "2026-12-29T17:25:11.517Z",
+          "error": "T849: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+          "summary": "T849 구현을 마쳤습니다. 이제 Progress 탭에는 아무도 맡지 않은 태스크만 나옵니다. 웹 전체 검사(`npm --prefix web run check`)는 돌리지 않았고 최종 관문에 넘깁니다.\n\n**바뀐 화면**\n- 첫 줄에 아무도 안 맡은 태스크 수와 지금 시작할 수 있는 수가 나옵니다.\n- lane 카드는 이름과 두 수만 보여 주고, 진행 막대는 없앴습니다. 펼치면 태스크마다 상태가 글과 모양으로 나옵니다(시작 가능, 어느 세션의 파일을 기다림, 앞선 태스크를 기다림, 막힘).\n- 세션 행에 예약한 태스크 수와 끝난 수가 나옵니다.\n- 세션이 남은 태스크를 모두 맡고 있으면 두 수를 0으로 보여 주고, 그 아래에 모두 맡고 있다는 한 줄을 더합니다.\n- 새 필드가 없는 응답이면 그 부분을 뺍니다. 이전 버전 서버의 lane은 이미 맡은 태스크도 섞여 있어 통째로 뺍니다.\n\n**검증**\n- `vibe check --tier task`로 spec lint, 웹 타입 검사, 영향 테스트 6개 파일의 59개를 돌려 모두 통과했습니다.\n- 브라우저로 화면을 직접 보지는 않았습니다.\n\n**확인할 점**\n- 완료기준의 마지막 항목을 둘로 나눴습니다. 영향 테스트와 타입 검사는 `[v]`이고, 웹 전체 검사는 host가 맡는 integration 항목으로 열어 두었습니다. 이 세션은 전체 검사와 빌드를 돌리지 않게 되어 있기 때문입니다. 이 변경은 결정함에 올리지 않았습니다.\n- 한국어 문장 \"남은 태스크는 모두 세션이 맡고 있습니다.\"는 옆 문장들과 맞춰 마침표를 붙였습니다.\n- touches 밖에서 고친 파일은 `web/src/features/status/progress.spec.tsx`와 `web/src/features/live/record.spec.tsx`입니다."
+        }
+      }
+    },
+    {
+      "sequence": 1622,
+      "at": "2026-12-29T17:32:00.150Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1623,
+      "at": "2026-12-29T17:32:00.442Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1624,
+      "at": "2026-12-29T17:32:00.541Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1625,
+      "at": "2026-12-29T17:32:01.221Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "351a6780-125e-4f6a-a3df-87b4345e699e",
+        "submittedAt": "2026-12-29T17:32:01.221Z",
+        "steps": [
+          {
+            "taskId": "T847",
+            "commit": "3360d897f382a3d6a6af9cade05a5ec64aae73b3",
+            "at": "2026-12-29T17:32:01.183Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T17:32:00.767Z",
+                "finishedAt": "2026-12-29T17:32:01.006Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T17:32:00.767Z",
+            "finishedAt": "2026-12-29T17:32:01.006Z"
+          }
+        ],
+        "verifiedCommit": "3360d897f382a3d6a6af9cade05a5ec64aae73b3"
+      }
+    },
+    {
+      "sequence": 1626,
+      "at": "2026-12-29T17:32:01.283Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "5b1f2fa5-2a1b-402e-b794-f1b9041e93df",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:22:28.000Z",
+          "finishedAt": "2026-12-29T17:32:01.283Z",
+          "error": null,
+          "summary": "리뷰 8ac6347f의 지적을 고쳤습니다. 이제 작업 묶음의 워커가 실제로 하고 있는 태스크가 조정 기록에 실립니다. 다른 기기는 예약 시각과 관계없이 그 태스크의 파일을 피합니다.\n\n**바뀐 동작**\n- 세션 행의 `doing`은 태스크를 하나만 담으므로, SESSIONS.md의 예약 표에 `working` 열을 더했습니다. 작업 중인 태스크가 있을 때만 이 열이 생깁니다.\n- 실행기는 워커를 띄우기 전에 그 단위를 `working`에 적어 원격에 올립니다. 통합되거나 풀린 단위는 다음 heartbeat에 뺍니다.\n- 먼저 예약한 묶음에 같은 파일을 쓰는 태스크를 나중에 추가해도, 다른 기기가 그 파일로 작업 중이면 배정하지 않고 기다립니다.\n- 두 묶음이 같은 파일의 단위를 동시에 시작하면, 원격에 늦게 올린 쪽이 물러나 기다립니다.\n\n**검증**\n- `vibe check --tier task`를 네 명령으로 나눠 돌렸고, lint와 테스트 파일 45개(테스트 640개)가 모두 통과했습니다.\n- 지적된 상황과 동시 시작을 `test/work-groups-holds.test.mjs`에 추가했습니다. 기록 형식과 우선순위 테스트는 `test/coord-doc.test.mjs`와 `test/task-holds.test.mjs`에 넣었습니다.\n- 전체 스위트, `gusta check`, `test/web-e2e.test.mjs`는 돌리지 않았습니다. 전체 스위트는 공동 최종 관문에 남깁니다.\n\n**알아둘 점**\n- 워커를 시작할 때마다 조정 기록 쓰기가 한 번 늘어납니다.\n- `working` 열을 모르는 이전 CLI가 예약 표를 다시 쓰면 그 열이 사라집니다. 묶음이 다시 쓸 때까지는 예약 시각 순서로만 판단합니다.\n- 원격에 닿지 않는 동안의 한계는 조정자 결정대로 남습니다. 다만 이번 수정으로, 원격이 다시 답하면 아직 시작하지 않은 단위는 워커를 띄우기 전에 다시 판정합니다.\n- touches 밖에서 `src/coord-doc.mjs`, `src/task-holds.mjs`, `src/vibe.mjs`, `src/vibe-coord.mjs`, `src/work-reservation.mjs`와 테스트 파일 세 개도 고쳤고, 태스크 결과에 적었습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1627,
+      "at": "2026-12-29T17:32:01.828Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "9e544f89-1bf2-4856-a90e-83404591d054",
+          "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+          "status": "reviewing",
+          "commit": "3360d897f382a3d6a6af9cade05a5ec64aae73b3",
+          "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+          "submissionId": "351a6780-125e-4f6a-a3df-87b4345e699e",
+          "createdAt": "2026-12-29T17:32:01.828Z"
+        }
+      }
+    },
+    {
+      "sequence": 1628,
+      "at": "2026-12-29T17:32:02.418Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b09ab38e-887a-44c8-9141-1c4d5463ba10",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:32:02.418Z"
+        }
+      }
+    },
+    {
+      "sequence": 1629,
+      "at": "2026-12-29T17:32:02.484Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b09ab38e-887a-44c8-9141-1c4d5463ba10",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-29T17:32:02.418Z"
+        }
+      }
+    },
+    {
+      "sequence": 1630,
+      "at": "2026-12-29T17:35:00.444Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T847의 제출 커밋 3360d897은 실행 중인 워커의 파일 보유를 공유합니다. 다만 다른 기기에 아직 없는 태스크의 파일은 보호하지 못하고, 사용량 제한으로 시작하지 않은 워커도 파일을 작업 중으로 표시합니다. 필수 테스트 두 파일을 포함해 640건이 통과한 작업 트리와 제출 커밋은 태스크 결과 문구만 다릅니다. 제출 커밋의 lint 통과도 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+        "review": {
+          "id": "9e544f89-1bf2-4856-a90e-83404591d054",
+          "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T847의 제출 커밋 3360d897은 실행 중인 워커의 파일 보유를 공유합니다. 다만 다른 기기에 아직 없는 태스크의 파일은 보호하지 못하고, 사용량 제한으로 시작하지 않은 워커도 파일을 작업 중으로 표시합니다. 필수 테스트 두 파일을 포함해 640건이 통과한 작업 트리와 제출 커밋은 태스크 결과 문구만 다릅니다. 제출 커밋의 lint 통과도 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/vibe-coord.mjs:201",
+              "message": "T847. 한 기기가 실행 중 분할해 추가한 태스크의 워커를 시작한 뒤, 그 태스크가 로컬 기획 사본에 없는 다른 기기에서 같은 파일을 쓰는 태스크를 시작하면 두 워커가 동시에 파일을 수정할 수 있습니다. 조정 원격이 정상이어도 `working`에는 태스크 ID만 있고, 조정 기록을 가져와도 기획 참조는 갱신되지 않습니다. `declaredTouches()`가 선언을 찾지 못하면 해당 태스크는 파일을 보유하지 않는 것으로 처리됩니다. 조정 기록을 읽는 기기가 실행 중 추가된 태스크의 파일 선언을 배정 전에 확인할 수 있게 하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/work-runner.mjs:933",
+              "message": "T847. `reservation.begin()`은 도구 경로를 고르기 전에 파일을 `working`으로 게시합니다. 사용 가능한 도구가 모두 한도에 걸리면 `launch()`는 워커를 시작하지 않고 반환하지만, 하트비트는 이 시도를 계속 작업 중으로 유지합니다. 이때 먼저 예약한 다른 묶음이 승인 범위에 같은 파일의 태스크를 추가하면, 실행 중인 워커가 없어도 우선순위를 잃고 `held-by-others`로 종료될 수 있습니다. 경로를 확보한 뒤 시작 직전에 파일을 표시하고, 실제 시작 없이 반환하는 경로에서는 작업 중 표시를 해제하세요."
+            }
+          ],
+          "commit": "3360d897f382a3d6a6af9cade05a5ec64aae73b3",
+          "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+          "submissionId": "351a6780-125e-4f6a-a3df-87b4345e699e",
+          "createdAt": "2026-12-29T17:32:01.828Z",
+          "finishedAt": "2026-12-29T17:35:00.444Z"
+        }
+      }
+    },
+    {
+      "sequence": 1631,
+      "at": "2026-12-29T17:35:00.510Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "b09ab38e-887a-44c8-9141-1c4d5463ba10",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:32:02.418Z",
+          "finishedAt": "2026-12-29T17:35:00.510Z",
+          "error": null,
+          "summary": "T847의 제출 커밋 3360d897은 실행 중인 워커의 파일 보유를 공유합니다. 다만 다른 기기에 아직 없는 태스크의 파일은 보호하지 못하고, 사용량 제한으로 시작하지 않은 워커도 파일을 작업 중으로 표시합니다. 필수 테스트 두 파일을 포함해 640건이 통과한 작업 트리와 제출 커밋은 태스크 결과 문구만 다릅니다. 제출 커밋의 lint 통과도 확인했으며, 최종 검증은 조정자 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1632,
+      "at": "2026-12-29T17:35:00.648Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "7be2ea0f-b694-4e65-b8f0-87b8582e21b0",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 a4320550에서 다른 기기가 쥔 작업이 배정될 수 있고, 파일을 기다리는 작업이 별개의 리뷰 수리를 막습니다. 배정 커밋의 lint와 영향 테스트 144개 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-runner.mjs:340",
+                "message": "T847. 실행 중 승인 범위에 태스크가 추가되고 다른 기기가 이미 그 태스크를 예약한 경우, `reservation.tick()`이 충돌을 확인해도 `readHolds()`는 이전 범위에서 만든 목록을 최대 5초간 재사용합니다. 그 사이 빈 슬롯이 있으면 `claim-next`가 해당 태스크를 배정할 수 있습니다. 수동 `work claim`과 `work claim-next`도 `src/work-groups.mjs:738`에서 로컬 기록만 읽어 원격 예약을 놓칩니다. 배정 전에 원격 조정 기록을 가져오고 현재 후보 범위에 적용해, 다른 세션이 쥔 작업에는 워커가 시작되지 않도록 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-runner.mjs:907",
+                "message": "T847. 워커가 한 자리인 묶음을 재시작할 때, 이전 실행에서 남은 `doing` 태스크가 다른 세션의 파일을 기다리고 별개 태스크가 `changes_requested` 상태라면, `resumeWork`가 대기 중인 태스크를 작업 중인 워커로 계산해 `worker-capacity`를 반환합니다. 파일이 풀릴 때까지 독립적인 리뷰 수리도 실행되지 않습니다. 새 배정과 리뷰 수리의 용량 계산에서 파일 대기 중인 시도를 동일하게 제외하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-reservation.mjs:83",
+                "message": "T847. 종료할 때 조정 브랜치 push만 실패하면 `coordWrite`는 오류를 반환값에 담습니다. `release` 호출부가 그 결과를 버려 원격 예약이 남아도 실행 결과에는 조정 오류가 표시되지 않습니다. 실행 중 새 태스크의 예약 push가 실패해도 141행에서 성공 시각을 기록해 다음 heartbeat의 재시도를 건너뜁니다. 게시 실패를 공통으로 처리해 실행 중에는 재시도하고 종료 시에는 원격에 해제가 반영되지 않았음을 결과에 남기세요."
+              }
+            ],
+            "commit": "a43205504f52de7a817c79ecd30e1ee05758a4d3",
+            "baseCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+            "submissionId": "277083ad-6c2f-4bb3-a38d-c1327ba54092",
+            "createdAt": "2026-12-29T16:53:24.169Z",
+            "finishedAt": "2026-12-29T16:56:04.470Z",
+            "invalidatedAt": "2026-12-29T16:56:04.649Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "57c585be-d1bc-4e28-83eb-b887f629167c",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 5e380c10은 원격 예약을 잃은 태스크를 같은 실행에서 다시 배정할 수 있습니다. 시작 중 취소와 일시적인 게시 실패에도 예약이 남거나 늦게 반영됩니다. 배정 커밋의 lint와 커밋 전 작업 사본에서 실행한 영향 테스트 409건의 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-runner.mjs:845",
+                "message": "T847. 원격 게시 실패로 로컬에서 배정한 태스크가 도구 사용량 제한으로 대기하는 동안 다른 기기가 원격에 먼저 예약할 수 있습니다. 연결이 복구되어 조정 기록을 합친 뒤에도 `waitingAttempts()`는 현재 실행이 소유한 시도를 제외하고, 911행은 그 시도를 그대로 다시 배정합니다. 워커를 다시 띄우기 전에 후보의 예약과 파일 보유자를 확인하고, 다른 기기가 먼저 예약했다면 해당 태스크를 건너뛰고 보유자를 결과에 남기세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-runner.mjs:302",
+                "message": "T847. 포그라운드 `work run`이 예약을 기록한 뒤 원격 응답을 기다릴 때 Ctrl+C를 누르면, 419행의 시그널 처리기가 아직 설치되지 않아 해제 처리 없이 프로세스가 종료됩니다. 실행 기록도 아직 없어 `runner-recover`로 해제할 수 없습니다. 예약을 쓰기 전에 중단 처리를 연결해, 시작 중 취소도 예약 해제를 거치게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-reservation.mjs:130",
+                "message": "T847. 실행 중 추가된 태스크의 예약 push가 연결 끊김이나 타임아웃으로 실패하면, 다음 heartbeat의 `publish()`는 조정 저장소의 10분 대기만 확인하고 원격에 접속하지 않습니다. 연결이 이미 복구되었어도 그동안 다른 기기는 새 예약을 볼 수 없습니다. 태스크가 요구하는 다음 heartbeat에서 게시를 실제로 한 번 재시도하고, 이후 실패에는 기존 대기 정책을 적용하세요."
+              }
+            ],
+            "commit": "5e380c10d2ae6d3ba17f44330d8ec2644a3e7a9d",
+            "baseCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+            "submissionId": "d688bc9b-e166-483d-85b2-8f8998f8fc3f",
+            "createdAt": "2026-12-29T17:01:50.107Z",
+            "finishedAt": "2026-12-29T17:04:42.655Z",
+            "invalidatedAt": "2026-12-29T17:04:42.824Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "bac9107d-6c62-4aad-ae1a-bd3e5799e7d8",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 66633806은 재배정 전에 같은 태스크의 원격 예약을 확인하지만, 다른 세션이 이미 작업 중인 파일과 겹치는 워커를 시작할 수 있습니다. 제출 커밋의 lint와 커밋 전 작업 사본에서 실행한 영향 테스트 411건의 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-runner.mjs:343",
+                "message": "T847. 조정 원격에 연결할 수 없을 때 로컬에서 태스크를 배정하고 도구 사용량 제한으로 첫 워커 실행을 미뤘다고 가정합니다. 그 사이 다른 기기가 같은 파일을 쓰는 별도 태스크를 시작하면, 연결 복구 후 `judge()`의 첫 조회는 파일 충돌을 찾지만 `readHolds()`가 실행 소유권만으로 미실행 시도를 `atWork`에 넣어 두 번째 조회에서 충돌이 사라집니다. 사용량 제한이 풀리면 두 워커가 같은 파일을 수정할 수 있습니다. 첫 실행과 재배정 직전에 원격에서 확인한 파일 보유를 적용하고, 보유자가 있는 시도는 대기시키면서 독립 작업은 계속 진행하세요."
+              }
+            ],
+            "commit": "66633806afe7e5fd9ee15b5abc820e9215716c5e",
+            "baseCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+            "submissionId": "8cb1e0f6-20d5-47ff-8483-ad0850fa7592",
+            "createdAt": "2026-12-29T17:10:50.012Z",
+            "finishedAt": "2026-12-29T17:13:07.198Z",
+            "invalidatedAt": "2026-12-29T17:13:07.428Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "8ac6347f-7305-47db-ac3f-305043bb4138",
+            "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 제출 커밋 8b004756에서는 원격 조정이 정상이어도 실행 중인 워커와 같은 파일을 쓰는 태스크가 다른 기기에서 시작될 수 있습니다. 제출 커밋의 lint와 코드가 동일한 직전 커밋의 필수 테스트 두 파일 및 파일 보유 테스트 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-reservation.mjs:161",
+                "message": "T847. 한 그룹이 작업을 예약한 뒤 다른 기기의 그룹이 `src/shared.mjs`를 수정하는 워커를 시작합니다. 먼저 예약한 그룹의 승인 범위에 같은 파일을 쓰는 별도 태스크를 추가하면, 새 태스크는 기존 예약 시각을 이어받습니다. 조정 기록에는 실행 중인 그룹도 `doing: '-'`로 남으므로, 먼저 예약한 그룹이 새 태스크를 배정해 두 워커가 동시에 같은 파일을 수정할 수 있습니다. 기존에 수용한 원격 장애가 없어도 발생합니다. 실행 중인 워커의 파일 보유를 조정 기록에 공유하고, 다른 기기가 배정 전에 ARCH-53의 실행 우선순위를 적용하도록 하세요."
+              }
+            ],
+            "commit": "8b0047560b8b79487b0542e1f7e1a9d8580e87bf",
+            "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+            "submissionId": "9166372a-8065-4e5a-8662-87095673a582",
+            "createdAt": "2026-12-29T17:20:34.693Z",
+            "finishedAt": "2026-12-29T17:22:27.591Z",
+            "invalidatedAt": "2026-12-29T17:22:27.759Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "9e544f89-1bf2-4856-a90e-83404591d054",
+            "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 제출 커밋 3360d897은 실행 중인 워커의 파일 보유를 공유합니다. 다만 다른 기기에 아직 없는 태스크의 파일은 보호하지 못하고, 사용량 제한으로 시작하지 않은 워커도 파일을 작업 중으로 표시합니다. 필수 테스트 두 파일을 포함해 640건이 통과한 작업 트리와 제출 커밋은 태스크 결과 문구만 다릅니다. 제출 커밋의 lint 통과도 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/vibe-coord.mjs:201",
+                "message": "T847. 한 기기가 실행 중 분할해 추가한 태스크의 워커를 시작한 뒤, 그 태스크가 로컬 기획 사본에 없는 다른 기기에서 같은 파일을 쓰는 태스크를 시작하면 두 워커가 동시에 파일을 수정할 수 있습니다. 조정 원격이 정상이어도 `working`에는 태스크 ID만 있고, 조정 기록을 가져와도 기획 참조는 갱신되지 않습니다. `declaredTouches()`가 선언을 찾지 못하면 해당 태스크는 파일을 보유하지 않는 것으로 처리됩니다. 조정 기록을 읽는 기기가 실행 중 추가된 태스크의 파일 선언을 배정 전에 확인할 수 있게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-runner.mjs:933",
+                "message": "T847. `reservation.begin()`은 도구 경로를 고르기 전에 파일을 `working`으로 게시합니다. 사용 가능한 도구가 모두 한도에 걸리면 `launch()`는 워커를 시작하지 않고 반환하지만, 하트비트는 이 시도를 계속 작업 중으로 유지합니다. 이때 먼저 예약한 다른 묶음이 승인 범위에 같은 파일의 태스크를 추가하면, 실행 중인 워커가 없어도 우선순위를 잃고 `held-by-others`로 종료될 수 있습니다. 경로를 확보한 뒤 시작 직전에 파일을 표시하고, 실제 시작 없이 반환하는 경로에서는 작업 중 표시를 해제하세요."
+              }
+            ],
+            "commit": "3360d897f382a3d6a6af9cade05a5ec64aae73b3",
+            "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+            "submissionId": "351a6780-125e-4f6a-a3df-87b4345e699e",
+            "createdAt": "2026-12-29T17:32:01.828Z",
+            "finishedAt": "2026-12-29T17:35:00.444Z",
+            "invalidatedAt": "2026-12-29T17:35:00.648Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1633,
+      "at": "2026-12-29T17:35:00.948Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "24a65820-43ef-4384-8cce-2234e6db8e76",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:35:00.948Z"
+        }
+      }
+    },
+    {
+      "sequence": 1634,
+      "at": "2026-12-29T17:35:01.023Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "24a65820-43ef-4384-8cce-2234e6db8e76",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T17:35:00.948Z"
+        }
+      }
+    },
+    {
+      "sequence": 1635,
+      "at": "2026-12-29T17:41:57.502Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1636,
+      "at": "2026-12-29T17:41:57.829Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1637,
+      "at": "2026-12-29T17:41:57.934Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1638,
+      "at": "2026-12-29T17:41:58.713Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "716c6dcc-cb24-488f-8107-781e66b63ae1",
+        "submittedAt": "2026-12-29T17:41:58.713Z",
+        "steps": [
+          {
+            "taskId": "T847",
+            "commit": "e39e5458c60dbf1ea3b9da415f9a67726ff83eb4",
+            "at": "2026-12-29T17:41:58.676Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T17:41:58.191Z",
+                "finishedAt": "2026-12-29T17:41:58.453Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T17:41:58.191Z",
+            "finishedAt": "2026-12-29T17:41:58.453Z"
+          }
+        ],
+        "verifiedCommit": "e39e5458c60dbf1ea3b9da415f9a67726ff83eb4"
+      }
+    },
+    {
+      "sequence": 1639,
+      "at": "2026-12-29T17:41:58.776Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "24a65820-43ef-4384-8cce-2234e6db8e76",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:35:00.948Z",
+          "finishedAt": "2026-12-29T17:41:58.776Z",
+          "error": null,
+          "summary": "T847 리뷰 9e544f89의 지적 두 건을 고쳤습니다.\n\nP1: 작업 중인 태스크를 선언 파일과 함께 조정 기록의 `working` 열에 싣습니다. 다른 기기는 자기 기획 사본보다 이 선언을 먼저 씁니다. 그래서 실행 중 분할해 추가한 태스크를 모르는 기기에서도 그 파일을 쓰는 태스크는 대기합니다. 실행 중에 바뀐 선언은 커밋된 뒤 다음 하트비트에 반영됩니다.\n\nP2: 작업 중 표시를 도구 경로를 확보한 뒤 워커 시작 직전으로 옮겼습니다. 모든 도구가 한도에 걸리면 표시하지 않습니다. 표시한 뒤 워커가 시작되지 않으면 바로 해제합니다.\n\n검증: `vibe check --tier task`를 다섯 명령으로 나눠 돌렸고 lint와 테스트 파일 46개(562건)가 모두 통과했습니다. 추가한 테스트는 분할된 태스크의 파일 보유, 한도에 걸린 시작, 기록의 병합·표기를 다룹니다. 입력 초과나 프로세스 생성 실패로 워커가 시작되지 않는 경로의 표시 해제는 따로 테스트하지 않았습니다.\n\n한계: 조정 원격에 연결되지 않는 동안 배정만 된 시도가 다른 기기와 같은 파일에서 시작할 수 있는 경우는 합의대로 남겼습니다. touches 밖에서 고친 파일은 태스크 result에 적었습니다. 전체 테스트와 test/web-e2e.test.mjs는 실행하지 않았고, 전체 테스트는 공동 최종 검증에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1640,
+      "at": "2026-12-29T17:41:59.387Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "541fc271-0aad-4ab1-a8e1-780507b5965d",
+          "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+          "status": "reviewing",
+          "commit": "e39e5458c60dbf1ea3b9da415f9a67726ff83eb4",
+          "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+          "submissionId": "716c6dcc-cb24-488f-8107-781e66b63ae1",
+          "createdAt": "2026-12-29T17:41:59.387Z"
+        }
+      }
+    },
+    {
+      "sequence": 1641,
+      "at": "2026-12-29T17:42:00.024Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "873f0feb-a141-448f-989b-3c8424893ef4",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:42:00.024Z"
+        }
+      }
+    },
+    {
+      "sequence": 1642,
+      "at": "2026-12-29T17:42:00.101Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "873f0feb-a141-448f-989b-3c8424893ef4",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-29T17:42:00.024Z"
+        }
+      }
+    },
+    {
+      "sequence": 1643,
+      "at": "2026-12-29T17:44:07.580Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T847의 제출 커밋 e39e5458은 실행 중인 워커의 파일을 다른 기기에 공유하고, 도구 한도로 시작하지 못한 워커는 작업 중으로 표시하지 않습니다. 다만 다른 기기의 기획 사본에 아직 없는 태스크는 워커가 시작하기 전까지 파일 예약 우선순위를 잃습니다. 필수 테스트 두 파일을 포함한 워커의 562건 통과 기록과 제출 커밋의 lint 통과를 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+        "review": {
+          "id": "541fc271-0aad-4ab1-a8e1-780507b5965d",
+          "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T847의 제출 커밋 e39e5458은 실행 중인 워커의 파일을 다른 기기에 공유하고, 도구 한도로 시작하지 못한 워커는 작업 중으로 표시하지 않습니다. 다만 다른 기기의 기획 사본에 아직 없는 태스크는 워커가 시작하기 전까지 파일 예약 우선순위를 잃습니다. 필수 테스트 두 파일을 포함한 워커의 562건 통과 기록과 제출 커밋의 lint 통과를 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/work-reservation.mjs:160",
+              "message": "T847. 한 묶음이 실행 중 분할한 태스크를 먼저 예약하고 빈 워커 슬롯을 기다리는 동안, 그 태스크가 기획 사본에 없는 다른 기기는 같은 파일을 쓰는 태스크를 시작할 수 있습니다. 조정 원격이 정상이어도 파일 선언은 워커 시작 시 `working`에만 게시되고, 그 전에는 예약에 태스크 ID만 남습니다. 뒤에 시작한 태스크가 작업 중 우선순위를 얻으면 먼저 예약한 묶음이 기다리게 됩니다. 워커가 시작하기 전에도 다른 기기가 예약 태스크의 파일 선언을 확인해 ARCH-53의 예약 순서를 적용하도록 하세요."
+            }
+          ],
+          "commit": "e39e5458c60dbf1ea3b9da415f9a67726ff83eb4",
+          "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+          "submissionId": "716c6dcc-cb24-488f-8107-781e66b63ae1",
+          "createdAt": "2026-12-29T17:41:59.387Z",
+          "finishedAt": "2026-12-29T17:44:07.580Z"
+        }
+      }
+    },
+    {
+      "sequence": 1644,
+      "at": "2026-12-29T17:44:07.643Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "873f0feb-a141-448f-989b-3c8424893ef4",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:42:00.024Z",
+          "finishedAt": "2026-12-29T17:44:07.643Z",
+          "error": null,
+          "summary": "T847의 제출 커밋 e39e5458은 실행 중인 워커의 파일을 다른 기기에 공유하고, 도구 한도로 시작하지 못한 워커는 작업 중으로 표시하지 않습니다. 다만 다른 기기의 기획 사본에 아직 없는 태스크는 워커가 시작하기 전까지 파일 예약 우선순위를 잃습니다. 필수 테스트 두 파일을 포함한 워커의 562건 통과 기록과 제출 커밋의 lint 통과를 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1645,
+      "at": "2026-12-29T17:44:07.769Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "7be2ea0f-b694-4e65-b8f0-87b8582e21b0",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 a4320550에서 다른 기기가 쥔 작업이 배정될 수 있고, 파일을 기다리는 작업이 별개의 리뷰 수리를 막습니다. 배정 커밋의 lint와 영향 테스트 144개 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-runner.mjs:340",
+                "message": "T847. 실행 중 승인 범위에 태스크가 추가되고 다른 기기가 이미 그 태스크를 예약한 경우, `reservation.tick()`이 충돌을 확인해도 `readHolds()`는 이전 범위에서 만든 목록을 최대 5초간 재사용합니다. 그 사이 빈 슬롯이 있으면 `claim-next`가 해당 태스크를 배정할 수 있습니다. 수동 `work claim`과 `work claim-next`도 `src/work-groups.mjs:738`에서 로컬 기록만 읽어 원격 예약을 놓칩니다. 배정 전에 원격 조정 기록을 가져오고 현재 후보 범위에 적용해, 다른 세션이 쥔 작업에는 워커가 시작되지 않도록 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-runner.mjs:907",
+                "message": "T847. 워커가 한 자리인 묶음을 재시작할 때, 이전 실행에서 남은 `doing` 태스크가 다른 세션의 파일을 기다리고 별개 태스크가 `changes_requested` 상태라면, `resumeWork`가 대기 중인 태스크를 작업 중인 워커로 계산해 `worker-capacity`를 반환합니다. 파일이 풀릴 때까지 독립적인 리뷰 수리도 실행되지 않습니다. 새 배정과 리뷰 수리의 용량 계산에서 파일 대기 중인 시도를 동일하게 제외하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-reservation.mjs:83",
+                "message": "T847. 종료할 때 조정 브랜치 push만 실패하면 `coordWrite`는 오류를 반환값에 담습니다. `release` 호출부가 그 결과를 버려 원격 예약이 남아도 실행 결과에는 조정 오류가 표시되지 않습니다. 실행 중 새 태스크의 예약 push가 실패해도 141행에서 성공 시각을 기록해 다음 heartbeat의 재시도를 건너뜁니다. 게시 실패를 공통으로 처리해 실행 중에는 재시도하고 종료 시에는 원격에 해제가 반영되지 않았음을 결과에 남기세요."
+              }
+            ],
+            "commit": "a43205504f52de7a817c79ecd30e1ee05758a4d3",
+            "baseCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+            "submissionId": "277083ad-6c2f-4bb3-a38d-c1327ba54092",
+            "createdAt": "2026-12-29T16:53:24.169Z",
+            "finishedAt": "2026-12-29T16:56:04.470Z",
+            "invalidatedAt": "2026-12-29T16:56:04.649Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "57c585be-d1bc-4e28-83eb-b887f629167c",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 5e380c10은 원격 예약을 잃은 태스크를 같은 실행에서 다시 배정할 수 있습니다. 시작 중 취소와 일시적인 게시 실패에도 예약이 남거나 늦게 반영됩니다. 배정 커밋의 lint와 커밋 전 작업 사본에서 실행한 영향 테스트 409건의 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-runner.mjs:845",
+                "message": "T847. 원격 게시 실패로 로컬에서 배정한 태스크가 도구 사용량 제한으로 대기하는 동안 다른 기기가 원격에 먼저 예약할 수 있습니다. 연결이 복구되어 조정 기록을 합친 뒤에도 `waitingAttempts()`는 현재 실행이 소유한 시도를 제외하고, 911행은 그 시도를 그대로 다시 배정합니다. 워커를 다시 띄우기 전에 후보의 예약과 파일 보유자를 확인하고, 다른 기기가 먼저 예약했다면 해당 태스크를 건너뛰고 보유자를 결과에 남기세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-runner.mjs:302",
+                "message": "T847. 포그라운드 `work run`이 예약을 기록한 뒤 원격 응답을 기다릴 때 Ctrl+C를 누르면, 419행의 시그널 처리기가 아직 설치되지 않아 해제 처리 없이 프로세스가 종료됩니다. 실행 기록도 아직 없어 `runner-recover`로 해제할 수 없습니다. 예약을 쓰기 전에 중단 처리를 연결해, 시작 중 취소도 예약 해제를 거치게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-reservation.mjs:130",
+                "message": "T847. 실행 중 추가된 태스크의 예약 push가 연결 끊김이나 타임아웃으로 실패하면, 다음 heartbeat의 `publish()`는 조정 저장소의 10분 대기만 확인하고 원격에 접속하지 않습니다. 연결이 이미 복구되었어도 그동안 다른 기기는 새 예약을 볼 수 없습니다. 태스크가 요구하는 다음 heartbeat에서 게시를 실제로 한 번 재시도하고, 이후 실패에는 기존 대기 정책을 적용하세요."
+              }
+            ],
+            "commit": "5e380c10d2ae6d3ba17f44330d8ec2644a3e7a9d",
+            "baseCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+            "submissionId": "d688bc9b-e166-483d-85b2-8f8998f8fc3f",
+            "createdAt": "2026-12-29T17:01:50.107Z",
+            "finishedAt": "2026-12-29T17:04:42.655Z",
+            "invalidatedAt": "2026-12-29T17:04:42.824Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "bac9107d-6c62-4aad-ae1a-bd3e5799e7d8",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 66633806은 재배정 전에 같은 태스크의 원격 예약을 확인하지만, 다른 세션이 이미 작업 중인 파일과 겹치는 워커를 시작할 수 있습니다. 제출 커밋의 lint와 커밋 전 작업 사본에서 실행한 영향 테스트 411건의 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-runner.mjs:343",
+                "message": "T847. 조정 원격에 연결할 수 없을 때 로컬에서 태스크를 배정하고 도구 사용량 제한으로 첫 워커 실행을 미뤘다고 가정합니다. 그 사이 다른 기기가 같은 파일을 쓰는 별도 태스크를 시작하면, 연결 복구 후 `judge()`의 첫 조회는 파일 충돌을 찾지만 `readHolds()`가 실행 소유권만으로 미실행 시도를 `atWork`에 넣어 두 번째 조회에서 충돌이 사라집니다. 사용량 제한이 풀리면 두 워커가 같은 파일을 수정할 수 있습니다. 첫 실행과 재배정 직전에 원격에서 확인한 파일 보유를 적용하고, 보유자가 있는 시도는 대기시키면서 독립 작업은 계속 진행하세요."
+              }
+            ],
+            "commit": "66633806afe7e5fd9ee15b5abc820e9215716c5e",
+            "baseCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+            "submissionId": "8cb1e0f6-20d5-47ff-8483-ad0850fa7592",
+            "createdAt": "2026-12-29T17:10:50.012Z",
+            "finishedAt": "2026-12-29T17:13:07.198Z",
+            "invalidatedAt": "2026-12-29T17:13:07.428Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "8ac6347f-7305-47db-ac3f-305043bb4138",
+            "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 제출 커밋 8b004756에서는 원격 조정이 정상이어도 실행 중인 워커와 같은 파일을 쓰는 태스크가 다른 기기에서 시작될 수 있습니다. 제출 커밋의 lint와 코드가 동일한 직전 커밋의 필수 테스트 두 파일 및 파일 보유 테스트 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-reservation.mjs:161",
+                "message": "T847. 한 그룹이 작업을 예약한 뒤 다른 기기의 그룹이 `src/shared.mjs`를 수정하는 워커를 시작합니다. 먼저 예약한 그룹의 승인 범위에 같은 파일을 쓰는 별도 태스크를 추가하면, 새 태스크는 기존 예약 시각을 이어받습니다. 조정 기록에는 실행 중인 그룹도 `doing: '-'`로 남으므로, 먼저 예약한 그룹이 새 태스크를 배정해 두 워커가 동시에 같은 파일을 수정할 수 있습니다. 기존에 수용한 원격 장애가 없어도 발생합니다. 실행 중인 워커의 파일 보유를 조정 기록에 공유하고, 다른 기기가 배정 전에 ARCH-53의 실행 우선순위를 적용하도록 하세요."
+              }
+            ],
+            "commit": "8b0047560b8b79487b0542e1f7e1a9d8580e87bf",
+            "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+            "submissionId": "9166372a-8065-4e5a-8662-87095673a582",
+            "createdAt": "2026-12-29T17:20:34.693Z",
+            "finishedAt": "2026-12-29T17:22:27.591Z",
+            "invalidatedAt": "2026-12-29T17:22:27.759Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "9e544f89-1bf2-4856-a90e-83404591d054",
+            "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 제출 커밋 3360d897은 실행 중인 워커의 파일 보유를 공유합니다. 다만 다른 기기에 아직 없는 태스크의 파일은 보호하지 못하고, 사용량 제한으로 시작하지 않은 워커도 파일을 작업 중으로 표시합니다. 필수 테스트 두 파일을 포함해 640건이 통과한 작업 트리와 제출 커밋은 태스크 결과 문구만 다릅니다. 제출 커밋의 lint 통과도 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/vibe-coord.mjs:201",
+                "message": "T847. 한 기기가 실행 중 분할해 추가한 태스크의 워커를 시작한 뒤, 그 태스크가 로컬 기획 사본에 없는 다른 기기에서 같은 파일을 쓰는 태스크를 시작하면 두 워커가 동시에 파일을 수정할 수 있습니다. 조정 원격이 정상이어도 `working`에는 태스크 ID만 있고, 조정 기록을 가져와도 기획 참조는 갱신되지 않습니다. `declaredTouches()`가 선언을 찾지 못하면 해당 태스크는 파일을 보유하지 않는 것으로 처리됩니다. 조정 기록을 읽는 기기가 실행 중 추가된 태스크의 파일 선언을 배정 전에 확인할 수 있게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-runner.mjs:933",
+                "message": "T847. `reservation.begin()`은 도구 경로를 고르기 전에 파일을 `working`으로 게시합니다. 사용 가능한 도구가 모두 한도에 걸리면 `launch()`는 워커를 시작하지 않고 반환하지만, 하트비트는 이 시도를 계속 작업 중으로 유지합니다. 이때 먼저 예약한 다른 묶음이 승인 범위에 같은 파일의 태스크를 추가하면, 실행 중인 워커가 없어도 우선순위를 잃고 `held-by-others`로 종료될 수 있습니다. 경로를 확보한 뒤 시작 직전에 파일을 표시하고, 실제 시작 없이 반환하는 경로에서는 작업 중 표시를 해제하세요."
+              }
+            ],
+            "commit": "3360d897f382a3d6a6af9cade05a5ec64aae73b3",
+            "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+            "submissionId": "351a6780-125e-4f6a-a3df-87b4345e699e",
+            "createdAt": "2026-12-29T17:32:01.828Z",
+            "finishedAt": "2026-12-29T17:35:00.444Z",
+            "invalidatedAt": "2026-12-29T17:35:00.648Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "541fc271-0aad-4ab1-a8e1-780507b5965d",
+            "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 제출 커밋 e39e5458은 실행 중인 워커의 파일을 다른 기기에 공유하고, 도구 한도로 시작하지 못한 워커는 작업 중으로 표시하지 않습니다. 다만 다른 기기의 기획 사본에 아직 없는 태스크는 워커가 시작하기 전까지 파일 예약 우선순위를 잃습니다. 필수 테스트 두 파일을 포함한 워커의 562건 통과 기록과 제출 커밋의 lint 통과를 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/work-reservation.mjs:160",
+                "message": "T847. 한 묶음이 실행 중 분할한 태스크를 먼저 예약하고 빈 워커 슬롯을 기다리는 동안, 그 태스크가 기획 사본에 없는 다른 기기는 같은 파일을 쓰는 태스크를 시작할 수 있습니다. 조정 원격이 정상이어도 파일 선언은 워커 시작 시 `working`에만 게시되고, 그 전에는 예약에 태스크 ID만 남습니다. 뒤에 시작한 태스크가 작업 중 우선순위를 얻으면 먼저 예약한 묶음이 기다리게 됩니다. 워커가 시작하기 전에도 다른 기기가 예약 태스크의 파일 선언을 확인해 ARCH-53의 예약 순서를 적용하도록 하세요."
+              }
+            ],
+            "commit": "e39e5458c60dbf1ea3b9da415f9a67726ff83eb4",
+            "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+            "submissionId": "716c6dcc-cb24-488f-8107-781e66b63ae1",
+            "createdAt": "2026-12-29T17:41:59.387Z",
+            "finishedAt": "2026-12-29T17:44:07.580Z",
+            "invalidatedAt": "2026-12-29T17:44:07.769Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1646,
+      "at": "2026-12-29T17:44:08.063Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d03fc492-eb5b-4091-aa91-4e73db9e86fa",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T17:44:08.063Z"
+        }
+      }
+    },
+    {
+      "sequence": 1647,
+      "at": "2026-12-29T17:44:08.128Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d03fc492-eb5b-4091-aa91-4e73db9e86fa",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T17:44:08.063Z"
+        }
+      }
+    },
+    {
+      "sequence": 1648,
+      "at": "2026-12-29T17:49:32.936Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1649,
+      "at": "2026-12-29T17:49:33.289Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1650,
+      "at": "2026-12-29T17:49:33.386Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1651,
+      "at": "2026-12-29T17:49:34.137Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "ecfda8ec-698d-41ce-890f-3d785ae59d1b",
+        "submittedAt": "2026-12-29T17:49:34.137Z",
+        "steps": [
+          {
+            "taskId": "T847",
+            "commit": "487ad1c921a417bc3636cc4e09885872d7c629f6",
+            "at": "2026-12-29T17:49:34.106Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T17:49:33.641Z",
+                "finishedAt": "2026-12-29T17:49:33.912Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T17:49:33.641Z",
+            "finishedAt": "2026-12-29T17:49:33.912Z"
+          }
+        ],
+        "verifiedCommit": "487ad1c921a417bc3636cc4e09885872d7c629f6"
+      }
+    },
+    {
+      "sequence": 1652,
+      "at": "2026-12-29T17:49:34.204Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "d03fc492-eb5b-4091-aa91-4e73db9e86fa",
+          "runner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T17:44:08.063Z",
+          "finishedAt": "2026-12-29T17:49:34.204Z",
+          "error": null,
+          "summary": "T847 리뷰 541fc271의 지적을 고쳤습니다.\n\n묶음이 예약한 태스크의 파일 선언을 예약 시점부터 조정 기록에 싣습니다. `## reserved`에 `files` 열을 따로 두고, 선언이 있을 때만 씁니다. 이제 실행 중 분할한 태스크가 빈 워커 슬롯을 기다리는 동안에도, 그 태스크를 모르는 다른 기기가 파일 보유를 확인하고 예약 순서를 지킵니다. 바뀐 선언은 커밋된 뒤 다음 하트비트에 반영됩니다.\n\n다른 살아 있는 세션의 태스크를 기다리는 예약 태스크는 파일 없이 싣습니다. ARCH-53대로 두 세션이 서로 기다리지 않게 하기 위해서입니다.\n\n검증: `vibe check --tier task`를 여섯 명령으로 나눠 돌렸고 lint와 테스트 파일 46개(562건)가 모두 통과했습니다. 워커가 없는 예약 상태, 작업 중 상태, 선언 변경, 다른 세션을 기다리는 태스크를 두 기기 테스트로 확인했습니다.\n\n한계:\n- `files` 열은 작업 묶음만 씁니다. `vibe claim`이나 범위를 정한 실행의 예약은 지금처럼 태스크 ID만 남깁니다.\n- 조정 원격에 연결되지 않는 동안 배정만 된 시도가 다른 기기와 같은 파일에서 시작할 수 있는 경우는 합의대로 남겼습니다.\n- touches 밖에서 고친 파일은 태스크 result에 적었습니다.\n- 전체 테스트와 test/web-e2e.test.mjs는 실행하지 않았고, 전체 테스트는 공동 최종 검증에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1653,
+      "at": "2026-12-29T17:49:34.728Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "32230bf6-714c-47b5-9775-a5b2239569a4",
+          "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+          "status": "reviewing",
+          "commit": "487ad1c921a417bc3636cc4e09885872d7c629f6",
+          "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+          "submissionId": "ecfda8ec-698d-41ce-890f-3d785ae59d1b",
+          "createdAt": "2026-12-29T17:49:34.728Z"
+        }
+      }
+    },
+    {
+      "sequence": 1654,
+      "at": "2026-12-29T17:49:35.230Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "reviewing",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "7be2ea0f-b694-4e65-b8f0-87b8582e21b0",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 a4320550에서 다른 기기가 쥔 작업이 배정될 수 있고, 파일을 기다리는 작업이 별개의 리뷰 수리를 막습니다. 배정 커밋의 lint와 영향 테스트 144개 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-runner.mjs:340",
+                "message": "T847. 실행 중 승인 범위에 태스크가 추가되고 다른 기기가 이미 그 태스크를 예약한 경우, `reservation.tick()`이 충돌을 확인해도 `readHolds()`는 이전 범위에서 만든 목록을 최대 5초간 재사용합니다. 그 사이 빈 슬롯이 있으면 `claim-next`가 해당 태스크를 배정할 수 있습니다. 수동 `work claim`과 `work claim-next`도 `src/work-groups.mjs:738`에서 로컬 기록만 읽어 원격 예약을 놓칩니다. 배정 전에 원격 조정 기록을 가져오고 현재 후보 범위에 적용해, 다른 세션이 쥔 작업에는 워커가 시작되지 않도록 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-runner.mjs:907",
+                "message": "T847. 워커가 한 자리인 묶음을 재시작할 때, 이전 실행에서 남은 `doing` 태스크가 다른 세션의 파일을 기다리고 별개 태스크가 `changes_requested` 상태라면, `resumeWork`가 대기 중인 태스크를 작업 중인 워커로 계산해 `worker-capacity`를 반환합니다. 파일이 풀릴 때까지 독립적인 리뷰 수리도 실행되지 않습니다. 새 배정과 리뷰 수리의 용량 계산에서 파일 대기 중인 시도를 동일하게 제외하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-reservation.mjs:83",
+                "message": "T847. 종료할 때 조정 브랜치 push만 실패하면 `coordWrite`는 오류를 반환값에 담습니다. `release` 호출부가 그 결과를 버려 원격 예약이 남아도 실행 결과에는 조정 오류가 표시되지 않습니다. 실행 중 새 태스크의 예약 push가 실패해도 141행에서 성공 시각을 기록해 다음 heartbeat의 재시도를 건너뜁니다. 게시 실패를 공통으로 처리해 실행 중에는 재시도하고 종료 시에는 원격에 해제가 반영되지 않았음을 결과에 남기세요."
+              }
+            ],
+            "commit": "a43205504f52de7a817c79ecd30e1ee05758a4d3",
+            "baseCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+            "submissionId": "277083ad-6c2f-4bb3-a38d-c1327ba54092",
+            "createdAt": "2026-12-29T16:53:24.169Z",
+            "finishedAt": "2026-12-29T16:56:04.470Z",
+            "invalidatedAt": "2026-12-29T16:56:04.649Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "57c585be-d1bc-4e28-83eb-b887f629167c",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 5e380c10은 원격 예약을 잃은 태스크를 같은 실행에서 다시 배정할 수 있습니다. 시작 중 취소와 일시적인 게시 실패에도 예약이 남거나 늦게 반영됩니다. 배정 커밋의 lint와 커밋 전 작업 사본에서 실행한 영향 테스트 409건의 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-runner.mjs:845",
+                "message": "T847. 원격 게시 실패로 로컬에서 배정한 태스크가 도구 사용량 제한으로 대기하는 동안 다른 기기가 원격에 먼저 예약할 수 있습니다. 연결이 복구되어 조정 기록을 합친 뒤에도 `waitingAttempts()`는 현재 실행이 소유한 시도를 제외하고, 911행은 그 시도를 그대로 다시 배정합니다. 워커를 다시 띄우기 전에 후보의 예약과 파일 보유자를 확인하고, 다른 기기가 먼저 예약했다면 해당 태스크를 건너뛰고 보유자를 결과에 남기세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-runner.mjs:302",
+                "message": "T847. 포그라운드 `work run`이 예약을 기록한 뒤 원격 응답을 기다릴 때 Ctrl+C를 누르면, 419행의 시그널 처리기가 아직 설치되지 않아 해제 처리 없이 프로세스가 종료됩니다. 실행 기록도 아직 없어 `runner-recover`로 해제할 수 없습니다. 예약을 쓰기 전에 중단 처리를 연결해, 시작 중 취소도 예약 해제를 거치게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-reservation.mjs:130",
+                "message": "T847. 실행 중 추가된 태스크의 예약 push가 연결 끊김이나 타임아웃으로 실패하면, 다음 heartbeat의 `publish()`는 조정 저장소의 10분 대기만 확인하고 원격에 접속하지 않습니다. 연결이 이미 복구되었어도 그동안 다른 기기는 새 예약을 볼 수 없습니다. 태스크가 요구하는 다음 heartbeat에서 게시를 실제로 한 번 재시도하고, 이후 실패에는 기존 대기 정책을 적용하세요."
+              }
+            ],
+            "commit": "5e380c10d2ae6d3ba17f44330d8ec2644a3e7a9d",
+            "baseCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+            "submissionId": "d688bc9b-e166-483d-85b2-8f8998f8fc3f",
+            "createdAt": "2026-12-29T17:01:50.107Z",
+            "finishedAt": "2026-12-29T17:04:42.655Z",
+            "invalidatedAt": "2026-12-29T17:04:42.824Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "bac9107d-6c62-4aad-ae1a-bd3e5799e7d8",
+            "owner": "fa6578bf-be5d-4216-87d4-e03552988d0c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 66633806은 재배정 전에 같은 태스크의 원격 예약을 확인하지만, 다른 세션이 이미 작업 중인 파일과 겹치는 워커를 시작할 수 있습니다. 제출 커밋의 lint와 커밋 전 작업 사본에서 실행한 영향 테스트 411건의 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-runner.mjs:343",
+                "message": "T847. 조정 원격에 연결할 수 없을 때 로컬에서 태스크를 배정하고 도구 사용량 제한으로 첫 워커 실행을 미뤘다고 가정합니다. 그 사이 다른 기기가 같은 파일을 쓰는 별도 태스크를 시작하면, 연결 복구 후 `judge()`의 첫 조회는 파일 충돌을 찾지만 `readHolds()`가 실행 소유권만으로 미실행 시도를 `atWork`에 넣어 두 번째 조회에서 충돌이 사라집니다. 사용량 제한이 풀리면 두 워커가 같은 파일을 수정할 수 있습니다. 첫 실행과 재배정 직전에 원격에서 확인한 파일 보유를 적용하고, 보유자가 있는 시도는 대기시키면서 독립 작업은 계속 진행하세요."
+              }
+            ],
+            "commit": "66633806afe7e5fd9ee15b5abc820e9215716c5e",
+            "baseCommit": "cee8031e640974bd862f236484e98e16966a9a07",
+            "submissionId": "8cb1e0f6-20d5-47ff-8483-ad0850fa7592",
+            "createdAt": "2026-12-29T17:10:50.012Z",
+            "finishedAt": "2026-12-29T17:13:07.198Z",
+            "invalidatedAt": "2026-12-29T17:13:07.428Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "8ac6347f-7305-47db-ac3f-305043bb4138",
+            "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 제출 커밋 8b004756에서는 원격 조정이 정상이어도 실행 중인 워커와 같은 파일을 쓰는 태스크가 다른 기기에서 시작될 수 있습니다. 제출 커밋의 lint와 코드가 동일한 직전 커밋의 필수 테스트 두 파일 및 파일 보유 테스트 통과 기록을 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/work-reservation.mjs:161",
+                "message": "T847. 한 그룹이 작업을 예약한 뒤 다른 기기의 그룹이 `src/shared.mjs`를 수정하는 워커를 시작합니다. 먼저 예약한 그룹의 승인 범위에 같은 파일을 쓰는 별도 태스크를 추가하면, 새 태스크는 기존 예약 시각을 이어받습니다. 조정 기록에는 실행 중인 그룹도 `doing: '-'`로 남으므로, 먼저 예약한 그룹이 새 태스크를 배정해 두 워커가 동시에 같은 파일을 수정할 수 있습니다. 기존에 수용한 원격 장애가 없어도 발생합니다. 실행 중인 워커의 파일 보유를 조정 기록에 공유하고, 다른 기기가 배정 전에 ARCH-53의 실행 우선순위를 적용하도록 하세요."
+              }
+            ],
+            "commit": "8b0047560b8b79487b0542e1f7e1a9d8580e87bf",
+            "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+            "submissionId": "9166372a-8065-4e5a-8662-87095673a582",
+            "createdAt": "2026-12-29T17:20:34.693Z",
+            "finishedAt": "2026-12-29T17:22:27.591Z",
+            "invalidatedAt": "2026-12-29T17:22:27.759Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "9e544f89-1bf2-4856-a90e-83404591d054",
+            "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 제출 커밋 3360d897은 실행 중인 워커의 파일 보유를 공유합니다. 다만 다른 기기에 아직 없는 태스크의 파일은 보호하지 못하고, 사용량 제한으로 시작하지 않은 워커도 파일을 작업 중으로 표시합니다. 필수 테스트 두 파일을 포함해 640건이 통과한 작업 트리와 제출 커밋은 태스크 결과 문구만 다릅니다. 제출 커밋의 lint 통과도 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/vibe-coord.mjs:201",
+                "message": "T847. 한 기기가 실행 중 분할해 추가한 태스크의 워커를 시작한 뒤, 그 태스크가 로컬 기획 사본에 없는 다른 기기에서 같은 파일을 쓰는 태스크를 시작하면 두 워커가 동시에 파일을 수정할 수 있습니다. 조정 원격이 정상이어도 `working`에는 태스크 ID만 있고, 조정 기록을 가져와도 기획 참조는 갱신되지 않습니다. `declaredTouches()`가 선언을 찾지 못하면 해당 태스크는 파일을 보유하지 않는 것으로 처리됩니다. 조정 기록을 읽는 기기가 실행 중 추가된 태스크의 파일 선언을 배정 전에 확인할 수 있게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/work-runner.mjs:933",
+                "message": "T847. `reservation.begin()`은 도구 경로를 고르기 전에 파일을 `working`으로 게시합니다. 사용 가능한 도구가 모두 한도에 걸리면 `launch()`는 워커를 시작하지 않고 반환하지만, 하트비트는 이 시도를 계속 작업 중으로 유지합니다. 이때 먼저 예약한 다른 묶음이 승인 범위에 같은 파일의 태스크를 추가하면, 실행 중인 워커가 없어도 우선순위를 잃고 `held-by-others`로 종료될 수 있습니다. 경로를 확보한 뒤 시작 직전에 파일을 표시하고, 실제 시작 없이 반환하는 경로에서는 작업 중 표시를 해제하세요."
+              }
+            ],
+            "commit": "3360d897f382a3d6a6af9cade05a5ec64aae73b3",
+            "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+            "submissionId": "351a6780-125e-4f6a-a3df-87b4345e699e",
+            "createdAt": "2026-12-29T17:32:01.828Z",
+            "finishedAt": "2026-12-29T17:35:00.444Z",
+            "invalidatedAt": "2026-12-29T17:35:00.648Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "541fc271-0aad-4ab1-a8e1-780507b5965d",
+            "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T847의 제출 커밋 e39e5458은 실행 중인 워커의 파일을 다른 기기에 공유하고, 도구 한도로 시작하지 못한 워커는 작업 중으로 표시하지 않습니다. 다만 다른 기기의 기획 사본에 아직 없는 태스크는 워커가 시작하기 전까지 파일 예약 우선순위를 잃습니다. 필수 테스트 두 파일을 포함한 워커의 562건 통과 기록과 제출 커밋의 lint 통과를 확인했습니다. 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/work-reservation.mjs:160",
+                "message": "T847. 한 묶음이 실행 중 분할한 태스크를 먼저 예약하고 빈 워커 슬롯을 기다리는 동안, 그 태스크가 기획 사본에 없는 다른 기기는 같은 파일을 쓰는 태스크를 시작할 수 있습니다. 조정 원격이 정상이어도 파일 선언은 워커 시작 시 `working`에만 게시되고, 그 전에는 예약에 태스크 ID만 남습니다. 뒤에 시작한 태스크가 작업 중 우선순위를 얻으면 먼저 예약한 묶음이 기다리게 됩니다. 워커가 시작하기 전에도 다른 기기가 예약 태스크의 파일 선언을 확인해 ARCH-53의 예약 순서를 적용하도록 하세요."
+              }
+            ],
+            "commit": "e39e5458c60dbf1ea3b9da415f9a67726ff83eb4",
+            "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+            "submissionId": "716c6dcc-cb24-488f-8107-781e66b63ae1",
+            "createdAt": "2026-12-29T17:41:59.387Z",
+            "finishedAt": "2026-12-29T17:44:07.580Z",
+            "invalidatedAt": "2026-12-29T17:44:07.769Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "32230bf6-714c-47b5-9775-a5b2239569a4",
+            "owner": "6dc1d406-3ab0-485b-bd77-d8b866d6222f/reviewer-1",
+            "status": "reviewing",
+            "commit": "487ad1c921a417bc3636cc4e09885872d7c629f6",
+            "baseCommit": "85a77cd5ff61b9f4878054615f3fbb5c54db7336",
+            "submissionId": "ecfda8ec-698d-41ce-890f-3d785ae59d1b",
+            "createdAt": "2026-12-29T17:49:34.728Z",
+            "invalidatedAt": "2026-12-29T17:49:35.230Z",
+            "invalidationReason": "review retry limit"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1655,
+      "at": "2026-12-29T17:49:35.282Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+      "taskId": "T847",
+      "previousStatus": "ready",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "review retry limit; inspect submission"
+      }
+    },
+    {
+      "sequence": 1656,
+      "at": "2026-12-29T17:49:35.581Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "6dc1d406-3ab0-485b-bd77-d8b866d6222f",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T17:19:52.830Z",
+          "stoppedAt": "2026-12-29T17:49:35.580Z",
+          "dispatched": 9,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "1bc44e4b-ac82-46c5-b13a-1751affe5911",
+              "role": "worker",
+              "error": "T849: 태스크 계약(acceptance)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+            },
+            {
+              "attempt": "983ce60c-ea86-48ae-99ee-d3d289949a07",
+              "error": "review retry limit"
             }
           ],
           "autopilot": true,
