@@ -31,14 +31,13 @@ gusta-registered: true
 | chat-surfaces-freeze | open@261228 |
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
-| exhibit-next-button | open@261229 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 79 | 79 | - | 0 |
-| WEB | 90 | 90 | - | 0 |
+| WEB | 91 | 91 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -63,6 +62,7 @@ gusta-registered: true
 | T762 | Active external sessions are compact cards and the rest is one line each | WEB | T761 | todo |
 | T763 | Adding a device of the owner says what it is and shows its code in a sheet | WEB | T762 | todo |
 | T764 | A worktree that a running sketch server shows from is not removed | ARCH WEB | - | todo |
+| T765 | Sketch and Showcase have a previous and a next button | WEB | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -121,3 +121,4 @@ gusta-registered: true
 - gusta-implement-task T739 (a conversation without a folder of its own: T739 first, then T736, T737, T738 last; T735 and T741 are independent)
 - gusta-implement-task T747 (a turn's plan by a command that shows the share done: T747 first, then T745, T746 last)
 - gusta-implement-task T761 (external access in a sheet: T761 first, then T762, T763 last; T764 is independent: a sketch that vanished with its worktree)
+- gusta-implement-task T765 (previous and next button of a sketch and a showcase; independent)
