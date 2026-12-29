@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION external-access-flow
-> st:open@261229 | stage:1 | External access in Settings works like an ordinary product: one button, a sheet that asks the scope and then shows the code, and active sessions as tidy cards
+> st:open@261229 | stage:2 | External access in Settings works like an ordinary product: one button, a sheet that asks the scope and then shows the code, and active sessions as tidy cards
 
 ## vision
 The Connection tab of Settings shows every choice of external access at once (scope, lobby reading, idle time), and a code or a request appears as a block that was not there before. The active sessions are a tall list of plain text lines. The first card, Pair another device with its button Get a code, does not say what the code is for.
@@ -19,7 +19,8 @@ Owner's request (261229): find out what Get a code at the top of Connection is; 
 - v1: the Connection tab's device pairing and external access / not: rules of codes, sessions and rights, which stay as WEB-30, WEB-31, WEB-32 and WEB-52 say
 
 ## views
-- -
+- [o] a-own-buttons: external access and adding a device each have a button of their own; the external one opens the scope at once → external-access-flow/a-own-buttons.html
+- [x] b-one-button: one Connect a device button that asks first which kind of device it is ← owner chose a-own-buttons; this one adds a step to every issue
 
 ## prototype
 - -
@@ -28,4 +29,4 @@ Owner's request (261229): find out what Get a code at the top of Connection is; 
 - [o] WEB: how the external access section issues, approves and lists sessions
 
 ## open
-- Which wireframe is kept: a-own-buttons (own buttons for external access and for adding a device) or b-one-button (one Connect a device button that asks which kind first)?
+- -
