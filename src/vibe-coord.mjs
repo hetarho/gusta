@@ -16,7 +16,7 @@ import { readSessions, readActive, applyEvent, claimTask, sweepStale, refreshDue
 import { delegatedCheckout } from './work-policy.mjs'
 import { activeRows, taskRow } from './state-doc.mjs'
 import { headerReader } from './document-headers.mjs'
-import { declaredFiles, declaredTouches, sharedFiles } from './task-choice.mjs'
+import { declaredFiles, declaredTouches } from './task-choice.mjs'
 import { laneValue } from './task-graph.mjs'
 import { taskHolds } from './task-holds.mjs'
 import { quoteLine, quoteFields, sections, tableRows, TASK_ID } from './spec-format.mjs'
@@ -58,6 +58,9 @@ export function assertSessionTag(tag) {
 // while that branch still serves (it exists here and is a coordination branch) a checkout that
 // says otherwise stops instead of splitting the sessions over two branches.
 export async function coordFor(context, injected = {}) {
+  // `tag task` of a start that is never refused: the merge judges every other one the remote has not seen.
+  const keep = new Set()
+  const judge = (sides) => giveUpLate(context, { ...sides, keep })
   const { coord: branch, coordPush: push } = context.branches
   // A name the settings give to code is refused before any branch exists; a branch that already
   // holds code under this name is refused by the store itself.
@@ -65,12 +68,12 @@ export async function coordFor(context, injected = {}) {
   if (code.includes(branch)) fail(`조정 브랜치 이름 ${branch}은(는) land·deploy·plan 브랜치와 같습니다 (integration 포함). spec/SETTINGS.md coord를 다른 이름으로 고치세요(/gusta config).`, code)
   const file = context.yammy ? path.join(context.runtime, 'yammy', branch, RECORD) : path.join(context.runtime, RECORD)
   const record = (await readJSON(file)) ?? {}
-  const open = (name) => openCoord({ cwd: context.root, branch: name, push, remote: context.remote, record: file }, injected.coord)
+  const open = (name) => openCoord({ cwd: context.root, branch: name, push, remote: context.remote, record: file }, { judge, ...injected.coord })
   if (record.branch && record.branch !== branch) {
     const serving = await (await open(record.branch)).read().then((state) => state.commit !== null, () => false)
     if (serving) fail(`이 clone의 조정 브랜치는 ${record.branch}인데 이 checkout의 spec/SETTINGS.md coord는 ${branch}입니다. 어느 쪽인지 추측하지 않습니다 — SETTINGS coord를 ${record.branch}로 맞추세요(이름을 바꾸려면 모든 브랜치의 SETTINGS를 고친 뒤 ${record.branch} 브랜치를 지웁니다).`, [file])
   }
-  return { store: await open(branch), branch, push, file }
+  return { store: await open(branch), branch, push, file, keep }
 }
 
 // Keep the branch name (from the first write on), the last publish result and the sessions this
@@ -88,6 +91,9 @@ async function remember(coord, { publish, session } = {}) {
 }
 // The host and mode this clone last registered `tag` with, or null.
 const registration = async (coord, tag) => ((await readJSON(coord.file)) ?? {}).sessions?.[tag] ?? null
+
+// A hold the remote had first, as its session is told: `file` when it was given up for one.
+const lostEntry = ({ task, owner, reason, file }) => ({ task, owner, reason, ...(file ? { file } : {}) })
 
 // One coordination event: applied to SESSIONS.md by compare-and-swap, the rows of sessions long
 // gone swept with it, then published. mutate(text, { now }) → { text, changed?, released?, ... };
@@ -115,7 +121,7 @@ export async function coordWrite(context, mutate, { tag = null, message, publish
   const due = publish === 'always' || (publish === 'changed' && written.changed) || (last && (written.changed || await coord.store.unpublished()))
   const pushed = due ? await coord.store.publish({ force: last }) : null
   await remember(coord, { ...(pushed ? { publish: { at: isoMinute(), ...compact(pushed) } } : {}), ...(row ? { session: { tag, row } } : {}) })
-  const lost = tag ? (pushed?.lost ?? []).filter((entry) => entry.tag === tag).map(({ task, owner, reason }) => ({ task, owner, reason })) : []
+  const lost = tag ? (pushed?.lost ?? []).filter((entry) => entry.tag === tag).map(lostEntry) : []
   const unpublished = await coord.store.unpublished()
   return { value: written.value, changed: written.changed, store: coord.store,
     coordination: { branch: coord.branch, changed: written.changed, push: pushed ? compact(pushed) : { pushed: false, reason: written.changed ? 'deferred' : 'unchanged' },
@@ -183,8 +189,9 @@ const isOwn = (st, tag) => Boolean(tag && st?.startsWith('doing@') && st.split('
 // The tasks of this checkout that `tag` must not start now, by ARCH-53 → { id, tag, reason } with the holder, and
 // `lane` for a reservation by lane or `file` for the first file it waits for (`with`: the task that holds it).
 // What the session has at work, or finished itself, waits for no file. starting: a task asked for by name, whose own
-// prerequisites and st are not judged here. A declaration that cannot be read counts as none.
-export async function heldTasks(context, { tag = null, doc, sessions = doc.active, landed = [], parked = [], now, live, starting = null, fields, done }) {
+// prerequisites and st are not judged here; anew: nor is it the session's own for what this checkout shows. A
+// declaration that cannot be read counts as none.
+export async function heldTasks(context, { tag = null, doc, sessions = doc.active, landed = [], parked = [], now, live, starting = null, anew = false, fields, done }) {
   if (!sessions.some((row) => row.tag !== tag && row.doing !== '-') && !doc.reserved.some((row) => row.tag !== tag) && !doc.unlanded.length && ![...landed].length) return []
   fields ??= await taskFields(context.root)
   done ??= await doneTasks(context.root)
@@ -193,7 +200,7 @@ export async function heldTasks(context, { tag = null, doc, sessions = doc.activ
   // A task another session holds and this checkout does not list still holds its files.
   const elsewhere = [...new Set([...sessions.map((row) => row.doing), ...doc.reserved.flatMap((row) => row.tasks)])].filter((id) => TASK_ID.test(id) && !listed.has(id) && !done.has(id))
   tasks.push(...await readInOrder(elsewhere, async (id) => ({ id, dep: [], files: await declaredTouches(context, id).catch(() => null) }), 4))
-  const mine = new Set([...rows.filter((row) => isOwn(row.st, tag)).map(({ id }) => id), ...sessions.filter((row) => row.tag === tag).map((row) => row.doing), ...doc.unlanded.filter((row) => row.tag === tag).map(({ id }) => id)])
+  const mine = new Set([...rows.filter((row) => isOwn(row.st, tag) && !(anew && row.id === starting)).map(({ id }) => id), ...sessions.filter((row) => row.tag === tag).map((row) => row.doing), ...doc.unlanded.filter((row) => row.tag === tag).map(({ id }) => id)])
   return taskHolds({ tag, sessions, reservations: doc.reserved, unlanded: doc.unlanded, tasks, done, landed, parked, now, ...(live ? { live } : {}) }).flatMap((hold) => {
     if (!listed.has(hold.id)) return []
     if (hold.state === 'files') return mine.has(hold.id) ? [] : [{ id: hold.id, tag: hold.files[0].tag, reason: 'files', file: hold.files[0].file, with: hold.files[0].task }]
@@ -211,24 +218,28 @@ async function lifeSigns(context, text, { tag, legacy = [] }) {
   const snapshots = new Map(await readInOrder(holders, async (row) => [row.tag, await wipTime(context, row.tag)], 4))
   return (now) => (row) => !isStale(row, now) || (snapshots.get(row.tag) ? !isStale({ at: snapshots.get(row.tag) }, now) : false)
 }
-const atWork = (text, live) => new Set(readSessions(text).active.filter((row) => row.doing !== '-' && live(row)).map((row) => `${row.tag} ${row.doing}`))
 
-// Two devices can each pass the file check before either sees the other's start. The publish takes the remote in, and
-// what it brought was there first (ARCH-53): a start of this clone cannot be new here, as it was checked against ours.
-// The later start is given up and refused. seen: the tasks at work when this one was checked.
-async function refuseLaterStart(context, written, { tag, task, seen, coord, injected }) {
-  const { text } = await written.store.read()
-  const late = readSessions(text).active.filter((row) => row.tag !== tag && TASK_ID.test(row.doing) && !seen.has(`${row.tag} ${row.doing}`))
-  if (!late.length) return
-  const live = (await lifeSigns(context, text, { tag }))(isoMinute())
-  const read = (id) => declaredTouches(context, id).catch(() => null)
-  const files = await read(task)
-  for (const row of late.filter(live)) {
-    const [file] = sharedFiles(files, await read(row.doing))
-    if (!file) continue
-    await coordWrite(context, (current, { now }) => applyEvent(current, { type: 'release', tag, task, now }), { tag, message: `gusta ${tag}: give up ${task}`, publish: 'always', injected, coord })
-    throw new ClaimError(`${task}가 선언한 파일 ${file}을 ${row.tag} 세션의 ${row.doing}가 원격에 먼저 올렸습니다. 이 세션의 선점은 풀렸습니다.`, { task, owner: row.tag, reason: 'files', file, lost: true })
+// Two devices can each pass the file check before either sees the other's start, or start while the remote is out of
+// reach. What the remote has was there first (ARCH-53): as it is merged in, a start it has not seen is judged once
+// more against it, and given up when another session holds its files. A finished task taken up again is never given up.
+async function giveUpLate(context, { theirs, merged, now, keep }) {
+  const remote = readSessions(theirs), ours = readSessions(merged)
+  const late = ours.active.filter((row) => TASK_ID.test(row.doing) && !keep.has(`${row.tag} ${row.doing}`)
+    && !remote.active.some((other) => other.tag === row.tag && other.doing === row.doing)
+    && !ours.unlanded.some((entry) => entry.tag === row.tag && entry.id === row.doing))
+  let text = merged
+  const lost = []
+  for (const row of late) {
+    const sessions = [...remote.active.filter((other) => other.tag !== row.tag), { ...row, doing: '-' }]
+    const doc = { unlanded: remote.unlanded, reserved: [...remote.reserved.filter((entry) => entry.tag !== row.tag), ...ours.reserved.filter((entry) => entry.tag === row.tag)] }
+    const live = (await lifeSigns(context, theirs, { tag: row.tag }))(now)
+    const first = (await heldTasks(context, { tag: row.tag, doc, sessions, now, live, starting: row.doing, anew: true }))
+      .find((entry) => entry.id === row.doing && entry.reason === 'files')
+    if (!first) continue
+    text = applyEvent(text, { type: 'release', tag: row.tag, task: row.doing }).text
+    lost.push({ task: row.doing, owner: first.tag, tag: row.tag, reason: 'files', file: first.file })
   }
+  return { text, lost }
 }
 
 // What claimTask and `reserve` cannot tell from the record alone: a task reserved with its lane, and for a start the
@@ -257,7 +268,9 @@ async function openWork(context, { tag, lanes, tasks }) {
 
 function lostClaim(coordination, task) {
   const lost = coordination.lost.find((entry) => entry.task === task)
-  if (lost) throw new ClaimError(`${task}는 ${lost.owner} 세션이 원격에 먼저 올렸습니다. 이 세션의 선점은 풀렸습니다.`, { task, owner: lost.owner, reason: lost.reason, lost: true })
+  if (!lost) return
+  const what = lost.file ? `${task}가 선언한 파일 ${lost.file}을` : `${task}는`
+  throw new ClaimError(`${what} ${lost.owner} 세션이 원격에 먼저 올렸습니다. 이 세션의 선점은 풀렸습니다.`, { ...lost, lost: true })
 }
 
 // vibe beat: this session's row — created, moved or (end) removed. `--doing T###` takes the task
@@ -280,20 +293,17 @@ export async function beatSession(context, options, injected = {}) {
   const lives = task ? await lifeSigns(context, before, { tag }) : null
   const integration = await registerIntegration(context, { ...options, host: who.host }, injected)
   const where = { ...await place(context), ...(integration.participant ? { session: integration.participant } : {}) }
-  // The tasks at work when this start was checked; null when it starts nothing the session does not hold.
-  let seen = null
   const written = await coordWrite(context, async (text, { now }) => {
     const who = identity(context, text, options, known)
     if (!rowOf(text, tag) && !who.mode) fail('새 세션 행에는 --mode가 필요합니다.')
     const live = lives?.(now)
     const starting = task && rowOf(text, tag)?.doing !== task
-    seen = starting && !isOwn(taskRow(context.state ?? '', task)?.st, tag) ? atWork(text, live) : null
+    if (starting && isOwn(taskRow(context.state ?? '', task)?.st, tag)) coord.keep.add(`${tag} ${task}`)
     if (starting) await assertFree(context, text, { tag, tasks: [task], starting: task, now, live })
     return heartbeat(task ? claimTask(text, { tag, task, now, live, ...who, ...where })
       : applyEvent(text, { type: 'beat', tag, now, ...who, doing: options.doing, ...where }), text, tag, now)
   }, { tag, message: `gusta ${tag}: ${task ? `claim ${task}` : 'beat'}`, injected, coord })
   if (task) lostClaim(written.coordination, task)
-  if (seen) await refuseLaterStart(context, written, { tag, task, seen, coord, injected })
   return { schemaVersion: 1, row: rowOf((await written.store.read()).text, tag), changed: written.changed, coordination: written.coordination,
     integration: participantSummary(integration) }
 }
@@ -342,7 +352,6 @@ export async function claimSession(context, options, { landState = null, check =
   const who = identity(context, before, options, known)
   const integration = await registerIntegration(context, { ...options, host: who.host }, injected)
   const where = { ...await place(context), ...(integration.participant ? { session: integration.participant } : {}) }
-  let seen = null
   const written = await coordWrite(context, async (text, { now }) => {
     const who = identity(context, text, options, known)
     who.mode ??= DEFAULT_MODE
@@ -352,7 +361,7 @@ export async function claimSession(context, options, { landState = null, check =
     const old = legacy.find((row) => !rowOf(text, row.tag) && live(row))
     if (old) throw new ClaimError(`${old.doing}는 ${old.tag} 세션이 선점했습니다.`, { task: old.doing, owner: old.tag, reason: 'claimed', row: old })
     // A repair and a task the session already holds are never refused.
-    seen = task && !options.repairTask && rowOf(text, tag)?.doing !== task && !isOwn(taskRow(context.state ?? '', task)?.st, tag) ? atWork(text, live) : null
+    if (task && rowOf(text, tag)?.doing !== task && (options.repairTask || isOwn(taskRow(context.state ?? '', task)?.st, tag))) coord.keep.add(`${tag} ${task}`)
     if (!options.repairTask) await assertFree(context, text, { tag, tasks: taking, starting: task ?? null, now, live })
     if (task) return heartbeat(claimTask(text, { tag, task, now, live, ...who, ...where }), text, tag, now)
     const beat = applyEvent(text, { type: 'beat', tag, now, ...who, ...where })
@@ -360,7 +369,6 @@ export async function claimSession(context, options, { landState = null, check =
     return heartbeat({ ...reserved, changed: beat.changed || reserved.changed }, text, tag, now)
   }, { tag, message: `gusta ${tag}: ${wanted.length ? `reserve ${[...lanes, ...tasks].join(' ')}` : `claim ${task ?? 'session'}`}`, publish: 'always', injected, coord })
   if (task) lostClaim(written.coordination, task)
-  if (seen) await refuseLaterStart(context, written, { tag, task, seen, coord, injected })
   return { ...claimResult(written, (await written.store.read()).text, tag, task), integration: participantSummary(integration) }
 }
 // reserved: what the session has reserved after this write, or null. lost: what the remote had first.
@@ -440,7 +448,7 @@ export async function coordView(context, { fetch = true, force = false, tag = nu
       return gone.filter((line) => once.has(line))
     }
     return { doc: mergeLegacy(sessions, context.state, { activeFrom, settled: await settled(readSessions(context.state).inbox) }), sessions, settled, commit, branch: coord.branch, legacy,
-      lost: tag ? synced.lost.filter((entry) => entry.tag === tag).map(({ task, owner, reason }) => ({ task, owner, reason })) : [],
+      lost: tag ? synced.lost.filter((entry) => entry.tag === tag).map(lostEntry) : [],
       sync: { action: synced.action, ...(synced.reason ? { reason: synced.reason } : {}), ...(synced.error ? { error: synced.error } : {}) },
       push: { enabled: coord.push && Boolean(remote), remote, ...(!coord.push ? { reason: 'disabled' } : !remote ? { reason: 'no-remote' } : {}), unpublished, last: record.publish ?? null, ...(backoff ? { backoff } : {}) },
       ...(writable ? { writable: await coord.store.writable() } : {}) }

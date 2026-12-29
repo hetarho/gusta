@@ -280,7 +280,8 @@ test('the answer carries the tasks and lanes that `vibe status --section progres
   assert.deepEqual([shared(await readLanes(root)), shared(await print())], [shared(printed), shared(printed)])
   await vibeStatus({ targetRoot: root, section: 'summary' })
   const taken = await readLanes(root)
-  assert.deepEqual(taken.lanes, [])
+  // night's start never reached the remote, so taking far's in gives it up: T002 is free again and waits for far's files.
+  assert.deepEqual(taken.lanes, [{ lane: 'a', free: 1, ready: 0, tasks: [{ id: 'T002', title: 'example', state: 'files', tag: 'far' }] }])
   assert.deepEqual(shared(await print()), shared(taken))
 })
 
