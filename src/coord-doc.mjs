@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto'
 import { SkillPackageError } from './errors.mjs'
 import { tableRows, yymmdd, INBOX_LINE, ISO_UTC, SESSION_TAG, TASK_ID } from './spec-format.mjs'
+import { readGraded } from './inbox-level.mjs'
 import { SESSION_ACTIVE_HEADER, parseState, renderState, upsertActive, appendInbox, closeTasks, mergeState } from './state-doc.mjs'
 
 export const SESSIONS_FILE = 'SESSIONS.md'
@@ -83,10 +84,11 @@ export function mergeLegacy(doc, stateText, { activeFrom = [], settled = [] } = 
   return merged
 }
 
-// Inbox lines as data. id names a line without quoting it (`vibe inbox resolve --id`).
+// Inbox lines as data. id names a line without quoting it (`vibe inbox resolve --id`). text is the whole text as
+// stored; level, subject and the parts are null for a line saved without them (ARCH-48).
 export const lineId = (line) => createHash('sha1').update(line.trim()).digest('hex').slice(0, 8)
 export const inboxEntries = (lines) => lines.map((line) => line.trim().match(INBOX_LINE)).filter(Boolean)
-  .map(([line, date, kind, refs, text]) => ({ id: lineId(line), line, date, kind, refs: refs.split(/\s+/), text }))
+  .map(([line, date, kind, refs, text]) => ({ id: lineId(line), line, date, kind, refs: refs.split(/\s+/), text, ...readGraded(text) }))
 
 // A saved inbox line with another text: the date, the kind and the refs stay as written. null
 // when the result is not an inbox line (an empty text, a line break).

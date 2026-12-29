@@ -7,6 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { vibeStatus, vibeSession, vibePreflight, vibePush, vibeAwake, vibeCheckpoint, vibeSync, syncLand, vibeClaim, vibeBeat, specCloseIssues, summarizeState } from './vibe.mjs'
 import { vibeInbox } from './vibe-inbox.mjs'
+import { CLI_LINES, plainPart } from './inbox-level.mjs'
 import { coordView, hostName } from './vibe-coord.mjs'
 import { inboxEntries, ClaimError, REFRESH_MINUTES, STALE_MINUTES, isStale } from './coord-doc.mjs'
 import { vibePrune, closeLandedGroup } from './prune.mjs'
@@ -51,7 +52,7 @@ import { failedGateChecks, holdIntegration, releaseTaskFiles, unreachable } from
 import { publishSessionBranch } from './session-publish.mjs'
 import { openIntegrationBranch, reviewRepair, REVIEW_REMAINS, checkRemains } from './integration-branch.mjs'
 import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, withRecord } from './loop-remote.mjs'
-import { hostWaits, waitText, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
+import { hostWaits, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
 import { openSecretGuard } from './secret-guard.mjs'
 import { delegatedReporter, reportIntegrated } from './chat-progress.mjs'
 
@@ -505,6 +506,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   // lines, plus the section a STATE that has not moved it still carries. Nothing here is in the tree.
   const coordNow = async () => deps.view({ ...context, state: await readFile(stateFile, 'utf8').catch(() => null) }, { fetch: false })
   const inboxNow = async () => inboxEntries((await coordNow()).doc.inbox)
+  // A line this host writes by itself: `line` of CLI_LINES gives its subject, why and result.
+  const addLine = (line, kind, ref, detail, extra = {}) => deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind, ...(ref.length ? { ref } : {}), ...CLI_LINES[line], detail: plainPart(detail), ...extra })
   const here = hostName()
   // Whether this run goes on with what the last run of its tag left open: the same request before it is planned, or
   // a task that this run can come to. It cannot come to one that another session holds, that the owner has to free,
@@ -888,9 +891,9 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (!slow.length) return
     try {
       const named = (await inboxNow()).map((entry) => entry.text)
-      for (const { command, runs, avgMs } of slow.filter(({ command }) => !named.some((text) => text.includes(`\`${command}\``)))) {
-        await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'suggest', ...(verify.decision ? { ref: [verify.decision] } : {}),
-          text: `move task check \`${command}\` to the final gate (ARCH batch): it averaged ${Math.round(avgMs / 1000)}s over ${runs} runs` })
+      for (const { command, runs, avgMs } of slow.filter(({ command }) => !named.some((text) => text.includes(plainPart(`\`${command}\``))))) {
+        await addLine('slowCheck', 'suggest', verify.decision ? [verify.decision] : [],
+          `move task check \`${command}\` to the final gate (ARCH batch): it averaged ${Math.round(avgMs / 1000)}s over ${runs} runs`)
       }
     } catch (caught) { await event('suggest-error', { error: caught.message }) }
   }
@@ -1107,7 +1110,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       reviewRounds.set(origin, round)
       if (round > REVIEW_FIX_ROUNDS) {
         entry.parked = true
-        await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: [origin], text: `${origin}: ${REVIEW_REMAINS} ${REVIEW_FIX_ROUNDS} fix rounds (${blocking.map((finding) => `${finding.priority} ${finding.where}`).join(', ').slice(0, 160)}); decide how to proceed` })
+        await addLine('reviewRemains', 'parked', [origin], `${origin}: ${REVIEW_REMAINS} ${REVIEW_FIX_ROUNDS} fix rounds (${blocking.map((finding) => `${finding.priority} ${finding.where}`).join(', ').slice(0, 160)}); decide how to proceed`)
           .catch((caught) => event('inbox-error', { error: caught.message }))
       } else {
         const notes = [`Review of ${taskId} (${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}, ${route}): ${String(receipt.result.summary).replace(/\s+/g, ' ').slice(0, 300)}`,
@@ -1218,7 +1221,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     secretLeaks.push(record)
     await event('secret-leak', record)
     if (task) {
-      await parkTask(task, null, `a unit wrote the value of secret ${record.secrets.join(', ')} into the repository (${where.slice(0, 3).join(', ') || 'a commit message'}${where.length > 3 ? ` and ${where.length - 3} more` : ''}); its work was set aside on this device at ${ref} and nothing was published. Check how the task uses the secret, then resolve this line to run it again.`)
+      await parkTask(task, null, `a unit wrote the value of secret ${record.secrets.join(', ')} into the repository (${where.slice(0, 3).join(', ') || 'a commit message'}${where.length > 3 ? ` and ${where.length - 3} more` : ''}); its work was set aside on this device at ${ref} and nothing was published. Check how the task uses the secret, then resolve this line to run it again.`, 'secretLeak')
       record.parked = true
     }
     return record
@@ -1282,18 +1285,18 @@ export async function vibeLoop(options = {}, injected = {}) {
   // whichever run that happens. suggest: the line holds the merge, not the task, which still has to be repaired.
   const recordBroken = async (id, kind = 'suggest') => {
     const text = brokenCheck(id)
-    if (text && !(await brokenLines(id)).some((entry) => entry.text.includes(checkRemains(checkGates.get(id).broken.commit)))) await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind, ref: [id], text })
+    if (text && !(await brokenLines(id)).some((entry) => entry.text.includes(checkRemains(checkGates.get(id).broken.commit)))) await addLine('brokenCheck', kind, [id], text)
   }
   // A unit can give the claim back itself: a replan puts the task to todo behind another one.
   const claimed = async (id) => tableRows(sections(await readFile(stateFile, 'utf8')).get('tasks') ?? [])
     .some(([row, ...cells]) => row === id && cells.some((cell) => /^doing@/.test(cell) && cell.split('.')[1] === options.tag))
   // The last rung: a task still unfinished after a continuation and a split waits for the owner.
-  // why replaces that reason for other repeated failures (a spec close that failed its repair).
-  const parkTask = async (id, snapshot, why = null) => {
+  // why replaces that reason for other repeated failures (a spec close that failed its repair), whose line is then named too.
+  const parkTask = async (id, snapshot, why = null, line = 'unitsEnded') => {
     const remains = brokenCheck(id), older = remains ? await brokenLines(id) : []
     const text = (why ?? `units kept ending before finishing it, after a continuation and a split${snapshot ? `; last attempt kept at ${snapshot.ref}` : ''}. Needs a smaller split or a longer --timeout-ms.`).concat(remains ? ` ${remains}` : '').replace(/\s+/g, ' ').trim()
     // One line in the owner's inbox on the coordination branch: no file changes, nothing to commit.
-    await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: [id], text })
+    await addLine(line, 'parked', [id], text)
     await settleBroken(older, `${id} parked: its line names the task check it broke`)
     await event('task-parked', { task: id, snapshot: snapshot?.ref ?? null, ...(why ? { why } : {}) })
     await releaseTask(id)
@@ -1360,15 +1363,15 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       const held = await heldRefs(), open = tasks.filter((id) => !held.has(id))
       await event('spend-cap', { kit: entry.kit, secret: entry.id, spent: entry.spent, cap: entry.cap, tasks: open })
-      if (open.length) await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: open,
-        text: `toolkit ${entry.kit} reached the spend cap of secret ${entry.id} (${entry.spent ?? 'meter unreadable'} of ${entry.cap.amount} ${entry.cap.currency}, ${entry.meter}): its tasks start again after the owner raises the cap or resets the meter and resolves this line` })
+      if (open.length) await addLine('spendCap', 'parked', open,
+        `toolkit ${entry.kit} reached the spend cap of secret ${entry.id} (${entry.spent ?? 'meter unreadable'} of ${entry.cap.amount} ${entry.cap.currency}, ${entry.meter}): its tasks start again after the owner raises the cap or resets the meter and resolves this line`)
     }
   }
   // A unit left its task waiting on work outside the session (blocker.until): the wait goes to the
   // inbox with its completion command and the task is given back; no recovery unit is spent on it.
   const startWait = async (id, blocker) => {
     await recordBroken(id)
-    await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'waiting', ref: [id], text: waitText(`${blocker.dependency}; resume: ${blocker.resume}`, blocker.until, here) })
+    await addLine('outsideWait', 'waiting', [id], `${blocker.dependency}; resume: ${blocker.resume}`, { until: blocker.until })
     await event('external-wait', { task: id, what: blocker.dependency, until: blocker.until })
     await releaseTask(id)
   }
@@ -1380,9 +1383,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       const checked = await deps.waitOver(wait, { cwd: root, signal: controller.signal })
       if (!checked.over) continue
       over++
-      const task = wait.refs.find((ref) => TASK_ID.test(ref))
-      await deps.inbox({ targetRoot: root, step: 'resolve', tag: options.tag, id: [wait.id], log: `${wait.refs.join(' ')} ${wait.kind === 'waiting' ? 'wait over' : 'parked cause gone'}: ${wait.what}`.slice(0, 240) })
-      await event('wait-over', { task: task ?? null, kind: wait.kind, what: wait.what })
+      const task = wait.refs.find((ref) => TASK_ID.test(ref)), what = inboxEntries([wait.line])[0]?.detail ?? wait.what
+      await deps.inbox({ targetRoot: root, step: 'resolve', tag: options.tag, id: [wait.id], log: `${wait.refs.join(' ')} ${wait.kind === 'waiting' ? 'wait over' : 'parked cause gone'}: ${what}`.slice(0, 240) })
+      await event('wait-over', { task: task ?? null, kind: wait.kind, what })
       if (!task || !inScope(task)) continue
       const files = await releaseTaskFiles(root, task, options.tag, { blocked: true }).catch(() => null)
       if (files) {
@@ -1391,7 +1394,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       ladder.delete(task); refused.delete(task)
       priorityTask ??= task
-      if (!recovery) recovery = { reason: 'interrupted', taskId: task, cause: wait.kind === 'waiting' ? 'it waited on work outside the session, which is now over' : 'the cause it was parked for is gone', next: wait.what }
+      if (!recovery) recovery = { reason: 'interrupted', taskId: task, cause: wait.kind === 'waiting' ? 'it waited on work outside the session, which is now over' : 'the cause it was parked for is gone', next: what }
     }
     return over
   }
@@ -1498,7 +1501,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     finishedTasks.delete(id)
     await event('spec-gate', { task: id, violations, next: repaired ? 'parked' : 'spec-gate' })
     if (repaired) {
-      await parkTask(id, null, `reported completed, but its spec close still failed after a repair unit (${violations[0]}). Close it with gusta-implement-task (vibe task done) and run lint.`)
+      await parkTask(id, null, `reported completed, but its spec close still failed after a repair unit (${violations[0]}). Close it with gusta-implement-task (vibe task done) and run lint.`, 'closeFailed')
       if (priorityTask === id) priorityTask = null
       return null
     }
@@ -1548,7 +1551,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     await git(root, ['add', '-A', '--', ...files])
     await git(root, ['commit', '--quiet', '--only', '-m', `vibe ${options.tag}: reopen ${id} (${failures ? 'a task check it broke' : 'a failed task check not compared'})`, '--', ...files])
     if (!repair) {
-      await parkTask(id, null, failures ? 'closed again after a repair unit, but not repaired:' : 'closed, but not merged:')
+      await parkTask(id, null, failures ? 'closed again after a repair unit, but not repaired:' : 'closed, but not merged:', 'brokenCheck')
       if (priorityTask === id) priorityTask = null
       return { held: true, parked: true, recovery: null, notes }
     }
@@ -1856,7 +1859,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         if (priorityTask === lost.task) priorityTask = null
         if (recovery?.taskId === lost.task) recovery = null
         await event('claim-lost', { task: lost.task, owner: lost.owner ?? null })
-        await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'decided', ref: [lost.task], text: `${lost.task} was taken by ${lost.owner ?? 'another session'} while this session was away: stopped here, following that result (this attempt stays in this branch history or wip/${options.tag})` })
+        await addLine('taskTaken', 'decided', [lost.task], `${lost.task} was taken by ${lost.owner ?? 'another session'} while this session was away: stopped here, following that result (this attempt stays in this branch history or wip/${options.tag})`)
           .catch((caught) => event('inbox-error', { error: caught.message }))
       }
       if (priorityTask && status.remaining && !status.remaining.some((task) => task.id === priorityTask)) priorityTask = null
@@ -1984,7 +1987,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (from && escalations.get(selected) !== `${from} → ${runLabel(route)}`) {
         escalations.set(selected, `${from} → ${runLabel(route)}`)
         await event('route-escalated', { unit: count + 1, task: selected, from, to: runLabel(route) })
-        await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'decided', ref: [selected], text: `${selected} runs on ${runLabel(route)} instead of ${from}: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)` })
+        await addLine('routeChanged', 'decided', [selected], `${selected} runs on ${runLabel(route)} instead of ${from}: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)`)
           .catch((caught) => event('inbox-error', { error: caught.message }))
       }
       const inboxLines = async () => (await inboxNow()).map((entry) => entry.line)
@@ -2052,7 +2055,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         const loginTarget = limitTarget({ tool: failure.tool, account: failure.account })
         if (failure.kind === 'auth' && !loginParked.has(loginTarget)) {
           loginParked.add(loginTarget)
-          await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', text: `${loginTarget} needs a login: a headless unit failed sign-in (${String(failure.message ?? '').replace(/[\r\n|]+/g, ' ').slice(0, 120)}). Sign in, check with gusta agents, then rerun.` })
+          await addLine('login', 'parked', [], `${loginTarget} needs a login: a headless unit failed sign-in (${String(failure.message ?? '').replace(/[\r\n|]+/g, ' ').slice(0, 120)}). Sign in, check with gusta agents, then rerun.`)
             .catch((caught) => event('inbox-error', { error: caught.message }))
         }
         if (leftover) {
@@ -2087,7 +2090,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (receipt.inputTooLarge) {
         await event('input-too-large', { task: selected, ...receipt.inputTooLarge })
         if (!TASK_ID.test(selected ?? '')) throw new SkillPackageError(receipt.error)
-        await parkTask(selected, null, receipt.error)
+        await parkTask(selected, null, receipt.error, 'inputTooLarge')
         if (recovery?.taskId === selected) recovery = null
         if (priorityTask === selected) priorityTask = null
         await save()

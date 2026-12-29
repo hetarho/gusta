@@ -11,6 +11,7 @@ import { getPackageInfo } from './package-info.mjs'
 import { AGENT_CONFIG, LOCK_FILE, PACKAGE_NAME, skillRoots } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { SESSIONS_FILE, EMPTY_SESSIONS, readSessions, splitState, mergeSessions, applyEvent } from './coord-doc.mjs'
+import { CLI_LINES, gradedText } from './inbox-level.mjs'
 import { INBOX_LINE, ISO_UTC, quoteFields, quoteLine, yymmdd } from './spec-format.mjs'
 import { INPUT_REFUSED } from './adapter-input.mjs'
 import { COORD_BRANCH, openCoord } from './coord-branch.mjs'
@@ -89,13 +90,13 @@ export const MIGRATIONS = [
     run(input) {
       const { sessions } = input
       if (!sessions) return input
-      const note = (line) => INBOX_LINE.exec(line.trim())?.[4] === CAP_NOTE
+      const note = (line) => INBOX_LINE.exec(line.trim())?.[4].endsWith(CAP_NOTE)
       const inbox = readSessions(sessions).inbox
       if (inbox.some(note) || input.history?.lines?.some(note)) return input
       const old = inbox.filter((line) => /\badapter\b/i.test(line) && OLD_CAP.test(line) && !line.includes(INPUT_REFUSED))
       if (!old.length) return input
       const refs = [...new Set(old.flatMap((line) => INBOX_LINE.exec(line.trim())?.[3].split(/\s+/) ?? []))].filter((ref) => ref !== '-')
-      const line = `- ${input.today ?? yymmdd()} suggest ${refs.join(' ') || '-'}: ${CAP_NOTE}`
+      const line = `- ${input.today ?? yymmdd()} suggest ${refs.join(' ') || '-'}: ${gradedText(CLI_LINES.oldCapNotes.about, { ...CLI_LINES.oldCapNotes, detail: CAP_NOTE })}`
       return { ...input, sessions: applyEvent(sessions, { type: 'inbox-add', line }).text }
     },
   },

@@ -883,7 +883,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     // settled: nothing to execute and nothing to repair (untasked sketch input may remain).
     // parkedOnly: nothing runnable, nothing to sketch, only parked or blocked work left.
     issues, settled: !executable && !issues.length, parkedOnly: !runnable.length && !untasked && (parked.size > 0 || implementation.blocked.length > 0),
-    ...await comparisonsField(workspace), implementation, sketch, inbox: inbox.slice(0, 3).map(({ id, date, kind, refs, text }) => ({ id, date, kind, refs, text: text.slice(0, 220) })), inboxMore: inbox.length > 3, unfinished,
+    ...await comparisonsField(workspace), implementation, sketch, inbox: inbox.slice(0, 3).map(({ id, date, kind, refs, level, subject, text }) => ({ id, date, kind, refs, level, subject, text: text.slice(0, 220) })), inboxMore: inbox.length > 3, unfinished,
     design, route }
 }
 

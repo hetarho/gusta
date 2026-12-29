@@ -12,6 +12,7 @@ import { appendInbox } from '../src/state-doc.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 
 import { vibeInbox } from '../src/vibe-inbox.mjs'
+import { said } from './helpers/inbox.mjs'
 
 const options = (root) => ({ targetRoot: root, tag: 'ctrl01', provider: 'codex', maxUnits: 3 })
 const passed = async () => ({ ok: true, checks: [] })
@@ -585,7 +586,7 @@ test('a run writes no report, commits only the work, and its record and summary 
   await git(root, 'add', report); await git(root, 'commit', '-q', '-m', 'older report')
   await atomicJSON(path.join(directory, 'metadata.json'), { schemaVersion: 1, root, report, tag: 'ctrl01', operation: { path: report, before: older, after: 'a pending write\n' } })
   // Parked before the run, and by another session during it: neither is this run's.
-  await vibeInbox({ targetRoot: root, step: 'add', tag: 'ctrl01', kind: 'parked', ref: ['T003'], text: 'from an earlier run' })
+  await vibeInbox({ targetRoot: root, step: 'add', tag: 'ctrl01', kind: 'parked', ref: ['T003'], ...said('from an earlier run') })
   const start = await git(root, 'rev-parse', 'HEAD')
   const checks = [{ id: 'T001-AC1', scenario: 'Open the board', steps: ['Open it'], expected: 'It renders', status: 'not-run', reason: 'no browser here', stage: 'integration' }]
   let calls = 0
@@ -593,11 +594,11 @@ test('a run writes no report, commits only the work, and its record and summary 
     ci: async ({ commit }) => ({ ok: true, outcome: 'success', commit, runUrl: 'https://example.test/run/3' }),
     execute: async (config) => {
       if (++calls === 1) {
-        await vibeInbox({ targetRoot: root, step: 'add', tag: config.tag, kind: 'decided', ref: ['T001'], text: 'one retry (alt: two)' })
-        await vibeInbox({ targetRoot: root, step: 'add', tag: 'other1', kind: 'decided', ref: ['T001'], text: 'of another session' })
+        await vibeInbox({ targetRoot: root, step: 'add', tag: config.tag, kind: 'decided', ref: ['T001'], ...said('one retry (alt: two)') })
+        await vibeInbox({ targetRoot: root, step: 'add', tag: 'other1', kind: 'decided', ref: ['T001'], ...said('of another session') })
         const done = await code(root); return { ...done, result: { ...done.result, agentChecks: checks } }
       }
-      await vibeInbox({ targetRoot: root, step: 'add', tag: config.tag, kind: 'parked', ref: ['T002'], text: 'needs the owner' })
+      await vibeInbox({ targetRoot: root, step: 'add', tag: config.tag, kind: 'parked', ref: ['T002'], ...said('needs the owner') })
       return { exitCode: 0, result: { kind: 'task', id: 'T002', outcome: 'parked', pushed: false, next: '' } }
     } })
   assert.equal(result.ok, true, result.error)
@@ -754,8 +755,8 @@ test('the hook gets one needs-judgment per unit that left judgment, none for oth
       // (and the inbox call, which checks its references against this checkout, accepts the line).
       if (n === 1) { const arch = path.join(root, 'spec/ssot/ARCH.md'); await writeFile(arch, (await readFile(arch, 'utf8')).replace('\n\n## chg', '\n- ARCH-3 [o] Retry policy: exponential.\n- ARCH-4 [?] Retry cap.\n\n## chg')) }
       // What the owner must judge goes to the inbox on the coordination branch, one call a line.
-      if (n === 1) { await vibeInbox({ targetRoot: root, step: 'add', tag: config.tag, kind: 'decided', ref: ['ARCH-3'], text: 'Retry policy → exponential (alt: fixed)' }); text = text.replace('| ARCH | 1 | 1 | - | 0 |', '| ARCH | 1 | 1 | - | 1 |') }
-      if (n === 2) await vibeInbox({ targetRoot: root, step: 'add', tag: config.tag, kind: 'parked', ref: ['T002'], text: 'needs production credentials' })
+      if (n === 1) { await vibeInbox({ targetRoot: root, step: 'add', tag: config.tag, kind: 'decided', ref: ['ARCH-3'], ...said('Retry policy → exponential (alt: fixed)') }); text = text.replace('| ARCH | 1 | 1 | - | 0 |', '| ARCH | 1 | 1 | - | 1 |') }
+      if (n === 2) await vibeInbox({ targetRoot: root, step: 'add', tag: config.tag, kind: 'parked', ref: ['T002'], ...said('needs production credentials') })
       await writeFile(file, text); await writeFile(path.join(root, 'app.js'), `// unit ${n}\n`)
       if (n !== 2) await archiveTask(root, `T00${n}`)
       await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', `unit ${n}`)

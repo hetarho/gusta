@@ -10,6 +10,7 @@ import { migrateSpec } from '../src/migrate.mjs'
 import { vibeBrief } from '../src/vibe-brief.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { fixture, git, withoutAuthor } from './helpers/vibe-fixture.mjs'
+import { said } from './helpers/inbox.mjs'
 
 const LINES = ['- 260101 decided T001 ARCH-1: first: with a colon', '- 260102 waiting T001: job — until@one: `true`', '- 260102 parked -: ask', '- 260101 suggest T001: late line of an earlier day']
 const [DECIDED, WAITING, PARKED, SUGGEST] = inboxEntries(LINES).map(({ id }) => id)
@@ -163,7 +164,7 @@ test('opening the inbox brings in what another device added and settled, and ask
   const { read, confirm } = serve(root, undefined, { now: () => time })
   assert.equal((await read()).entries.length, 4)
 
-  const { id } = await vibeInbox({ targetRoot: other, step: 'add', kind: 'parked', text: 'from another device' })
+  const { id } = await vibeInbox({ targetRoot: other, step: 'add', kind: 'parked', ...said('from another device') })
   await vibeInbox({ targetRoot: other, step: 'resolve', id: DECIDED })
   time = INBOX_SYNC.everyMs - 1
   assert.deepEqual((await read()).counts, { waiting: 1, parked: 1, decided: 1, suggest: 1 })

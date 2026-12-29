@@ -11,6 +11,7 @@ import { vibePrune } from '../src/prune.mjs'
 import { loopCommand } from '../src/loop-control.mjs'
 import { vibeSession } from '../src/vibe.mjs'
 import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, dropLoopCopy } from '../src/loop-remote.mjs'
+import { said } from './helpers/inbox.mjs'
 
 // Whenever a loop session stops, what another device needs to go on is on the remote: the work branch
 // after every unit, the uncommitted work of unfinished units and the ladder beside it — never land.
@@ -293,7 +294,7 @@ test('prune removes a landed session\'s snapshots and record here and on the rem
   assert.match(kept, new RegExp(`^refs/gusta/units/${tag}/`))
   // The session's commits are in land on the remote: its checkout and branch can go.
   await git(root, 'push', '-q', 'origin', `${await git(session, 'rev-parse', 'HEAD')}:refs/heads/delivery`)
-  await vibeInbox({ targetRoot: root, step: 'add', tag, kind: 'parked', ref: ['T001'], text: `last attempt kept at ${kept}` })
+  await vibeInbox({ targetRoot: root, step: 'add', tag, kind: 'parked', ref: ['T001'], ...said(`last attempt kept at ${kept}`) })
   const held = await vibePrune({ targetRoot: root })
   assert.ok(held.pruned.includes(branch), JSON.stringify(held))
   assert.ok(held.kept.some((entry) => entry.ref === kept), JSON.stringify(held.kept))

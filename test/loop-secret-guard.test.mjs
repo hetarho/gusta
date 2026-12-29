@@ -16,6 +16,7 @@ import { vibeCheckpoint } from '../src/vibe.mjs'
 import { leakedCommits, leakedFiles, openSecretGuard } from '../src/secret-guard.mjs'
 import { secretForms } from '../src/toolkit-secrets.mjs'
 import { agentPrompt } from '../src/agent-adapter.mjs'
+import { said } from './helpers/inbox.mjs'
 
 const BASE64 = Buffer.from(SECRET).toString('base64')
 // A project that publishes (land `delivery` on a bare remote, push true) with the sample kit installed:
@@ -205,11 +206,11 @@ test('plan-push refuses secrets in renamed paths without echoing the path or upd
 test('a value is refused wherever a session could send it out: inbox and log lines, a planning commit, a working-tree snapshot', async (t) => {
   const { root, remote } = await project(t)
   const refused = (what) => (error) => { assert.match(error.message, new RegExp(`${what}에 secret 값이 들어 있어 내보내지 않았습니다`)); assert.deepEqual(error.details, ['secret api']); assert.ok(!carries(JSON.stringify([error.message, error.details]))); return true }
-  await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', tag: 'coord001', kind: 'suggest', text: `the service answers 401 with ${SECRET}` }), refused('inbox 줄'))
+  await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', tag: 'coord001', kind: 'suggest', ...said(`the service answers 401 with ${SECRET}`) }), refused('inbox 줄'))
   await assert.rejects(vibeLog({ targetRoot: root, tag: 'coord001', text: `tried ${BASE64}` }), refused('log 줄'))
   assert.deepEqual(await inboxOf(root), [])
   // The same words with the variable's name go through.
-  await vibeInbox({ targetRoot: root, step: 'add', tag: 'coord001', kind: 'suggest', text: 'the service answers 401 with SAMPLE_KIT_API_KEY' })
+  await vibeInbox({ targetRoot: root, step: 'add', tag: 'coord001', kind: 'suggest', ...said('the service answers 401 with SAMPLE_KIT_API_KEY') })
   assert.equal((await inboxOf(root)).length, 1)
 
   await writeFile(path.join(root, 'spec/STATE.md'), `${await readFile(path.join(root, 'spec/STATE.md'), 'utf8')}\n<!-- ${SECRET} -->\n`)

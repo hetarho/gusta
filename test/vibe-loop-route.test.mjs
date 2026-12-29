@@ -12,6 +12,7 @@ import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { limitStore } from '../src/provider-limits.mjs'
 import { runLabel } from '../src/agent-route.mjs'
+import { said } from './helpers/inbox.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const passed = async () => ({ ok: true, checks: [] })
@@ -477,7 +478,7 @@ test('--prefer stays with a task that waited on outside work or for the owner, o
     ({ exitCode: 0, result: { kind: 'task', id: 'T001', outcome: 'blocked', pushed: false, next: '', blocker: { dependency: 'a long job', resume: 'take its output', until: `test -f ${artifact}` } } }) })
   assert.equal(waits.reason, 'external-wait', waits.error)
   // A line that only the owner frees holds the task: what is planned beside it is new work.
-  await inbox('add', { kind: 'parked', ref: ['T001'], text: 'which output counts' })
+  await inbox('add', { kind: 'parked', ref: ['T001'], ...said('which output counts') })
   await addTask(root, 'T002', 'claude/sonnet@high')
   assert.equal(await kept(), undefined)
   const parked = (await inbox('list')).inbox.find(({ kind }) => kind === 'parked')

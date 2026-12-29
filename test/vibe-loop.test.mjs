@@ -11,6 +11,7 @@ import { vibeStatus } from '../src/vibe.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
+import { said, saidText } from './helpers/inbox.mjs'
 
 const passed = async () => ({ ok: true, checks: [] })
 const unit = (outcome = 'completed') => ({ exitCode: 0, result: { kind: 'task', id: 'T001', outcome, pushed: false, next: 'implementation' } })
@@ -334,7 +335,7 @@ test('a blocked-only task gets a planning recovery unit, then resumes implementa
         assert.equal(job.status.parkedOnly, true)
         assert.equal(job.recovery.reason, 'blocked-task'); assert.equal(job.recovery.taskId, 'T001')
         await writeFile(stateFile, (await readFile(stateFile, 'utf8')).replace('blocked@261020', 'todo'))
-        await vibeInbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'decided', ref: ['T001'], text: 'approved prerequisite first (alt: wait) — no implementation dependency' })
+        await vibeInbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'decided', ref: ['T001'], ...said('approved prerequisite first (alt: wait) — no implementation dependency') })
         await writeFile(taskFile, (await readFile(taskFile, 'utf8')).replace('blocked@261020', 'todo'))
         await git(root, 'add', 'spec'); await git(root, 'commit', '-q', '-m', 'resolve planning')
         return { exitCode: 0, result: { kind: 'planning', id: 'T001', outcome: 'completed', pushed: false, next: 'implementation' } }
@@ -347,7 +348,7 @@ test('a blocked-only task gets a planning recovery unit, then resumes implementa
   assert.equal(result.ok, true, result.error); assert.equal(result.reason, 'no-work'); assert.equal(calls, 3)
   // The decision the unit recorded is on the coordination branch and counted in the summary, not in STATE.
   assert.deepEqual((await runEnd(result)).summary.inbox, { decided: 1, parked: 0, suggest: 0, waiting: 0 })
-  assert.deepEqual((await sessions(root)).inbox.map((line) => line.replace(/^- \d{6} /, '')), ['decided T001: approved prerequisite first (alt: wait) — no implementation dependency'])
+  assert.deepEqual((await sessions(root)).inbox.map((line) => line.replace(/^- \d{6} /, '')), [`decided T001: ${saidText('approved prerequisite first (alt: wait) — no implementation dependency')}`])
   await sessionGone(root)
 })
 
@@ -359,14 +360,14 @@ test('parked authorization affects only that task while other runnable tasks con
       const id = job.brief.taskId; selected.push(id); assert.equal(job.recovery, undefined)
       if (id === 'T002') return completeTask(root, id)
       // Parking is one inbox line on the coordination branch: no file, no commit — and still progress.
-      await vibeInbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: ['T001'], text: 'production deploy needs authorization' })
+      await vibeInbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: ['T001'], ...said('production deploy needs authorization') })
       assert.equal(await git(root, 'status', '--porcelain'), '')
       return unit('parked')
     }, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
   })
   assert.equal(result.ok, true, result.error); assert.equal(result.reason, 'parked-only')
   assert.deepEqual(selected, ['T001', 'T002'])
-  assert.match((await sessions(root)).inbox.join('\n'), /parked T001: production deploy needs authorization/)
+  assert.match((await sessions(root)).inbox.join('\n'), /parked T001: [^\n]*production deploy needs authorization/)
   const { summary } = await runEnd(result)
   assert.deepEqual([summary.finished, summary.leftParked, summary.parked], [['T002'], ['T001'], 1])
   await sessionGone(root)

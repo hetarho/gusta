@@ -13,11 +13,12 @@ import { coordWrite, coordView, assertCoordinator, assertSessionTag } from './vi
 import { SkillPackageError } from './errors.mjs'
 import { waitText, waitOf } from './external-wait.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
+import { INBOX_LEVELS, INBOX_PARTS, INBOX_SUBJECTS, PART_RULES, PART_SEPARATOR, UNTIL_CLAUSE, gradedText, levelOf, partProblems, readGraded } from './inbox-level.mjs'
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const KINDS = ['decided', 'parked', 'suggest', 'waiting']
 const STATE = 'spec/STATE.md'
-const USAGE = 'vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] (--text <text> | --file <path>) [--until <command>] | vibe inbox resolve (--id <id> ... | --line <line> | --file <path>) [--log <text>] | vibe inbox rewrite --file <path> (한 줄에 `<id> <새 본문>`) | vibe inbox list [--kind <kind>] [--ref <ref>]'
+const USAGE = 'vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] --about <subject> (--why <text> --result <text> --detail <text> | --file <path>) [--until <command>] | vibe inbox resolve (--id <id> ... | --line <line> | --file <path>) [--log <text>] | vibe inbox rewrite --file <path> (한 줄에 `<id> <새 본문>`) | vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none]'
 
 async function readOptional(file) {
   try { return await readFile(file, 'utf8') } catch (error) {
@@ -37,6 +38,42 @@ const oneLine = (text, what) => {
   if (/\n/.test(text)) fail(`${what}는 한 줄입니다 — 줄바꿈 없이 쓰세요.`, [text.split('\n')[0]])
   return text
 }
+
+// The text of a new line from --about and its three parts (options, or the lines of --file). One refusal names
+// everything that is missing or wrong, so a session needs one more call and not four.
+function gradedBody(options, given) {
+  const wrong = []
+  let parts = Object.fromEntries(INBOX_PARTS.map((name) => [name, options[name] === undefined ? undefined : `${options[name]}`.trim()]))
+  if (options.text !== undefined) wrong.push('--text는 받지 않습니다')
+  if (options.file !== undefined) {
+    if (INBOX_PARTS.some((name) => options[name] !== undefined)) wrong.push('--file은 --why·--result·--detail과 함께 쓰지 않습니다')
+    parts = {}
+    for (const line of given ? given.split('\n') : []) {
+      const [, name, value] = line.match(/^([a-z]+):(.*)$/) ?? []
+      if (!INBOX_PARTS.includes(name)) wrong.push(`--file에 why:·result:·detail:이 아닌 줄이 있습니다: "${line.slice(0, 60)}"`)
+      else if (Object.hasOwn(parts, name)) wrong.push(`--file에 ${name}:이 두 번 있습니다`)
+      else parts[name] = value.trim()
+    }
+  }
+  const problems = partProblems(parts)
+  const missing = [...(options.about ? [] : ['about']), ...problems.missing]
+  if (options.about && levelOf(options.about) === null) wrong.unshift(`모르는 주제: ${options.about}`)
+  wrong.push(...problems.wrong)
+  if (missing.length || wrong.length) refuseParts([...(missing.length ? [`빠진 부분: ${missing.join('·')}`] : []), ...wrong])
+  const text = gradedText(options.about, parts)
+  return options.until === undefined ? text : waitText(text, `${options.until}`)
+}
+// The text of a whole line: only one a level can be read from, by the rules of the options.
+function wholeBody(line) {
+  const text = line.match(INBOX_LINE)?.[4]
+  if (text === undefined || /[\r\n]/.test(line)) fail('inbox 줄 형식 오류 (- YYMMDD decided|parked|suggest|waiting <refs>: <text>)', [line])
+  const graded = readGraded(text)
+  if (!graded.level) refuseParts([`완성된 줄의 본문은 L<단계> <주제> ${INBOX_PARTS.map((name) => `${PART_SEPARATOR} <${name}>`).join(' ')}이고 단계는 주제의 단계입니다(${Object.entries(INBOX_SUBJECTS).map(([name, level]) => `${name} ${level}`).join('·')})`])
+  const { wrong } = partProblems(graded)
+  if (wrong.length) refuseParts(wrong)
+  return text
+}
+const refuseParts = (problems) => fail(`inbox 줄에 주제와 세 부분이 필요합니다. 기록하지 않았습니다 — ${problems.join('; ')}.`, PART_RULES)
 
 // A reference names something this checkout has: a decision, a task (open or archived) or a
 // review/ideation document. The same rule lint applied to STATE's inbox.
@@ -92,13 +129,20 @@ async function backend(options, command, injected) {
 
 // rewrite: the texts of saved lines are replaced (a translation the owner asked for), all in one
 // write. The file holds one entry per line, `<id> <new text>`: the id is the first word and the
-// rest of the line is the text as it stands, so quotes and | need no escaping. Only the text
-// changes; an until clause is the saved one whatever the new text holds, since the loop host runs it.
-const UNTIL_TAIL = / — until@\S+: `.+`$/
+// rest of the line is the text as it stands, so quotes and | need no escaping. The new text of a line with
+// a level is `<why> ¦ <result> ¦ <detail>`. Only the text changes; an until clause is the saved one
+// whatever the new text holds, since the loop host runs it.
+// The new text of a line with a level is its three parts, checked like new ones; the level and the subject stay.
+function rewrittenParts({ subject }, text) {
+  const parts = text.split(PART_SEPARATOR).map((part) => part.trim())
+  if (parts.length !== INBOX_PARTS.length) return ''
+  const named = Object.fromEntries(INBOX_PARTS.map((name, index) => [name, parts[index]])), { missing, wrong } = partProblems(named)
+  return missing.length || wrong.length ? '' : gradedText(subject, named)
+}
 function rewritten(line, text) {
   const [entry] = inboxEntries([line])
   const saved = waitOf(entry)
-  const words = text.replace(UNTIL_TAIL, '').trim()
+  const words = entry.level ? rewrittenParts(entry, text.replace(UNTIL_CLAUSE, '')) : text.replace(UNTIL_CLAUSE, '').trim()
   const next = rewriteLine(line, `${words}${saved ? entry.text.slice(saved.what.length) : ''}`)
   // A clause the saved line never had would turn the line into a wait.
   if (!next || !words || (!saved && waitOf({ text }))) return { reason: 'format' }
@@ -106,6 +150,8 @@ function rewritten(line, text) {
   // before its end would run another command on another host.
   const wait = waitOf(inboxEntries([next])[0])
   if (wait?.host !== saved?.host || wait?.command !== saved?.command) return { reason: 'format' }
+  // A line without a level gets none here: only a named subject gives one.
+  if (!entry.level && readGraded(next.match(INBOX_LINE)[4]).level) return { reason: 'format' }
   return next === line.trim() ? { reason: 'unchanged' } : { next }
 }
 async function rewrite(options, target) {
@@ -143,29 +189,34 @@ export async function vibeInbox(options = {}, injected = {}) {
   if (options.step === 'rewrite') return rewrite(options, target)
   if (options.step === 'list') {
     if (options.kind !== undefined && !KINDS.includes(options.kind)) fail(`--kind는 ${KINDS.join('|')}입니다.`)
+    if (options.level !== undefined && ![...INBOX_LEVELS.map(String), 'none'].includes(`${options.level}`)) fail(`--level은 ${INBOX_LEVELS.join('|')}|none입니다.`)
     const { doc, sessions, coordination } = await target.read()
     const refs = [options.ref ?? []].flat()
-    const inbox = inboxEntries(doc.inbox).filter((entry) => (!options.kind || entry.kind === options.kind) && refs.every((ref) => entry.refs.includes(ref)))
+    const found = inboxEntries(doc.inbox).filter((entry) => (!options.kind || entry.kind === options.kind) && refs.every((ref) => entry.refs.includes(ref)))
       // legacy: still only in STATE's old inbox — read here, resolved after gusta migrate moves it.
       .map((entry) => sessions.inbox.some((line) => line.trim() === entry.line) ? entry : { ...entry, legacy: true })
-    return { schemaVersion: 1, ok: true, count: inbox.length, inbox, coordination }
+    // counts: by level, of what --kind and --ref leave. none: saved without a level.
+    const levels = [...INBOX_LEVELS.map(String), 'none'], levelName = (entry) => `${entry.level ?? 'none'}`
+    const inbox = options.level === undefined ? found : found.filter((entry) => levelName(entry) === `${options.level}`)
+    return { schemaVersion: 1, ok: true, count: inbox.length, counts: Object.fromEntries(levels.map((name) => [name, found.filter((entry) => levelName(entry) === name).length])), inbox, coordination }
   }
   if (options.step === 'add') {
-    if (options.line !== undefined && (options.kind !== undefined || options.ref !== undefined || options.text !== undefined || options.file !== undefined)) fail('--line은 완성된 한 줄입니다 — --kind·--ref·--text·--file과 함께 쓰지 않습니다.')
-    const given = options.line === undefined ? oneLine(await body(options), 'inbox') : null
+    const partsGiven = ['about', ...INBOX_PARTS].some((name) => options[name] !== undefined)
+    if (options.line !== undefined && (partsGiven || ['kind', 'ref', 'text', 'file'].some((name) => options[name] !== undefined))) fail('--line은 완성된 한 줄입니다 — 다른 본문 옵션과 --kind·--ref 없이 씁니다.')
+    const given = options.line === undefined ? await body(options) : null
     // A body that already is a whole FORMAT line (often a file written for its quotes) is that line.
-    const complete = given !== null && INBOX_LINE.test(given)
-    if (complete && (options.kind !== undefined || options.ref !== undefined)) fail('본문이 이미 완성된 inbox 줄입니다 — --kind·--ref 없이 그 줄만 넘기세요.', [given])
+    const complete = given !== null && !given.includes('\n') && INBOX_LINE.test(given)
+    if (complete && (partsGiven || options.kind !== undefined || options.ref !== undefined)) fail('본문이 이미 완성된 inbox 줄입니다 — --kind·--ref·--about·--why·--result·--detail 없이 그 줄만 넘기세요.', [given])
     const whole = options.line?.trim() ?? (complete ? given : undefined)
     // --until: the command that exits 0, on this machine, once the cause is gone; the loop host
     // checks it and resolves the line. A waiting line is nothing but such a wait.
-    if (options.until !== undefined && (whole !== undefined || !['parked', 'waiting'].includes(options.kind))) fail('--until은 --kind parked|waiting의 --text·--file 본문에만 붙입니다.')
+    if (options.until !== undefined && (whole !== undefined || !['parked', 'waiting'].includes(options.kind))) fail('--until은 --kind parked|waiting에 --about·--why·--result·--detail과 함께 씁니다.')
     if (options.until !== undefined && !`${options.until}`.trim()) fail('--until에는 끝났을 때 0으로 끝나는 명령이 필요합니다.')
-    const text = whole === undefined ? options.until === undefined ? given : waitText(given, `${options.until}`) : null
-    if ((whole === undefined ? options.kind === 'waiting' : / waiting /.test(whole.slice(0, 20))) && !waitOf({ text: text ?? whole })) fail('waiting 줄에는 완료 조건이 필요합니다: --until <끝났을 때 0으로 끝나는 명령>. 사람만 풀 수 있으면 --kind parked입니다.')
+    if (whole === undefined && !KINDS.includes(options.kind)) fail(`--kind는 ${KINDS.join('|')}입니다. 완성된 줄(- YYMMDD kind refs: L<단계> <주제> ¦ why ¦ result ¦ detail)은 --line이나 그 한 줄만 담은 --file로 넘깁니다.`, [USAGE])
+    const text = whole === undefined ? gradedBody(options, given) : wholeBody(whole)
+    if ((options.kind ?? whole.match(INBOX_LINE)[2]) === 'waiting' && !waitOf({ text })) fail('waiting 줄에는 완료 조건이 필요합니다: --until <끝났을 때 0으로 끝나는 명령>. 사람만 풀 수 있으면 --kind parked입니다.')
     // --ref takes one reference or a list (spaces or commas), like a task header's ssot: field.
     const refs = whole === undefined ? [options.ref ?? []].flat().flatMap((ref) => `${ref}`.split(/[\s,]+/)).filter(Boolean) : (whole.match(INBOX_LINE)?.[3] ?? '').split(/\s+/).filter((ref) => ref && ref !== '-')
-    if (whole === undefined && !KINDS.includes(options.kind)) fail(`--kind는 ${KINDS.join('|')}입니다. 완성된 줄(- YYMMDD kind refs: text)은 --line이나 그 한 줄만 담은 --file로 넘깁니다.`, [USAGE])
     if (refs.some((ref) => /[\s:|]/.test(ref) || ref === '-')) fail('--ref에는 참조 하나씩 씁니다(없으면 생략).', refs)
     const problems = await missingRefs(target.root, refs)
     if (problems.length) fail('inbox 참조가 이 checkout에 없습니다. 기록하지 않았습니다.', problems)

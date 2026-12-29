@@ -170,7 +170,7 @@ async function outlook(context, id, owner) {
 // Autopilot: nobody answers, so no instruction ends in a question to the user. What the owner must
 // see goes to the inbox on the coordination branch in one CLI call (no STATE edit, nothing to
 // commit).
-const INBOX = (kind) => `vibe inbox add --kind ${kind} --ref <T###|ID-n> --text <한 줄> 한 번 호출(따옴표·|가 섞이면 세션 임시 폴더 파일을 --file로, 커밋할 것 없음)`
+const INBOX = (kind) => `vibe inbox add --kind ${kind} --ref <T###|ID-n> --about <주제> --why <이유> --result <승인 뒤 제품> --detail <질문·고른 안·다른 안> 한 번 호출(따옴표가 섞이면 세션 임시 폴더 파일을 --file로, 커밋할 것 없음)`
 const UNATTENDED = {
   'main-session': '묶음에서 할 일은 끝났다. 남은 explore 태스크와 후속은 시작 대화가 vibe loop --tasks <목록>으로 새 단위 세션에 맡기고 완료를 기다린다.',
   blocked: 'attempt.reason을 확인한다. 직접 고칠 수 있으면 고친 뒤 work update --attempt <id> --status doing으로 재개해 다시 submit한다. 기획 결정이 필요하면 결정 요청(question·options·recommendation)을 세션 임시 폴더의 JSON에 써서 work update --attempt <id> --status blocked --reason <요약> --decision-file <path>로 남기고 work next를 다시 호출한다 — 기다리지 않는다.',

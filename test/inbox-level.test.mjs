@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import test from 'node:test'
+import { CLI_LINES, INBOX_PART, INBOX_SUBJECTS, gradedText, levelOf, partProblems, plainPart, readGraded } from '../src/inbox-level.mjs'
+import { EMPTY_SESSIONS, applyEvent, inboxEntries, mergeSessions, readSessions } from '../src/coord-doc.mjs'
+import { waitOf } from '../src/external-wait.mjs'
+import { vibeStatus } from '../src/vibe.mjs'
+import { vibeInbox } from '../src/vibe-inbox.mjs'
+import { fixture, git } from './helpers/vibe-fixture.mjs'
+
+const at = { coord: { now: () => new Date('2026-10-13T07:44:00Z') } }
+const parts = { why: 'it costs money', result: 'the build is faster', detail: 'runner → large (alt: small | "none") ← time' }
+const none = { level: null, subject: null, why: null, result: null, detail: null }
+const refusal = (pattern) => (error) => pattern.test(error.message) && ['--about', '--why', '--result', '--detail'].every((name) => error.details[0].includes(name)) && Object.keys(INBOX_SUBJECTS).every((name) => error.details[1].includes(name))
+
+test('each subject has its level, and a level that is not the subject\'s reads as no level', () => {
+  assert.deepEqual({ ...INBOX_SUBJECTS }, { direction: 1, cost: 1, deletion: 1, privacy: 1, security: 1, experience: 2, quality: 3, speed: 3, upkeep: 3, record: 4 })
+  assert.deepEqual([levelOf('toString'), levelOf(undefined)], [null, null])
+  const text = gradedText('cost', parts)
+  assert.equal(text, 'L1 cost ¦ it costs money ¦ the build is faster ¦ runner → large (alt: small | "none") ← time')
+  assert.deepEqual(readGraded(text), { level: 1, subject: 'cost', ...parts })
+  for (const other of [text.replace('L1', 'L2'), text.replace('cost', 'money'), `${text} ¦ more`, 'L1 cost ¦ a ¦ b', 'runtime → node (alt: deno)']) assert.deepEqual(readGraded(other), none, other)
+})
+
+test('an entry keeps the whole text; the detail leaves the until clause out, and a line without a level has no parts', () => {
+  const clause = ' — until@host: `test "¦" = "¦"`', text = `${gradedText('upkeep', parts)}${clause}`
+  const [graded, plain] = inboxEntries([`- 261013 waiting T001: ${text}`, '- 261013 decided T002: old (alt: new)'])
+  assert.deepEqual([graded.text, graded.level, graded.detail, waitOf(graded).command], [text, 3, parts.detail, 'test "¦" = "¦"'])
+  assert.deepEqual([plain.text, plain.level, plain.subject, plain.why, plain.result, plain.detail], ['old (alt: new)', null, null, null, null, null])
+})
+
+test('every line the CLI writes by itself can be written, whatever its detail holds', () => {
+  for (const [name, { about, ...own }] of Object.entries(CLI_LINES)) {
+    const line = { ...own, detail: plainPart('failed ¦ at\r\n line 2') }
+    assert.deepEqual([levelOf(about) !== null, line.detail, partProblems(line)], [true, 'failed at line 2', { missing: [], wrong: [] }], name)
+  }
+  assert.deepEqual([CLI_LINES.spendCap.about, CLI_LINES.secretLeak.about, CLI_LINES.taskTaken.about, CLI_LINES.routeChanged.about], ['cost', 'security', 'record', 'record'])
+})
+
+test('a line without a level is kept as it is by a read, by the merge of two devices and by the settling of another line', () => {
+  const old = '- 261012 parked T001: saved before the rule', graded = `- 261013 decided T002: ${gradedText('speed', parts)}`
+  const base = applyEvent(EMPTY_SESSIONS, { type: 'inbox-add', line: old }).text
+  const ours = applyEvent(base, { type: 'inbox-add', line: graded }).text, theirs = applyEvent(base, { type: 'inbox-add', line: '- 261013 suggest -: tidy' }).text
+  const merged = mergeSessions(base, ours, theirs).text
+  assert.deepEqual(readSessions(merged).inbox, [old, graded, '- 261013 suggest -: tidy'])
+  assert.deepEqual(inboxEntries(readSessions(merged).inbox).map(({ line, level }) => [line, level]), [[old, null], [graded, 3], ['- 261013 suggest -: tidy', null]])
+  assert.deepEqual(readSessions(applyEvent(merged, { type: 'inbox-resolve', line: graded }).text).inbox, [old, '- 261013 suggest -: tidy'])
+})
+
+test('vibe inbox add writes the subject, its level and the parts, and names everything a refused line lacks', async (t) => {
+  const { root, temporary } = await fixture(t)
+  const add = (own) => vibeInbox({ targetRoot: root, step: 'add', kind: 'parked', ...own }, at)
+  const { line } = await add({ ref: ['T001'], about: 'cost', ...parts, until: 'test -f done' })
+  assert.match(line, /^- 261013 parked T001: L1 cost ¦ it costs money ¦ the build is faster ¦ runner → .* ← time — until@\S+: `test -f done`$/)
+  const before = await git(root, 'rev-parse', 'gusta'), file = path.join(temporary, 'parts.txt')
+  const refused = [
+    [{ text: 'free text' }, /빠진 부분: about·why·result·detail; --text는 받지 않습니다/],
+    [parts, /빠진 부분: about\./],
+    [{ about: 'money', ...parts }, /모르는 주제: money/],
+    [{ about: 'cost', ...parts, why: ' ', detail: '' }, /빠진 부분: why·detail/],
+    [{ about: 'cost', ...parts, detail: 'a ¦ b' }, /detail에 구분 기호 ¦/],
+    [{ about: 'cost', ...parts, result: 'a\nb' }, /result에 줄바꿈/],
+    [{ about: 'cost', ...parts, detail: 'a — until@here: `true`' }, /detail에 until@ 절/],
+    [{ about: 'cost', ...parts, why: 'x'.repeat(INBOX_PART.max + 1) }, /why가 200자를 넘습니다\(201자\)/],
+    ['why: a\nwhy: b\nlevel: 1\n\nresult: c', /빠진 부분: detail; .*why:이 두 번.*"level: 1"/],
+  ]
+  for (const [own, pattern] of refused) {
+    if (typeof own === 'string') await writeFile(file, own)
+    await assert.rejects(add(typeof own === 'string' ? { about: 'cost', file } : own), refusal(pattern))
+  }
+  for (const text of ['kept (alt: redo)', gradedText('cost', parts).replace('L1', 'L2')]) await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', line: `- 261013 parked T001: ${text}` }, at), refusal(/L<단계> <주제>/))
+  await assert.rejects(add({ kind: 'waiting', about: 'cost', ...parts }), /완료 조건이 필요합니다/)
+  assert.equal(await git(root, 'rev-parse', 'gusta'), before)
+  assert.equal((await add({ about: 'cost', ...parts, why: '가'.repeat(INBOX_PART.max) })).added, true)
+})
+
+test('list filters and counts by level, status carries the level, and a rewrite keeps the subject, the level and the clause', async (t) => {
+  const { root, temporary } = await fixture(t)
+  const add = (own) => vibeInbox({ targetRoot: root, step: 'add', ...own }, at), list = (own) => vibeInbox({ targetRoot: root, step: 'list', ...own })
+  const wait = await add({ kind: 'parked', ref: ['T001'], about: 'cost', ...parts, until: 'test -f done' })
+  await add({ kind: 'suggest', about: 'speed', ...parts })
+  const old = '- 261001 parked T002: saved before the rule'
+  const state = path.join(root, 'spec/STATE.md')
+  await writeFile(state, `${await git(root, 'show', 'HEAD:spec/STATE.md')}\n\n## inbox\n${old}\n`)
+  assert.deepEqual((await list()).counts, { 1: 1, 2: 0, 3: 1, 4: 0, none: 1 })
+  const ungraded = await list({ level: 'none' })
+  assert.deepEqual([ungraded.count, ungraded.inbox.map(({ line, level }) => [line, level]), ungraded.counts[1]], [1, [[old, null]], 1])
+  assert.deepEqual((await list({ level: '1' })).inbox.map(({ subject, why }) => [subject, why]), [['cost', parts.why]])
+  await assert.rejects(list({ level: '5' }), /--level은 1\|2\|3\|4\|none/)
+  const { inbox, counts } = await vibeStatus({ targetRoot: root })
+  assert.deepEqual([inbox.map(({ level, subject }) => [level, subject]), counts.inbox], [[[1, 'cost'], [3, 'speed'], [null, null]], 3])
+  assert.equal((await vibeStatus({ targetRoot: root, section: 'inbox' })).inbox[0].detail, parts.detail)
+
+  const file = path.join(temporary, 'rewrite.txt')
+  const rewrite = async (text) => { await writeFile(file, `${wait.id} ${text}\n`); return vibeInbox({ targetRoot: root, step: 'rewrite', file }, at) }
+  for (const text of ['비용이 든다', 'a ¦ b', `a ¦ ${'x'.repeat(INBOX_PART.max + 1)} ¦ c`]) assert.deepEqual((await rewrite(text)).skipped, [{ id: wait.id, reason: 'format' }])
+  const { replaced: [next] } = await rewrite('비용이 든다 ¦ 빌드가 빨라진다 ¦ 큰 러너 (대안: 작은 러너)')
+  assert.equal(next.line, `- 261013 parked T001: L1 cost ¦ 비용이 든다 ¦ 빌드가 빨라진다 ¦ 큰 러너 (대안: 작은 러너)${wait.line.slice(wait.line.indexOf(' — until@'))}`)
+  assert.notEqual(next.newId, wait.id)
+})

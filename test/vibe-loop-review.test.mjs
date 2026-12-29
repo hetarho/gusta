@@ -81,7 +81,7 @@ test('--review: findings that survive two fix rounds are parked for the owner in
   assert.deepEqual(manifest.reviews.map(({ task, fix, parked }) => [task, fix ?? null, parked ?? false]), [['T001', 'T002', false], ['T002', 'T003', false], ['T003', null, true]])
   const { readSessions } = await import('../src/coord-doc.mjs')
   const inbox = readSessions(await git(root, 'show', 'gusta:SESSIONS.md')).inbox
-  assert.ok(inbox.some((line) => / parked T001: T001: review findings remain after 2 fix rounds/.test(line)), JSON.stringify(inbox))
+  assert.ok(inbox.some((line) => / parked T001: L3 quality ¦ .* ¦ T001: review findings remain after 2 fix rounds/.test(line)), JSON.stringify(inbox))
 })
 
 const once = (seen) => async (options, job) => {

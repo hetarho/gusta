@@ -210,7 +210,7 @@ test('a task closed by hand is not done: one spec repair unit names the violatio
   assert.ok(violations.includes('spec/tasks/done/T001.<slug>.md is missing (not archived)'), violations)
   assert.ok(violations.includes('spec/STATE.md tasks row T001 remains (st done)'), violations)
   assert.ok(violations.some((line) => /^lint: T001: st 형식 오류: done/.test(line)), violations)
-  assert.match((await sessions(root)).inbox.join('\n'), /^- \d{6} parked T001: reported completed, but its spec close still failed after a repair unit/m)
+  assert.match((await sessions(root)).inbox.join('\n'), /^- \d{6} parked T001: L3 quality ¦ [^\n]* ¦ reported completed, but its spec close still failed after a repair unit/m)
   assert.deepEqual(await movedSections(root), [])
   assert.deepEqual((await events(result)).filter((event) => event.type === 'spec-gate').map((event) => event.next), ['spec-gate', 'parked'])
   // The close never reads as settled work: the failed lint check replaces no-work / parked-only.

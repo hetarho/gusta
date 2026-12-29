@@ -12,6 +12,7 @@ import { readSessions, ClaimError } from '../src/coord-doc.mjs'
 import { upsertActive } from '../src/state-doc.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
 import { agentPrompt } from '../src/agent-adapter.mjs'
+import { said, saidText } from './helpers/inbox.mjs'
 
 // What a loop coordinates on: the session's row, its claims, the inbox and the finished tasks live
 // on the coordination branch (SESSIONS.md), never in the working tree or in a commit of STATE.
@@ -252,7 +253,7 @@ test('a project that has not moved its STATE sections yet still runs: the old ro
   const result = await vibeLoop(opts(root), { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
     execute: async (options, job) => {
       units.push(job.brief.taskId)
-      await vibeInbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'decided', ref: ['T003'], text: 'retry twice (alt: once)' })
+      await vibeInbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'decided', ref: ['T003'], ...said('retry twice (alt: once)') })
       return lifecycleClose(root, job.brief.taskId, options.tag)
     } })
   assert.equal(result.ok, true, result.error)
@@ -263,7 +264,7 @@ test('a project that has not moved its STATE sections yet still runs: the old ro
   for (const kept of ['| aaaa | other-host | autopilot |', '## inbox\n- 261112 parked T002: needs production credentials\n\n## ssot', '## log\n- 261112 gusta-create-task ARCH\n']) assert.ok(state.includes(kept), kept)
   assert.doesNotMatch(state, /t060|T003 done|retry twice/)
   const doc = await sessions(root)
-  assert.deepEqual([doc.active, doc.inbox.map((line) => line.replace(/^- \d{6} /, '')), doc.unlanded.map((row) => row.id)], [[], ['decided T003: retry twice (alt: once)'], ['T003']])
+  assert.deepEqual([doc.active, doc.inbox.map((line) => line.replace(/^- \d{6} /, '')), doc.unlanded.map((row) => row.id)], [[], [`decided T003: ${saidText('retry twice (alt: once)')}`], ['T003']])
   const { summary } = await runEnd(result)
   assert.deepEqual([summary.inbox, summary.parked, summary.leftParked], [{ decided: 1, parked: 0, suggest: 0, waiting: 0 }, 0, []])
   assert.equal(await git(root, 'status', '--porcelain'), '')
@@ -358,7 +359,7 @@ test('a task another device took while this session was away is stopped here and
     execute: async (options, job) => { units.push(job.brief.taskId); return completeTask(root, job.brief.taskId) } })
   assert.equal(units.includes('T001'), false, JSON.stringify(units))
   assert.ok((await events(result)).some((event) => event.type === 'claim-lost' && event.task === 'T001'))
-  assert.match((await sessions(root)).inbox.join('\n'), /decided T001: T001 was taken by bbbb while this session was away/)
+  assert.match((await sessions(root)).inbox.join('\n'), /decided T001: L4 record ¦ [^\n]* ¦ T001 was taken by bbbb while this session was away/)
 })
 
 test('--request-file: the first unit plans the request, then only the tasks it made and their unfinished deps run', async (t) => {

@@ -150,15 +150,17 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 done@날짜·tasks/done/ 이동·STATE 행 삭제·next (커밋은 호출자). 조정 브랜치에는
                                                 unlanded 행(land에 들어갈 때까지 다른 세션이 다시 집지 않게)과 log 한 줄.
                                                 acceptance 미체크·빈 result·다른 tag(--force-other는 사용자 지시 때만)면 거절
-  vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] (--text <text> | --file <path>) [--tag <tag>]
+  vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] --about <subject> (--why <text> --result <text> --detail <text> | --file <path>) [--tag <tag>]
     [--until <command>]                        parked|waiting: 이 기기에서 0으로 끝나면 원인이 사라진 것 — loop 호스트가 확인해 줄을 해소하고 태스크를 다시 큐에 둔다
-                                                결정함에 한 줄(- YYMMDD kind refs: text, 날짜는 CLI가). 따옴표·|가 섞인 본문은 --file,
+                                                결정함에 한 줄(날짜와 단계는 CLI가). about은 direction|cost|deletion|privacy|security(1단계)·experience(2)·
+                                                quality|speed|upkeep(3)·record(4), why는 owner가 골라야 하는 이유, result는 승인하면 제품이 어떻게 되는지,
+                                                detail은 질문·고른 안·다른 안·이유. 따옴표가 섞이면 --file에 why:·result:·detail: 세 줄,
                                                 이미 완성된 한 줄은 --line '<줄>'(--kind·--ref 없이).
                                                 형식과, 참조한 태스크·결정·문서가 이 checkout에 있는지를 쓰는 시점에 검사한다
   vibe inbox resolve (--id <id> ... | --line <line> | --file <lines>) [--log <text>] [--tag <tag>]
                                                 owner가 확인한 줄 삭제(+ --log 한 줄). id는 list·add·status가 준다
-  vibe inbox rewrite --file <path> [--tag <tag>]   저장된 줄의 본문만 한 번에 바꾼다. 파일은 한 줄에 <id> <새 본문>(따옴표·| 그대로). 결과: replaced(id→newId)·skipped(id·reason)
-  vibe inbox list [--kind <kind>] [--ref <ref>] [--no-fetch]
+  vibe inbox rewrite --file <path> [--tag <tag>]   저장된 줄의 본문만 한 번에 바꾼다. 파일은 한 줄에 <id> <새 본문>(따옴표·| 그대로), 단계가 있는 줄은 <id> <why> ¦ <result> ¦ <detail>. 결과: replaced(id→newId)·skipped(id·reason)
+  vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none] [--no-fetch]   counts는 단계별 수, none은 단계 없이 저장된 줄
   vibe log [--text <text> | --file <path>] [--tag <tag>] [--no-fetch]
                                                 활동 기록 한 줄(최신이 위, 20줄 유지; 세션 행이 있으면 그 세션의 다음 사건과 함께, 없으면 바로 올라간다). 본문 없으면 목록.
                                                 inbox·log·beat·claim은 작업 묶음의 워커·리뷰어 checkout에서 거절한다
@@ -276,7 +278,7 @@ const allowed = {
   loop: ['tag', 'provider', 'model', 'effort', 'prefer', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
-  claim: ['tag', 'task', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms'], inbox: ['tag', 'kind', 'ref', 'text', 'file', 'line', 'id', 'log', 'until', 'remote'], log: ['tag', 'text', 'file', 'remote'],
+  claim: ['tag', 'task', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms'], inbox: ['tag', 'kind', 'ref', 'about', 'why', 'result', 'detail', 'level', 'text', 'file', 'line', 'id', 'log', 'until', 'remote'], log: ['tag', 'text', 'file', 'remote'],
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
   awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms', 'remote'],
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'prefer', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],

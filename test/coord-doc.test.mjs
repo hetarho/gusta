@@ -284,6 +284,6 @@ test('이관 전 STATE: 옛 섹션을 알아보고 SESSIONS에 없는 행·줄�
   assert.deepEqual(mergeLegacy(readSessions(sessions), HEAD + MIDDLE), readSessions(sessions))
   // inbox 줄은 id로 가리킨다: 같은 줄은 같은 id, 형식이 아닌 줄은 빠진다.
   const entries = inboxEntries(['- 261013 parked T002 T003: needs "a" | decision', '  - 261013 parked T002 T003: needs "a" | decision  ', 'not a line'])
-  assert.deepEqual(entries.map(({ id, ...entry }) => entry), Array(2).fill({ line: '- 261013 parked T002 T003: needs "a" | decision', date: '261013', kind: 'parked', refs: ['T002', 'T003'], text: 'needs "a" | decision' }))
+  assert.deepEqual(entries.map(({ id, ...entry }) => entry), Array(2).fill({ line: '- 261013 parked T002 T003: needs "a" | decision', date: '261013', kind: 'parked', refs: ['T002', 'T003'], text: 'needs "a" | decision', level: null, subject: null, why: null, result: null, detail: null }))
   assert.deepEqual([entries[0].id, entries[0].id.length], [lineId('- 261013 parked T002 T003: needs "a" | decision'), 8])
 })
