@@ -45,8 +45,10 @@ gusta-kind: sessions
 | T848 | work | gusta-session-start-lanehold-8ede0841 | 3b5a29ea79b8 | 2026-12-29T17:59Z |
 | T849 | work | gusta-session-start-lanehold-8ede0841 | 3b5a29ea79b8 | 2026-12-29T17:59Z |
 | T847 | work | gusta-session-start-lanehold-8ede0841 | daa56ece0491 | 2026-12-29T21:51Z |
+| T846 | work | gusta-session-start-lanehold-8ede0841 | bfc5b23d03f5 | 2026-12-29T21:55Z |
 
 ## log
+- 261229 T846 integrated
 - 261229 sketch delegated-pace: one score for all roles drafted, strength of the room open
 - 261229 T847 integrated
 - 261229 sketch delegated-pace start: stage 1, one question open
@@ -66,4 +68,3 @@ gusta-kind: sessions
 - 261229 T864 done
 - 261229 T865 done
 - 261229 T863 done
-- 261229 T862 done
