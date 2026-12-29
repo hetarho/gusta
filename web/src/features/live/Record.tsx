@@ -1,5 +1,5 @@
-// The Progress tab of a room's Status (WEB-54): proposals without a choice and the sessions at work, each one
-// folded line with its count. It only reads. A pick opens a new conversation with a request in its input box, and
+// The Progress tab of a room's Status (WEB-54): the lanes of the tasks left, then proposals without a choice and the
+// sessions at work, each one folded line with its count. It only reads. A pick opens a new conversation with a request in its input box, and
 // answers, starts, stops and changes nothing.
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
@@ -7,6 +7,7 @@ import {
 } from '../../api/progress';
 import { Chevron } from '../../components/Chevron';
 import { ageLabel, fill, t, type Key, type Language } from '../../i18n/strings';
+import { Progress } from '../status/Progress';
 
 export const RECORD_VIEW = { refreshMs: 30_000 };
 
@@ -131,6 +132,7 @@ export function RoomRecord({ lang, roomId, roomState, online, reads, picks = {},
         </div>
       )}
       {!settled && online && <p className="mx-3 mt-3 type-secondary text-muted" role="status">{t(lang, 'recordLoading')}</p>}
+      {record && <Progress lang={lang} record={record} />}
       {lines.length > 0 && (
         <section className="record mx-3 mt-3 max-w-(--measure)" aria-label={t(lang, 'record')}>
           {lines.map((part) => (
@@ -150,7 +152,7 @@ export function RoomRecord({ lang, roomId, roomState, online, reads, picks = {},
           ))}
         </section>
       )}
-      {settled && !failure && !lines.length && <p className="mx-3 mt-3 type-secondary text-muted">{t(lang, 'progressEmpty')}</p>}
+      {settled && !failure && !lines.length && !record?.lanes.length && record?.remaining == null && <p className="mx-3 mt-3 type-secondary text-muted">{t(lang, 'progressEmpty')}</p>}
       {note && settled && lines.length > 0 && <p className="mx-3 mt-3 max-w-(--measure) type-secondary text-muted">{t(lang, 'recordInboxNote')}</p>}
     </div>
   );

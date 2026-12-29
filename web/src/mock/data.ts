@@ -493,6 +493,24 @@ export function runReport(id: string, at: number, room: Room, steps: string[], c
   };
 }
 
+const task = (id: string, title: string, state: string) => ({ id, title, state });
+/** The answer of the progress read (WEB-54): a lane at work, one in review, one waiting and the tasks without a lane. */
+export const progressRecord = {
+  at: new Date(MOCK_START).toISOString(),
+  remaining: 6, working: 1, waiting: 1,
+  lanes: [
+    { lane: 'checkout', state: 'working', done: 3, total: 5, left: 2,
+      tasks: [task('T041', '장바구니 수량 바꾸기', 'working'), task('T042', '결제 실패 안내', 'waiting')] },
+    { lane: 'search', state: 'review', done: 1, total: 2, left: 1, tasks: [task('T043', '검색어 자동 완성', 'review')] },
+    { lane: 'settings', state: 'waiting', done: 0, total: 2, left: 2,
+      tasks: [task('T044', '알림 설정 화면', 'waiting'), task('T045', '언어 선택', 'waiting')] },
+    { lane: null, state: 'waiting', done: null, total: null, left: 1, tasks: [task('T046', '문서 오타 고치기', 'waiting')] },
+  ],
+  proposals: [],
+  running: { count: 1, sessions: [{ kind: 'worker', tag: 'checkout', task: 'T041', question: null, tool: 'claude',
+    model: null, account: null, startedAt: new Date(ago(40)).toISOString(), seenAt: new Date(ago(1)).toISOString() }] },
+};
+
 const releaseNames = ['0.4.0', '0.3.1', '0.3.0', '0.2.0', '0.1.0'];
 /** The answer of the release read (WEB-55), two releases a page. A project without a product has no published release. */
 export function releaseRecord(publishedAt: string | null, before?: string) {
