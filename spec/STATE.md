@@ -54,7 +54,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T769 | Fix review findings of T768 | ARCH | - | todo |
+| T769 | Fix review findings of T768 | ARCH | - | doing@261229.lobbydot |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

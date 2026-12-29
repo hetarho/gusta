@@ -39,17 +39,23 @@ export function createExternalListener(context, { external, routes, clientDist, 
   const proposals = new Map()
   // The ids of the lobby's tabs, for `filterEvent`. Read when a stream opens and kept by the events after it.
   let openLobby = new Set()
+  let closing = null // the event being delivered, when it closes one of these tabs
   let server = null
 
   external.onEnd(id => { for (const { session, stop } of streams) if (session === id) stop() })
   // Before every stream, so its filter already knows of a tab that this event closes.
-  journal.subscribe(({ stream, kind, data, conversation }) => {
+  journal.subscribe(event => {
+    const { stream, kind, data, conversation } = event
+    closing = null
     if (kind === 'frame' && data?.type === 'answer' && stream.startsWith(ROOM)) {
       const key = `${stream.slice(ROOM.length)}/${conversation}`
       if (data.approval) proposals.set(key, data.approval)
       else proposals.delete(key)
     }
-    if (kind === 'conversations' && stream === LOBBY) openLobby[data.open ? 'add' : 'delete'](data.id)
+    if (kind === 'conversations' && stream === LOBBY) {
+      if (data.open) openLobby.add(data.id)
+      else if (openLobby.delete(data.id)) closing = event
+    }
   })
 
   async function answer(req, res) {
@@ -129,7 +135,7 @@ export function createExternalListener(context, { external, routes, clientDist, 
     const grant = requireSession(external, caller)
     if (res.destroyed) return
     const stop = startStream(req, res, query, context, {
-      streams: streamsFor(grant, query.get('streams')), filter: event => filterEvent(event, grant, openLobby),
+      streams: streamsFor(grant, query.get('streams')), filter: event => filterEvent(event, grant, openLobby, event === closing),
     })
     const stream = { session: grant.id, stop }
     streams.add(stream)
