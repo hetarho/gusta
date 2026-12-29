@@ -131,8 +131,8 @@ export function create(context) {
   let kitReads = 0
   // Project id → its latest read while that is on its way.
   const kitReading = new Map()
-  // The projects whose GUSTA is being installed or updated. Until that has ended their state stays as it was.
-  const kitChanging = new Set()
+  // Project id → the end of the install or update of its GUSTA that works. Until then its state stays as it was.
+  const kitChanging = new Map()
   let disposed = false
   // Whether a restart is about to cut what starts now (WEB-20).
   const paused = () => Boolean(context.services.owner?.paused?.())
@@ -373,7 +373,7 @@ export function create(context) {
       kitRead.set(id, read)
       kits.set(id, kit)
       if (changed) journal.append('lobby', 'rooms', { id, name, ...roomView(id), kit })
-      if (changed && delivering && !isHeld(kit)) deliverKept(id)
+      if (changed && delivering && !trying.has(id) && !isHeld(kit)) deliverKept(id)
     } catch { /* As above. */ }
     return kits.get(id) ?? null
   }
@@ -463,7 +463,7 @@ export function create(context) {
   function drop(talk) {
     const { session, next } = talk
     talk.session = talk.next = null
-    Object.assign(talk, { turn: false, locked: false, approval: false, questions: false, seen: false })
+    Object.assign(talk, { turn: false, locked: false, approval: false, questions: false, seen: false, going: null })
     session?.engine?.dispose()
     next?.engine?.dispose()
   }
@@ -710,9 +710,9 @@ export function create(context) {
       if (talk.turn || !old.waiting.size) return
       return again ? track(room, talk, old, old.engine.carry(), true) : tellHeld(room, talk, error)
     }
-    const given = old.engine.release(), { held } = next
+    const given = old.engine.release(), { held } = next, { going } = talk
     drop(talk)
-    talk.session = next
+    Object.assign(talk, { session: next, going })
     next.held = null
     for (const frame of held) onFrame(room, talk, next, frame)
     track(room, talk, next, next.engine.carry(given), true)
@@ -736,26 +736,42 @@ export function create(context) {
 
   // Set once the server delivers what waited over its restart: then the update of a held project delivers it too.
   let delivering = false
+  // The projects whose first update by the server itself has not ended yet (WEB-46). What waits there waits for that.
+  const trying = new Set()
   // Opens the engine of each conversation of the project that has such messages. It takes them, and asks `mayDeliver`.
   async function deliverKept(id) {
-    const keys = [...new Set([...goesOn.keys(), ...kept.keys().filter(key => kept.due(key).length)])].filter(key => key.startsWith(`${id}/`))
-    if (!keys.length) return
+    const waits = () => [...new Set([...goesOn.keys(), ...kept.keys().filter(key => kept.due(key).length)])].filter(key => key.startsWith(`${id}/`))
+    if (!waits().length) return
     const room = await roomOf(id).catch(() => null)
     if (!room) return
-    await Promise.all(keys.map(async key => {
-      const talk = talkOf(room, key.split('/')[1])
-      try {
-        await underway({ room, talk }, async () => {
-          await checkKit(room, talk)
-          markFor(room, talk)
-          await arrive(room, talk)
-        })
-      } catch (error) { await tellHeld(room, talk, error, true) }
+    // A cut turn needs no current GUSTA, so nothing else keeps it from beginning while the files change.
+    while (kitChanging.has(id)) await kitChanging.get(id)
+    // All in one step: no update may begin between the end of one cut turn and the begin of the next.
+    const talks = waits().map(key => talkOf(room, key.split('/')[1]))
+    for (const talk of talks) talk.begins = goesOn.has(talk.key)
+    await Promise.all(talks.map(async talk => {
+      try { await underway({ room, talk }, () => deliverTo(room, talk)) } catch (error) { await tellHeld(room, talk, error, true) } finally { talk.begins = false }
     })).catch(error => process.emitWarning(`What waited over the restart is not delivered yet: ${error.code ?? error.name}`))
   }
+
+  // An older GUSTA of the project, or a folder that does not fit, holds back what waited and never the cut turn: that one
+  // began there before (WEB-46). It goes on alone then, and the rest stays kept.
+  async function deliverTo(room, talk) {
+    try {
+      await checkKit(room, talk)
+      markFor(room, talk)
+      await arrive(room, talk)
+    } catch (error) {
+      const state = kits.get(room.project.id)?.state
+      if (!goesOn.has(talk.key) || state === 'missing' || state !== 'older' && !error.outside) throw error
+      if (kept.due(talk.key).length) await tellHeld(room, talk, error, true)
+      markFor(room, talk)
+      await arrive(room, talk, true)
+    }
+  }
   // Called for an engine that may work. One that already has them is given none.
-  // A cut turn that goes on stands before them: the engine makes it a turn of its own (WEB-9).
-  function giveKept(room, talk, session) {
+  // A cut turn that goes on stands before them: the engine makes it a turn of its own (WEB-9). `alone`: it is given alone.
+  function giveKept(room, talk, session, alone) {
     const turn = goesOn.get(talk.key), first = []
     if (turn) {
       goesOn.delete(talk.key)
@@ -764,7 +780,8 @@ export function create(context) {
       talk.going = goingOn(turn, { resumes: turn.session?.tool === session.provider, interrupted })
       first.push(talk.going.entry)
     }
-    const entries = [...first, ...kept.due(talk.key).filter(({ id }) => !session.waiting.has(id))], images = kept.release(talk.key)
+    const entries = alone ? first : [...first, ...kept.due(talk.key).filter(({ id }) => !session.waiting.has(id))]
+    const images = alone ? [] : kept.release(talk.key)
     if (entries.length || images.length) track(room, talk, session, session.engine.carry({ entries, images }), true)
   }
 
@@ -829,7 +846,9 @@ export function create(context) {
   }
 
   // The engine asks before it starts a turn with what waited. Such a turn is checked like one of a new message (WEB-46).
+  // The cut turn that goes on is not: it stands first and is a turn of its own.
   async function mayDeliver(room, talk, session) {
+    if (talk.going && session.waiting.keys().next().value === talk.going.entry.id) return talk.session === session
     try {
       await checkKit(room, talk)
       // During a run the engine goes on, as in `carryWaiting`.
@@ -850,10 +869,10 @@ export function create(context) {
     return session.waiting.size > 0
   }
 
-  // The live session for a message that starts something new.
-  async function arrive(room, talk) {
+  // The live session for a message that starts something new. `alone`: for the cut turn alone, see `deliverTo`.
+  async function arrive(room, talk, alone = false) {
     await checkChosen(room, talk)
-    return open(room, talk, true, true)
+    return open(room, talk, true, true, alone)
   }
 
   // Whether the conversation was the first of its room (WEB-41).
@@ -1004,7 +1023,8 @@ export function create(context) {
   // So is one that opened before GUSTA was there: it would work without the entry skill.
   // `follows`: the message is the first part of a new one, so an engine of another tool than the chosen one ends too, and
   // the folder is looked at again. The turn before can have changed it.
-  async function open(room, talk, works = false, follows = false) {
+  // `alone`: the cut turn alone goes on there, and nobody looks at the folder. The next message finds no `fits`.
+  async function open(room, talk, works = false, follows = false, alone = false) {
     for (;;) {
       if (works && room.sweeping?.free.has(talk.id)) await room.sweeping.done
       const opened = !talk.session
@@ -1012,7 +1032,7 @@ export function create(context) {
         if (!alive(room)) throw gone()
         const session = talk.session = newSession(talk)
         talk.stopped = false
-        session.ready = start(room, talk, session, works)
+        session.ready = start(room, talk, session, works && !alone)
         session.ready.catch(error => {
           if (!session.refused) return failed(room, talk, session, error)
           if (talk.session !== session) return
@@ -1025,7 +1045,7 @@ export function create(context) {
       if (works && !opened) {
         let ends = !talk.turn && await misplaced(room, session) || follows && await leaves(room, talk, session)
         // Without `fits` it opened without a message, so nobody has looked yet. A turn that works takes the message as it is.
-        if (!ends && (!session.fits || follows && !talk.turn)) {
+        if (!ends && !alone && (!session.fits || follows && !talk.turn)) {
           await refit(room, talk, session)
           if (session.bare) ends = !inUse(talk)
           else session.fits = true
@@ -1037,7 +1057,7 @@ export function create(context) {
         }
       }
       if (talk.session !== session) throw refuse(409, 'The room was closed.', view(room, talk))
-      if (works) giveKept(room, talk, session)
+      if (works) giveKept(room, talk, session, alone)
       return session
     }
   }
@@ -1240,8 +1260,9 @@ export function create(context) {
     for (const { id: conversation } of all) if (!['ended', 'dismissed'].includes(talks?.get(conversation)?.session?.run) && await store.runs(conversation)) found.push(conversation)
     return found
   }
-  // Whether a turn or a run works in any conversation of the room.
-  const worksIn = async room => [...room.talks.values()].some(busy) || (await runsOf(room.project)).length > 0
+  // Whether a turn or a run works in any conversation of the room, or a cut turn is about to go on. One that waits for the
+  // first update of the project does not count: each would wait for the other.
+  const worksIn = async room => [...room.talks.values()].some(talk => busy(talk) || talk.begins || talk.going) || (await runsOf(room.project)).length > 0
 
   // A trusted device started a new conversation: the mark of the room ends unless a commanded conversation is a tab or
   // something in it works.
@@ -1357,12 +1378,14 @@ export function create(context) {
       const room = await roomOf(id), refused = reason => Object.assign(new Error(`The GUSTA of the project is not changed: ${reason}`), { refused: reason })
       const kit = await refreshKit(room.project), held = isHeld(kit)
       if (!held && tool === undefined) throw refused('not-held')
-      kitChanging.add(id)
+      let ended
+      kitChanging.set(id, new Promise(resolve => { ended = resolve }))
       try {
         if (await worksIn(room)) throw refused('working')
         return await change(kit, held ? undefined : tool)
       } finally {
         kitChanging.delete(id)
+        ended()
         await refreshKit(room.project)
       }
     },
@@ -1522,17 +1545,25 @@ export function create(context) {
         await Promise.allSettled(running.map(conversation => open(room, talkOf(room, conversation))))
       }).map(done => done.catch(() => { /* A conversation that fails to open says so in its own frames. */ })))
     },
-    // What waited when the server stopped becomes the next turn of its conversation. In a held room it waits for the update.
-    async deliverKept() {
+    // What waited when the server stopped becomes the next turn of its conversation. In a held room it waits for the update,
+    // and the cut turns go on without it. `tries`: project id → the end of the first try to update its older GUSTA.
+    async deliverKept(tries = new Map()) {
       if (disposed) return
       delivering = true
-      await Promise.all(held.keys().map(giveHeld))
-      // What an engine got while no turn could start.
-      for (const room of rooms.values()) for (const talk of room.talks.values()) {
-        const { session } = talk
-        if (session?.engine && session.waiting.size) track(room, talk, session, session.engine.carry(), true)
-      }
-      await Promise.all([...new Set([...goesOn.keys(), ...kept.keys()].map(key => key.split('/')[0]))].map(deliverKept))
+      for (const id of tries.keys()) trying.add(id)
+      const ids = new Set([...tries.keys(), ...rooms.keys(), ...[...held.keys(), ...goesOn.keys(), ...kept.keys()].map(key => key.split('/')[0])])
+      await Promise.all([...ids].map(async id => {
+        await tries.get(id)
+        trying.delete(id)
+        if (disposed) return
+        await Promise.all(held.keys(({ key }) => key.startsWith(`${id}/`)).map(giveHeld))
+        // What an engine got while no turn could start.
+        for (const talk of rooms.get(id)?.talks.values() ?? []) {
+          const { session } = talk
+          if (session?.engine && session.waiting.size) track(rooms.get(id), talk, session, session.engine.carry(), true)
+        }
+        await deliverKept(id)
+      }))
     },
     // The id of the project whose session holds this token, or undefined.
     projectOfToken(token) {
