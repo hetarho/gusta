@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | chatws | srv2304254 | autopilot | 2026-12-28T23:00Z | 2026-12-29T00:04Z | T737 | gusta-session-start-chatws-09b8522f | f6c929667045 | 8d467ab82acb571ac993d697 |
-| dc510594 | srv2304254 | autopilot | 2026-12-28T23:49Z | 2026-12-29T00:12Z | T745 | gusta-session-start-dc510594-88398459 | 4437e2e3e7e2 | 826cc2b5d95e2cb388132336 |
+| dc510594 | srv2304254 | autopilot | 2026-12-28T23:49Z | 2026-12-29T00:12Z | - | gusta-session-start-dc510594-88398459 | 4437e2e3e7e2 | 826cc2b5d95e2cb388132336 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -816,8 +816,10 @@ gusta-kind: sessions
 | T736 | chatws | gusta-session-start-chatws-09b8522f | 85b043e5c69c | 2026-12-28T23:53Z |
 | T747 | dc510594 | gusta-session-start-dc510594-88398459 | 8ee26bf4bc8e | 2026-12-29T00:02Z |
 | T749 | chatws | gusta-session-start-chatws-09b8522f | 5bc741f378e5 | 2026-12-29T00:03Z |
+| T745 | dc510594 | gusta-session-start-dc510594-88398459 | 4437e2e3e7e2 | 2026-12-29T00:12Z |
 
 ## log
+- 261229 T745 done
 - 261229 T749 done
 - 261229 T747 done
 - 261228 T736 done
@@ -837,4 +839,3 @@ gusta-kind: sessions
 - 261228 sketch chat-without-workspace start
 - 261228 T730 done
 - 261228 T733 done
-- 261228 T729 done
